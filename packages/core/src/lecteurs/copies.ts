@@ -276,6 +276,16 @@ export function lireCopies(c: Lecture): boolean {
     result.effects.push({ type: "copyEach", filter: parsePermanentFilter(m[1]!)! });
     return true;
   }
+  // Renewed Solidarity : « for each token you control of the chosen type that entered this turn, … » : le type choisi par la source (ou par le sort).
+  if ((m = /^for each (.+? you control) of the chosen type( that entered this turn)?, create a token that's a copy of (?:that (?:creature|permanent|token)|it)$/i.exec(s)) && parsePermanentFilter(`${m[1]!}${m[2] ?? ""}`)) {
+    result.effects.push({ type: "copyEach", filter: { ...parsePermanentFilter(`${m[1]!}${m[2] ?? ""}`)!, chosenType: "is" } });
+    return true;
+  }
+  // Clone Legion : « For each creature target player controls, create a token that's a copy of that creature. »
+  if ((m = /^for each (.+?) target (player|opponent) controls, create a token that's a copy of (?:that (?:creature|permanent|artifact|enchantment|land|token)|it)$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
+    result.effects.push({ type: "copyEach", filter: parsePermanentFilter(`${m[1]!} you control`)!, of: target(/opponent/i.test(m[2]!) ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true }) });
+    return true;
+  }
   // Council of Reeds : « create a token that's a copy of ~ ».
   if ((m = /^create a token that's a copy of ~(?:, except (.+))?$/i.exec(s))) {
     const except = m[1] ? parseCopyExcept(m[1]) : {};

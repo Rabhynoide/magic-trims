@@ -31,6 +31,8 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - 614.1a / 401.4 Library of Leng : plusieurs cartes défaussées en même temps (« discard your hand ») sont mises sur la bibliothèque une à une, dans l'ordre de la défausse (une question par carte) ; attendu : le joueur choisit librement l'ordre de celles qu'il met dessus (PR 839).
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
 - 701.8 / 614 « destroyed this way » (Kaya's Wrath, Deadly Tempest, Ceaseless Conflict, PR 913) : une créature détruite mais exilée à la place (Rest in Peace) n'est pas comptée → elle a bien été détruite, elle devrait l'être. d, S.
+- 608.2c « discard a card for each card drawn this way » (Ancient Excavation, PR 914) : le nombre est celui de la pioche demandée, pas des cartes vraiment piochées (bibliothèque trop courte, pioche remplacée). d, S.
+- 607.2a « the exiled card » (Bishop of Binding, PR 914) : si la source a exilé plusieurs cartes (déclencheur doublé), la plus grande force est prise. d, S.
 
 ## 2. Choix et cibles faits au mauvais moment (G/d, M)
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).

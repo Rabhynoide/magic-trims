@@ -781,6 +781,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((c) => c && options.some((o) => o.instanceId === c.instanceId));
       const army = picked ?? options[0];
       if (!army) break;
+      state.amassed = army.instanceId;
       addCounters(g, army, "+1/+1", effect.count);
       if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });

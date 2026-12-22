@@ -107,7 +107,7 @@ export type EffectPart8 =
   /** Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. » */
   | { type: "handToBottomDraw"; plus: number }
   /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
-  | { type: "copyEach"; filter: PermanentFilter }
+  | { type: "copyEach"; filter: PermanentFilter; /** Clone Legion : « each creature target player controls » : le n° de la cible joueur. */ of?: number }
   | { type: "copyTarget"; target: number; except?: CopyExcept; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }

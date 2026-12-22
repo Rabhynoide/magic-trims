@@ -716,7 +716,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       sacrificePermanent(g, bargained);
     }
     // Eldritch Evolution : la créature sacrifiée telle qu'elle était (dernières informations connues).
-    const sacrificedStats = sacrificed ? sacrificedInfo(g, sacrificed) : undefined;
+    // Corpse Lunge, Induce Despair : la seule carte exilée ou révélée pour payer un coût supplémentaire (« the exiled card's power »).
+    const costCards = extraPlan.flatMap((p) => (p.cost.kind === "payLife" ? [] : p.cards.map((c) => g.cards[c.instanceId] ?? c)));
+    const costObject = sacrificed ?? (costCards.length === 1 ? costCards[0] : undefined);
+    const sacrificedStats = costObject ? sacrificedInfo(g, costObject) : undefined;
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
       sacrificePermanent(g, sacrificed);
@@ -778,6 +781,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       ...(/^Changeling\b/m.test(faceData?.oracleText ?? data.oracleText) || (/\bCreature\b/.test(typeLine) && everyCreatureTypeSpells(g, actor.id)) ? { changeling: true } : {}),
       ...(fromZone ? { zone: fromZone } : {}),
       manaSpent: payment.spent.length + assisted,
+      ...(colorsSpent > 0 ? { colorsSpent } : {}),
     };
     const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };

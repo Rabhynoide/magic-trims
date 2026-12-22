@@ -13,6 +13,7 @@ import type { GraveyardReplace, SpellClass } from "./statics.js";
 import type { DamageModify } from "./damage-modify.js";
 import type { ManaPool, ManaTapEffect, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
+import type { MoveRecord } from "./spell-exec/context.js";
 
 /** Données d'une carte, issues de Scryfall (sous-ensemble utile au jeu). */
 export interface CardData {
@@ -68,6 +69,8 @@ export interface CastRecord {
   zone?: "graveyard" | "exile";
   /** Mana dépensé pour le lancer (601.2h, aide comprise) : Ancient Cellarspawn, « if the amount of mana spent to cast it was less than its mana value ». */
   manaSpent?: number;
+  /** Couleurs de mana différentes dépensées pour lancer ce sort (« each color of mana spent to cast that spell »). */
+  colorsSpent?: number;
 }
 
 export interface CardFace {
@@ -621,6 +624,10 @@ export interface CardInstance {
   kickCount?: number;
   /** Sunburst, converge (702.44a) : nombre de couleurs de mana dépensées pour lancer ce sort (le temps qu'il passe sur la pile). */
   colorsSpent?: number;
+  /** Dévorer (702.82b) : la ligne de type de chaque créature sacrifiée quand ce permanent est arrivé (« each creature it devoured »). */
+  devoured?: string[];
+  /** Mutation (702.140) : combien de fois ce permanent a muté. */
+  timesMutated?: number;
   /** Mana dépensé pour lancer ce permanent (symboles W U B R G C, « if {W}{W} was spent to cast it », 603.4) ; suit le permanent sur le champ de bataille. */
   manaSpentCast?: string;
   /** Mana de source neige dépensé pour lancer ce permanent ou ce sort (une lettre par mana : sa couleur ; « the amount of {S} spent »). */
@@ -772,6 +779,8 @@ export interface StackAbility {
   targetChooser?: PlayerId;
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
   reflexive?: SpellEffects;
+  /** Capacité réflexe (603.12) : ce que la résolution qui l'a créée a fait (« cards discarded this way », « the result », « the amassed Army »). */
+  reprise?: { moves: MoveRecord[]; dieRoll?: number; amassed?: CardInstanceId };
   /** Dream Eater : « When you do, you may return target… » : la capacité réflexe est facultative (oui ou non à la résolution, comme un déclencheur « you may »). */
   reflexiveOptional?: boolean;
   /** Capacité activée (et non déclenchée) : `index` désigne alors une capacité activée de la source. */

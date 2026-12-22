@@ -522,7 +522,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       card.scry.done = true;
       if (card.scry.topOnly) log(g, actor.id, `${actor.name} remet ${plural(top.length, "carte")} au-dessus de sa bibliothèque dans l'ordre de son choix.`);
       else log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
-      if (!card.scry.topOnly && !card.scry.keepOne) noteScry(g, actor);
+      if (!card.scry.topOnly && !card.scry.keepOne) noteScry(g, actor, card.scry.count);
     }
     if (shuffle) {
       shuffleLibrary(g, actor);

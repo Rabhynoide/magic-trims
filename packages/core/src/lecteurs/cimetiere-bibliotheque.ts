@@ -4,10 +4,11 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : lancer ou jouer depuis le cimetière, retour de cartes, Living Death, regarder les N cartes du dessus et en garder.
  * Effets produits : `reanimateEachPlayer`, `returnRandomFromGraveyard`, `castFromGraveyardAlone`, `fromGraveyard`, `castFromGraveyardTurn`, `playFromGraveyard`, `graveyardPlayable`, `destroyAll`, `sacrificeReturn`, `searchSharingType`, `returnCards`, `draw`, `life`, `flashGrant`, `delayedDestroyTarget`, `pumpTarget`, `livingDeath`, `graveyardToBottom`, `token`, `digPicks`, `takeMilled`, `digTop`, `lookSplit`, `revealLandRestGraveyard`, `randomSacrificeLoop`, `graveyardCastTurn`.
  */
+import { lisibleAvantEffets } from "../effects-quantities.js";
 import { quantityOf } from "../effects-variable.js";
 import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { parseCopyExcept, parseToken } from "../effects-helpers.js";
-import { type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
+import { type Amount, type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseFlashClasses, parseGraveyardReplace } from "../statics.js";
 import { OPPONENT_UNTARGETABLE } from "../text.js";
 import type { Lecture } from "./contexte.js";
@@ -296,6 +297,27 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     followUps.push(/^you may put any number of snow permanent cards from among them into your hand$/i, /^put the rest into your graveyard$/i);
     return true;
   }
+  // Muzzio, Necrosynthesis, Industrial Advancement : « look at the top X cards of your library, where X is [quantité] » : la phrase sans la quantité, puis le nombre.
+  if ((m = /^((?:then )?(?:look at|reveal) the top X cards of your library), where X is (.+)$/i.exec(s)) && !/^the number of (?:\w+ counters on ~|[a-z ]+? you control)$/i.test(m[2]!)) {
+    const sacrifie = /^that creature's (power|toughness|mana value)$/i.exec(m[2]!);
+    const coutPaye = result.effects.at(-1);
+    const q: Amount | null = sacrifie && coutPaye?.type === "mayPayCost" && coutPaye.cost.sacrifice ? quantityOf(`the sacrificed creature's ${sacrifie[1]!}`, -1) : result.targets.length === 0 ? quantityOf(m[2]!.replace(/\bthis (?:artifact|creature|enchantment)$/i, "~"), -1) : null;
+    const avant = result.effects.length;
+    if (q && lisibleAvantEffets(q)) {
+      const entier = c.s;
+      c.s = m[1]!;
+      if (lireCimetiereBibliotheque(c)) {
+        const lu = result.effects[avant];
+        if (result.effects.length === avant + 1 && ((lu?.type === "digPicks" && lu.countX) || (lu?.type === "digTop" && lu.countAmount === "X"))) {
+          if (lu.type === "digPicks") delete lu.countX;
+          lu.countAmount = q;
+          return true;
+        }
+        result.effects.splice(avant);
+      }
+      c.s = entier;
+    }
+  }
   if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~|, where x is the number of ([a-z ]+? you control))?$`, "i").exec(s)) &&
     (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") && (!m[4] || !!(parsePermanentFilter(m[4]!) ?? parsePermanentFilter(m[4]!.replace(/s you control$/, " you control")))) &&
     (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1), !!m[4]))) {
@@ -363,13 +385,13 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     // Stock Up, Dihada −3 : regarder les N cartes du dessus, en prendre quelques-unes, le reste dessous ou au cimetière.
     const count = amount(m[2]!);
     const take = /^any number$/i.test(dig[1]!) ? "any" : amount(dig[1]!);
-    if (typeof count !== "number" || (take !== "any" && typeof take !== "number")) {
+    if ((typeof count !== "number" && count !== "X") || (take !== "any" && typeof take !== "number")) {
       result.unknown.push(sentence);
       return true;
     }
     // (NUM a sa propre parenthèse : dig[2])
     const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : /^on top/i.test(dig[4]!) ? "top" : "bottom";
-    result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}), ...(/random/i.test(dig[4]!) ? { randomOrder: true } : {}) });
+    result.effects.push({ type: "digTop", count: count === "X" ? 0 : count, ...(count === "X" ? { countAmount: count } : {}), take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}), ...(/random/i.test(dig[4]!) ? { randomOrder: true } : {}) });
     followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library(?: in (?:any|a random) order)?|on top of your library in any order|into your graveyard)$/i);
     return true;
   }

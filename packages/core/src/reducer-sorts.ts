@@ -626,6 +626,7 @@ export function mergeOnto(g: GameState, spell: CardInstance, host: CardInstance,
   host.faceIndex = 0;
   host.timestamp = nextTimestamp(g);
   log(g, null, `${name} mute ${onTop ? "au-dessus" : "au-dessous"} de ${hostName} : ${cardName(g, host)} est fait de ${merged.length} cartes.`);
+  host.timesMutated = (host.timesMutated ?? 0) + 1;
   emit(g, { type: "mutated", cardId: host.instanceId, controllerId: host.controllerId });
 }
 

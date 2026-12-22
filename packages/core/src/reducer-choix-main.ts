@@ -21,7 +21,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   // Greater Good : « discard three cards » (choisies dans la main).
   if (effect.type === "discardChoose") {
     // Hordewing Skaab : « discard that many cards » (le nombre d'adversaires blessés, `eventAmount`).
-    const count = effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.count;
+    const count = effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countAmount !== undefined ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card)) : effect.count;
     if (effect.drawFirst !== undefined && !card.drewFirst) {
       drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card));
       card.drewFirst = true;

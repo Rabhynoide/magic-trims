@@ -21,6 +21,17 @@ export function countOf(text: string): Amount | null {
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   // Cradle of Vitality : « Whenever you gain life, … for each 1 life you gained » (la quantité de l'événement).
   if (/^1 life you gained$/i.test(t)) return { q: { eventAmount: true } };
+  // Celeborn the Wise : « Whenever you scry, … for each card looked at while scrying this way » (la quantité de l'événement).
+  if (/^cards? looked at while scrying this way$/i.test(t)) return { q: { eventAmount: true } };
+  // Skullmulcher, Voracious Dragon : « each creature it devoured » (702.82b).
+  const eaten = /^(creatures?|[A-Z][a-z]+?s?) (?:it|~) devoured$/.exec(t);
+  if (eaten) return { q: { devoured: /^creature/.test(eaten[1]!) ? "" : eaten[1]!.replace(/s$/, "") } };
+  // Porcuparrot : « the number of times this creature has mutated ».
+  if (/^times (?:this creature|~|it) has mutated$/i.test(t)) return { q: { timesMutated: true } };
+  // Dwarven Shrine : « the number of cards in all graveyards with the same name as that spell » (201.2).
+  if (/^cards in all graveyards with the same name as that spell$/i.test(t)) return { q: { sameNameAsEventSpell: true } };
+  // Magmablood Archaic : « for each color of mana spent to cast that spell ».
+  if (/^colors? of mana spent to cast that spell$/i.test(t)) return { q: { eventSpell: "colorsSpent" } };
   // Blood Tyrant : « for each 1 life lost this way » (la perte réelle, par l'effet précédent).
   if (/^1 life lost this way$/i.test(t)) return { q: { lifeLostThisWay: true } };
   // Ramos : « Whenever you cast a spell, … for each of that spell's colors ».
@@ -83,6 +94,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   }
   // Death's Presence : « where X is the power of the creature that died » (la créature de l'événement, même avec une cible dans la phrase).
   if ((m = /^the (power|toughness) of the creature that died$/i.exec(t))) return { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: "event" } };
+  // Jaws of Defeat : « Whenever a creature you control enters, … equal to the difference between that creature's power and its toughness ».
+  if (/^the difference between that creature's power and its toughness$/i.test(t) && lastTarget < 0) return { q: { objet: { ref: "event", value: "difference" } } };
   if (/^the number of opponents you have$/i.test(t)) return { q: { opponentsCount: true } };
   if (/^the number of (?:players|opponents) who control more lands than you$/i.test(t)) return { q: { playersMoreLands: true } };
   // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).
@@ -495,6 +508,20 @@ export function thisWayOf(text: string): ThisWay | null {
     const rest = thisWayOf(`${controlled[2]!} ${controlled[3]!} this way`);
     return rest ? { ...rest, ...(rest.to === "exile" ? { from: "battlefield" as const } : {}), controlled: true, ...(controlled[1] ? { nontoken: true } : {}) } : null;
   }
+  // Swift Silence : « each spell countered this way » ; Wanderwine Farewell : « each permanent returned to its owner's hand this way » ;
+  // Coerced Confession : « creature card put into their graveyard this way » ; Volcanic Eruption : « Mountains put into a graveyard this way » ;
+  // Rise of the Deathbringer : « cards drawn this way » ; Builder's Bane : « artifacts you controlled that were put into a graveyard this way ».
+  const net = text.trim().replace(/\bput into their graveyard this way$/i, "put into a graveyard this way").replace(/\breturned to (?:its owner's hand|their owners' hands) this way$/i, "returned this way");
+  if (/^spells? countered this way$/i.test(net)) return { from: "stack" };
+  if (/^cards? drawn this way$/i.test(net)) return { from: "library", to: "hand" };
+  const lieu = /^([A-Z][a-z]+?)s? put into a graveyard this way$/.exec(net);
+  if (lieu && !/^(?:Card|Creature|Artifact|Enchantment|Land|Permanent)$/.test(lieu[1]!)) return { from: "battlefield", to: "graveyard", types: [lieu[1]!] };
+  const siens = /^(\w+) you controlled that (?:was|were) put into a graveyard this way$/i.exec(net);
+  if (siens) {
+    const rest = thisWayOf(`${siens[1]!} put into a graveyard this way`);
+    return rest ? { ...rest, from: "battlefield", controlled: true } : null;
+  }
+  if (net !== text.trim()) return thisWayOf(net);
   const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];

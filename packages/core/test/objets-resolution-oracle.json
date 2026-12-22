@@ -1,0 +1,559 @@
+[
+ {
+  "name": "Ancient Excavation",
+  "manaCost": "{2}{U}{B}",
+  "manaValue": 4,
+  "typeLine": "Instant",
+  "oracleText": "Draw cards equal to the number of cards in your hand, then discard a card for each card drawn this way.\nBasic landcycling {2} ({2}, Discard this card: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.)",
+  "colors": [
+   "B",
+   "U"
+  ]
+ },
+ {
+  "name": "Audacious Reshapers",
+  "manaCost": "{2}{R}",
+  "manaValue": 3,
+  "typeLine": "Creature — Human Artificer",
+  "oracleText": "{T}, Sacrifice an artifact: Reveal cards from the top of your library until you reveal an artifact card. Put that card onto the battlefield and the rest on the bottom of your library in a random order. This creature deals damage to you equal to the number of cards revealed this way.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Biomantic Mastery",
+  "manaCost": "{4}{G/U}{G/U}{G/U}",
+  "manaValue": 7,
+  "typeLine": "Sorcery",
+  "oracleText": "Draw a card for each creature target player controls, then draw a card for each creature another target player controls.",
+  "colors": [
+   "G",
+   "U"
+  ]
+ },
+ {
+  "name": "Bishop of Binding",
+  "manaCost": "{3}{W}",
+  "manaValue": 4,
+  "typeLine": "Creature — Vampire Cleric",
+  "oracleText": "When this creature enters, exile target creature an opponent controls until this creature leaves the battlefield.\nWhenever this creature attacks, target Vampire gets +X/+X until end of turn, where X is the power of the exiled card.",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Builder's Bane",
+  "manaCost": "{X}{X}{R}",
+  "manaValue": 1,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy X target artifacts. Builder's Bane deals damage to each player equal to the number of artifacts they controlled that were put into a graveyard this way.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Celeborn the Wise",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Elf Noble",
+  "oracleText": "Whenever you attack with one or more Elves, scry 1.\nWhenever you scry, Celeborn gets +1/+1 until end of turn for each card looked at while scrying this way.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Chorus of Might",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Instant",
+  "oracleText": "Until end of turn, target creature gets +1/+1 for each creature you control and gains trample.",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Clone Legion",
+  "manaCost": "{7}{U}{U}",
+  "manaValue": 9,
+  "typeLine": "Sorcery",
+  "oracleText": "For each creature target player controls, create a token that's a copy of that creature.",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Corpse Explosion",
+  "manaCost": "{1}{B}{R}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, exile a creature card from your graveyard.\nCorpse Explosion deals damage equal to the exiled card's power to each creature and each planeswalker.",
+  "colors": [
+   "B",
+   "R"
+  ]
+ },
+ {
+  "name": "Daxos of Meletis",
+  "manaCost": "{1}{W}{U}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "Daxos can't be blocked by creatures with power 3 or greater.\nWhenever Daxos deals combat damage to a player, exile the top card of that player's library. You gain life equal to that card's mana value. Until end of turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "U",
+   "W"
+  ]
+ },
+ {
+  "name": "Descent of the Dragons",
+  "manaCost": "{4}{R}{R}",
+  "manaValue": 6,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy any number of target creatures. For each creature destroyed this way, its controller creates a 4/4 red Dragon creature token with flying.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Disaster Radius",
+  "manaCost": "{5}{R}{R}",
+  "manaValue": 7,
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, reveal a creature card from your hand.\nDisaster Radius deals X damage to each creature your opponents control, where X is the revealed card's mana value.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Dwarven Shrine",
+  "manaCost": "{1}{R}{R}",
+  "manaValue": 3,
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a player casts a spell, this enchantment deals X damage to that player, where X is twice the number of cards in all graveyards with the same name as that spell.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Dying Wish",
+  "manaCost": "{1}{B}",
+  "manaValue": 2,
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature you control\nWhen enchanted creature dies, target player loses X life and you gain X life, where X is its power.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Fateful Tempest",
+  "manaCost": "{2}{R}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "Council's dilemma — Starting with you, each player votes for past or present. You mill a card for each past vote, then Fateful Tempest deals damage to each opponent equal to the total mana value of cards milled this way. Exile the top card of your library for each present vote. Until the end of your next turn, you may play the exiled cards.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Felothar the Steadfast",
+  "manaCost": "{1}{W}{B}{G}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Each creature you control assigns combat damage equal to its toughness rather than its power.\nCreatures you control can attack as though they didn't have defender.\n{3}, {T}, Sacrifice another creature: Draw cards equal to the sacrificed creature's toughness, then discard cards equal to its power.",
+  "power": "0",
+  "toughness": "5",
+  "colors": [
+   "B",
+   "G",
+   "W"
+  ]
+ },
+ {
+  "name": "First Responder",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Creature — Ogre Citizen",
+  "oracleText": "Vigilance\nAt the beginning of your end step, you may return another creature you control to its owner's hand, then put a number of +1/+1 counters equal to that creature's power on this creature.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Goblin Negotiation",
+  "manaCost": "{X}{R}{R}",
+  "manaValue": 2,
+  "typeLine": "Sorcery",
+  "oracleText": "Goblin Negotiation deals X damage to target creature. Create a number of 1/1 red Goblin creature tokens equal to the amount of excess damage dealt to that creature this way.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Hoard-Smelter Dragon",
+  "manaCost": "{4}{R}{R}",
+  "manaValue": 6,
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\n{3}{R}: Destroy target artifact. This creature gets +X/+0 until end of turn, where X is that artifact's mana value.",
+  "power": "5",
+  "toughness": "5",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Hunter's Edge",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Put a +1/+1 counter on target creature you control. Then that creature deals damage equal to its power to target creature you don't control.",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Ill-Timed Explosion",
+  "manaCost": "{2}{U}{R}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Draw two cards. Then you may discard two cards. When you do, Ill-Timed Explosion deals X damage to each creature, where X is the greatest mana value among cards discarded this way.",
+  "colors": [
+   "R",
+   "U"
+  ]
+ },
+ {
+  "name": "Industrial Advancement",
+  "manaCost": "{3}{R}",
+  "manaValue": 4,
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your end step, you may sacrifice a creature. If you do, look at the top X cards of your library, where X is that creature's mana value. You may put a creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Insatiable Hemophage",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "typeLine": "Creature — Nightmare",
+  "oracleText": "Mutate {2}{B} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nDeathtouch\nWhenever this creature mutates, each opponent loses X life and you gain X life, where X is the number of times this creature has mutated.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Jaws of Defeat",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control enters, target opponent loses life equal to the difference between that creature's power and its toughness.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Kefka, Court Mage // Kefka, Ruler of Ruin",
+  "manaValue": 5,
+  "typeLine": "Legendary Creature — Human Wizard // Legendary Creature — Avatar Wizard",
+  "faces": [
+   {
+    "name": "Kefka, Court Mage",
+    "manaCost": "{2}{U}{B}{R}",
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Whenever Kefka enters or attacks, each player discards a card. Then you draw a card for each card type among cards discarded this way.\n{8}: Each opponent sacrifices a permanent of their choice. Transform Kefka. Activate only as a sorcery.",
+    "power": "4",
+    "toughness": "5",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ]
+   },
+   {
+    "name": "Kefka, Ruler of Ruin",
+    "manaCost": "",
+    "typeLine": "Legendary Creature — Avatar Wizard",
+    "oracleText": "Flying\nWhenever an opponent loses life during your turn, you draw that many cards.",
+    "power": "5",
+    "toughness": "7",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Keldon Battlewagon",
+  "manaCost": "{5}",
+  "manaValue": 5,
+  "typeLine": "Artifact Creature — Juggernaut",
+  "oracleText": "Trample\nThis creature can't block.\nWhen this creature attacks, sacrifice it at end of combat.\nTap an untapped creature you control: This creature gets +X/+0 until end of turn, where X is the power of the creature tapped this way.",
+  "power": "0",
+  "toughness": "3",
+  "colors": []
+ },
+ {
+  "name": "Knollspine Dragon",
+  "manaCost": "{5}{R}{R}",
+  "manaValue": 7,
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nWhen this creature enters, you may discard your hand and draw cards equal to the damage dealt to target opponent this turn.",
+  "power": "7",
+  "toughness": "5",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Magmablood Archaic",
+  "manaCost": "{2/R}{2/R}{2/R}",
+  "manaValue": 6,
+  "typeLine": "Creature — Avatar",
+  "oracleText": "Reach, trample\nConverge — This creature enters with a +1/+1 counter on it for each color of mana spent to cast it.\nWhenever you cast an instant or sorcery spell, creatures you control get +1/+0 until end of turn for each color of mana spent to cast that spell.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Memory Deluge",
+  "manaCost": "{2}{U}{U}",
+  "manaValue": 4,
+  "typeLine": "Instant",
+  "oracleText": "Look at the top X cards of your library, where X is the amount of mana spent to cast this spell. Put two of them into your hand and the rest on the bottom of your library in a random order.\nFlashback {5}{U}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Mirkwood Elk",
+  "manaCost": "{5}{G}",
+  "manaValue": 6,
+  "typeLine": "Creature — Elk",
+  "oracleText": "Trample\nWhenever this creature enters or attacks, return target Elf card from your graveyard to your hand. You gain life equal to that card's power.",
+  "power": "6",
+  "toughness": "6",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Muzzio, Visionary Architect",
+  "manaCost": "{1}{U}{U}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Human Artificer",
+  "oracleText": "{3}{U}, {T}: Look at the top X cards of your library, where X is the greatest mana value among artifacts you control. You may put an artifact card from among them onto the battlefield. Put the rest on the bottom of your library in any order.",
+  "power": "1",
+  "toughness": "3",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Necrosynthesis",
+  "manaCost": "{1}{B}",
+  "manaValue": 2,
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nEnchanted creature has \"Whenever another creature dies, put a +1/+1 counter on this creature.\"\nWhen enchanted creature dies, look at the top X cards of your library, where X is its power. Put one of those cards into your hand and the rest on the bottom of your library in a random order.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Orphans of the Wheat",
+  "manaCost": "{1}{W}",
+  "manaValue": 2,
+  "typeLine": "Creature — Human",
+  "oracleText": "Whenever this creature attacks, tap any number of untapped creatures you control. This creature gets +1/+1 until end of turn for each creature tapped this way.",
+  "power": "2",
+  "toughness": "1",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Profane Transfusion",
+  "manaCost": "{6}{B}{B}{B}",
+  "manaValue": 9,
+  "typeLine": "Sorcery",
+  "oracleText": "Two target players exchange life totals. You create an X/X colorless Horror artifact creature token, where X is the difference between those players' life totals.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Renewed Solidarity",
+  "manaCost": "{2}{W}",
+  "manaValue": 3,
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +1/+0.\nAt the beginning of your end step, for each token you control of the chosen type that entered this turn, create a token that's a copy of it.",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Ruinous Intrusion",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Instant",
+  "oracleText": "Exile target artifact or enchantment. Put X +1/+1 counters on target creature you control, where X is the mana value of the permanent exiled this way.",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Shrine of Burning Rage",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "typeLine": "Artifact",
+  "oracleText": "At the beginning of your upkeep and whenever you cast a red spell, put a charge counter on this artifact.\n{3}, {T}, Sacrifice this artifact: It deals damage equal to the number of charge counters on it to any target.",
+  "colors": []
+ },
+ {
+  "name": "Skullmulcher",
+  "manaCost": "{4}{G}",
+  "manaValue": 5,
+  "typeLine": "Creature — Elemental",
+  "oracleText": "Devour 1 (As this creature enters, you may sacrifice any number of creatures. It enters with that many +1/+1 counters on it.)\nWhen this creature enters, draw a card for each creature it devoured.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Soul's Grace",
+  "manaCost": "{1}{W}",
+  "manaValue": 2,
+  "typeLine": "Instant",
+  "oracleText": "You gain life equal to target creature's power.",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Surrounded by Orcs",
+  "manaCost": "{3}{U}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Amass Orcs 3, then target player mills X cards, where X is the amassed Army's power. (To amass Orcs 3, put three +1/+1 counters on an Army you control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature token first.)",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Swift Silence",
+  "manaCost": "{2}{W}{U}{U}",
+  "manaValue": 5,
+  "typeLine": "Instant",
+  "oracleText": "Counter all other spells. Draw a card for each spell countered this way.",
+  "colors": [
+   "U",
+   "W"
+  ]
+ },
+ {
+  "name": "Terastodon",
+  "manaCost": "{6}{G}{G}",
+  "manaValue": 8,
+  "typeLine": "Creature — Elephant",
+  "oracleText": "When this creature enters, you may destroy up to three target noncreature permanents. For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant creature token.",
+  "power": "9",
+  "toughness": "9",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "The Ancient One",
+  "manaCost": "{U}{B}",
+  "manaValue": 2,
+  "typeLine": "Legendary Creature — Spirit God",
+  "oracleText": "Descend 8 — The Ancient One can't attack or block unless there are eight or more permanent cards in your graveyard.\n{2}{U}{B}: Draw a card, then discard a card. When you discard a card this way, target player mills cards equal to its mana value.",
+  "power": "8",
+  "toughness": "8",
+  "colors": [
+   "B",
+   "U"
+  ]
+ },
+ {
+  "name": "Tomb Blade",
+  "manaCost": "{4}{B}{B}",
+  "manaValue": 6,
+  "typeLine": "Artifact Creature — Necron",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, that player loses life equal to the number of creatures they control unless they sacrifice a creature of their choice.\nUnearth {6}{B}{B}",
+  "power": "5",
+  "toughness": "4",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Venom, Deadly Devourer",
+  "manaCost": "{2}{B}{G}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Symbiote Villain",
+  "oracleText": "Vigilance, menace\n{3}: Exile target creature card from a graveyard. When you do, put X +1/+1 counters on target Symbiote, where X is the exiled card's toughness.",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "B",
+   "G"
+  ]
+ },
+ {
+  "name": "Volcanic Vision",
+  "manaCost": "{5}{R}{R}",
+  "manaValue": 7,
+  "typeLine": "Sorcery",
+  "oracleText": "Return target instant or sorcery card from your graveyard to your hand. Volcanic Vision deals damage equal to that card's mana value to each creature your opponents control. Exile Volcanic Vision.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Wanderwine Farewell",
+  "manaCost": "{5}{U}{U}",
+  "manaValue": 7,
+  "typeLine": "Kindred Sorcery — Merfolk",
+  "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nReturn one or two target nonland permanents to their owners' hands. Then if you control a Merfolk, create a 1/1 white and blue Merfolk creature token for each permanent returned to its owner's hand this way.",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Weight of Spires",
+  "manaCost": "{R}",
+  "manaValue": 1,
+  "typeLine": "Instant",
+  "oracleText": "Weight of Spires deals damage to target creature equal to the number of nonbasic lands that creature's controller controls.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Windswift Slice",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "typeLine": "Instant",
+  "oracleText": "Target creature you control deals damage equal to its power to target creature you don't control. Create a number of 1/1 green Elf Warrior creature tokens equal to the amount of excess damage dealt this way.",
+  "colors": [
+   "G"
+  ]
+ }
+]

@@ -2,8 +2,9 @@ import { addContinuousEffect } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
-import { creatureStats, hasKeyword, isCreature } from "../combat.js";
-import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches, withThresholdBounds } from "../effects.js";
+import { creatureStats, hasKeyword, isCreature, objectInfo, type ObjectInfo } from "../combat.js";
+import { V } from "../reducer-variables.js";
+import { type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
@@ -76,6 +77,10 @@ interface EffectState {
   exiledPower?: Record<PlayerId, number>;
   /** Coalition Relic : les marqueurs retirés par « remove all … counters from ~ ». */
   countersRemoved?: number;
+  /** Madcap Experiment : le nombre de cartes révélées par le dernier `revealUntil`. */
+  revealedCount?: number;
+  /** Surrounded by Orcs : l'Armée du dernier `amass`. */
+  amassed?: CardInstanceId;
   /** Stinging Study : le commandant choisi pour « a commander you own » (celui qui en a deux). */
   commanderChosen?: CardInstanceId;
   /** Tevesh Szat, Doom of Fools : le permanent sacrifié par le coût facultatif (`mayPayCost`) était un commandant. */
@@ -100,6 +105,8 @@ interface EffectState {
   current: number;
   /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
   moves: Record<number, MoveRecord[]>;
+  /** Le type de chaque effet : « up to three target … » donne un effet par cible, comptés ensemble par « … this way ». */
+  kinds: Effect["type"][];
 }
 
 /** Un déplacement de carte pendant un effet : zones et type de carte juste avant (dernière information connue). */
@@ -111,6 +118,8 @@ export interface MoveRecord {
   /** Son contrôleur juste avant (« creatures you controlled that were destroyed this way »). */
   controllerId: PlayerId;
   token?: boolean;
+  /** Ses valeurs juste avant (608.2h). */
+  info: ObjectInfo;
 }
 
 export function makeEffectContext(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]) {
@@ -136,7 +145,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const state: EffectState = {
     dealt: 0,
     exiledThisWay: [],
-    moves: {},
+    // 603.12 : une capacité réflexe (« When you do, … cards discarded this way ») connaît la résolution qui l'a créée.
+    moves: ability?.reprise ? { [-1]: ability.reprise.moves } : {},
+    kinds: effects.map((e) => e.type),
+    ...(ability?.reprise?.dieRoll !== undefined ? { dieRoll: ability.reprise.dieRoll } : {}),
+    ...(ability?.reprise?.amassed ? { amassed: ability.reprise.amassed } : {}),
     foundInGraveyard: false,
     lost: 0,
     lastExiled: undefined,
@@ -196,6 +209,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         // 202.3 : valeur de mana d'un permanent (valeurs copiables ; un jeton sans coût vaut 0).
         if ("greatest" in q) return q.greatest === "manaValue" ? Math.max(0, ...allMatching(q.filter).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]));
         if ("evenDice" in q) return (state.diceResults ?? []).filter((r) => r % 2 === 0).length;
+        if ("sacrificed" in q && q.linked && !(ability?.sacrificedStats ?? source.sacrificedStats)) {
+          // Bishop of Binding : sans carte exilée pour un coût, « the exiled card » est celle que la source a exilée (607.2a).
+          const porteur = ability?.sourceId ?? source.instanceId;
+          return Math.max(0, ...Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === porteur).map((c) => objectInfo(g, c)[q.sacrificed]));
+        }
         if ("sacrificed" in q) return Math.max(0, (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats ?? (ability ? g.cards[ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("sharedTypeAttackers" in q) {
@@ -256,6 +274,34 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         if ("eventAmount" in q) return eventAmount;
         if ("lifeLostThisWay" in q) return state.lost;
+        if ("lifeDifference" in q) return Math.abs((player(q.lifeDifference[0])?.life ?? 0) - (player(q.lifeDifference[1])?.life ?? 0));
+        if ("excessDamage" in q) return V.excessDamage;
+        if ("revealedCount" in q) return state.revealedCount ?? 0;
+        if ("timesMutated" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).timesMutated ?? 0;
+        if ("devoured" in q) {
+          const eaten = ((ability ? g.cards[ability.sourceId] : undefined) ?? source).devoured ?? [];
+          return q.devoured ? eaten.filter((line) => new RegExp(`\\b${q.devoured}\\b`).test(line)).length : eaten.length;
+        }
+        if ("sameNameAsEventSpell" in q) {
+          const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+          if (!spell || spell.faceDown) return 0;
+          const spellName = cardName(g, spell);
+          return Object.values(g.players).flatMap((p) => p.zones.graveyard).filter((id) => id !== spell.instanceId && cardName(g, g.cards[id]!) === spellName).length;
+        }
+        if ("objet" in q) {
+          const { ref, way, value } = q.objet;
+          if (value === "cardTypes") return new Set(movedThisWay(state, way ?? {}, undefined, caster.id).flatMap((m) => CARD_TYPES_ALL.filter((t) => new RegExp(`\\b${t}\\b`).test(m.typeLine)))).size;
+          const event = ref === "event" && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+          const army = ref === "army" && state.amassed ? g.cards[state.amassed] : undefined;
+          const infos =
+            ref === "moved"
+              ? movedThisWay(state, way ?? {}, undefined, caster.id).map((m) => m.info)
+              : typeof ref === "number"
+                ? [infosAtStart[ref]]
+                : [event?.zone === "battlefield" ? objectInfo(g, event) : event && ability?.eventStats ? { ...objectInfo(g, event), ...ability.eventStats } : army ? objectInfo(g, army) : undefined];
+          const of = (i: ObjectInfo) => (value === "sum" ? i.power + i.toughness : value === "difference" ? Math.abs(i.power - i.toughness) : i[value]);
+          return Math.max(0, ...infos.map((i) => (i ? of(i) : 0)));
+        }
         if ("thisWay" in q) return countThisWay(state, q.thisWay, ability?.sourceId ?? source.instanceId, caster.id);
         // Stinging Study : « the mana value of a commander you own … » : avec deux commandants, le joueur choisit lequel (608.2d), une fois par résolution.
         if ("count" in q && q.count.kind === "commanderManaValue" && q.count.choose) {
@@ -271,7 +317,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         // 107.1b : un calcul négatif (« minus ») vaut 0.
         if ("count" in q) return Math.max(0, countValue(g, q.count, self ?? source));
         if ("playerCount" in q) {
-          const who = q.playerCount.of === "event" ? eventPlayer : player(q.playerCount.of);
+          const of = q.playerCount.of;
+          const who = of === "event" ? eventPlayer : typeof of === "object" ? (controllers[of.controllerOf] ? g.players[controllers[of.controllerOf]!] : undefined) : player(of);
           return who ? Math.max(0, countValue(g, q.playerCount.count, { ...(self ?? source), controllerId: who.id })) : 0;
         }
         if ("blockingSelf" in q) {
@@ -309,6 +356,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventSpell" in q) {
           const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
           if (!record) return 0;
+          if (q.eventSpell === "colorsSpent") return record.colorsSpent ?? 0;
           if (q.eventSpell === "manaSpent") return record.manaSpent ?? 0;
           // Ancient Cellarspawn : « the difference » entre la valeur de mana et le mana dépensé.
           if (q.eventSpell === "underpaid") return Math.max(0, record.manaValue - (record.manaSpent ?? record.manaValue));
@@ -343,7 +391,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           if (self?.zone !== "battlefield" && ability?.sourceStats) return Math.max(0, ability.sourceStats[q.stat]);
           return self ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
         }
-        if (q.of === "event") {
+        // Dying Wish : « target player loses X life and you gain X life, where X is its power » : un joueur ciblé n'a pas de force, « its » est l'objet de l'événement.
+        if (q.of === "event" || targets[q.of]?.kind === "player") {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           if (e && e.zone === "battlefield" && isCreature(g, e)) return Math.max(0, creatureStats(g, e)[q.stat]);
           // La créature est morte : sa dernière information connue (608.2h).
@@ -361,6 +410,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       },
     });
   // Force et endurance des cibles au début de la résolution (« Exile target creature. Its controller gains life equal to its power. »).
+  // Toutes les valeurs des cibles au début de la résolution (« that card's power » après l'avoir renvoyée en main, 608.2h).
+  const infosAtStart = targets.map((t, i) => (legal[i] && t.kind === "card" && g.cards[t.id] ? objectInfo(g, g.cards[t.id]!) : undefined));
   // Valeur de mana des cibles au début de la résolution (Aura Mutation : « that enchantment's mana value » après l'avoir détruit).
   const manaValueAtStart = targets.map((t, i) => {
     const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
@@ -520,7 +571,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       // Raise the Palisade : le type choisi en lançant le sort (« that aren't of the chosen type »).
       .filter((c) => {
         if (!filter.chosenType) return true;
-        const chosen = source.chosenType;
+        const chosen = source.chosenType ?? (ability ? g.cards[ability.sourceId]?.chosenType : undefined);
         const has = !!chosen && hasCreatureType(g, c, chosen);
         return filter.chosenType === "is" ? has : !has;
       })
@@ -612,8 +663,43 @@ export type EffectContext = ReturnType<typeof makeEffectContext>;
  * « … this way » : le nombre de cartes de ce genre déplacées par l'effet précédent le plus récent qui en a déplacé
  * (« Destroy all creatures. You gain 1 life for each creature destroyed this way. »).
  */
-export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, playerId?: PlayerId): number {
-  const fits = (m: MoveRecord) =>
+/** Les types de carte (205.2a) comptés par « for each card type among cards discarded this way ». */
+const CARD_TYPES_ALL = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
+
+/**
+ * 603.12 : ce qu'une capacité réflexe doit savoir de la résolution qui la crée, si son texte y renvoie (Ill-Timed Explosion : « cards discarded
+ * this way » ; Ancient Bronze Dragon : « the result » ; Foray of Orcs : « the amassed Army » ; Venom : « the exiled card »).
+ */
+export function repriseDe(state: EffectState, suite: SpellEffects): Pick<NonNullable<CardInstance["ability"]>, "reprise" | "sacrificedStats"> {
+  const lu = JSON.stringify(suite);
+  if (!/"(?:thisWay|dieRoll|linked)"|"ref":"(?:moved|army)"/.test(lu)) return {};
+  const moves = Array.from({ length: state.current + 2 }, (_, k) => deplaces(state, state.current - k)).find((l) => l.length > 0) ?? [];
+  const exilee = lu.includes('"linked"') ? moves.filter((m) => m.to === "exile").at(-1)?.info : undefined;
+  return {
+    reprise: { moves, ...(state.dieRoll !== undefined ? { dieRoll: state.dieRoll } : {}), ...(state.amassed ? { amassed: state.amassed } : {}) },
+    ...(exilee ? { sacrificedStats: { power: exilee.power, toughness: exilee.toughness, manaValue: exilee.manaValue } } : {}),
+  };
+}
+
+/** Les déplacements de l'effet `i` et des effets du même type juste avant lui (Terastodon : une destruction par cible). */
+function deplaces(state: EffectState, i: number): MoveRecord[] {
+  const found = [...(state.moves[i] ?? [])];
+  for (let j = i - 1; j >= 0 && state.kinds[j] === state.kinds[i]; j--) found.unshift(...(state.moves[j] ?? []));
+  return found;
+}
+
+/** Les déplacements « this way » de ce genre : ceux de l'effet précédent le plus récent qui en a fait. */
+export function movedThisWay(state: EffectState, w: ThisWay, sourceId?: string, playerId?: PlayerId): MoveRecord[] {
+  for (let i = state.current; i >= -1; i--) {
+    const found = deplaces(state, i).filter(fitsThisWay(w, sourceId, playerId));
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
+const fitsThisWay =
+  (w: ThisWay, sourceId?: string, playerId?: PlayerId) =>
+  (m: MoveRecord): boolean =>
     !(w.other && m.cardId === sourceId) &&
     !(w.controlled && m.controllerId !== playerId) &&
     !(w.nontoken && m.token) &&
@@ -622,8 +708,11 @@ export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, 
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&
     (!w.anyTypes || w.anyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine))) &&
     !(w.notTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine));
-  for (let i = state.current; i >= 0; i--) {
-    const found = (state.moves[i] ?? []).filter(fits);
+
+export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, playerId?: PlayerId): number {
+  const fits = fitsThisWay(w, sourceId, playerId);
+  for (let i = state.current; i >= -1; i--) {
+    const found = deplaces(state, i).filter(fits);
     if (w.sharedTypes) {
       // Les types de carte (avant « — ») : un même ensemble pour au moins deux cartes.
       const sets = found.map((m) => [...new Set(m.typeLine.split("—")[0]!.split(/\s+/).filter(Boolean))].sort().join(" "));

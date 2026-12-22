@@ -7,6 +7,7 @@
 import { amount, escapeRe, NUM, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import type { Amount, Effect, PermanentFilter } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
+import { parseChezJoueur } from "../statics-decomptes.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
@@ -339,6 +340,15 @@ export function lireDefausseDivers(c: Lecture): boolean {
   if ((m = /^(target opponent) loses (\d+) life unless they sacrifice a nonland permanent of their choice or discard a card$/i.exec(s))) {
     result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, target: target(playerTarget(m[1]!)) });
     return true;
+  }
+  // Tomb Blade : « that player loses life equal to the number of creatures they control unless they sacrifice a creature of their choice ».
+  if ((m = /^that player loses life equal to (.+?) unless they sacrifice (an? [^,]+?) of their choice$/i.exec(s))) {
+    const lifeCount = parseChezJoueur(m[1]!);
+    const sacrifice = parsePermanentFilter(m[2]!.replace(/^an? /i, ""));
+    if (lifeCount && sacrifice) {
+      result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: 0, repeatX: false, event: true, lifeCount, sacrifice });
+      return true;
+    }
   }
   if ((m = /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card$/i.exec(s))) {
     result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[1]!, 10), repeatX: c.repeatProcessX });
