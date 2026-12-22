@@ -3,6 +3,7 @@ import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
 import { maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
+import { CARD_TYPES } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
@@ -277,7 +278,24 @@ export function emit(g: GameState, event: TriggerEvent): void {
     const p = g.players[event.playerId]!;
     p.toGraveyardThisTurn = { turn: g.turn.number, count: (p.toGraveyardThisTurn?.turn === g.turn.number ? p.toGraveyardThisTurn.count : 0) + 1 };
   }
+  if (event.type === "toGraveyard" && (event.from === "hand" || event.from === "library")) noteTurnCount(g, event.playerId, (n) => ({ handOrLibraryToGraveyard: (n.handOrLibraryToGraveyard ?? 0) + 1 }));
+  if (event.type === "discarded") noteTurnCount(g, event.playerId, (n) => ({ discarded: (n.discarded ?? 0) + 1 }));
+  if (event.type === "sacrificed") {
+    const types = CARD_TYPES.filter((t) => new RegExp(`\\b${t}\\b`).test(event.typeLine));
+    noteTurnCount(g, event.controllerId, (n) => ({ sacrificed: (n.sacrificed ?? 0) + 1, sacrificedTypes: [...new Set([...(n.sacrificedTypes ?? []), ...types])] }));
+  }
+  if (event.type === "enters" && g.cards[event.cardId] && !g.cards[event.cardId]!.isToken && isCreature(g, g.cards[event.cardId]!)) {
+    noteTurnCount(g, g.cards[event.cardId]!.controllerId, (n) => ({ nontokenCreaturesEntered: (n.nontokenCreaturesEntered ?? 0) + 1 }));
+  }
   (g.events ??= []).push(event);
+}
+
+/** Complète l'historique du tour d'un joueur (`turnCounts`), remis à zéro à chaque nouveau tour. */
+function noteTurnCount(g: GameState, playerId: PlayerId, add: (now: NonNullable<PlayerState["turnCounts"]>) => Partial<NonNullable<PlayerState["turnCounts"]>>): void {
+  const p = g.players[playerId];
+  if (!p) return;
+  const now = p.turnCounts?.turn === g.turn.number ? p.turnCounts : { turn: g.turn.number };
+  p.turnCounts = { ...now, ...add(now) };
 }
 
 /** Annonce les cartes meulées d'un joueur (701.17) : un événement groupé, puis un par carte (déclencheurs « one or more » et « a player mills a card »). */

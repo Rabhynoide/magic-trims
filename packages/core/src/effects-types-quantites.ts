@@ -3,7 +3,7 @@ import { type PermanentFilter } from "./effects-types-filtres.js";
 
 /** Ce qu'on compte chez chaque joueur : ses permanents (« they control ») ou ses cartes dans une zone (« in their graveyard »). */
 /** `lifeFraction` : Dire Fleet Ravager, « a third of their life, rounded up » (107.1a) : ⌈vie / n⌉ (0 si la vie est négative). */
-export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] } | { lifeFraction: number; /** « rounded down » (107.1a) au lieu de « rounded up ». */ down?: boolean };
+export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] } | { lifeFraction: number; /** « rounded down » (107.1a) au lieu de « rounded up ». */ down?: boolean } | /** « the number of cards in their hand minus 4 », « the life that player lost this turn » : un décompte du moteur (écrit pour « you »), évalué avec ce joueur pour contrôleur. */ { count: CountSpec } | /** Deadly Tempest : « the number of creatures they controlled that were destroyed this way ». */ { thisWay: ThisWay };
 
 
 /**
@@ -127,7 +127,7 @@ export type Quantity =
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
-  | { eventSpell: "colors" | "manaValue" | "underpaid" }
+  | { eventSpell: "colors" | "manaValue" | "underpaid" | /** « the amount of mana spent to cast that spell ». */ "manaSpent" }
   /** Immortus : « for each card you've drawn this turn ». */
   | { drawnThisTurn: true }
   /** Modular (702.43a) : « its +1/+1 counters » : les marqueurs qu'avait la créature morte (dernière information connue). */
@@ -136,6 +136,8 @@ export type Quantity =
   | { eventAuras: true }
   /** Transcendence : « for each 1 life you lost » (la quantité de l'événement déclencheur). */
   | { eventAmount: true }
+  /** Blood Tyrant : « for each 1 life lost this way » (la perte réelle de l'effet précédent). */
+  | { lifeLostThisWay: true }
   /** Ferrafor, Young Yew : « the number of counters among creatures target player controls » (n° de la cible joueur). */
   | { countersAmongOf: number }
   /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
@@ -164,6 +166,8 @@ export type Quantity =
    * déplacées par l'effet précédent de la même résolution (le plus récent qui en a déplacé), avec leur zone de départ / d'arrivée et leur type.
    */
   | { thisWay: ThisWay }
+  /** Karma, Viseling, Anathemancer : un décompte chez le joueur de l'événement (« Swamps they control ») ou chez le joueur ciblé (n° de cible, relié par `bindThatPlayer`). */
+  | { playerCount: { of: number | "event"; count: CountSpec } }
   /** Décompte des effets statiques (`parseCount` de statics.ts), réutilisé par les effets : domaine (Gaea's Might), « other creature you control », « opponent you have »… */
   | { count: CountSpec };
 
@@ -176,6 +180,10 @@ export interface ThisWay {
   /** « an instant or sorcery card » : au moins un de ces types (en plus de `types`). */
   anyTypes?: string[];
   notTypes?: string[];
+  /** Kaya's Wrath : « creatures you controlled that were destroyed this way » (contrôlées juste avant par le contrôleur ; avec `perPlayer` : par chaque joueur, Deadly Tempest). */
+  controlled?: boolean;
+  /** Ceaseless Conflict : « nontoken creature … ». */
+  nontoken?: boolean;
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */
   sharedTypes?: boolean;
   /** Arid Archway : « If another Desert was returned this way » (une carte autre que la source). */

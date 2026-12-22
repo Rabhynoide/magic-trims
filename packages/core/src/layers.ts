@@ -453,7 +453,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             affects: applies, affectsOne: appliesOne,
             apply: (o, _w, oid) => {
               const pc = s.perCount;
-              const times = pc ? (pc.kind === "ownCounters" ? (g.cards[oid]?.counters[pc.counter] ?? 0) : count(pc, src)) : 1;
+              const times = pc ? (pc.kind === "ownCounters" ? (g.cards[oid]?.counters[pc.counter] ?? 0) : pc.kind === "ownColors" ? o.colors.length : count(pc, src)) : 1;
               return addPt(s.power * times, s.toughness * times)(o);
             },
           });

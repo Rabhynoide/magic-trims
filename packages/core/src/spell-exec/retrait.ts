@@ -3,7 +3,7 @@ import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.j
 import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
-import { colorsOf, creatureStats, isCreature } from "../combat.js";
+import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "../combat.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
 import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
@@ -742,7 +742,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
           const name = cardName(g, c);
-          if (isCreature(g, c)) state.sacrificedStats = { ...creatureStats(g, c), manaValue: c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0) };
+          state.sacrificedStats = sacrificedInfo(g, c);
           sacrificePermanent(g, c);
           log(g, null, `${p.name} sacrifie ${name}.`);
         }
@@ -1194,7 +1194,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       const name = cardName(g, chosen);
       // 603.12 : la capacité réflexe qui suit lit la créature sacrifiée (« that creature's power »).
-      if (ability && isCreature(g, chosen)) ability.sacrificedStats = { ...creatureStats(g, chosen), manaValue: chosen.faceDown ? 0 : (g.cardData[chosen.cardId]?.manaValue ?? 0) };
+      if (ability) ability.sacrificedStats = sacrificedInfo(g, chosen);
       sacrificePermanent(g, chosen);
       // Victimize : « Sacrifice a creature. If you do, … » (`ifPaid`).
       state.paid = state.optionalDone = true;

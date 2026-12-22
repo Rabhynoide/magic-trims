@@ -14,6 +14,8 @@
  */
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
+import { parseChezJoueur } from "./statics-decomptes.js";
+import type { CountSpec } from "./statics.js";
 
 /** Lecture d'une phrase sans sa quantité (même carte, contexte neuf) : ses effets et ses cibles, ou `null`. */
 type InnerParse = (sentence: string, shiftTargets?: boolean) => { effects: Effect[]; targets: TargetSpec[] } | null;
@@ -169,11 +171,21 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     const owned = !tg && read.targets.length === 0 ? /^the number of (.+?) target (player|opponent) controls$/i.exec(qText) : null;
     // Le nom au pluriel (« Islands ») se lit au singulier pour `countOf` (« Island you control » : `perPermanent`).
     const per = owned ? countOf(`${owned[1]!.replace(/s$/i, "")} you control`) : null;
+    // Gerrard Capashen, Tibalt : « the number of cards in target opponent's hand » : le même décompte, chez la cible ajoutée à la lecture.
+    const chez = !tg && read.targets.length === 0 ? chezLaCible(qText) : null;
     let q: Amount | null;
     if (owned && per && typeof per === "object" && "perPermanent" in per && !per.all) {
       read.targets.push(owned[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true });
       q = { ...per, ofPlayer: 0 };
+    } else if (chez && (!owned || !per)) {
+      read.targets.push(chez.target);
+      q = { q: { playerCount: { of: 0, count: chez.count } } };
     } else q = quantityOf(qText, read.targets.length - 1);
+    // Mjölnir : « … to each opponent equal to the number of tapped creatures that opponent controls » : propre à chaque joueur touché.
+    if (q && typeof q === "object" && "q" in q && "playerCount" in q.q && /\beach (?:opponent|player)\b/i.test(m[1]!)) {
+      if (q.plus || q.half) return null;
+      q = { perPlayer: { count: q.q.playerCount.count }, ...(q.times ? { times: q.times } : {}), ...(q.negative ? { negative: true } : {}) };
+    }
     if (q && typeof q === "object" && "q" in q && "graveyard" in q.q && ofTarget !== undefined) q.q.graveyard.of = ofTarget;
     else if (ofTarget !== undefined) return null;
     if (!q || (typeof q === "object" && "perPermanent" in q && q.ofPlayer === undefined && OTHER_PLAYER.test(m[2]!))) return null;
@@ -188,6 +200,17 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
       }
     }
     return n > 0 && !hasSpellX(read.effects) ? read : null;
+  }
+  // Gerrard Capashen : « you gain 1 life for each card in target opponent's hand ».
+  if ((m = /^(.+?) for each (.+)$/i.exec(s)) && !/\bX\b/.test(s) && !OTHER_PLAYER.test(m[1]!) && !/\btarget\b/i.test(m[1]!)) {
+    const chez = /'s (?:hand|graveyard|library)$/i.test(m[2]!) ? chezLaCible(m[2]!) : null;
+    const read = chez ? inner(m[1]!, false) : null;
+    if (chez && read && read.effects.length === 1 && read.targets.length === 0) {
+      read.targets.push(chez.target);
+      const numeric = slots(read.effects[0]!).filter((slot) => typeof slot.value === "number" && slot.value > 0);
+      const scaled = numeric.length === 1 ? times({ q: { playerCount: { of: 0, count: chez.count } } }, numeric[0]!.value as number) : null;
+      if (scaled && numeric[0]!.set(scaled)) return read;
+    }
   }
   // Borrowing 100,000 Arrows : « Draw a card for each tapped creature target opponent controls ».
   if ((m = /^(.+?) for each (.+?) ()target (player|opponent) controls$/i.exec(s)) && !/\bX\b/.test(s) && !OTHER_PLAYER.test(m[1]!) && !/\btarget\b|\banother$/i.test(m[2]!)) {
@@ -228,6 +251,16 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
   return null;
 }
 
+/** « … target player controls », « … in target opponent's hand » : le joueur ciblé et le décompte (écrit pour « you ») à évaluer chez lui. */
+function chezLaCible(text: string): { target: TargetSpec; count: CountSpec } | null {
+  const m = /\btarget (player|opponent)(?: controls\b|'s (?:hand|graveyard|library)\b)/i.exec(text);
+  if (!m || (text.match(/\btarget\b/gi) ?? []).length > 1) return null;
+  const chez = text.replace(/\btarget (?:player|opponent)\b/i, "that player");
+  const count = parseChezJoueur(chez) ?? null;
+  if (!count) return null;
+  return { target: m[1]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true }, count };
+}
+
 /**
  * Une phrase entière restée non lue (avec son point, son mot de capacité, son « Then ») : sa quantité en facteur,
  * ou `null`. Une condition de tête (« If you do, … ») renvoie aux phrases d'avant : pas relue hors contexte.
@@ -248,7 +281,10 @@ export function parseFactoredSentence(sentence: string, inner: InnerParse): { ef
     /^(?:you )?create\b/i.test(each[2]!) &&
     (/^(?:[a-z-]+ )*(?:creature|permanent|land|artifact|enchantment)(?: card)?s? (?:in your graveyard|you control)$/i.test(each[1]!) ||
       (/^(?:spells? you've cast this turn|opponents?(?: you have| you attacked this turn)?)$/i.test(each[1]!) && !/\b(?:that (?:player|opponent)|they|their|them)\b/i.test(each[2]!)));
-  if (each && (eachCreate || thisWayOf(each[1]!) || /^(?:coin )?flip you win$/i.test(each[1]!))) return parseFactoredQuantity(`${each[2]!} for each ${each[1]!}`, inner);
+  // Great Unclean One : « for each opponent who has less life than you, create … » ; Eumidian Hatchery : « for each hatchling counter on it, create … » :
+  // tout décompte lu, tant que l'effet ne renvoie pas à l'objet ou au joueur compté (« a token that's a copy of it », « attached to that Rat »).
+  const eachKnown = each && !eachCreate && /^(?:you )?create\b/i.test(each[2]!) && !/^(?:opponents?|players?)$/i.test(each[1]!) && !/\b(?:that|those|it|its|them|they|their)\b/i.test(each[2]!.replace(/"[^"]*"/g, "")) && !!countOf(each[1]!);
+  if (each && (eachCreate || eachKnown || thisWayOf(each[1]!) || /^(?:coin )?flip you win$/i.test(each[1]!))) return parseFactoredQuantity(`${each[2]!} for each ${each[1]!}`, inner);
   if (/^(?:if|when|whenever|otherwise|as long as|unless|for each|each time)\b/i.test(s)) return null;
   return parseFactoredQuantity(s, inner);
 }
@@ -270,7 +306,10 @@ function equalToAsX(s: string): string | null {
   ];
   for (const [re, make] of rules) {
     const m = re.exec(s);
-    if (m && !/\b(?:rather than|instead|plus|minus|half|the difference|the result)\b/i.test(m[m.length - 1]!) && !/\btwice\b(?! its (?:power|toughness)$)/i.test(m[m.length - 1]!)) return make(m);
+    if (!m) continue;
+    // Un calcul (« plus », « minus », « half », « twice ») seulement si la quantité entière se lit.
+    const last = m[m.length - 1]!;
+    if (!/\b(?:rather than|instead|the difference|the result)\b/i.test(last) && (!/\b(?:plus|minus|half|twice)\b(?! its (?:power|toughness)$)/i.test(last) || quantityOf(last, -1))) return make(m);
   }
   return null;
 }

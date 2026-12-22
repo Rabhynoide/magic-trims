@@ -892,6 +892,8 @@ export interface PlayerState {
   surveilsThisTurn?: { turn: number; count: number };
   /** Points de vie gagnés ce tour (Sanguine Indulgence : « if you've gained 3 or more life this turn »). */
   lifeGainedThisTurn?: { turn: number; amount: number };
+  /** Ce que ce joueur a fait ce tour (décomptes « this turn », `CountSpec` « turnCount ») : cartes défaussées, permanents sacrifiés et leurs types de carte, créatures non-jetons arrivées sous son contrôle. */
+  turnCounts?: { turn: number; discarded?: number; sacrificed?: number; sacrificedTypes?: string[]; nontokenCreaturesEntered?: number; /** Cartes mises dans son cimetière depuis la main ou la bibliothèque. */ handOrLibraryToGraveyard?: number };
   /** Dernier tour où ce joueur a déclaré des attaquants (« if you attacked this turn », Raid). */
   attackedTurn?: number;
   /** Rose, Cutthroat Raider : les joueurs attaqués ce tour (« for each opponent you attacked »). */

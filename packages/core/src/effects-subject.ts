@@ -10,7 +10,8 @@
  */
 import { NUM, amount, neg, parsePermanentFilter, playerTarget } from "./effects-filters.js";
 import { NAMED_TOKEN_RE, parseToken } from "./effects-helpers.js";
-import { countOf, negate, quantityOf } from "./effects-variable.js";
+import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
+import { parseChezJoueur } from "./statics-decomptes.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 
 /** Le jeton se lit en entier : « with flying », « with trample and "…" » (mots-clés simples et capacités entre guillemets, rien d'autre). */
@@ -24,13 +25,24 @@ function plainToken(text: string): boolean {
 const SUBJECT = "(you|the opponent with the most life among your opponents|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
-export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
+export const PER_PLAYER = /\b(?:they|their|that (?:player|opponent)|attacking them|its controller|he|she)\b/i;
 
 /**
  * Quantité propre à chaque joueur touché : « creature they control », « cards in their hand », « creature card in their graveyard »
  * (après « the number of » ou « for each »). Évaluée séparément pour chaque joueur à la résolution (`Amount.perPlayer`).
  */
 export function perPlayerCount(text: string): Amount | null {
+  const simple = perPlayerSimple(text);
+  if (simple) return simple;
+  // Archfiend of Despair : « the life that player lost this turn » ; Price of Progress : « twice the number of nonbasic lands that player controls ».
+  // Deadly Tempest : « the number of creatures they controlled that were destroyed this way ».
+  const way = /\b(?:they|that player) controlled that\b/i.test(text) ? thisWayOf(text.trim().replace(/^the number of /i, "").replace(/\b(?:they|that player) controlled\b/i, "you controlled")) : null;
+  if (way) return { perPlayer: { thisWay: way } };
+  const count = parseChezJoueur(text);
+  return count ? { perPlayer: { count } } : null;
+}
+
+function perPlayerSimple(text: string): Amount | null {
   const t = text.trim().replace(/^the number of /i, "");
   let m: RegExpExecArray | null;
   if ((m = /^(.+?) (?:they|that player) controls?$/i.exec(t)) && !/\b(?:you|opponents?|attacking|blocking)\b|\bthat\b/i.test(m[1]!)) {

@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { areTeammates, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
-import { staticConditionHolds, drawsLimitedToOne, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
+import { staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -697,7 +697,6 @@ export function copyTokenKind(g: GameState, dataId: string): { artifact: boolean
 }
 
 
-/** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */
 /** Oreskos Explorer : le nombre de joueurs qui contrôlent plus de terrains que ce joueur. */
 export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {
   const lands = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(currentTypeLine(g, g.cards[c]!))).length;
@@ -706,12 +705,45 @@ export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {
 }
 
 
-export function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }, source?: CardInstance, eventAmount = 0): number {
-  const mine = () => controller.zones.battlefield.map((id) => g.cards[id]!);
-  return resolveAmount(count, x, eventAmount, {
-    count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
-    // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur).
-    quantity: (q) => ("count" in q && source ? countValue(g, q.count, source) : "playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? (q.greatest === "manaValue" ? Math.max(0, ...mine().filter((c) => matchesPermanent(g, c, q.filter, controller.id)).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]))) : 0),
+/**
+ * Un nombre évalué hors de l'exécution des effets : quand un choix du joueur ouvre la résolution (« search for up to X … », « draw X cards, then
+ * discard … », « scry X »). `card` : l'objet qui se résout (sort, ou capacité avec sa source).
+ */
+export function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, card: CardInstance): number {
+  const ability = card.ability;
+  const self = ability ? g.cards[ability.sourceId] : undefined;
+  const source = { ...(self ?? card), controllerId: controller.id };
+  const matching = (filter: Parameters<typeof matchesPermanent>[2], all: boolean) =>
+    g.turnOrder
+      .flatMap((id) => g.players[id]!.zones.battlefield)
+      .map((id) => g.cards[id]!)
+      .filter((c) => (all || c.controllerId === controller.id) && matchesPermanent(g, c, all ? filter : { ...filter, controller: "you" }, controller.id));
+  const stats = (c: CardInstance, stat: "power" | "toughness") => (isCreature(g, c) ? Math.max(0, creatureStats(g, c)[stat]) : 0);
+  return resolveAmount(count, card.xValue ?? 0, ability?.eventAmount ?? 0, {
+    // Jaheira's Respite : « creatures attacking you » sont à l'adversaire.
+    count: (filter, all) => matching(filter, all || !!filter.attackingYou || (filter.controller !== undefined && filter.controller !== "you")).length,
+    quantity: (q) => {
+      // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur) ; 107.1b : jamais négatif.
+      if ("count" in q) return Math.max(0, countValue(g, q.count, source));
+      if ("playersMoreLands" in q) return playersWithMoreLands(g, controller.id);
+      if ("party" in q) return partySize(g, controller.id);
+      if ("snowSpent" in q) return (card.snowSpentCast ?? "").length;
+      if ("colorsSpent" in q) return (ability ? self : card)?.colorsSpent ?? 0;
+      if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? card.sacrificedStats ?? self?.sacrificedStats)?.[q.sacrificed] ?? 0);
+      if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
+      if ("greatest" in q) {
+        const all = matching(q.filter, true);
+        const stat = q.greatest;
+        return Math.max(0, ...all.map((c) => (stat === "manaValue" ? (g.cardData[c.cardId]?.manaValue ?? 0) : stats(c, stat))));
+      }
+      // Spotter Thopter : « scry X, where X is its power » (608.2h : la dernière valeur connue s'il a quitté le champ de bataille).
+      if ("stat" in q && (q.of === "self" || q.of === "event")) {
+        const c = q.of === "self" ? self : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (c?.zone === "battlefield") return stats(c, q.stat);
+        return Math.max(0, (q.of === "self" || c === self ? ability?.sourceStats : ability?.eventStats)?.[q.stat] ?? 0);
+      }
+      return 0;
+    },
   });
 }
 

@@ -3,6 +3,7 @@ import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, pla
 import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
 import { parseCount, parseXValue } from "./statics.js";
+import { parseChezJoueur, parseNombre } from "./statics-decomptes.js";
 import { PER_PLAYER, perPlayerCount } from "./effects-subject.js";
 import { RE_CARTES_EN_MAIN, RE_CREATURES_DU_GROUPE, RE_SUR_LE_CHAMP, RE_CARTES_PIOCHEES_CE_TOUR, RE_LE_NOMBRE_DE } from "./motifs-quantites.js";
 
@@ -18,6 +19,14 @@ export function countOf(text: string): Amount | null {
   if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return "X";
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
+  // Cradle of Vitality : « Whenever you gain life, … for each 1 life you gained » (la quantité de l'événement).
+  if (/^1 life you gained$/i.test(t)) return { q: { eventAmount: true } };
+  // Blood Tyrant : « for each 1 life lost this way » (la perte réelle, par l'effet précédent).
+  if (/^1 life lost this way$/i.test(t)) return { q: { lifeLostThisWay: true } };
+  // Ramos : « Whenever you cast a spell, … for each of that spell's colors ».
+  if (/^of that spell's colors$/i.test(t)) return { q: { eventSpell: "colors" } };
+  // Unified Front (converge) : « for each color of mana spent to cast ~ ».
+  if (/^colors? of mana spent to cast (?:it|~|this spell)$/i.test(t)) return { q: { colorsSpent: true } };
   // Hateful Eidolon : « for each Aura you controlled that was attached to it » (la créature morte, dernière information connue).
   if (/^Aura you controlled that was attached to it$/i.test(t)) return { q: { eventAuras: true } };
   // Goblin Traprunner : « for each flip you win ».
@@ -47,7 +56,21 @@ export function countOf(text: string): Amount | null {
  * « the number of … ». `null` si non compris.
  */
 export function quantityOf(text: string, lastTarget: number): Amount | null {
-  const t = text.trim();
+  const base = quantityDeBase(text, lastTarget);
+  if (base) return base;
+  // Karma : « the number of Swamps they control » (le joueur de l'événement, ou le joueur ciblé relié par `bindThatPlayer`).
+  if (lastTarget < 0) {
+    const count = parseChezJoueur(text);
+    if (count) return { q: { playerCount: { of: "event", count } } };
+  }
+  // Dernier recours : les décomptes et calculs partagés avec les statiques (`statics-decomptes.ts`).
+  const count = parseNombre(text);
+  return count ? { q: { count } } : null;
+}
+
+function quantityDeBase(text: string, lastTarget: number): Amount | null {
+  // Morbid Curiosity : « the mana value of the sacrificed permanent » = « the sacrificed permanent's mana value ».
+  const t = text.trim().replace(/\bthe (mana value|power|toughness) of the sacrificed (\w+)$/i, "the sacrificed $2's $1");
   let m: RegExpExecArray | null;
   // Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement, ou celui d'un choix scélérat).
   if (/^the number of cards in (?:their|that player's|that opponent's) hand$/i.test(t) && lastTarget < 0) return { q: { eventHand: true } };
@@ -91,6 +114,10 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if (RE_CARTES_PIOCHEES_CE_TOUR.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
+  // Shantotto, Grandmother Goby : « the amount of mana spent to cast that spell » (107.4).
+  if (/^the amount of mana spent to cast that spell$/i.test(t)) return { q: { eventSpell: "manaSpent" } };
+  // Field-Tested Frying Pan : « Whenever you gain life, … where X is the amount of life you gained ».
+  if (/^the amount of life you gained$/i.test(t)) return { q: { eventAmount: true } };
   if (/^that spell's mana value minus the mana spent to cast it$/i.test(t)) return { q: { eventSpell: "underpaid" } };
   if (/^the number of colors among permanents you control and spells you've cast this turn$/i.test(t)) return { q: { colorsAmong: "permanentsAndSpells" } };
   // Flame On! : « the number of noncreature, nonland cards in your graveyard ».
@@ -154,7 +181,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if ((m = RE_LE_NOMBRE_DE.exec(t))) return countOf(m[1]!);
   // Augury Adept, Yuriko : « reveal the top card of your library and put that card into your hand. … equal to its mana value » (la carte révélée, `revealTopToHand`).
   if (/^the revealed top card's mana value$/i.test(t)) return { q: { revealedDrawnMv: true } };
-  if (/^the total mana value of the cards milled this way$/i.test(t)) return { q: { milledMv: true } };
+  if (/^the total mana value of (?:the )?cards milled this way$/i.test(t)) return { q: { milledMv: true } };
   if (/^the total mana value of (?:those exiled cards|the exiled cards|cards exiled this way)$/i.test(t)) return { q: { exiledMv: true } };
   if (/^the total power of (?:those exiled cards|the exiled cards|the cards exiled this way|cards exiled this way)$/i.test(t)) return { q: { exiledPower: true } };
   // Summon: Bahamut : « the total mana value of other permanents you control » (Metalwork Colossus pour les statiques).
@@ -426,6 +453,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (!spec) return null;
     const t = target(spec);
     // « … to target player equal to the number of cards in that player's hand » : la main de la cible (Sudden Impact).
+    // Chaotic Backlash : « to target player equal to twice the number of … permanents they control » : chez la cible.
+    if (typeof q === "object" && "q" in q && "playerCount" in q.q && spec.player) return [{ type: "damage", target: t, amount: { ...q, q: { playerCount: { ...q.q.playerCount, of: t } } } }];
     return [{ type: "damage", target: t, amount: typeof q === "object" && "q" in q && "eventHand" in q.q && spec.player ? { q: { handOf: t } } : q }];
   }
   if ((m = new RegExp(`^~ deals ${NUM} damage to (.+?) for each (.+)$`, "i").exec(s))) {
@@ -459,6 +488,12 @@ export function thisWayOf(text: string): ThisWay | null {
   if (sub && !/^(?:Non\w+|Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Legendary|Token|Cards?)$/.test(sub[1]!)) {
     const rest = thisWayOf(sub[2]!);
     return rest ? { ...rest, types: [...(rest.types ?? []), sub[1]!] } : null;
+  }
+  // Kaya's Wrath : « creatures you controlled that were destroyed this way » ; Ceaseless Conflict : « nontoken creature you controlled that was destroyed this way ».
+  const controlled = /^(nontoken )?(\w+) you controlled that (?:was|were) (destroyed|exiled|sacrificed) this way$/i.exec(text.trim());
+  if (controlled) {
+    const rest = thisWayOf(`${controlled[2]!} ${controlled[3]!} this way`);
+    return rest ? { ...rest, ...(rest.to === "exile" ? { from: "battlefield" as const } : {}), controlled: true, ...(controlled[1] ? { nontoken: true } : {}) } : null;
   }
   const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;

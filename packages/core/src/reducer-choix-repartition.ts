@@ -1,10 +1,10 @@
 import { counterLabel } from "./counters.js";
-import { matchesPermanent, resolveAmount, type Effect } from "./effects.js";
+import { matchesPermanent, type Effect } from "./effects.js";
 import { chosenSourceMatches } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { TYPE_FR, damageSourceCandidates, distributeKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { cardName } from "./reducer-divers.js";
+import { cardName, drawFirstCount } from "./reducer-divers.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
 
 /**
@@ -47,7 +47,7 @@ export function choixRepartition(c: ContexteChoix, effect: Effect, index: number
   }
   // Blessing of Frost : le contrôleur attribue chaque marqueur, l'un après l'autre, à l'une de ses créatures (aucune cible, 601.2d ne s'applique pas).
   if (effect.type === "distributeAmong") {
-    const n = Math.max(0, Math.min(99, resolveAmount(effect.amount, card.xValue ?? 0, 0, { quantity: (q) => ("snowSpent" in q ? (card.snowSpentCast ?? "").length : 0) })));
+    const n = Math.max(0, Math.min(99, drawFirstCount(g, controller, effect.amount, card)));
     const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
     if (options.length > 1) {
       for (let j = 0; j < n; j++) {

@@ -76,6 +76,8 @@ interface EffectState {
   exiledPower?: Record<PlayerId, number>;
   /** Coalition Relic : les marqueurs retirés par « remove all … counters from ~ ». */
   countersRemoved?: number;
+  /** Stinging Study : le commandant choisi pour « a commander you own » (celui qui en a deux). */
+  commanderChosen?: CardInstanceId;
   /** Tevesh Szat, Doom of Fools : le permanent sacrifié par le coût facultatif (`mayPayCost`) était un commandant. */
   sacrificedCommander?: boolean;
   /** Les cartes meulées par le dernier effet « mill ». */
@@ -106,6 +108,9 @@ export interface MoveRecord {
   from: Zone;
   to: Zone;
   typeLine: string;
+  /** Son contrôleur juste avant (« creatures you controlled that were destroyed this way »). */
+  controllerId: PlayerId;
+  token?: boolean;
 }
 
 export function makeEffectContext(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]) {
@@ -159,7 +164,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>
     resolveAmount(a, x, state.sacrificedCount ?? eventAmount, {
       perPlayer: (pc) =>
-        "lifeFraction" in pc
+        "thisWay" in pc
+          ? countThisWay(state, pc.thisWay, ability?.sourceId ?? source.instanceId, who.id)
+          : "count" in pc
+          ? Math.max(0, countValue(g, pc.count, { ...(self ?? source), controllerId: who.id }))
+          : "lifeFraction" in pc
           ? Math.max(0, (pc.down ? Math.floor : Math.ceil)(who.life / pc.lifeFraction))
           : "permanents" in pc
           ? who.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...pc.permanents, controller: "you" }, who.id)).length
@@ -246,8 +255,25 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
         if ("eventAmount" in q) return eventAmount;
-        if ("thisWay" in q) return countThisWay(state, q.thisWay, ability?.sourceId ?? source.instanceId);
-        if ("count" in q) return countValue(g, q.count, self ?? source);
+        if ("lifeLostThisWay" in q) return state.lost;
+        if ("thisWay" in q) return countThisWay(state, q.thisWay, ability?.sourceId ?? source.instanceId, caster.id);
+        // Stinging Study : « the mana value of a commander you own … » : avec deux commandants, le joueur choisit lequel (608.2d), une fois par résolution.
+        if ("count" in q && q.count.kind === "commanderManaValue" && q.count.choose) {
+          const mine = Object.values(g.cards).filter((c) => c.isCommander && c.ownerId === caster.id && (c.zone === "battlefield" || c.zone === "command"));
+          const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
+          if (mine.length > 1 && !state.commanderChosen) {
+            const best = [...mine].sort((a, b) => mv(b) - mv(a));
+            state.commanderChosen = askReplacementChoice(caster.id, `${sourceName} : choisis ton commandant (valeur de mana)`, best.map((c) => ({ id: c.instanceId, label: `${cardName(g, c)} (${mv(c)})` })), best[0]!.instanceId);
+          }
+          const chosen = mine.find((c) => c.instanceId === state.commanderChosen) ?? mine[0];
+          return chosen ? mv(chosen) : 0;
+        }
+        // 107.1b : un calcul négatif (« minus ») vaut 0.
+        if ("count" in q) return Math.max(0, countValue(g, q.count, self ?? source));
+        if ("playerCount" in q) {
+          const who = q.playerCount.of === "event" ? eventPlayer : player(q.playerCount.of);
+          return who ? Math.max(0, countValue(g, q.playerCount.count, { ...(self ?? source), controllerId: who.id })) : 0;
+        }
         if ("blockingSelf" in q) {
           // Les bloqueurs encore sur le champ de bataille au moment de la résolution (608.2h).
           const n = self && g.combat ? Object.entries(g.combat.blockers).filter(([b, a]) => a === self.instanceId && g.cards[b]?.zone === "battlefield").length : 0;
@@ -283,6 +309,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventSpell" in q) {
           const record = ability?.eventCardId ? caster.castHistory?.spells.find((r) => r.cardId === ability.eventCardId) : undefined;
           if (!record) return 0;
+          if (q.eventSpell === "manaSpent") return record.manaSpent ?? 0;
           // Ancient Cellarspawn : « the difference » entre la valeur de mana et le mana dépensé.
           if (q.eventSpell === "underpaid") return Math.max(0, record.manaValue - (record.manaSpent ?? record.manaValue));
           return q.eventSpell === "colors" ? record.colors.length : record.manaValue;
@@ -585,9 +612,11 @@ export type EffectContext = ReturnType<typeof makeEffectContext>;
  * « … this way » : le nombre de cartes de ce genre déplacées par l'effet précédent le plus récent qui en a déplacé
  * (« Destroy all creatures. You gain 1 life for each creature destroyed this way. »).
  */
-export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string): number {
+export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, playerId?: PlayerId): number {
   const fits = (m: MoveRecord) =>
     !(w.other && m.cardId === sourceId) &&
+    !(w.controlled && m.controllerId !== playerId) &&
+    !(w.nontoken && m.token) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&
