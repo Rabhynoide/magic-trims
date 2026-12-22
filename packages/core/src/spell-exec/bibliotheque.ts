@@ -1648,6 +1648,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
           // 608.2g : lancée pendant la résolution ; sinon la carte va dessous avec les autres, au hasard.
           g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: caster.id, declined: effect.bottomRest ? "bottom" : "stay", ...(effect.bottomRest ? { randomBottom: rest } : {}) };
+          if (effect.repeatIf) {
+            // « Then if …, repeat this process once » : la suite de la même résolution, que la carte soit lancée ou non.
+            const { repeatIf, ...once } = effect;
+            const next = { sourceId: ability?.sourceId ?? source.instanceId, effects: [{ ...once, ifCond: repeatIf } as Effect] };
+            g.pendingCast.onCast = next;
+            g.pendingCast.onDecline = next;
+          }
         } else if (hit === undefined && effect.bottomRest) log(g, null, `${p.name} n'a exilé aucun sort de ce type.`);
         break;
       }

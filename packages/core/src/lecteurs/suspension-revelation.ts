@@ -11,6 +11,7 @@ import { parseSpellEffects } from "../effects.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP } from "../motifs-phrases.js";
+import { parseStaticCondition } from "../statics.js";
 
 /** Le reste des cartes révélées par « reveal cards … until … » (groupe 1 : la destination). */
 const RE_RESTE_REVELE = "(?:the rest|all other cards revealed this way) (on the bottom of your library in a random order|into your graveyard)";
@@ -124,6 +125,19 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
   if (/^cards exiled this way that don't have suspend gain suspend$/i.test(s) && prev?.type === "exileFromHandTime") {
     for (const e of result.effects) if (e.type === "exileFromHandTime") e.gainSuspend = true;
     return true;
+  }
+  // No Secret Is Hidden from Me : « Exile cards from the top of your library until you exile a nonland card. You may cast that card without
+  // paying its mana cost. Then if you control six or more lands, repeat this process once. » (les cartes non lancées restent exilées).
+  if (/^exile cards from the top of your library until you exile a nonland card$/i.test(s)) {
+    const at = sentences.indexOf(sentence);
+    const cast = /^you may cast that card without paying its mana cost\.?$/i.test(sentences[at + 1]?.trim() ?? "");
+    const again = /^then if (.+), repeat this process once\.?$/i.exec(sentences[at + 2]?.trim() ?? "");
+    const repeatIf = again ? parseStaticCondition(again[1]!) : undefined;
+    if (cast && repeatIf) {
+      result.effects.push({ type: "exileUntil", who: "you", types: [], castFree: true, repeatIf });
+      followUps.push(/^you may cast that card without paying its mana cost$/i, /^then if .+, repeat this process once$/i);
+      return true;
+    }
   }
   // The Tenth Doctor : « Exile cards from the top of your library until you exile a nonland card » (les autres restent exilées) ;
   // Sibylline Soothsayer : « … until you reveal a nonland card with mana value 3 or greater » ; The Day of the Doctor : « … a legendary card ».
