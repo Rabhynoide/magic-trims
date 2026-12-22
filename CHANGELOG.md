@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Archenemy : quatre machinations de plus entièrement gérées (97 sur 102) : « My Crushing Masterstroke », « My Undead Horde Awakens », « My Laughter Echoes » et « Plots That Span Centuries ». (PR 910)
+- Archenemy : cinq machinations de plus entièrement gérées (93 sur 102) : « Chaos Is My Plaything », « I Am Never Alone », « Your Own Face Mocks You », « The Dead Shall Serve » et « You Exist Only to Amuse ».
+- Correctif : avec « choose up to two target… », la même cible ne peut plus être choisie deux fois. (PR 909)
 - Archenemy : cinq machinations de plus entièrement gérées (88 sur 102) : « Your Nightmares Are Delicious », « Your Plans Mean Nothing », « A Premonition of Your Demise », « I Call on the Ancient Magics » et « Only I Know What Awaits ». (PR 908)
 - Archenemy : cinq machinations de plus entièrement gérées (83 sur 102) : « My Will Is Irresistible », « Running Is Useless », « Nature Demands an Offering », « Dance, Pathetic Marionette » et « My Wish Is Your Command ». Chaque joueur concerné fait lui-même ses choix. (PR 907)
 - Archenemy : deux machinations de plus entièrement gérées (78 sur 102), « No Secret Is Hidden from Me » (un sort gratuit pris sur la bibliothèque, puis un second avec six terrains) et « When Will You Learn? » (lancer gratuitement les cartes du dessus des bibliothèques adverses). (PR 906)
