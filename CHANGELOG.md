@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- 120 cartes Commander de plus sont gérées (21 529) : celles dont le nombre dépend d'une carte touchée par l'effet, comme Terastodon, Felothar the Steadfast, Hoard-Smelter Dragon, Goblin Negotiation ou Bishop of Binding. (PR 914)
+- Dying Wish : le contrôleur gagne bien les points de vie égaux à la force de la créature morte. (PR 914)
 - **Quantités : 214 cartes de plus gérées** : les nombres tirés de la partie (cartes en main, sorts lancés, joueurs, couleurs, mana dépensé, créatures détruites « de cette façon »…) sont lus partout de la même façon ; Kaya's Wrath, Karma, Price of Progress, Ramos ou Frantic Inventory se jouent entièrement (21 409 cartes Commander). Moteur 195 (PR 913).
 - **Correctif : recherches « jusqu'à X cartes »** : X était parfois compté 0 (Prismatic Undercurrents, Nightmare Incursion, Jaheira's Respite), ainsi que la pioche de Brilliant Spectrum (PR 913).
 - **Nouveau mode : Supervillain Rumble** : de 3 à 5 joueurs, chacun pour soi, et tout le monde est archenemy. Chaque joueur a sa propre pioche de machinations (tirée au hasard dans le salon, à changer ou à choisir carte par carte ; les bots reçoivent la leur) et en met une en marche à chacun de ses tours. Moteur 194 (PR 912).
