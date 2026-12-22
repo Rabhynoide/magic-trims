@@ -96,6 +96,11 @@ export function lireRevelationRedirection(c: Lecture): boolean {
     }
   }
   if (/^(?:that player discards that card|those players discard those cards)$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") return true;
+  // Night Terrors, Cruelclaw's Heist : « You choose a nonland card from it. Exile that card. » : exilée depuis la main, pas défaussée.
+  if (/^exile that card$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") {
+    (result.effects.at(-1) as Extract<Effect, { type: "chooseDiscard" }>).exile = true;
+    return true;
+  }
   // Exchange of Words : deux créatures choisies, puis leurs zones de texte échangées tant que la source reste sur le champ de bataille.
   if ((m = /^choose two target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);

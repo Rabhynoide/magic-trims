@@ -499,7 +499,7 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[1]!)!, player: target(playerTarget(m[2]!)) });
     return true;
   }
-  if ((m = /^(destroy|exile) (?:all|each) (.+)$/i.exec(s))) {
+  if ((m = /^(destroy|exile) (?:all|each) (?!card that's an? .+ from your graveyard$)(.+)$/i.exec(s))) {
     // Nevinyrral's Disk : « all artifacts, creatures, and enchantments » (liste de types à virgules).
     const filter = parsePermanentFilter(m[2]!.replace(/^(\w+) and (\w+)$/, "$1 or $2").replace(/^((?:\w+, )+)and (\w+)$/, "$1or $2"));
     if (!filter) {

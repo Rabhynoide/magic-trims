@@ -60,7 +60,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Sanwell, Avenger Ace : « an artifact creature you control is attacking » = « you control an attacking artifact creature ».
   if ((m = /^an? (.+?) you control is attacking$/i.exec(t))) return parseStaticCondition(`you control an attacking ${m[1]!}`);
   // Smirking Spelljacker : « if a card is exiled with it » (au moins une carte exilée avec la source, 607.2a).
-  if (/^(?:a card is|there is a card) exiled with (?:it|~|this (?:creature|artifact|enchantment|permanent))$/i.test(t)) return { kind: "count", count: { kind: "exiledWith" }, min: 1 };
+  if (/^(?:a card is|there is a card|there are cards) exiled with (?:it|~|this (?:creature|artifact|enchantment|permanent))$/i.test(t)) return { kind: "count", count: { kind: "exiledWith" }, min: 1 };
   // River Song's Diary : « if there are four or more cards exiled with this artifact » (607.2a).
   if ((m = /^there are (\w+) or more cards exiled with (?:it|~|this (?:creature|artifact|enchantment|permanent))$/i.exec(t))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
@@ -108,6 +108,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^a permanent (?:you controlled )?left the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "permanentLeftThisTurn", min: 1 };
   // Raid (Nightsquad Commando) : « you attacked this turn ».
   if (/^you(?:'ve| have)? attacked this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "attackedThisTurn", min: 1 };
+  // Robber of the Rich, Neyali, Neriv, Goblin Researcher : « you attacked with a Rogue / a token / a commander / this creature this turn ».
+  if ((m = /^you(?:'ve| have)? attacked with (?:(~)|an? (token|commander|[A-Z][a-z]+)) this turn$/.exec(t))) return { kind: "attackedWith", what: m[1] ? "self" : m[2] === "token" || m[2] === "commander" ? m[2] : { subtype: m[2]! } };
   // Windbrisk Heights : « you attacked with three or more creatures this turn » (créatures déclarées attaquantes ce tour, tous combats confondus).
   if ((m = /^you(?:'ve| have)? attacked with (two|three|four|five|\d+) or more creatures this turn$/i.exec(t))) return { kind: "player", whose: "you", stat: "attackersThisTurn", min: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
   // Sanguine Indulgence : « you've gained 3 or more life this turn ».
@@ -142,6 +144,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^it(?:'s| is) your main phase$/i.test(t)) return { kind: "self", state: "yourMainPhase" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
   if ((m = /^(?:it|~|this creature)(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
+  // Oracle's Vault : « there are three or more brick counters on ~ ».
+  if ((m = /^there are (\w+) or more ([^ ]+) counters on (?:it|~|this (?:creature|artifact|enchantment|land|permanent))$/i.exec(t))) {
+    const n = numberOf(m[1]!.toLowerCase());
+    return n === undefined ? null : { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: n };
+  }
   // « it has a +1/+1 counter on it », « it has three or more oil counters on it » ; Skyknight Squire : « ~ has three or more +1/+1 counters on it ».
   if ((m = /^(?:it|~) has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on (?:it|~)$/i.exec(t))) {
     const q = m[1]!.toLowerCase();
@@ -306,12 +313,19 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":
       return cond.conds.some((c) => staticConditionHolds(g, c, source, castTargets));
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
+    case "attackedWith": {
+      const p = g.players[source.controllerId]!;
+      if (cond.what === "self") return source.attackedTurn === g.turn.number;
+      if (cond.what === "token" || cond.what === "commander") return p.attackedPlayersTurn?.turn === g.turn.number && !!p.attackedPlayersTurn[cond.what];
+      const seen = p.turnSeen?.turn === g.turn.number ? p.turnSeen.attacked : [];
+      return seen.includes("*") || seen.includes(cond.what.subtype);
+    }
     case "compare":
       return countValue(g, cond.a, source) > countValue(g, cond.b, source);
     case "count": {

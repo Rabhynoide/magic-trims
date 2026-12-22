@@ -101,7 +101,7 @@ export function lirePileRemplacements(c: Lecture): boolean {
     return true;
   }
   // Villainous Wealth : « Target opponent exiles the top X cards of their library. You may cast any number of spells with mana value X or less from among them without paying their mana costs. »
-  if (/^you may cast any number of spells with mana value X or less from among them without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+  if (/^you may cast any number of spells with mana value X or less from among them without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileTop" && (result.effects.at(-1) as Extract<Effect, { type: "exileTop" }>).count === "X") {
     result.effects.push({ type: "castAmongExiled", maxMvX: true });
     return true;
   }

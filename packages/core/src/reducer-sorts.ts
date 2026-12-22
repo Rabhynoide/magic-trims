@@ -1,4 +1,4 @@
-import { editCardOf, memoEtatGele } from "./etat-copie.js";
+import { editCard, editCardOf, memoEtatGele } from "./etat-copie.js";
 import { askReplacementChoice } from "./replacement.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
@@ -217,6 +217,17 @@ export function withModes(effects: SpellEffects, card: CardInstance): Effect[] {
 export function exilePermissionHolds(g: GameState, card: CardInstance): boolean {
   const p = card.castPermission;
   if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand) && !(card.zone === "library" && p.fromLibrary) && !(card.zone === "command" && p.fromCommand))) return false;
+  if (p.when) {
+    // 611.2 : la condition est vérifiée au moment de jouer ; la source partie, ses caractéristiques de lanceur suffisent (sa créature a attaqué ou non).
+    const caster = p.caster ?? card.ownerId;
+    if (!staticConditionHolds(g, p.when.cond, { ...(g.cards[p.when.sourceId] ?? card), controllerId: caster })) return false;
+  }
+  if (p.laterTurn && g.turn.number <= p.turn) return false;
+  if (p.whileControls) {
+    const holder = g.cards[p.whileControls];
+    return card.zone === "exile" && holder?.zone === "battlefield" && holder.controllerId === (p.caster ?? card.ownerId);
+  }
+  if (p.until) return card.zone === "exile";
   if (p.foretell) return g.turn.number > p.turn;
   if (p.plotted || p.warped) return card.zone === "exile" && g.turn.number > p.turn;
   if (p.casterTurnOnly && g.turn.activePlayerId !== (p.caster ?? card.ownerId)) return false;
@@ -240,17 +251,29 @@ export function placeUnderNewTriggers(g: GameState, cardId: CardInstanceId, befo
 
 
 /** Improvisation Capstone : propose la carte suivante de la file (« any number of spells »), s'il en reste en exil. */
-export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined, stackBefore?: CardInstanceId[]): void {
+export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined, stackBefore?: CardInstanceId[], extra?: { totalMv?: number; left?: number }): void {
+  // Un sort qui n'est plus proposé (« up to two spells », « total mana value N or less ») perd sa permission : il ne se lance que pendant cette résolution.
+  const retirer = (id: CardInstanceId) => {
+    if (g.cards[id]?.castPermission && !g.cards[id]!.castPermission!.copy) delete editCard(g, id).castPermission;
+  };
+  if (extra?.left !== undefined && extra.left <= 0) {
+    for (const id of queue ?? []) retirer(id);
+    return;
+  }
   // 608.2g / 603.3 : les sorts déjà lancés pendant la même résolution restent sous les capacités déclenchées depuis l'offre ;
   // le suivant se place au-dessus d'eux, mais sous ces capacités.
   const before = stackBefore ? g.stack.filter((id) => stackBefore.includes(id) || !g.cards[id]?.ability) : undefined;
-  const rest = [...(queue ?? [])];
+  // « total mana value N or less » : un sort qui dépasse ce qui reste n'est plus proposé, même choisi en premier dans la file.
+  const trop = (id: CardInstanceId) => extra?.totalMv !== undefined && (g.cardData[g.cards[id]?.cardId ?? ""]?.manaValue ?? 0) > extra.totalMv;
+  for (const id of queue ?? []) if (trop(id)) retirer(id);
+  const rest = (queue ?? []).filter((id) => !trop(id));
   while (rest.length > 0) {
     const id = rest.shift()!;
     const c = g.cards[id];
-    if (c && c.zone === "exile" && c.castPermission) {
+    if (!c?.castPermission || !["exile", "hand", "library", "graveyard"].includes(c.zone) || !exilePermissionHolds(g, c)) continue;
+    {
       // Guff Rewrites History : chaque joueur peut lancer sa carte : la permission dit qui la lance.
-      g.pendingCast = { ...(before ? { stackBefore: before } : {}), cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
+      g.pendingCast = { ...(before ? { stackBefore: before } : {}), cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}), ...(extra?.totalMv !== undefined ? { totalMv: extra.totalMv } : {}), ...(extra?.left !== undefined ? { left: extra.left } : {}) };
       return;
     }
   }

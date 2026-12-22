@@ -439,6 +439,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.xValue = ev.x;
     } else if (ev.type === "attacks" || ev.type === "blocked" || ev.type === "enters" || ev.type === "combatDamage" || ev.type === "playerDamage" || ev.type === "cast") {
       instance.ability.eventCardId = ev.cardId;
+      // Norin, Swift Survivalist : « Whenever a creature you control becomes blocked, you may exile it » : encore sur le champ de bataille.
+      if (ev.type === "blocked") instance.ability.eventZone = "battlefield";
       // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
       const attacked = ev.type === "attacks" ? g.combat?.attackers[ev.cardId] : undefined;
       if (attacked) instance.ability.eventPlayerId = attacked;

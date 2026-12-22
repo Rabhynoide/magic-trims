@@ -4,6 +4,8 @@ import { type Unless } from "./effects-types-condition.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
 import { resolutionCostOf } from "./activated.js";
+import { porteSonMay } from "./lecteurs/permission-exil.js";
+import { splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { parseTriggerCondition, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
@@ -64,6 +66,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   }
   // Smirking Spelljacker : « you may cast the exiled card without paying its mana cost » : le choix est celui de `castExiledWithFree` (min 0), pas un effet facultatif.
   if (/^you may cast the exiled card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
+  // Brique `castFree` : « you may cast a spell … without paying its mana cost » : le « may » est le choix de l'effet (« Aucun » / refuser le lancer) ;
+  // la capacité n'est pas facultative, sa suite « If you don't, … » a lieu quand rien n'est lancé (Baral and Kari Zev).
+  if (/^you may cast /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "castFree") return { effects: parsed, optional: false };
+  }
   // You Live Only Because I Will It : le joueur peut garder les totaux tels quels, choix fait à la résolution par `redistributeLife`.
   if (/^you may redistribute any number of life totals\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Springheart Nantuko : « you may pay {1}{G} if ~ is attached to … . If you do, … » : paiement pendant la résolution (`mayPayMana`), avec une suite si l'on ne paie pas.
@@ -406,11 +414,14 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: false };
   }
-  // Brique `castFree` : « you may cast a spell … without paying its mana cost » : le « may » est le choix de l'effet (« Aucun » / refuser le lancer) ;
-  // la capacité n'est pas facultative, sa suite « If you don't, … » a lieu quand rien n'est lancé (Baral and Kari Zev).
-  if (/^you may cast /i.test(text)) {
-    const parsed = parseSpellEffects(cap(text), "~");
-    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "castFree") return { effects: parsed, optional: false };
+  // Briques `permissionExil`, `castFree` et `castCopies` : « exile the top card of your library. You may play that card this turn », « … copy it. You may cast
+  // the copy … » : chaque « may » est porté par l'effet (jouer la carte, ou renoncer au lancer proposé) ; la capacité n'est pas facultative.
+  if (/\bmay\b/i.test(text)) {
+    const phrases = splitSentencesOutsideQuotes(text);
+    if (phrases.some(porteSonMay) && phrases.every((p) => !/\bmay\b/i.test(p.replace(/"[^"]*"/g, "")) || porteSonMay(p))) {
+      const parsed = parseSpellEffects(cap(text), "~");
+      if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "permissionExil" || e.type === "castFree" || e.type === "castCopies" || e.type === "castFromGraveyardTurn")) return { effects: parsed, optional: false };
+    }
   }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).

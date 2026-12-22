@@ -371,10 +371,12 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (pending.declined === "hand") moveCardTo(g, cardId, "hand", "top");
     // Folie (702.35a) : la carte non lancée va au cimetière.
     if (pending.declined === "graveyard") moveCardTo(g, cardId, "graveyard", "top");
+    // Djinn of Wishes : « If you don't, exile it. »
+    if (pending.declined === "exile") moveCardTo(g, cardId, "exile", "top");
     // Chandra, Torch of Defiance : « If you don't, Chandra deals 2 damage to each opponent » (fin de la même résolution).
     const src = pending.onDecline ? g.cards[pending.onDecline.sourceId] : undefined;
     if (pending.onDecline && src) applySpellEffects(g, src, pending.onDecline.effects, [], []);
-    promoteCastQueue(g, pending.playerId, pending.queue, pending.stackBefore);
+    promoteCastQueue(g, pending.playerId, pending.queue, pending.stackBefore, pending);
   },
 
   commanderZone(g, actor, { cardId, accept }) {

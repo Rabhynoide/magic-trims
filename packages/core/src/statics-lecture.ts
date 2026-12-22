@@ -761,6 +761,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "castExiledCounter", counter: m[1]!.toLowerCase(), snowAnyColor: !!m[2] };
   if (/^during your turn, you may play cards exiled with ~\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, yourTurn: true, lifeForMv: true };
+  // The Temporal Anchor, Theater of Horrors, Evendo Brushrazer : « During your turn[, if / as long as …], you may play [lands and cast spells from among] cards exiled with ~. »
+  if ((m = /^during your turn, (?:(?:if|as long as) (.+?), )?you may play (?:lands and cast spells from among )?cards exiled with ~$/i.exec(l))) {
+    const cond = m[1] ? parseStaticCondition(m[1]) : undefined;
+    if (cond !== null) return { kind: "playExiledLinked", anyColor: false, yourTurn: true, ...(cond ? { cond } : {}) };
+  }
+  // Rona, Disciple of Gix : « You may cast spells from among cards exiled with ~. » ; Kheru Mind-Eater : « You may look at cards exiled with ~, and you may play lands and cast spells from among those cards. »
+  if (/^you may cast spells from among cards exiled with ~$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, castOnly: true };
+  if (/^you may look at cards exiled with ~, and you may play lands and cast spells from among those cards$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, faceDown: true };
   if ((m = /^you may play cards exiled with (?:~|.+?)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "playExiledLinked", anyColor: !!m[1] };
   if ((m = /^as ~ transforms into ~, it becomes a copy of a creature card exiled with it, except (.+?)\. Put a number of (\+1\/\+1) counters on ~ equal to the number of creature cards exiled with it$/i.exec(l))) {
     const except = parseCopyExceptHook(m[1]!);

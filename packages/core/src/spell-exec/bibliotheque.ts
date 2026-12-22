@@ -150,6 +150,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const moved = moveCardTo(g, t.instanceId, "exile", "top");
           // « the exiled cards » (Gravegouger), « cards exiled with this » : la carte reste liée à la source.
           if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+          if (moved.zone === "exile") state.exiledThisWay.push(moved.instanceId);
           log(g, null, `${caster.name} exile ${name} du cimetière de ${owner.name} (${sourceName}).`);
         } else if (effect.to === "battlefield") {
           moveCardTo(g, t.instanceId, "battlefield", "top", { controllerId: caster.id });
@@ -417,7 +418,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (chosen.length === 0) continue;
         const names = chosen.map((id) => cardName(g, g.cards[id]!));
         if (effect.exile) {
-          for (const id of chosen) moveCardTo(g, id, "exile", "top");
+          for (const id of chosen) {
+            const moved = moveCardTo(g, id, "exile", "top");
+            // 607.2a : liée au permanent dont la capacité l'exile ; « that card » pour la suite (Fiend of the Shadows).
+            if (moved.zone !== "exile") continue;
+            if (ability) moved.exiledWith = ability.sourceId;
+            state.exiledThisWay.push(moved.instanceId);
+          }
           state.paid = true;
           log(g, null, `${p.name} exile ${names.join(", ")}.`);
           continue;
@@ -928,6 +935,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;
         const name = cardName(g, c);
+        if (effect.exile) {
+          const moved = moveCardTo(g, id, "exile", "top");
+          if (moved.zone === "exile") {
+            if (ability) moved.exiledWith = ability.sourceId;
+            state.exiledThisWay.push(moved.instanceId);
+          }
+          log(g, null, `${name} est exilé(e) de la main de ${g.players[c.ownerId]!.name} (${sourceName}).`);
+          continue;
+        }
         discardCard(g, id);
         log(g, null, `${g.players[c.ownerId]!.name} défausse ${name}.`);
       }

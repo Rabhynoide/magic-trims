@@ -257,7 +257,8 @@ export function lireRegardMelange(c: Lecture): boolean {
     return true;
   }
   // Smirking Spelljacker : « you may cast the exiled card without paying its mana cost » (la carte exilée avec la source).
-  if (/^you may cast the exiled card without paying its mana cost$/i.test(s)) {
+  // Smuggler's Buggy : une suite « If you do, … » est lue par la brique `castFree` (`lancer-gratuit.ts`).
+  if (/^you may cast the exiled card without paying its mana cost$/i.test(s) && !/^if you do, /i.test(c.sentences[c.index + 1] ?? "")) {
     result.effects.push({ type: "castExiledWithFree", types: [] });
     return true;
   }

@@ -5,6 +5,7 @@ import { type Amount, type BorneMv, type Who } from "./effects-types-quantites.j
 import { type PermanentFilter } from "./effects-types-filtres.js";
 import { type CopyExcept, type TokenSpec } from "./effects-types-sorts.js";
 import { type Effect } from "./effects-types-condition.js";
+import type { StaticCondition } from "./statics-types.js";
 import { type EffectPart1 } from "./effects-types-effets-1.js";
 import { type EffectPart2 } from "./effects-types-effets-2.js";
 import { type EffectPart3 } from "./effects-types-effets-3.js";
@@ -85,6 +86,8 @@ export type EffectPart8 =
   /** « Shuffle ~ and your graveyard into their owner's library. » */
   | { type: "shuffleSelfAndGraveyard" }
   | { type: "exileGraveyards" }
+  /** Arcane Bombardment, Kefka : « exile an instant or sorcery card at random from your graveyard », « … from each opponent's graveyard » (706 : au hasard, dans chaque cimetière). */
+  | { type: "exileRandomGraveyard"; who: Who; /** `all` : Mizzix's Mastery surchargée, toutes les cartes qui conviennent (sans hasard). */ count: number | "all"; filter: FiltreLancerGratuit }
   /** Relic of Progenitus : « Target player exiles a card from their graveyard » ; Obscura Confluence : « … returns a creature card from their graveyard to their hand » (choix du joueur). */
   | { type: "playerGraveyardChoose"; who: Who; types: string[]; to: "exile" | "hand" }
   /** Bojuka Bog : « exile target player's graveyard » (le cimetière d'un joueur ciblé). */
@@ -284,20 +287,81 @@ export type EffectPart8 =
        * `hand` / `graveyard` (les siennes), `graveyards` (« from a graveyard »), `thisWay` (cartes exilées ou meulées par l'effet précédent),
        * `libraryTop` (les `count` cartes du dessus de sa bibliothèque, regardées ou révélées, `reveal`), `exiledWith` (cartes exilées avec la source, 607.2a).
        */
-      from: "hand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | "libraryTop" | "exiledWith";
+      from: "hand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | /** Jace's Mindseeker : les cartes meulées par l'effet précédent, encore au cimetière. */ "milled" | "libraryTop" | "exiledWith";
       count?: Amount;
       reveal?: boolean;
       filter: FiltreLancerGratuit;
       any?: boolean;
       /** « If that spell would be put into a graveyard, exile it instead » (614.1a). */
       exileInstead?: boolean;
+      /** Djinn of Wishes, Evercoat Ursine : « play that card » : un terrain aussi, avec le jeu de terrain du tour (305.2, 305.3). */
+      play?: boolean;
+      /** Vaan, Evolving Door : « You may cast that card » sans « without paying » ni durée : lancée pendant la résolution (608.2g) en payant ses coûts. */
+      pay?: boolean;
+      /** Primeval Spawn, Rod of Absorption : « any number of spells with total mana value N or less » : le total des sorts lancés ainsi. */
+      totalMv?: Amount;
+      /** « cast up to two spells » : au plus N sorts parmi les candidats (avec `any`). */
+      max?: number;
+      /** Smuggler's Buggy : « If you do, … » : effets appliqués une fois le sort lancé (ou le terrain joué). */
+      ifCast?: Effect[];
       /** River Song's Diary : « choose one of them at random. You may cast it … » : une carte tirée au hasard parmi celles de `from`, proposée seule. */
       random?: boolean;
       /** Les autres cartes (et celle qui n'est pas lancée) : « Put the rest on the bottom of your library in a random order », « … into your hand ». */
-      rest?: "bottom" | "hand" | "graveyard";
+      rest?: "bottom" | "hand" | "graveyard" | /** Djinn of Wishes : « If you don't, exile it ». */ "exile";
       /** « If you don't [cast it], put that card into your hand / draw a card » : effets appliqués si aucun sort n'est lancé ainsi. */
       ifNotCast?: Effect[];
-    };
+    }
+  | PermissionExil
+  | CastCopies;
+
+/**
+ * Brique « permission de jouer » (611.2, 305.1, 601.3) : les cartes exilées par l'effet précédent (`thisWay`) ou avec la source (`exiledWith`) peuvent
+ * être jouées pendant une durée, à leur rythme habituel : « You may play that card for as long as it remains exiled », « Until your next end step,
+ * you may play it », « During any turn you attacked with a commander, you may play those cards »…
+ */
+export interface PermissionExil {
+  type: "permissionExil";
+  from: "thisWay" | "exiledWith";
+  /** Qui peut les jouer : « you » par défaut, « its owner » (Aerial Extortionist), « that player / they » (Expedited Inheritance). */
+  who?: "owner" | "event";
+  /** « cast » : les sorts seulement ; absent pour « play » (terrains compris). */
+  castOnly?: boolean;
+  filter?: FiltreLancerGratuit;
+  /** « without paying its mana cost ». */
+  free?: boolean;
+  /** `turn` (ce tour), `nextTurnEnd`, `nextEndStep`, `nextUpkeep` (début), `nextTurn` (début), `duringNextTurn` (Galvanic Relay), `exiled` (tant qu'elle reste exilée), `control` (tant qu'on contrôle la source), `battlefield` (tant que la source y reste), `nextExile` (jusqu'à ce que la source en exile une autre). */
+  until: "turn" | "nextTurnEnd" | "nextEndStep" | "nextUpkeep" | "nextTurn" | "duringNextTurn" | "exiled" | "control" | "battlefield" | "nextExile";
+  /** « During any turn you attacked with a Rogue » : la permission ne vaut que quand la condition est vraie. */
+  when?: StaticCondition;
+  anyColor?: boolean;
+  anyType?: boolean;
+  /** « one of those cards » : une seule du groupe. */
+  oneOf?: boolean;
+  exileInstead?: boolean;
+  /** « A spell cast this way costs {2} more / less to cast » (négatif : de moins). */
+  costMore?: number;
+  /** « Each land played this way enters tapped ». */
+  landsTapped?: boolean;
+}
+
+/**
+ * Brique « lancer une copie d'une carte » (707.12, 608.2g) : « Copy that card. You may cast the copy without paying its mana cost. » Les copies sont
+ * créées dans la zone de la carte (l'exil), puis proposées une à une pendant la résolution ; une copie non lancée cesse d'exister (704.5e).
+ */
+export interface CastCopies {
+  type: "castCopies";
+  /** Les cartes copiées : exilées par l'effet précédent, exilées avec la source (Arcane Bombardment). */
+  from: "thisWay" | "exiledWith";
+  filter?: FiltreLancerGratuit;
+  /** Blue Mage's Cane : « by paying {3} rather than paying its mana cost » (118.9). */
+  altCost?: string;
+  /** Jacob Frye : « You may cast the copy » : en payant ses coûts. */
+  pay?: boolean;
+  /** Uldaros Theorix : « with total mana value 6 or less ». */
+  totalMv?: Amount;
+  /** Kaervek : « If you do, you lose 2 life ». */
+  ifCast?: Effect[];
+}
 
 /** Filtre d'un lancer gratuit : types (« an instant or sorcery spell »), sous-type (« an Aura spell »), borne de valeur de mana, parité (« if its mana value is odd »), type partagé avec un autre objet (Baral and Kari Zev, Counterlash). */
 export interface FiltreLancerGratuit {
@@ -309,6 +373,8 @@ export interface FiltreLancerGratuit {
   odd?: boolean;
   /** « that shares a card type with it » : le sort de l'événement (Baral and Kari Zev) ou une cible (son numéro : Counterlash, le sort contré). */
   sharesTypeWith?: "event" | number;
+  /** « a red spell », « up to one target black card » (couleurs, l'une d'elles). */
+  colors?: string[];
 }
 
 
