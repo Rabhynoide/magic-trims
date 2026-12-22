@@ -743,3 +743,36 @@ test("Archenemy : la machination en cours et la pioche de machinations se voient
   await expect(page.getByTestId("machination-en-cours")).toHaveText("machination en cours");
   await expect(page.getByTestId("pioche-machinations")).toHaveText("Machinations 9");
 });
+
+test("Supervillain Rumble : chaque joueur a sa pioche de machinations sur la table", async () => {
+  appli = await lancer(archenemy("supervillainRumble"));
+  const { page } = appli;
+  await expect(page.getByTestId("machination-en-cours")).toHaveCount(1);
+  await expect(page.getByTestId("pioche-machinations")).toHaveCount(3);
+});
+
+test("salon Supervillain Rumble : une pioche de machinations est tirée pour chacun, bots compris", async () => {
+  const deck = fakeDeck("Perso");
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-perso", name: "Mon deck", text: "", deck, importedAt: 0 }],
+    "magic-trims.selectedDeck": "deck-perso",
+  });
+  const { page, app } = appli;
+  // Sans Scryfall : la recherche de machinations répond toujours la même liste.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler("cards:search");
+    ipcMain.handle("cards:search", () =>
+      Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `Machination ${i}`, typeLine: "Scheme", manaCost: "", manaValue: 0, colors: [], colorIdentity: [], keywords: [], oracleText: "When you set this scheme in motion, draw a card." })),
+    );
+  });
+  await page.getByTestId("nouvelle-partie").click();
+  for (let n = 2; n <= 3; n++) {
+    await page.getByLabel("Ajouter un bot").selectOption("deck-perso", { timeout: 20_000 });
+    await expect(page.locator(".player-list li")).toHaveCount(n);
+  }
+  await page.getByLabel("Mode de jeu").selectOption("supervillainRumble");
+  await expect(page.locator(".player-list .player-deck", { hasText: "12 machinations" })).toHaveCount(3);
+  await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-supervillain-rumble.png" });
+  await page.getByRole("button", { name: "Lancer la partie" }).click();
+  await expect(page.getByTestId("pioche-machinations")).toHaveCount(3, { timeout: 20_000 });
+});

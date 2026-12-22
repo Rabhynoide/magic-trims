@@ -172,6 +172,11 @@ export class GameClient {
     this.send({ type: "assignDecks", decks });
   }
 
+  /** Archenemy, Supervillain Rumble : sa propre pioche de machinations. */
+  setSchemes(schemes: CardData[]): void {
+    this.send({ type: "setSchemes", schemes });
+  }
+
   /** Archenemy : la pioche de machinations d'un bot (hôte seulement). */
   setBotSchemes(botId: PlayerId, schemes: CardData[]): void {
     this.send({ type: "setBotSchemes", botId, schemes });

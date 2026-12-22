@@ -205,6 +205,14 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     let ok = true;
     for (const spec of specs) {
       // « For each player, choose target … that player controls » : un permanent valide par joueur.
+      // « For each opponent, … target permanent that player controls » (Chaos Is My Plaything) : un par adversaire, le plus fort d'abord.
+      if (spec.perOpponent) {
+        for (const pid of g.turnOrder) {
+          const t = candidates.find((c) => c.kind === "card" && (g.cards[c.id]!.zone === "graveyard" ? g.cards[c.id]!.ownerId : g.cards[c.id]!.controllerId) === pid && isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId));
+          if (t) picked.push(t);
+        }
+        continue;
+      }
       if (spec.perPlayer) {
         for (const pid of g.turnOrder) {
           // Mysterious Stranger : « for each graveyard … » : une carte par cimetière.
@@ -218,6 +226,9 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const t = candidates.find((c) => isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)));
       if (t && !spec.anyNumber) picked.push(t);
       else if (!spec.upTo && !spec.anyNumber) ok = false;
+      // Les cibles se rangent dans l'ordre des emplacements : après une cible facultative introuvable, les suivantes prendraient sa place
+      // (All Shall Smolder in My Wake sans artefact en jeu) et le moteur refuserait le choix.
+      else if (spec.upTo && specs.slice(specs.indexOf(spec) + 1).every((s) => s.upTo || s.anyNumber)) break;
     }
     // Échange de contrôle avec relation (Puca's Mischief : « valeur de mana égale ou inférieure ») : le premier candidat de chaque cible
     // ne forme pas toujours une paire légale ; on cherche une paire acceptée par le moteur (sinon le bot recommençait le même choix).
@@ -452,7 +463,7 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
   // Ravener : la créature attaque le joueur désigné si elle le peut.
   for (const card of attackersOf(g, botId)) {
     const defender = forcedPlayerAttackFor(g, card.instanceId);
-    if (!defender || cantAttackPlayer(g, card, defender) || attackTaxPerCreature(g, defender, true) > 0) continue;
+    if (!defender || cantAttackPlayer(g, card, defender) || attackTaxPerCreature(g, defender) > 0) continue;
     const entry = { cardId: card.instanceId, defender };
     const i = chosen.findIndex((a) => a.cardId === card.instanceId);
     if (i >= 0) chosen[i] = entry;

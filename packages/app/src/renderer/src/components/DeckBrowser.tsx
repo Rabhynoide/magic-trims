@@ -75,6 +75,7 @@ export const MODE_SHORT: Record<GameModeType, string> = {
   twoHeadedGiant: "2 têtes",
   star: "Étoile",
   archenemy: "Archenemy",
+  supervillainRumble: "Rumble",
 };
 
 export const MODES = Object.keys(GAME_MODES) as GameModeType[];

@@ -1066,7 +1066,7 @@ export interface LogEntry {
   aim?: { sourceId: string; targets: Target[] };
 }
 
-export type GameModeType = "freeForAll" | "duel" | "teams" | "twoHeadedGiant" | "star" | "archenemy";
+export type GameModeType = "freeForAll" | "duel" | "teams" | "twoHeadedGiant" | "star" | "archenemy" | "supervillainRumble";
 
 export interface GameSettings {
   mode: GameModeType;

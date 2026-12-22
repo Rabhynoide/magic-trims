@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
-import { playableIds, MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
+import { isArchenemy, playableIds, MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { battlefieldRow, cardImage, cardName, manaSymbolUrl } from "../../cards";
 import { libraryTopItems } from "../../menus";
@@ -321,7 +321,7 @@ export function PlayerArea(props: {
             ))}
             {p.zones.command.length === 0 && <span className="pile-label">Commandement</span>}
             {(p.zones.schemes?.length ?? 0) > 0 && (
-              <span className="pile-label" data-testid="pioche-machinations" title="Pioche de machinations : la première est mise en marche au début de la première phase principale de l'archenemy (904.9)">
+              <span className="pile-label" data-testid="pioche-machinations" title="Pioche de machinations : la première est mise en marche au début de la première phase principale de son propriétaire (904.9)">
                 Machinations {p.zones.schemes.length}
               </span>
             )}
@@ -385,7 +385,7 @@ export function PlayerArea(props: {
 function PlayerTags(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
   const tags: string[] = [];
-  if (view.archenemyId === playerId) tags.push("archenemy");
+  if (view.settings.mode !== "supervillainRumble" && isArchenemy(view, playerId)) tags.push("archenemy");
   const mode = view.settings.mode;
   if (mode === "teams" || mode === "twoHeadedGiant" || mode === "archenemy") {
     const index = view.teams.findIndex((t) => t.includes(playerId));

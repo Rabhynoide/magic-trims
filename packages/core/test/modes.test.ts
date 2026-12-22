@@ -39,6 +39,7 @@ describe("modes de jeu", () => {
     expect(() => game("twoHeadedGiant", 5)).toThrow();
     expect(() => game("archenemy", 2)).toThrow(/3 à 5/);
     for (const mode of Object.values(GAME_MODES)) {
+      if (mode.type === "supervillainRumble") continue; // demande des machinations : voir supervillain-rumble.test.ts
       expect(() => game(mode.type, mode.maxPlayers)).not.toThrow();
     }
   });

@@ -77,6 +77,16 @@ export const GAME_MODES: Record<GameModeType, GameModeInfo> = {
     // Option Archenemy Commander (904.13b-c) : 60 PV pour l'archenemy, 60 PV partagés par l'équipe adverse, poison par joueur.
     defaults: { sharedTurns: true, startingLife: 60, archenemyLife: 60, sharedTeamLife: true, sharedTeamPoison: false },
   },
+  supervillainRumble: {
+    type: "supervillainRumble",
+    label: "Supervillain Rumble",
+    description:
+      "Chacun pour soi, et tout le monde est archenemy : chaque joueur a sa propre pioche de machinations (10 cartes différentes au moins) et en met une en marche au début de chacune de ses premières phases principales. 40 points de vie, premier joueur tiré au sort ; le dernier en lice gagne.",
+    // 904.12a-c : partie chacun pour soi ordinaire. La règle officielle du format Commander garde 40 PV (pas les 60 PV de l'archenemy seul, 904.13b).
+    minPlayers: 3,
+    maxPlayers: 5,
+    defaults: {},
+  },
 };
 
 export function teamOf(g: GameState, playerId: PlayerId): PlayerId[] {
@@ -85,6 +95,11 @@ export function teamOf(g: GameState, playerId: PlayerId): PlayerId[] {
 
 export function areTeammates(g: GameState, a: PlayerId, b: PlayerId): boolean {
   return teamOf(g, a).includes(b);
+}
+
+/** Ce joueur est-il un archenemy (une pioche de machinations) : celui du mode Archenemy (904.2a), ou chacun en Supervillain Rumble (904.12b) ? */
+export function isArchenemy(g: { settings: { mode: GameModeType }; archenemyId?: PlayerId }, playerId: PlayerId): boolean {
+  return g.settings.mode === "supervillainRumble" || g.archenemyId === playerId;
 }
 
 /** Taille minimale d'une pioche de machinations en Archenemy Commander (904.13d). */

@@ -1,5 +1,5 @@
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
-import { isActivePlayer } from "./modes.js";
+import { isActivePlayer, isArchenemy } from "./modes.js";
 import { emptyPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
 import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
@@ -25,6 +25,31 @@ import { syncControl } from "./reducer-pile.js";
  * Début d'un tour : l'étape de dégagement n'a pas de priorité (règle 502.4),
  * on enchaîne donc directement sur l'entretien.
  */
+/** Interdictions, provocations et mana en plus « jusqu'au prochain tour » de ces joueurs : leur tour commence (ou aurait commencé, 800.4m). */
+function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
+  if (g.attackBans) {
+    g.attackBans = g.attackBans.filter((b) => !active.includes(b.protectedId));
+    if (g.attackBans.length === 0) delete g.attackBans;
+  }
+  if (g.playerBans) {
+    g.playerBans = g.playerBans.filter((b) => !active.includes(b.untilTurnOf));
+    if (g.playerBans.length === 0) delete g.playerBans;
+  }
+  if (g.manaTapEffects) {
+    g.manaTapEffects = g.manaTapEffects.filter((e) => !active.includes(e.controllerId));
+    if (g.manaTapEffects.length === 0) delete g.manaTapEffects;
+  }
+  if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const c = editCard(g, id);
+      if (!c.goadedBy) continue;
+      c.goadedBy = c.goadedBy.filter((by) => !active.includes(by));
+      if (c.goadedBy.length === 0) delete c.goadedBy;
+    }
+  }
+}
+
 export function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
   // Sorts lancés pendant le tour qui se termine (726.3a, loups-garous d'Innistrad).
   const counts = Object.values(g.players).map((p) => ({ id: p.id, n: p.castHistory?.turn === g.turn.number ? p.castHistory.spells.length : 0 }));
@@ -41,6 +66,8 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
       if (!g.players[id]!.hasConceded) continue;
       const before = g.continuousEffects?.length ?? 0;
       endEffectsUntilTurnOf(g, id);
+      endTableEffectsUntilTurnOf(g, [id]);
+      delete g.players[id]!.untilNextTurn;
       if ((g.continuousEffects?.length ?? 0) < before) log(g, null, `Les effets « jusqu'au prochain tour de ${g.players[id]!.name} » prennent fin : son tour aurait commencé (800.4m).`);
     }
   }
@@ -136,27 +163,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
   // Provocation : elle dure jusqu'au prochain tour du joueur qui a provoqué.
   if (turnStart) {
     const active = activePlayers(g).map((p) => p.id);
-    if (g.attackBans) {
-      g.attackBans = g.attackBans.filter((b) => !active.includes(b.protectedId));
-      if (g.attackBans.length === 0) delete g.attackBans;
-    }
-    if (g.playerBans) {
-      g.playerBans = g.playerBans.filter((b) => !active.includes(b.untilTurnOf));
-      if (g.playerBans.length === 0) delete g.playerBans;
-    }
-    if (g.manaTapEffects) {
-      g.manaTapEffects = g.manaTapEffects.filter((e) => !active.includes(e.controllerId));
-      if (g.manaTapEffects.length === 0) delete g.manaTapEffects;
-    }
-    if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
-    for (const pid of g.turnOrder) {
-      for (const id of g.players[pid]!.zones.battlefield) {
-        const c = editCard(g, id);
-        if (!c.goadedBy) continue;
-        c.goadedBy = c.goadedBy.filter((by) => !active.includes(by));
-        if (c.goadedBy.length === 0) delete c.goadedBy;
-      }
-    }
+    endTableEffectsUntilTurnOf(g, active);
   }
   // L'Anneau (niveau 3) : les bloqueurs du porteur sont sacrifiés à la fin du combat.
   if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatSacrifice?.length) {
@@ -236,11 +243,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
       }
     }
   }
-  // Archenemy (904.9) : juste après le début de sa première phase principale, l'archenemy met en marche la machination du dessus
+  // Archenemy (904.9) : juste après le début de sa première phase principale, un archenemy (chaque joueur en Supervillain Rumble, 904.12b-c) met en marche la machination du dessus
   // de sa pioche (action liée au tour, sans la pile ; « When you set this scheme in motion » se déclenche).
-  if (step === "main1" && g.archenemyId) {
-    const archenemy = activePlayers(g).find((p) => p.id === g.archenemyId);
-    if (archenemy) setSchemeInMotion(g, archenemy);
+  if (step === "main1") {
+    for (const p of activePlayers(g)) if (!p.hasConceded && isArchenemy(g, p.id)) setSchemeInMotion(g, p);
   }
   // Au début de la première phase principale, un marqueur de savoir sur chaque saga (règle 714.3b).
   if (step === "main1") {
