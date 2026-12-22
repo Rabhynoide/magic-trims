@@ -419,6 +419,9 @@ export function flushTriggers(g: GameState): boolean {
     } else if (ev.type === "discarded" || ev.type === "toGraveyard") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventZone = "graveyard";
+    } else if (ev.type === "schemeSetInMotion") {
+      // My Laughter Echoes : « set that scheme in motion again » : la machination de l'événement.
+      instance.ability.eventCardId = ev.cardId;
     } else if (ev.type === "cycled") {
       // Le X du coût de recyclage (702.29d : « X in a cycling trigger is the value paid »).
       instance.ability.eventCardId = ev.cardId;

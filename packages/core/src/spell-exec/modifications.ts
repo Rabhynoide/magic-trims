@@ -751,6 +751,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         if (effect.untap) untap(g, c);
         if (effect.haste) grantKeywords(g, c, ["haste"]);
         if (effect.keywords) grantKeywords(g, c, effect.keywords);
+        if (effect.attackOwner && c.ownerId !== caster.id) (g.forcedPlayerAttacks ??= []).push({ creatureId: c.instanceId, defender: c.ownerId, turn: g.turn.number });
       }
       break;
     }

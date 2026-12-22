@@ -258,6 +258,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) activates? an ability of an? ([A-Z][a-z'-]+) planeswalker$/.exec(t.charAt(0).toLowerCase() + t.slice(1)))) return { on: "activated", whose: whose(m[1]!)!, planeswalkerType: m[2]! };
   // Archenemy (701.32) : « When you set this scheme in motion » (« this scheme » devient « ~ », 314.7).
   if (/^you set ~ in motion$/i.test(t)) return { on: "schemeSetInMotion" };
+  if (/^you set a non-ongoing scheme in motion$/i.test(t)) return { on: "schemeSetInMotion", nonOngoing: true };
+  if (/^a creature put onto the battlefield with ~ dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", putWithSource: true };
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   if (/^damage that would be dealt to you is prevented$/i.test(t)) return { on: "youPrevented" };

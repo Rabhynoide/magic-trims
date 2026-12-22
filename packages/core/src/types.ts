@@ -531,6 +531,8 @@ export interface CardInstance {
   encodedOn?: CardInstanceId;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
+  /** My Undead Horde Awakens : les permanents mis sur le champ de bataille par cette source (« put onto the battlefield with this scheme », 607.2). */
+  putWith?: { id: CardInstanceId; /** `moves` à l'arrivée : un permanent parti puis revenu est un nouvel objet (400.7). */ moves: number }[];
   /** River Song's Diary : ce sort est exilé au lieu d'aller au cimetière en se résolvant, lié à ce permanent (`exiledWith`). */
   exileOnResolveWith?: CardInstanceId;
   /** Jeton créé par une capacité qui a exilé des cartes (Mechtitan Core) : la source à laquelle il est lié. */
@@ -795,6 +797,8 @@ export interface StackAbility {
 }
 
 export interface PlayerState {
+  /** Plots That Span Centuries : nombre de fois où « the next time you would set a scheme in motion, set three … instead » attend encore (614.1a). */
+  tripleSchemes?: number;
   id: PlayerId;
   name: string;
   /** Dos de carte choisi par ce joueur (`sleeve.ts`), vu de tous ; affichage seulement. */

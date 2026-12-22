@@ -32,6 +32,15 @@ export function faceUpSchemes(g: GameState): CardInstance[] {
  * commandement, et « When you set this scheme in motion » se déclenche (904.9). Rien si la pioche est vide.
  */
 export function setSchemeInMotion(g: GameState, player: PlayerState): CardInstance | undefined {
+  // Plots That Span Centuries (614.1a) : trois machinations à la place, une à la fois (701.32c). Rien n'est remplacé si aucune ne peut l'être.
+  if (player.tripleSchemes && player.zones.schemes.length > 0 && g.schemesBlockedTurn !== g.turn.number) {
+    if (player.tripleSchemes > 1) player.tripleSchemes--;
+    else delete player.tripleSchemes;
+    log(g, player.id, `${player.name} met trois machinations en marche au lieu d'une.`);
+    let last: CardInstance | undefined;
+    for (let i = 0; i < 3; i++) last = setSchemeInMotion(g, player) ?? last;
+    return last;
+  }
   const top = player.zones.schemes[0];
   if (top === undefined) return undefined;
   // All in Good Time : « Schemes can't be set in motion that turn. »
@@ -59,6 +68,15 @@ export function setSchemeInMotion(g: GameState, player: PlayerState): CardInstan
   return scheme;
 }
 
+/** My Laughter Echoes : « set that scheme in motion again » : la machination, encore face visible, est remise en marche sans changer de zone. */
+export function setSchemeInMotionAgain(g: GameState, id: CardInstanceId): boolean {
+  const scheme = g.cards[id];
+  if (!scheme || scheme.zone !== "command" || g.schemesBlockedTurn === g.turn.number) return false;
+  log(g, scheme.controllerId, `${g.players[scheme.controllerId]!.name} met de nouveau en marche la machination ${cardName(g, scheme)}.`);
+  emit(g, { type: "schemeSetInMotion", playerId: scheme.controllerId, cardId: id });
+  return true;
+}
+
 /** Retourne une machination face cachée sous la pioche de son propriétaire (701.33b, 904.10). */
 function schemeToBottom(g: GameState, id: CardInstanceId): void {
   const card = g.cards[id];
@@ -70,6 +88,7 @@ function schemeToBottom(g: GameState, id: CardInstanceId): void {
   scheme.zone = "schemes";
   scheme.revealedTo = [];
   delete scheme.chosenPlayers;
+  delete scheme.putWith;
 }
 
 /** 701.33 : abandonne une machination « Ongoing » face visible (seule une machination de ce genre peut être abandonnée, 701.33a). */

@@ -109,6 +109,7 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "dies":
       if (c.on !== "dies") return false;
+      if (c.putWithSource && !g.cards[source.instanceId]?.putWith?.some((x) => x.id === event.cardId && (g.cards[x.id]?.moves ?? x.moves + 1) === x.moves + 1)) return false;
       if (event.cardId !== source.instanceId && (c.legendary || c.nontoken)) {
         if (c.nontoken && event.isToken) return false;
         const data = g.cardData[event.dataId];
@@ -571,7 +572,9 @@ export function conditionMatches(
       if (c.notSelf && event.cardId === source.instanceId) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "schemeSetInMotion":
-      return c.on === "schemeSetInMotion" && event.cardId === source.instanceId;
+      if (c.on !== "schemeSetInMotion") return false;
+      if (c.nonOngoing) return event.playerId === source.controllerId && !/\bOngoing\b/.test(g.cardData[g.cards[event.cardId]?.cardId ?? ""]?.typeLine ?? "Ongoing");
+      return event.cardId === source.instanceId;
     case "renowned":
       return c.on === "renowned" && event.cardId === source.instanceId;
     case "monstrous":

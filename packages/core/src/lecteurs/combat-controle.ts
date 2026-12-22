@@ -466,6 +466,10 @@ export function lireCombatControle(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).untap = true;
     return true;
   }
+  if (/^each of them attacks its owner this turn if able$/i.test(s) && result.effects.at(-1)?.type === "takeControl") {
+    (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).attackOwner = true;
+    return true;
+  }
   if (/^(?:they|it|that creature) gains? haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "takeControl") {
     (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).haste = true;
     return true;

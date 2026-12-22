@@ -1459,3 +1459,87 @@ describe("Archenemy, lot 16 : jetons, copies et arrivées par joueur", () => {
     });
   });
 });
+
+describe("Archenemy, lot 17 : machinations qui en remettent d'autres en marche, contrôle de masse", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["My Crushing Masterstroke", "My Undead Horde Awakens", "My Laughter Echoes", "Plots That Span Centuries"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
+  const awaiting = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+  const decide = (g: GameState, accept: boolean, targets: { kind: "card" | "player"; id: string }[] = []) => settle(act(g, "p1", { type: "decideOptional", cardId: awaiting(g)!.instanceId, accept }), targets);
+  /** Avance jusqu'à la prochaine première phase principale de l'archenemy, pile résolue. */
+  const nextScheme = (g: GameState) => setInMotion(passTurn(passTurn(g)));
+  const REST = "Your Will Is Not Your Own";
+  /** Fait suivre `top` de machinations sans effet ni choix. */
+  const blank = (g: GameState, from: number): GameState => {
+    g = structuredClone(g);
+    g.players.p1!.zones.schemes.slice(from).forEach((id, i) => {
+      g.cardData[g.cards[id]!.cardId] = { ...real(REST), name: `Machination ${i}`, oracleText: "When you set this scheme in motion, you gain 1 life.", id: g.cards[id]!.cardId };
+    });
+    return g;
+  };
+
+  it("My Crushing Masterstroke : tous les permanents non-terrain adverses, dégagés, avec la célérité, attaquent leur propriétaire", async () => {
+    const { forcedPlayerAttackFor } = await import("../src/reducer-tour.js");
+    const { hasKeyword } = await import("../src/combat.js");
+    let g = archenemyGame(["My Crushing Masterstroke"]);
+    g = put(put(put(g, "p2", creature("Ours A")), "p3", creature("Ours B")), "p3", land("Forêt adverse"));
+    g = structuredClone(g);
+    g.cards[named(g, "p2", "Ours A")[0]!]!.tapped = true;
+    g = setInMotion(g);
+    const mine = creaturesOf(g, "p1");
+    expect(mine.map((id) => [nameOf(g, id), g.cards[id]!.tapped, hasKeyword(g, g.cards[id]!, "Haste"), forcedPlayerAttackFor(g, id)])).toEqual([["Ours A", false, true, "p2"], ["Ours B", false, true, "p3"]]);
+    expect(named(g, "p3", "Forêt adverse").length).toBe(1);
+    g = passTurn(g);
+    expect([named(g, "p2", "Ours A").length, named(g, "p3", "Ours B").length]).toEqual([1, 1]);
+  });
+
+  it("Plots That Span Centuries : la fois suivante, trois machinations ; ensuite, de nouveau une seule", () => {
+    let g = blank(archenemyGame(["Plots That Span Centuries"], { sharedTeamLife: false }), 1);
+    g = setInMotion(g);
+    const life = g.players.p1!.life;
+    g = nextScheme(g);
+    expect(g.players.p1!.life).toBe(life + 3);
+    g = nextScheme(g);
+    expect(g.players.p1!.life).toBe(life + 4);
+  });
+
+  describe("My Laughter Echoes", () => {
+    // 60 points de vie au départ, un de plus chaque fois que la seconde machination est mise en marche.
+    const start = () => nextScheme(setInMotion(blank(archenemyGame(["My Laughter Echoes"], { sharedTeamLife: false }), 1)));
+
+    it("abandonnée, elle remet en marche la machination de l'événement", () => {
+      let g = start();
+      expect(awaiting(g)).toBeDefined();
+      g = decide(g, true);
+      expect(g.players.p1!.life).toBe(62);
+      expect(faceUp(g)).toEqual([]);
+    });
+
+    it("gardée, elle reste face visible et la machination ne joue qu'une fois", () => {
+      let g = start();
+      g = decide(g, false);
+      expect(g.players.p1!.life).toBe(61);
+      expect(faceUp(g)).toEqual(["My Laughter Echoes"]);
+    });
+  });
+
+  it("My Undead Horde Awakens : abandonnée quand meurt une créature qu'elle a fait revenir, pas une autre", () => {
+    let g = blank(archenemyGame(["My Undead Horde Awakens"]), 1);
+    g = put(put(g, "p2", creature("Mort A")), "p1", creature("Autre"));
+    g = act(g, "p2", { type: "moveCard", cardId: named(g, "p2", "Mort A")[0]!, to: "graveyard", force: true });
+    const dead = g.players.p2!.zones.graveyard[0]!;
+    g = setInMotion(g);
+    // Va jusqu'à l'étape de fin, où se déclenche « you may put target creature card … ».
+    for (let i = 0; i < 24 && !awaiting(g) && named(g, "p1", "Mort A").length === 0; i++) g = g.stack.length > 0 ? settle(g, [{ kind: "card", id: dead }]) : act(g, "p1", { type: "nextStep" });
+    if (awaiting(g)) g = decide(g, true, [{ kind: "card", id: dead }]);
+    const raised = named(g, "p1", "Mort A")[0]!;
+    expect(raised).toBeDefined();
+    g = settle(act(g, "p1", { type: "moveCard", cardId: named(g, "p1", "Autre")[0]!, to: "graveyard", force: true }));
+    expect(faceUp(g)).toContain("My Undead Horde Awakens");
+    g = settle(act(g, "p1", { type: "moveCard", cardId: raised, to: "graveyard", force: true }));
+    expect(faceUp(g)).not.toContain("My Undead Horde Awakens");
+  });
+});
