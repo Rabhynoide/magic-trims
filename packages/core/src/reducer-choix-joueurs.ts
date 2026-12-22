@@ -59,18 +59,23 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
     let waiting = false;
     for (const [seat, p] of asked.entries()) {
       const key = discardPlayerKey(index, seat);
+      const count = effect.downTo === undefined ? effect.count : Math.max(0, p.zones.hand.length - effect.downTo);
       if (card.choices?.[key]) continue;
+      if (count === 0) {
+        card.choices = { ...(card.choices ?? {}), [key]: [] };
+        continue;
+      }
       // Pas plus de cartes en main que demandé : toute la main, sans choix.
-      if (p.zones.hand.length <= effect.count && !effect.orPermanent) {
+      if (p.zones.hand.length <= count && !effect.orPermanent) {
         card.choices = { ...(card.choices ?? {}), [key]: [...p.zones.hand] };
         continue;
       }
       const options = effect.orPermanent ? [...p.zones.hand, ...p.zones.battlefield] : [...p.zones.hand];
-      if (options.length <= effect.count) {
+      if (options.length <= count) {
         card.choices = { ...(card.choices ?? {}), [key]: options };
         continue;
       }
-      card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: effect.exile ? `${p.name}, choisis ${plural(effect.count, "carte")} de ta main${effect.orPermanent ? " ou un permanent que tu contrôles" : ""} à exiler` : `${p.name}, choisis ${plural(effect.count, "carte")} de ta main à défausser`, playerId: p.id };
+      card.cardChoice = { index: key, options, min: count, max: count, label: effect.exile ? `${p.name}, choisis ${plural(count, "carte")} de ta main${effect.orPermanent ? " ou un permanent que tu contrôles" : ""} à exiler` : `${p.name}, choisis ${plural(count, "carte")} de ta main à défausser`, playerId: p.id };
       waiting = true;
       break;
     }

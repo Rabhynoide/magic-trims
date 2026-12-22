@@ -2,19 +2,21 @@ import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { Effect } from "../effects.js";
 import { typeFr } from "../reducer-effets.js";
-import { addRevealed, announceReveal, cardName, currentTypeLine, giveControl, log, moveCardTo, names, opponentsOf, plural, shuffleLibrary } from "../reducer.js";
+import { addRevealed, announceReveal, cardName, currentTypeLine, drawCards, eachSearchKey, emit, giveControl, log, moveCardTo, names, opponentsOf, plural, sacrificeOrder, shuffleLibrary } from "../reducer.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Choix faits à la résolution, sans cible, parmi les permanents de la table ou les cartes révélées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, legal, caster, sourceName, state, player, destroy, allMatching } = c;
+  const { g, source, effects, legal, caster, sourceName, state, player, destroy, allMatching } = c;
   // 202.3, 708.2 : une carte face cachée n'a pas de valeur de mana.
   const mv = (x: CardInstance) => (x.faceDown ? 0 : (g.cardData[x.cardId]?.manaValue ?? 0));
   /** Du plus cher au moins cher : le premier est l'option recommandée. */
   const byValue = (list: CardInstance[]) => [...list].sort((a, b) => mv(b) - mv(a));
   const option = (x: CardInstance) => ({ id: x.instanceId, cardId: x.instanceId, label: `${cardName(g, x)} (${g.players[x.controllerId]!.name})` });
   const NONE = "none";
+  /** Ligne de type de la face avant (712.8a : hors du champ de bataille et de la pile). */
+  const frontType = (x: CardInstance) => g.cardData[x.cardId]?.faces?.[0]?.typeLine ?? g.cardData[x.cardId]?.typeLine ?? "";
 
   switch (effect.type) {
     case "gainChosenExceptOne": {
@@ -79,8 +81,7 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
         const ids: CardInstanceId[] = [];
         for (const id of p.zones.library) {
           ids.push(id);
-          const d = g.cardData[g.cards[id]!.cardId];
-          if (!new RegExp(`\\b${effect.cardType}\\b`, "i").test(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "")) continue;
+          if (!new RegExp(`\\b${effect.cardType}\\b`, "i").test(frontType(g.cards[id]!))) continue;
           hits.push(g.cards[id]!);
           break;
         }
@@ -97,6 +98,41 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
         if (put.zone === "battlefield") log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}.`);
       }
       for (const id of revealed) if (id !== pick && g.cards[id]?.zone === "library") moveCardTo(g, id, "graveyard", "top");
+      break;
+    }
+    case "drawIfFewDiscarded":
+      if ((state.discardedThisWay ?? []).length < effect.fewerThan) drawCards(g, caster, effect.count);
+      break;
+    case "searchHands": {
+      const index = effects.indexOf(effect);
+      const order = sacrificeOrder(g, "all", caster, undefined);
+      for (const { player: p, seat } of [...order.filter((o) => o.player.id !== caster.id), ...order.filter((o) => o.player.id === caster.id)]) {
+        const found = (source.choices?.[eachSearchKey(index, seat)] ?? []).filter((id) => g.cards[id]?.zone === "library" && g.cards[id]!.ownerId === p.id);
+        emit(g, { type: "searched", playerId: p.id });
+        const own = p.id === caster.id;
+        if (!own && found.length > 0) announceReveal(g, p.id, found);
+        log(g, null, own ? `${p.name} cherche ${plural(found.length, "carte")} et ${found.length > 1 ? "les" : "la"} met dans sa main (${sourceName}).` : `${p.name} révèle ${found.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"} et met cette carte dans sa main (${sourceName}).`);
+        for (const id of found) moveCardTo(g, id, "hand", "top");
+      }
+      for (const { player: p } of order) shuffleLibrary(g, p);
+      log(g, null, "Chaque joueur mélange sa bibliothèque.");
+      break;
+    }
+    case "putFromHandPerType": {
+      const theirs = opponentsOf(g, caster.id).flatMap((p) => p.zones.battlefield.map((id) => currentTypeLine(g, g.cards[id]!)));
+      const types = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Battle", "Land", "Kindred"].filter((t) => theirs.some((line) => new RegExp(`\\b${t}\\b`).test(line)));
+      const chosen: CardInstanceId[] = [];
+      for (const t of types) {
+        const left = byValue(caster.zones.hand.filter((id) => !chosen.includes(id)).map((id) => g.cards[id]!).filter((x) => new RegExp(`\\b${t}\\b`).test(frontType(x)) && !/\b(?:Instant|Sorcery)\b/.test(frontType(x))));
+        if (left.length === 0) continue;
+        const id = askReplacementChoice(caster.id, `${sourceName} : quelle carte (${typeFr(t.toLowerCase())}) mettre de ta main sur le champ de bataille ?`, [...left.map((x) => ({ id: x.instanceId, cardId: x.instanceId, label: cardName(g, x) })), { id: NONE, label: "Aucune" }], left[0]!.instanceId, true);
+        if (id !== NONE) chosen.push(id);
+      }
+      if (chosen.length === 0) log(g, null, `${caster.name} ne met aucune carte de sa main sur le champ de bataille (${sourceName}).`);
+      for (const id of chosen) {
+        const put = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        log(g, null, `${caster.name} met ${cardName(g, put)} sur le champ de bataille (${sourceName}).`);
+      }
       break;
     }
     default:

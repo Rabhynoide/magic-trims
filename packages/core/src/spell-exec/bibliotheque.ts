@@ -400,6 +400,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "discardPlayers": {
       const index = effects.indexOf(effect);
+      if (effect.downTo !== undefined) state.discardedThisWay = [];
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
       for (const p of whoOf(effect.who)) {
         if (effect.ifCantSacrifice && !(state.sacrificeUnable ?? []).includes(p.id)) continue;
@@ -412,7 +413,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             g.rngState = r.state;
             chosen.push(hand.splice(Math.floor(r.value * hand.length), 1)[0]!);
           }
-        } else if (chosen.length === 0 && p.zones.hand.length <= effect.count && !effect.orPermanent) chosen = [...p.zones.hand];
+        } else if (chosen.length === 0 && effect.downTo === undefined && p.zones.hand.length <= effect.count && !effect.orPermanent) chosen = [...p.zones.hand];
         if (chosen.length === 0) continue;
         const names = chosen.map((id) => cardName(g, g.cards[id]!));
         if (effect.exile) {
@@ -422,6 +423,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           continue;
         }
         for (const id of chosen) discardCard(g, id);
+        if (effect.downTo !== undefined) state.discardedThisWay = [...(state.discardedThisWay ?? []), ...chosen];
         state.paid = true;
         log(g, null, `${p.name} défausse ${names.join(", ")}${effect.random ? " (au hasard)" : ""}.`);
       }
@@ -948,7 +950,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (n > 0) log(g, null, `${p.name} défausse sa main (${plural(n, "carte")}).`);
         return { p, n };
       });
-      for (const { p, n } of counts) drawCards(g, p, Math.max(0, n - effect.minus));
+      // Your Plans Mean Nothing : « Each opponent draws … Then if you discarded a card this way, draw seven cards. »
+      const others = effect.selfDraw === undefined ? counts : counts.filter(({ p }) => p.id !== caster.id);
+      for (const { p, n } of others) drawCards(g, p, Math.max(0, n - effect.minus));
+      if (effect.selfDraw !== undefined && counts.some(({ p, n }) => p.id === caster.id && n > 0)) drawCards(g, caster, effect.selfDraw);
       break;
     }
     case "shuffleSelfAndGraveyard": {
@@ -1272,13 +1277,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "revealTopToHand": {
       // Augury Adept : la carte est révélée puis mise en main ; sa valeur de mana sert aux effets suivants (`revealedDrawnMv`, 0 sans coût de mana, 202.3).
-      const top = caster.zones.library[0];
-      if (!top) break;
-      const topCard = g.cards[top]!;
-      addRevealed(g, topCard, g.turnOrder);
-      announceReveal(g, caster.id, [top]);
-      log(g, null, `${caster.name} révèle ${cardName(g, topCard)} et la met dans sa main.`);
-      state.drawnRevealed = moveCardTo(g, top, "hand", "top").instanceId;
+      const top = caster.zones.library.slice(0, effect.count ?? 1);
+      delete state.revealedNonlandMv;
+      if (top.length === 0) break;
+      for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+      announceReveal(g, caster.id, top);
+      const nonland = top.filter((id) => !/\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+      if (nonland.length > 0) state.revealedNonlandMv = nonland.reduce((n, id) => n + (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0), 0);
+      log(g, null, `${caster.name} révèle ${top.map((id) => cardName(g, g.cards[id]!)).join(", ")} et ${top.length > 1 ? "les" : "la"} met dans sa main.`);
+      for (const id of top) state.drawnRevealed = moveCardTo(g, id, "hand", "top").instanceId;
       break;
     }
     case "revealTopToHandLoseLife": {
