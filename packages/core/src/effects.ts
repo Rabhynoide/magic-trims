@@ -18,6 +18,7 @@ import { nouvelleLecture } from "./lecteurs/contexte.js";
 import { LECTEURS } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { joinModes, selfToTilde, stripAbilityWord } from "./text.js";
+import { parleDuDessus } from "./lecteurs/dessus.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
@@ -31,7 +32,20 @@ export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditional
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
 export { AWAKEN_RE } from "./lecteurs/outils.js";
 
-export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
+/**
+ * Lecture d'un texte de sort ou d'un corps de capacité. Un texte sur le dessus d'une bibliothèque que les lecteurs ne lisent pas entier est relu avec la
+ * brique « dessus » en premier (`lecteurs/dessus.ts`), gardée seulement si tout est alors lu : une lecture complète n'est jamais remplacée.
+ */
+export function parseSpellEffects(oracleText: string, cardName: string, options: OptionsLecture = {}): SpellEffects {
+  const lu = lireTexte(oracleText, cardName, options);
+  if (lu.unknown.length === 0 || options.dessus !== undefined || !parleDuDessus(oracleText)) return lu;
+  const relu = lireTexte(oracleText, cardName, { ...options, dessus: true });
+  return relu.unknown.length === 0 ? relu : lu;
+}
+
+type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
+
+function lireTexte(oracleText: string, cardName: string, options: { alternative?: boolean; dessus?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
   // « you get {E}{E} (two energy counters). » : le rappel s'en va avec l'espace qui le précède (sinon « {E}{E} . »).
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.

@@ -17,6 +17,7 @@ import type { TriggeredAbility } from "./triggers-lancer.js";
 import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, emit, shuffleLibrary } from "./reducer-instances.js";
+import { conditionDessus } from "./spell-exec/dessus.js";
 import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 import { hasDesignation } from "./reducer-marqueurs.js";
 
@@ -161,6 +162,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       c.state.current = effects.indexOf(effect);
       if (countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId) === 0) continue;
     }
+    if (effect.ifTop && !conditionDessus(c, effect, effect.ifTop, at)) continue;
     if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
     if (effect.ifOpponentCast) {

@@ -30,7 +30,7 @@ Carte des fichiers du moteur et des aides de test : [`reference.md`](reference.m
 
 ## 2. Les étapes
 
-1. **Type** : variante de `EffectBase` dans l'un des `effects-types-effets-1..8.ts` (le dernier de la liste convient ; `effects-types.ts` n'est qu'une façade ; `grep -ln 'type: "monEffet"' packages/core/src/effects-types-*.ts`) (`{ type: "monEffet"; ... }`), commentaire en français citant une carte d'exemple.
+1. **Type** : variante de `EffectBase` dans l'un des `effects-types-effets-1..9.ts` (le dernier de la liste convient ; `effects-types.ts` n'est qu'une façade ; `grep -ln 'type: "monEffet"' packages/core/src/effects-types-*.ts`) (`{ type: "monEffet"; ... }`), commentaire en français citant une carte d'exemple.
 2. **Lecture** : la regex, dans le lecteur de la famille (`packages/core/src/lecteurs/<famille>.ts`, contexte `c` : `c.result`, `c.target(spec)`, phrase `s`), **avant** les motifs plus généraux qui pourraient la voler (l'ordre compte : dans le fichier et dans `LECTEURS`). Forme : `if ((m = /^…$/i.exec(s))) { …; return true; }`.
 3. **Exécution** : `case "monEffet"` dans la famille de `spell-exec/` qui convient (`retrait`, `bibliotheque`, `lancer-jouer`, `copies`, `jetons-marqueurs`, `mana`, `blessures-vie`, `modifications`, `tour-combat`). Contexte `c` : `caster`, `amountOf`, `whoOf`, `card`, `state`… Journal en français : `log(g, null, "...")`. Choix du joueur (« peut », cible à la résolution) : copier un `case` voisin (`discardChoose`, `chooseDrawn`…), **jamais un automatisme qui remplace un choix**.
 4. **Support** : rien à faire, `cardSupport` s'appuie sur `unknown`. Vérifier que le niveau passe à `full`.

@@ -1,0 +1,7596 @@
+{
+ "lot": "dessus-bibliotheque-3",
+ "titre": "Dessus de la bibliothèque : regarder ou révéler, prendre, ranger le reste",
+ "moteur": 198,
+ "cartes": [
+  {
+   "carte": {
+    "id": "914efc24-5c3a-4d22-9d77-fce337a08d4d",
+    "oracleId": "e30d9e08-cf88-4e2d-95e1-7144d8fea5c7",
+    "name": "Adéwalé, Breaker of Chains",
+    "manaCost": "{1}{U}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Assassin Pirate",
+    "oracleText": "When Adéwalé enters, reveal the top six cards of your library. Put an Assassin, Pirate, or Vehicle card from among them into your hand and the rest on the bottom of your library in a random order.\nWhenever a Vehicle you control deals combat damage to a player, you may return this card from your graveyard to your hand.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "44",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Adéwalé enters, reveal the top six cards of your library. Put an Assassin, Pirate, or Vehicle card from among them into your hand and the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 6,
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "Assassin"
+            ]
+           },
+           {
+            "mots": [
+             "Pirate"
+            ]
+           },
+           {
+            "mots": [
+             "Vehicle"
+            ]
+           }
+          ],
+          "max": 1,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a Vehicle you control deals combat damage to a player, you may return this card from your graveyard to your hand.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "you",
+        "player": "any",
+        "types": [
+         "vehicle"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9e0da1fe-1e92-4372-a4fe-eeb7ed9d1cba",
+    "oracleId": "70235727-e330-46fa-b057-ddbb55cd1ac3",
+    "name": "Adventure Awaits",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Look at the top five cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom of your library in a random order. If you didn't put a card into your hand this way, draw a card.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "620",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 5,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        }
+       ],
+       "max": 1,
+       "may": true,
+       "reveal": true,
+       "to": "hand"
+      },
+      {
+       "type": "topRest",
+       "to": "bottom",
+       "random": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifTop": {
+        "pris": false
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "57695a9b-8f72-4ccc-a946-5d5037b09b8f",
+    "oracleId": "8134f3fd-197a-4b44-a370-311cc955dea3",
+    "name": "Ainok Wayfarer",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Dog Scout",
+    "oracleText": "When this creature enters, mill three cards. You may put a land card from among them into your hand. If you don't, put a +1/+1 counter on this creature. (To mill three cards, put the top three cards of your library into your graveyard.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "134",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, mill three cards. You may put a land card from among them into your hand. If you don't, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 3
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "hand"
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7ad55575-6053-43b1-9496-bcb1ea25e2a1",
+    "oracleId": "719aeb50-c8cf-4cd8-b74c-d2cef408b52e",
+    "name": "Airlift Chaplain",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "Flying\nWhen this creature enters, mill three cards. You may put a Plains card or a creature card with mana value 3 or less from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature. (To mill a card, put the top card of your library into your graveyard.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "2",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, mill three cards. You may put a Plains card or a creature card with mana value 3 or less from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 3
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "Plains"
+            ]
+           },
+           {
+            "mots": [
+             "creature"
+            ],
+            "mv": {
+             "cmp": "le",
+             "amount": 3
+            }
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "hand"
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6124a691-ae83-4d22-a177-0aee65b47064",
+    "oracleId": "3ba809ce-3556-415c-9fcc-291cb10a43cd",
+    "name": "Ajani, Outland Chaperone",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Planeswalker — Ajani",
+    "oracleText": "+1: Create a 1/1 green and white Kithkin creature token.\n−2: Ajani deals 4 damage to target tapped creature.\n−8: Look at the top X cards of your library, where X is your life total. You may put any number of nonland permanent cards with mana value 3 or less from among them onto the battlefield. Then shuffle.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "4",
+    "duelLegality": "legal",
+    "loyalty": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Create a 1/1 green and white Kithkin creature token.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "G",
+            "W"
+           ],
+           "subtypes": [
+            "Kithkin"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−2: Ajani deals 4 damage to target tapped creature.",
+       "costText": "−2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -2
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature engagé(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "tapped"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 4
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−8: Look at the top X cards of your library, where X is your life total. You may put any number of nonland permanent cards with mana value 3 or less from among them onto the battlefield. Then shuffle.",
+       "costText": "−8",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -8
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "lifeTotal"
+            }
+           }
+          },
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "sauf": [
+             "land"
+            ],
+            "mots": [
+             "permanent"
+            ],
+            "mv": {
+             "cmp": "le",
+             "amount": 3
+            }
+           }
+          ],
+          "max": "any",
+          "may": true,
+          "to": "battlefield"
+         },
+         {
+          "type": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "2fbea010-de77-468e-be39-1717070c9303",
+    "oracleId": "8cccc8d0-bdd8-4853-8330-6f6a57695d11",
+    "name": "Amareth, the Lustrous",
+    "manaCost": "{3}{G}{W}{U}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Dragon",
+    "oracleText": "Flying\nWhenever another permanent you control enters, look at the top card of your library. If it shares a card type with that permanent, you may reveal that card and put it into your hand.",
+    "colors": [
+     "G",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "266",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another permanent you control enters, look at the top card of your library. If it shares a card type with that permanent, you may reveal that card and put it into your hand.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "reveal": true,
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "typeCarte": "event"
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "05b90d72-00ac-4423-8cdf-e1471c6cd0ae",
+    "oracleId": "2786f210-ec64-46ea-9a7f-b03759fb1dae",
+    "name": "Ancestral Knowledge",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Cumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nWhen this enchantment enters, look at the top ten cards of your library, then exile any number of them and put the rest back on top of your library in any order.\nWhen this enchantment leaves the battlefield, shuffle your library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Cumulative upkeep"
+    ],
+    "commanderLegality": "legal",
+    "set": "wth",
+    "collectorNumber": "32",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cumulative upkeep {1}",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "perAge": true,
+        "mana": "{1}"
+       }
+      },
+      {
+       "text": "When this enchantment enters, look at the top ten cards of your library, then exile any number of them and put the rest back on top of your library in any order.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 10,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "max": "any",
+          "may": true,
+          "to": "exile"
+         },
+         {
+          "type": "topRest",
+          "to": "top"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this enchantment leaves the battlefield, shuffle your library.",
+       "condition": {
+        "on": "leaves"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "687b8e00-80f4-474b-927f-d208a2e8c205",
+    "oracleId": "575ffeb4-6d12-4f69-bcc9-15db325daac1",
+    "name": "Archghoul of Thraben",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Zombie Cleric",
+    "oracleText": "Whenever this creature or another Zombie you control dies, look at the top card of your library. If it's a Zombie card, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "95",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature or another Zombie you control dies, look at the top card of your library. If it's a Zombie card, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": true,
+        "whose": "you",
+        "subtype": "Zombie"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "reveal": true,
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "Zombie"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "graveyard",
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3a67d7ae-3117-433f-ad82-44a4f015fecf",
+    "oracleId": "8406b724-a824-4905-83e0-a6c02d7f72e3",
+    "name": "Aven Windreader",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Bird Soldier Wizard",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{1}{U}: Target player reveals the top card of their library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "69",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{U}: Target player reveals the top card of their library.",
+       "costText": "{1}{U}",
+       "cost": {
+        "mana": "{1}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "how": "reveal"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "fca9fd31-639a-4fbc-84bd-c3078df29c0a",
+    "oracleId": "1f3fb367-60b5-4b36-9604-3064afdac0d9",
+    "name": "Avenging Druid",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Druid",
+    "oracleText": "Whenever this creature deals damage to an opponent, you may reveal cards from the top of your library until you reveal a land card. If you do, put that card onto the battlefield and put all other cards revealed this way into your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "exo",
+    "collectorNumber": "105",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals damage to an opponent, you may reveal cards from the top of your library until you reveal a land card. If you do, put that card onto the battlefield and put all other cards revealed this way into your graveyard.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "opponent",
+        "anyDamage": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "may": true
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "battlefield",
+          "ifTop": {
+           "pris": true
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard",
+          "ifTop": {
+           "pris": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f0b22a3e-90b0-4dde-8a63-789bab92ba01",
+    "oracleId": "f14ce7d7-6cfa-4f88-a381-d6e912c18b5d",
+    "name": "Bag of Tricks",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "{4}{G}, {T}: Roll a d8. Reveal cards from the top of your library until you reveal a creature card with mana value equal to the result. Put that card onto the battlefield and the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "37",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{4}{G}, {T}: Roll a d8. Reveal cards from the top of your library until you reveal a creature card with mana value equal to the result. Put that card onto the battlefield and the rest on the bottom of your library in a random order.",
+       "costText": "{4}{G}, {T}",
+       "cost": {
+        "mana": "{4}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "rollDie",
+          "sides": 8
+         },
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "creature"
+            ],
+            "mv": {
+             "cmp": "eq",
+             "amount": {
+              "q": {
+               "dieRoll": true
+              }
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "battlefield"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "dbd40dc5-26b3-4244-bfb8-62a0d88a2253",
+    "oracleId": "39b4a47a-df51-4bd9-9a20-43ac80a5d352",
+    "name": "Balustrade Spy",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Vampire Rogue",
+    "oracleText": "Flying\nWhen this creature enters, target player reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "402",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target player reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2bff6e03-b6af-4f54-b365-9a6db2dbb595",
+    "oracleId": "dc1711cf-c62b-436b-ba35-56bef8ef14d0",
+    "name": "Baneful Omen",
+    "manaCost": "{4}{B}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Enchantment",
+    "oracleText": "At the beginning of your end step, you may reveal the top card of your library. If you do, each opponent loses life equal to that card's mana value.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "roe",
+    "collectorNumber": "96",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, you may reveal the top card of your library. If you do, each opponent loses life equal to that card's mana value.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "may": true
+         },
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": {
+           "q": {
+            "revealedDrawnMv": true
+           },
+           "negative": true
+          },
+          "ifTop": {
+           "pris": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dc98fcdd-8482-4462-ab71-935cea48e409",
+    "oracleId": "02da2cbf-50d6-4c37-8a9f-40db1f7954be",
+    "name": "Benefaction of Rhonas",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Reveal the top five cards of your library. You may put a creature card and/or an enchantment card from among them into your hand. Put the rest into your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "akh",
+    "collectorNumber": "156",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 5,
+       "how": "reveal"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        },
+        {
+         "mots": [
+          "enchantment"
+         ]
+        }
+       ],
+       "max": 2,
+       "chacune": true,
+       "may": true,
+       "to": "hand"
+      },
+      {
+       "type": "topRest",
+       "to": "graveyard"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "32d4a2b1-5f39-49a2-b067-e74d2dc31b30",
+    "oracleId": "47e77918-13ec-47ce-9256-5a3b5bf8d315",
+    "name": "Bison Whistle",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Look at the top card of your library. If it's a Bison card, you may put it onto the battlefield. If it's a creature card, you may reveal it and put it into your hand. Otherwise, you may put it into your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tle",
+    "collectorNumber": "131",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Look at the top card of your library. If it's a Bison card, you may put it onto the battlefield. If it's a creature card, you may reveal it and put it into your hand. Otherwise, you may put it into your graveyard.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "battlefield",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "Bison"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "reveal": true,
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "creature"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "graveyard",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "creature"
+             ]
+            }
+           ],
+           "non": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "9c6988b6-ade0-4cd5-b27c-146e5e7ae91f",
+    "oracleId": "8d1a367a-542e-4b94-b466-c922c5fb717b",
+    "name": "Blanchwood Prowler",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "When this creature enters, mill three cards. You may put a land card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature. (To mill a card, put the top card of your library into your graveyard.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "172",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, mill three cards. You may put a land card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 3
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "hand"
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5fdfc473-8477-4c04-a4e7-ecac1b0a5716",
+    "oracleId": "a9c2bf1b-2d5e-42c5-bc76-8429aaae161c",
+    "name": "Bloodline Shaman",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elf Wizard Shaman",
+    "oracleText": "{T}: Choose a creature type. Reveal the top card of your library. If that card is a creature card of the chosen type, put it into your hand. Otherwise, put it into your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ons",
+    "collectorNumber": "249",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Choose a creature type. Reveal the top card of your library. If that card is a creature card of the chosen type, put it into your hand. Otherwise, put it into your graveyard.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "choixType": true
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "creature"
+             ],
+             "typeChoisi": true
+            }
+           ]
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "graveyard",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "creature"
+             ],
+             "typeChoisi": true
+            }
+           ],
+           "non": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d26abdf2-efd7-40e5-bfc6-d75fcadd26f8",
+    "oracleId": "69e92c4f-df05-4297-a453-8e4644c31a90",
+    "name": "Blossom Prancer",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "Reach\nWhen this creature enters, look at the top five cards of your library. You may reveal a creature or enchantment card from among them and put it into your hand. Put the rest on the bottom of your library in a random order. If you didn't put a card into your hand this way, you gain 4 life.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Reach"
+    ],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "175",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, look at the top five cards of your library. You may reveal a creature or enchantment card from among them and put it into your hand. Put the rest on the bottom of your library in a random order. If you didn't put a card into your hand this way, you gain 4 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 5,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ]
+           },
+           {
+            "mots": [
+             "enchantment"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 4,
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "475d7e9a-759d-4523-a5cd-2a6e0d1b14ea",
+    "oracleId": "68f36dfa-bbd2-4860-b09b-37e35136be72",
+    "name": "Bramble Familiar // Fetch Quest",
+    "manaCost": "{1}{G} // {5}{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elemental Raccoon // Sorcery — Adventure",
+    "oracleText": "{T}: Add {G}.\n{1}{G}, {T}, Discard a card: Return this creature to its owner's hand.\n//\nMill seven cards. Then put a creature, enchantment, or land card from among the milled cards onto the battlefield.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "164",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2",
+    "faces": [
+     {
+      "name": "Bramble Familiar",
+      "manaCost": "{1}{G}",
+      "typeLine": "Creature — Elemental Raccoon",
+      "oracleText": "{T}: Add {G}.\n{1}{G}, {T}, Discard a card: Return this creature to its owner's hand.",
+      "power": "2",
+      "toughness": "2",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084",
+       "normal": "https://cards.scryfall.io/normal/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084",
+       "large": "https://cards.scryfall.io/large/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084"
+      }
+     },
+     {
+      "name": "Fetch Quest",
+      "manaCost": "{5}{G}{G}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Mill seven cards. Then put a creature, enchantment, or land card from among the milled cards onto the battlefield.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084",
+       "normal": "https://cards.scryfall.io/normal/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084",
+       "large": "https://cards.scryfall.io/large/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/7/475d7e9a-759d-4523-a5cd-2a6e0d1b14ea.jpg?1783915084"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{G}, {T}, Discard a card: Return this creature to its owner's hand.",
+       "costText": "{1}{G}, {T}, Discard a card",
+       "cost": {
+        "mana": "{1}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardCards": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf",
+          "anyZone": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "mill",
+       "who": "you",
+       "count": 7
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        },
+        {
+         "mots": [
+          "enchantment"
+         ]
+        },
+        {
+         "mots": [
+          "land"
+         ]
+        }
+       ],
+       "max": 1,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6c3dc360-4f7b-49bc-801a-89eb06fbb729",
+    "oracleId": "49491601-e272-4603-9348-185a2953bd4b",
+    "name": "Browse",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "{2}{U}{U}: Look at the top five cards of your library, put one of them into your hand, and exile the rest.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "43",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{U}{U}: Look at the top five cards of your library, put one of them into your hand, and exile the rest.",
+       "costText": "{2}{U}{U}",
+       "cost": {
+        "mana": "{2}{U}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 5,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "exile"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e3d532b3-4bd6-4c1d-974d-789976117497",
+    "oracleId": "578e0577-0ad8-4bfb-a317-9684c508770a",
+    "name": "Brutal Deceiver",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "{1}: Look at the top card of your library.\n{2}: Reveal the top card of your library. If it's a land card, this creature gets +1/+0 and gains first strike until end of turn. Activate only once each turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "161",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}: Look at the top card of your library.",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}: Reveal the top card of your library. If it's a land card, this creature gets +1/+0 and gains first strike until end of turn. Activate only once each turn.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal"
+         },
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 0,
+          "keywords": [
+           "first strike"
+          ],
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6c4f6b81-53d0-49fb-b404-c2ad67de7493",
+    "oracleId": "8f5902bf-4bc4-4d0c-84ea-a425307a4eb2",
+    "name": "Bucolic Ranch",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land — Desert",
+    "oracleText": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a Mount spell.\n{3}, {T}: Look at the top card of your library. If it's a Mount card, you may reveal it and put it into your hand. If you don't put it into your hand, you may put it on the bottom of your library.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "265",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}, {T}: Look at the top card of your library. If it's a Mount card, you may reveal it and put it into your hand. If you don't put it into your hand, you may put it on the bottom of your library.",
+       "costText": "{3}, {T}",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "reveal": true,
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "Mount"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "bottom",
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "9738d616-b38f-4968-89d6-805ae368e2d4",
+    "oracleId": "c35c39be-6db4-4a80-ace1-07932d1bb460",
+    "name": "Cabaretti Ascendancy",
+    "manaCost": "{R}{G}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "At the beginning of your upkeep, look at the top card of your library. If it's a creature or planeswalker card, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it on the bottom of your library.",
+    "colors": [
+     "G",
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "172",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, look at the top card of your library. If it's a creature or planeswalker card, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it on the bottom of your library.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "reveal": true,
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "creature"
+             ]
+            },
+            {
+             "mots": [
+              "planeswalker"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "bottom",
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "628d3058-d32e-438c-9a86-3e9c2be73c4a",
+    "oracleId": "e446bfa6-54b8-4dfa-98d3-023d12b7543d",
+    "name": "Callous Deceiver",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "{1}: Look at the top card of your library.\n{2}: Reveal the top card of your library. If it's a land card, this creature gets +1/+0 and gains flying until end of turn. Activate only once each turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "53",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}: Look at the top card of your library.",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}: Reveal the top card of your library. If it's a land card, this creature gets +1/+0 and gains flying until end of turn. Activate only once each turn.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal"
+         },
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 0,
+          "keywords": [
+           "flying"
+          ],
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "fae46a70-a6d3-4584-859d-6c7425fb1508",
+    "oracleId": "77c97dad-17cc-4a28-a48b-907c044d9034",
+    "name": "Cantankerous Keepers",
+    "manaCost": "{5}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elf Soldier",
+    "oracleText": "Affinity for Elves (This spell costs {1} less to cast for each Elf you control.)\nWhen this creature enters, mill four cards, then put all Elf cards from among them into your hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Affinity",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "hob",
+    "collectorNumber": "122",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, mill four cards, then put all Elf cards from among them into your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 4
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "Elf"
+            ]
+           }
+          ],
+          "max": "all",
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfCost",
+       "amount": 1,
+       "per": {
+        "kind": "permanents",
+        "filter": {
+         "types": [],
+         "whose": "you",
+         "subtype": "Elf"
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ec7d7c80-4e3c-454e-b2ed-6f0436df19c9",
+    "oracleId": "c8e96a51-24c9-4955-8bf0-6ef448fa8011",
+    "name": "Chaos Harlequin",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human",
+    "oracleText": "{R}: Exile the top card of your library. If that card is a land card, this creature gets -4/-0 until end of turn. Otherwise, this creature gets +2/+0 until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "all",
+    "collectorNumber": "69",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{R}: Exile the top card of your library. If that card is a land card, this creature gets -4/-0 until end of turn. Otherwise, this creature gets +2/+0 until end of turn.",
+       "costText": "{R}",
+       "cost": {
+        "mana": "{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "pumpSelf",
+          "power": -4,
+          "toughness": 0,
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "pumpSelf",
+          "power": 2,
+          "toughness": 0,
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ],
+           "non": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "409c305a-52dc-4538-8e72-efcd568eaf49",
+    "oracleId": "7979bf83-5091-4e62-8885-ca1833a97306",
+    "name": "Choco, Seeker of Paradise",
+    "manaCost": "{1}{G}{W}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Bird",
+    "oracleText": "Whenever one or more Birds you control attack, look at that many cards from the top of your library. You may put one of them into your hand. Then put any number of land cards from among them onto the battlefield tapped and the rest into your graveyard.\nLandfall — Whenever a land you control enters, Choco gets +1/+0 until end of turn.",
+    "colors": [
+     "G",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Landfall"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "215",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever one or more Birds you control attack, look at that many cards from the top of your library. You may put one of them into your hand. Then put any number of land cards from among them onto the battlefield tapped and the rest into your graveyard.",
+       "condition": {
+        "on": "attack",
+        "whose": "any",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "subtype": "Bird"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": {
+           "q": {
+            "eventAmount": true
+           }
+          },
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "may": true,
+          "to": "hand"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "max": "any",
+          "may": true,
+          "to": "battlefield",
+          "tapped": true
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Landfall — Whenever a land you control enters, Choco gets +1/+0 until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6723b891-6013-4ec6-b439-2233d270dc48",
+    "oracleId": "ae791b61-5825-4987-a8c2-80813758d3f7",
+    "name": "Codecracker Hound",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Dog",
+    "oracleText": "When this creature enters, look at the top two cards of your library. Put one into your hand and the other into your graveyard.\nWarp {2}{U} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Warp"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "50",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, look at the top two cards of your library. Put one into your hand and the other into your graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 2,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cfa7b456-7e83-4587-a875-9b35fde318c2",
+    "oracleId": "0bbcb563-09b3-499d-a9cc-3a6d7501dd81",
+    "name": "Collected Company",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Look at the top six cards of your library. Put up to two creature cards with mana value 3 or less from among them onto the battlefield. Put the rest on the bottom of your library in any order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dtk",
+    "collectorNumber": "177",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 6,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ],
+         "mv": {
+          "cmp": "le",
+          "amount": 3
+         }
+        }
+       ],
+       "max": 2,
+       "may": true,
+       "to": "battlefield"
+      },
+      {
+       "type": "topRest",
+       "to": "bottom"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "51ddebe2-aad6-4097-ac02-fa6c99f30de7",
+    "oracleId": "21b520c6-c94a-475a-a824-dd96394ea55b",
+    "name": "Conjurer's Mantle",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +1/+1 and has vigilance.\nWhenever equipped creature attacks, look at the top six cards of your library. You may reveal a card that shares a creature type with that creature from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\nEquip {1}",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "12",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever equipped creature attacks, look at the top six cards of your library. You may reveal a card that shares a creature type with that creature from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 6,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "typeCreature": "event"
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "vigilance"
+       ],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "497fba45-201d-4688-b420-d093beb4e8f4",
+    "oracleId": "9b55fb72-237d-4935-b645-8ebc6eb4140e",
+    "name": "Consuming Aberration",
+    "manaCost": "{3}{U}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Horror",
+    "oracleText": "Consuming Aberration's power and toughness are each equal to the number of cards in your opponents' graveyards.\nWhenever you cast a spell, each opponent reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "283",
+    "duelLegality": "legal",
+    "power": "*",
+    "toughness": "*"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a spell, each opponent reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "opponents",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "ptEquals",
+       "count": {
+        "kind": "opponentsGraveyards",
+        "types": []
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "18af2c85-e58f-4043-99d3-e90121348aca",
+    "oracleId": "1b6da140-0d91-4fae-a3ee-33e6808acf34",
+    "name": "Contagious Vorrac",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Phyrexian Boar Beast",
+    "oracleText": "When this creature enters, look at the top four cards of your library. You may reveal a land card from among them and put it into your hand. Put the rest on the bottom of your library in a random order. If you didn't put a card into your hand this way, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Proliferate"
+    ],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "164",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, look at the top four cards of your library. You may reveal a land card from among them and put it into your hand. Put the rest on the bottom of your library in a random order. If you didn't put a card into your hand this way, proliferate.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 4,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         },
+         {
+          "type": "proliferate",
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4f6e1cf2-1c0e-4b9b-9687-dd02ac019fbc",
+    "oracleId": "8a397a64-542f-43fb-bf54-27ac651e1819",
+    "name": "Coral Fighters",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Merfolk Soldier",
+    "oracleText": "Whenever this creature attacks and isn't blocked, look at the top card of defending player's library. You may put that card on the bottom of that player's library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddi",
+    "collectorNumber": "4",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks and isn't blocked, look at the top card of defending player's library. You may put that card on the bottom of that player's library.",
+       "condition": {
+        "on": "unblocked",
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "defending",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "54582b89-a152-4686-8172-82db740dfea2",
+    "oracleId": "1636c4d2-f699-4af7-8508-dbce2f0b7b52",
+    "name": "Countryside Crusher",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Giant Warrior",
+    "oracleText": "At the beginning of your upkeep, reveal the top card of your library. If it's a land card, put it into your graveyard and repeat this process.\nWhenever a land card is put into your graveyard from anywhere, put a +1/+1 counter on this creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mma",
+    "collectorNumber": "108",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, reveal the top card of your library. If it's a land card, put it into your graveyard and repeat this process.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "graveyard",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "repeatProcess",
+          "from": 0,
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a land card is put into your graveyard from anywhere, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "toGraveyard",
+        "whose": "you",
+        "cardType": "land"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "44bea0d4-946e-4cb8-b6f1-50231d52bfbe",
+    "oracleId": "e199e183-e857-4dc7-87f4-36b32c4dac96",
+    "name": "Cruel Fate",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Look at the top five cards of target opponent's library. Put one of those cards into that player's graveyard and the rest on top of their library in any order.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "por",
+    "collectorNumber": "50",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": {
+        "target": 0
+       },
+       "count": 5,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "max": 1,
+       "to": "graveyard"
+      },
+      {
+       "type": "topRest",
+       "to": "top"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76b039c5-e0a1-410a-954b-52f304e31f7f",
+    "oracleId": "14442f5b-0bad-4c58-b268-d775787571d8",
+    "name": "Deep Space 9",
+    "manaCost": "{9}",
+    "manaValue": 9,
+    "typeLine": "Legendary Artifact — Spacecraft",
+    "oracleText": "When Deep Space 9 enters and at the beginning of your upkeep, exile the top four cards of your library. Put all permanent cards exiled this way onto the battlefield.\nStation (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery.)\n9+ | Creatures you control get +3/+3.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Station"
+    ],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "263",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Deep Space 9 enters and at the beginning of your upkeep, exile the top four cards of your library. Put all permanent cards exiled this way onto the battlefield.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 4
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "permanent"
+            ]
+           }
+          ],
+          "max": "all",
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Deep Space 9 enters and at the beginning of your upkeep, exile the top four cards of your library. Put all permanent cards exiled this way onto the battlefield.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 4
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "permanent"
+            ]
+           }
+          ],
+          "max": "all",
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Station",
+       "costText": "Station",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "crew": 0,
+        "station": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "station"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6904ea20-e504-47da-95a0-08739fdde260",
+    "oracleId": "edd531b9-f615-4399-8c8c-1c5e18c4acbf",
+    "name": "Delver of Secrets // Insectile Aberration",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Creature — Human Wizard // Creature — Human Insect",
+    "oracleText": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If an instant or sorcery card is revealed this way, transform this creature.\n//\nFlying",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "60",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Delver of Secrets",
+      "manaCost": "{U}",
+      "typeLine": "Creature — Human Wizard",
+      "oracleText": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If an instant or sorcery card is revealed this way, transform this creature.",
+      "power": "1",
+      "toughness": "1",
+      "colors": [
+       "U"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173",
+       "normal": "https://cards.scryfall.io/normal/front/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173",
+       "large": "https://cards.scryfall.io/large/front/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173"
+      }
+     },
+     {
+      "name": "Insectile Aberration",
+      "manaCost": "",
+      "typeLine": "Creature — Human Insect",
+      "oracleText": "Flying",
+      "power": "3",
+      "toughness": "2",
+      "colors": [
+       "U"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173",
+       "normal": "https://cards.scryfall.io/normal/back/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173",
+       "large": "https://cards.scryfall.io/large/back/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg?1783908173"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If an instant or sorcery card is revealed this way, transform this creature.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topReveal",
+          "may": true
+         },
+         {
+          "type": "transformSelf",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "instant"
+             ]
+            },
+            {
+             "mots": [
+              "sorcery"
+             ]
+            }
+           ],
+           "pris": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "64b14ad2-0ac7-4ae1-8a9e-eb49c8c5cc40",
+    "oracleId": "14bee98b-6dd8-48f3-8043-06f03cc93aa7",
+    "name": "Dewdrop Spy",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Faerie Rogue",
+    "oracleText": "Flash\nFlying\nWhen this creature enters, look at the top card of target player's library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "mor",
+    "collectorNumber": "30",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, look at the top card of target player's library.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "how": "look"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9a7a5bbc-9d5a-461b-a5d7-a3f2e9b383be",
+    "oracleId": "0c4a2c42-0874-40b4-8d12-47eeadc3e976",
+    "name": "Domri Rade",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Planeswalker — Domri",
+    "oracleText": "+1: Look at the top card of your library. If it's a creature card, you may reveal it and put it into your hand.\n−2: Target creature you control fights another target creature.\n−7: You get an emblem with \"Creatures you control have double strike, trample, hexproof, and haste.\"",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Fight"
+    ],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "179",
+    "duelLegality": "legal",
+    "loyalty": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Look at the top card of your library. If it's a creature card, you may reveal it and put it into your hand.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "reveal": true,
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "creature"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−2: Target creature you control fights another target creature.",
+       "costText": "−2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -2
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "distinct": true
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fight",
+          "a": 0,
+          "b": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−7: You get an emblem with \"Creatures you control have double strike, trample, hexproof, and haste.\"",
+       "costText": "−7",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -7
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "emblem",
+          "text": "Creatures you control have double strike, trample, hexproof, and haste.",
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "aa1db4e3-e98c-49af-8682-3b7aa20bc31e",
+    "oracleId": "7ac00312-8963-4fee-8561-1a54e533adbb",
+    "name": "Doomskar Warrior",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Warrior",
+    "oracleText": "Backup 1\nTrample\nWhenever this creature deals combat damage to a player or battle, look at that many cards from the top of your library. You may reveal a creature or land card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Backup",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "185",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, put a +1/+1 counter on target creature. If that's another creature, it gains the following abilities until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "backupGrant",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature deals combat damage to a player or battle, look at that many cards from the top of your library. You may reveal a creature or land card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "combat": true,
+        "to": "playerOrBattle"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": {
+           "q": {
+            "eventAmount": true
+           }
+          },
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ]
+           },
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a6cd0b57-4e0a-4a0b-a6c5-7c94be29820c",
+    "oracleId": "0952cfaf-8031-4df7-b276-dcb0b8f19ab7",
+    "name": "Draugr Thought-Thief",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Zombie Rogue",
+    "oracleText": "When this creature enters, look at the top card of target player's library. You may put that card into their graveyard.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "305",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, look at the top card of target player's library. You may put that card into their graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ccc796ae-360f-4a3f-83d3-610ff3162b9a",
+    "oracleId": "75a4ddf5-1b3c-4dde-a6e4-4346e46cebf1",
+    "name": "Druidic Satchel",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "{2}, {T}: Reveal the top card of your library. If it's a creature card, create a 1/1 green Saproling creature token. If it's a land card, put that card onto the battlefield under your control. If it's a noncreature, nonland card, you gain 2 life.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c21",
+    "collectorNumber": "241",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}: Reveal the top card of your library. If it's a creature card, create a 1/1 green Saproling creature token. If it's a land card, put that card onto the battlefield under your control. If it's a noncreature, nonland card, you gain 2 life.",
+       "costText": "{2}, {T}",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal"
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Saproling"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "creature"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "battlefield",
+          "yours": true,
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2,
+          "ifTop": {
+           "filtre": [
+            {
+             "sauf": [
+              "creature",
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "30171803-1e7b-430b-a0de-2dfd2f1115ac",
+    "oracleId": "5c43c1d7-1899-45c1-992b-443873890d78",
+    "name": "Dryad Greenseeker",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Dryad",
+    "oracleText": "{T}: Look at the top card of your library. If it's a land card, you may reveal it and put it into your hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m19",
+    "collectorNumber": "178",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Look at the top card of your library. If it's a land card, you may reveal it and put it into your hand.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "reveal": true,
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "bab81bc0-0369-469e-9296-6d9681697b21",
+    "oracleId": "d0375311-b0ea-4870-bc2c-4894da088dc3",
+    "name": "Ellywick Tumblestrum",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Planeswalker — Ellywick",
+    "oracleText": "+1: Venture into the dungeon. (Enter the first room or advance to the next room.)\n−2: Look at the top six cards of your library. You may reveal a creature card from among them and put it into your hand. If it's legendary, you gain 3 life. Put the rest on the bottom of your library in a random order.\n−7: You get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\"",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Venture into the dungeon"
+    ],
+    "commanderLegality": "legal",
+    "set": "afr",
+    "collectorNumber": "181",
+    "duelLegality": "legal",
+    "loyalty": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Venture into the dungeon.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "venture"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−2: Look at the top six cards of your library. You may reveal a creature card from among them and put it into your hand. If it's legendary, you gain 3 life. Put the rest on the bottom of your library in a random order.",
+       "costText": "−2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 6,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "hand"
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 3,
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "legendary"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−7: You get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\"",
+       "costText": "−7",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -7
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "emblem",
+          "text": "Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.",
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "73d135b2-d2b8-499c-84d9-824370c19ccc",
+    "oracleId": "04b35e95-2963-4a0a-bd1c-d516cda2dd37",
+    "name": "Elven Farsight",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Scry 3, then you may reveal the top card of your library. If a creature card is revealed this way, draw a card.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "161",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "scry",
+       "count": 3
+      },
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 1,
+       "how": "reveal",
+       "may": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifTop": {
+        "filtre": [
+         {
+          "mots": [
+           "creature"
+          ]
+         }
+        ],
+        "parmi": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "af1b9c3d-5700-4298-a6a5-9379cad8726e",
+    "oracleId": "a74e41b4-6284-453c-a586-d575735dca65",
+    "name": "Emergent Woodwurm",
+    "manaCost": "{6}{G}",
+    "manaValue": 7,
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Backup 3 (When this creature enters, put three +1/+1 counters on target creature. If that's another creature, it gains the following ability until end of turn.)\nWhenever this creature attacks, look at the top X cards of your library, where X is its power. You may put a permanent card with mana value X or less from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Backup"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "37",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, put three +1/+1 counters on target creature. If that's another creature, it gains the following abilities until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 3
+         },
+         {
+          "type": "backupGrant",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature attacks, look at the top X cards of your library, where X is its power. You may put a permanent card with mana value X or less from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "permanent"
+            ],
+            "mv": {
+             "cmp": "le",
+             "amount": {
+              "q": {
+               "stat": "power",
+               "of": "event"
+              }
+             }
+            }
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "battlefield"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9c258aa1-cd9f-45e9-b478-d689b78850cd",
+    "oracleId": "e0af613a-05ba-438d-ba74-3f6a9958576c",
+    "name": "Eye of Yawgmoth",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "{3}, {T}, Sacrifice a creature: Reveal a number of cards from the top of your library equal to the sacrificed creature's power. Put one into your hand and exile the rest.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "129",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}, {T}, Sacrifice a creature: Reveal a number of cards from the top of your library equal to the sacrificed creature's power. Put one into your hand and exile the rest.",
+       "costText": "{3}, {T}, Sacrifice a creature",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": {
+           "q": {
+            "sacrificed": "power"
+           }
+          },
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "exile"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "74d0fa75-41dc-4fe9-af12-d9d4006b708f",
+    "oracleId": "0fef3f4f-18b6-452c-a634-c870709abcf5",
+    "name": "Eye Spy",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Look at the top card of target player's library. You may put that card into their graveyard.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "s99",
+    "collectorNumber": "38",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "may": true,
+       "to": "graveyard"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "20267dab-8898-4b44-8ef4-8a239967662c",
+    "oracleId": "b759e8a6-8dd0-48ce-8816-e45b35a79895",
+    "name": "Faerie Snoop",
+    "manaCost": "{1}{U}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Faerie Detective",
+    "oracleText": "Flying\nDisguise {1}{U/B}{U/B} (You may cast this card face down for {3} as a 2/2 creature with ward {2}. Turn it face up any time for its disguise cost.)\nWhen this creature is turned face up, look at the top two cards of your library. Put one into your hand and the other into your graveyard.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Disguise"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "203",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature is turned face up, look at the top two cards of your library. Put one into your hand and the other into your graveyard.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 2,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b0eab397-25a6-4377-8e12-e8acef9675cf",
+    "oracleId": "bf037457-82e3-45fd-bc17-5bc25e66c15e",
+    "name": "Fallaji Archaeologist",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Scout",
+    "oracleText": "When this creature enters, mill three cards. You may put a noncreature, nonland card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature. (To mill a card, put the top card of your library into your graveyard.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "48",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, mill three cards. You may put a noncreature, nonland card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 3
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "sauf": [
+             "creature",
+             "land"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "hand"
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6c49d705-9b0c-4c2e-9c27-46eec35deb92",
+    "oracleId": "c3b8ea58-d84f-4c60-9f72-e4ec389eb93c",
+    "name": "Feral Deceiver",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "{1}: Look at the top card of your library.\n{2}: Reveal the top card of your library. If it's a land card, this creature gets +2/+2 and gains trample until end of turn. Activate only once each turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "208",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}: Look at the top card of your library.",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}: Reveal the top card of your library. If it's a land card, this creature gets +2/+2 and gains trample until end of turn. Activate only once each turn.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal"
+         },
+         {
+          "type": "pumpSelf",
+          "power": 2,
+          "toughness": 2,
+          "keywords": [
+           "trample"
+          ],
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c30fb2f1-f0a6-430f-86e5-817b55da469e",
+    "oracleId": "7ba580c9-f933-43d9-b03d-a349faa6c641",
+    "name": "Fertile Thicket",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped.\nWhen this land enters, you may look at the top five cards of your library. If you do, reveal up to one basic land card from among them, then put that card on top of your library and the rest on the bottom in any order.\n{T}: Add {G}.",
+    "colors": [],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddr",
+    "collectorNumber": "27",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this land enters, you may look at the top five cards of your library. If you do, reveal up to one basic land card from among them, then put that card on top of your library and the rest on the bottom in any order.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 5,
+          "how": "look",
+          "may": true
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "basic",
+             "land"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "ifTop": {
+           "pris": true
+          }
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "top",
+          "ifTop": {
+           "pris": true
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "ifTop": {
+           "pris": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b2a1b5b3-8d7a-4614-b7f9-d13db5654d03",
+    "oracleId": "7d309b18-8dc5-41ee-888c-e275761029e7",
+    "name": "Fishing Gear",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Whenever equipped creature deals combat damage to a player, exile the top card of that player's library. If it's a permanent card, you may put it onto the battlefield under your control. If you don't, create a 1/1 blue Fish creature token.\nEquip {2}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "461",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever equipped creature deals combat damage to a player, exile the top card of that player's library. If it's a permanent card, you may put it onto the battlefield under your control. If you don't, create a 1/1 blue Fish creature token.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "event",
+          "count": 1
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "battlefield",
+          "yours": true,
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "permanent"
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "U"
+           ],
+           "subtypes": [
+            "Fish"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifTop": {
+           "pris": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "0da1b0a5-b6ca-41f8-be1c-05a56383c9a9",
+    "oracleId": "4caa3c55-41b3-48a3-b6a8-4d23aff7d00d",
+    "name": "For the Ancestors",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Choose a creature type. Look at the top six cards of your library. You may reveal any number of cards of the chosen type from among them and put the revealed cards into your hand. Put the rest on the bottom of your library in a random order.\nFlashback {3}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Flashback"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "740",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 6,
+       "how": "look",
+       "choixType": true
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "typeChoisi": true
+        }
+       ],
+       "max": "any",
+       "may": true,
+       "reveal": true,
+       "to": "hand"
+      },
+      {
+       "type": "topRest",
+       "to": "bottom",
+       "random": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "057f6add-1f1d-4cce-9c9d-5e59fb74d78e",
+    "oracleId": "17c5b5c9-5c58-46dc-b0a7-a635b9997bb8",
+    "name": "Forging the Anchor",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Look at the top five cards of your library. You may reveal any number of artifact cards from among them and put the revealed cards into your hand. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "50",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 5,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "artifact"
+         ]
+        }
+       ],
+       "max": "any",
+       "may": true,
+       "reveal": true,
+       "to": "hand"
+      },
+      {
+       "type": "topRest",
+       "to": "bottom",
+       "random": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9368cc76-bee5-4b46-a309-981106c3addf",
+    "oracleId": "466cf331-2d9c-4ebc-84f6-30c890e1b637",
+    "name": "Frontier Seeker",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Scout",
+    "oracleText": "When this creature enters, look at the top five cards of your library. You may reveal a Mount creature card or a Plains card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "13",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, look at the top five cards of your library. You may reveal a Mount creature card or a Plains card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 5,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "Mount",
+             "creature"
+            ]
+           },
+           {
+            "mots": [
+             "Plains"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c28fd840-e633-46d3-991a-b9fea95a2f28",
+    "oracleId": "a03ab63a-83f3-4dd6-926d-08d09ce2e696",
+    "name": "Gate to the Aether",
+    "manaCost": "{6}",
+    "manaValue": 6,
+    "typeLine": "Artifact",
+    "oracleText": "At the beginning of each player's upkeep, that player reveals the top card of their library. If it's an artifact, creature, enchantment, or land card, the player may put it onto the battlefield.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "174",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of each player's upkeep, that player reveals the top card of their library. If it's an artifact, creature, enchantment, or land card, the player may put it onto the battlefield.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "event",
+          "count": 1,
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "chooser": "owner",
+          "to": "battlefield",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "artifact"
+             ]
+            },
+            {
+             "mots": [
+              "creature"
+             ]
+            },
+            {
+             "mots": [
+              "enchantment"
+             ]
+            },
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "55502dd7-a92b-41bc-b6b1-8e0347649faf",
+    "oracleId": "4345c359-b9d6-43c8-997f-e00746e6e318",
+    "name": "Genesis Hydra",
+    "manaCost": "{X}{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Plant Hydra",
+    "oracleText": "When you cast this spell, reveal the top X cards of your library. You may put a nonland permanent card with mana value X or less from among them onto the battlefield. Then shuffle the rest into your library.\nThis creature enters with X +1/+1 counters on it.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "193",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you cast this spell, reveal the top X cards of your library. You may put a nonland permanent card with mana value X or less from among them onto the battlefield. Then shuffle the rest into your library.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": "X",
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "sauf": [
+             "land"
+            ],
+            "mots": [
+             "permanent"
+            ],
+            "mv": {
+             "cmp": "le",
+             "amount": "X"
+            }
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "battlefield"
+         },
+         {
+          "type": "topRest",
+          "to": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": "X"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "556dfe7a-43e8-4801-ad79-89ab2148eca6",
+    "oracleId": "06f42f49-32f0-413b-8437-b8efa4d647c2",
+    "name": "Genesis Ultimatum",
+    "manaCost": "{G}{G}{U}{U}{U}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Look at the top five cards of your library. Put any number of permanent cards from among them onto the battlefield and the rest into your hand. Exile Genesis Ultimatum.",
+    "colors": [
+     "G",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "189",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 5,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "permanent"
+         ]
+        }
+       ],
+       "max": "any",
+       "may": true,
+       "to": "battlefield"
+      },
+      {
+       "type": "topRest",
+       "to": "hand"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e4819aa6-5d28-4a37-942d-89523e30c4e1",
+    "oracleId": "7ddbf891-7f80-44e9-b94c-70c1da0b91ed",
+    "name": "Getaway Barrel",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "When this artifact is put into a graveyard from the battlefield, reveal the top thirteen cards of your library. Put a random creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "hob",
+    "collectorNumber": "98",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this artifact is put into a graveyard from the battlefield, reveal the top thirteen cards of your library. Put a random creature card from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "leaves",
+        "to": [
+         "graveyard"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 13,
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ]
+           }
+          ],
+          "max": 1,
+          "random": true,
+          "to": "battlefield"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c28228d1-bebe-4015-8bb9-4a62f343ba62",
+    "oracleId": "34f9c2a9-ca7c-4a02-aec5-e8f407d09580",
+    "name": "Gift of the Gargantuan",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Look at the top four cards of your library. You may reveal a creature card and/or a land card from among them and put the revealed cards into your hand. Put the rest on the bottom of your library in any order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "148",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 4,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        },
+        {
+         "mots": [
+          "land"
+         ]
+        }
+       ],
+       "max": 2,
+       "chacune": true,
+       "may": true,
+       "reveal": true,
+       "to": "hand"
+      },
+      {
+       "type": "topRest",
+       "to": "bottom"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3c0f5411-1940-410f-96ce-6f92513f753a",
+    "oracleId": "51d9564b-44fc-4de1-9119-09d7b4089378",
+    "name": "Goblin Guide",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Goblin Scout",
+    "oracleText": "Haste\nWhenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "2xm",
+    "collectorNumber": "127",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "defending",
+          "count": 1,
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "chooser": "owner",
+          "to": "hand",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5874e312-1010-43f2-b330-82bc9fcc9f53",
+    "oracleId": "c6c4cc65-6ccb-437b-ae97-3201be95b6df",
+    "name": "Goblin Machinist",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Goblin",
+    "oracleText": "{2}{R}: Reveal cards from the top of your library until you reveal a nonland card. This creature gets +X/+0 until end of turn, where X is that card's mana value. Put the revealed cards on the bottom of your library in any order.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ons",
+    "collectorNumber": "204",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{R}: Reveal cards from the top of your library until you reveal a nonland card. This creature gets +X/+0 until end of turn, where X is that card's mana value. Put the revealed cards on the bottom of your library in any order.",
+       "costText": "{2}{R}",
+       "cost": {
+        "mana": "{2}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "sauf": [
+             "land"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "x": {
+           "amount": {
+            "q": {
+             "revealedDrawnMv": true
+            }
+           },
+           "power": true,
+           "toughness": false
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a22e8038-0706-47ec-bfda-f421a4912774",
+    "oracleId": "a341eb75-e6a0-468b-8c83-61102249c648",
+    "name": "Greenhouse // Rickety Gazebo",
+    "manaCost": "{2}{G} // {3}{G}",
+    "manaValue": 7,
+    "typeLine": "Enchantment — Room // Enchantment — Room",
+    "oracleText": "Lands you control have \"{T}: Add one mana of any color.\"\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nWhen you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "181",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Greenhouse",
+      "manaCost": "{2}{G}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "Lands you control have \"{T}: Add one mana of any color.\"\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454",
+       "normal": "https://cards.scryfall.io/normal/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454",
+       "large": "https://cards.scryfall.io/large/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454"
+      }
+     },
+     {
+      "name": "Rickety Gazebo",
+      "manaCost": "{3}{G}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "When you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454",
+       "normal": "https://cards.scryfall.io/normal/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454",
+       "large": "https://cards.scryfall.io/large/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/a/2/a22e8038-0706-47ec-bfda-f421a4912774.jpg?1783909454"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "land"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "{T}: Add one mana of any color."
+       ]
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "When you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand.",
+       "condition": {
+        "on": "unlockDoor"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 4
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "permanent"
+            ]
+           }
+          ],
+          "max": 2,
+          "may": true,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "73013908-feff-495a-a62e-1e19548ffe6f",
+    "oracleId": "8173e160-9a22-43f7-90d1-9ada043bc1b7",
+    "name": "Grub's Command",
+    "manaCost": "{3}{B}{R}",
+    "manaValue": 5,
+    "typeLine": "Kindred Sorcery — Goblin",
+    "oracleText": "Choose two —\n• Create a token that's a copy of target Goblin you control.\n• Creatures target player controls get +1/+1 and gain haste until end of turn.\n• Destroy target artifact or creature.\n• Target player mills five cards, then puts each Goblin card milled this way into their hand.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "228",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 2,
+      "max": 2,
+      "list": [
+       {
+        "label": "Create a token that's a copy of target Goblin you control.",
+        "effects": [
+         {
+          "type": "copyTarget",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature Goblin que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "subtype": "Goblin"
+          }
+         }
+        ]
+       },
+       {
+        "label": "Creatures target player controls get +1/+1 and gain haste until end of turn.",
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "keywords": [
+           "haste"
+          ],
+          "power": 1,
+          "toughness": 1,
+          "ofTarget": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ]
+       },
+       {
+        "label": "Destroy target artifact or creature.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "artefact ou créature",
+          "permanent": {
+           "types": [
+            "artifact",
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Target player mills five cards, then puts each Goblin card milled this way into their hand.",
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "target": 0
+          },
+          "count": 5
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "Goblin"
+            ]
+           }
+          ],
+          "max": "all",
+          "to": "hand"
+         }
+        ],
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "de731430-6bbf-4782-953e-b69c46353959",
+    "oracleId": "fde50a0d-9bc6-45f4-873e-3de81a513fac",
+    "name": "Gurmag Nightwatch",
+    "manaCost": "{2/B}{2/G}{2/U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Human Ranger",
+    "oracleText": "When this creature enters, look at the top three cards of your library. You may put one of those cards back on top of your library. Put the rest into your graveyard.",
+    "colors": [
+     "B",
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "190",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, look at the top three cards of your library. You may put one of those cards back on top of your library. Put the rest into your graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 3,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "may": true,
+          "to": "top"
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "909d7778-c7f8-4fa4-89f2-8b32e86e96e4",
+    "oracleId": "31265357-5ecb-4d83-80ff-1795b1dfdecb",
+    "name": "Gutless Plunderer",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Skeleton Pirate",
+    "oracleText": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nRaid — When this creature enters, if you attacked this turn, look at the top three cards of your library. You may put one of those cards back on top of your library. Put the rest into your graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Raid",
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "60",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Raid — When this creature enters, if you attacked this turn, look at the top three cards of your library. You may put one of those cards back on top of your library. Put the rest into your graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 3,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "max": 1,
+          "may": true,
+          "to": "top"
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "player",
+         "whose": "you",
+         "stat": "attackedThisTurn",
+         "min": 1
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0b841904-202c-4b42-869a-e345112ab1c8",
+    "oracleId": "d1950094-2cc9-48ce-ae1a-0ae78ba252c1",
+    "name": "Hatchery Spider",
+    "manaCost": "{5}{G}{G}",
+    "manaValue": 7,
+    "typeLine": "Creature — Spider",
+    "oracleText": "Reach\nUndergrowth — When you cast this spell, reveal the top X cards of your library, where X is the number of creature cards in your graveyard. You may put a green permanent card with mana value X or less from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Reach",
+     "Undergrowth"
+    ],
+    "commanderLegality": "legal",
+    "set": "grn",
+    "collectorNumber": "132",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Undergrowth — When you cast this spell, reveal the top X cards of your library, where X is the number of creature cards in your graveyard. You may put a green permanent card with mana value X or less from among them onto the battlefield. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": {
+           "q": {
+            "graveyard": {
+             "types": [
+              "creature"
+             ],
+             "notTypes": []
+            }
+           }
+          },
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "couleurs": [
+             "G"
+            ],
+            "mots": [
+             "permanent"
+            ],
+            "mv": {
+             "cmp": "le",
+             "amount": {
+              "q": {
+               "graveyard": {
+                "types": [
+                 "creature"
+                ],
+                "notTypes": []
+               }
+              }
+             }
+            }
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "battlefield"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "95a3fda4-64d6-4440-a77c-b249edca7860",
+    "oracleId": "11e70692-2057-49c8-90e6-953362f4817f",
+    "name": "Hei Bai, Forest Guardian",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Bear Spirit",
+    "oracleText": "When Hei Bai enters, reveal cards from the top of your library until you reveal a Shrine card. You may put that card onto the battlefield. Then shuffle.\n{W}{U}{B}{R}{G}, {T}: For each legendary enchantment you control, create a 1/1 colorless Spirit creature token with \"This token can't block or be blocked by non-Spirit creatures.\"",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tle",
+    "collectorNumber": "139",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Hei Bai enters, reveal cards from the top of your library until you reveal a Shrine card. You may put that card onto the battlefield. Then shuffle.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "Shrine"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "battlefield"
+         },
+         {
+          "type": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{W}{U}{B}{R}{G}, {T}: For each legendary enchantment you control, create a 1/1 colorless Spirit creature token with \"This token can't block or be blocked by non-Spirit creatures.\"",
+       "costText": "{W}{U}{B}{R}{G}, {T}",
+       "cost": {
+        "mana": "{W}{U}{B}{R}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "perPermanent": {
+            "types": [
+             "enchantment"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "legendary": true
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [],
+           "subtypes": [
+            "Spirit"
+           ],
+           "keywords": [],
+           "abilities": [
+            "This token can't block or be blocked by non-Spirit creatures."
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "49fe8b13-3f83-4a35-aa2d-2292b96f3d3e",
+    "oracleId": "7c3a8766-e440-48c5-a561-197490efdba5",
+    "name": "Heirloom Blade",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +3/+1.\nWhenever equipped creature dies, you may reveal cards from the top of your library until you reveal a creature card that shares a creature type with it. Put that card into your hand and the rest on the bottom of your library in a random order.\nEquip {1}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "lcc",
+    "collectorNumber": "303",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever equipped creature dies, you may reveal cards from the top of your library until you reveal a creature card that shares a creature type with it. Put that card into your hand and the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "leaves",
+        "enchanted": true,
+        "to": [
+         "graveyard"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "creature"
+            ],
+            "typeCreature": "event"
+           }
+          ],
+          "may": true
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 3,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "39c66895-9c2d-49db-8261-e300a69b6cd5",
+    "oracleId": "16f6438d-2a29-41cb-bf0c-4d02bd66112b",
+    "name": "Hermit Druid",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Druid",
+    "oracleText": "{G}, {T}: Reveal cards from the top of your library until you reveal a basic land card. Put that card into your hand and all other cards revealed this way into your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "202",
+    "duelLegality": "banned",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}, {T}: Reveal cards from the top of your library until you reveal a basic land card. Put that card into your hand and all other cards revealed this way into your graveyard.",
+       "costText": "{G}, {T}",
+       "cost": {
+        "mana": "{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "basic",
+             "land"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6266506f-fabf-4b53-8f93-6e2115a3e5a4",
+    "oracleId": "62361438-3da4-4ce9-95b8-fc361b824f58",
+    "name": "Hit It!",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "Creatures you control have haste.\nWhen this enchantment enters, reveal the top five cards of your library. Put a land card from among them onto the battlefield tapped and the rest into your graveyard.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "240",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, reveal the top five cards of your library. Put a land card from among them onto the battlefield tapped and the rest into your graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 5,
+          "how": "reveal"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "max": 1,
+          "to": "battlefield",
+          "tapped": true
+         },
+         {
+          "type": "topRest",
+          "to": "graveyard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [
+        "haste"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "97b1be22-3177-49af-bb06-42497d717c21",
+    "oracleId": "142a960c-4d8e-4b3b-a0db-435c22df8f92",
+    "name": "In the Presence of Ages",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Reveal the top four cards of your library. You may put a creature card and/or a land card from among them into your hand. Put the rest into your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "lci",
+    "collectorNumber": "192",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 4,
+       "how": "reveal"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        },
+        {
+         "mots": [
+          "land"
+         ]
+        }
+       ],
+       "max": 2,
+       "chacune": true,
+       "may": true,
+       "to": "hand"
+      },
+      {
+       "type": "topRest",
+       "to": "graveyard"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6e1bf0ad-f718-4118-9e9b-19041cfbb5cf",
+    "oracleId": "a138ca33-6ea4-468e-9cfb-c908ee62c516",
+    "name": "Ink Dissolver",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Merfolk Wizard",
+    "oracleText": "Kinship — At the beginning of your upkeep, you may look at the top card of your library. If it shares a creature type with this creature, you may reveal it. If you do, each opponent mills three cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kinship",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "mor",
+    "collectorNumber": "36",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Kinship — At the beginning of your upkeep, you may look at the top card of your library. If it shares a creature type with this creature, you may reveal it. If you do, each opponent mills three cards.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look",
+          "may": true
+         },
+         {
+          "type": "topReveal",
+          "may": true,
+          "ifTop": {
+           "filtre": [
+            {
+             "typeCreature": "self"
+            }
+           ]
+          }
+         },
+         {
+          "type": "mill",
+          "who": "opponents",
+          "count": 3,
+          "ifTop": {
+           "pris": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1874c58d-00ce-4973-a318-50ce21d1a675",
+    "oracleId": "cf9b0bb5-d545-4efd-9255-39b10c2be0ee",
+    "name": "Jhoira, Weatherlight Corsair",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Human Pirate",
+    "oracleText": "Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You put that card onto the battlefield under your control and lose life equal to that permanent's mana value. That player puts the rest of the revealed cards on the bottom of their library in a random order. (Artifacts, legendaries, and Sagas are historic.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "frc",
+    "collectorNumber": "8",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You put that card onto the battlefield under your control and lose life equal to that permanent's mana value. That player puts the rest of the revealed cards on the bottom of their library in a random order.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "historic",
+             "permanent"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "battlefield",
+          "yours": true
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "q": {
+            "revealedDrawnMv": true
+           },
+           "negative": true
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You put that card onto the battlefield under your control and lose life equal to that permanent's mana value. That player puts the rest of the revealed cards on the bottom of their library in a random order.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "how": "reveal",
+          "until": [
+           {
+            "mots": [
+             "historic",
+             "permanent"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "battlefield",
+          "yours": true
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "q": {
+            "revealedDrawnMv": true
+           },
+           "negative": true
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3485e240-4957-421b-86f4-2aa494563747",
+    "oracleId": "b488e75f-af9c-43e2-8aca-f269fa2c720e",
+    "name": "Kindred Summons",
+    "manaCost": "{5}{G}{G}",
+    "manaValue": 7,
+    "typeLine": "Instant",
+    "oracleText": "Choose a creature type. Reveal cards from the top of your library until you reveal X creature cards of the chosen type, where X is the number of creatures you control of that type. Put those cards onto the battlefield, then shuffle the rest of the revealed cards into your library.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecc",
+    "collectorNumber": "112",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": {
+        "q": {
+         "count": {
+          "kind": "permanents",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you",
+           "chosenType": true
+          }
+         }
+        }
+       },
+       "how": "reveal",
+       "until": [
+        {
+         "mots": [
+          "creature"
+         ],
+         "typeChoisi": true
+        }
+       ],
+       "choixType": true
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "battlefield"
+      },
+      {
+       "type": "topRest",
+       "to": "shuffle"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "09980ce6-425b-4e03-94d0-0f02043cb361",
+    "oracleId": "f6476884-f73f-465f-8e7f-ea312a5b306d",
+    "name": "Loot, Exuberant Explorer",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Beast Noble",
+    "oracleText": "You may play an additional land on each of your turns.\n{4}{G}{G}, {T}: Look at the top six cards of your library. You may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on the bottom in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "106",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{4}{G}{G}, {T}: Look at the top six cards of your library. You may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on the bottom in a random order.",
+       "costText": "{4}{G}{G}, {T}",
+       "cost": {
+        "mana": "{4}{G}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 6,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ],
+            "mv": {
+             "cmp": "le",
+             "amount": {
+              "perPermanent": {
+               "types": [
+                "land"
+               ],
+               "notTypes": [],
+               "controller": "you"
+              }
+             }
+            }
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "battlefield"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "extraLandPlays",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8d64871b-6ee5-426b-9828-125cb9c7746d",
+    "oracleId": "fdb96b5c-ecac-4db3-8b9a-24f824149f91",
+    "name": "Nissa, Steward of Elements",
+    "manaCost": "{X}{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Planeswalker — Nissa",
+    "oracleText": "+2: Scry 2.\n0: Look at the top card of your library. If it's a land card or a creature card with mana value less than or equal to the number of loyalty counters on Nissa, you may put that card onto the battlefield.\n−6: Untap up to two target lands you control. They become 5/5 Elemental creatures with flying and haste until end of turn. They're still lands.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "c20",
+    "collectorNumber": "224",
+    "duelLegality": "legal",
+    "loyalty": "X"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+2: Scry 2.",
+       "costText": "+2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "0: Look at the top card of your library. If it's a land card or a creature card with mana value less than or equal to the number of loyalty counters on Nissa, you may put that card onto the battlefield.",
+       "costText": "0",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 0
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 1,
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "may": true,
+          "to": "battlefield",
+          "ifTop": {
+           "filtre": [
+            {
+             "mots": [
+              "land"
+             ]
+            },
+            {
+             "mots": [
+              "creature"
+             ],
+             "mv": {
+              "cmp": "le",
+              "amount": {
+               "q": {
+                "counters": "loyalty"
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−6: Untap up to two target lands you control. They become 5/5 Elemental creatures with flying and haste until end of turn. They're still lands.",
+       "costText": "−6",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -6
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "upTo": true
+         },
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "untapTarget",
+          "target": 0
+         },
+         {
+          "type": "untapTarget",
+          "target": 1
+         },
+         {
+          "type": "animate",
+          "target": 0,
+          "each": true,
+          "power": 5,
+          "toughness": 5,
+          "keywords": [
+           "flying",
+           "haste"
+          ],
+          "subtypes": [
+           "Elemental"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "5ebac73a-1ecf-4e6d-87b1-ea560bfeb064",
+    "oracleId": "22d82f4c-2896-477e-8d20-8fe43acd4ba2",
+    "name": "Picklock Prankster // Free the Fae",
+    "manaCost": "{1}{U} // {1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Faerie Rogue // Instant — Adventure",
+    "oracleText": "Flying, vigilance\n//\nMill four cards. Then put an instant, sorcery, or Faerie card from among the milled cards into your hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Vigilance",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "64",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3",
+    "faces": [
+     {
+      "name": "Picklock Prankster",
+      "manaCost": "{1}{U}",
+      "typeLine": "Creature — Faerie Rogue",
+      "oracleText": "Flying, vigilance",
+      "power": "1",
+      "toughness": "3",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116",
+       "normal": "https://cards.scryfall.io/normal/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116",
+       "large": "https://cards.scryfall.io/large/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116"
+      }
+     },
+     {
+      "name": "Free the Fae",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant — Adventure",
+      "oracleText": "Mill four cards. Then put an instant, sorcery, or Faerie card from among the milled cards into your hand.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116",
+       "normal": "https://cards.scryfall.io/normal/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116",
+       "large": "https://cards.scryfall.io/large/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/5/e/5ebac73a-1ecf-4e6d-87b1-ea560bfeb064.jpg?1783915116"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "mill",
+       "who": "you",
+       "count": 4
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "instant"
+         ]
+        },
+        {
+         "mots": [
+          "sorcery"
+         ]
+        },
+        {
+         "mots": [
+          "Faerie"
+         ]
+        }
+       ],
+       "max": 1,
+       "to": "hand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76a2cb0e-3630-4307-ac80-bd850c1c256f",
+    "oracleId": "05079479-86a6-4041-a395-83d325b6ddb7",
+    "name": "Treasure Hunt",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Reveal cards from the top of your library until you reveal a nonland card, then put all cards revealed this way into your hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c18",
+    "collectorNumber": "109",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 1,
+       "how": "reveal",
+       "until": [
+        {
+         "sauf": [
+          "land"
+         ]
+        }
+       ]
+      },
+      {
+       "type": "topRest",
+       "to": "hand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

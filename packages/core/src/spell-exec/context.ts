@@ -101,12 +101,35 @@ interface EffectState {
   resolutionNumber?: number;
   /** Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, … » (condition vérifiée une fois). */
   selfCountersHeld?: boolean;
+  /** Brique « dessus de la bibliothèque » : les cartes regardées, révélées, meulées ou exilées (`spell-exec/dessus.ts`). */
+  top?: EtatDessus;
   /** L'indice de l'effet en cours de résolution. */
   current: number;
   /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
   moves: Record<number, MoveRecord[]>;
   /** Le type de chaque effet : « up to three target … » donne un effet par cible, comptés ensemble par « … this way ». */
   kinds: Effect["type"][];
+}
+
+/** Ce que désignent « them », « it » et « the rest » (608.2c). */
+export interface EtatDessus {
+  /** Toutes les cartes, dans l'ordre, et leur zone de départ. */
+  ids: CardInstanceId[];
+  zone: Zone;
+  /** « it », « that card » : la carte trouvée par « until », ou la dernière choisie. */
+  hits: CardInstanceId[];
+  /** Les cartes de la dernière prise (« If you put a Town card into your hand this way »). */
+  prises: CardInstanceId[];
+  /** Choisies (« reveal … from among them ») et pas encore déplacées : « the rest » ne les comprend pas. */
+  enAttente: CardInstanceId[];
+  /** Déjà rangées dans la bibliothèque : « the rest » ne les désigne plus. */
+  rangees: CardInstanceId[];
+  /** Le dernier choix facultatif a-t-il eu lieu, la dernière prise a-t-elle pris une carte ? */
+  fait: boolean;
+  /** Le type de créature choisi à la résolution d'une capacité. */
+  typeChoisi?: string;
+  /** Une condition est vérifiée une fois pour toute sa phrase. */
+  verifiee?: { cond: string; index: number; tenue: boolean };
 }
 
 /** Un déplacement de carte pendant un effet : zones et type de carte juste avant (dernière information connue). */
