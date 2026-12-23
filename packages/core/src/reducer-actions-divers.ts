@@ -482,6 +482,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     }
     card = editCardOf(g, card);
     card.modes!.chosen = chosen;
+    if (chosen.length > 0) emit(g, { type: "action", action: "dilemme", playerId: actor.id, cardId: card.instanceId });
     log(g, actor.id, `${actor.name} choisit : ${chosen.map((i) => `« ${spec.list[i]!.label} »`).join(", ")}.`);
     // 700.2b : capacité déclenchée : les modes sont choisis en la mettant sur la pile, puis ses cibles (Titan of Industry) ; elle se résout plus tard.
     if (card.ability && (card.modes!.atStack || modesTargeted(effects))) {

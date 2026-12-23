@@ -120,7 +120,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   }
   if ((m = /^when you sacrifice one or more (.+?) this way, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "sacrificeAny") {
     const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, sacrificedThisWay: true });
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, sacrificedThisWay: true });
     result.unknown.push(...body.unknown);
     return true;
   }
@@ -135,7 +135,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   // Yes Man : « Target opponent gains control of ~. When they do, you draw two cards … » (603.12 : réflexe, si le contrôle a changé).
   if ((m = /^when they do, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "gainControl") {
     const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, afterCost: true });
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, afterCost: true });
     result.unknown.push(...body.unknown);
     return true;
   }
@@ -178,7 +178,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     if (body.effects.some((e) => e.type === "fightSelf" && e.event)) return false;
     // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
     const before = result.effects.at(-1);
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}) });
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}) });
     result.unknown.push(...body.unknown);
     return true;
   }

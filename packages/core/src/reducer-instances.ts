@@ -20,6 +20,7 @@ import { copiable, enterCopyData } from "./reducer-marqueurs.js";
 
 export function shuffleLibrary(g: GameState, player: PlayerState): void {
   shuffleZone(g, player.zones.library);
+  emit(g, { type: "action", action: "melange", playerId: player.id, amount: 1 });
 }
 
 
@@ -256,6 +257,12 @@ export function noteLifeLost(g: GameState, playerId: PlayerId, amount: number): 
 export function emitUnattached(g: GameState, card: CardInstance, hostId: CardInstanceId | undefined): void {
   if (!hostId || card.attachedTo === hostId) return;
   emit(g, { type: "unattached", cardId: card.instanceId, hostId, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
+}
+
+
+/** « an Aura becomes attached to … » (Brood Keeper) : `card` vient d'être attachée à `card.attachedTo`. */
+export function emitAttache(g: GameState, card: CardInstance): void {
+  if (card.attachedTo) emit(g, { type: "attache", cardId: card.instanceId, hostId: card.attachedTo, controllerId: card.controllerId });
 }
 
 

@@ -10,7 +10,7 @@ export type TriggerEvent =
   | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; /** Le sort devenu ce permanent a été lancé depuis la main. */ castFromHand?: boolean; /** La zone d'où le permanent arrive, si ce n'est ni la pile ni la main. */ fromZone?: string; land?: boolean; /** Amulet of Vigor : le permanent est arrivé engagé. */ tapped?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
-  | { type: "dies"; /** Kardur, Doomscourge : la créature attaquait quand elle est morte (dernière information connue). */ attacking?: boolean; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Hateful Eidolon : les contrôleurs des Auras qui lui étaient attachées (dernière information connue). */ auraControllers?: PlayerId[]; /** Cass, Hand of Vengeance : les objets qui lui étaient attachés (dernière information connue). */ attachedIds?: CardInstanceId[]; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
+  | { type: "dies"; /** Elle bloquait, elle était modifiée (700.9) en mourant (dernière information connue). */ blocking?: boolean; modified?: boolean; /** Kardur, Doomscourge : la créature attaquait quand elle est morte (dernière information connue). */ attacking?: boolean; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Hateful Eidolon : les contrôleurs des Auras qui lui étaient attachées (dernière information connue). */ auraControllers?: PlayerId[]; /** Cass, Hand of Vengeance : les objets qui lui étaient attachés (dernière information connue). */ attachedIds?: CardInstanceId[]; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
   /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
   | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
@@ -24,11 +24,15 @@ export type TriggerEvent =
   /** Évolution (702.100d) : la capacité d'évolution de la carte a mis des marqueurs +1/+1 sur elle. */
   | { type: "evolves"; cardId: CardInstanceId }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
-  | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
+  | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId; /** Le contrôleur du sort ou de la capacité qui a causé la défausse (absent si c'est un coût ou la taille de main). */ cause?: PlayerId; /** « for the first time each turn » : les sortes de cartes déjà défaussées ce tour par ce joueur, avant cette action. */ dejaVu?: string[] }
+  /** Un fait simple d'un joueur ou d'une carte (`triggers-evenements.ts`). `autreId` : le Véhicule piloté ; `lanceur` : qui avait lancé le sort contrecarré. */
+  | { type: "action"; action: import("./triggers-evenements.js").ActionSimple; playerId: PlayerId; cardId?: CardInstanceId; autreId?: CardInstanceId; amount?: number; premier?: boolean; lanceur?: PlayerId }
+  /** Une Aura devient attachée au permanent `hostId` (303.4, 701.3). */
+  | { type: "attache"; cardId: CardInstanceId; hostId: CardInstanceId; controllerId: PlayerId }
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
-  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean }
+  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean; /** Capacité d'épuisement (exhaust), de fanfaronnade (boast) ou de longue haleine (outlast). */ genre?: "exhaust" | "boast" | "outlast" }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   | { type: "scried"; playerId: PlayerId; /** Combien de cartes ont été regardées (Celeborn the Wise). */ amount: number }
@@ -67,7 +71,7 @@ export type TriggerEvent =
   /** `playerId` a manifesté la terreur (701.62) ; `cardId` : la carte mise dans son cimetière de cette façon (Paranormal Analyst). */
   | { type: "manifestedDread"; playerId: PlayerId; cardId?: CardInstanceId }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
-  | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId; /** La zone d'où vient la carte (Undead Alchemist : « from their library »). */ from?: Zone }
+  | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId; /** La zone d'où vient la carte (Undead Alchemist : « from their library »). */ from?: Zone; /** « for the first time each turn » (comme `discarded`). */ dejaVu?: string[] }
   /** Cartes meulées (701.17) en une instruction : `amount` = les cartes non-terrain (The Wise Mothman, Mirelurk Queen), `total` = toutes. */
   | { type: "milled"; playerId: PlayerId; amount: number; total: number; cardIds: CardInstanceId[] }
   /** Une carte meulée (Glowing One : « a player mills a nonland card ») ; un événement par carte. */
@@ -115,7 +119,7 @@ export type TriggerEvent =
   /** Un permanent change de contrôleur. */
   | { type: "controlChanged"; cardId: CardInstanceId; controllerId: PlayerId; /** Le contrôleur d'avant (« When you lose control of ~ »). */ previousControllerId?: PlayerId }
   /** Un permanent devient la cible d'un sort ou d'une capacité (`spellId`) contrôlé par `playerId` (garde). */
-  | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId; /** Combientième fois ce tour ce permanent devient la cible d'un sort ou d'une capacité de ce joueur (Valiant). */ nth?: number; /** Unsettled Mariner : un joueur devient la cible (alors `cardId` est vide). */ targetPlayerId?: PlayerId }
+  | { type: "targeted"; cardId: CardInstanceId; playerId: PlayerId; spellId: CardInstanceId; /** Combientième fois ce tour ce permanent devient la cible d'un sort ou d'une capacité de ce joueur (Valiant). */ nth?: number; /** Combientième fois ce tour, tous joueurs confondus (Angelic Cub). */ nthAll?: number; /** Unsettled Mariner : un joueur devient la cible (alors `cardId` est vide). */ targetPlayerId?: PlayerId }
   /** Un permanent engagé se dégage. */
   | { type: "untapped"; cardId: CardInstanceId; /** Dégagé pendant l'étape de dégagement (502.3) : The Ninth Doctor. */ untapStep?: boolean }
   /** Un permanent est retourné face visible (702.37e) : Deathmist Raptor. */
@@ -142,7 +146,7 @@ export type TriggerEvent =
   /** Mutation (702.140d) : un sort qui mute a fusionné avec ce permanent. */
   | { type: "mutated"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
-  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId; /** Engagé pour une capacité de mana (Forbidden Orchard : « Whenever you tap ~ for mana »). */ forMana?: boolean }
+  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId; /** Engagé pour une capacité de mana (Forbidden Orchard : « Whenever you tap ~ for mana »). */ forMana?: boolean; /** Le joueur dont le sort, la capacité ou le coût l'engage (« you tap an untapped creature … »). */ by?: PlayerId }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
   /** Une Classe monte au niveau `level` (« When this Class becomes level 2 »). */
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
@@ -154,7 +158,7 @@ export type TriggerEvent =
    * le destinataire est un joueur (`playerId`) ou un permanent (`targetId`). Une capacité « Whenever ~ deals damage » ne se déclenche
    * qu'une fois pour des blessures infligées en même temps (603.2c) : voir le regroupement dans `flushTriggers`.
    */
-  | { type: "damageDealt"; cardId: CardInstanceId; controllerId: PlayerId; amount: number; combat: boolean; /** Blessures en surplus infligées à une créature (120.4a). */ excess?: number; playerId?: PlayerId; targetId?: CardInstanceId; /** La source si c'est un permanent (elle peut mourir de blessures simultanées : sa capacité se déclenche quand même, 603.2). */ was?: { dataId: string; faceIndex: number }; /** Les Auras et Équipements attachés à la source à ce moment-là (Armadillo Cloak : « enchanted creature deals damage », même si la créature meurt). */ attachments?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[] }
+  | { type: "damageDealt"; /** La source est un sort (« an instant or sorcery spell you control deals damage »). */ sort?: boolean; cardId: CardInstanceId; controllerId: PlayerId; amount: number; combat: boolean; /** Blessures en surplus infligées à une créature (120.4a). */ excess?: number; playerId?: PlayerId; targetId?: CardInstanceId; /** La source si c'est un permanent (elle peut mourir de blessures simultanées : sa capacité se déclenche quand même, 603.2). */ was?: { dataId: string; faceIndex: number }; /** Les Auras et Équipements attachés à la source à ce moment-là (Armadillo Cloak : « enchanted creature deals damage », même si la créature meurt). */ attachments?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[] }
   /** Des marqueurs sont mis sur un permanent (122.6) : `before` = le nombre de marqueurs de ce genre avant (Shang-Chi : « the tenth +1/+1 counter »). */
   | { type: "countersPut"; cardId: CardInstanceId; kind: string; amount: number; before: number; /** Première pose de marqueurs sur ce permanent ce tour (Danny Pink). */ first?: boolean; /** Le joueur dont l'effet a mis les marqueurs (Captain Marvel : « Whenever you put one or more counters on another creature »). */ by?: PlayerId }
   /** Une créature inflige des blessures de combat à un joueur. */
@@ -185,6 +189,9 @@ export type TriggerEvent =
       auras?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[];
       /** C'était une créature, avec ces force et endurance en partant (dernière information connue). */
       creature?: boolean;
+      /** Mots-clés de combat en partant, et modifiée (700.9) : « a modified creature you control leaves the battlefield ». */
+      keywords?: string[];
+      modified?: boolean;
       /** Teysa Karlov : ses statiques « a creature dying causes … an additional time » en partant (dernière information connue, 603.10a). */
       dyingDoublers?: number;
       stats?: { power: number; toughness: number };
@@ -202,6 +209,8 @@ export type TriggerCondition = TriggerConditionBase & ConditionPieces;
 
 
 type TriggerConditionBase =
+  /** Événements lus en dernier recours (blessures filtrées, marqueurs, mana, défausse groupée…) : voir `triggers-evenements.ts`. */
+  | { on: "evenement"; quoi: import("./triggers-evenements.js").Evenement }
   /** Sower of Discord : « damage is dealt to one of the chosen players ». */
   | { on: "playerDamaged"; chosen: true }
   /** Selfless Squire : « Whenever damage that would be dealt to you is prevented » ; Darien : « Whenever you're dealt damage » (`dealt`). */
@@ -292,7 +301,7 @@ type TriggerConditionBase =
   | { on: "blockersDeclared" }
   /** « Whenever you win a coin flip » (`won`) / « Whenever you lose a coin flip » (`won: false`) / « Whenever a player flips a coin ». */
   | { on: "coinFlip"; whose: Whose; won?: boolean }
-  | { on: "diceRolled"; whose: Whose; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number }
+  | { on: "diceRolled"; whose: Whose; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number; /** Atomwheel Acrobats : « you roll a 1 or 2 ». */ max?: number }
   /** « Whenever the Ring tempts you » ; `chosen` : « Whenever you choose a creature as your Ring-bearer ». */
   | { on: "ringTempted"; whose: Whose; chosen?: boolean }
   /** Capacité de salle de donjon : « When you venture into this room ». */
@@ -327,7 +336,7 @@ type TriggerConditionBase =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; /** Kaalia of the Vast : « attacks an opponent » : un joueur attaqué (pas un planeswalker ni une bataille). */ playerOnly?: boolean; /** Aurelia, Godo : « attacks for the first time each turn ». */ first?: boolean; /** Aradesh, the Founder : « if it enlisted a creature this combat » (702.154c, vérifié au déclenchement). */ enlisted?: boolean; /** Razorfield Ripper : « this creature or equipped creature attacks ». */ orSelf?: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean; /** Reyav : « a creature you control that's enchanted or equipped attacks » (au moins une Aura ou un Équipement attaché). */ attachedState?: boolean } }
+  | { on: "combat"; attacks: boolean; blocks: boolean; /** Ce que l'attaquant attaque : un adversaire, un adversaire ou son planeswalker, le joueur ensorcelé, une bataille (avec `filter`). */ attaque?: "adversaire" | "adversaireOuPlaneswalker" | "enchante" | "bataille"; /** Kaalia of the Vast : « attacks an opponent » : un joueur attaqué (pas un planeswalker ni une bataille). */ playerOnly?: boolean; /** Aurelia, Godo : « attacks for the first time each turn ». */ first?: boolean; /** Aradesh, the Founder : « if it enlisted a creature this combat » (702.154c, vérifié au déclenchement). */ enlisted?: boolean; /** Razorfield Ripper : « this creature or equipped creature attacks ». */ orSelf?: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean; /** Reyav : « a creature you control that's enchanted or equipped attacks » (au moins une Aura ou un Équipement attaché). */ attachedState?: boolean } }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -374,7 +383,7 @@ type TriggerConditionBase =
   /** « Whenever this creature mutates » (702.140d). */
   | { on: "mutated" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
-  | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean; /** Forbidden Orchard : « Whenever you tap ~ for mana » (engagé pour une capacité de mana, 106.12a). */ forMana?: boolean }
+  | { on: "tapped"; /** « one or more … become tapped » : une fois par action. */ batched?: boolean; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean; /** Forbidden Orchard : « Whenever you tap ~ for mana » (engagé pour une capacité de mana, 106.12a). */ forMana?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
   | { on: "crewed"; first?: boolean }
   | { on: "classLevel"; level: number }
@@ -462,7 +471,7 @@ type TriggerConditionBase =
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
   | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Terrasymbiosis : « on a creature you control ». */ yours?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean; /** Kate Stewart : « you put one or more time counters on a permanent you control » (tout permanent, par vous). */ byYouOnPermanent?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
-  | { on: "targeted"; /** Unsettled Mariner : « you or a permanent you control becomes the target … » : le contrôleur de la source compte aussi. */ orYou?: boolean; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean; /** Valiant : « … you control for the first time each turn » (première fois ce tour par ce joueur, `event.nth`). */ first?: boolean }
+  | { on: "targeted"; /** « of an instant or sorcery spell », « of an Aura spell » : le sort a l'un de ces types. */ sortDe?: string[]; /** « for the first time each turn » (quel que soit le joueur). */ premiereDuTour?: boolean; /** Unsettled Mariner : « you or a permanent you control becomes the target … » : le contrôleur de la source compte aussi. */ orYou?: boolean; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean; /** Valiant : « … you control for the first time each turn » (première fois ce tour par ce joueur, `event.nth`). */ first?: boolean }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
   | { on: "reflexive" }
   /** Chapitre d'une saga (« I, II — … »). */
@@ -483,7 +492,7 @@ type TriggerConditionBase =
   /** Archivist of Oghma : « Whenever an opponent searches their library ». */
   | { on: "searchedLibrary"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
-  | { on: "attackPlayer"; whose: Whose; /** Demonic Covenant : « one or more Demons you control attack a player » : au moins un attaquant contre ce joueur correspond au filtre. */ attackersWith?: PermanentFilter; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
+  | { on: "attackPlayer"; whose: Whose; /** Landroval : « two or more creatures you control attack a player ». */ min?: number; /** Demonic Covenant : « one or more Demons you control attack a player » : au moins un attaquant contre ce joueur correspond au filtre. */ attackersWith?: PermanentFilter; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
   /** Regenerations Restored : « one or more time counters are removed from ~ » ; Dinosaurs on a Spaceship : « a time counter is removed from this card while it's exiled » (`perCounter`, `exiled`). */
   | { on: "countersRemoved"; kind: string; perCounter?: boolean; exiled?: boolean }
   /** The War Doctor : « one or more other permanents phase out », « one or more other cards are put into exile from anywhere » (une fois par action). */
@@ -537,7 +546,15 @@ export interface CastFilter {
   /** Pas de ces couleurs (« nonred spell », Dwarven Patrol). */
   notColors?: string[];
   /** Lancé depuis cette zone (« a spell from your graveyard », « from exile » : Secrets of the Dead, Kami of Celebration). */
-  zone?: "graveyard" | "exile";
+  zone?: "graveyard" | "exile" | "library";
+  /** Ancient Cornucopia : « a spell that's one or more colors ». */
+  minCouleurs?: number;
+  /** Pyromancer Ascension : « that has the same name as a card in your graveyard ». */
+  memeNomCimetiere?: boolean;
+  /** Pollywog Prodigy : « with mana value less than this creature's power ». */
+  moinsQueForce?: boolean;
+  /** Mizzix : « with mana value greater than the number of experience counters you have ». */
+  plusQueExperience?: boolean;
   /** Don Andres, the Renegade : « a noncreature spell you don't own » : le lanceur n'est pas le propriétaire de la carte. */
   notOwned?: boolean;
   /** « a kicked spell » (Roost of Drakes) : lancé avec son coût de kicker (702.33). */
@@ -551,6 +568,21 @@ export interface CastFilter {
    * « with one or more targets » : au moins une cible du sort correspond (un permanent par `filter`, un joueur par `player`).
    */
   targets?: { filter?: PermanentFilter; player?: Whose; any?: boolean };
+  /** « a spell of the chosen color » (Diamond Knight) : la couleur choisie par la source. */
+  chosenColor?: boolean;
+  /** « a creature spell with power 4 or greater ». */
+  minPower?: number;
+  /** « that targets only a single creature you control » (Ivy) : une seule cible, qui correspond à `targets`. */
+  singleTarget?: boolean;
+  /** « during your main phase » / « during their turn » : le moment du lancement. */
+  mainPhase?: boolean;
+  casterTurn?: boolean;
+  /** « a spell other than your first spell each turn » : son rang dans le tour est au moins celui-ci. */
+  minNth?: number;
+  /** « with mana value equal to the number of charge counters on ~ » (Chalice of the Void). */
+  manaValueCounters?: string;
+  /** « your commander » : le sort est un commandant de son lanceur. */
+  commander?: boolean;
   /** « an instant, sorcery, or Wizard spell », « a noncreature or Dragon spell » : l'une des descriptions suffit. */
   anyOf?: CastFilter[];
 }

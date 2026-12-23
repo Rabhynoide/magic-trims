@@ -359,7 +359,7 @@ export function emitTargeted(g: GameState, instance: CardInstance): void {
     const counts = target.targetedThisTurn?.turn === g.turn.number ? { ...target.targetedThisTurn.by } : {};
     counts[instance.controllerId] = (counts[instance.controllerId] ?? 0) + 1;
     target.targetedThisTurn = { turn: g.turn.number, by: counts };
-    emit(g, { type: "targeted", cardId: t.id, playerId: instance.controllerId, spellId: instance.instanceId, nth: counts[instance.controllerId]! });
+    emit(g, { type: "targeted", cardId: t.id, playerId: instance.controllerId, spellId: instance.instanceId, nth: counts[instance.controllerId]!, nthAll: Object.values(counts).reduce((a, n) => a + n, 0) });
   }
 }
 

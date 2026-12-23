@@ -829,6 +829,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
     if (earlyModes) {
       cast.modes = { chosen: earlyModes };
+      // « Whenever you face a dilemma » : choisir un ou plusieurs modes d'un sort ou d'une capacité.
+      if (earlyModes.length > 0) emit(g, { type: "action", action: "dilemme", playerId: actor.id, cardId: cast.instanceId });
       log(g, actor.id, `${actor.name} choisit : ${earlyModes.map((i) => `« ${parsedEffects!.modes!.list[i]!.label} »`).join(", ")}.`);
     }
     const what = chooseTypeOf(data, faceIndex);

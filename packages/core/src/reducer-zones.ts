@@ -4,7 +4,7 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
+import { type GraveyardReplace, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature, objectInfo } from "./combat.js";
@@ -136,6 +136,8 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
   const c = getCard(g, cardId);
   const playerId = c.ownerId;
   const madness = c.zone === "hand" && !!madnessCost(g.cardData[c.cardId], c.faceIndex);
+  // « a spell or ability an opponent controls causes you to discard … » : l'effet en cours de résolution ; un coût ou la taille de main n'ont pas de cause.
+  const cause = !opts.cost && V.countersActor ? { cause: V.countersActor } : {};
   // Library of Leng (614.1a) : « discard it, but you may put it on top of your library instead » ; avec la folie, le joueur choisit le remplacement appliqué (616.1).
   const leng = c.zone === "hand" && !opts.cost && controls(g, playerId, "discardToLibraryTop");
   let where = (madness ? "madness" : "graveyard") as "graveyard" | "library" | "madness";
@@ -152,7 +154,7 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
     const exiled = moveCardTo(g, cardId, "exile", "top");
     if (exiled.zone === "exile") {
       log(g, null, `${cardName(g, exiled)} est défaussée en exil (folie).`);
-      emit(g, { type: "discarded", playerId, cardId });
+      emit(g, { type: "discarded", playerId, cardId, ...cause });
       emit(g, { type: "madnessExiled", cardId });
       return;
     }
@@ -162,14 +164,14 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
     const moved = moveCardTo(g, cardId, "library", "top");
     if (moved.zone === "library") {
       log(g, null, `${name} est défaussée sur le dessus de la bibliothèque de ${g.players[playerId]!.name}.`);
-      emit(g, { type: "discarded", playerId, cardId });
+      emit(g, { type: "discarded", playerId, cardId, ...cause });
       return;
     }
   }
   const moved = moveCardTo(g, cardId, "graveyard", "top");
   if (moved.zone === "graveyard") {
     editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "discard" };
-    emit(g, { type: "discarded", playerId, cardId });
+    emit(g, { type: "discarded", playerId, cardId, ...cause });
   }
 }
 
@@ -620,6 +622,8 @@ export function moveCardTo(
           faceIndex: card.faceIndex,
           isToken: card.isToken,
           ...(g.combat?.attackers?.[card.instanceId] !== undefined ? { attacking: true } : {}),
+          ...(g.combat?.blockers?.[card.instanceId] !== undefined ? { blocking: true } : {}),
+          ...(isModified(g, card) ? { modified: true } : {}),
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
           ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
@@ -633,6 +637,8 @@ export function moveCardTo(
   const diedSubtypes = dies ? (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean) : [];
   // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
   const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? creatureStats(g, card) : undefined;
+  const motsClesEnPartant = dies ? dies.keywords : leavingStats ? COMBAT_KEYWORDS.filter((k) => hasKeyword(g, card, k)).map((k) => k.toLowerCase()) : undefined;
+  const modifieeEnPartant = dies ? !!dies.modified : !!leavingStats && isModified(g, card);
   // Teysa Karlov qui part en même temps que d'autres créatures voit encore ces morts (603.10a) : ses statiques tels qu'ils étaient.
   const dyingDoublers = from === "battlefield" && !card.faceDown ? staticsOf(g, card).filter((st) => st.kind === "triggerDoubler" && st.dying).length : 0;
   const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
@@ -820,6 +826,8 @@ export function moveCardTo(
         ...(card.exileLink ? { exileLink: card.exileLink } : {}),
         ...(auras.length > 0 ? { auras } : {}),
         ...(leavingStats ? { creature: true, stats: leavingStats } : {}),
+        ...(motsClesEnPartant ? { keywords: motsClesEnPartant } : {}),
+        ...(modifieeEnPartant ? { modified: true } : {}),
         ...(dyingDoublers > 0 ? { dyingDoublers } : {}),
         batch: zoneBatchOf(g),
       });

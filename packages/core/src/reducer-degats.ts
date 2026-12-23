@@ -23,7 +23,7 @@ import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
 import { type EffectContext } from "./spell-exec/context.js";
 import { targetName } from "./reducer-cibles.js";
 import { cardName, createReplacedTokens, drawCards, log, names, plural, registerTokenData } from "./reducer-divers.js";
-import { NAMED_TOKENS, attachmentsOf, emit, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
+import { NAMED_TOKENS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
 import { V } from "./reducer-variables.js";
@@ -155,7 +155,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   // « Whenever ~ deals damage » (Mourning Thrull) : la source, son contrôleur et le destinataire.
   if (from.sourceId && g.cards[from.sourceId] && (t.kind === "player" || g.cards[t.id]?.zone === "battlefield")) {
     const src = g.cards[from.sourceId]!;
-    emit(g, { type: "damageDealt", cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
+    emit(g, { type: "damageDealt", ...(from.spell ? { sort: true } : {}), cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
   }
   // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
   let dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
@@ -537,6 +537,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
     instance.isToken = true;
     instance.attachedTo = host.instanceId;
     owner.zones.battlefield.push(instance.instanceId);
+    emitAttache(g, instance);
     emitEnters(g, instance);
   }
   log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${custom ? `Aura ${role}` : `Rôle ${role}`}, attaché à ${cardName(g, host)}.`);

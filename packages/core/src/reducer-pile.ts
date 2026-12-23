@@ -14,7 +14,7 @@ import { COPY_CHOICE, DEVOUR_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDel
 import { enterAsCopyData, enterAsCopyOptions, getCard, getPlayer, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { WORD_OPTION, applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
 import { startCardChoice } from "./reducer-choix-cartes.js";
-import { emit, entryEffects } from "./reducer-instances.js";
+import { emit, emitAttache, entryEffects } from "./reducer-instances.js";
 import { BLITZ_TRIGGER, EVOKE_TRIGGER, payLife, sacrificePermanent } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { ActionError } from "./reducer-types.js";
@@ -184,6 +184,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     }
     if (host?.kind === "card") {
       entered.attachedTo = host.id;
+      emitAttache(g, entered);
       entered.timestamp = nextTimestamp(g);
       log(g, null, `${name} enchante ${targetName(g, host)}.`);
     } else if (host?.kind === "player") {

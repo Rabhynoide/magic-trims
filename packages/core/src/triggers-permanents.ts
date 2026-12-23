@@ -7,6 +7,7 @@ import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStatic
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { V } from "./triggers-variables.js";
 import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
+import { corpsMalCompris } from "./triggers-evenements.js";
 import { relireDeclencheur } from "./triggers-si.js";
 import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
@@ -106,6 +107,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
     // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
     tilde = stripAbilityWord(tilde);
+    // Un nom au pluriel (« Aang and Katara enter or attack », « The Duras Sisters die ») : le verbe s'accorde ; les motifs sont au singulier.
+    tilde = tilde.replace(/^(When|Whenever) ~ (enter|attack|die|block|become|deal|leave)(?: or (attack|block|die|become))?(?= |,)/, (_t, w: string, a: string, b?: string) => `${w} ~ ${a}s${b ? ` or ${b}s` : ""}`);
     // Épuiser (701.43) : « You may exert this creature as it attacks » (choisi en déclarant les attaquants, `declareAttackers`) ;
     // « When you do, … » devient une capacité déclenchée « Whenever ~ is exerted » (701.43c : une créature épuisée ne se dégage pas
     // lors de la prochaine étape de dégagement de son contrôleur).
@@ -366,7 +369,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       const entersUntappedCond = /^~ enters untapped$/i.test(m[2]!);
       let conditions = parseTriggerConditions(entersUntappedCond ? "~ enters" : m[2]!);
       let condition = conditions?.[0] ?? null;
-      let body = m[3]!;
+      // Vampiric Embrace : « a creature dealt damage by enchanted creature this turn dies, put a +1/+1 counter on that creature » : la créature enchantée, pas la morte.
+      // Bloodfeather Phoenix : « return this card from your graveyard to the battlefield. It gains haste » : la carte revenue, pas l'objet de l'événement.
+      let body = (condition?.blesseePar === "attached" ? m[3]!.replace(/^(put an? \S+ counter on) that creature\b/i, "$1 enchanted creature") : m[3]!)
+        .replace(/(return ~ from your graveyard to the battlefield(?: tapped)?\. )It gains\b/i, "$1~ gains");
       let oncePerTurn = false;
       if (/\s*This ability triggers only once each turn\.?$/i.test(body)) {
         oncePerTurn = true;
@@ -780,17 +786,29 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         result.unknown.push(line);
         continue;
       }
+      // Effets dont l'objet désigné n'est pas celui que la phrase nomme avec ces événements, ou capacité de mana déclenchée (605.1b) : non géré plutôt que faux.
+      if (conditions!.some((c) => corpsMalCompris(c, parsed.effects.effects))) {
+        result.unknown.push(line);
+        continue;
+      }
+      // Lingering Death, Slow Motion : « that player sacrifices that creature » : la créature enchantée ; Gorbag : « a Goblin or Orc you control deals combat damage to a player, you may sacrifice it ».
+      if ((condition.on === "step" && condition.attachedController && /\bsacrifices that creature\b/i.test(body)) || (condition.on === "combatDamage" && condition.filter && !condition.subject && /\bsacrifice it\b/i.test(body))) {
+        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "sacrificeSelf" ? { type: "sacrificeEvent" as const, ...(condition.on === "step" ? { by: "event" as const } : {}) } : e));
+      }
       // 702.100d : la créature « évolue » quand sa capacité d'évolution met des marqueurs +1/+1 sur elle (« Whenever this creature evolves »).
       // Watchful Radstag : « Whenever this creature evolves, create a token that's a copy of it » : « it » est la source.
       if (condition.on === "evolves") parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "copyEventCard" && !e.except && !e.haste ? { type: "copySelf" as const } : e));
       if (ifState?.evolve) parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "counterSelf" && e.kind === "+1/+1" && e.count > 0 ? { ...e, evolve: true } : e));
       // « Whenever equipped creature attacks, … it gets +X/+X » : « it » est la créature qui attaque, pas la source.
-      if (condition.on === "combat" && condition.attached && /\bit gets\b/i.test(body)) {
+      // Asari Captain : « a Samurai or Warrior you control attacks alone, it gets +1/+0 … for each … ».
+      if (condition.on === "combat" && (condition.attached || (condition.filter && condition.subject !== "self" && conditions!.length === 1)) && /\bit gets\b/i.test(body)) {
         parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "pumpSelf" ? { ...e, type: "pumpEvent" as const } : e)) as typeof parsed.effects.effects;
       }
       for (const each of conditions!) result.triggers.push({
         text: line,
         condition: each,
+        // Long Feng : « another creature you control or a land you control is put into … » : deux descriptions du même événement, une seule capacité (603.2c).
+        ...(conditions!.length > 1 && conditions!.every((c) => c.on === conditions![0]!.on && !!c.filter) ? { variante: true as const } : {}),
         effects: parsed.effects,
         ifUntapped,
         ...(ifTapped ? { ifTapped } : {}),

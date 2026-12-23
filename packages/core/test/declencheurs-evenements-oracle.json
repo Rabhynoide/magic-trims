@@ -1,0 +1,524 @@
+[
+  {
+    "name": "Cloaked Cadet",
+    "typeLine": "Creature — Human Ranger",
+    "oracleText": "Training (Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.)\nWhenever one or more +1/+1 counters are put on one or more Humans you control, draw a card. This ability triggers only once each turn.",
+    "manaCost": "{4}{G}",
+    "manaValue": 5.0,
+    "colors": [
+      "G"
+    ],
+    "power": "2",
+    "toughness": "4",
+    "keywords": [
+      "Training"
+    ]
+  },
+  {
+    "name": "Flourishing Defenses",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a -1/-1 counter is put on a creature, you may create a 1/1 green Elf Warrior creature token.",
+    "manaCost": "{4}{G}",
+    "manaValue": 5.0,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Shalai and Hallar",
+    "typeLine": "Legendary Creature — Angel Elf",
+    "oracleText": "Flying, vigilance\nWhenever one or more +1/+1 counters are put on a creature you control, Shalai and Hallar deals that much damage to target opponent.",
+    "manaCost": "{1}{R}{G}{W}",
+    "manaValue": 4.0,
+    "colors": [
+      "G",
+      "R",
+      "W"
+    ],
+    "power": "3",
+    "toughness": "3",
+    "keywords": [
+      "Flying",
+      "Vigilance"
+    ]
+  },
+  {
+    "name": "Rielle, the Everwise",
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Rielle gets +1/+0 for each instant and sorcery card in your graveyard.\nWhenever you discard one or more cards for the first time each turn, draw that many cards.",
+    "manaCost": "{1}{U}{R}",
+    "manaValue": 3.0,
+    "colors": [
+      "R",
+      "U"
+    ],
+    "power": "0",
+    "toughness": "3",
+    "keywords": []
+  },
+  {
+    "name": "Metrognome",
+    "typeLine": "Artifact",
+    "oracleText": "When a spell or ability an opponent controls causes you to discard this card, create four 1/1 colorless Gnome artifact creature tokens.\n{4}, {T}: Create a 1/1 colorless Gnome artifact creature token.",
+    "manaCost": "{4}",
+    "manaValue": 4.0,
+    "colors": [],
+    "keywords": []
+  },
+  {
+    "name": "Akki Ronin",
+    "typeLine": "Creature — Goblin Samurai",
+    "oracleText": "Whenever a Samurai or Warrior you control attacks alone, you may discard a card. If you do, draw a card.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "colors": [
+      "R"
+    ],
+    "power": "1",
+    "toughness": "3",
+    "keywords": []
+  },
+  {
+    "name": "Manabarbs",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a player taps a land for mana, this enchantment deals 1 damage to that player.",
+    "manaCost": "{3}{R}",
+    "manaValue": 4.0,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Deathgazer",
+    "typeLine": "Creature — Lizard",
+    "oracleText": "Whenever this creature blocks or becomes blocked by a nonblack creature, destroy that creature at end of combat.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "colors": [
+      "B"
+    ],
+    "power": "2",
+    "toughness": "2",
+    "keywords": []
+  },
+  {
+    "name": "Ogre Leadfoot",
+    "typeLine": "Creature — Ogre",
+    "oracleText": "Whenever this creature becomes blocked by an artifact creature, destroy that creature.",
+    "manaCost": "{4}{R}",
+    "manaValue": 5.0,
+    "colors": [
+      "R"
+    ],
+    "power": "3",
+    "toughness": "3",
+    "keywords": []
+  },
+  {
+    "name": "Pain Magnification",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever an opponent is dealt 3 or more damage by a single source, that player discards a card.",
+    "manaCost": "{1}{B}{R}",
+    "manaValue": 3.0,
+    "colors": [
+      "B",
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Talon of Pain",
+    "typeLine": "Artifact",
+    "oracleText": "Whenever a source you control other than this artifact deals damage to an opponent, put a charge counter on this artifact.\n{X}, {T}, Remove X charge counters from this artifact: It deals X damage to any target.",
+    "manaCost": "{4}",
+    "manaValue": 4.0,
+    "colors": [],
+    "keywords": []
+  },
+  {
+    "name": "Gahiji, Honored One",
+    "typeLine": "Legendary Creature — Beast",
+    "oracleText": "Whenever a creature attacks one of your opponents or a planeswalker an opponent controls, that creature gets +2/+0 until end of turn.",
+    "manaCost": "{2}{R}{G}{W}",
+    "manaValue": 5.0,
+    "colors": [
+      "G",
+      "R",
+      "W"
+    ],
+    "power": "4",
+    "toughness": "4",
+    "keywords": []
+  },
+  {
+    "name": "Aloe Alchemist",
+    "typeLine": "Creature — Plant Warlock",
+    "oracleText": "Trample\nWhen this card becomes plotted, target creature gets +3/+2 and gains trample until end of turn.\nPlot {1}{G} (You may pay {1}{G} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "colors": [
+      "G"
+    ],
+    "power": "3",
+    "toughness": "2",
+    "keywords": [
+      "Plot",
+      "Trample"
+    ]
+  },
+  {
+    "name": "Dream Devourer",
+    "typeLine": "Creature — Demon Cleric",
+    "oracleText": "Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. (During your turn, you may pay {2} and exile it from your hand face down. Cast it on a later turn for its foretell cost.)\nWhenever you foretell a card, this creature gets +2/+0 until end of turn.",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "colors": [
+      "B"
+    ],
+    "power": "0",
+    "toughness": "3",
+    "keywords": []
+  },
+  {
+    "name": "Baral, Chief of Compliance",
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Instant and sorcery spells you cast cost {1} less to cast.\nWhenever a spell or ability you control counters a spell, you may draw a card. If you do, discard a card.",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "colors": [
+      "U"
+    ],
+    "power": "1",
+    "toughness": "3",
+    "keywords": []
+  },
+  {
+    "name": "Multani's Presence",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a spell you've cast is countered, draw a card.",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Crackdown Construct",
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "Whenever you activate an ability of an artifact or creature that isn't a mana ability, this creature gets +1/+1 until end of turn.",
+    "manaCost": "{4}",
+    "manaValue": 4.0,
+    "colors": [],
+    "power": "2",
+    "toughness": "2",
+    "keywords": []
+  },
+  {
+    "name": "Icewrought Sentry",
+    "typeLine": "Creature — Elemental Soldier",
+    "oracleText": "Vigilance\nWhenever this creature attacks, you may pay {1}{U}. When you do, tap target creature an opponent controls.\nWhenever you tap an untapped creature an opponent controls, this creature gets +2/+1 until end of turn.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "colors": [
+      "U"
+    ],
+    "power": "2",
+    "toughness": "3",
+    "keywords": [
+      "Vigilance"
+    ]
+  },
+  {
+    "name": "Sokka, Lateral Strategist",
+    "typeLine": "Legendary Creature — Human Warrior Ally",
+    "oracleText": "Vigilance\nWhenever Sokka and at least one other creature attack, draw a card.",
+    "manaCost": "{1}{W/U}{W/U}",
+    "manaValue": 3.0,
+    "colors": [
+      "U",
+      "W"
+    ],
+    "power": "2",
+    "toughness": "4",
+    "keywords": [
+      "Vigilance"
+    ]
+  },
+  {
+    "name": "Drop of Honey",
+    "typeLine": "Enchantment",
+    "oracleText": "At the beginning of your upkeep, destroy the creature with the least power. It can't be regenerated. If two or more creatures are tied for least power, you choose one of them.\nWhen there are no creatures on the battlefield, sacrifice this enchantment.",
+    "manaCost": "{G}",
+    "manaValue": 1.0,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Brood Keeper",
+    "typeLine": "Creature — Human Shaman",
+    "oracleText": "Whenever an Aura becomes attached to this creature, create a 2/2 red Dragon creature token with flying. It has \"{R}: This creature gets +1/+0 until end of turn.\"",
+    "manaCost": "{3}{R}",
+    "manaValue": 4.0,
+    "colors": [
+      "R"
+    ],
+    "power": "2",
+    "toughness": "3",
+    "keywords": []
+  },
+  {
+    "name": "Speedway Fanatic",
+    "typeLine": "Creature — Human Pilot",
+    "oracleText": "Haste\nWhenever this creature crews a Vehicle, that Vehicle gains haste until end of turn.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "colors": [
+      "R"
+    ],
+    "power": "2",
+    "toughness": "1",
+    "keywords": [
+      "Haste"
+    ]
+  },
+  {
+    "name": "Compost",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a black card is put into an opponent's graveyard from anywhere, you may draw a card.",
+    "manaCost": "{1}{G}",
+    "manaValue": 2.0,
+    "colors": [
+      "G"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Chalice of the Void",
+    "typeLine": "Artifact",
+    "oracleText": "This artifact enters with X charge counters on it.\nWhenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell.",
+    "manaCost": "{X}{X}",
+    "manaValue": 0.0,
+    "colors": [],
+    "keywords": []
+  },
+  {
+    "name": "Leyline of Resonance",
+    "typeLine": "Enchantment",
+    "oracleText": "If this card is in your opening hand, you may begin the game with it on the battlefield.\nWhenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell. You may choose new targets for the copy.",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4.0,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Wake Thrasher",
+    "typeLine": "Creature — Merfolk Soldier",
+    "oracleText": "Whenever a permanent you control becomes untapped, this creature gets +1/+1 until end of turn.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "colors": [
+      "U"
+    ],
+    "power": "1",
+    "toughness": "1",
+    "keywords": []
+  },
+  {
+    "name": "Stone Haven Outfitter",
+    "typeLine": "Creature — Kor Artificer Ally",
+    "oracleText": "Equipped creatures you control get +1/+1.\nWhenever an equipped creature you control dies, draw a card.",
+    "manaCost": "{1}{W}",
+    "manaValue": 2.0,
+    "colors": [
+      "W"
+    ],
+    "power": "2",
+    "toughness": "2",
+    "keywords": []
+  },
+  {
+    "name": "One with the Kami",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature you control\nWhenever enchanted creature or another modified creature you control dies, create X 1/1 colorless Spirit creature tokens, where X is that creature's power. (Equipment, Auras you control, and counters are modifications.)",
+    "manaCost": "{3}{G}",
+    "manaValue": 4.0,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Enchant",
+      "Flash"
+    ]
+  },
+  {
+    "name": "Slow Motion",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAt the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay {2}.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand.",
+    "manaCost": "{2}{U}",
+    "manaValue": 3.0,
+    "colors": [
+      "U"
+    ],
+    "keywords": [
+      "Enchant"
+    ]
+  },
+  {
+    "name": "Gorbag of Minas Morgul",
+    "typeLine": "Legendary Creature — Orc Soldier",
+    "oracleText": "Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice it. When you do, choose one —\n• Draw a card.\n• Create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "manaCost": "{1}{B}",
+    "manaValue": 2.0,
+    "colors": [
+      "B"
+    ],
+    "power": "2",
+    "toughness": "2",
+    "keywords": [
+      "Treasure"
+    ]
+  },
+  {
+    "name": "Marauding Mako",
+    "typeLine": "Creature — Shark Pirate",
+    "oracleText": "Whenever you discard one or more cards, put that many +1/+1 counters on this creature.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+    "manaCost": "{R}",
+    "manaValue": 1.0,
+    "colors": [
+      "R"
+    ],
+    "power": "1",
+    "toughness": "1",
+    "keywords": [
+      "Cycling"
+    ]
+  },
+  {
+    "name": "Font of Agonies",
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever you pay life, put that many blood counters on this enchantment.\n{1}{B}, Remove four blood counters from this enchantment: Destroy target creature.",
+    "manaCost": "{B}",
+    "manaValue": 1.0,
+    "colors": [
+      "B"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Dour Port-Mage",
+    "typeLine": "Creature — Frog Wizard",
+    "oracleText": "Whenever one or more other creatures you control leave the battlefield without dying, draw a card.\n{1}{U}, {T}: Return another target creature you control to its owner's hand.",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "colors": [
+      "U"
+    ],
+    "power": "1",
+    "toughness": "3",
+    "keywords": []
+  },
+  {
+    "name": "Ichneumon Druid",
+    "typeLine": "Creature — Human Druid",
+    "oracleText": "Whenever an opponent casts an instant spell other than the first instant spell that player casts each turn, this creature deals 4 damage to that player.",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3.0,
+    "colors": [
+      "G"
+    ],
+    "power": "1",
+    "toughness": "1",
+    "keywords": []
+  },
+  {
+    "name": "Bloodfeather Phoenix",
+    "typeLine": "Creature — Phoenix",
+    "oracleText": "Flying\nThis creature can't block.\nWhenever an instant or sorcery spell you control deals damage to an opponent or battle, you may pay {R}. If you do, return this card from your graveyard to the battlefield. It gains haste until end of turn.",
+    "manaCost": "{1}{R}",
+    "manaValue": 2.0,
+    "colors": [
+      "R"
+    ],
+    "power": "2",
+    "toughness": "2",
+    "keywords": [
+      "Flying"
+    ]
+  },
+  {
+    "name": "Imminent Doom",
+    "typeLine": "Enchantment",
+    "oracleText": "This enchantment enters with a doom counter on it.\nWhenever you cast a spell with mana value equal to the number of doom counters on this enchantment, this enchantment deals that much damage to any target. Then put a doom counter on this enchantment.",
+    "manaCost": "{2}{R}",
+    "manaValue": 3.0,
+    "colors": [
+      "R"
+    ],
+    "keywords": []
+  },
+  {
+    "name": "Swarmborn Giant",
+    "typeLine": "Creature — Giant",
+    "oracleText": "When you're dealt combat damage, sacrifice this creature.\n{4}{G}{G}: Monstrosity 2. (If this creature isn't monstrous, put two +1/+1 counters on it and it becomes monstrous.)\nAs long as this creature is monstrous, it has reach.",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4.0,
+    "colors": [
+      "G"
+    ],
+    "power": "6",
+    "toughness": "6",
+    "keywords": [
+      "Monstrosity"
+    ]
+  },
+  {
+    "name": "Curse of Fool's Wisdom",
+    "typeLine": "Enchantment — Aura Curse",
+    "oracleText": "Enchant player\nWhenever enchanted player draws a card, they lose 2 life and you gain 2 life.\nMadness {3}{B} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6.0,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Madness",
+      "Enchant"
+    ]
+  },
+  {
+    "name": "Vampiric Embrace",
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+2 and has flying.\nWhenever a creature dealt damage by enchanted creature this turn dies, put a +1/+1 counter on that creature.",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4.0,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Enchant"
+    ]
+  },
+  {
+    "name": "Hylda of the Icy Crown",
+    "typeLine": "Legendary Creature — Human Warlock",
+    "oracleText": "Whenever you tap an untapped creature an opponent controls, you may pay {1}. When you do, choose one —\n• Create a 4/4 white and blue Elemental creature token.\n• Put a +1/+1 counter on each creature you control.\n• Scry 2, then draw a card.",
+    "manaCost": "{2}{W}{U}",
+    "manaValue": 4.0,
+    "colors": [
+      "U",
+      "W"
+    ],
+    "power": "3",
+    "toughness": "4",
+    "keywords": [
+      "Scry"
+    ]
+  }
+]

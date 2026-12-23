@@ -373,7 +373,7 @@ export function lireManaSuites(c: Lecture): boolean {
     const text = m[2]!.replace(/\b(?:that card's|its) mana value\b/i, "the discarded card's mana value");
     const body = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
     const notTypes = [...m[1]!.matchAll(/non(\w+)/gi)].map((x) => x[1]!.toLowerCase());
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ifDiscarded: { notTypes } });
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] }, ifDiscarded: { notTypes } });
     result.unknown.push(...body.unknown);
     return true;
   }

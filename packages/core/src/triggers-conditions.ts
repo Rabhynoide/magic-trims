@@ -4,6 +4,7 @@ import { colorsOf, creatureStats, hasKeyword } from "./combat.js";
 import { basePT } from "./layers.js";
 import { areTeammates, isActivePlayer, teamOf } from "./modes.js";
 import { matchesPermanent } from "./effects-match.js";
+import { evenementTient } from "./triggers-evenements.js";
 import { duringHolds, piecesMatch } from "./trigger-pieces.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState, LastKnown, PlayerId } from "./types.js";
 import { type TriggerCondition, type TriggerEvent, type Whose } from "./triggers-types.js";
@@ -45,6 +46,10 @@ export function conditionMatches(
   // Conditions en pièces : le moment, puis l'objet de l'événement lu par son filtre.
   if (c.during && !duringHolds(g, c.during, source.controllerId)) return false;
   if (c.filter) return piecesMatch(g, c, event, source);
+  if (c.on === "evenement") return evenementTient(g, c, event, source);
+  // Curse of Vengeance : « enchanted player casts a spell » ; Aerial Extortionist : « another player casts … ».
+  if (c.joueurEnchante && (!("playerId" in event) || g.cards[source.instanceId]?.attachedPlayer === undefined || g.cards[source.instanceId]!.attachedPlayer !== event.playerId)) return false;
+  if (c.autreJoueur && (!("playerId" in event) || event.playerId === source.controllerId)) return false;
   // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
   if ((c.on === "draw" || c.on === "lifeGain" || c.on === "lifeLoss") && (event.type === "draw" || event.type === "lifeGain" || event.type === "lifeLoss")) {
     if (c.theirTurn && !isActivePlayer(g, event.playerId)) return false;
@@ -171,6 +176,22 @@ export function conditionMatches(
         const castFace = castData.faces?.[cast.faceIndex];
         if (!sharesCreatureType({ typeLine: cardTypeLine(g, me), oracleText: meData.faces?.[me.faceIndex]?.oracleText ?? meData.oracleText ?? "" }, { typeLine: event.typeLine || (castFace?.typeLine ?? castData.typeLine), oracleText: castFace?.oracleText ?? castData.oracleText ?? "" })) return false;
       }
+      if (c.chosenColor) {
+        const couleur = g.cards[source.instanceId]?.chosenType;
+        if (!couleur || !spell.colors.includes(couleur)) return false;
+      }
+      if (c.mainPhase && !(isActivePlayer(g, source.controllerId) && (g.turn.step === "main1" || g.turn.step === "main2"))) return false;
+      if (c.casterTurn && !isActivePlayer(g, event.playerId)) return false;
+      if (c.moinsQueForce && !(g.cards[source.instanceId] && spell.manaValue < creatureStats(g, g.cards[source.instanceId]!).power)) return false;
+      if (c.plusQueExperience && spell.manaValue <= (g.players[source.controllerId]?.counters.experience ?? 0)) return false;
+      if (c.manaValueCounters && spell.manaValue !== (g.cards[source.instanceId]?.counters[c.manaValueCounters] ?? 0)) return false;
+      if (c.minNth !== undefined) {
+        const historique = g.players[event.playerId]?.castHistory;
+        const tous = historique?.turn === g.turn.number ? historique.spells : [spell];
+        const sorts = tous.filter((s) => s.cardId === event.cardId || castFilterMatches(c, s));
+        const rang = sorts.findIndex((s) => s.cardId === event.cardId) + 1;
+        if ((rang || sorts.length) < c.minNth) return false;
+      }
       if (c.targetsSelf && !g.cards[event.cardId]?.targets?.some((t) => t.kind === "card" && t.id === source.instanceId)) return false;
       if (c.targetsOnlySelf) {
         const ts = g.cards[event.cardId]?.targets ?? [];
@@ -286,7 +307,7 @@ export function conditionMatches(
       if (c.on === "chosenPlayer") return !!c.attacked && !!g.cards[source.instanceId]?.chosenPlayers?.includes(event.playerId);
       if (c.on === "enchantedPlayerAttacked") return g.cards[source.instanceId]?.attachedPlayer === event.playerId;
       if (c.on !== "attackPlayer" || !whoseMatches(g, c.whose, source.controllerId, event.attackerId)) return false;
-      if (c.attackersWith && !(event.cardIds ?? []).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
+      if (c.attackersWith && (event.cardIds ?? []).filter((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId)).length < (c.min ?? 1)) return false;
       return !c.equipped || (event.cardIds ?? []).some((id) => Object.values(g.cards).some((a) => a.attachedTo === id && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))));
     case "unblocked":
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
@@ -363,7 +384,7 @@ export function conditionMatches(
       return c.on === "milled" && !!c.each && whoseMatches(g, c.whose, source.controllerId, event.playerId) && (!c.nonland || !event.land);
     case "toGraveyard": {
       if (c.on !== "toGraveyard" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
-      if (c.selfOnly) return event.cardId === source.instanceId;
+      if (c.selfOnly) return event.cardId === source.instanceId && (!c.fromLibrary || event.from === "library");
       if (c.notSelf && event.cardId === source.instanceId) return false;
       if (c.fromLibrary && event.from !== "library") return false;
       if (c.notFromBattlefield && event.from === "battlefield") return false;
@@ -543,6 +564,7 @@ export function conditionMatches(
     case "diceRolled":
       if (c.on !== "diceRolled") return false;
       if (c.min !== undefined && (event.amount ?? 0) < c.min) return false;
+      if (c.max !== undefined && (event.amount === undefined || event.amount > c.max)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "explored":
       if (c.on !== "explored") return false;

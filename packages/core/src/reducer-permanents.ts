@@ -73,6 +73,8 @@ export function payLife(g: GameState, actor: PlayerState, amount: number): void 
   if (amount > 0 && lifeLocked(g, actor.id)) throw new ActionError("Tes points de vie ne peuvent pas changer : tu ne peux pas payer de points de vie.");
   for (const p of lifeSharers(g, actor.id)) p.life -= amount;
   emit(g, { type: "lifeLoss", playerId: actor.id, amount });
+  // Font of Agonies : « Whenever you pay life, … that many » (payer 0 PV n'est pas un événement).
+  if (amount > 0) emit(g, { type: "action", action: "pvPayes", playerId: actor.id, amount });
 }
 
 
@@ -100,6 +102,7 @@ export function gainEnergy(g: GameState, player: PlayerState, n: number): number
   if (n <= 0 || playersCantGetCounters(g)) return 0;
   const got = playerCounterCount(g, player, "energy", n);
   player.counters.energy = (player.counters.energy ?? 0) + got;
+  if (got > 0) emit(g, { type: "action", action: "energie", playerId: player.id, amount: got });
   return got;
 }
 
@@ -220,7 +223,7 @@ export function tapCard(g: GameState, card: CardInstance, forMana = false): void
   if (card.tapped) return;
   card = editCardOf(g, card);
   card.tapped = true;
-  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}) });
+  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}), ...(V.countersActor ? { by: V.countersActor } : {}) });
 }
 
 

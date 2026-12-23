@@ -3,7 +3,7 @@ import { type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFro
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP, auraTarget, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
-import { emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
+import { emitAttache, emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance, GameState } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -44,6 +44,7 @@ export function attachByEffect(g: GameState, attachment: CardInstance, host: { k
   const a = editCardOf(g, attachment);
   delete a.attachedPlayer;
   a.attachedTo = target.instanceId;
+  emitAttache(g, a);
   emitUnattached(g, a, before);
   a.timestamp = nextTimestamp(g);
   log(g, null, `${cardName(g, a)} est attaché(e) à ${cardName(g, target)}.`);
@@ -567,6 +568,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           const back = moveCardTo(g, o.instanceId, "battlefield", "top", { controllerId: caster.id });
           if (back.zone !== "battlefield") continue;
           back.attachedTo = host.instanceId;
+          emitAttache(g, back);
           back.timestamp = nextTimestamp(g);
           log(g, null, `${name} revient sur le champ de bataille, attachée à ${cardName(g, host)}.`);
           noteAttached(g, back);
@@ -584,6 +586,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (!c || !equipment || c.zone !== "battlefield" || equipment.zone !== "battlefield") break;
       const before = equipment.attachedTo;
       equipment.attachedTo = c.instanceId;
+      emitAttache(g, equipment);
       emitUnattached(g, equipment, before);
       equipment.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, equipment)} est attaché(e) à ${cardName(g, c)}.`);
@@ -598,6 +601,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
       const before = self.attachedTo;
       self.attachedTo = c.instanceId;
+      emitAttache(g, self);
       emitUnattached(g, self, before);
       self.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, self)} est attaché(e) à ${cardName(g, c)}.`);
@@ -620,6 +624,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const before = e.attachedTo;
       e = editCardOf(g, e);
       e.attachedTo = self.instanceId;
+      emitAttache(g, e);
       emitUnattached(g, e, before);
       e.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, e)} est attaché(e) à ${cardName(g, self)}.`);
@@ -673,6 +678,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const before = e.attachedTo;
         e = editCardOf(g, e);
         e.attachedTo = c.instanceId;
+        emitAttache(g, e);
         emitUnattached(g, e, before);
         e.timestamp = nextTimestamp(g);
         noteAttached(g, e);

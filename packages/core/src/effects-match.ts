@@ -1,5 +1,5 @@
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
-import { withReadOnlyLayers } from "./layers.js";
+import { basePT, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseCopyExcept } from "./effects-helpers.js";
@@ -117,6 +117,8 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.maxPower !== undefined && (facts.power ?? 0) > filter.maxPower) return false;
   if (filter.minToughness !== undefined && (facts.toughness ?? 0) < filter.minToughness) return false;
   if (filter.maxToughness !== undefined && (facts.toughness ?? 0) > filter.maxToughness) return false;
+  if (filter.rapportForce === "egale" && facts.power !== facts.toughness) return false;
+  if (filter.rapportForce === "enduranceSup" && !((facts.toughness ?? 0) > (facts.power ?? 0))) return false;
   if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
   if (filter.maxManaValue !== undefined && (facts.manaValue ?? 0) > filter.maxManaValue) return false;
   const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && RE_CREATURE_KINDRED.test(facts.typeLine));
@@ -194,7 +196,9 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
     const suspected = !!card.suspected;
     if (filter.status === "goaded" ? !goaded : filter.status === "suspected" ? !suspected : !goaded && !suspected) return false;
   }
-  const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined ? creatureStats(g, card) : undefined;
+  const stats = filter.maxTotalPT !== undefined || filter.minPower !== undefined || filter.maxPower !== undefined || filter.minToughness !== undefined || filter.maxToughness !== undefined || filter.rapportForce ? creatureStats(g, card) : undefined;
+  if (filter.rapportForce === "plusQueBase" && stats!.power <= basePT(g, card).power) return false;
+  if (filter.basePower !== undefined && basePT(g, card).power !== filter.basePower) return false;
   return permanentMatches(
     {
       ...(stats ?? {}),

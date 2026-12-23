@@ -73,6 +73,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const exiled = moveCardTo(g, cardId, "exile", "top", { faceDown: true });
     exiled.castPermission = { free: false, turn: g.turn.number, foretell: cost, reason: "présage" };
     log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
+    emit(g, { type: "action", action: "presage", playerId: actor.id, cardId: exiled.instanceId });
   },
 
   revealMiracle(g, actor, { cardId }) {
@@ -108,6 +109,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const exiled = moveCardTo(g, cardId, "exile", "top");
     exiled.castPermission = { free: true, turn: g.turn.number, plotted: true, reason: "complot" };
     log(g, actor.id, `${actor.name} complote ${name} (exilée, à lancer gratuitement lors d'un prochain tour).`);
+    emit(g, { type: "action", action: "complote", playerId: actor.id, cardId: exiled.instanceId });
   },
 
   suspend(g, actor, { cardId }) {

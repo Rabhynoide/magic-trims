@@ -1,3 +1,4 @@
+import { emitAttache } from "../reducer-instances.js";
 import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -152,10 +153,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "sacrificeEvent": {
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       // On ne sacrifie que ce que l'on contrôle (701.21a).
-      if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
+      const qui = effect.by === "event" && ability?.eventPlayerId ? g.players[ability.eventPlayerId] : caster;
+      if (!c || !qui || c.zone !== "battlefield" || c.controllerId !== qui.id) break;
       const name = cardName(g, c);
       sacrificePermanent(g, c);
-      log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
+      state.paid = true;
+      state.optionalDone = true;
+      log(g, null, `${qui.name} sacrifie ${name} (${sourceName}).`);
       break;
     }
     case "delayedDestroyTarget": {
@@ -346,6 +350,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (!aura || aura.zone !== "graveyard" || !host || host.zone !== "battlefield") break;
       const back = moveCardTo(g, aura.instanceId, "battlefield", "top", { controllerId: aura.ownerId });
       back.attachedTo = host.instanceId;
+      emitAttache(g, back);
       back.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, back)} revient sur le champ de bataille, attachée à ${cardName(g, host)}.`);
       break;
@@ -562,6 +567,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.asAura && auraHost && returned.zone === "battlefield") {
         const aura = editCardOf(g, returned);
         aura.attachedTo = auraHost.instanceId;
+        emitAttache(g, aura);
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "setCardTypes", types: ["Enchantment"] } });
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "addSubtypes", subtypes: ["Aura"] } });
         addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "loseAllAbilities" } });
