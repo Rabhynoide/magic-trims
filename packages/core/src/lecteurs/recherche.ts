@@ -25,6 +25,11 @@ export function lireRecherche(c: Lecture): boolean {
     followUps.push(/^(?:then )?that (?:player|opponent) shuffles their hand into their library$/i);
     return true;
   }
+  // Shadow of Doubt : « Players can't search libraries this turn. »
+  if (/^players can't search libraries this turn$/i.test(s)) {
+    result.effects.push({ type: "noSearchTurn" });
+    return true;
+  }
   // Nicol Bolas, Dragon-God −8 : « Each opponent who doesn't control a legendary creature or planeswalker loses the game. »
   if ((m = /^each opponent who doesn't control an? (.+) loses the game$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     result.effects.push({ type: "opponentsLoseUnlessControl", filter: parsePermanentFilter(m[1]!)! });

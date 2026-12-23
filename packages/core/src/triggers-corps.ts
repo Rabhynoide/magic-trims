@@ -53,7 +53,7 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   const lu = lireCorps(text);
   // Brique « dessus de la bibliothèque » (lecteurs/dessus.ts) : le corps relu entier si rien d'autre ne le lit, ou si le « you may » de tête
   // appartient à la brique (« you may look at the top card … If you do / don't, … »).
-  const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook");
+  const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook" || e.type === "topSearch");
   if (lu && lu.effects.unknown.length === 0 && !brique) return lu;
   const relu = corpsDessus(text);
   return relu ? { effects: relu, optional: false } : lu;

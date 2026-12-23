@@ -1,4 +1,8 @@
+import type { PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, BorneMv, Who } from "./effects-types-quantites.js";
+
+/** « with the same name as … » : l'objet dont on prend le nom (201.2) : celui de l'événement, une cible, la source, ou l'un des permanents d'un filtre. */
+export type RefNom = "event" | "self" | { target: number } | { autre: PermanentFilter };
 
 /**
  * Filtre d'une carte regardée, révélée ou meulée (brique « dessus de la bibliothèque ») : l'une des branches convient (« a Mount creature card or a
@@ -22,10 +26,35 @@ export interface BrancheCarte {
   typeCreature?: "self" | "event";
   /** « shares a card type with that permanent » (Amareth). */
   typeCarte?: "event";
+  /** « a card named X » (ou « X or Y ») ; « ~ » : le nom de la source. `sansNom` : « not named ~ ». */
+  noms?: string[];
+  sansNom?: string[];
+  /** « with the same name as that creature ». */
+  memeNom?: RefNom;
+  /** « a multicolored card » (Supply // Demand). */
+  multicolore?: true;
+  /** « a land card with a basic land type » (305.6). */
+  typeDeBase?: true;
+  /** « with no abilities » (Fang-Druid Summoner). */
+  sansCapacite?: true;
+  /** « with mana value 4 or 5 » : l'une de ces valeurs. */
+  mvParmi?: number[];
+  /** « with power or toughness 6 or greater » (Rootless Yew). */
+  forceOuEndurance?: BorneMv;
+  /** « an Aura card that could enchant that creature » : l'hôte. */
+  peutEnchanter?: "self" | "event";
   /** « of the chosen type » (le type de créature choisi par la source). */
   typeChoisi?: true;
 }
 export type FiltreCarte = BrancheCarte[];
+
+export type ZoneFouille = "library" | "graveyard" | "hand";
+/** Un lot de cartes à trouver ; sans `filtre`, une quantité de cartes quelconques, à trouver obligatoirement (701.23d). `toutes` : « all cards with … ». */
+export interface LotFouille {
+  filtre?: FiltreCarte;
+  max: Amount | "any";
+  toutes?: true;
+}
 
 /** Où va une carte du dessus : `shuffle` : mélangée dans la bibliothèque. */
 export type ZoneDessus = "hand" | "battlefield" | "graveyard" | "exile" | "top" | "bottom" | "shuffle";
@@ -83,9 +112,21 @@ export type EffectPart9 =
       random?: true;
       /** « puts it onto the battlefield » : c'est le propriétaire de la bibliothèque qui choisit (Gate to the Aether). */
       chooser?: "owner";
-      /** « with a finality counter on it ». */
+      /** « with a finality counter on it » ; `counterCount` : « with seven charge counters on it ». */
       counter?: string;
+      counterCount?: number;
+      /** « attached to ~ / that creature / that player / target creature » (303.4i : une Aura qui ne peut pas l'enchanter reste où elle est). */
+      attache?: "self" | "event" | "eventPlayer" | { target: number };
     }
+  /**
+   * Recherche (701.23) : `who` cherche dans ses zones, ou le contrôleur dans celles de `chez` (« search that player's library ») ; les cartes trouvées
+   * deviennent « it / them » pour `topTake`, `topRest` et `ifTop`. `auChoix` : « library and/or graveyard », le joueur choisit où il cherche.
+   */
+  | { type: "topSearch"; who: Who; chez?: Who; zones: ZoneFouille[]; auChoix?: true; may?: true; lots: LotFouille[]; nomsDifferents?: true; totalMv?: Amount; reveal?: true }
+  /** Shadow of Doubt : « Players can't search libraries this turn. » */
+  | { type: "noSearchTurn" }
+  /** Chaque bibliothèque fouillée par `topSearch` est mélangée (aucune si le joueur n'a pas cherché). */
+  | { type: "topShuffle" }
   /** « Put the rest … » ; `random` : dans un ordre aléatoire, sinon leur propriétaire les range (401.4). */
   | { type: "topRest"; to: ZoneDessus; random?: true }
   /** « You may reveal it / that card » (kinship) : `ifTop.pris` dit s'il l'a fait. */

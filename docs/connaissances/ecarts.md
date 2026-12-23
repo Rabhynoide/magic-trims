@@ -74,7 +74,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Amped Raptor : « if you cast it from your hand » lu dans l'historique du tour (cas quasi impossible) (PR 372).
 - « {E} you've paid or lost this turn » : seule l'énergie payée comptée (aucun effet du moteur n'en fait perdre) (PR 372).
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
-- 701.19 Opposition Agent : seules les recherches de l'effet « search » détournées (PR 215).
+- 701.19 Opposition Agent : seules les recherches des effets « search » et `topSearch` (PR 917) sont détournées, pas les recherches particulières de `spell-exec/bibliotheque.ts` (PR 215).
 - 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
 - 603.4 Norn's Decree (deck Atraxa, Praetors' Voice) : « if one or more players being attacked are poisoned » n'est vérifié qu'au déclenchement, pas de nouveau à la résolution (un marqueur poison perdu entre-temps ne l'annule pas).
 - 603.4 Desert Warfare : « if you control five or more Deserts » au début du combat est lu comme une condition de l'effet (vérifiée à la résolution seulement) : la capacité va sur la pile même avec moins de cinq Déserts et ne fait rien (PR 826).
@@ -137,6 +137,8 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
 - Shaile, Dean of Radiance : « entered the battlefield under your control this turn » lu « arrivée ce tour et contrôlée par toi » (une créature arrivée chez un autre puis volée compte à tort) (PR 400).
 - Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; « l'attaque la plus obligée » est contrôlée seulement avec « une seule créature peut attaquer » (#570), pas quand Gideon et une provocation se disputent la même créature sans cette limite (PR 375).
+- 701.23i recherches de chaque joueur (`topSearch`, « each player may search ») : posées l'une après l'autre dans l'ordre APNAP, chacun choisit avant que le suivant regarde → les bibliothèques se regardent en même temps, puis chacun choisit dans l'ordre (PR 917).
+- 701.23d ancien effet `search` (« Search your library for a card » : Demonic Tutor) : le joueur peut ne rien prendre → une simple quantité de cartes doit être trouvée si possible (conforme avec la brique `topSearch`) (relevé PR 917).
 - 701.23 Boseiju : recherche de l'adversaire facultative, peut ne rien prendre (conforme au « may », à vérifier avec l'équilibrage) (PR 244).
 - Les autres cas isolés sont rattachés à leur famille ci-dessus. Les mots-clés non lus (prowess, flashback…) relèvent des issues `effet`, pas de ce fichier.
 - Deck Hail, Caesar (PR 480) : V.A.T.S., l'endurance égale des cibles n'est vérifiée qu'au choix des cibles  ; Mr. House, seul le mana des Trésors engagés pendant le paiement de l'activation compte (pas un mana de Trésor déjà en réserve).

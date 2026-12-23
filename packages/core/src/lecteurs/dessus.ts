@@ -17,14 +17,16 @@ import type { Amount, BorneMv, Effect, Who } from "../effects-types.js";
 import type { BrancheCarte, ConditionDessus, FiltreCarte, ZoneDessus } from "../effects-types-effets-9.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
+import { isCreatureSubtype, parseStaticCondition } from "../statics.js";
 import type { Lecture } from "./contexte.js";
+import { cibleHote, lireFouille, parleDeFouille } from "./fouille.js";
 
 type Regard = Extract<Effect, { type: "topLook" }>;
 type Prise = Extract<Effect, { type: "topTake" }>;
 
 /** Test bon marché avant la relecture : le texte regarde, révèle, meule ou exile des cartes de bibliothèque. */
 export function parleDuDessus(text: string): boolean {
-  return /\b(?:from )?the top (?:card |\w+ cards |of )|\bcards from the top of\b|\bmills?\b/i.test(text);
+  return parleDeFouille(text) || /\b(?:from )?the top (?:card |\w+ cards |of )|\bcards from the top of\b|\bmills?\b/i.test(text);
 }
 
 const NOMBRE = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|twenty|\\d+|X)";
@@ -64,26 +66,36 @@ function motsDe(text: string): FiltreCarte | null {
       if (TYPES.test(mot) || /^[A-Z][A-Za-z'-]+(?: Lord)?$/.test(mot)) (non ? (b.sauf ??= []) : (b.mots ??= [])).push(mot);
       else if (COLORS[mot] && !non) (b.couleurs ??= []).push(COLORS[mot]!);
       else if (mot === "colorless" && !non) b.incolore = true;
+      else if (mot === "multicolored" && !non) b.multicolore = true;
       else return null;
     }
-    // Un seul sous-type par élément : « a Booster Fun card » (Collectigull) n'est pas une ligne de type.
-    if ((b.mots?.filter((w) => /^[A-Z]/.test(w)).length ?? 0) > 1) return null;
+    // « a Booster Fun card » (Collectigull) n'est pas une ligne de type ; « a Spider Hero card », si.
+    const sous = b.mots?.filter((w) => /^[A-Z]/.test(w)) ?? [];
+    if (sous.length > 1 && !(sous.length === 2 && sous[1] === "Hero" && isCreatureSubtype(sous[0]!))) return null;
     lues.push(b);
   }
   if (lues.length === 0) return null;
-  const positif = (b: BrancheCarte) => !!b.mots || !!b.couleurs || !!b.incolore;
+  const positif = (b: BrancheCarte) => !!b.mots || !!b.couleurs || !!b.incolore || !!b.multicolore;
   // « a noncreature, nonland card » : les deux à la fois.
   if (lues.slice(0, -1).every((b) => b.sauf && !positif(b))) return [lues.reduce((a, b) => ({ ...a, ...b, sauf: [...(a.sauf ?? []), ...(b.sauf ?? [])] }))].map((b) => (b.sauf?.length ? b : (({ sauf: _, ...r }) => r)(b)));
   if (lues.slice(0, -1).some((b) => (b.sauf && positif(b)) || (b.mots?.length ?? 1) > 1 && /^(?:legendary|basic|snow)$/.test(b.mots?.[0] ?? ""))) return null;
+  // « red instant and/or sorcery cards » : la couleur vaut pour les deux types ; ailleurs, la portée de l'adjectif est ambiguë.
+  if (lues.length > 1 && lues[0]!.couleurs && lues[0]!.mots && !lues[1]!.couleurs) {
+    if (!lues.every((b) => b.mots?.length === 1 && /^(?:instant|sorcery)$/.test(b.mots[0]!))) return null;
+    for (const b of lues) b.couleurs = lues[0]!.couleurs!;
+  }
   // « a Klingon or Warrior creature card » : le type de la fin vaut pour chaque sous-type.
   const fin = lues.at(-1)!.mots ?? [];
   if (fin.length === 2 && /^[A-Z]/.test(fin[0]!) && /^[a-z]/.test(fin[1]!)) for (const b of lues.slice(0, -1)) if (b.mots?.length === 1 && /^[A-Z]/.test(b.mots[0]!)) b.mots.push(fin[1]!);
   return lues;
 }
 
+const MOT_CLE = "(?:flash|flying|cycling|flashback|disturb|defender|deathtouch|hexproof|reach|trample|haste|vigilance|lifelink|menace|first strike|double strike|indestructible)";
+
 /** « creature card with power 2 or less », « Mount creature card or a Plains card », « card with {X} in its mana cost » → filtre ; `null` si un morceau n'est pas compris. */
 export function filtreCarte(text: string, x: Amount = "X"): FiltreCarte | null {
   const out: FiltreCarte = [];
+  let nomme: RegExpExecArray | null;
   for (const alt of text.trim().split(/(?<=\bcards?)(?:,? (?:or|and\/or)) (?:an? )?(?=[^ ]+(?: [^ ]+)* cards?\b|card\b)/)) {
     const m = /^(.*?)\s*\bcards?\b(.*)$/.exec(alt);
     if (!m) return null;
@@ -91,6 +103,11 @@ export function filtreCarte(text: string, x: Amount = "X"): FiltreCarte | null {
     if (!branches) return null;
     let suite = m[2]!.trim();
     const plus: BrancheCarte = {};
+    if ((nomme = /^(not )?named (.+)$/i.exec(suite))) {
+      const noms = nomme[2]!.split(/ or (?=[A-Z~])/);
+      plus[nomme[1] ? "sansNom" : "noms"] = noms;
+      suite = "";
+    }
     let k: RegExpExecArray | null;
     while (suite) {
       if ((k = /^with (mana value|power|toughness) (\w+ or (?:less|greater)|(?:less than or equal to|equal to|less than) .+|\d+)$/i.exec(suite))) {
@@ -98,10 +115,20 @@ export function filtreCarte(text: string, x: Amount = "X"): FiltreCarte | null {
         if (!b) return null;
         plus[k[1]!.toLowerCase() === "mana value" ? "mv" : k[1]!.toLowerCase() === "power" ? "force" : "endurance"] = b;
       } else if (/^with \{X\} in its mana cost$/i.test(suite)) plus.coutX = true;
+      else if ((k = /^with mana value (\d+) or (\d+)$/i.exec(suite))) plus.mvParmi = [parseInt(k[1]!, 10), parseInt(k[2]!, 10)];
+      else if ((k = /^with power or toughness (\w+ or (?:less|greater))$/i.exec(suite))) {
+        const b = borne(k[1]!, x);
+        if (!b) return null;
+        plus.forceOuEndurance = b;
+      } else if (/^with a basic land type$/i.test(suite)) plus.typeDeBase = true;
+      else if (/^with no abilities$/i.test(suite)) plus.sansCapacite = true;
+      else if (/^with enchant creature$/i.test(suite)) plus.motsCles = ["enchant creature"];
+      else if (/^that could enchant (?:~|it|this creature)$/i.test(suite)) plus.peutEnchanter = "self";
+      else if (/^that could enchant that creature$/i.test(suite)) plus.peutEnchanter = "event";
       else if (/^that shares a creature type with (?:~|this creature)$/i.test(suite)) plus.typeCreature = "self";
       else if (/^that shares a creature type with (?:it|that creature)$/i.test(suite)) plus.typeCreature = "event";
       else if (/^of the chosen type$/i.test(suite)) plus.typeChoisi = true;
-      else if ((k = /^with (flash|flying|cycling|flashback)(?: or (flash|flying|cycling|flashback))?$/i.exec(suite))) plus.motsCles = [k[1]!, ...(k[2] ? [k[2]] : [])];
+      else if ((k = new RegExp(`^with (${MOT_CLE}(?:, ${MOT_CLE})*(?:,? or ${MOT_CLE})?)$`, "i").exec(suite))) plus.motsCles = k[1]!.split(/,? or |, /);
       else return null;
       suite = "";
     }
@@ -113,21 +140,38 @@ export function filtreCarte(text: string, x: Amount = "X"): FiltreCarte | null {
 const PARMI = "(?:from among (?:them|(?:those|the (?:revealed|milled|exiled)) cards|(?:the )?cards (?:they )?(?:revealed|milled|exiled) this way)|(?:they )?(?:revealed|milled|exiled) this way)";
 const BIBLIO = "(?:(?:your|their|that player's|that|its owner's|his or her) library)";
 const ZONE = `(?:(?:into|to) (?:your|their|that player's|its owner's|their owners') hands?|onto the battlefield|to the battlefield|into (?:your|their|that player's|its owner's) graveyard|(?:back )?on top(?: of ${BIBLIO})?|on the bottom(?: of ${BIBLIO})?|into ${BIBLIO})`;
-const FIN = `(${ZONE})((?: tapped| and attacking| under (?:your|their|its owner's|their owners') control| in (?:any|a random) order| with an? [a-z+/0-9-]+ counter on it)*)`;
+const FIN = `(${ZONE})((?: tapped| and attacking| under (?:your|their|its owner's|their owners') control| in (?:any|a random) order| with (?:an?|two|three|four|five|six|seven)(?: additional)? [a-z+/0-9-]+ counters? on (?:it|them)| attached to (?:~|this (?:creature|equipment|permanent)|it|that creature|that player|target [a-z ]+?))*)`;
 const RESTE = "(?:the rest(?: of (?:the revealed|the|those) cards)?|all other cards revealed this way|the other(?: cards?)?|all (?:the )?(?:cards revealed this way|revealed cards)|the revealed cards?|the remaining cards)";
 
-type Arrivee = { to: ZoneDessus } & Pick<Prise, "tapped" | "attacking" | "yours" | "counter"> & { random?: true };
+type Arrivee = { to: ZoneDessus } & Pick<Prise, "tapped" | "attacking" | "yours" | "counter" | "counterCount" | "attache"> & { random?: true };
 
-function arrivee(zone: string, options: string): Arrivee {
+function arrivee(zone: string, options: string, etat: Etat): Arrivee | null {
   const to: ZoneDessus = /hand/i.test(zone) ? "hand" : /battlefield/i.test(zone) ? "battlefield" : /graveyard/i.test(zone) ? "graveyard" : /top/i.test(zone) ? "top" : /bottom/i.test(zone) ? "bottom" : "shuffle";
-  const compteur = /with an? ([a-z+/0-9-]+) counter/i.exec(options);
+  const compteur = /with (\w+)(?: additional)? ([a-z+/0-9-]+) counters?/i.exec(options);
+  const combien = compteur && !/^an?$/i.test(compteur[1]!) ? amount(compteur[1]!) : 1;
+  if (typeof combien !== "number" || Number.isNaN(combien)) return null;
+  const hote = / attached to (.+?)$/i.exec(options)?.[1];
+  let attache: Prise["attache"];
+  if (hote) {
+    // « attached to it » : la source (« ~ ») seulement si rien d'autre n'est nommé ; « that creature » : celle de l'événement.
+    if (to !== "battlefield") return null;
+    if (/^(?:~|this |it$)/i.test(hote)) attache = "self";
+    else if (/^that creature$/i.test(hote)) attache = "event";
+    else if (/^that player$/i.test(hote)) attache = "eventPlayer";
+    else {
+      const t = etat.cible?.(hote) ?? null;
+      if (t === null) return null;
+      attache = { target: t };
+    }
+  }
   return {
     to,
     ...(/ tapped/i.test(options) ? { tapped: true as const } : {}),
     ...(/ attacking/i.test(options) ? { attacking: true as const } : {}),
     ...(/under your control/i.test(options) ? { yours: true as const } : {}),
     ...(/random order/i.test(options) ? { random: true as const } : {}),
-    ...(compteur ? { counter: compteur[1]!.toLowerCase() } : {}),
+    ...(compteur ? { counter: compteur[2]!.toLowerCase(), ...(combien > 1 ? { counterCount: combien } : {}) } : {}),
+    ...(attache ? { attache } : {}),
   };
 }
 
@@ -142,10 +186,12 @@ interface Etat {
   choisies: boolean;
   /** Après « until you reveal … » : « those cards » sont toutes les cartes révélées, sauf si la phrase parle aussi du reste. */
   toutes: boolean;
+  /** « attached to target creature » : ajoute la cible et rend son numéro. */
+  cible?: (texte: string) => number | null;
 }
 
 /** Une phrase de prise, de rangement ou de révélation ; `null` si ce n'en est pas une. */
-function lirePrise(phrase: string, etat: Etat): Effect[] | null {
+export function lirePrise(phrase: string, etat: Etat): Effect[] | null {
   let s = phrase.trim();
   let m: RegExpExecArray | null;
   if (/^repeat this process$/i.test(s)) return [{ type: "repeatProcess", from: 0 }];
@@ -168,8 +214,8 @@ function lirePrise(phrase: string, etat: Etat): Effect[] | null {
   if (etat.toutes) s = s.replace(/^((?:(?:that player|they) )?puts?) (?:those cards|them) /i, "$1 the rest ");
   if ((m = new RegExp(`^(?:(?:you|that player|the player|they) )?(?:puts?|shuffles?) ${RESTE} ${FIN}$`, "i").exec(s))) {
     if (!etat.regard || !m[1]) return null;
-    const a = arrivee(m[1], m[2]!);
-    return a.tapped || a.attacking || a.counter || a.to === "battlefield" ? null : [{ type: "topRest", to: a.to, ...(a.random ? { random: true } : {}) }];
+    const a = arrivee(m[1], m[2]!, etat);
+    return !a || a.tapped || a.attacking || a.counter || a.to === "battlefield" ? null : [{ type: "topRest", to: a.to, ...(a.random ? { random: true } : {}) }];
   }
   if (new RegExp(`^(?:(?:you|that player|the player|they) )?exiles? ${RESTE}$`, "i").test(s)) return etat.regard ? [{ type: "topRest", to: "exile" }] : null;
 
@@ -186,7 +232,9 @@ function lirePrise(phrase: string, etat: Etat): Effect[] | null {
   if ((m = /^reveals? (?:it|that card)$/i.exec(s))) return etat.une && !chooser ? [{ type: "topReveal", ...(may ? { may: true } : {}) }] : null;
   if ((m = new RegExp(`^(?:(reveals?) (?:it|that card),? and puts? it|puts? (?:(?:it|that card)|(them|those cards))|returns? (?:it|that card)) ${FIN}$`, "i").exec(s))) {
     if (!m[2] && !etat.une) return null;
-    const { random, ...a } = arrivee(m[3]!, m[4]!);
+    const lue = arrivee(m[3]!, m[4]!, etat);
+    if (!lue) return null;
+    const { random, ...a } = lue;
     if (random && a.to !== "bottom") return null;
     return [{ type: "topTake", hits: true, max: "all", ...base, ...(m[1] ? { reveal: true } : {}), ...a, ...(random ? { random: true } : {}) }];
   }
@@ -201,7 +249,8 @@ function lirePrise(phrase: string, etat: Etat): Effect[] | null {
   let fin: Arrivee | null = null;
   if (verbeNu === "exile") fin = { to: "exile" };
   else if ((m = new RegExp(`^(.+?)(?:,? (?:and )?(?:puts?|returns?) (?:it|them|that card|those cards|the revealed cards?))? ${FIN}$`, "i").exec(objet))) {
-    fin = arrivee(m[2]!, m[3]!);
+    fin = arrivee(m[2]!, m[3]!, etat);
+    if (!fin) return null;
     objet = m[1]!;
   } else if (verbeNu !== "reveal") return null;
   let totalMv: Amount | undefined;
@@ -259,22 +308,29 @@ function lirePrise(phrase: string, etat: Etat): Effect[] | null {
 
 const dernier = (effects: Effect[], ok: (e: Effect) => boolean): Effect | undefined => [...effects].reverse().find(ok);
 
-const estTop = (e: Effect | undefined) => !!e && (e.type === "topLook" || e.type === "topTake" || e.type === "topRest" || e.type === "topReveal" || e.type === "topGain");
+const estTop = (e: Effect | undefined) => !!e && (e.type === "topLook" || e.type === "topSearch" || e.type === "topShuffle" || e.type === "topTake" || e.type === "topRest" || e.type === "topReveal" || e.type === "topGain");
 
 /** Le début de l'effet (ce que « them » désigne) : le dernier regard, la dernière meule ou le dernier exil du dessus. */
 function sourceDe(c: Lecture): Effect | undefined {
-  return dernier(c.result.effects, (e) => e.type === "topLook" || e.type === "mill" || e.type === "exileTop");
+  return dernier(c.result.effects, (e) => e.type === "topLook" || e.type === "topSearch" || e.type === "mill" || e.type === "exileTop");
 }
 
 function etatDe(c: Lecture): Etat | null {
   const src = sourceDe(c);
+  const cible = (texte: string) => cibleHote(texte, c);
+  if (src?.type === "topSearch") {
+    const prises = c.result.effects.slice(c.result.effects.indexOf(src) + 1).filter((e) => e.type === "topTake" && !e.hits) as Prise[];
+    const une = prises.length > 0 ? prises.at(-1)!.max === 1 : src.lots.length === 1 && src.lots[0]!.max === 1;
+    // Chaque joueur dispose de ses cartes : aucune suite au singulier.
+    return { une: une && src.who !== "all" && src.who !== "opponents", x: "X", regard: true, choisies: prises.length > 0 && !prises.at(-1)!.to, toutes: false, cible };
+  }
   if (!src || (src.type !== "topLook" && src.type !== "mill" && src.type !== "exileTop")) return null;
   const count = src.count === "theirHand" ? 0 : src.count;
   const apres = c.result.effects.slice(c.result.effects.indexOf(src) + 1);
   const choisie = dernier(apres, (e) => e.type === "topTake" && !e.hits) as Prise | undefined;
   const derniere = dernier(apres, (e) => e.type === "topTake") as Prise | undefined;
   const suite = [c.sentence, c.sentences[c.index + 1] ?? ""].join(" ");
-  return { choisies: !!derniere && !derniere.to, toutes: src.type === "topLook" && !!src.until && !choisie && !/\bthe rest\b|\ball other\b/i.test(suite), une: choisie ? choisie.max === 1 : count === 1, x: typeof count === "number" ? "X" : count, regard: src.type === "topLook" };
+  return { choisies: !!derniere && !derniere.to, toutes: src.type === "topLook" && !!src.until && !choisie && !/\bthe rest\b|\ball other\b/i.test(suite), une: choisie ? choisie.max === 1 : count === 1, x: typeof count === "number" ? "X" : count, regard: src.type === "topLook", cible };
 }
 
 /** Le joueur dont c'est la bibliothèque, pour relier « that player ». */
@@ -290,7 +346,7 @@ function lireSuite(phrase: string, c: Lecture, etat: Etat): Effect[] | null {
   const prise = lirePrise(phrase, etat);
   if (prise) return prise;
   let m: RegExpExecArray | null;
-  if ((m = /^(?:it|that creature|that permanent) gains? ([a-z ,]+?)( until end of turn)?$/i.exec(phrase))) {
+  if ((m = /^(?:it|that creature|that permanent|that [A-Z][a-z]+) gains? ([a-z ,]+?)( until end of turn)?$/i.exec(phrase))) {
     const last = dernier(c.result.effects, (e) => e.type === "topTake") as Prise | undefined;
     const mots = m[1]!.split(/,? and |, /);
     if (last?.to === "battlefield" && mots.every((k) => /^(?:haste|indestructible|trample|flying|hexproof|vigilance|lifelink|menace|first strike|double strike|deathtouch|reach)$/i.test(k))) return [{ type: "topGain", keywords: mots.map((k) => k.toLowerCase()), ...(m[2] ? {} : { forever: true }) }];
@@ -491,12 +547,31 @@ export function lireDessus(c: Lecture): boolean {
       c.result.effects.push({ type: "castFree", from: "thisWay", filter: {} });
       return true;
     }
+    // « If an opponent controls more lands than you, put it onto the battlefield tapped. Otherwise, put it into your hand » : condition de jeu, vérifiée à la
+    // résolution (`ifCond`). « Otherwise » reprend la même carte trouvée : la prise ne fait rien si elle est déjà partie.
+    const jeu = c.group ? null : /^if ([^,]+), (put (?:it|them|that card|those cards) .+)$/i.exec(s);
+    const condJeu = jeu && !c.result.effects.at(-1)?.ifCond ? parseStaticCondition(jeu[1]!) : null;
+    if (condJeu) {
+      const prise = lirePrise(jeu![2]!, etat);
+      if (!prise) return illisible();
+      ajouter(c, prise.map((e): Effect => Object.assign({}, e, { ifCond: condJeu })));
+      return true;
+    }
+    const avantAutrement = c.result.effects.at(-1);
+    const autrement = /^otherwise, (put (?:it|them|that card|those cards) .+)$/i.exec(s);
+    if (autrement && avantAutrement?.type === "topTake" && avantAutrement.hits && avantAutrement.ifCond) {
+      const prise = lirePrise(autrement[1]!, etat);
+      if (!prise) return illisible();
+      ajouter(c, prise);
+      return true;
+    }
+    if (lireFouille(s, c)) return true;
     const prise = lirePrise(s, etat);
     if (prise) {
       ajouter(c, prise);
       return true;
     }
-    if (/\bmana value\b|^(?:it|that creature|that permanent) gains? /i.test(s) && sourceDe(c)?.type === "topLook") {
+    if (/\bmana value\b|^(?:it|that creature|that permanent|that [A-Z][a-z]+) gains? /i.test(s) && /^top(?:Look|Search)$/.test(sourceDe(c)?.type ?? "")) {
       const suite = lireSuite(s, c, etat);
       if (suite) {
         ajouter(c, suite);
@@ -504,7 +579,7 @@ export function lireDessus(c: Lecture): boolean {
       }
     }
   }
-  return lireTete(s, c);
+  return lireFouille(s, c) || lireTete(s, c);
 }
 
 /**
@@ -514,7 +589,7 @@ export function lireDessus(c: Lecture): boolean {
 export function corpsDessus(text: string) {
   if (!parleDuDessus(text)) return null;
   const nu = text.replace(/"[^"]*"/g, "");
-  const portes = nu.match(/\b(?:you|that player|the player) may (?:cast (?:it|that card|the exiled card) without|look at|reveal (?:it|that|an?|any|up|the top|cards)|(?:put|return|exile) (?:it|that card|them|those|one|any number|up to|an? [^.]*?from among|an? [^.]*? this way))\b/gi) ?? [];
+  const portes = nu.match(/\b(?:you|they|that player|the player|its controller|that [a-z]+'s controller|each (?:player|opponent)) may (?:search\b|cast (?:it|that card|the exiled card) without|look at|reveal (?:it|that|an?|any|up|the top|cards)|(?:put|return|exile) (?:it|that card|them|those|one|any number|up to|an? [^.]*?from among|an? [^.]*? this way))\b/gi) ?? [];
   if (portes.length !== (nu.match(/\bmay\b/gi) ?? []).length) return null;
   const r = parseSpellEffects(`${text.charAt(0).toUpperCase()}${text.slice(1)}`, "~", { dessus: true });
   return r.unknown.length === 0 && r.effects.some(estTop) ? r : null;

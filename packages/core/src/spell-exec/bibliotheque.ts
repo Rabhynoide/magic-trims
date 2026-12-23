@@ -9,7 +9,7 @@ import { emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, 
 import { noteScry, searchDeclined } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
-import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
+import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { nouveauDessus } from "./dessus.js";
@@ -790,7 +790,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const limit = Math.max(0, state.sacrificedCount ?? 0);
         const picked: CardInstanceId[] = [];
         while (picked.length < limit) {
-          const pool = finder.zones.library.filter((id) => !picked.includes(id) && g.cards[id] && typeLineMatches((g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").toLowerCase(), sEff.types));
+          const pool = (fouillable(g, finder.id, finder.id) ?? []).filter((id) => !picked.includes(id) && g.cards[id] && typeLineMatches((g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").toLowerCase(), sEff.types));
           if (pool.length === 0) break;
           const pick = askReplacementChoice(finder.id, `${sourceName} : choisir une carte de ta bibliothèque (${picked.length} choisie${picked.length > 1 ? "s" : ""} sur ${limit} au plus) ?`, [{ id: "stop", label: picked.length > 0 ? "Terminer" : "Ne rien prendre" }, ...pool.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], "stop");
           if (pick === "stop") break;

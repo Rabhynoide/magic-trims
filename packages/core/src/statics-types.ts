@@ -176,6 +176,10 @@ export type StaticAbility =
   | { kind: "entersUnderOpponent" }
   /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
   | { kind: "searchHijack" }
+  /** Mindlock Orb, Stranglehold : « Players / Your opponents can't search libraries. » */
+  | { kind: "cantSearch"; who: "all" | "opponents" }
+  /** Aven Mindcensor : « If an opponent would search a library, that player searches the top four cards of that library instead » (701.23f). */
+  | { kind: "searchOnlyTop"; count: number }
   /**
    * « This creature can't block. », « ~ can't attack or block » (appliqué par le combat). `unless` : Bast, « ~ can't
    * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet

@@ -1,5 +1,5 @@
 import { areTeammates, setCannotLoseHook } from "./modes.js";
-import type { CardInstance, GameState, PlayerId } from "./types.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -303,6 +303,24 @@ export function extraDiceFor(g: GameState, playerId: PlayerId): number {
   let n = 0;
   for (const id of g.players[playerId]?.zones.battlefield ?? []) for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraDie") n++;
   return n;
+}
+
+
+/** Les cartes de la bibliothèque de `ownerId` que ce joueur peut regarder en y cherchant ; `null` s'il ne peut pas chercher (Mindlock Orb, Shadow of Doubt). */
+export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId): CardInstanceId[] | null {
+  if (g.noSearchTurn === g.turn.number) return null;
+  let library = g.players[ownerId]!.zones.library;
+  for (const pid of g.turnOrder) {
+    if (g.players[pid]!.hasConceded) continue;
+    const adverse = pid !== searcherId && !areTeammates(g, pid, searcherId);
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const c = g.cards[id]!;
+      if (c.faceDown) continue;
+      if (staticsOfKind(g, c, "cantSearch").some((s) => s.kind === "cantSearch" && (adverse || s.who === "all"))) return null;
+      if (adverse) for (const s of staticsOfKind(g, c, "searchOnlyTop")) if (s.kind === "searchOnlyTop") library = library.slice(0, s.count);
+    }
+  }
+  return library;
 }
 
 

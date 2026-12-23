@@ -1,14 +1,18 @@
 import { objectInfo } from "../combat.js";
 import type { Effect } from "../effects.js";
-import type { BrancheCarte, ConditionDessus, FiltreCarte } from "../effects-types-effets-9.js";
+import type { BrancheCarte, ConditionDessus, FiltreCarte, RefNom } from "../effects-types-effets-9.js";
 import type { BorneMv } from "../effects-types-quantites.js";
 import { addContinuousEffect } from "../layers.js";
 import { creatureTypesInGame } from "../reducer-effets.js";
-import { addCounters, addRevealed, announceReveal, askOrderByChoice, attackDefender, cardName, faceTypeLine, log, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
+import { auraTarget, matchesPermanent } from "../effects.js";
+import { nameOf } from "../triggers-conditions.js";
+import { attachByEffect } from "./modifications.js";
+import { protectedFromObject } from "../combat.js";
+import { addCounters, addRevealed, announceReveal, opponentsOf, askOrderByChoice, attackDefender, cardName, faceTypeLine, log, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
 import { askReplacementChoice } from "../replacement.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { cardTypeLine, mostCommonCreatureType, sharesCreatureType, typeLineHasCreatureType } from "../statics.js";
-import type { CardInstance, CardInstanceId, PlayerId, Zone } from "../types.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId, Zone } from "../types.js";
 import type { EffectContext, EtatDessus } from "./context.js";
 
 type Prise = Extract<Effect, { type: "topTake" }>;
@@ -51,6 +55,26 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
   if (b.endurance && !compare(b.endurance, c)(objectInfo(g, x).toughness)) return false;
   // Seule une carte de créature (ou de véhicule, 208.3a) a une force et une endurance.
   if ((b.force || b.endurance) && (d.faces?.[0]?.power ?? d.power) === undefined) return false;
+  if (b.multicolore && couleurs.length < 2) return false;
+  if (b.mvParmi && !b.mvParmi.includes(d.manaValue ?? 0)) return false;
+  if (b.forceOuEndurance) {
+    const info = objectInfo(g, x);
+    const ok = compare(b.forceOuEndurance, c);
+    if ((d.faces?.[0]?.power ?? d.power) === undefined || (!ok(info.power) && !ok(info.toughness))) return false;
+  }
+  if (b.typeDeBase && !/\b(?:Plains|Island|Swamp|Mountain|Forest)\b/.test(ligne)) return false;
+  if (b.sansCapacite && texte.replace(/\([^)]*\)/g, "").trim() !== "") return false;
+  if (b.noms || b.sansNom || b.memeNom) {
+    // 201.2 : une carte à deux moitiés a chacun de ses noms.
+    const noms = d.name.split(" // ");
+    const a = (n: string) => (n === "~" ? nomsDe(c, "self") : [n]).some((v) => noms.includes(v));
+    if ((b.noms && !b.noms.some(a)) || b.sansNom?.some(a)) return false;
+    if (b.memeNom && !nomsDe(c, b.memeNom).some((n) => noms.includes(n))) return false;
+  }
+  if (b.peutEnchanter) {
+    const hote = g.cards[(b.peutEnchanter === "self" ? (ability?.sourceId ?? source.instanceId) : ability?.eventCardId) ?? ""];
+    if (!hote || !peutEnchanter(g, x, { kind: "card", id: hote.instanceId }, c.caster.id)) return false;
+  }
   if (b.coutX && !/\{X\}/.test(d.faces?.[0]?.manaCost ?? d.manaCost ?? "")) return false;
   if (b.motsCles && !b.motsCles.some((k) => new RegExp(`(?:^|, |\\n)${k}\\b`, "im").test(texte))) return false;
   if (b.typeCreature || b.typeCarte) {
@@ -69,7 +93,23 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
   return true;
 }
 
-const convient = (c: EffectContext, id: CardInstanceId, filtre: FiltreCarte | undefined) => {
+/** Les noms de l'objet désigné (« with the same name as that creature »). */
+function nomsDe(c: EffectContext, ref: RefNom): string[] {
+  const { g, ability, source, targets, caster } = c;
+  if (typeof ref === "object" && "autre" in ref) {
+    const soi = ability?.sourceId ?? source.instanceId;
+    return caster.zones.battlefield.filter((id) => id !== soi && matchesPermanent(g, g.cards[id]!, ref.autre, caster.id)).flatMap((id) => (g.cards[id]!.faceDown ? [] : (nameOf(g, g.cards[id]!) ?? "").split(" // ")));
+  }
+  const t = typeof ref === "object" ? targets[ref.target] : undefined;
+  // 608.2b : une cible devenue illégale ne donne plus d'information.
+  const id = typeof ref === "object" ? (c.legal[ref.target] && t?.kind === "card" ? t.id : undefined) : ref === "self" ? (ability?.sourceId ?? source.instanceId) : ability?.eventCardId;
+  const x = id ? g.cards[id] : undefined;
+  // 708.2 : un objet face cachée n'a pas de nom.
+  if (!x || x.faceDown) return [];
+  return (nameOf(g, x) ?? "").split(" // ").filter(Boolean);
+}
+
+export const convient = (c: EffectContext, id: CardInstanceId, filtre: FiltreCarte | undefined) => {
   const x = c.g.cards[id];
   return !!x && (!filtre || filtre.some((b) => brancheConvient(c, x, b)));
 };
@@ -93,6 +133,19 @@ export function conditionDessus(c: EffectContext, effect: Effect, cond: Conditio
   return tenue;
 }
 
+type Hote = { kind: "card" | "player"; id: string };
+
+/** Cette carte d'Aura peut-elle enchanter cet objet ou ce joueur, sous le contrôle de `maitre` (303.4a, 303.4f) ? */
+export function peutEnchanter(g: GameState, aura: CardInstance, hote: Hote, maitre: PlayerId): boolean {
+  const d = g.cardData[aura.cardId];
+  const spec = auraTarget(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "");
+  if (hote.kind === "player") return !!spec?.player && !(spec.opponent && !opponentsOf(g, maitre).some((p) => p.id === hote.id));
+  const x = g.cards[hote.id];
+  return !!x && x.zone === "battlefield" && !!spec?.permanent && matchesPermanent(g, x, spec.permanent, maitre) && !protectedFromObject(g, x, aura);
+}
+
+const estAura = (g: GameState, x: CardInstance) => /\bAura\b/.test(faceTypeLine(g, x, 0));
+
 const VERS = {
   hand: "dans la main",
   battlefield: "sur le champ de bataille",
@@ -104,7 +157,7 @@ const VERS = {
 } as const;
 
 /** Range des cartes au-dessus ou au-dessous de la bibliothèque : au hasard, ou dans l'ordre choisi par `chooser` (401.4). */
-function ranger(c: EffectContext, ids: CardInstanceId[], to: "top" | "bottom", random: boolean, chooser: PlayerId): void {
+export function ranger(c: EffectContext, ids: CardInstanceId[], to: "top" | "bottom", random: boolean, chooser: PlayerId): void {
   const { g, sourceName } = c;
   let ordre = [...ids];
   if (random) g.rngState = shuffleInPlace(ordre, g.rngState);
@@ -181,7 +234,7 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
       const top = state.top;
       if (!top) return true;
       for (const pid of g.turnOrder) {
-        const reste = top.ids.filter((id) => !top.rangees.includes(id) && !top.enAttente.includes(id) && g.cards[id]?.zone === top.zone && g.cards[id]!.ownerId === pid);
+        const reste = top.ids.filter((id) => !top.rangees.includes(id) && !top.enAttente.includes(id) && g.cards[id]?.zone === (top.zoneDe?.[id] ?? top.zone) && g.cards[id]!.ownerId === pid);
         if (reste.length === 0) continue;
         const p = g.players[pid]!;
         if (effect.to === "top" || effect.to === "bottom") {
@@ -208,11 +261,15 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
   }
 
   function prendre(c: EffectContext, effect: Prise, top: EtatDessus): void {
-    const enPlace = (id: CardInstanceId) => !top.rangees.includes(id) && g.cards[id]?.zone === top.zone;
+    const enPlace = (id: CardInstanceId) => !top.rangees.includes(id) && g.cards[id]?.zone === (top.zoneDe?.[id] ?? top.zone);
     const secret = !(top.ids.length > 0 && top.ids.every((id) => g.turnOrder.every((p) => g.cards[id]?.zone !== "library" || g.cards[id]!.revealedTo.includes(p))));
     let candidats = (effect.hits ? top.hits : top.ids).filter((id) => enPlace(id) && convient(c, id, effect.filtre));
     // 400.4a : une carte d'éphémère ou de rituel ne va pas sur le champ de bataille.
     if (effect.to === "battlefield") candidats = candidats.filter((id) => !/\b(?:Instant|Sorcery)\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+    // Un Équipement ou une Aura mis « attaché à » : l'hôte désigné ; une Aura sans hôte désigné : au choix de son contrôleur (303.4f).
+    const designe = hoteDesigne(effect.attache);
+    // 303.4g, 303.4i : une Aura qui n'a rien à enchanter reste où elle est.
+    if (effect.to === "battlefield") candidats = candidats.filter((id) => !estAura(g, g.cards[id]!) || (effect.attache ? !!designe && peutEnchanter(g, g.cards[id]!, designe, maitreDe(id)) : hotesDe(id).length > 0));
     if (effect.to === "exile") state.exiledThisWay = [];
     const vers = effect.to ? VERS[effect.to] : "à part";
     const proprietaire = candidats[0] ? g.cards[candidats[0]]!.ownerId : caster.id;
@@ -283,7 +340,9 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     }
     const arrivees: CardInstanceId[] = [];
     for (const id of choisies) {
-      const maitre = effect.yours || top.zone !== "library" ? caster.id : g.cards[id]!.ownerId;
+      const maitre = maitreDe(id);
+      const hotes = effect.to !== "battlefield" ? [] : effect.attache ? (designe ? [designe] : []) : estAura(g, g.cards[id]!) ? hotesDe(id) : [];
+      const hote = hotes.length > 1 ? hotes.find((h) => h.id === askReplacementChoice(maitre, `${sourceName} : que doit enchanter ${nom(id)} ?`, hotes.map((o) => ({ id: o.id, ...(o.kind === "card" ? { cardId: o.id } : {}), label: o.kind === "card" ? nom(o.id) : g.players[o.id]!.name })), hotes[0]!.id)) : hotes[0];
       const x = moveCardTo(g, id, effect.to, "top", effect.to === "battlefield" ? { controllerId: maitre, ...(effect.tapped || effect.attacking ? { tapped: true } : {}) } : undefined);
       arrivees.push(x.instanceId);
       if (effect.to === "exile" && x.zone === "exile" && ability) x.exiledWith = ability.sourceId;
@@ -294,10 +353,30 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
         const defenseur = attackDefender(g, ability?.sourceId, x.controllerId, cardName(g, x));
         if (defenseur) g.combat.attackers[x.instanceId] = defenseur;
       }
-      if (effect.counter) addCounters(g, x, effect.counter, 1);
+      if (effect.counter) addCounters(g, x, effect.counter, effect.counterCount ?? 1);
+      if (hote) attachByEffect(g, x, hote.kind === "card" ? { kind: "card", card: g.cards[hote.id]! } : { kind: "player", id: hote.id });
     }
     top.prises = arrivees;
     if (effect.to === "exile") state.exiledThisWay = arrivees;
+  }
+
+  function maitreDe(id: CardInstanceId): PlayerId {
+    return (effect.type === "topTake" && effect.yours) || state.top?.zone !== "library" ? caster.id : g.cards[id]!.ownerId;
+  }
+
+  function hoteDesigne(attache: Prise["attache"]): Hote | undefined {
+    if (attache === undefined) return undefined;
+    if (attache === "eventPlayer") return c.eventPlayer ? { kind: "player", id: c.eventPlayer.id } : undefined;
+    if (typeof attache === "object") return c.legal[attache.target] ? (c.targets[attache.target] as Hote | undefined) : undefined;
+    const id = attache === "event" ? ability?.eventCardId : (ability?.sourceId ?? c.source.instanceId);
+    return id && g.cards[id]?.zone === "battlefield" ? { kind: "card", id } : undefined;
+  }
+
+  /** Tout ce que cette Aura peut enchanter : les permanents de chacun, puis les joueurs. */
+  function hotesDe(id: CardInstanceId): Hote[] {
+    const maitre = maitreDe(id);
+    const tous: Hote[] = [...g.turnOrder.flatMap((p) => g.players[p]!.zones.battlefield.map((x): Hote => ({ kind: "card", id: x }))), ...g.turnOrder.filter((p) => !g.players[p]!.hasConceded).map((p): Hote => ({ kind: "player", id: p }))];
+    return tous.filter((h) => peutEnchanter(g, g.cards[id]!, h, maitre));
   }
 
   /** « a creature card and/or a land card » : chaque carte prend une branche différente (une créature-terrain compte pour l'une ou l'autre). */

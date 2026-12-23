@@ -14,7 +14,7 @@ import type { EffectContext } from "./context.js";
  * Attache un Équipement ou une Aura à un permanent (ou à un joueur) par un effet (701.3). Rien ne se passe si l'objet ne peut pas légalement y être attaché :
  * un Équipement ne s'attache qu'à une autre créature (301.5c-d), une Aura seulement à ce que dit son « Enchant » (303.4i) ; jamais à un objet dont la protection l'empêche (702.16d).
  */
-function attachByEffect(g: GameState, attachment: CardInstance, host: { kind: "card"; card: CardInstance } | { kind: "player"; id: string }): boolean {
+export function attachByEffect(g: GameState, attachment: CardInstance, host: { kind: "card"; card: CardInstance } | { kind: "player"; id: string }): boolean {
   const typeLine = currentTypeLine(g, attachment);
   if (attachment.zone !== "battlefield") return false;
   const isEquipment = /\bEquipment\b/.test(typeLine);

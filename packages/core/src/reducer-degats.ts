@@ -10,6 +10,7 @@ import { colorsOf, creatureStats, hasUmbraArmor, hasKeyword, isCreature } from "
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { applyRetraitEffect } from "./spell-exec/retrait.js";
 import { applyDessusEffect } from "./spell-exec/dessus.js";
+import { applyFouilleEffect } from "./spell-exec/fouille.js";
 import { applyBibliothequeEffect } from "./spell-exec/bibliotheque.js";
 import { applyLancerJouerEffect } from "./spell-exec/lancer-jouer.js";
 import { applyCopiesEffect } from "./spell-exec/copies.js";
@@ -543,7 +544,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyChoixTableEffect, applyDessusEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
