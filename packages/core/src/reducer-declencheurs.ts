@@ -263,6 +263,7 @@ export function flushTriggers(g: GameState): boolean {
           if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
           if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
           if (trigger.ifManaSpent && !manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaSpent)) return;
+          if (trigger.ifManaNotSpent && manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaNotSpent)) return;
           if (trigger.ifEventNoMana && (event.type !== "cast" || (g.cards[event.cardId]?.manaSpentCast ?? "") !== "")) return;
           if (trigger.ifEventSnowColor) {
             const spell = event.type === "cast" ? g.cards[event.cardId] : undefined;
@@ -518,7 +519,7 @@ export function flushTriggers(g: GameState): boolean {
     }
     if (ev.type === "dies" || ev.type === "leaves") instance.ability.eventControllerId = ev.controllerId;
     // « that creature's controller » (Burning Sands, Genesis Chamber) : le contrôleur de la créature disparue ou arrivée est « le joueur de l'événement ».
-    if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\bthat (?:creature|permanent|artifact|land|planeswalker)'s controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
+    if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\b(?:that (?:creature|permanent|artifact|land|planeswalker)'s|its) controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
     // Rona : « that source's controller » (la source de blessures de l'événement).

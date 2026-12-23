@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-1",
  "titre": "Déclencheurs, lot 1 : « si », « tant que », deux événements",
- "moteur": 199,
+ "moteur": 202,
  "cartes": [
   {
    "carte": {
@@ -350,7 +350,7 @@
     {
      "triggers": [
       {
-       "text": "At the beginning of your end step, if this creature didn't attack this turn, put a +1/+1 counter on it.",
+       "text": "At the beginning of your end step, if this creature didn't attack this turn, put a +1/+1 counter on ~.",
        "condition": {
         "on": "step",
         "step": "end",

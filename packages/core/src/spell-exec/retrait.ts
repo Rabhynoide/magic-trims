@@ -326,6 +326,30 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
     }
+    case "delayedObject": {
+      // 603.7 : la capacité retardée suit chaque objet (la source, la carte de l'événement, les objets de l'effet précédent, une cible) ;
+      // un objet qui a cessé d'exister (jeton parti, 400.7) n'en a plus.
+      const of = effect.of;
+      const ids: CardInstanceId[] =
+        of === "self" ? [ability?.sourceId ?? source.instanceId] : of === "event" ? (ability?.eventCardId ? [ability.eventCardId] : []) : of === "last" ? (state.lastObjectsEffect === state.current - 1 || state.lastObjectsEffect === state.current ? [...state.lastObjects] : []) : legal[of.target] ? [card(of.target)?.instanceId].filter((id): id is CardInstanceId => !!id) : [];
+      const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+      const nextPlayer = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
+      for (const id of ids) {
+        const c = g.cards[id];
+        if (!c || c.zone === "stack" || c.zone === "library") continue;
+        (g.delayedTriggers ??= []).push({
+          text: `${effect.step === "endCombat" ? "At end of combat" : "At the beginning of the end step"}, ${effect.text}.`,
+          sourceId: c.instanceId,
+          controllerId: caster.id,
+          cardId: c.instanceId,
+          step: effect.step === "endCombat" ? "endCombat" : "end",
+          playerId: effect.step === "yourEnd" ? caster.id : effect.step === "endCombat" || !inEnd ? g.turn.activePlayerId : nextPlayer,
+          zone: c.zone,
+        });
+      }
+      if (ids.length > 0) log(g, null, `Une capacité retardée est créée (${effect.step === "endCombat" ? "à la fin du combat" : "à la prochaine étape de fin"}) : ${effect.text.replace(/~/g, "l'objet")}.`);
+      break;
+    }
     case "delayReturnSelfAttached": {
       // Gift of Immortality : la créature vient de revenir ; l'Aura (au cimetière) reviendra attachée à elle à la prochaine étape de fin.
       const aura = ability ? g.cards[ability.sourceId] : undefined;

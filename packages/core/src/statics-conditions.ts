@@ -438,6 +438,14 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return source.enteredTurn === g.turn.number;
         case "attackedThisTurn":
           return source.attackedTurn === g.turn.number;
+        case "attackedThisCombat":
+        case "attackedOrBlockedThisCombat": {
+          const combat = g.combat;
+          if (!combat) return false;
+          const id = source.instanceId;
+          const attacked = !!(combat.attackers[id] || combat.formerAttackers?.[id]);
+          return attacked || (cond.state === "attackedOrBlockedThisCombat" && !!(combat.blockers[id] || combat.formerBlockers?.[id]));
+        }
         case "yourTurn":
           return g.turn.activePlayerId === source.controllerId;
         case "firstCombatPhase":

@@ -274,7 +274,13 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push(m[1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t, ...(untilMonarch ? { untilMonarch: true } : {}), ...(untilLeaves ? { untilLeaves: true } : {}) });
     return true;
   }
-  if ((m = /^(?:return all cards|put each (permanent )?card) exiled with (?:~|it) (?:to|onto) the battlefield under (?:their owners' control|the control of that card's owner|its owner's control)$/i.exec(s))) {
+  if (
+    (m = /^(?:return all cards|put each (permanent )?card) exiled with (?:~|it) (?:to|onto) the battlefield under (?:their owners' control|the control of that card's owner|its owner's control)$/i.exec(s)) ||
+    // Journey to Nowhere, Slithery Stalker (607.2a, 610.3 : la carte exilée par l'autre capacité de la source revient quand elle quitte le champ de bataille).
+    (m = /^return the exiled cards? to the battlefield under (?:its|their) owners?'?s?'? control$/i.exec(s)) ||
+    // Parallax Wave : chaque joueur remet les cartes dont il est propriétaire (sous son contrôle, donc celui du propriétaire).
+    (m = /^each player returns to the battlefield all cards they own exiled with (?:~|it)$/i.exec(s))
+  ) {
     // Admonition Angel, Trove Warden.
     result.effects.push({ type: "returnAllExiledWith", ...(m[1] ? { permanentsOnly: true } : {}) });
     return true;

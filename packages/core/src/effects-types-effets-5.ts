@@ -142,6 +142,8 @@ export type EffectPart5 =
   | { type: "reflectPrevented"; toCreature?: boolean; toController?: boolean }
   /** Labyrinth of Skophos : « Remove target attacking or blocking creature from combat » (506.4). */
   | { type: "removeFromCombat"; target: number }
+  /** Gustcloak Runner, Nivea : « you may untap it and remove it from combat » : la créature de l'événement (ou la source), sans cible (506.4). */
+  | { type: "removeEventFromCombat" }
   /** Redemption Arc : « Exile enchanted creature », « Destroy enchanted creature » (le permanent auquel la source est attachée). */
   | { type: "removeAttached"; action: "exile" | "destroy" }
   /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */

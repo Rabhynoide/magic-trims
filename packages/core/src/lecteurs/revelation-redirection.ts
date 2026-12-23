@@ -21,6 +21,11 @@ export function lireRevelationRedirection(c: Lecture): boolean {
     result.effects.push({ type: "revealHand", who });
     return true;
   }
+  // Telepathic Spies, Ingenious Thief : « look at target opponent's hand » (regarder, pas révéler : seul le lanceur voit la main).
+  if ((m = /^look at (target opponent|target player)'s hand$/i.exec(s))) {
+    result.effects.push({ type: "revealHand", who: { target: target(playerTarget(m[1]!)) }, look: true });
+    return true;
+  }
   if ((m = /^choose an? (creature|artifact) card exiled with ~ with mana value X$/i.exec(s)) && /^~ becomes a copy of that card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     result.effects.push({ type: "becomeCopyExiledWith", types: [m[1]!.toLowerCase()], mvX: true });
     followUps.push(/^~ becomes a copy of that card$/i);
