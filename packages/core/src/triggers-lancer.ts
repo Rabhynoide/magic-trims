@@ -339,6 +339,8 @@ export interface TriggeredAbility {
   ifKickedTimes?: number;
   /** « When ~ enters, if {B}{B} was spent to cast it, … » (cycle des Incarnations) : au moins ces symboles de mana dépensés pour le lancer (« BB »). */
   ifManaSpent?: string;
+  /** Plaxmanta, Court Hussar : « sacrifice it unless {G} was spent to cast it » : la capacité ne se déclenche que si ce mana n'a PAS été dépensé pour le lancer. */
+  ifManaNotSpent?: string;
   /** Boromir, Warden of the Tower : « Whenever an opponent casts a spell, if no mana was spent to cast it, … » : aucun mana dépensé pour le sort de l'événement. */
   ifEventNoMana?: boolean;
   /** Boreal Outrider : « if {S} of any of that spell's colors was spent to cast it » : du mana de neige d'une couleur du sort de l'événement. */

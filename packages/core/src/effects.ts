@@ -19,6 +19,7 @@ import { LECTEURS } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
+import { lireRetardesObjet } from "./lecteurs/retardes-objet.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
@@ -211,6 +212,13 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
           if (relu) {
             restore(c.current);
             garder(relu);
+          } else {
+            // Dernier recours de tous : « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
+            const retardee = lireRetardesObjet(stripAbilityWord(c.current.sentence.replace(/\.$/, "")), c.current.effects.at(-1), cardName, c.current.targets.length);
+            if (retardee) {
+              restore(c.current);
+              result.effects.push(retardee);
+            }
           }
         }
       }

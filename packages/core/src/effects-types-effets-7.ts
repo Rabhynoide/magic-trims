@@ -148,7 +148,7 @@ export type EffectPart7 =
   /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
   | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
   /** « Target opponent reveals their hand. » */
-  | { type: "revealHand"; who: Who }
+  | { type: "revealHand"; who: Who; /** « Look at target opponent's hand » (Telepathic Spies) : seul le lanceur voit la main (pas une révélation, 701.20 ne s'applique pas). */ look?: true }
   /**
    * Valki, God of Lies : « For each opponent, exile a creature card they revealed this way until ~ leaves the battlefield. » (après `revealHand` ;
    * le contrôleur choisit une carte par adversaire, liée à la source, qui retourne dans la main quand la source part, 610.3).

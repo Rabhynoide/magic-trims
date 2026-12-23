@@ -124,6 +124,9 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   // --- La source, ou le permanent auquel elle est attachée ---
   if (/^~ didn't attack this turn$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "attackedThisTurn" } };
   if (/^~ attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
+  // Clockwork Steed, Kjeldoran Home Guard : « At end of combat, if ~ attacked or blocked this combat, … » (le combat en cours).
+  if (/^~ attacked or blocked this combat$/i.test(t)) return { kind: "self", state: "attackedOrBlockedThisCombat" };
+  if (/^~ attacked this combat$/i.test(t)) return { kind: "self", state: "attackedThisCombat" };
   if (/^~ didn't enter(?: the battlefield)? this turn$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "enteredThisTurn" } };
   if ((m = /^~ is(n't| not)? (renowned|suspected)$/i.exec(t))) {
     const c: StaticCondition = { kind: "etatSource", etat: m[2]!.toLowerCase() as "renowned" | "suspected" };

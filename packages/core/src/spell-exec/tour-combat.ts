@@ -156,6 +156,16 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       log(g, null, `${cardName(g, c)} est retiré(e) du combat.`);
       break;
     }
+    case "removeEventFromCombat": {
+      // 506.4 : la créature de l'événement (sinon la source) n'est plus attaquante ni bloqueuse ; un attaquant qu'elle bloquait reste bloqué.
+      const id = ability?.eventCardId ?? ability?.sourceId ?? source.instanceId;
+      const c = g.cards[id];
+      if (!c || c.zone !== "battlefield" || !g.combat) break;
+      removeAttacker(g.combat, c.instanceId);
+      delete g.combat.blockers[c.instanceId];
+      log(g, null, `${cardName(g, c)} est retiré(e) du combat.`);
+      break;
+    }
     case "opponentSplitsCostExiled": {
       // Coin of Fate : le contrôleur désigne l'adversaire (« an opponent »), qui choisit ; 400.7 : seules les cartes restées en exil comptent.
       const cards = (ability?.costExiledIds ?? []).map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "exile");

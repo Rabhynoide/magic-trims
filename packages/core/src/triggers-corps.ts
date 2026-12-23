@@ -50,7 +50,13 @@ export function parseWard(part: string): Unless | null {
 
 /** Lit le corps d'une capacité déclenchée : ses effets, et si elle est facultative. */
 export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
-  const lu = lireCorps(text);
+  // Corrupted Roots, Decomposition, Poisonbelly Ogre : « its controller loses 2 life » = le joueur de l'événement (comme « that creature's controller »).
+  // Seulement si la lecture directe échoue (Selvala, Gix, Edric lisent déjà « its controller may draw »).
+  let lu = lireCorps(text);
+  if ((!lu || lu.effects.unknown.length > 0) && /^its controller /i.test(text)) {
+    const relu = lireCorps(text.replace(/^its controller /i, "That player "));
+    if (relu && relu.effects.unknown.length === 0) { text = text.replace(/^its controller /i, "That player "); lu = relu; }
+  }
   // Brique « dessus de la bibliothèque » (lecteurs/dessus.ts) : le corps relu entier si rien d'autre ne le lit, ou si le « you may » de tête
   // appartient à la brique (« you may look at the top card … If you do / don't, … »).
   const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook" || e.type === "topSearch");
@@ -433,6 +439,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
       const parsed = parseSpellEffects(cap(text), "~");
       if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "permissionExil" || e.type === "castFree" || e.type === "castCopies" || e.type === "castFromGraveyardTurn")) return { effects: parsed, optional: false };
     }
+  }
+  // Deem Worthy, Igneous Elemental, Aether Charge : « you may have it deal 2 damage to target creature » (accepter = les blessures ont lieu ; « it » = la source ou l'objet de l'événement).
+  const mayDealAny = /^you may have (~|this (?:creature|permanent|artifact|enchantment|aura|equipment|vehicle|land)|it) deal (.+?)\.?$/i.exec(text);
+  if (mayDealAny && !/\.\s/.test(text)) {
+    const parsed = parseSpellEffects(`${/^it$/i.test(mayDealAny[1]!) ? "It" : "~"} deals ${mayDealAny[2]!}.`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
   }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).

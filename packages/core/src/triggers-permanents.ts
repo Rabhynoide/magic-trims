@@ -705,6 +705,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifManaSpent = [...manaWasSpent[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("");
         body = manaWasSpent[2]!;
       }
+      // Plaxmanta, Court Hussar (cycle des Hussards) : « sacrifice it unless {W} was spent to cast it » : la capacité n'a d'effet que si ce mana n'a pas été dépensé
+      // (la dépense est connue dès l'arrivée : la capacité ne se déclenche pas sinon, sans autre différence avec un contrôle à la résolution).
+      let ifManaNotSpent: string | undefined;
+      const manaNotSpent = /^sacrifice (?:it|~|this creature) unless ((?:\{[WUBRGC]\})+) was spent to cast (?:it|~|this creature)\.?$/i.exec(body);
+      if (manaNotSpent && condition?.on === "enters" && condition.self) {
+        ifManaNotSpent = [...manaNotSpent[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("");
+        body = "sacrifice ~";
+      }
       // Boromir, Warden of the Tower : « if no mana was spent to cast it, … » (le sort de l'événement, intervening if 603.4).
       let ifEventNoMana = false;
       const noManaSpent = /^if no mana was spent to cast (?:it|that spell), (.+)$/i.exec(body);
@@ -836,6 +844,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
         ...(ifManaSpent ? { ifManaSpent } : {}),
+        ...(ifManaNotSpent ? { ifManaNotSpent } : {}),
         ...(ifEventNoMana ? { ifEventNoMana } : {}),
         ...(ifEventSnowColor ? { ifEventSnowColor } : {}),
       });

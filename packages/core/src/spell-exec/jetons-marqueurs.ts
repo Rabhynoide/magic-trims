@@ -508,6 +508,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const had = self.counters[kind] ?? 0;
       let count = effect.all ? -had : effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
       if (effect.all) state.countersRemoved = had;
+      // Clockwork Steed : le total ne peut pas dépasser le plafond (on en met au plus ce qui reste de place), et « up to » laisse le joueur choisir.
+      if (effect.maxTotal !== undefined && count > 0) count = Math.max(0, Math.min(count, effect.maxTotal - had));
+      if (effect.upTo && count > 1) {
+        const options = Array.from({ length: count + 1 }, (_, i) => ({ id: String(i), label: String(i) }));
+        count = Number(askReplacementChoice(caster.id, `${sourceName} : combien de marqueurs ${counterLabel(kind)} mettre sur ${cardName(g, self)} ?`, options, String(count)));
+      }
       if (count === 0) break;
       // Mettre des marqueurs passe par les remplacements (Hardened Scales, Doubling Season) et prévient les déclencheurs (« counter is put on »).
       if (count > 0) {

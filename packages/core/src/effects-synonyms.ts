@@ -27,6 +27,14 @@ interface Synonym {
 
 export const LINE_SYNONYMS: Synonym[] = [
   {
+    // Clockwork Steed : un déclencheur d'étape (« At end of combat, … ») n'a pas d'objet d'événement : « it » est la source (603.2).
+    id: "etape-la-source-pronom",
+    example: "At end of combat, if this creature attacked or blocked this combat, remove a +1/+0 counter from it.",
+    from: /^(At (?:end of combat|the beginning of [^,"]+?), (?:if [^,"]+, )?(?:remove|put) (?:an?|one|two|three|\d+) (?:[+-]\d+\/[+-]\d+|[a-z]+) counters? (?:from|on)) it\.$/i,
+    to: "$1 ~.",
+    force: true,
+  },
+  {
     // Razorkin Needlehead : « them » désigne le joueur de l'événement, comme « that player » (603.2).
     id: "blessures-a-eux-evenement",
     example: "Whenever an opponent draws a card, this creature deals 1 damage to them.",

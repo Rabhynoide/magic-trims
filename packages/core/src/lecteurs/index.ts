@@ -21,6 +21,7 @@ import { lireSuspensionRevelation } from "./suspension-revelation.js";
 import { lireAnimation } from "./animation.js";
 import { lireCopies } from "./copies.js";
 import { lirePreventionFinTour } from "./prevention-fin-tour.js";
+import { lirePlafondMarqueurs } from "./plafond-marqueurs.js";
 import { lireCoutsCibles } from "./couts-cibles.js";
 import { lireCimetiereBibliotheque } from "./cimetiere-bibliotheque.js";
 import { lireCombatControle } from "./combat-controle.js";
@@ -55,5 +56,6 @@ export const LECTEURS: Lecteur[] = [
   lireJetonsMarqueurs,
   lirePermissionExil,
   lireLancerGratuit,
+  lirePlafondMarqueurs,
   lireContresortsDernierRecours,
 ];

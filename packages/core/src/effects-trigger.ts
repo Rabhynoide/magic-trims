@@ -882,6 +882,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^put that many (\+1\/\+1|-1\/-1|\w+) counters on ~$/i.exec(s))) {
     return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 1, times: "event" }];
   }
+  // Clockwork Steed : « put up to X +1/+0 counters on ~ » (le joueur choisit combien).
+  if ((m = /^put up to X (\+\d+\/\+\d+|-\d+\/-\d+) counters on ~$/i.exec(s))) return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 1, times: "X", upTo: true }];
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|\\w+) counters? on ~$`, "i").exec(s))) {
     // Nev, the Practical Dean : « put X +1/+1 counters on ~ » : X est la valeur du sort lancé (un nombre, jamais le mot « X »).
     if (m[1]!.toLowerCase() === "x") return [{ type: "counterSelf", kind: counterKind(m[2]!), count: 1, times: "X" }];
@@ -917,6 +919,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land) phases out$/i.test(s)) return [{ type: "phaseOutAttached" }];
   // Thaumatic Compass : « Untap target attacking creature … and remove it from combat » (la cible précédente).
   if (/^remove it from combat$/i.test(s) && lastTarget() >= 0) return [{ type: "removeFromCombat", target: lastTarget() }];
+  // Gustcloak Runner : « untap it and remove it from combat » (la créature de l'événement : elle a été bloquée).
+  if (/^(untap it and )?remove it from combat$/i.test(s) && lastTarget() < 0) return [...(/^untap/i.test(s) ? [{ type: "untapSelf" as const, event: true as const }] : []), { type: "removeEventFromCombat" }];
   if ((m = /^remove target (.+) from combat$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const f = parsePermanentFilter(m[1]!)!;
     return [{ type: "removeFromCombat", target: target({ label: permanentLabel(f), permanent: f }) }];
