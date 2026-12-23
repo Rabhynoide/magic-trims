@@ -20,7 +20,26 @@ const ORDINALS: Record<string, number> = { first: 1, second: 2, third: 3, fourth
 export function parseCastFilter(text: string): CastFilter | null {
   let t = text.trim();
   const f: CastFilter = { types: [], notTypes: [] };
-  const ord = /^(?:your|their|his or her) (first|second|third|fourth|fifth) (.+)$/i.exec(t);
+  if (/^your commander$/i.test(t)) return { ...f, commander: true };
+  // Danitha : « an Equipment spell or a spell that targets a creature you control » ; Rose Noble : deux descriptions complètes.
+  const deux = /^(an? .+? spell) or (an? .+)$/i.exec(t);
+  if (deux) {
+    const a = parseCastFilter(deux[1]!);
+    const b = parseCastFilter(deux[2]!);
+    return a && b && [a, b].every((x) => x.nth === undefined && x.minNth === undefined) ? { ...f, anyOf: [a, b] } : null;
+  }
+  // Ichneumon Druid : « an instant spell other than the first instant spell that player casts each turn » ; Geralf : « a spell during your turn other than your first spell that turn ».
+  const pasPremier = /^(an? (.+? )?spell) other than the first (.+? )?spell that player casts each turn$/i.exec(t);
+  if (pasPremier && pasPremier[2] === pasPremier[3]) {
+    const a = parseCastFilter(pasPremier[1]!);
+    return a ? { ...a, minNth: 2 } : null;
+  }
+  const tonTour = /^(an? (?:.+? )?spell) during your turn other than your first spell that turn$/i.exec(t);
+  if (tonTour) {
+    const a = parseCastFilter(tonTour[1]!);
+    return a ? { ...a, minNth: 2, casterTurn: true } : null;
+  }
+  const ord = /^(?:your|their|his or her|a) (first|second|third|fourth|fifth) (.+)$/i.exec(t);
   if (ord) {
     f.nth = ORDINALS[ord[1]!.toLowerCase()]!;
     t = ord[2]!;
@@ -30,10 +49,32 @@ export function parseCastFilter(text: string): CastFilter | null {
     t = art[1]!;
   }
   let perTurn = false;
+  // « a spell other than your first spell each turn » (Nettlecyst's kin) : à partir du deuxième sort du tour.
+  const autre = / other than (?:your|the|their) first spell (?:you cast |that player casts )?each turn$/i.exec(t);
+  if (autre) {
+    f.minNth = 2;
+    t = t.slice(0, autre.index);
+  }
   for (;;) {
     let m: RegExpExecArray | null;
     if ((m = / each turn$/i.exec(t))) perTurn = true;
     else if ((m = / during each opponent's turn$/i.exec(t))) f.opponentsTurn = true;
+    else if ((m = / during your main phase$/i.exec(t))) f.mainPhase = true;
+    else if ((m = / during their turn$/i.exec(t))) f.casterTurn = true;
+    else if ((m = / that's one or more colors$/i.exec(t))) f.minCouleurs = 1;
+    else if ((m = / from (?:your|their) library$/i.exec(t))) f.zone = "library";
+    else if ((m = / (?:with|that has) the same name as a card in (?:your|their) graveyard$/i.exec(t))) f.memeNomCimetiere = true;
+    else if ((m = / with mana value less than (?:~|this creature)'s power$/i.exec(t))) f.moinsQueForce = true;
+    else if ((m = / with mana value greater than the number of experience counters you have$/i.exec(t))) f.plusQueExperience = true;
+    else if ((m = / of the chosen color$/i.exec(t))) f.chosenColor = true;
+    else if ((m = / with power (\d+) or greater$/i.exec(t))) f.minPower = parseInt(m[1]!, 10);
+    else if ((m = / with mana value equal to the number of ([a-z]+) counters on (?:~|it)$/i.exec(t))) f.manaValueCounters = m[1]!.toLowerCase();
+    else if ((m = / that targets only a single (.+)$/i.exec(t))) {
+      const targets = parseCastTargets(`a ${m[1]!}`);
+      if (!targets) return null;
+      f.targets = targets;
+      f.singleTarget = true;
+    }
     else if ((m = / that targets (?:~|it)$/i.exec(t))) f.targetsSelf = true;
     else if ((m = / that targets only (?:~|it)$/i.exec(t))) f.targetsOnlySelf = true;
     else if ((m = / of the chosen type$/i.exec(t))) f.chosenType = true;
@@ -43,7 +84,7 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / from (?:your|a) graveyard$/i.exec(t))) f.zone = "graveyard";
     else if ((m = / from exile$/i.exec(t))) f.zone = "exile";
     // Don Andres, the Renegade : « a noncreature spell you don't own » (son propriétaire n'est pas le lanceur, 108.3).
-    else if ((m = / you don't own$/i.exec(t))) f.notOwned = true;
+    else if ((m = / (?:you|they) don't own$/i.exec(t))) f.notOwned = true;
     else if ((m = / (?:with|that has) (cascade|convoke|flash|flying|delve|improvise|affinity for artifacts)$/i.exec(t))) f.keyword = m[1]!.toLowerCase();
     else if ((m = / that has an Adventure$/i.exec(t))) f.adventure = true;
     else if ((m = / with one or more targets$/i.exec(t))) f.targets = { any: true };
@@ -60,7 +101,7 @@ export function parseCastFilter(text: string): CastFilter | null {
     else break;
     t = t.slice(0, m.index);
   }
-  if (f.nth !== undefined && !perTurn && !f.opponentsTurn) return null;
+  if (f.nth !== undefined && !perTurn && !f.opponentsTurn && !f.casterTurn) return null;
   if (f.nth === undefined && (perTurn || f.opponentsTurn)) return null;
   const desc = /^(?:(.*) )?spell$/i.exec(t);
   if (!desc) return null;
@@ -69,7 +110,15 @@ export function parseCastFilter(text: string): CastFilter | null {
   // « instant or sorcery », « Aura or Equipment », « Spirit or Arcane » : une seule sorte de mot de chaque côté.
   const alts = words.replace(/, or /g, " or ").replace(/, /g, " or ").split(/ or /);
   if (alts.length > 1) {
-    if (alts.some((a) => /\s/.test(a))) return null;
+    // « white or blue instant or sorcery », « multicolored instant or sorcery », « Adventure instant or sorcery », « Faerie or Wizard permanent », « red instant or sorcery ».
+    if (alts.some((a) => /\s/.test(a))) {
+      const qualifie = /^((?:[a-z]+ or )?[a-z]+) (instant or sorcery)$/i.exec(words) ?? /^([A-Z][a-z]+ or [A-Z][a-z]+) (permanent)$/.exec(words);
+      if (!qualifie) return null;
+      const base = parseCastFilter(`a ${qualifie[2]} spell`);
+      const plus = /^Adventure$/.test(qualifie[1]!) ? { ...f, adventure: true } : parseCastFilter(`a ${qualifie[1]} spell`);
+      if (!base || !plus || plus.anyOf || plus.types.length > 0 || plus.notTypes.length > 0) return null;
+      return { ...plus, ...f, types: base.types, notTypes: base.notTypes };
+    }
     const low = alts.map((a) => a.toLowerCase());
     if (low.every((a) => CARD_TYPE_WORDS.includes(a))) f.types = low;
     else if (low.every((a) => a in COLOR_WORDS)) f.colors = low.map((a) => COLOR_WORDS[a]!);
@@ -133,18 +182,26 @@ function parseCastTargets(text: string): CastFilter["targets"] | null {
 /** Ce qui se lit sur l'objet lancé lui-même (kicker, mot-clé, aventure, cibles), pour le filtre et chacune de ses variantes. */
 export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, controllerId: PlayerId): boolean {
   if (f.anyOf && !f.anyOf.some((x) => castExtrasMatch(g, x, spellId, controllerId))) return false;
-  if (!f.kicked && !f.keyword && !f.adventure && !f.targets && !f.notOwned) return true;
+  if (!f.kicked && !f.keyword && !f.adventure && !f.targets && !f.notOwned && !f.minPower && !f.commander && !f.memeNomCimetiere) return true;
   const spell = g.cards[spellId];
   const data = spell && g.cardData[spell.cardId];
   if (!spell || !data) return false;
   if (f.notOwned && spell.ownerId === controllerId) return false;
   if (f.kicked && !spell.kicked) return false;
+  if (f.commander && !(spell.isCommander && spell.ownerId === controllerId)) return false;
+  // Dragonlord Kolaghan, Pyromancer Ascension : une carte du même nom dans le cimetière du lanceur (201.2a) ; le sort lui-même est sur la pile.
+  if (f.memeNomCimetiere) {
+    const nom = data.faces?.[spell.faceIndex]?.name ?? data.name;
+    if (!(g.players[controllerId]?.zones.graveyard ?? []).some((id) => { const d = g.cards[id] && g.cardData[g.cards[id]!.cardId]; return d?.name === data.name || d?.faces?.[0]?.name === nom; })) return false;
+  }
+  // Force imprimée du sort (208.2) ; « * » n'est pas un nombre connu ici.
+  if (f.minPower !== undefined && !(parseInt(data.faces?.[spell.faceIndex]?.power ?? data.power ?? "", 10) >= f.minPower)) return false;
   // Mot-clé imprimé, ou donné au sort (TARDIS : cascade, Rassilon : conspiration).
   if (f.keyword && !data.keywords.some((k) => k.toLowerCase() === f.keyword) && !(spell.spellGrants ?? []).some((k) => k.split(" ")[0]!.toLowerCase() === f.keyword)) return false;
   if (f.adventure && !data.faces?.some((face) => /\bAdventure\b/.test(face.typeLine))) return false;
   if (f.targets) {
     const targets = spell.targets ?? [];
-    if (targets.length === 0) return false;
+    if (targets.length === 0 || (f.singleTarget && targets.length !== 1)) return false;
     if (!f.targets.any) {
       const want = f.targets;
       const ok = targets.some((t) => {
@@ -172,6 +229,7 @@ export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   if (f.legendary && !has("legendary")) return false;
   if (f.notLegendary && has("legendary")) return false;
   if (f.monocolored && spell.colors.length !== 1) return false;
+  if (f.minCouleurs && spell.colors.length < f.minCouleurs) return false;
   if (f.maxManaValue !== undefined && spell.manaValue > f.maxManaValue) return false;
   if (f.historic && !has("artifact") && !has("legendary") && !has("saga")) return false;
   if (f.colors && !f.colors.some((c) => spell.colors.includes(c))) return false;

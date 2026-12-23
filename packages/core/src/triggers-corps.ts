@@ -104,7 +104,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
           targets: [],
           effects: [
             self ? { type: "sacrificeSelf" } : { type: "sacrifice", filter: filter!, another: !!sacReflexive[3] },
-            { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } },
+            { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] } },
           ],
           unknown: body.unknown,
         },
@@ -117,7 +117,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (removeAmong) {
     const body = parseSpellEffects(cap(removeAmong[3]!), "~");
     const count = NUMBER_WORDS[removeAmong[1]!.toLowerCase()] ?? parseInt(removeAmong[1]!, 10);
-    return { effects: { targets: [], effects: [{ type: "removeCountersAmong", kind: removeAmong[2]!.toLowerCase(), count, optional: true }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown }, optional: false };
+    return { effects: { targets: [], effects: [{ type: "removeCountersAmong", kind: removeAmong[2]!.toLowerCase(), count, optional: true }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] } }], unknown: body.unknown }, optional: false };
   }
   // Craig Boone : « put two quest counters on ~. When you do, … » : les marqueurs sont toujours posés, puis la capacité réflexe (603.12) choisit ses cibles.
   const counterReflexive = /^(put (?:a|an|one|two|three|four|\d+) [^.]+? counters? on ~)\. When you do, (.+)$/i.exec(bare);
@@ -125,7 +125,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const first = parseSpellEffects(cap(counterReflexive[1]!), "~");
     const body = parseSpellEffects(cap(counterReflexive[2]!.replace(/\bon it\b/gi, "on ~")), "~");
     if (first.unknown.length === 0 && first.targets.length === 0) {
-      return { effects: { targets: [], effects: [...first.effects, { type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown }, optional: false };
+      return { effects: { targets: [], effects: [...first.effects, { type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] } }], unknown: body.unknown }, optional: false };
     }
   }
   // « you may discard a card. When you do, … » (Armix) : défausse, puis capacité réflexe.
@@ -135,7 +135,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     return {
       effects: {
         targets: [],
-        effects: [{ type: "discardChoose", count: 1 }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } }],
+        effects: [{ type: "discardChoose", count: 1 }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] } }],
         unknown: body.unknown,
       },
       optional: true,
@@ -273,7 +273,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (payReflexive) {
     const body = parseSpellEffects(cap(payReflexive[2]!), "~");
     return {
-      effects: { targets: [], effects: [{ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown },
+      effects: { targets: [], effects: [{ type: "reflexive", effects: { targets: body.targets, effects: body.effects, ...(body.modes ? { modes: body.modes } : {}), unknown: [] } }], unknown: body.unknown },
       optional: true,
       payMana: payReflexive[1]!,
     };

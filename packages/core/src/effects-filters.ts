@@ -180,7 +180,7 @@ export const HARMLESS = [/^bargain\.?$/i, /^cipher\.?$/i, /^devoid\.?$/i, /^chan
  * « creature », « nonland permanent an opponent controls », « artifact or
  * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
  */
-const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf", Octopuses: "Octopus" };
+const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf", Octopuses: "Octopus", Heroes: "Hero" };
 
 /** « Elves » → « Elf », « Zombies » → « Zombie », « Sphinxes » → « Sphinx ». */
 export function singularSubtypeName(word: string): string {
@@ -513,6 +513,32 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(noncommander[1]!);
     if (inner && inner.commander === undefined) return { ...inner, commander: false };
   }
+  // Hors-la-loi (700.12) : Assassin, Mercenary, Pirate, Rogue ou Warlock.
+  const horsLaLoi = /^((?:nontoken |legendary |attacking |tapped |untapped )?)outlaws?( you control| an opponent controls| your opponents control)?$/i.exec(t);
+  if (horsLaLoi) {
+    const inner = parsePermanentFilter(`${horsLaLoi[1]}permanent${horsLaLoi[2] ?? ""}`);
+    return inner ? { ...inner, anySubtype: ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"] } : null;
+  }
+  // Fecund Greenshell, Symmetry Matrix, Ms. Marvel, Rapid Augmenter : la force comparée à l'endurance ou à la force de base.
+  const rapport = /^(.+?) with (power equal to (?:its|their) toughness|toughness greater than (?:its|their) power|power greater than (?:its|their) base power|base power (\d+))$/i.exec(t);
+  if (rapport) {
+    const inner = parsePermanentFilter(rapport[1]!);
+    if (!inner || inner.rapportForce || inner.basePower !== undefined) return null;
+    if (rapport[3]) return { ...inner, basePower: parseInt(rapport[3], 10) };
+    return { ...inner, rapportForce: /^power equal/i.test(rapport[2]!) ? "egale" : /^toughness/i.test(rapport[2]!) ? "enduranceSup" : "plusQueBase" };
+  }
+  // Arnyn, Deathbloom Botanist : « creature you control with power or toughness 1 or less ».
+  const ouEndurance = /^(.+?) with power or toughness (\d+) or (less|greater)$/i.exec(t);
+  if (ouEndurance) {
+    const inner = parsePermanentFilter(ouEndurance[1]!);
+    if (!inner || inner.anyOf) return null;
+    const n = parseInt(ouEndurance[2]!, 10);
+    const borne = /less/i.test(ouEndurance[3]!) ? "max" : "min";
+    return { ...inner, anyOf: (["Power", "Toughness"] as const).map((k) => ({ types: inner.types, notTypes: inner.notTypes, [`${borne}${k}`]: n })) };
+  }
+  // Keleth : « a commander you control » (903.3 : un commandant, de n'importe quel propriétaire).
+  const commandant = /^commanders?( you control| an opponent controls)$/i.exec(t);
+  if (commandant) return { types: [], notTypes: [], commander: true, controller: /you control/i.test(commandant[1]!) ? "you" : "notYou" };
   // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
   if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».
@@ -654,7 +680,9 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Nahiri, the Harbinger : « enchantment, tapped artifact, or tapped creature » ; Mobilized District : « legendary creature and planeswalker you control » :
   // des alternatives aux adjectifs différents, lues une à une (le contrôleur final vaut pour toutes).
   const union = /^(.+?)( you control| an opponent controls| your opponents control| you don't control)?$/i.exec(t)!;
-  const alts = union[1]!.split(/,? (?:and\/or|or|and) |, /i);
+  // Aang and Katara : « tapped artifacts and/or creatures you control » : l'état vaut pour les deux noms.
+  const etat = /^(tapped|untapped|attacking|blocking) [a-z]+ and\/or [a-z]+$/i.exec(union[1]!)?.[1];
+  const alts = (etat ? union[1]!.replace(/ and\/or /i, ` and/or ${etat} `) : union[1]!).split(/,? (?:and\/or|or|and) |, /i);
   if (alts.length >= 2 && alts.length <= 6) {
     const parts = alts.map((a) => parsePermanentFilterCore(`${a}${union[2] ?? ""}`) ?? parsePermanentFilterCore(`${a.replace(/s$/, "")}${union[2] ?? ""}`));
     if (parts.every((f): f is PermanentFilter => !!f && f.types.length > 0 && !f.anyOf)) {

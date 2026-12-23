@@ -86,7 +86,7 @@ export interface CastRecord {
   /** Changelin : un sort de chaque type de créature (« Whenever you cast an Elemental spell »). */
   changeling?: boolean;
   /** Lancé depuis le cimetière ou l'exil (« Whenever you cast a spell from your graveyard »). */
-  zone?: "graveyard" | "exile";
+  zone?: "graveyard" | "exile" | "library";
   /** Mana dépensé pour le lancer (601.2h, aide comprise) : Ancient Cellarspawn, « if the amount of mana spent to cast it was less than its mana value ». */
   manaSpent?: number;
   /** Couleurs de mana différentes dépensées pour lancer ce sort (« each color of mana spent to cast that spell »). */
@@ -1416,6 +1416,8 @@ export interface GameState {
     resumeStep?: TurnStep;
     /** Joueur dont c'est le tour « normal » (un tour supplémentaire ne change pas l'ordre du tour, 500.7). */
     baseActiveId?: PlayerId;
+    /** « for the first time each turn » (Rielle, Crawling Sensation) : sortes de cartes déjà défaussées ou mises au cimetière au tour `tour`, par « événement:joueur ». */
+    cartesVues?: { tour: number; par: Record<string, string[]> };
     /** Une capacité s'est déclenchée pendant le nettoyage : une nouvelle étape de nettoyage aura lieu (514.3a). */
     cleanupAgain?: boolean;
   };

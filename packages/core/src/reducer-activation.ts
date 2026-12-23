@@ -337,6 +337,8 @@ export function activateAbility(
   // Arena of Glory : la source épuisée ne se dégage pas à la prochaine étape de dégagement de son contrôleur.
   if (cost.exert) card.skipUntap = { player: actor.id, steps: (card.skipUntap?.player === actor.id ? card.skipUntap.steps : 0) + 1 };
   for (const c of crew) tapCard(g, c);
+  // Speedway Fanatic : « Whenever this creature crews a Vehicle » (702.122c : engagée pour payer le coût) ; seller n'est pas piloter.
+  if (/\bVehicle\b/.test(currentTypeLine(g, card))) for (const c of crew) emit(g, { type: "action", action: "pilote", playerId: actor.id, cardId: c.instanceId, autreId: card.instanceId });
   for (const c of tapped) tapCard(g, c);
   spendEnergy(g, actor, energyCost);
   if (lifeCost > 0) payLife(g, actor, lifeCost);
@@ -512,7 +514,7 @@ export function activateAbility(
   const how2 = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
   // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
-  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}) });
+  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}), ...(ability.exhaust ? { genre: "exhaust" } : ability.boast ? { genre: "boast" } : g.cardData[card.cardId]?.keywords.includes("Outlast") && /\{T\}: Put a \+1\/\+1 counter on this creature\. Activate only as a sorcery\.$/i.test(ability.text) ? { genre: "outlast" } : {}) });
 }
 
 

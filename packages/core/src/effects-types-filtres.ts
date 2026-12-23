@@ -284,6 +284,10 @@ export interface PermanentFilter {
    * `types` est l'union de leurs types, le contrôleur du filtre parent s'applique à chacun.
    */
   anyOf?: PermanentFilter[];
+  /** Symmetry Matrix : « with power equal to its toughness » ; Fecund Greenshell : « with toughness greater than its power » ; Ms. Marvel : « with power greater than its base power » (208.4). */
+  rapportForce?: "egale" | "enduranceSup" | "plusQueBase";
+  /** Rapid Augmenter : « with base power 1 » (208.4b). */
+  basePower?: number;
 }
 
 

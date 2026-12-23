@@ -1,6 +1,7 @@
 import { parsePermanentFilterText } from "./effects.js";
 import { NUMBER_WORDS } from "./text.js";
 import { parseStaticCondition } from "./statics.js";
+import { lireEvenement } from "./triggers-evenements.js";
 import { parseConditionPieces, splitDuring } from "./trigger-pieces.js";
 import type { Zone } from "./types.js";
 import { type TriggerCondition, type Whose } from "./triggers-types.js";
@@ -670,7 +671,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const base = parseTriggerCondition(during.base);
     return base && !base.during ? { ...base, during: during.during } : null;
   }
-  return parseConditionPieces(t);
+  return parseConditionPieces(t) ?? lireEvenement(t, parseTriggerCondition);
 }
 
 
@@ -686,6 +687,20 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
   if (entersAnd) {
     const a = parseTriggerCondition("~ enters");
     const b = parseTriggerCondition(entersAnd[1]!);
+    if (a && b) return [a, b];
+  }
+  // Recycle, Juju Bubble : « you play a card » : jouer un terrain ou lancer un sort (701.14a).
+  const jouer = /^(you|an opponent|a player) plays? a card$/i.exec(text.trim());
+  if (jouer) {
+    const a = parseTriggerCondition(`${jouer[1]} plays a land`);
+    const b = parseTriggerCondition(`${jouer[1]} casts a spell`);
+    if (a && b) return [a, b];
+  }
+  // Wax-Wane Witness : « you gain or lose life during your turn ».
+  const vie = /^(you|an opponent|a player) gains? or loses? life(.*)$/i.exec(text.trim());
+  if (vie) {
+    const a = parseTriggerCondition(`${vie[1]} gains life${vie[2]}`);
+    const b = parseTriggerCondition(`${vie[1]} loses life${vie[2]}`);
     if (a && b) return [a, b];
   }
   // Kindred Discovery : « a creature you control of the chosen type enters or attacks ».
@@ -736,6 +751,15 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
   if (verbs) {
     const parts = [verbs[2]!, verbs[3]!, verbs[4]!].map((v) => parseTriggerCondition(`${verbs[1]} ${v}`));
     if (parts.every((c): c is TriggerCondition => !!c)) return parts;
+  }
+  // Campsite Cuisine : « ~ or a legendary creature you control enters » ; Syr Carah : « ~ or an instant or sorcery spell you control deals damage to a player » ;
+  // Death Tyrant : « an attacking creature you control or a blocking creature an opponent controls dies » : deux sujets, un même verbe (une fois par événement, même si les deux conviennent).
+  const sujets = /^((?:~|an?|another|equipped|enchanted) ?.*?) or ((?:an?|another) .+?) (enters|dies|attacks|becomes the target of .+|deals .+|is put into .+)$/i.exec(text.trim());
+  if (sujets) {
+    const a = parseTriggerCondition(`${sujets[1]} ${sujets[3]}`);
+    const b = parseTriggerCondition(`${sujets[2]} ${sujets[3]}`);
+    // One with the Kami : « enchanted creature or another modified creature you control dies » : une autre que la créature enchantée.
+    if (a && b) return [a, /^(?:enchanted|equipped) /i.test(sujets[1]!) && /^another /i.test(sujets[2]!) ? { ...b, saufAttachee: true } : b];
   }
   const both = /^(you|an opponent|a player) (plays? an? (?:legendary )?land) or (casts? .+)$/i.exec(text.trim());
   if (both) {

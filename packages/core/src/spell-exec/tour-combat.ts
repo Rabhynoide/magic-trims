@@ -384,6 +384,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     case "saddled":
       if (self?.zone === "battlefield") {
         if (!self.saddled) log(g, null, `${cardName(g, self)} est sellé jusqu'à la fin du tour.`);
+        // Fortune, Rambling Possum : « becomes saddled for the first time each turn » (la désignation cesse à la fin du tour, 702.171b).
+        if (!self.saddled) emit(g, { type: "action", action: "selle", playerId: self.controllerId, cardId: self.instanceId, premier: true });
         self.saddled = true;
         self.saddledBy = [...new Set([...(self.saddledBy ?? []), ...(ability?.crewIds ?? [])])];
       }

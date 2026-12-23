@@ -1,7 +1,7 @@
 {
  "lot": "decomptes-etat-1",
  "titre": "Décomptes de l'état de la partie, lot 1",
- "moteur": 195,
+ "moteur": 201,
  "cartes": [
   {
    "carte": {
@@ -3165,13 +3165,12 @@
           "mana": "any",
           "amount": {
            "q": {
-            "count": {
-             "kind": "greatestManaValue",
-             "permanents": {
-              "types": [],
-              "commander": true,
-              "whose": "you"
-             }
+            "greatest": "manaValue",
+            "filter": {
+             "types": [],
+             "notTypes": [],
+             "commander": true,
+             "controller": "you"
             }
            }
           }

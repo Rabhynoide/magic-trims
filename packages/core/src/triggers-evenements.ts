@@ -1,0 +1,566 @@
+/**
+ * Événements lus en dernier recours (lot 2 des déclencheurs, règle 603.2) : ceux que ni les motifs de `parseTriggerCondition`
+ * ni les pièces (`trigger-pieces.ts`) ne disent. Une seule condition, `on: "evenement"`, dont `quoi` décrit l'événement :
+ *   - `blessures` : une source (permanent, sort, « a source an opponent controls ») blesse un destinataire (joueur ou permanent filtré) ;
+ *   - `marqueurs` : des marqueurs sont mis sur un permanent (ou un groupe), par quelqu'un ou non ;
+ *   - `mana` : un permanent est engagé pour du mana ;
+ *   - `face` : une créature bloque ou est bloquée par une créature filtrée ;
+ *   - `defausse`, `cimetiere`, `meule`, `active`, `attache`, `avecAutres` ;
+ *   - `action` : un fait simple d'un joueur ou d'une carte (présager, comploter, choisir des modes, recevoir de l'énergie…).
+ * Chaque genre a ici sa lecture, sa vérification (`evenementTient`), son regroupement (`cleDuLot` : 603.2c, « one or more » ou
+ * blessures simultanées) et ce que l'effet désigne ensuite (`referentsEvenement` : « that creature », « that player », « that many »).
+ */
+import { colorsOf } from "./combat.js";
+import { parsePermanentFilter } from "./effects-filters.js";
+import { matchesCardInHand, matchesPermanent, permanentMatches } from "./effects-match.js";
+import type { Effect, PermanentFilter } from "./effects-types.js";
+import { areTeammates } from "./modes.js";
+import { cardTypeLine, parseStaticCondition } from "./statics.js";
+import { needsBattlefield, parseSubject, precisionsTiennent, type ConditionPieces } from "./trigger-pieces.js";
+import type { TriggerCondition, TriggerEvent, Whose } from "./triggers-types.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId, StackAbility, Zone } from "./types.js";
+
+/** Un objet d'un événement : le filtre et les précisions communes de `trigger-pieces.ts`. */
+export type Objet = ConditionPieces & { filter: PermanentFilter };
+
+export type ActionSimple = "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle";
+
+export type Evenement =
+  /**
+   * Blessures. Source : `objet` (un permanent), `sort` (un sort, ses types éventuels) ou toute source (`par` : son contrôleur ; `couleur`, `couleurChoisie`, `autre`).
+   * Destinataire : `joueur`, `enchante` (le joueur ensorcelé), `permanent` (un permanent filtré) ; absents : n'importe lequel.
+   * `lot` : une capacité par source (défaut), par destinataire, ou une seule pour toutes les blessures simultanées.
+   */
+  | {
+      ev: "blessures";
+      objet?: Objet;
+      sort?: string[];
+      par?: Whose;
+      couleurs?: string[];
+      couleurChoisie?: true;
+      autre?: true;
+      joueur?: Whose;
+      enchante?: true;
+      permanent?: Objet;
+      planeswalker?: true;
+      bataille?: true;
+      combat?: true;
+      horsCombat?: true;
+      min?: number;
+      lot: "source" | "destinataire" | "tout";
+    }
+  /** « a -1/-1 counter is put on a creature » (`parMarqueur` : une fois par marqueur) ; `lot` : « on one or more Humans you control ». */
+  | { ev: "marqueurs"; genre: string; objet: Objet; par?: "you"; parMarqueur?: true; lot?: true }
+  /** Manabarbs : « a player taps a land for mana » (106.12a). */
+  | { ev: "mana"; par: Whose; objet: Objet }
+  /** Cockatrice : « ~ blocks or becomes blocked by a non-Wall creature » : `autre` est la créature d'en face ; `lot` : « by one or more … ». */
+  | { ev: "face"; attache?: true; bloque?: true; bloquee?: true; autre: Objet; lot?: true }
+  /** Marauding Mako : « you discard one or more cards » (une fois par action) ; Metrognome : « a spell or ability an opponent controls causes you to discard this card » (`soi`, `cause`). */
+  | { ev: "defausse"; par: Whose; carte?: PermanentFilter; lot?: true; soi?: true; cause?: "opponent"; premier?: true }
+  /** Compost, Sidisi : des cartes sont mises dans un cimetière (`de` : d'où). `quitte` : « leaves an opponent's graveyard ». */
+  | { ev: "cimetiere"; qui: Whose; carte?: PermanentFilter; lot?: true; de?: Zone; quitte?: true; premier?: true }
+  /** Zellix : « a player mills one or more creature cards ». */
+  | { ev: "meule"; par: Whose; carte?: PermanentFilter }
+  /** Runic Armasaur : « an opponent activates an ability of a creature or land that isn't a mana ability » (605.5a : seules celles-là émettent l'événement). */
+  | { ev: "active"; par: Whose; source?: PermanentFilter; genre?: "exhaust" | "boast" | "outlast"; soi?: true; loyaute?: string; cible?: { creature: true; joueur: true } }
+  /** Brood Keeper : « an Aura becomes attached to ~ » ; Siona : « an Aura you control becomes attached to a creature you control ». */
+  | { ev: "attache"; aura: Objet; hote: Objet }
+  /** Arthur, Marigold Knight : « ~ and at least one other creature attack » ; Merry : « you attack with ~ and another legendary creature ». */
+  | { ev: "avecAutres"; attache?: true; min: number; autres: PermanentFilter }
+  /** Party Dude : « one or more of your opponents are attacked ». */
+  | { ev: "attaques" }
+  /** Icewrought Sentry : « you tap an untapped creature an opponent controls » : l'effet d'un de tes sorts ou capacités (ou un coût) l'engage. */
+  | { ev: "engage"; objet: Objet; lot?: true }
+  /** Blood Hypnotist : « you sacrifice one or more Blood tokens ». */
+  | { ev: "sacrifie"; filtre: PermanentFilter; autre?: true }
+  | { ev: "action"; action: ActionSimple; par?: Whose; soi?: true; premier?: true };
+
+type Condition = Extract<TriggerCondition, { on: "evenement" }>;
+const evt = (quoi: Evenement, plus: ConditionPieces = {}): TriggerCondition => ({ on: "evenement", quoi, ...plus });
+
+const COULEURS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4 };
+
+const quiFait = (t: string): Whose => (/^you$/i.test(t) ? "you" : /opponent/i.test(t) ? "opponent" : "any");
+
+/** « a creature », « one or more blocking creatures » : l'objet d'un événement, sur le champ de bataille. */
+function objet(texte: string): (Objet & { pluriel?: true }) | null {
+  const s = parseSubject(texte);
+  if (!s) return null;
+  return { ...s.plus, filter: s.enchanted ? { ...s.filter, enchanted: true } : s.filter, ...(s.kind ? { subject: s.kind } : {}), ...(s.another ? { another: true } : {}), ...(s.orSelf ? { orSelf: true } : {}), ...(s.batched ? { pluriel: true as const } : {}) };
+}
+const sansPluriel = ({ pluriel: _p, ...o }: Objet & { pluriel?: true }): Objet => o;
+
+/** « creature », « black », « nonland », « permanent », « Spirit » (devant « card ») : le filtre d'une carte hors du champ de bataille ; `null` si non lu. */
+function filtreCarte(texte: string | undefined): PermanentFilter | undefined | null {
+  const t = (texte ?? "").trim();
+  if (!t) return undefined;
+  if (t.toLowerCase() === "permanent") return { types: [], notTypes: ["instant", "sorcery"] };
+  if (/^(?:instant|sorcery|instant or sorcery)$/i.test(t)) return { types: t.toLowerCase().split(" or "), notTypes: [] };
+  const f = parsePermanentFilter(/^(?:non)?[a-z]+$/.test(t) && !/^(?:artifact|creature|enchantment|land|planeswalker|battle)$/.test(t) ? `${t} permanent` : t);
+  return f && !needsBattlefield(f) && !f.controller ? f : null;
+}
+
+/** Lit un événement ; `null` s'il n'est pas connu. `lire` : la lecture ordinaire d'une condition. */
+export function lireEvenement(t: string, lire: (t: string) => TriggerCondition | null): TriggerCondition | null {
+  let m: RegExpExecArray | null;
+  // --- Joueur ensorcelé, autre joueur ---
+  if ((m = /^enchanted (?:player|opponent) (casts|draws|loses|discards|sacrifices|gains) (.+)$/i.exec(t))) {
+    const c = lire(`a player ${m[1]} ${m[2]}`);
+    return c && !c.filter && c.on !== "evenement" ? { ...c, joueurEnchante: true } : null;
+  }
+  if ((m = /^another player (casts|draws|loses|discards|gains) (.+)$/i.exec(t))) {
+    const c = lire(`a player ${m[1]} ${m[2]}`);
+    return c && !c.filter && c.on !== "evenement" ? { ...c, autreJoueur: true } : null;
+  }
+  if (/^you attack enchanted player$/i.test(t)) return { on: "attackPlayer", whose: "you", joueurEnchante: true };
+  // --- Étapes ---
+  if ((m = /^the beginning of enchanted (?:player|opponent)'s (draw|end) step$/i.exec(t))) return { on: "step", step: m[1]!.toLowerCase() as "draw" | "end", whose: "any", enchanted: true };
+  if (/^the beginning of the end step of enchanted creature's controller$/i.test(t)) return { on: "step", step: "end", whose: "any", attachedController: true };
+  if (/^the beginning of each other player's draw step$/i.test(t)) return { on: "step", step: "draw", whose: "any", autreJoueur: true };
+  // --- Jetons, vie, pioche, dés ---
+  if ((m = /^you create an? ([A-Z][a-z]+) token$/.exec(t))) return lire(`a ${m[1]} token you control enters`);
+  if (/^one or more opponents lose life$/i.test(t)) return { on: "lifeLoss", whose: "opponent", batched: true };
+  if (/^you gain life for the first time during each of your turns$/i.test(t)) return { on: "lifeGain", whose: "you", nth: 1, theirTurn: true };
+  if ((m = /^(you|a player|an opponent) draws? (?:your|their) (second|third|fourth|fifth) card (each turn|in a turn|during their turn)$/i.exec(t))) {
+    return { on: "draw", whose: quiFait(m[1]!), nth: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[2]!.toLowerCase()]!, ...(/their turn/i.test(m[3]!) ? { theirTurn: true } : {}) };
+  }
+  if ((m = /^you roll a 1 or (\d)$/i.exec(t))) return { on: "diceRolled", whose: "you", min: 1, max: parseInt(m[1]!, 10) };
+  // Narcomoeba.
+  if (/^~ is put into your graveyard from your library$/i.test(t)) return { on: "toGraveyard", whose: "you", selfOnly: true, fromLibrary: true };
+  if ((m = /^enchanted (artifact|land|enchantment|creature|permanent) is put into a graveyard$/i.exec(t))) return lire(`enchanted ${m[1]} is put into a graveyard from the battlefield`);
+  if ((m = /^(an? .+?) is put into a player's graveyard from the battlefield$/i.exec(t))) return lire(`${m[1]} is put into a graveyard from the battlefield`);
+  // --- Déclencheurs d'état (603.8) ---
+  if ((m = /^~ has no ([a-z]+|\+1\/\+1|-1\/-1) counters on it$/i.exec(t))) return { on: "stateHolds", condition: { kind: "selfCounters", counter: m[1]!.toLowerCase(), max: 0 } };
+  // Drop of Honey, Last Laugh, Goblins of the Flarg : « there are no creatures on the battlefield », « you control a Dwarf ».
+  if (/^(?:there are no .+ on the battlefield|no .+ are on the battlefield|you control an? .+)$/i.test(t)) {
+    const etat = parseStaticCondition(t);
+    if (etat?.kind === "count" || (etat?.kind === "not" && etat.cond.kind === "count")) return { on: "stateHolds", condition: etat };
+  }
+  if (/^you're dealt combat damage$/i.test(t)) return evt({ ev: "blessures", joueur: "you", combat: true, lot: "tout" });
+  if (/^a player kicks a spell$/i.test(t)) return lire("a player casts a kicked spell");
+  // --- Attaques ---
+  // Party Dude : une fois pour toute la déclaration (603.2c).
+  if (/^one or more of your opponents are attacked$/i.test(t)) return evt({ ev: "attaques" });
+  if ((m = /^(one|two|three|four) or more creatures attack( you)?$/i.exec(t))) return { on: "attack", whose: "any", min: NOMBRES[m[1]!.toLowerCase()]!, ...(m[2] ? { defender: "you", playerOnly: true } : {}) };
+  if ((m = /^(~|equipped creature) and at least (one|two|three) other (.+?) attack$/i.exec(t))) {
+    const autres = parsePermanentFilter(m[3]!.replace(/s$/, ""));
+    return autres ? evt({ ev: "avecAutres", ...(m[1] === "~" ? {} : { attache: true }), min: NOMBRES[m[2]!.toLowerCase()]!, autres }) : null;
+  }
+  if ((m = /^you attack with ~ and another (.+)$/i.exec(t))) {
+    const autres = parsePermanentFilter(m[1]!);
+    return autres ? evt({ ev: "avecAutres", min: 1, autres }) : null;
+  }
+  if (/^equipped creature attacks the player with the most life or tied for most life$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true, defender: "mostLife" };
+  return lireFace(t) ?? lireMarqueurs(t) ?? lireMana(t) ?? lireBlessures(t) ?? lireCartes(t) ?? lireActivation(t) ?? lireAttache(t) ?? lireAction(t);
+}
+
+function lireFace(t: string): TriggerCondition | null {
+  const m = /^(~|equipped creature) (blocks or becomes blocked by|blocks|becomes blocked by) (.+)$/i.exec(t);
+  if (!m) return null;
+  const o = objet(m[3]!);
+  if (!o || o.subject || o.another) return null;
+  const quoi = m[2]!.toLowerCase();
+  return evt({ ev: "face", ...(m[1] === "~" ? {} : { attache: true }), ...(quoi.startsWith("blocks") ? { bloque: true } : {}), ...(quoi.includes("becomes") ? { bloquee: true } : {}), autre: sansPluriel(o), ...(o.pluriel ? { lot: true } : {}) });
+}
+
+function lireMarqueurs(t: string): TriggerCondition | null {
+  const G = "(\\+1\\/\\+1|-1\\/-1|(?!more\\b)[a-z]+)";
+  const m =
+    new RegExp(`^(an?|one or more) (?:${G} )?counters? (?:is|are) put on (.+)$`, "i").exec(t) ??
+    new RegExp(`^you put (an?|one or more) (?:${G} )?counters? on (.+)$`, "i").exec(t);
+  if (!m) return null;
+  // « planeswalkers you control », « one or more Humans you control » : un groupe, une seule fois.
+  const texte = /^(?:an?|another|one or more|~)\b|^~/i.test(m[3]!) ? m[3]! : `one or more ${m[3]!}`;
+  const o = objet(texte);
+  if (!o || o.subject === "attached") return null;
+  const un = /^an?$/i.test(m[1]!);
+  return evt({ ev: "marqueurs", genre: m[2]?.toLowerCase() ?? "*", objet: sansPluriel(o), ...(/^you put/i.test(t) ? { par: "you" } : {}), ...(un ? { parMarqueur: true } : {}), ...(o.pluriel ? { lot: true } : {}) });
+}
+
+function lireMana(t: string): TriggerCondition | null {
+  const engage = /^you tap (an|one or more) untapped (.+)$/i.exec(t);
+  if (engage) {
+    const o = objet(`${/^an$/i.test(engage[1]!) ? "a" : "one or more"} ${engage[2]!}`);
+    return o && !o.subject ? evt({ ev: "engage", objet: sansPluriel(o), ...(o.pluriel ? { lot: true } : {}) }) : null;
+  }
+  const sacrifie = /^you sacrifice one or more (other )?(.+)$/i.exec(t);
+  if (sacrifie) {
+    const o = objet(`one or more ${sacrifie[2]!}`);
+    return o && !needsBattlefield(o.filter) ? evt({ ev: "sacrifie", filtre: o.filter, ...(sacrifie[1] ? { autre: true } : {}) }) : null;
+  }
+  const m = /^(you|a player|an opponent) taps? (.+) for mana$/i.exec(t) ?? /^()(.+) is tapped for mana$/i.exec(t);
+  if (!m) return null;
+  const o = objet(m[2]!);
+  return o && !o.pluriel ? evt({ ev: "mana", par: m[1] ? quiFait(m[1]) : "any", objet: o }) : null;
+}
+
+type Blessures = Extract<Evenement, { ev: "blessures" }>;
+
+function lireBlessures(t: string): TriggerCondition | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^one or more (?:of your )?opponents are dealt (combat |noncombat )?damage$/i.exec(t))) return evt({ ev: "blessures", joueur: "opponent", ...genreDe(m[1]), lot: "tout" });
+  if ((m = /^(you|an opponent|a player) (?:is|are) dealt (\d+) or more (combat |noncombat )?damage by a single source$/i.exec(t))) return evt({ ev: "blessures", joueur: quiFait(m[1]!), min: parseInt(m[2]!, 10), ...genreDe(m[3]), lot: "destinataire" });
+  if (!(m = /^(.+?) deals? (?:(\d+) or more )?(combat |noncombat )?damage(?: to (.+))?$/i.exec(t))) return null;
+  const source = lireSource(m[1]!);
+  if (!source) return null;
+  const { pluriel, ...src } = source;
+  const dest = m[4] ? lireDestinataire(m[4]) : { lot: "source" as const };
+  if (!dest) return null;
+  return evt({ ev: "blessures", ...src, ...dest, ...(m[2] ? { min: parseInt(m[2], 10) } : {}), ...genreDe(m[3]), lot: pluriel ? "tout" : dest.lot });
+}
+
+const genreDe = (mot: string | undefined): Pick<Blessures, "combat" | "horsCombat"> => (/^noncombat/i.test(mot ?? "") ? { horsCombat: true } : mot ? { combat: true } : {});
+
+function lireSource(t: string): (Pick<Blessures, "objet" | "sort" | "par" | "couleurs" | "couleurChoisie" | "autre"> & { pluriel?: true }) | null {
+  let m: RegExpExecArray | null;
+  // « a source (you control) (other than ~) », « a source of the chosen color ».
+  if ((m = /^(an?|another) (?:(white|blue|black|red|green)(?: or (white|blue|black|red|green))? )?source( of the chosen color)?( you control| an opponent controls)?( other than ~)?$/i.exec(t))) {
+    const couleurs = [m[2], m[3]].filter((c): c is string => !!c).map((c) => COULEURS[c.toLowerCase()]!);
+    return { ...(couleurs.length > 0 ? { couleurs } : {}), ...(m[4] ? { couleurChoisie: true } : {}), ...(m[5] ? { par: /you control/i.test(m[5]) ? "you" : "opponent" } : {}), ...(m[6] || /^another$/i.test(m[1]!) ? { autre: true } : {}) };
+  }
+  // « an instant or sorcery spell you control », « a spell you control ».
+  if ((m = /^an? (?:(instant|sorcery|instant or sorcery) )?spell( you control| an opponent controls)?$/i.exec(t))) {
+    return { sort: m[1] ? m[1].toLowerCase().split(" or ") : [], ...(m[2] ? { par: /you control/i.test(m[2]) ? "you" : "opponent" } : {}) };
+  }
+  const o = objet(t);
+  if (!o || needsBattlefield(o.filter, true)) return null;
+  return { objet: sansPluriel(o), ...(o.pluriel ? { pluriel: true } : {}) };
+}
+
+function lireDestinataire(t: string): Pick<Blessures, "joueur" | "enchante" | "permanent" | "planeswalker" | "bataille" | "lot"> | null {
+  let m: RegExpExecArray | null;
+  if (/^you$/i.test(t)) return { joueur: "you", lot: "source" };
+  if ((m = /^(a player|an opponent|one of your opponents|defending player)$/i.exec(t))) return { joueur: /opponent/i.test(m[1]!) ? "opponent" : "any", lot: "destinataire" };
+  if (/^enchanted (?:player|opponent)$/i.test(t)) return { joueur: "any", enchante: true, lot: "destinataire" };
+  if (/^one or more of your opponents$/i.test(t)) return { joueur: "opponent", lot: "source" };
+  if ((m = /^(a player|an opponent) or (planeswalker|battle)$/i.exec(t))) return { joueur: quiFait(m[1]!), ...(/battle/i.test(m[2]!) ? { bataille: true } : { planeswalker: true }), lot: "destinataire" };
+  if ((m = /^(a creature|a permanent) or (player|opponent)$/i.exec(t))) return { joueur: /opponent/i.test(m[2]!) ? "opponent" : "any", permanent: sansPluriel(objet(m[1]!)!), lot: "destinataire" };
+  const o = objet(t);
+  if (!o || o.subject) return null;
+  return { permanent: sansPluriel(o), lot: o.pluriel ? "source" : "destinataire" };
+}
+
+function lireCartes(t: string): TriggerCondition | null {
+  let m: RegExpExecArray | null;
+  if (/^you discard ~$/i.test(t)) return evt({ ev: "defausse", par: "you", soi: true });
+  if (/^a spell or ability an opponent controls causes you to discard ~$/i.test(t)) return evt({ ev: "defausse", par: "you", soi: true, cause: "opponent" });
+  if ((m = /^(you|an opponent|a player|one or more players) discards? (one or more|an?) (?:(.+?) )?cards?( for the first time each turn)?$/i.exec(t))) {
+    const carte = filtreCarte(m[3]);
+    if (carte === null) return null;
+    const lot = /^one/i.test(m[2]!);
+    return evt({ ev: "defausse", par: quiFait(m[1]!), ...(carte ? { carte } : {}), ...(lot ? { lot: true } : {}), ...(m[4] ? { premier: true } : {}) });
+  }
+  if ((m = /^(you|an opponent|a player) mills? one or more (?:(.+?) )?cards$/i.exec(t))) {
+    const carte = filtreCarte(m[2]);
+    return carte === null ? null : evt({ ev: "meule", par: quiFait(m[1]!), ...(carte ? { carte } : {}) });
+  }
+  if ((m = /^(one or more|an?) (?:(.+?) )?cards? (?:is|are) put into (your|an opponent's|a player's|a) graveyard(?: from (anywhere|your library|your hand|a library))?( for the first time each turn)?$/i.exec(t))) {
+    const carte = filtreCarte(m[2]);
+    if (carte === null) return null;
+    const lot = /^one/i.test(m[1]!);
+    if (m[5] && !lot) return null;
+    const de = /library/i.test(m[4] ?? "") ? "library" : /hand/i.test(m[4] ?? "") ? "hand" : undefined;
+    return evt({ ev: "cimetiere", qui: quiFait(m[3]!.replace(/^your$/i, "you")), ...(carte ? { carte } : {}), ...(lot ? { lot: true } : {}), ...(de ? { de: de as Zone } : {}), ...(m[5] ? { premier: true } : {}) });
+  }
+  if ((m = /^(one or more|an?) (?:(.+?) )?cards? leaves? (your|an opponent's|a) graveyard$/i.exec(t))) {
+    const carte = filtreCarte(m[2]);
+    return carte === null ? null : evt({ ev: "cimetiere", quitte: true, qui: quiFait(m[3]!.replace(/^your$/i, "you")), ...(carte ? { carte } : {}), ...(/^one/i.test(m[1]!) ? { lot: true } : {}) });
+  }
+  return null;
+}
+
+function lireActivation(t: string): TriggerCondition | null {
+  let m: RegExpExecArray | null;
+  if (/^you activate ~'s outlast ability$/i.test(t)) return evt({ ev: "active", par: "you", genre: "outlast", soi: true });
+  if ((m = /^(you|a player|an opponent) activates? an? (.+)$/i.exec(t))) {
+    const par = quiFait(m[1]!);
+    const quoi = m[2]!;
+    let n: RegExpExecArray | null;
+    if ((n = /^(exhaust|boast) ability$/i.exec(quoi))) return evt({ ev: "active", par, genre: n[1]!.toLowerCase() as "exhaust" | "boast" });
+    if ((n = /^loyalty ability of an? ([A-Z][a-z]+) planeswalker$/.exec(quoi))) return evt({ ev: "active", par, loyaute: n[1]! });
+    if (/^ability that isn't a mana ability$/i.test(quoi)) return evt({ ev: "active", par });
+    if (/^ability that targets a creature or player$/i.test(quoi)) return evt({ ev: "active", par, cible: { creature: true, joueur: true } });
+    if ((n = /^ability of an? (.+) that isn't a mana ability$/i.exec(quoi))) {
+      const source = parsePermanentFilter(n[1]!);
+      return source && !needsBattlefield(source) && !source.controller ? evt({ ev: "active", par, source }) : null;
+    }
+  }
+  return null;
+}
+
+function lireAttache(t: string): TriggerCondition | null {
+  const m = /^(an? .+?) becomes attached to (~|an? .+)$/i.exec(t);
+  if (!m) return null;
+  const aura = /^an? Aura( you control)?$/i.exec(m[1]!);
+  const hote = objet(m[2]!);
+  if (!aura || !hote || hote.pluriel) return null;
+  return evt({ ev: "attache", aura: { filter: { types: [], notTypes: [], subtype: "Aura", ...(aura[1] ? { controller: "you" } : {}) } }, hote });
+}
+
+const ACTIONS: [RegExp, Extract<Evenement, { ev: "action" }>][] = [
+  [/^you foretell a card$/i, { ev: "action", action: "presage", par: "you" }],
+  [/^~ becomes plotted$/i, { ev: "action", action: "complote", soi: true }],
+  [/^you face a dilemma$/i, { ev: "action", action: "dilemme", par: "you" }],
+  [/^you get one or more \{E\}$/i, { ev: "action", action: "energie", par: "you" }],
+  [/^you pay life$/i, { ev: "action", action: "pvPayes", par: "you" }],
+  [/^an opponent shuffles their library$/i, { ev: "action", action: "melange", par: "opponent" }],
+  [/^a spell or ability causes a player to shuffle their library$/i, { ev: "action", action: "melange", par: "any" }],
+  [/^~ crews a Vehicle$/i, { ev: "action", action: "pilote", soi: true }],
+  [/^~ becomes saddled for the first time each turn$/i, { ev: "action", action: "selle", soi: true, premier: true }],
+];
+
+function lireAction(t: string): TriggerCondition | null {
+  for (const [re, quoi] of ACTIONS) if (re.test(t)) return evt(quoi);
+  // Baral : « a spell or ability you control counters a spell » (`joueur` de l'événement : celui qui contrecarre) ; Multani's Presence : « a spell you've cast is countered ».
+  if (/^a spell or ability you control counters a spell$/i.test(t)) return evt({ ev: "action", action: "contre", par: "you" });
+  if (/^a spell you've cast is countered$/i.test(t)) return evt({ ev: "action", action: "contre", soi: true });
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vérification
+
+type Source = { instanceId: CardInstanceId; controllerId: PlayerId };
+
+function joueurOk(g: GameState, w: Whose, moi: PlayerId, joueur: PlayerId): boolean {
+  if (w === "any") return true;
+  if (w === "you") return joueur === moi;
+  return joueur !== moi && !areTeammates(g, joueur, moi);
+}
+
+/** L'objet sur le champ de bataille ; `vu` : comme il était, s'il est parti avec l'événement (603.10a). */
+function objetOk(g: GameState, o: Objet, cardId: CardInstanceId | undefined, source: Source, vu?: CardInstance): boolean {
+  if (!cardId) return false;
+  if (o.subject === "self") return cardId === source.instanceId;
+  if (o.subject === "attached") return g.cards[source.instanceId]?.attachedTo === cardId;
+  if (cardId === source.instanceId && o.another && !o.orSelf) return false;
+  if (cardId === source.instanceId && o.orSelf) return true;
+  const card = vu ?? g.cards[cardId];
+  return !!card && precisionsTiennent(g, o, { cardId, controllerId: card.controllerId }, source) && matchesPermanent(g, card, o.filter, source.controllerId);
+}
+
+function carteOk(g: GameState, f: PermanentFilter | undefined, id: CardInstanceId): boolean {
+  const card = g.cards[id];
+  return !!card && (!f || matchesCardInHand(g, card, f, card.ownerId));
+}
+
+export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, source: Source): boolean {
+  const q = c.quoi;
+  const moi = source.controllerId;
+  switch (q.ev) {
+    case "blessures":
+      return event.type === "damageDealt" && blessuresTiennent(g, q, event, source);
+    case "marqueurs":
+      return event.type === "countersPut" && (q.genre === "*" || event.kind === q.genre) && (!q.par || event.by === moi) && objetOk(g, q.objet, event.cardId, source);
+    case "attaques":
+      return event.type === "playerAttacked" && joueurOk(g, "opponent", moi, event.playerId);
+    case "engage":
+      return event.type === "tapped" && event.by === moi && objetOk(g, q.objet, event.cardId, source);
+    case "sacrifie":
+      if (event.type !== "sacrificed" || event.controllerId !== moi || (q.autre && event.cardId === source.instanceId)) return false;
+      return permanentMatches({ typeLine: event.typeLine, controllerId: event.controllerId, tapped: false, attacking: false, blocking: false, isToken: event.isToken }, q.filtre, moi);
+    case "mana":
+      return event.type === "tapped" && !!event.forMana && joueurOk(g, q.par, moi, event.controllerId) && objetOk(g, q.objet, event.cardId, source);
+    case "face": {
+      const moiMeme = q.attache ? g.cards[source.instanceId]?.attachedTo : source.instanceId;
+      if (!moiMeme) return false;
+      if (event.type === "blocks") return !!q.bloque && event.cardId === moiMeme && objetOk(g, q.autre, g.combat?.blockers[event.cardId], source);
+      return event.type === "blockedBy" && !!q.bloquee && event.cardId === moiMeme && objetOk(g, q.autre, event.blockerId, source);
+    }
+    case "defausse":
+      if (event.type !== "discarded" || !joueurOk(g, q.par, moi, event.playerId) || (q.premier && event.dejaVu?.includes(genreCarte(q.carte)))) return false;
+      if (q.soi && event.cardId !== source.instanceId) return false;
+      if (q.cause && (!event.cause || !joueurOk(g, "opponent", moi, event.cause))) return false;
+      return carteOk(g, q.carte, event.cardId);
+    case "cimetiere":
+      if (event.type !== (q.quitte ? "leftGraveyard" : "toGraveyard") || !("playerId" in event) || !("cardId" in event)) return false;
+      // Un jeton n'est pas une carte (111.6, 108.2b).
+      if (!joueurOk(g, q.qui, moi, event.playerId) || g.cards[event.cardId as CardInstanceId]?.isToken) return false;
+      if (q.de && (event.type !== "toGraveyard" || event.from !== q.de)) return false;
+      if (q.premier && (event.type !== "toGraveyard" || event.dejaVu?.includes(genreCarte(q.carte)))) return false;
+      return carteOk(g, q.carte, event.cardId as CardInstanceId);
+    case "meule":
+      return event.type === "milled" && joueurOk(g, q.par, moi, event.playerId) && event.cardIds.some((id) => carteOk(g, q.carte, id));
+    case "active": {
+      if (event.type !== "activated" || !joueurOk(g, q.par, moi, event.playerId)) return false;
+      if (q.genre && event.genre !== q.genre) return false;
+      if (q.soi && event.sourceId !== source.instanceId) return false;
+      if (q.loyaute && !(event.loyalty && new RegExp(`\\bPlaneswalker\\b.*—.*\\b${q.loyaute}\\b`).test(event.typeLine))) return false;
+      if (q.source && !permanentMatches({ typeLine: event.typeLine, controllerId: event.playerId, tapped: false, attacking: false, blocking: false }, q.source, moi)) return false;
+      if (q.cible) {
+        const cibles = g.cards[event.cardId]?.targets ?? [];
+        if (!cibles.some((x) => (x.kind === "player" ? true : g.cards[x.id]?.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, g.cards[x.id]!))))) return false;
+      }
+      return true;
+    }
+    case "attache":
+      return event.type === "attache" && objetOk(g, q.aura, event.cardId, source) && objetOk(g, q.hote, event.hostId, source);
+    case "avecAutres": {
+      if (event.type !== "attackDeclared") return false;
+      const moiMeme = q.attache ? g.cards[source.instanceId]?.attachedTo : source.instanceId;
+      if (!moiMeme || event.attackers[moiMeme] === undefined) return false;
+      return Object.keys(event.attackers).filter((id) => id !== moiMeme && !!g.cards[id] && matchesPermanent(g, g.cards[id]!, q.autres, moi)).length >= q.min;
+    }
+    case "action":
+      if (event.type !== "action" || event.action !== q.action || (q.premier && !event.premier)) return false;
+      if (q.action === "contre" && q.soi) return !!event.cardId && event.lanceur === moi;
+      if (q.soi && event.cardId !== source.instanceId) return false;
+      return !q.par || joueurOk(g, q.par, moi, event.playerId);
+  }
+}
+
+function blessuresTiennent(g: GameState, q: Blessures, event: Extract<TriggerEvent, { type: "damageDealt" }>, source: Source): boolean {
+  if ((q.combat && !event.combat) || (q.horsCombat && event.combat) || !(event.amount > 0) || (q.min !== undefined && event.amount < q.min)) return false;
+  // --- La source des blessures ---
+  if (q.par && !joueurOk(g, q.par, source.controllerId, event.controllerId)) return false;
+  if (q.autre && event.cardId === source.instanceId) return false;
+  const carte = g.cards[event.cardId];
+  if (q.couleurs || q.couleurChoisie) {
+    const couleurs = carte ? colorsOf(g, carte) : [];
+    const voulues = q.couleurs ?? [g.cards[source.instanceId]?.chosenType ?? ""];
+    if (!voulues.some((c) => couleurs.includes(c))) return false;
+  }
+  if (q.sort) {
+    if (!event.sort) return false;
+    const data = carte && g.cardData[carte.cardId];
+    const type = data?.faces?.[carte!.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+    if (q.sort.length > 0 && !q.sort.some((x) => new RegExp(`\\b${x}\\b`, "i").test(type))) return false;
+  }
+  if (q.objet) {
+    if (q.objet.subject === "attached") {
+      if (!(event.attachments ?? []).some((a) => a.cardId === source.instanceId)) return false;
+    } else if (q.objet.subject === "self") {
+      if (event.cardId !== source.instanceId) return false;
+    } else {
+      // Un permanent, vu comme il était s'il est mort des mêmes blessures (603.10a).
+      if (!event.was) return false;
+      const vu = carte?.zone === "battlefield" ? undefined : ({ ...(carte ?? { instanceId: event.cardId, ownerId: event.controllerId, tapped: false, faceDown: false, counters: {} }), zone: "battlefield", controllerId: event.controllerId, cardId: event.was.dataId, faceIndex: event.was.faceIndex } as CardInstance);
+      if (!objetOk(g, q.objet, event.cardId, source, vu)) return false;
+    }
+  }
+  // --- Le destinataire ---
+  if (event.playerId) {
+    if (q.enchante) return g.cards[source.instanceId]?.attachedPlayer === event.playerId;
+    if (q.joueur) return joueurOk(g, q.joueur, source.controllerId, event.playerId);
+    return !q.permanent;
+  }
+  if (!event.targetId) return false;
+  if (!q.joueur && !q.permanent) return true;
+  const cible = g.cards[event.targetId];
+  if (!cible) return false;
+  const type = cardTypeLine(g, cible);
+  if (q.planeswalker && /\bPlaneswalker\b/.test(type)) return true;
+  if (q.bataille && /\bBattle\b/.test(type)) return true;
+  if (!q.permanent) return false;
+  // La créature blessée peut être morte de ces blessures : vue comme elle était (603.10a).
+  return objetOk(g, q.permanent, event.targetId, source, cible.zone === "battlefield" ? undefined : ({ ...cible, zone: "battlefield", controllerId: cible.lastKnown?.controllerId ?? cible.controllerId } as CardInstance));
+}
+
+/** Les types suivis par `genreCarte` : ceux d'une carte présente, et les autres niés (« nonland »). */
+const TYPES_SUIVIS = ["artifact", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"];
+
+/** « … for the first time each turn » (Rielle) : note sur chaque événement les sortes de cartes déjà vues ce tour, puis ajoute celles de cette action (simultanées, 603.2c). */
+export function noterCartesVues(g: GameState, events: TriggerEvent[]): void {
+  const suivis = events.filter((e): e is Extract<TriggerEvent, { type: "discarded" | "toGraveyard" }> => e.type === "discarded" || e.type === "toGraveyard");
+  if (suivis.length === 0) return;
+  const avant = g.turn.cartesVues?.tour === g.turn.number ? g.turn.cartesVues.par : {};
+  const apres: Record<string, string[]> = { ...avant };
+  for (const e of suivis) {
+    const cle = `${e.type}:${e.playerId}`;
+    if (avant[cle]) e.dejaVu = avant[cle];
+    const carte = g.cards[e.cardId];
+    const type = carte ? cardTypeLine(g, carte).toLowerCase() : "";
+    apres[cle] = [...new Set([...(apres[cle] ?? []), "toute", ...TYPES_SUIVIS.map((t) => (type.includes(t) ? t : `non-${t}`))])];
+  }
+  g.turn.cartesVues = { tour: g.turn.number, par: apres };
+}
+
+/** « for the first time each turn » : la sorte de cartes suivie dans le tour. */
+export const genreCarte = (f: PermanentFilter | undefined): string => (!f ? "toute" : f.types[0] ? f.types[0] : f.notTypes[0] ? `non-${f.notTypes[0]}` : "autre");
+
+// ---------------------------------------------------------------------------------------------
+// Regroupement et référents
+
+/** Clé des événements simultanés qui ne déclenchent la capacité qu'une fois (603.2c) ; `undefined` : une fois par événement. */
+export function cleDuLot(c: TriggerCondition, event: TriggerEvent): string | undefined {
+  if (c.on === "tapped" && c.batched) return "engages";
+  if (c.on !== "evenement") return undefined;
+  const q = c.quoi;
+  if (q.ev === "blessures" && event.type === "damageDealt") {
+    if (q.lot === "tout") return "tout";
+    return q.lot === "source" ? event.cardId : `${event.cardId}>${event.playerId ?? event.targetId}`;
+  }
+  if (q.ev === "attaques" || q.ev === "sacrifie" || (q.ev === "engage" && q.lot)) return q.ev;
+  if (q.ev === "marqueurs" && q.lot) return "marqueurs";
+  if (q.ev === "face" && q.lot) return "face";
+  if ((q.ev === "defausse" || q.ev === "cimetiere") && q.lot && "playerId" in event) return q.ev === "defausse" ? `joueur:${event.playerId}` : "cartes";
+  return undefined;
+}
+
+/** Combien de fois l'événement déclenche la capacité : « whenever a +1/+1 counter is put on … » une fois par marqueur. */
+export function repetitions(c: TriggerCondition, event: TriggerEvent): number {
+  return c.on === "evenement" && c.quoi.ev === "marqueurs" && c.quoi.parMarqueur && event.type === "countersPut" ? event.amount : 1;
+}
+
+/** L'objet de l'événement qui entre dans le lot (« those creatures »). */
+export function objetDuLot(event: TriggerEvent): CardInstanceId | undefined {
+  if (event.type === "blockedBy") return event.blockerId;
+  if (event.type === "damageDealt") return event.targetId;
+  return "cardId" in event ? event.cardId : undefined;
+}
+
+/** La quantité de l'événement (« that many », « that much »), additionnée dans un lot. */
+export function montantDe(event: TriggerEvent): number {
+  return "amount" in event && typeof event.amount === "number" ? event.amount : 1;
+}
+
+/** Ce que l'effet désigne : « that creature », « that player », « that source's controller », « that many ». */
+export function referentsEvenement(g: GameState, c: Condition, event: TriggerEvent, ability: StackAbility, montant: number | undefined): void {
+  const q = c.quoi;
+  ability.eventAmount = montant ?? montantDe(event);
+  const carte = (id: CardInstanceId | undefined, zone?: Zone) => {
+    if (!id) {
+      delete ability.eventCardId;
+      delete ability.eventZone;
+      return;
+    }
+    ability.eventCardId = id;
+    if (zone) ability.eventZone = zone;
+  };
+  if (q.ev === "blessures" && event.type === "damageDealt") {
+    // Un permanent blessé précis (« destroy that creature ») ; sinon la source des blessures (« that source »).
+    carte(q.permanent && q.lot === "destinataire" ? event.targetId : event.cardId);
+    // « a source deals damage to you, … that source's controller » : le contrôleur de la source ; sinon le joueur blessé.
+    if (q.joueur === "you" || /\bthat (?:source|creature|permanent)'s controller\b|\bits controller\b/i.test(ability.text)) ability.eventPlayerId = event.controllerId;
+    else if (event.playerId) ability.eventPlayerId = event.playerId;
+  } else if (q.ev === "mana" && event.type === "tapped") {
+    carte(event.cardId);
+    ability.eventPlayerId = event.controllerId;
+  } else if (q.ev === "engage" && event.type === "tapped") {
+    carte(event.cardId);
+  } else if (q.ev === "face") {
+    carte(event.type === "blocks" ? g.combat?.blockers[event.cardId] : event.type === "blockedBy" ? event.blockerId : undefined);
+  } else if (q.ev === "marqueurs" && event.type === "countersPut") {
+    carte(event.cardId);
+  } else if ((q.ev === "defausse" || q.ev === "cimetiere") && "cardId" in event) {
+    carte(event.cardId as CardInstanceId, q.ev === "cimetiere" && q.quitte ? undefined : "graveyard");
+  } else if (q.ev === "attache" && event.type === "attache") {
+    carte(event.cardId);
+  } else if (q.ev === "action" && event.type === "action") {
+    carte(event.autreId ?? event.cardId);
+    ability.eventPlayerId = event.playerId;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Garde-fou
+
+/** L'effet lu viserait un autre objet que celui de la phrase : la ligne reste « à la main ». */
+export function corpsMalCompris(c: TriggerCondition, effets: Effect[]): boolean {
+  if (c.on !== "evenement") return false;
+  // Groundchuck & Dirtbag : « Whenever you tap a land for mana, add {G} » est une capacité de mana, qui n'utilise pas la pile (605.4a).
+  if (c.quoi.ev === "mana" && effets.some((e) => e.type === "mana" || e.type === "manaAny")) return true;
+  // Arthur, Marigold Knight : « Return that creature … at end of combat » : celle que l'effet vient de mettre en jeu, pas une créature bloquée.
+  return c.quoi.ev !== "face" && effets.some((e) => e.type === "toHandAtEndOfCombat");
+}

@@ -826,6 +826,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé le coût demandé.`);
         break;
       }
+      // Baral, Multani's Presence : le sort contrecarré, qui l'avait lancé et qui le contrecarre (701.6a).
+      emit(g, { type: "action", action: "contre", playerId: caster.id, cardId: c.instanceId, lanceur: c.controllerId });
       // 614 : « exile it instead » / « put it on top of its owner's library instead ».
       const moved = moveCardTo(g, c.instanceId, effect.instead === "exile" ? "exile" : effect.instead === "libraryTop" ? "library" : "graveyard", "top");
       // Transcendent Dragon : « … exile it instead …, then you may cast it » : la carte exilée ainsi (`castFree`).
@@ -843,6 +845,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           log(g, null, `${name} ne peut pas être contré(e).`);
           continue;
         }
+        emit(g, { type: "action", action: "contre", playerId: caster.id, cardId: c.instanceId, lanceur: c.controllerId });
         moveCardTo(g, c.instanceId, "graveyard", "top");
         log(g, null, `${name} est contré(e).`);
       }
@@ -891,6 +894,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         log(g, null, `${name} ne peut pas être contré(e).`);
         break;
       }
+      // Chalice of the Void, garde : contrecarrer un sort (701.6a) se voit aussi (Multani's Presence, Baral).
+      if (!c.ability) emit(g, { type: "action", action: "contre", playerId: caster.id, cardId: c.instanceId, lanceur: c.controllerId });
       moveCardTo(g, c.instanceId, "graveyard", "top");
       log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par ${sourceName}.`);
       break;
