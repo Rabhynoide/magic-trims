@@ -11,7 +11,7 @@ export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", blac
 export const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
 
 /** Pluriels irréguliers des types de créature. */
-const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", aurochs: "Aurochs" };
+const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", aurochs: "Aurochs", allies: "Ally" };
 
 
 export function capitalize(w: string): string {

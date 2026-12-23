@@ -508,6 +508,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Abandoned Campground : « This land enters tapped unless a player has 13 or less life. »
   if ((m = /^~ enters tapped unless a player has (\d+) or less life$/i.exec(l))) return { kind: "entersTapped", unlessAnyLifeAtMost: parseInt(m[1]!, 10) };
+  // Rivendell, Argoth, Chocobo Camp : « enters tapped unless you control a legendary creature » ; Horned Loch-Whale : « unless it's your turn » (condition générale, évaluée à l'arrivée).
+  if ((m = /^~ enters tapped unless (.+)$/i.exec(l)) && !/\bor (?:fewer|more|less)\b/i.test(m[1]!)) {
+    const cond = parseStaticCondition(m[1]!);
+    if (cond) return { kind: "entersTapped", unlessCond: cond };
+  }
   // 103.6a : Leylines.
   // Gemstone Caverns : « … and you're not the starting player, you may begin the game with ~ on the battlefield with a luck counter on it. If you do, exile a card from your hand. »
   if ((m = /^if (?:~|this card) is in your opening hand( and you're not the starting player)?, you may begin the game with (?:it|~) on the battlefield(?: with an? ([a-z]+) counter on it)?(?:\. if you do, (exile a card from your hand))?$/i.exec(l))) {
@@ -1033,6 +1038,18 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^~ can't attack alone$/i.test(l)) return { kind: "attackAlone" };
   if (/^~ can only attack alone$/i.test(l)) return { kind: "onlyAttackAlone" };
+  // Chained Throatseeker, Crown-Hunter Hireling, Vantress Gargoyle : l'état du joueur défenseur.
+  if ((m = /^~ can't attack unless defending player (is poisoned|is the monarch|has (\w+) or more cards in their graveyard)$/i.exec(l))) {
+    if (/poisoned/i.test(m[1]!)) return { kind: "attackDefenderState", state: "poisoned" };
+    if (/monarch/i.test(m[1]!)) return { kind: "attackDefenderState", state: "monarch" };
+    const n = NUMBER_WORDS[m[2]!.toLowerCase()] ?? parseInt(m[2]!, 10);
+    if (Number.isInteger(n)) return { kind: "attackDefenderState", state: "graveyard", min: n };
+  }
+  // Lurking Green Dragon : « … unless defending player controls a creature with flying » (le sujet « creatures with flying » vaut pour tous les joueurs).
+  if ((m = /^~ can't attack (unless|if) defending player controls an? ([a-z]+) with ([a-z ]+)$/i.exec(l))) {
+    const f = parsePermanentSubject(`${m[2]!}s you control with ${m[3]!}`);
+    if (f && f.withKeyword) return { kind: "attackDefender", filter: { ...f, whose: "all" }, unless: m[1]!.toLowerCase() === "unless" };
+  }
   if ((m = /^~ can't attack (unless|if) defending player controls an? (.+)$/i.exec(l))) {
     const filter = parsePermanentGroup(m[2]!, "all");
     if (filter) return { kind: "attackDefender", filter, unless: m[1]!.toLowerCase() === "unless" };

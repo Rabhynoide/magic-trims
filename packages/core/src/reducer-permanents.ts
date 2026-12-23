@@ -5,6 +5,7 @@ import { type TriggerEvent } from "./triggers.js";
 import { opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
+import { staticConditionHolds } from "./statics-conditions.js";
 import { type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -35,6 +36,7 @@ export function entersUntapped(g: GameState, card: CardInstance, choice: boolean
       .reduce((n, id) => n + g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(currentTypeLine(g, g.cards[c]!))).length, 0);
     return lands >= s.unlessOpponentLands;
   }
+  if (s.unlessCond) return staticConditionHolds(g, s.unlessCond, card);
   if (s.unlessAnyLifeAtMost !== undefined) return g.turnOrder.some((id) => !g.players[id]!.hasConceded && g.players[id]!.life <= s.unlessAnyLifeAtMost!);
   if (s.unlessControl) {
     const types = s.unlessControl;

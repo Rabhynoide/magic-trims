@@ -195,13 +195,15 @@ const ZONES: [RegExp, Pick<Extract<CountSpec, { kind: "cards" }>, "zones" | "who
   [/^in (?:all graveyards|each graveyard)$/i, { zones: ["graveyard"], whose: "all" }],
   [/^in your opponents' hands$/i, { zones: ["hand"], whose: "opponents" }],
   [/^in all players' hands$/i, { zones: ["hand"], whose: "all" }],
+  // Ketramose : « seven or more cards in exile » (toutes les exils, de tous les joueurs).
+  [/^in exile$/i, { zones: ["exile"], whose: "all" }],
   [/^you own in exile$/i, { zones: ["exile"], whose: "you" }],
   [/^you own in exile and in your graveyard$/i, { zones: ["exile", "graveyard"], whose: "you" }],
 ];
 
 /** « black creature cards in your graveyard », « cards named ~ in all graveyards », « instant and sorcery cards you own in exile and in your graveyard ». */
 export function parseCartes(text: string): Extract<CountSpec, { kind: "cards" }> | null {
-  const m = /^(other )?(?:(.+?) )?cards?(?: (named .+?|with (?:a )?cycling(?: ability)?))? (you own in exile and in your graveyard|you own in exile|in (?:your graveyard|your library|your hand|all graveyards|each graveyard|your opponents' hands|all players' hands))(?: that(?:'s| are) (.+))?$/i.exec(text.trim());
+  const m = /^(other )?(?:(.+?) )?cards?(?: (named .+?|with (?:a )?cycling(?: ability)?))? (you own in exile and in your graveyard|you own in exile|in (?:your graveyard|your library|your hand|all graveyards|each graveyard|your opponents' hands|all players' hands|exile))(?: that(?:'s| are) (.+))?$/i.exec(text.trim());
   if (!m) return null;
   const zone = ZONES.find(([re]) => re.test(m[4]!))!;
   const own = /^in your (\w+)$/i.exec(m[4]!);
