@@ -610,6 +610,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^counters can't be put on ((?:(?:artifacts|creatures|enchantments|lands|planeswalkers|battles)(?:, (?:or )?| or )?)+)$/i.exec(l))) {
     return { kind: "noCountersOn", types: m[1]!.split(/, or |, | or /).map((t) => t.toLowerCase().replace(/s$/, "")) };
   }
+  if ((m = /^(players|your opponents) can't search libraries$/i.exec(l))) return { kind: "cantSearch", who: /^players/i.test(m[1]!) ? "all" : "opponents" };
+  if (/^if an opponent would search a library, that player searches the top four cards of that library instead$/i.test(l)) return { kind: "searchOnlyTop", count: 4 };
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };

@@ -1,5 +1,5 @@
 import { matchesCardInHand, type Effect, type Target, typeLineMatches } from "./effects.js";
-import { looksAtTop, playsTopRevealed, searchHijacker, typeLineHasCreatureType } from "./statics.js";
+import { fouillable, looksAtTop, playsTopRevealed, searchHijacker, typeLineHasCreatureType } from "./statics.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, apnapRank, chooseDiscardSeatKey, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";
 import { manaOptions } from "./mana.js";
@@ -120,7 +120,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
       card.cardChoice = { index: searchZoneKey(index), options: SEARCH_ZONE_OPTIONS.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: "Où chercher : dans ta bibliothèque, dans ton cimetière, ou dans les deux ?", ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
       return true;
     }
-    options = zones === "graveyard" ? [] : (libraryOwner ?? searcher).zones.library.filter(fits);
+    options = zones === "graveyard" ? [] : (fouillable(g, searcher.id, (libraryOwner ?? searcher).id) ?? []).filter(fits);
     if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
     const what = [
       effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.nonlegendary ? "non légendaire" : "", effect.snow ? "de neige" : "", effect.colorless ? "incolore" : "", effect.notSubtype ? `non-${effect.notSubtype}` : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),

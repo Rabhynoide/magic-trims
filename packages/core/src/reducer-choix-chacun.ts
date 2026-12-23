@@ -1,3 +1,4 @@
+import { fouillable } from "./statics.js";
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
 import { creatureStats, isCreature } from "./combat.js";
@@ -47,7 +48,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
       const key = eachSearchKey(index, seat);
       if (card.choices?.[key]) continue;
-      const options = p.zones.library.filter((id) => /\bBasic\b/.test(faceTypeLine(g, g.cards[id]!, 0)) && /\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+      const options = (fouillable(g, p.id, p.id) ?? []).filter((id) => /\bBasic\b/.test(faceTypeLine(g, g.cards[id]!, 0)) && /\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [key]: [] };
         continue;
@@ -68,7 +69,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
       if (p.id === controller.id) {
         for (const o of order) for (const id of card.choices?.[eachSearchKey(index, o.seat)] ?? []) if (g.cards[id]) addRevealed(g, g.cards[id]!, g.turnOrder);
       }
-      const options = [...p.zones.library];
+      const options = [...(fouillable(g, p.id, p.id) ?? [])];
       const count = Math.min(options.length, p.id === controller.id ? effect.you : effect.others);
       if (count === options.length) {
         card.choices = { ...(card.choices ?? {}), [key]: options };
@@ -85,7 +86,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
       const key = eachSearchKey(index, seat);
       if (card.choices?.[key]) continue;
-      const options = p.zones.library.filter((id) => {
+      const options = (fouillable(g, controller.id, p.id) ?? []).filter((id) => {
         const tl = faceTypeLine(g, g.cards[id]!, 0);
         return effect.types.every((t) => (t === "nonland" ? !/\bLand\b/.test(tl) : new RegExp(`\\b${t}\\b`, "i").test(tl)));
       });

@@ -116,6 +116,9 @@ export interface EtatDessus {
   /** Toutes les cartes, dans l'ordre, et leur zone de départ. */
   ids: CardInstanceId[];
   zone: Zone;
+  /** Recherche (`topSearch`) : les cartes trouvées ailleurs que dans `zone`, et les bibliothèques fouillées (à mélanger par `topShuffle`). */
+  zoneDe?: Record<CardInstanceId, Zone>;
+  fouillees?: PlayerId[];
   /** « it », « that card » : la carte trouvée par « until », ou la dernière choisie. */
   hits: CardInstanceId[];
   /** Les cartes de la dernière prise (« If you put a Town card into your hand this way »). */

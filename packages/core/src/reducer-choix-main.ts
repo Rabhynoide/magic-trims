@@ -1,7 +1,7 @@
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, matchesCardInHand, permanentLabel, type Effect, typeLineMatches } from "./effects.js";
 import { manaValueOfCost } from "./triggers.js";
-import { staticConditionHolds, suspendInfo, typeLineHasCreatureType, sharesCreatureType } from "./statics.js";
+import { fouillable, staticConditionHolds, suspendInfo, typeLineHasCreatureType, sharesCreatureType } from "./statics.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { TYPE_FR } from "./reducer-effets.js";
 import { faceTypeLine } from "./reducer-mana.js";
@@ -112,7 +112,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     const sacrificed = card.ability?.eventDataId ? g.cardData[card.ability.eventDataId] : undefined;
     const face = sacrificed?.faces?.[card.ability?.eventFaceIndex ?? 0] ?? sacrificed;
     const options = sacrificed
-      ? controller.zones.library.filter((id) => {
+      ? (fouillable(g, controller.id, controller.id) ?? []).filter((id) => {
           const d = g.cardData[g.cards[id]!.cardId];
           const f = d?.faces?.[0] ?? d;
           return !!d && !!f && /\bCreature\b/.test(f.typeLine) && d.manaValue === sacrificed.manaValue + effect.mvPlus &&

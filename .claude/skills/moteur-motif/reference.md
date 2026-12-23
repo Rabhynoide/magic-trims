@@ -20,6 +20,7 @@ Fichiers clés de `packages/core/src/` :
 | # | Fichier | Familles |
 |---|---|---|
 | 0 | `dessus.ts` | Dessus de la bibliothèque : seulement à la **relecture** (`options.dessus`) d'un texte que les autres lecteurs ne lisent pas entier, gardée si tout est lu. `topLook` (regarder, révéler, « until »), `topTake` (prises, filtre `FiltreCarte`), `topRest`, `topReveal`, condition `ifTop` sur n'importe quel effet (« If it's a … card », « Otherwise », « If you do / don't ») ; exécution `spell-exec/dessus.ts`, état `state.top` ; corps de déclencheur : `corpsDessus` (`triggers-corps.ts`). |
+| 0 | `fouille.ts` | Recherche dans la bibliothèque, appelée par `dessus.ts` (même relecture) : `topSearch` (qui, où, lots de `FiltreCarte`, noms différents, valeur totale), `topShuffle` ; les cartes trouvées se prennent ensuite par `topTake` / `topRest` / `ifTop`. Exécution `spell-exec/fouille.ts` ; « can't search » : `fouillable`. |
 | 1 | `tete.ts` | Phrases reformulées et conditions de tête : réécritures de la phrase (Jolrael, Lisette), choix du méchant, pile ou face, clash, votes, lignes de table de dé et phrases de suite attendues. |
 | 2 | `mana-suites.ts` | Restrictions de mana, suites sur la cible précédente, votes secrets, bonus X : « Spend this mana only … », « untap it / those creatures », « it gets … », conseils et votes secrets, « gets +X/+X ». |
 | 3 | `compteurs-reflexes.ts` | Marqueurs, capacités réflexes et conditions sur la cible : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ». |

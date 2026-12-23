@@ -1174,6 +1174,8 @@ export interface ReplacementOption {
 export type PlayerBan = "attack" | "creatureSpells" | "noncreatureSpells";
 
 export interface GameState {
+  /** Shadow of Doubt : le numéro du tour pendant lequel les joueurs ne peuvent pas chercher dans les bibliothèques. */
+  noSearchTurn?: number;
   id: string;
   /** Tours supplémentaires à venir (500.7) : le dernier créé a lieu en premier. */
   extraTurns?: PlayerId[];
