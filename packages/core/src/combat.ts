@@ -20,6 +20,8 @@ export interface CombatState {
   formerBlockers?: Record<CardInstanceId, CardInstanceId>;
   /** Créatures déclarées attaquantes pendant ce combat (508.1), même retirées ensuite (Kytheon : « attacked this combat »). */
   declared?: CardInstanceId[];
+  /** Force totale des créatures déclarées attaquantes par chaque joueur, au moment de la déclaration (meute : « creatures with total power 6 or greater »). */
+  declaredPower?: Record<PlayerId, number>;
   /** Enrôlement (702.154c) : attaquant → la créature qu'il a enrôlée pendant ce combat. */
   enlisted?: Record<CardInstanceId, CardInstanceId>;
   /** Attaquant → planeswalker ou bataille attaqué (le joueur dans `attackers` est alors son contrôleur ou son protecteur). */

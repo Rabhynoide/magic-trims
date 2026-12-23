@@ -53,6 +53,26 @@ export interface CardData {
 }
 
 /** Ce qu'on retient d'un sort lancé, pour les déclencheurs « Whenever you cast a … spell ». */
+/** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
+export interface FaitDuTour {
+  /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
+  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion";
+  /** Le joueur : contrôleur du permanent, propriétaire de la carte, ou auteur de l'action. */
+  p?: PlayerId;
+  prop?: PlayerId;
+  /** La carte (absente pour un jeton : des jetons identiques partagent une entrée). */
+  id?: CardInstanceId;
+  /** Ligne de type à ce moment-là. */
+  types?: string;
+  /** Changelin. */
+  toutType?: true;
+  jeton?: true;
+  cache?: true;
+  vers?: Zone;
+  /** Nombre de faits identiques (1 si absent). */
+  n?: number;
+}
+
 export interface CastRecord {
   /** L'objet sur la pile. */
   cardId: CardInstanceId;
@@ -1265,6 +1285,8 @@ export interface GameState {
   initiativeHitMarks?: Record<PlayerId, string>;
   /** Cartes de désignation « Radiation » et « Speed » (clé `genre:joueur`), créées à la demande. */
   designationCardIds?: Record<string, CardInstanceId>;
+  /** Faits publics du tour en cours (« if a permanent you controlled left the battlefield this turn »), remis à zéro au premier fait du tour suivant. */
+  journalTour?: { turn: number; faits: FaitDuTour[] };
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */

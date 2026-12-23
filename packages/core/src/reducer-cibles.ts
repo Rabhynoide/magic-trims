@@ -3,6 +3,7 @@ import { editCardOf } from "./etat-copie.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
 import { auraTarget, isLegalTarget, targetSetError, expandTargetSpecs, specAt, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
@@ -107,6 +108,14 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
+  }
+  if (trigger?.si) {
+    const lastKnown = sourceLastKnown(g, card);
+    if (!siTient(g, trigger.si, { sourceId: ability.sourceId ?? card.instanceId, controllerId: card.controllerId, eventCardId: ability.eventCardId, eventPlayerId: ability.eventPlayerId, ...(lastKnown ? { lastKnown } : {}) })) {
+      log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
+      moveCardTo(g, card.instanceId, "graveyard", "top");
+      return;
+    }
   }
   // « if an opponent controls more lands than you » : revérifié à la résolution (règle 603.4).
   if (trigger?.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, ability.eventCardId, ability.eventPlayerId)) {

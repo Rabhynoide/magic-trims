@@ -2,6 +2,7 @@ import { colorsOf } from "./combat.js";
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
+import { siTient } from "./triggers-si.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, repeatedTeamStep, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
@@ -186,7 +187,7 @@ export function flushTriggers(g: GameState): boolean {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
         const gy = g.cards[id]!;
         const text = g.cardData[gy.cardId]?.oracleText ?? "";
-        if (/from your graveyard to the battlefield|if this card is in your graveyard|is in your graveyard or on the battlefield/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+        if (/from your graveyard to (?:the battlefield|your hand)|if this card is in your graveyard|is in your graveyard or on the battlefield/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
       }
       // Worldspine Wurm : « When ~ is put into a graveyard from anywhere » : la carte elle-même, depuis le cimetière.
       if (event.type === "toGraveyard") {
@@ -236,6 +237,8 @@ export function flushTriggers(g: GameState): boolean {
           // 603.4 / 603.10a : une source partie avec l'événement est lue telle qu'elle était sur le champ de bataille.
           const lookback = card.zone !== "battlefield" && (event.type === "dies" || event.type === "leaves" || event.type === "unattached") && card.lastKnown && (card.moves ?? 0) === card.lastKnown.moves + 1 ? card.lastKnown : undefined;
           if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
+          if (trigger.si && !siTient(g, trigger.si, { sourceId: card.instanceId, controllerId: card.controllerId, event, ...("cardId" in event ? { eventCardId: event.cardId } : event.type === "unblocked" ? { eventCardId: event.cardIds[0] } : {}), ...("playerId" in event ? { eventPlayerId: event.playerId } : {}), ...(lookback ? { lastKnown: lookback } : {}) })) return;
+          if (trigger.variante && pending.some((p) => p.source.instanceId === card.instanceId && p.event === event && p.trigger !== trigger && p.trigger.variante && p.trigger.text === trigger.text)) return;
           // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
           if (trigger.ifHadCounters && ((event.type !== "dies" && event.type !== "leaves") || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
           if (trigger.ifWasAttached && (event.type !== "dies" || !(event.attachedIds ?? []).some((id) => /\b(?:Aura|Equipment)\b/.test(g.cardData[g.cards[id]?.cardId ?? ""]?.typeLine ?? "")))) return;

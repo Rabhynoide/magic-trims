@@ -7,6 +7,7 @@ import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStatic
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { V } from "./triggers-variables.js";
 import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
+import { relireDeclencheur } from "./triggers-si.js";
 import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
 import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
@@ -767,7 +768,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       const parsed = parseTriggerBody(body);
       if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
-        result.unknown.push(line);
+        const relus = V.noLineRewrite ? null : relireDeclencheur(tilde, (texte) => parsePermanentAbilities(texte, cardName, typeLine));
+        if (relus) result.triggers.push(...relus.map((t) => ({ ...t, text: line })));
+        else result.unknown.push(line);
         continue;
       }
       // Rampaging War Mammoth : « When you cycle this card, destroy up to X target artifacts » : le X du coût de recyclage n'est pas

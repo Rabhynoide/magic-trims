@@ -154,7 +154,7 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
 }
 
 /** Les faits connus d'un objet qui a quitté le champ de bataille (dernière information connue, 603.10a). */
-function lastKnownMatches(
+export function lastKnownMatches(
   g: GameState,
   info: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken?: boolean; stats?: { power: number; toughness: number }; counters?: Record<string, number> },
   filter: PermanentFilter,
@@ -163,15 +163,17 @@ function lastKnownMatches(
   const data = g.cardData[info.dataId];
   const face = data?.faces?.[info.faceIndex];
   const card = g.cards[info.cardId];
+  // 603.10a : tel qu'il était en quittant le champ de bataille (types et couleurs changés par un effet compris), sinon la carte imprimée.
+  const connu = card?.lastKnown && (card.moves ?? 0) === card.lastKnown.moves + 1 ? card.lastKnown : undefined;
   return factsMatch(
     {
-      typeLine: face?.typeLine ?? data?.typeLine ?? "",
+      typeLine: connu?.typeLine ?? face?.typeLine ?? data?.typeLine ?? "",
       controllerId: info.controllerId,
       ownerId: card?.ownerId,
       tapped: false,
       attacking: false,
       blocking: false,
-      colors: data?.colors,
+      colors: connu?.colors ?? data?.colors,
       manaValue: data?.manaValue,
       isToken: info.isToken ?? card?.isToken,
       counters: info.counters ?? {},

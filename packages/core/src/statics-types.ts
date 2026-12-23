@@ -3,7 +3,7 @@ import { type DamageRedirectSpec } from "./damage-redirect.js";
 import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import type { CopyExcept, Effect, PermanentFilter } from "./effects-types.js";
-import type { CardInstance, GameState, PlayerId } from "./types.js";
+import type { CardInstance, FaitDuTour, GameState, PlayerId, Zone } from "./types.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { type SpellClass } from "./statics-filtres.js";
 
@@ -940,14 +940,36 @@ export type CountSpec =
   | { kind: "countersEverywhere" };
 
 
+/** Conditions de `statics-conditions-tour.ts` : faits du tour (`GameState.journalTour`), sorts lancés, comparaisons, état de la source. */
+export type ConditionTour =
+  /**
+   * Nombre de faits du tour : « two or more nonland permanents entered the battlefield under your control this turn » (`arrive`),
+   * « a permanent you controlled left the battlefield this turn » (`part`, `vers` : la zone d'arrivée), « a card left your graveyard » (`cimetiere`),
+   * « you sacrificed a Food » (`sacrifie`), « you put a counter on a creature » (`marqueur`)… `autre` : « another » (pas la source).
+   */
+  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; min?: number; max?: number }
+  /** « you've cast three or more instant and sorcery spells this turn », « you haven't cast a spell from your hand this turn », « an opponent cast a blue and/or black spell this turn ». */
+  | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number }
+  /** Meute (Battle Cry Goblin) : « you attacked with creatures with total power 6 or greater this combat ». */
+  | { kind: "forceAttaque"; min: number }
+  /** « you have more life than an opponent », « you have more cards in hand than each opponent », « you have the most life or are tied for most life ». */
+  | { kind: "plusQue"; stat: "life" | "hand"; que: "opponent" | "eachOpponent" | "tied" }
+  /** « ~ is renowned », « ~ isn't suspected », « ~ dealt damage to an opponent this turn », « ~ isn't a creature ». */
+  | { kind: "etatSource"; etat: "renowned" | "suspected" | "blesseAdversaire" | "creature" }
+  /** « enchanted creature's power is 4 or greater », « enchanted permanent is tapped » : le permanent auquel la source est attachée. */
+  | { kind: "hote"; filtre: PermanentFilter };
+
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
  * `min` / `max` : bornes (incluses) du nombre compté ; `player` : « you have 30 or more life », « an opponent has no cards in hand »
  * (un adversaire suffit) ; `self` : « it's attacking », « it's untapped ».
  */
 export type StaticCondition =
+  | ConditionTour
+  /** « you don't control another Dinosaur », « no Zombies are on the battlefield » : la condition niée. */
+  | { kind: "not"; cond: StaticCondition }
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
-  | { kind: "player"; whose: "you" | "opponent" | /** « that player », « they » d'un déclencheur au tour d'un adversaire : le joueur actif. */ "active" | /** Because I Have Willed It : « if they cast four or more spells this turn » (l'équipe dont c'est le tour, ensemble ; sans tour partagé, le joueur actif). */ "activeTeam"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "permanentLeftThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | /** Game Over : « less than or equal to half their starting life total ». */ "atMostHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "descendedThisTurn" | "creatureCardsToGraveyardThisTurn" | "damageTakenThisTurn" | "playerCounter" | "lifeLostThisTurn" | "colorNoncombatDamageThisTurn" | /** Mine Is the Only Truth : « you drew a card last turn ». */ "drewLastTurn" | /** I Know All, I See All : cartes mises dans le cimetière ce tour, de n'importe où. */ "cardsToGraveyardThisTurn"; /** Avec `playerCounter` : « three or more poison counters » (Corrupted), « N experience counters ». */ counter?: string; /** Avec `colorNoncombatDamageThisTurn` : la couleur des sources (Temple of Power : « red sources you controlled »). */ color?: string; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent" | /** « that player », « they » d'un déclencheur au tour d'un adversaire : le joueur actif. */ "active" | /** Because I Have Willed It : « if they cast four or more spells this turn » (l'équipe dont c'est le tour, ensemble ; sans tour partagé, le joueur actif). */ "activeTeam" | /** « a player has one or fewer cards in hand » (un joueur suffit) ; « each player has 10 or less life ». */ "someone" | "everyone"; stat: "life" | /** « you have 200 or more cards in your library » ; « at least 10 life more than your starting life total ». */ "library" | "lifeAboveStart" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "permanentLeftThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | /** Game Over : « less than or equal to half their starting life total ». */ "atMostHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "descendedThisTurn" | "creatureCardsToGraveyardThisTurn" | "damageTakenThisTurn" | "playerCounter" | "lifeLostThisTurn" | "colorNoncombatDamageThisTurn" | /** Mine Is the Only Truth : « you drew a card last turn ». */ "drewLastTurn" | /** I Know All, I See All : cartes mises dans le cimetière ce tour, de n'importe où. */ "cardsToGraveyardThisTurn"; /** Avec `playerCounter` : « three or more poison counters » (Corrupted), « N experience counters ». */ counter?: string; /** Avec `colorNoncombatDamageThisTurn` : la couleur des sources (Temple of Power : « red sources you controlled »). */ color?: string; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */
