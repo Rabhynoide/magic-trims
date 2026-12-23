@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Déclencheurs : 151 cartes de plus entièrement gérées (effets retardés sur l'objet « à la fin du tour », cartes exilées qui reviennent, regard sur la main d'un adversaire, marqueurs d'horloge « jusqu'à X », « vous pouvez lui faire infliger… », sacrifice sauf mana dépensé) (PR 920).
 - **305 cartes de plus gérées par le moteur** (22 570 cartes Commander) : capacités déclenchées par des blessures d'une source, des marqueurs posés, un terrain engagé pour du mana, une défausse groupée, une créature qui attaque seule ou qui bloque telle créature, un sort contrecarré, une Aura attachée, de l'énergie ou des points de vie payés… (Rielle, Manabarbs, Chalice of the Void, Dark Depths, Compost). Moteur 201 (PR 919).
 - **Correctif : capacités à modes après un « quand vous faites ainsi »** : Caesar, Legion's Emperor et Gorbag of Minas Morgul proposent leurs choix ; Slow Motion et Gorbag sacrifient la bonne créature (PR 919).
 - 283 cartes de plus sont gérées : les capacités déclenchées avec une condition (« si tu as lancé un autre sort ce tour-ci », « si la créature était un Humain », « tant que… ») ou deux événements (« arrive ou inflige des blessures de combat ») (PR 918)
