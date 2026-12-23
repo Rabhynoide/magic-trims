@@ -69,6 +69,8 @@ export type EffectPart3 =
   | { type: "amass"; subtype: string; count: number }
   /** Enquêter (701.16) : créer un jeton Indice, autant de fois que `count` (Tireless Tracker, « investigate twice ») ; `who` : le joueur qui enquête (« its controller investigates »). */
   | { type: "investigate"; count: Amount; who?: Who }
+  /** Incuber N (701.53a) : un jeton Incubateur avec N marqueurs +1/+1 ; `times` : « incubate X twice » (une action par fois). */
+  | { type: "incubate"; counters: Amount; times?: number }
   /**
    * Explorer (701.44) : révéler le dessus ; un terrain va en main, sinon la créature reçoit un marqueur +1/+1 et son contrôleur peut mettre la carte au cimetière.
    * `on` : « ~ explores » (la source), « it explores » (la créature de l'événement, à défaut la source), ou une cible (Enter the Unknown).

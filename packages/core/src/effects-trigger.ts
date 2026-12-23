@@ -48,6 +48,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Officious Interrogation : « Investigate X times, where X is the total number of creatures those players control. »
   if ((m = /^investigate X times, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) return [{ type: "investigate", count: quantityOf(m[1]!, -1)! }];
+  // Incuber (701.53) : « Incubate 3. », « incubate X, where X is … », « Incubate X twice, where X is … » (Glistening Dawn).
+  if ((m = /^(?:then )?incubate (\d+|X)( twice)?(?:, where X is (.+))?$/i.exec(s))) {
+    const counters: Amount | null = /^X$/i.test(m[1]!) ? (m[3] ? quantityOf(m[3], -1) ?? null : null) : parseInt(m[1]!, 10);
+    if (counters === null) return null;
+    return [{ type: "incubate", counters, ...(m[2] ? { times: 2 } : {}) }];
+  }
   // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
   if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
     const times = (m[2] ?? "once").toLowerCase();
@@ -396,6 +402,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const filter = parsePermanentFilter(m[3]!);
     if (filter) return [{ type: "tap", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}), ...(m[2] ? { another: true } : {}) }) }];
   }
+  // « tap that creature » : la cible déjà choisie (Samite Alchemist) ou le permanent de l'événement (Mercurial Kite, Vertigo Spawn, 701.26a).
+  if (/^tap that (?:creature|permanent|land|artifact)$/i.test(s)) return lastTarget() >= 0 ? [{ type: "tap", target: lastTarget() }] : [{ type: "tapEvent" }];
   if ((m = /^(destroy|exile) (?:it|that creature|that permanent)$/i.exec(s)) && lastTarget() >= 0) {
     return [{ type: m[1]!.toLowerCase() === "destroy" ? "destroy" : "exile", target: lastTarget() }];
   }

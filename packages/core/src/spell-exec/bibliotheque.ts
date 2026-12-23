@@ -939,6 +939,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "chooseDiscard": {
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
+      // 610.3b : si la source a déjà quitté le champ de bataille, rien n'est exilé.
+      const holder = ability ? g.cards[ability.sourceId] : self;
+      if (effect.untilLeaves && (!holder || holder.zone !== "battlefield")) break;
       for (const id of chosen) {
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;
@@ -947,6 +950,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const moved = moveCardTo(g, id, "exile", "top");
           if (moved.zone === "exile") {
             if (ability) moved.exiledWith = ability.sourceId;
+            if (effect.untilLeaves && holder) {
+              moved.exiledUntilLeaves = holder.instanceId;
+              moved.exiledUntilLeavesFrom = "hand";
+            }
             state.exiledThisWay.push(moved.instanceId);
           }
           log(g, null, `${name} est exilé(e) de la main de ${g.players[c.ownerId]!.name} (${sourceName}).`);

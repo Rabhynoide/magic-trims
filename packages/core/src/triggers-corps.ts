@@ -419,6 +419,11 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "othersBecomeCopy" && !!e.chosen)) return { effects: parsed, optional: false };
   }
+  // Cracked Skull, Severance Priest : « … reveals their hand. You may choose a nonland card from it. … » : le « may » est porté par le choix (`chooseDiscard.optional`).
+  if (/\. You may choose an? [^.]+ card from it\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text.replace(/\. If you do, /i, ". ")), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "chooseDiscard" && e.optional)) return { effects: parsed, optional: false };
+  }
   // Gallifrey Stands : « you may put a Doctor creature card from your hand onto the battlefield. Then if you control thirteen or more Doctors, you win the game. » :
   // le choix porte sur la carte (`putFromHand`, facultatif) ; la suite a lieu dans tous les cas.
   if (/^you may put an? [^.]+? card from your hand onto the battlefield\. Then\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
@@ -444,6 +449,13 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   const mayDealAny = /^you may have (~|this (?:creature|permanent|artifact|enchantment|aura|equipment|vehicle|land)|it) deal (.+?)\.?$/i.exec(text);
   if (mayDealAny && !/\.\s/.test(text)) {
     const parsed = parseSpellEffects(`${/^it$/i.test(mayDealAny[1]!) ? "It" : "~"} deals ${mayDealAny[2]!}.`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
+  // Laccolith Titan, Kukemssa Pirates, Farrel's Zealot : « you may … . If you do, this creature assigns no combat damage this turn » (510.1a) : accepter = faire l'effet, puis ne rien assigner.
+  const mayNoDamage = /^you may (.+?)\. If you do, (?:this creature|~|it|the first creature) assigns no combat damage this (?:turn|combat)\.?$/i.exec(text);
+  if (mayNoDamage && !/\bmay\b/i.test(mayNoDamage[1]!)) {
+    const deal = /^have (~|this (?:creature|permanent|artifact|enchantment|aura|equipment|vehicle|land)|it) deal (.+)$/i.exec(mayNoDamage[1]!);
+    const parsed = parseSpellEffects(`${deal ? `${/^it$/i.test(deal[1]!) ? "It" : "~"} deals ${deal[2]!}` : cap(mayNoDamage[1]!)}. ${/first creature/i.test(text) ? "Enchanted creature" : "~"} assigns no combat damage this turn.`, "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
   }
   const may = /^you may (.+)$/i.exec(text);

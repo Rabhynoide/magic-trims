@@ -1,0 +1,3775 @@
+{
+ "lot": "declencheurs-4",
+ "titre": "Déclencheurs, lot 4 (effets non lus)",
+ "moteur": 203,
+ "cartes": [
+  {
+   "carte": {
+    "id": "e00c55f4-676f-40dc-a7f7-a53f07dd3107",
+    "oracleId": "f2c75577-c9be-48f3-8398-3020c79bd34e",
+    "name": "Blight Titan",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Creature — Phyrexian Giant",
+    "oracleText": "Deathtouch\nWhenever this creature enters or attacks, mill two cards, then incubate X, where X is the number of creature cards in your graveyard. (Create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform",
+     "Mill",
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "25",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature enters or attacks, mill two cards, then incubate X, where X is the number of creature cards in your graveyard.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "incubate",
+          "counters": {
+           "q": {
+            "graveyard": {
+             "types": [
+              "creature"
+             ],
+             "notTypes": []
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature enters or attacks, mill two cards, then incubate X, where X is the number of creature cards in your graveyard.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "incubate",
+          "counters": {
+           "q": {
+            "graveyard": {
+             "types": [
+              "creature"
+             ],
+             "notTypes": []
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "007324b3-b8a9-4a32-a5a1-ad78f3a07bc3",
+    "oracleId": "5e10fd35-9768-48e4-8cdb-95224ad33b9b",
+    "name": "Blighted Burgeoning",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nWhen this Aura enters, incubate 2. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nWhenever enchanted land is tapped for mana, its controller adds an additional one mana of any color.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "177",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, incubate 2.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "auraManaBonus",
+       "color": "any"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "66ddcca8-5720-4341-acce-c6694ddc97f8",
+    "oracleId": "d1a26310-8c14-424b-8a7f-36793769c2a7",
+    "name": "Bloated Processor",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Phyrexian",
+    "oracleText": "Sacrifice another Phyrexian: Put a +1/+1 counter on this creature.\nWhen this creature dies, incubate X, where X is its power. (Create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "93",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, incubate X, where X is its power.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Sacrifice another Phyrexian: Put a +1/+1 counter on this creature.",
+       "costText": "Sacrifice another Phyrexian",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Phyrexian",
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "acdc31d5-6726-453e-94e0-69d2fe9447af",
+    "oracleId": "419b5b4f-cac7-44bf-b1e2-655b5a5d37b1",
+    "name": "Brain Maggot",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment Creature — Insect",
+    "oracleText": "When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card until this creature leaves the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jou",
+    "collectorNumber": "62",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card until this creature leaves the battlefield.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          }
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [],
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ]
+          },
+          "exile": true,
+          "untilLeaves": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "04e02176-16ee-4676-8b33-cedebdb18cbc",
+    "oracleId": "837c5d0e-0a33-4f9d-ae25-68a687bdf640",
+    "name": "Chrome Host Seedshark",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Phyrexian Shark",
+    "oracleText": "Flying\nWhenever you cast a noncreature spell, incubate X, where X is that spell's mana value. (Create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoc",
+    "collectorNumber": "68",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a noncreature spell, incubate X, where X is that spell's mana value.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": {
+           "q": {
+            "eventSpell": "manaValue"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4fc23af5-18dd-45f9-8d82-76b48aaf6d4d",
+    "oracleId": "65b8bb9b-91f9-44e2-aa6e-e82e3760a4d9",
+    "name": "Compleated Huntmaster",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Phyrexian Elf Warrior",
+    "oracleText": "{1}, {T}, Sacrifice another creature or artifact: Incubate 3. (Create an Incubator token with three +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "96",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}, Sacrifice another creature or artifact: Incubate 3.",
+       "costText": "{1}, {T}, Sacrifice another creature or artifact",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature",
+          "artifact"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "1bdd3ecb-8c11-4a4c-a503-bc29f79a9dcb",
+    "oracleId": "7fbb9547-a805-4768-8574-e283e64600a4",
+    "name": "Converter Beast",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Phyrexian Beast",
+    "oracleText": "When this creature enters, incubate 5. (Create an Incubator token with five +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "180",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, incubate 5.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 5
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7616ad5e-ed30-4876-8743-6f0f9f143ea1",
+    "oracleId": "4415b65d-5473-4b19-94f7-e5cf4ce64d5e",
+    "name": "Cracked Skull",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, look at target player's hand. You may choose a nonland card from it. That player discards that card.\nWhen enchanted creature is dealt damage, destroy it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "88",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, look at target player's hand. You may choose a nonland card from it. That player discards that card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          },
+          "look": true
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [],
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ]
+          },
+          "optional": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When enchanted creature is dealt damage, destroy it.",
+       "condition": {
+        "on": "damaged",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "destroyEvent"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "077d33bb-41bf-440d-939b-67ab5aacb092",
+    "oracleId": "b49baf80-237c-41ee-8a22-2b6a68a313e7",
+    "name": "Dwarven Vigilantes",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Dwarf",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "77",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks and isn't blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "unblocked",
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "fromEvent": true
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "604233dc-0520-47d0-8d3d-816f45c9f087",
+    "oracleId": "51329e73-aebe-4f42-a4db-e092b1984a4b",
+    "name": "Essence of Orthodoxy",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Phyrexian",
+    "oracleText": "Flying\nWhenever this creature or another Phyrexian you control enters, incubate 2. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "323",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature or another Phyrexian you control enters, incubate 2.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "subtype": "Phyrexian",
+        "orSelf": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2bdb9df1-4475-45e7-bc9c-40937c8c1722",
+    "oracleId": "18207fe8-41e4-418d-b5f9-e1239c527e67",
+    "name": "Extract the Truth",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose one —\n• Target opponent reveals their hand. You may choose a creature, enchantment, or planeswalker card from it. That player discards that card.\n• Target opponent sacrifices an enchantment of their choice.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "78",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Target opponent reveals their hand. You may choose a creature, enchantment, or planeswalker card from it. That player discards that card.",
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          }
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [
+           "creature",
+           "enchantment",
+           "planeswalker"
+          ],
+          "optional": true
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ]
+       },
+       {
+        "label": "Target opponent sacrifices an enchantment of their choice.",
+        "effects": [
+         {
+          "type": "sacrificeMany",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "filter": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c4303347-3fbd-4bbd-ab3f-e7ddbe0e0a9d",
+    "oracleId": "7ef6ca6e-a8b8-4ea6-b13d-a08eb847c12d",
+    "name": "Eyes of Gitaxias",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Incubate 3. (Create an Incubator token with three +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nDraw a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "57",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "incubate",
+       "counters": 3
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5417bcef-5181-4ca9-9391-b10e61ee4c69",
+    "oracleId": "0d063c0e-66bc-4a9c-98aa-a381b9cea120",
+    "name": "Farrel's Zealot",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may have it deal 3 damage to target creature. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "14",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks and isn't blocked, you may have it deal 3 damage to target creature. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "unblocked",
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 3
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d141b9e3-7129-41e5-8b44-d3867e1c7e1d",
+    "oracleId": "994de451-14f9-466f-a56e-da052b4666e5",
+    "name": "Floral Spuzzem",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may destroy target artifact defending player controls. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "leg",
+    "collectorNumber": "187",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks and isn't blocked, you may destroy target artifact defending player controls. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "unblocked",
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact du joueur attaqué",
+          "permanent": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [],
+           "controller": "notYou",
+           "defendingPlayer": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "445b3315-6587-4d57-ab7e-faab1eec0241",
+    "oracleId": "bcbef58b-0c16-40f2-9b5c-14dfcc00f5e5",
+    "name": "Furnace Gremlin",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Phyrexian Gremlin",
+    "oracleText": "{1}{R}: This creature gets +1/+0 until end of turn.\nWhen this creature dies, incubate X, where X is its power. (Create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "139",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, incubate X, where X is its power.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{R}: This creature gets +1/+0 until end of turn.",
+       "costText": "{1}{R}",
+       "cost": {
+        "mana": "{1}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "97e08244-bbdb-402a-8dde-93e17d989467",
+    "oracleId": "c00a13cc-3c2b-473f-801c-3cfcca642ac0",
+    "name": "Gift of Compleation",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, incubate 3. (Create an Incubator token with three +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nWhenever a Phyrexian you control dies, surveil 1. (Look at the top card of your library. You may put that card into your graveyard.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Surveil",
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "106",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, incubate 3.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 3
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a Phyrexian you control dies, surveil 1.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "you",
+        "subtype": "Phyrexian"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 1,
+          "surveil": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5443f4f6-a549-4912-a919-69e3570a9933",
+    "oracleId": "13ee85c3-a16a-41ac-bbaa-c7549c700a03",
+    "name": "Glistening Dawn",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Incubate X twice, where X is the number of lands you control. (To incubate X, create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "187",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "incubate",
+       "counters": {
+        "perPermanent": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "times": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e3ce5dbc-3597-42e8-859a-cac105c8102e",
+    "oracleId": "11eb31d9-cbcb-4ec5-abab-dfa646addbba",
+    "name": "Hesitation",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "When a player casts a spell, sacrifice this enchantment and counter that spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sth",
+    "collectorNumber": "33",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When a player casts a spell, sacrifice this enchantment and counter that spell.",
+       "condition": {
+        "on": "cast",
+        "whose": "any",
+        "types": [],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         },
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "91fd7350-cc97-4c35-a072-2c826984293c",
+    "oracleId": "470a8ee9-1870-44d8-8ade-64ec8084b9f7",
+    "name": "Ichor Drinker",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Creature — Phyrexian Vampire",
+    "oracleText": "Lifelink\n{B}, Exile this card from your graveyard: Incubate 2. Activate only as a sorcery. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Lifelink",
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "111",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{B}, Exile this card from your graveyard: Incubate 2. Activate only as a sorcery.",
+       "costText": "{B}, Exile ~ from your graveyard",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "exileSelf": true,
+        "fromGraveyard": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2777f8b5-2f8e-4cb8-9206-8a4978488657",
+    "oracleId": "cff8dd65-e531-4496-aa49-e8d4350b9620",
+    "name": "Infected Defector",
+    "manaCost": "{4}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Phyrexian Knight",
+    "oracleText": "When this creature dies, incubate 3. (Create an Incubator token with three +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "18",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, incubate 3.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 3
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "974ddcab-bbe0-4bae-9c99-1fd5a5554d2e",
+    "oracleId": "619c7d51-51d1-4467-a58b-4f275ff9df0f",
+    "name": "Injector Crocodile",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Creature — Phyrexian Crocodile",
+    "oracleText": "When this creature dies, incubate 3. (Create an Incubator token with three +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nSwampcycling {2} ({2}, Discard this card: Search your library for a Swamp card, reveal it, put it into your hand, then shuffle.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform",
+     "Landcycling",
+     "Typecycling",
+     "Cycling",
+     "Swampcycling"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "329",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, incubate 3.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 3
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Swampcycling {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "search",
+          "types": [
+           "swamp"
+          ],
+          "to": "hand",
+          "reveal": true
+         },
+         {
+          "type": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "hand",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "88496096-fd9a-451a-85d9-31ccc3580623",
+    "oracleId": "8aa1bbc9-b047-4d68-93f4-728e40dafc5e",
+    "name": "Kitesail Freebooter",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Pirate",
+    "oracleText": "Flying\nWhen this creature enters, target opponent reveals their hand. You choose a noncreature, nonland card from it. Exile that card until this creature leaves the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "m21",
+    "collectorNumber": "107",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target opponent reveals their hand. You choose a noncreature, nonland card from it. Exile that card until this creature leaves the battlefield.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          }
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [],
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "creature",
+            "land"
+           ]
+          },
+          "exile": true,
+          "untilLeaves": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d10b5ce7-16c9-48f3-a1da-8a91092d053a",
+    "oracleId": "280148c5-3a2f-48f7-a147-4578f2068073",
+    "name": "Kukemssa Pirates",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Pirate",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may gain control of target artifact defending player controls. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "71",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks and isn't blocked, you may gain control of target artifact defending player controls. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "unblocked",
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact du joueur attaqué",
+          "permanent": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [],
+           "controller": "notYou",
+           "defendingPlayer": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "takeControl",
+          "target": 0,
+          "duration": "forever"
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f27fd65a-5631-491f-b158-45012832ccf1",
+    "oracleId": "f973daa7-241e-4eb7-9d98-9ea7557caa3a",
+    "name": "Laccolith Grunt",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "87",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "becomesBlocked"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "fromEvent": true
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4fb92039-03fd-4aee-be74-96997be629d6",
+    "oracleId": "0b583980-1508-4247-8a28-7127241d8ec0",
+    "name": "Laccolith Rig",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, the first creature assigns no combat damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "88",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, the first creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "becomesBlocked",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "fromEvent": true
+         },
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "subtype": "Enchanted"
+          },
+          "keywords": [
+           "assigns no combat damage this combat"
+          ],
+          "power": 0,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e36bc466-0f74-46fd-add2-c1cf3b3fe46b",
+    "oracleId": "0d9ac5e0-2b4e-4e7b-937e-9e9bfce7e96b",
+    "name": "Laccolith Titan",
+    "manaCost": "{5}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "89",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "becomesBlocked"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "fromEvent": true
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a13b103f-482b-47d5-84a2-3621ba23bd20",
+    "oracleId": "bf957e0b-3070-4a85-a63d-3dadd7364d53",
+    "name": "Laccolith Warrior",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Beast Warrior",
+    "oracleText": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "90",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "becomesBlocked"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "fromEvent": true
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "86eb5b9e-320f-40de-8668-ee0c08f63ec1",
+    "oracleId": "b16b10ec-a6a3-4bda-a561-9b7bb8eee194",
+    "name": "Laccolith Whelp",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "91",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature becomes blocked, you may have it deal damage equal to its power to target creature. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "becomesBlocked"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "fromEvent": true
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76614db3-480f-41f6-91ad-66301fc8e394",
+    "oracleId": "31b18e10-c74d-4384-a0e2-def0b3ec4799",
+    "name": "Lunar Force",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "When an opponent casts a spell, sacrifice this enchantment and counter that spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "emn",
+    "collectorNumber": "68",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When an opponent casts a spell, sacrifice this enchantment and counter that spell.",
+       "condition": {
+        "on": "cast",
+        "whose": "opponent",
+        "types": [],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         },
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "15625d6a-3844-4d23-ab35-ee3c3508db8d",
+    "oracleId": "12172602-89db-4c8b-b752-4f8380896589",
+    "name": "Marauding Dreadship",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Vehicle",
+    "oracleText": "Haste\nWhen this Vehicle enters, incubate 2. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nCrew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform",
+     "Haste",
+     "Crew"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "153",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Vehicle enters, incubate 2.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Crew 2",
+       "costText": "Crew 2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "crew": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "crewed"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "70edec35-1770-47f0-9ad2-32e597ee0327",
+    "oracleId": "2e1b5ae6-a29d-4f37-a380-eebee6cdcbd2",
+    "name": "Merciless Repurposing",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "Exile target creature. Incubate 3. (Create an Incubator token with three +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "117",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "incubate",
+       "counters": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a6bc8655-ae27-40be-8d61-e80a5924e955",
+    "oracleId": "92f2a27d-3ec6-445c-9962-96b099f793ee",
+    "name": "Mercurial Kite",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nWhenever this creature deals combat damage to a creature, tap that creature. That creature doesn't untap during its controller's next untap step.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "scg",
+    "collectorNumber": "39",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a creature, tap that creature. That creature doesn't untap during its controller's next untap step.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "combat": true,
+        "to": "creature"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "tapEvent"
+         },
+         {
+          "type": "noUntap",
+          "on": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "864930ce-7c56-4ad2-9b90-57b10e5a0842",
+    "oracleId": "fb46b300-8a39-40d2-8bc7-31b90c822e22",
+    "name": "Mesmeric Fiend",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Nightmare Horror",
+    "oracleText": "When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card.\nWhen this creature leaves the battlefield, return the exiled card to its owner's hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "a25",
+    "collectorNumber": "97",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          }
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [],
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ]
+          },
+          "exile": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this creature leaves the battlefield, return the exiled card to its owner's hand.",
+       "condition": {
+        "on": "leaves"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnExiledToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0150d4c7-2c90-4a71-b2d3-3d9a0079fea1",
+    "oracleId": "abd839ab-8b08-4bc0-900a-3a161c62b06c",
+    "name": "Nimble Larcenist",
+    "manaCost": "{W}{U}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Bird Rogue",
+    "oracleText": "Flying\nWhen this creature enters, target opponent reveals their hand. You choose an artifact, instant, or sorcery card from it and exile that card.",
+    "colors": [
+     "B",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "205",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target opponent reveals their hand. You choose an artifact, instant, or sorcery card from it and exile that card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          }
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [
+           "artifact",
+           "instant",
+           "sorcery"
+          ],
+          "exile": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d387b608-ba4e-49c8-bd81-37594290a352",
+    "oracleId": "89a59a6d-e9d4-405c-8518-4da86dae30d1",
+    "name": "Norn's Inquisitor",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Phyrexian Knight",
+    "oracleText": "When this creature enters, incubate 2. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nWhenever a permanent you control transforms into a Phyrexian, put a +1/+1 counter on it.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "29",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, incubate 2.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a permanent you control transforms into a Phyrexian, put a +1/+1 counter on it.",
+       "condition": {
+        "on": "transformed",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Phyrexian",
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterEvent",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "03be605e-dddf-4a1f-a4ee-0d71ab771e47",
+    "oracleId": "953bdefa-4639-4524-af5c-5055d1289f40",
+    "name": "Ophidian",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Snake",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may draw a card. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jvc",
+    "collectorNumber": "9",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks and isn't blocked, you may draw a card. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "unblocked",
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a2f1d50a-f173-4aab-8f30-2c062efd6240",
+    "oracleId": "ce936736-915f-44bb-a709-b3bdcf90a3be",
+    "name": "Orcish Squatters",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Orc",
+    "oracleText": "Whenever this creature attacks and isn't blocked, you may gain control of target land defending player controls for as long as you control this creature. If you do, this creature assigns no combat damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "143",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks and isn't blocked, you may gain control of target land defending player controls for as long as you control this creature. If you do, this creature assigns no combat damage this turn.",
+       "condition": {
+        "on": "unblocked",
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain du joueur attaqué",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "notYou",
+           "defendingPlayer": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "takeControl",
+          "target": 0,
+          "duration": "whileControlSource"
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "assigns no combat damage this combat"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6b9ed068-b6bb-4c9e-a8c9-56aa9b62037a",
+    "oracleId": "0566ab5d-c804-4ac0-add2-87fc352b4c7e",
+    "name": "Phyrexian Awakening",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, incubate 4. (Create an Incubator token with four +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nPhyrexians you control have vigilance.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "30",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, incubate 4.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Phyrexian"
+        }
+       ],
+       "keywords": [
+        "vigilance"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "de2f964a-e4e1-4321-92ad-34b781868e11",
+    "oracleId": "f5511802-56fe-4922-83d2-ae723e1beab7",
+    "name": "Queen of Ice // Rage of Winter",
+    "manaCost": "{2}{U} // {1}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Noble Wizard // Sorcery — Adventure",
+    "oracleText": "Whenever this creature deals combat damage to a creature, tap that creature. It doesn't untap during its controller's next untap step.\n//\nTap target creature. It doesn't untap during its controller's next untap step. (Then exile this card. You may cast the creature later from exile.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "61",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3",
+    "faces": [
+     {
+      "name": "Queen of Ice",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Human Noble Wizard",
+      "oracleText": "Whenever this creature deals combat damage to a creature, tap that creature. It doesn't untap during its controller's next untap step.",
+      "power": "2",
+      "toughness": "3",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654",
+       "normal": "https://cards.scryfall.io/normal/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654",
+       "large": "https://cards.scryfall.io/large/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654"
+      }
+     },
+     {
+      "name": "Rage of Winter",
+      "manaCost": "{1}{U}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Tap target creature. It doesn't untap during its controller's next untap step. (Then exile this card. You may cast the creature later from exile.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654",
+       "normal": "https://cards.scryfall.io/normal/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654",
+       "large": "https://cards.scryfall.io/large/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/d/e/de2f964a-e4e1-4321-92ad-34b781868e11.jpg?1783932654"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a creature, tap that creature. It doesn't untap during its controller's next untap step.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "combat": true,
+        "to": "creature"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "tapEvent"
+         },
+         {
+          "type": "noUntap",
+          "on": "self"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "noUntap",
+       "on": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8f0abdb4-4898-4818-b7e2-24a90f15e49d",
+    "oracleId": "a73e1f0a-8895-4eb2-9780-94951a8f227b",
+    "name": "Scion of Stygia",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Tiefling Shaman",
+    "oracleText": "Flash\nCone of Cold — When this creature enters, choose target creature an opponent controls, then roll a d20.\n1—9 | Tap that creature.\n10—20 | Tap that creature. It doesn't untap during its controller's next untap step.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "afr",
+    "collectorNumber": "70",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cone of Cold — When this creature enters, choose target creature an opponent controls, then roll a d20. 1—9 | Tap that creature. 10—20 | Tap that creature. It doesn't untap during its controller's next untap step.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "rollDie",
+          "sides": 20
+         },
+         {
+          "type": "tap",
+          "target": 0,
+          "ifRoll": {
+           "min": 1,
+           "max": 9
+          }
+         },
+         {
+          "type": "tap",
+          "target": 0,
+          "ifRoll": {
+           "min": 10,
+           "max": 20
+          }
+         },
+         {
+          "type": "noUntap",
+          "on": {
+           "target": 0
+          },
+          "ifRoll": {
+           "min": 10,
+           "max": 20
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "594aefa2-7a5b-4ec1-841b-a6ef4f5aa2b1",
+    "oracleId": "90fa1303-ad1c-46da-a4d6-4b29ea49b7ca",
+    "name": "Sculpted Perfection",
+    "manaCost": "{2}{W}{B}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, incubate 2. (Create an Incubator token with two +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nPhyrexians you control get +1/+1.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "253",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, incubate 2.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "incubate",
+          "counters": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Phyrexian"
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bc779a1b-128c-4c74-bebd-bdb687867f68",
+    "oracleId": "3a38bf69-511f-4851-870f-8a65641d832e",
+    "name": "Severance Priest",
+    "manaCost": "{W}{B}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Djinn Cleric",
+    "oracleText": "Deathtouch\nWhen this creature enters, target opponent reveals their hand. You may choose a nonland card from it. If you do, exile that card.\nWhen this creature leaves the battlefield, the exiled card's owner creates an X/X white Spirit creature token, where X is the mana value of the exiled card.",
+    "colors": [
+     "B",
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "222",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target opponent reveals their hand. You may choose a nonland card from it. If you do, exile that card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          }
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [],
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ]
+          },
+          "optional": true,
+          "exile": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this creature leaves the battlefield, the exiled card's owner creates an X/X white Spirit creature token, where X is the mana value of the exiled card.",
+       "condition": {
+        "on": "leaves"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "X",
+           "toughness": "X",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Spirit"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "exiledOwner": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "277bdef5-4887-42f5-b7c2-8c18f03db365",
+    "oracleId": "f5bdf226-7a83-469b-bc49-87af388d9020",
+    "name": "Stun Sniper",
+    "manaCost": "{R}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Archer",
+    "oracleText": "{1}, {T}: This creature deals 1 damage to target creature. Tap that creature.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddl",
+    "collectorNumber": "7",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: This creature deals 1 damage to target creature. Tap that creature.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 1
+         },
+         {
+          "type": "tap",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a560b9a7-4c00-4c0c-b63d-774d3f6b9aa9",
+    "oracleId": "fb3f5097-0da0-458c-8508-60823567e2da",
+    "name": "Sunfall",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile all creatures. Incubate X, where X is the number of creatures exiled this way. (Create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "frc",
+    "collectorNumber": "36",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "type": "incubate",
+       "counters": {
+        "q": {
+         "thisWay": {
+          "to": "exile",
+          "types": [
+           "Creature"
+          ]
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e08e0ef1-a8e0-4c0a-a996-3eee89e37fee",
+    "oracleId": "2965bae9-0d2b-42e1-b735-01ea57a72409",
+    "name": "Tangled Skyline",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, you gain 5 life and incubate 5. (Create an Incubator token with five +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)\nPhyrexians you control have reach.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Incubate",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "209",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, you gain 5 life and incubate 5.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 5
+         },
+         {
+          "type": "incubate",
+          "counters": 5
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Phyrexian"
+        }
+       ],
+       "keywords": [
+        "reach"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "09521f23-52d6-482d-9f3b-c4d12fcc08cc",
+    "oracleId": "51b55057-8b14-4277-894b-4813b4f7eb39",
+    "name": "Tidehollow Sculler",
+    "manaCost": "{W}{B}",
+    "manaValue": 2,
+    "typeLine": "Artifact Creature — Zombie",
+    "oracleText": "When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card.\nWhen this creature leaves the battlefield, return the exiled card to its owner's hand.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mma",
+    "collectorNumber": "184",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          }
+         },
+         {
+          "type": "chooseDiscard",
+          "who": {
+           "target": 0
+          },
+          "types": [],
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ]
+          },
+          "exile": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this creature leaves the battlefield, return the exiled card to its owner's hand.",
+       "condition": {
+        "on": "leaves"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnExiledToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7e50384b-7b06-4e59-8d70-c03a61ff64aa",
+    "oracleId": "c1b8cfe9-e8fc-4321-94ce-86ab1f1ae2d0",
+    "name": "Vertigo Spawn",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Illusion",
+    "oracleText": "Defender\nWhenever this creature blocks a creature, tap that creature. That creature doesn't untap during its controller's next untap step.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Defender"
+    ],
+    "commanderLegality": "legal",
+    "set": "cn2",
+    "collectorNumber": "125",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature blocks a creature, tap that creature. That creature doesn't untap during its controller's next untap step.",
+       "condition": {
+        "on": "combat",
+        "attacks": false,
+        "blocks": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "tapEvent"
+         },
+         {
+          "type": "noUntap",
+          "on": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

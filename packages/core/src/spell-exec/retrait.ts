@@ -6,7 +6,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "../combat.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
-import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
@@ -136,6 +136,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           discardCard(g, pick);
         }
         if (n > 0) log(g, null, `${caster.name} défausse ${plural(n, "carte")} (${sourceName}).`);
+      }
+      break;
+    }
+    case "tapEvent": {
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (c && c.zone === "battlefield" && !c.tapped) {
+        tapCard(g, c);
+        log(g, null, `${cardName(g, c)} est engagé (${sourceName}).`);
       }
       break;
     }

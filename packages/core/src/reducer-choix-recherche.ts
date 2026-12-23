@@ -160,7 +160,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     if (victim) announceReveal(g, victim.id, victim.zones.hand, g.turnOrder, `Main de ${victim.name}`);
     options = victim ? victim.zones.hand.filter((id) => (effect.filter ? matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id) : typeOk(id, effect.types))) : [];
     label = `Choisis la carte que ${victim?.name ?? "le joueur"} défausse`;
-    min = options.length > 0 ? 1 : 0;
+    min = options.length > 0 && !(effect.type === "chooseDiscard" && effect.optional) ? 1 : 0;
   }
   if (options.length === 0) {
     card.choices = { ...(card.choices ?? {}), [index]: [] };

@@ -311,7 +311,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "noUntap": {
       // 502.3 : l'effet porte sur la prochaine étape de dégagement du contrôleur actuel ; il est consommé même si le permanent est dégagé.
-      const onFilter = "filter" in (effect.on as object) ? (effect.on as { filter: Parameters<typeof allMatching>[0]; player?: number }) : undefined;
+      const onFilter = typeof effect.on === "object" && "filter" in effect.on ? (effect.on as { filter: Parameters<typeof allMatching>[0]; player?: number }) : undefined;
       const victim = onFilter?.player !== undefined ? player(onFilter.player) : undefined;
       if (onFilter?.player !== undefined && !victim) break;
       const hosts = onFilter ? allMatching(onFilter.filter).filter((h) => !victim || h.controllerId === victim.id) : effect.on === "self" ? (self ? [self] : []) : effect.on === "event" ? (ability?.eventCardId && g.cards[ability.eventCardId] ? [g.cards[ability.eventCardId]!] : []) : [card((effect.on as { target: number }).target)];
