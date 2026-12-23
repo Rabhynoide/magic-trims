@@ -241,7 +241,7 @@ export type StaticAbility =
    * « ~ can't block creatures with power 4 or greater », « ~ can't block Humans », « Cowards can't block Warriors » (509.1b) :
    * le bloqueur ne peut pas bloquer l'attaquant décrit. `subject` : d'autres créatures que la source (« Cowards »).
    */
-  | { kind: "cantBlockMatch"; match?: BlockerMatch; power?: { cmp: "ge" | "le" | "gtSelf"; n: number }; subject?: PermFilter }
+  | { kind: "cantBlockMatch"; match?: BlockerMatch; power?: { cmp: "ge" | "le" | "gtSelf"; n: number }; subject?: PermFilter; /** Heat Wave : « Blue creatures can't block creatures you control » (seulement les attaquants du contrôleur de la source). */ yours?: boolean }
   /** Grand Melee, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. » */
   | { kind: "groupDuty"; duty: typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT; filter: PermFilter; /** Kardur, Doomscourge : « … and attack a player other than you if able » : comme une créature provoquée par le contrôleur de la source (701.15). */ goad?: boolean }
   /** Moat : « Creatures without flying can't attack. », Evil Eye : « Non-Eye creatures you control can't attack. » */
@@ -272,7 +272,7 @@ export type StaticAbility =
    * Queen Mother Ramonda : « As long as you're the monarch, creatures with power 2 or less can't attack you. »
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
-  | { kind: "cantAttackYou"; /** `CANT_ATTACK_YOU_ANY` : toute force (« creatures can't attack you »). */ maxPower: number; monarch?: boolean; /** Bow to My Command : « Creatures the chosen player controls can't attack you or planeswalkers you control » (`chosenPlayers` de la source). */ chosenPlayer?: boolean }
+  | { kind: "cantAttackYou"; /** Elephant Grass : « Black creatures can't attack you » (seules les créatures qui correspondent). */ filter?: PermFilter; /** `CANT_ATTACK_YOU_ANY` : toute force (« creatures can't attack you »). */ maxPower: number; monarch?: boolean; /** Bow to My Command : « Creatures the chosen player controls can't attack you or planeswalkers you control » (`chosenPlayers` de la source). */ chosenPlayer?: boolean }
   /** Port Razer : « This creature can't attack a player it has already attacked this turn. » (508.1b). */
   | { kind: "cantAttackAgain" }
   /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
@@ -479,7 +479,30 @@ export type StaticAbility =
    * Ghostly Prison, Propaganda : taxe par créature attaquante. `scope` : ce qui est protégé (`player` : « attack you », `both` : « you or planeswalkers
    * you control », `planeswalkers` : Onakke Oathkeeper) ; `mana` : symboles payés par créature en plus du générique (Norn's Annex : « {W/P} »).
    */
-  | { kind: "attackTax"; amount: number | "enchantments"; scope?: "player" | "both" | "planeswalkers"; mana?: string }
+  | {
+      kind: "attackTax";
+      /** `enchantments` : enchantements du défenseur (Propaganda) ; `domain` : types de terrain de base parmi ses terrains (Collective Restraint) ; `counters` : marqueurs sur l'attaquant (Nils). */
+      amount: number | "enchantments" | "domain" | "counters";
+      scope?: "player" | "both" | "planeswalkers";
+      mana?: string;
+      /** Sivitri, Heat Wave : la taxe se paie en points de vie (par créature) au lieu de mana. */
+      life?: number;
+      /** Elephant Grass, Nils : seules les créatures qui correspondent paient (filtre sur l'attaquant, évalué depuis la source). */
+      filter?: PermFilter;
+      /** Archangel of Tithes : « As long as this creature is untapped » (condition sur la source). */
+      when?: StaticCondition;
+    }
+  /**
+   * Archangel of Tithes, Heat Wave : « creatures can't block unless their controller pays … for each blocking creature » (509.1c), taxe par bloqueur.
+   * `filter` : les bloqueurs taxés ; `yours` : seulement les attaquants du contrôleur de la source (Heat Wave) ; `when` : condition sur la source.
+   */
+  | { kind: "blockTax"; amount: number; mana?: string; life?: number; filter?: PermFilter; yours?: boolean; when?: StaticCondition }
+  /**
+   * Qal Sisma Behemoth, Phyrexian Marauder, Myr Prototype, Brainwash, Cowed by Wisdom : « ~ / enchanted creature can't attack (or block) unless you pay … » :
+   * taxe payée à la déclaration (508.1h, 509.1d). `on` : la créature elle-même ou la créature enchantée ; `per` : une fois par marqueur +1/+1 sur la créature,
+   * ou par carte dans la main du contrôleur de la source.
+   */
+  | { kind: "combatTax"; on: "self" | "enchanted"; attack?: boolean; block?: boolean; amount: number; per?: "plusCounters" | "hand" }
   /** Voice of Victory : « Your opponents can't cast spells during your turn. » (le tour du contrôleur de la source). */
   /** Grand Abolisher : « During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments » (`abilitiesOf` : ces types de permanent, mana comprises). */
   | { kind: "opponentsCantCastOnYourTurn"; abilitiesOf?: string[] }
@@ -740,6 +763,8 @@ export interface PermFilter {
   chosenColor?: boolean;
   /** L'une de ces couleurs. */
   colors?: string[];
+  /** Elephant Grass : « Nonblack creatures » : aucune de ces couleurs. */
+  notColors?: string[];
   /** « creature and/or Vehicle » (Born to Drive) : ce sous-type convient aussi, sans le type exigé. */
   orSubtype?: string;
   /** « Nonbasic lands » : sans le supertype de base. */

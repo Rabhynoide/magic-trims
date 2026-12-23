@@ -82,6 +82,7 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     else if (lw === "tapped") filter.tapped = true;
     else if (lw === "untapped") filter.untapped = true;
     else if (COLOR_WORDS[lw]) (filter.colors ??= []).push(COLOR_WORDS[lw]!);
+    else if (lw.startsWith("non") && COLOR_WORDS[lw.slice(3)]) (filter.notColors ??= []).push(COLOR_WORDS[lw.slice(3)]!);
     else if (PERMANENT_TYPES.includes(lw)) filter.types.push(lw);
     else if (lw.startsWith("non") && PERMANENT_TYPES.includes(lw.slice(3))) (filter.notTypes ??= []).push(lw.slice(3));
     else if (/^[A-Z]/.test(w) && !NOT_SUBTYPES.test(w) && !filter.subtype) filter.subtype = capitalize(w);
@@ -137,7 +138,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     return base && !base.enteredThisTurn ? { ...base, enteredThisTurn: true } : null;
   }
   // « creatures you control with a +1/+1 counter on it ».
-  const anyCounter = / with (an? counter|no counters|counters) on (?:it|them)$/i.exec(t);
+  const anyCounter = / with (an? counter|one or more counters|no counters|counters) on (?:it|them)$/i.exec(t);
   if (anyCounter) {
     const base = parsePermanentSubject(t.slice(0, anyCounter.index));
     return base ? { ...base, counters: /^no/i.test(anyCounter[1]!) ? "none" : "any" } : null;

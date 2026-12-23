@@ -18,7 +18,7 @@
  */
 import type { GameAction } from "../actions.js";
 import { activeTurnControl } from "../clock.js";
-import { canAttack, canBlock, cantBlock, creatureStats, isCreature } from "../combat.js";
+import { canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
 import { expandTargetSpecs, type AdditionalCost, type TargetSpec } from "../effects-types.js";
@@ -879,7 +879,7 @@ function crewChoices(ctx: Ctx, vehicle: CardInstance, crew: number): CardInstanc
  */
 function attackChoices(ctx: Ctx): void {
   const { g, playerId } = ctx;
-  const attackers = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === playerId && canAttack(g, c));
+  const attackers = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === playerId && canAttackFree(g, c));
   const defenders: { defender: PlayerId; permanent?: CardInstanceId }[] = [];
   for (const pid of g.turnOrder) {
     if (pid === playerId || g.players[pid]!.hasConceded || g.teams.some((t) => t.includes(pid) && t.includes(playerId))) continue;
@@ -922,7 +922,7 @@ function blockChoices(ctx: Ctx): void {
     .map((id) => g.cards[id]!)
     .filter((c) => c.controllerId === playerId && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
   type Block = { cardId: CardInstanceId; attackerId: CardInstanceId };
-  const options = blockers.map((b) => [null, ...attackers.filter((a) => canBlock(g, b, a)).map((a) => ({ cardId: b.instanceId, attackerId: a.instanceId }))] as (Block | null)[]);
+  const options = blockers.map((b) => [null, ...attackers.filter((a) => canBlockFree(g, b, a)).map((a) => ({ cardId: b.instanceId, attackerId: a.instanceId }))] as (Block | null)[]);
   const total = options.reduce((n, o) => n * o.length, 1);
   const combos: (Block | null)[][] = [];
   if (total <= ctx.limit) combos.push(...product(options, ctx.limit, ctx));

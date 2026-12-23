@@ -1,0 +1,658 @@
+{
+ "lot": "taxes-combat-1",
+ "titre": "Taxes d'attaque et de blocage, lot 1",
+ "moteur": 205,
+ "cartes": [
+  {
+   "carte": {
+    "id": "c853d04c-864b-491c-8c6f-72d2d4874d2f",
+    "oracleId": "ff5caed4-0276-476d-8fae-edae2536df7f",
+    "name": "Archangel of Tithes",
+    "manaCost": "{1}{W}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Angel",
+    "oracleText": "Flying\nAs long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures.\nAs long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "2",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attackTax",
+       "amount": 1,
+       "scope": "both",
+       "when": {
+        "kind": "self",
+        "state": "untapped"
+       }
+      },
+      {
+       "kind": "blockTax",
+       "amount": 1,
+       "when": {
+        "kind": "self",
+        "state": "attacking"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0afcbd6d-2b83-4393-9fc8-fe91f86117fe",
+    "oracleId": "5a81755f-bc44-47ac-8039-8847a5e37922",
+    "name": "Brainwash",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature can't attack unless its controller pays {3}.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "5ed",
+    "collectorNumber": "13",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "combatTax",
+       "on": "enchanted",
+       "attack": true,
+       "amount": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d71daa57-ac02-4dd9-8c90-d38bdd45fb51",
+    "oracleId": "51f561db-ca7f-4661-bc04-99b8af02b8c9",
+    "name": "Collective Restraint",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "Domain — Creatures can't attack you unless their controller pays {X} for each creature they control that's attacking you, where X is the number of basic land types among lands you control.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Domain"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "49",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attackTax",
+       "amount": "domain",
+       "scope": "player"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0b81b329-4ef5-4b55-9fe7-9ed69477e96b",
+    "oracleId": "10495c22-2456-4b93-afa9-0c3c53075efe",
+    "name": "Cowed by Wisdom",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature can't attack or block unless its controller pays {1} for each card in your hand.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "5",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "combatTax",
+       "on": "enchanted",
+       "attack": true,
+       "block": true,
+       "amount": 1,
+       "per": "hand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f4c1f5a7-0d28-43ab-9b66-937e963f42cd",
+    "oracleId": "53cc4b93-538d-4193-8bbb-5b73d3ce9d79",
+    "name": "Elephant Grass",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Enchantment",
+    "oracleText": "Cumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nBlack creatures can't attack you.\nNonblack creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Cumulative upkeep"
+    ],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "104",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cumulative upkeep {1}",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "perAge": true,
+        "mana": "{1}"
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantAttackYou",
+       "maxPower": 1000000,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "colors": [
+         "B"
+        ]
+       }
+      },
+      {
+       "kind": "attackTax",
+       "amount": 2,
+       "scope": "player",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "notColors": [
+         "B"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "42dd0810-4528-4a88-add8-923bb2057821",
+    "oracleId": "d8f08699-6210-41c3-bfa0-c4b3bcbbaf1c",
+    "name": "Heat Wave",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "Cumulative upkeep {R} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nBlue creatures can't block creatures you control.\nNonblue creatures can't block creatures you control unless their controller pays 1 life for each blocking creature they control.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Cumulative upkeep"
+    ],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "83",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cumulative upkeep {R}",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "perAge": true,
+        "mana": "{R}"
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBlockMatch",
+       "subject": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "colors": [
+         "U"
+        ]
+       },
+       "yours": true
+      },
+      {
+       "kind": "blockTax",
+       "amount": 0,
+       "life": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "notColors": [
+         "U"
+        ]
+       },
+       "yours": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6d929b28-c184-4e77-a40b-ee43b8a37d79",
+    "oracleId": "496e0fbb-cb01-41d6-9c56-23e3ae2bb4f7",
+    "name": "Myr Prototype",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact Creature — Myr",
+    "oracleText": "At the beginning of your upkeep, put a +1/+1 counter on this creature.\nThis creature can't attack or block unless you pay {1} for each +1/+1 counter on it.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "214",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "combatTax",
+       "on": "self",
+       "attack": true,
+       "block": true,
+       "amount": 1,
+       "per": "plusCounters"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "29a75dc8-1c24-4063-8944-d7e71b4a5755",
+    "oracleId": "405674c5-607a-43d3-8b46-8741d2339f80",
+    "name": "Phyrexian Marauder",
+    "manaCost": "{X}",
+    "manaValue": 0,
+    "typeLine": "Artifact Creature — Phyrexian Construct",
+    "oracleText": "This creature enters with X +1/+1 counters on it.\nThis creature can't block.\nThis creature can't attack unless you pay {1} for each +1/+1 counter on it.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "151",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": "X"
+      },
+      {
+       "kind": "restriction",
+       "block": true
+      },
+      {
+       "kind": "combatTax",
+       "on": "self",
+       "attack": true,
+       "amount": 1,
+       "per": "plusCounters"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ea70e96a-bebd-4ca4-aa24-e5fd0df38b8a",
+    "oracleId": "636e9863-29ac-476a-86db-d8f73b4adbf4",
+    "name": "Qal Sisma Behemoth",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Ogre Warrior",
+    "oracleText": "This creature can't attack or block unless you pay {2}.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dtk",
+    "collectorNumber": "149",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "combatTax",
+       "on": "self",
+       "attack": true,
+       "block": true,
+       "amount": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b7505068-484e-4844-b3dd-89c28f18275d",
+    "oracleId": "5cf86603-cc47-4644-890a-0997c694817f",
+    "name": "Sivitri, Dragon Master",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Planeswalker — Sivitri",
+    "oracleText": "+1: Until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.\n−3: Search your library for a Dragon card, reveal it, put it into your hand, then shuffle.\n−7: Destroy all non-Dragon creatures.\nSivitri, Dragon Master can be your commander.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmc",
+    "collectorNumber": "43",
+    "duelLegality": "legal",
+    "loyalty": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Until your next turn, creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "emblem",
+          "text": "Creatures can't attack you or planeswalkers you control unless their controller pays 2 life for each of those creatures.",
+          "duration": "untilYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−3: Search your library for a Dragon card, reveal it, put it into your hand, then shuffle.",
+       "costText": "−3",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -3
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "search",
+          "types": [
+           "dragon"
+          ],
+          "to": "hand",
+          "reveal": true
+         },
+         {
+          "type": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−7: Destroy all non-Dragon creatures.",
+       "costText": "−7",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -7
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "destroyAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "notSubtype": "Dragon"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  }
+ ]
+}

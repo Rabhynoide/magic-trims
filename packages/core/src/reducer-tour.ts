@@ -1,7 +1,7 @@
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { isActivePlayer } from "./modes.js";
 import { goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties } from "./statics.js";
-import { canAttack, cantAttackPlayer } from "./combat.js";
+import { canAttack, canAttackFree, cantAttackPlayer } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
 import { pendingBlockers, permanentDefender, pruneDamagePending } from "./reducer-combat.js";
@@ -30,7 +30,7 @@ export function goadViolationUnavoidable(g: GameState, actor: PlayerState, attac
   for (const id of actor.zones.battlefield) {
     const c = g.cards[id]!;
     const goaders = goadersOf(g, c);
-    if (!goaders.length || !canAttack(g, c)) continue;
+    if (!goaders.length || !canAttackFree(g, c)) continue;
     const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
     const others = allowed.filter((f) => !goaders.includes(f));
     if (others.length > 0) duty.push({ id, others });
@@ -116,7 +116,7 @@ export function bestSingleAttack(g: GameState, actor: PlayerState): { attack: Si
   let best: { attack: SingleAttack; obeyed: number } | null = null;
   for (const id of actor.zones.battlefield) {
     const c = g.cards[id]!;
-    if (!canAttack(g, c)) continue;
+    if (!canAttackFree(g, c)) continue;
     const options: SingleAttack[] = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0).map((f) => ({ cardId: id, defender: f }));
     const forced = forcedAttackFor(g, actor.id, id);
     if (forced && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0) {
@@ -133,13 +133,13 @@ export function bestSingleAttack(g: GameState, actor: PlayerState): { attack: Si
 export function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
   if (declared.length > 0 && maxOneCreature(g, true)) return null;
   if (declared.length === 0) {
-    const must = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => { const forced = forcedAttackFor(g, actor.id, c.instanceId); return !!forced && canAttack(g, c) && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0; });
+    const must = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => { const forced = forcedAttackFor(g, actor.id, c.instanceId); return !!forced && canAttackFree(g, c) && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0; });
     if (must) return must;
   }
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
   for (const id of actor.zones.battlefield) {
     const c = g.cards[id]!;
-    if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0) || !canAttack(g, c) || declared.includes(id)) continue;
+    if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0) || !canAttackFree(g, c) || declared.includes(id)) continue;
     if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
     return c;
   }
