@@ -1,0 +1,202 @@
+[
+ {
+  "name": "Hulkling, Burgeoning Bruiser",
+  "typeLine": "Legendary Creature — Kree Skrull Hero",
+  "oracleText": "Vigilance\nWhenever another creature you control enters, if it has greater power or toughness than Hulkling, put a +1/+1 counter on Hulkling.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Vigilance"
+  ],
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Infernal Vessel",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "When this creature dies, if it wasn't a Demon, return it to the battlefield under its owner's control with two +1/+1 counters on it. It's a Demon in addition to its other types.",
+  "manaCost": "{2}{B}",
+  "manaValue": 3,
+  "colors": [
+   "B"
+  ],
+  "keywords": [],
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Volition Reins",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant permanent\nWhen this Aura enters, if enchanted permanent is tapped, untap it.\nYou control enchanted permanent.",
+  "manaCost": "{3}{U}{U}{U}",
+  "manaValue": 6,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Enchant"
+  ]
+ },
+ {
+  "name": "Pugnacious Hammerskull",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Whenever this creature attacks while you don't control another Dinosaur, put a stun counter on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Millicent, Restless Revenant",
+  "typeLine": "Legendary Creature — Spirit Soldier",
+  "oracleText": "Affinity for Spirits (This spell costs {1} less to cast for each Spirit you control.)\nFlying\nWhenever Millicent or another nontoken Spirit you control dies or deals combat damage to a player, create a 1/1 white Spirit creature token with flying.",
+  "manaCost": "{5}{W}{U}",
+  "manaValue": 7,
+  "colors": [
+   "U",
+   "W"
+  ],
+  "keywords": [
+   "Flying",
+   "Affinity"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Carrot Cake",
+  "typeLine": "Artifact — Food",
+  "oracleText": "When this artifact enters and when you sacrifice it, create a 1/1 white Rabbit creature token and scry 1. (Look at the top card of your library. You may put that card on the bottom.)\n{2}, {T}, Sacrifice this artifact: You gain 3 life.",
+  "manaCost": "{1}{W}",
+  "manaValue": 2,
+  "colors": [
+   "W"
+  ],
+  "keywords": [
+   "Scry"
+  ]
+ },
+ {
+  "name": "Alex Wilder, Runaway",
+  "typeLine": "Legendary Creature — Human Hero Villain",
+  "oracleText": "Whenever Alex Wilder or another creature you control enters, if you cast it from anywhere other than your hand, it gets +2/+0 and gains haste until end of turn.\nEscape—{2}{R}, Exile three other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
+  "manaCost": "{1}{R}",
+  "manaValue": 2,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Escape"
+  ],
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Void Mirror",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever a player casts a spell, if no colored mana was spent to cast it, counter that spell.",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Predatory Advantage",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of each opponent's end step, if that player didn't cast a creature spell this turn, create a 2/2 green Lizard creature token.",
+  "manaCost": "{3}{R}{G}",
+  "manaValue": 5,
+  "colors": [
+   "G",
+   "R"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Kezzerdrix",
+  "typeLine": "Creature — Rabbit Beast",
+  "oracleText": "First strike\nAt the beginning of your upkeep, if your opponents control no creatures, this creature deals 4 damage to you.",
+  "manaCost": "{2}{B}{B}",
+  "manaValue": 4,
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "First strike"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Romulan Bird-of-Prey",
+  "typeLine": "Artifact — Spacecraft",
+  "oracleText": "Cloaking Device — As long as this Spacecraft isn't a creature, it has hexproof.\nWhenever you cast a noncreature spell, if this Spacecraft isn't a creature, put two charge counters on it.\nStation\n8+ | Flying",
+  "manaCost": "{1}{U}",
+  "manaValue": 2,
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Station",
+   "Cloaking Device"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Slayer's Plate",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +4/+2.\nWhenever equipped creature dies, if it was a Human, create a 1/1 white Spirit creature token with flying.\nEquip {3}",
+  "manaCost": "{3}",
+  "manaValue": 3,
+  "colors": [],
+  "keywords": [
+   "Equip"
+  ]
+ },
+ {
+  "name": "Kami of Transience",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "Trample\nWhenever you cast an enchantment spell, put a +1/+1 counter on this creature.\nAt the beginning of each end step, if an enchantment was put into your graveyard from the battlefield this turn, you may return this card from your graveyard to your hand.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2,
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Trample"
+  ],
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Weatherseed Totem",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {G}.\n{2}{G}{G}{G}: This artifact becomes a 5/3 green Treefolk artifact creature with trample until end of turn.\nWhen this artifact is put into a graveyard from the battlefield, if it was a creature, return this card to its owner's hand.",
+  "manaCost": "{3}",
+  "manaValue": 3,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Iname as One",
+  "typeLine": "Legendary Creature — Spirit",
+  "oracleText": "When Iname as One enters, if you cast it from your hand, you may search your library for a Spirit permanent card, put it onto the battlefield, then shuffle.\nWhen Iname as One dies, you may exile it. If you do, return target Spirit permanent card from your graveyard to the battlefield.",
+  "manaCost": "{8}{B}{B}{G}{G}",
+  "manaValue": 12,
+  "colors": [
+   "B",
+   "G"
+  ],
+  "keywords": [],
+  "power": "8",
+  "toughness": "8"
+ }
+]

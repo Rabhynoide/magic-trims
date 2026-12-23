@@ -557,7 +557,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.faceDown && returned.zone === "battlefield") returned.revealedTo = [controllerId];
       log(g, null, effect.faceDown ? `${name} revient sur le champ de bataille face cachée${effect.faceDownAs?.notCreature ? ` (terrain ${effect.faceDownAs.subtypes.join(" ")})` : ""} sous le contrôle de ${g.players[controllerId]!.name}.` : `${name} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
       if (effect.setCreatureTypes && returned.zone === "battlefield") {
-        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "addSubtypes", subtypes: effect.setCreatureTypes, replaceCreatureTypes: true } });
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "addSubtypes", subtypes: effect.setCreatureTypes, ...(effect.inAddition ? {} : { replaceCreatureTypes: true }) } });
       }
       if (effect.asAura && auraHost && returned.zone === "battlefield") {
         const aura = editCardOf(g, returned);

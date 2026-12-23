@@ -9,6 +9,7 @@ import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js
 import { isCreatureSubtype } from "./statics-couts.js";
 import { isPrime } from "./statics-divers.js";
 import { battlefield } from "./statics-acces.js";
+import { conditionTourHolds, parseConditionTour } from "./statics-conditions-tour.js";
 
 /** Les types de carte (205.2a) comptés par le délire. */
 export const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
@@ -286,7 +287,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     if (m[2]!.toLowerCase() === "no") return { kind: "player", whose, stat, max: 0 };
     return m[3] && /^(less|fewer)$/i.test(m[3]) ? { kind: "player", whose, stat, max: n } : { kind: "player", whose, stat, min: n };
   }
-  return null;
+  // Faits du tour, négations, comparaisons, « A or B » (dernier recours, sans changer une lecture existante).
+  return parseConditionTour(t, parseStaticCondition);
 }
 
 
@@ -313,6 +315,8 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
+  if (cond.kind === "not") return !staticConditionHolds(g, cond.cond, source, castTargets);
+  if (cond.kind === "journal" || cond.kind === "sortsLances" || cond.kind === "forceAttaque" || cond.kind === "plusQue" || cond.kind === "etatSource" || cond.kind === "hote") return conditionTourHolds(g, cond, source);
   const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":
@@ -357,9 +361,13 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "creaturesEnteredThisTurn") return p.creaturesEnteredThisTurn?.turn === g.turn.number ? p.creaturesEnteredThisTurn.count : 0;
         if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
+        if (cond.stat === "library") return p.zones.library.length;
+        if (cond.stat === "lifeAboveStart") return p.life - startingLifeOf(g, id);
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));
+      if (cond.whose === "someone") return g.turnOrder.some((id) => !g.players[id]!.hasConceded && within(value(id)));
+      if (cond.whose === "everyone") return g.turnOrder.every((id) => g.players[id]!.hasConceded || within(value(id)));
       if (cond.whose === "active") return within(value(g.turn.activePlayerId));
       // L'équipe dont c'est le tour, ensemble (Archenemy), ou le seul joueur actif (Supervillain Rumble) ; un joueur parti pendant ce tour compte encore (800.4i).
       if (cond.whose === "activeTeam") return within((g.settings.sharedTurns ? teamOf(g, g.turn.activePlayerId) : [g.turn.activePlayerId]).reduce((s, id) => s + value(id), 0));

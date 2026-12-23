@@ -1,0 +1,337 @@
+/**
+ * Relecture d'une capacité déclenchée que les motifs de `parsePermanentAbilities` ne lisent pas, en trois briques :
+ *   - la condition d'intervention « Whenever X, **if Y**, Z » (603.4) : Y est vérifié au déclenchement puis à la résolution ;
+ *   - la circonstance « Whenever X **while Y**, Z » : elle fait partie de l'événement, donc vérifiée au déclenchement seulement (603.2) ;
+ *   - deux événements pour un même effet : « Whenever ~ enters **or** deals combat damage to a player, Z », « When ~ enters **and when** you sacrifice it, Z ».
+ * Dans chaque cas, la ligne est relue sans Y (ou une fois par événement) par le même lecteur, puis Y est ajouté aux déclencheurs obtenus (`TriggeredAbility.si`).
+ * Rien n'est changé pour une ligne déjà lue.
+ */
+import { matchesPermanent } from "./effects-match.js";
+import { parsePermanentFilterText } from "./effects.js";
+import { areTeammates } from "./modes.js";
+import { creatureStats } from "./combat.js";
+import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
+import { lastKnownMatches } from "./trigger-pieces.js";
+import type { PermanentFilter } from "./effects-types.js";
+import type { PermanentAbilities, TriggeredAbility } from "./triggers-lancer.js";
+import { parseTriggerConditions } from "./triggers-lecture-conditions.js";
+import type { TriggerCondition, TriggerEvent } from "./triggers-types.js";
+import type { CardInstance, CardInstanceId, GameState, LastKnown, PlayerId } from "./types.js";
+
+/** Une condition d'un déclencheur : de qui ou de quoi elle parle, et ce qu'elle demande. */
+export type SiDeclencheur = (
+  /** L'état de la partie vu par le contrôleur : « if an opponent lost life this turn ». */
+  | { de: "etat"; cond: StaticCondition }
+  /** Le joueur de l'événement, le joueur attaqué, un membre de votre équipe : la condition est lue avec « you », puis évaluée pour ce joueur. */
+  | { de: "joueur" | "defenseur" | "equipe"; cond: StaticCondition }
+  /** L'objet de l'événement (sa dernière information connue s'il est parti, 603.10a) : « if it was a Human », « if its power was 3 or greater ». */
+  | { de: "objet"; filtre: PermanentFilter; non?: true }
+  /** « if it was equipped », « if it had no time counters on it » (la créature qui part). */
+  | { de: "attache"; type: "Aura" | "Equipment" }
+  | { de: "sansMarqueur"; marqueur?: string }
+  /** « if it has greater power or toughness than ~ », « if that creature's power is greater than ~'s ». */
+  | { de: "plusFort"; endurance?: true }
+  /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
+  | { de: "lance"; pasLance?: true; deLaMain?: boolean; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true }
+) & { /** « while » : vérifiée au déclenchement seulement. */ seulementAuDeclenchement?: true };
+
+type Lire = (text: string) => PermanentAbilities;
+
+const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+
+/** Relit la ligne `tilde` ; `null` si elle reste non lue. */
+export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
+  const m = /^(When|Whenever|At) (.+)$/s.exec(tilde);
+  if (!m) return null;
+  const mot = m[1]!;
+  const suite = m[2]!;
+  return relireSi(mot, suite, lire) ?? relireTantQue(mot, suite, lire) ?? relireDeuxEvenements(mot, suite, lire);
+}
+
+/** Les déclencheurs d'une ligne, si elle ne contient que cela et que tout est lu. */
+function lireLigne(text: string, lire: Lire): TriggeredAbility[] | null {
+  const r = lire(text);
+  if (r.triggers.length === 0 || r.unknown.length > 0 || r.activated.length > 0 || r.statics.length > 0) return null;
+  return r.triggers.every((t) => t.effects.unknown.length === 0) ? r.triggers : null;
+}
+
+const virgules = (s: string): number[] => [...s.matchAll(/, /g)].map((x) => x.index);
+
+function relireSi(mot: string, suite: string, lire: Lire): TriggeredAbility[] | null {
+  const debut = suite.indexOf(", if ");
+  if (debut < 0) return null;
+  const evenement = suite.slice(0, debut);
+  // La condition est celle de l'événement, pas d'une phrase suivante de l'effet.
+  if (/[."]/.test(evenement)) return null;
+  const conditions = parseTriggerConditions(evenement);
+  const reste = suite.slice(debut + 5);
+  for (const v of virgules(reste)) {
+    const si = reste.slice(0, v);
+    if (/[."]/.test(si)) return null;
+    const corps = sujetDeLaCondition(evenement, si, reste.slice(v + 2));
+    if (corps === null || renvoieALaCondition(si, corps)) continue;
+    const lues = conditions ? conditions.map((c) => lireSi(si, evenement, c)) : null;
+    if (!lues || lues.some((x) => !x)) continue;
+    const triggers = lireLigne(`${mot} ${evenement}, ${corps}`, lire);
+    if (triggers && triggers.length === lues.length) return triggers.map((t, i) => ({ ...t, si: [...(t.si ?? []), ...lues[i]!] }));
+  }
+  return null;
+}
+
+/**
+ * « When ~ enters, if enchanted creature is a Wolf, untap **that creature** », « Whenever you cast a noncreature spell, if ~ isn't a creature, put two charge counters on **it** » :
+ * le pronom de l'effet reprend le sujet de la condition, à nommer avant de l'ôter. `null` si le pronom reste ambigu.
+ */
+function sujetDeLaCondition(evenement: string, si: string, corps: string): string | null {
+  const sujet = /^(~|(?:enchanted|equipped) (?:creature|permanent|land|artifact)|fortified land)(?='s | )/i.exec(si)?.[1] ?? (/^the beginning /.test(evenement) && /(?:^| )~(?='s | )/.test(si) ? "~" : undefined);
+  if (!sujet || evenement.toLowerCase().startsWith(sujet.toLowerCase())) return corps;
+  const pronom = /\b(?:it|that (?:creature|permanent|land|artifact))\b(?!'s)/i;
+  if (!pronom.test(corps)) return corps;
+  const nomme = corps.replace(/\b((?:un)?tap|return|sacrifice|destroy|exile|transform|counters? on) (?:it|that (?:creature|permanent|land|artifact))\b/gi, `$1 ${sujet}`).replace(/\bequal to its (power|toughness)\b/gi, `equal to ${sujet}'s $1`);
+  return pronom.test(nomme) ? null : nomme;
+}
+
+/** L'effet parle d'un joueur, d'un objet ou d'un nombre introduits par la condition : sans elle, il serait lu de travers. */
+function renvoieALaCondition(si: string, corps: string): boolean {
+  if (/\b(?:that (?:many|much)|the difference)\b/i.test(corps)) return true;
+  if (/\b(?:a player|an opponent|another player)\b/i.test(si) && /\b(?:that player|that opponent|they|their)\b/i.test(corps)) return true;
+  // « if you control an Equipment, attach it » : « it » serait l'objet de la condition ; « that creature », « those creatures » de même.
+  return /^you (?:control|sacrificed)\b/i.test(si) && /\bthat (?:creature|permanent|artifact|land|card)\b|\bthose\b/i.test(corps);
+}
+
+function relireTantQue(mot: string, suite: string, lire: Lire): TriggeredAbility[] | null {
+  const i = suite.indexOf(" while ");
+  if (i < 0) return null;
+  const evenement = suite.slice(0, i);
+  if (/[,."]/.test(evenement)) return null;
+  const reste = suite.slice(i + 7);
+  const conditions = parseTriggerConditions(evenement);
+  if (!conditions) return null;
+  for (const v of virgules(reste)) {
+    const etat = reste.slice(0, v);
+    if (/[."]/.test(etat)) return null;
+    const lues = conditions.map((c) => lireSi(etat, evenement, c));
+    if (lues.some((x) => !x)) continue;
+    const triggers = lireLigne(`${mot} ${evenement}, ${reste.slice(v + 2)}`, lire);
+    if (triggers && triggers.length === lues.length) return triggers.map((t, k) => ({ ...t, si: [...(t.si ?? []), ...lues[k]!.map((s) => ({ ...s, seulementAuDeclenchement: true as const }))] }));
+  }
+  return null;
+}
+
+/** Le sujet d'un événement, à reprendre devant le second verbe. */
+const SUJET = /^(~ or another [^,]*?you control|~ or another (?:nontoken )?[a-z]+(?= (?:enters|dies)\b)|~|equipped creature|enchanted (?:creature|permanent|land|artifact)|(?:another|an?|one or more) [^,]*?you control|you|an opponent|a player) (?=[a-z])/i;
+
+function relireDeuxEvenements(mot: string, suite: string, lire: Lire): TriggeredAbility[] | null {
+  for (const v of virgules(suite).slice(0, 2)) {
+    const evenement = suite.slice(0, v);
+    if (/[."]/.test(evenement)) return null;
+    const corps = suite.slice(v + 2);
+    const et = /^(.+?) and (when|whenever|at) (.+)$/i.exec(evenement);
+    if (et) {
+      // Carrot Cake : « When ~ enters and when you sacrifice it » : « it » est la source.
+      const second = /^~ /.test(et[1]!) ? et[3]!.replace(/^it\b/, "~").replace(/\bit$/, "~") : et[3]!;
+      const deux = lireDeux(`${mot} ${et[1]}, ${corps}`, `${et[2]![0]!.toUpperCase()}${et[2]!.slice(1)} ${second}, ${corps}`, lire);
+      if (deux) return deux;
+      continue;
+    }
+    for (let i = evenement.indexOf(" or "); i >= 0; i = evenement.indexOf(" or ", i + 1)) {
+      const a = evenement.slice(0, i);
+      const b = evenement.slice(i + 4);
+      const sujet = SUJET.exec(a)?.[1];
+      // Même sujet, deux verbes : « ~ enters or deals combat damage to a player ».
+      const essais: [string, string][] = sujet ? [[a, `${sujet} ${b}`]] : [];
+      // Deux événements complets : « you cast … or a creature you control enters ».
+      essais.push([a, b]);
+      // Deux sujets, un même verbe : « ~ or equipped creature deals combat damage to a player », « a Samurai or Warrior you control attacks alone ».
+      const sujetB = /^(equipped creature|enchanted creature|a commander you control) (.+)$/i.exec(b);
+      if (sujetB && /^~$/.test(a)) essais.push([`~ ${sujetB[2]}`, b]);
+      const types = /^an? ([A-Z][a-z]+)$/.exec(a);
+      const typeB = /^([A-Z][a-z]+)( you control .+)$/.exec(b);
+      if (types && typeB) essais.push([`${a}${typeB[2]}`, `a ${b}`]);
+      for (const [x, y] of essais) {
+        const cx = parseTriggerConditions(x);
+        const cy = parseTriggerConditions(y);
+        if (!cx || !cy) continue;
+        const deux = lireDeux(`${mot} ${x}, ${corps}`, `${mot} ${y}, ${corps}`, lire);
+        if (deux) return deux;
+      }
+    }
+  }
+  return null;
+}
+
+/** Une capacité, deux événements : `variante` marque les deux lectures (603.2c : un événement qui correspond aux deux ne la déclenche qu'une fois). */
+function lireDeux(a: string, b: string, lire: Lire): TriggeredAbility[] | null {
+  const x = lireLigne(a, lire);
+  const y = x && lireLigne(b, lire);
+  if (!x || !y || x.length !== 1 || y.length !== 1) return null;
+  // « only once each turn » : la limite porte sur la capacité, pas sur chaque événement.
+  if ([...x, ...y].some((t) => t.oncePerTurn || t.onceIfDone || t.fromGraveyard || t.exiledOnly)) return null;
+  return [...x, ...y].map((t) => ({ ...t, variante: true as const }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lecture d'une condition
+
+/** Événements qui portent un joueur (« that player », « they »). */
+const AVEC_JOUEUR = new Set(["step", "draw", "cast", "discarded", "combatDamage", "lifeGain", "lifeLoss", "landPlayed"]);
+const PARTI = new Set(["dies", "leaves"]);
+const enVous = (t: string): string =>
+  t
+    .replace(/^(?:that player|they|defending player) (?:has|have)\b/i, "you have")
+    .replace(/^(?:that player|they|defending player) (?:controls?)\b/i, "you control")
+    .replace(/^(?:that player|they|defending player) (?:is|are)\b/i, "you are")
+    .replace(/^(?:that player|they|defending player) /i, "you ")
+    .replace(/\btheir (hand|graveyard|library)\b/gi, "your $1");
+
+/** Lit Y dans « if Y » / « while Y » pour cet événement ; plusieurs conditions = toutes. */
+export function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclencheur[] | null {
+  const t = texte.trim();
+  let m: RegExpExecArray | null;
+  const soi = /^~ /.test(evenement);
+  // --- Joueurs ---
+  if (AVEC_JOUEUR.has(c.on) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];
+  if (/^(?:that player|they) /i.test(t) && !/\bopponents?\b/i.test(t)) {
+    if (!AVEC_JOUEUR.has(c.on)) return null;
+    const cond = parseStaticCondition(enVous(t));
+    return cond && sansSource(cond) ? [{ de: "joueur", cond }] : null;
+  }
+  if (/^defending player /i.test(t)) {
+    if (c.on !== "combat" || !c.attacks || c.blocks) return null;
+    const cond = parseStaticCondition(enVous(t));
+    return cond && sansSource(cond) ? [{ de: "defenseur", cond }] : null;
+  }
+  // Têtes d'équipe : en chacun pour soi, votre équipe, c'est vous (102.3).
+  if ((m = /^your team (controls|gained) (.+)$/i.exec(t))) {
+    const cond = parseStaticCondition(`you ${m[1]!.toLowerCase() === "controls" ? "control" : "gained"} ${m[2]!}`);
+    return cond ? [{ de: "equipe", cond }] : null;
+  }
+  // --- L'objet de l'événement qui a quitté le champ de bataille ---
+  if (PARTI.has(c.on)) {
+    if ((m = /^(?:it|that creature|that permanent)(?: (was|wasn't|is|isn't)|('s)( not)?) (an? )?(.+)$/i.exec(t))) {
+      const negatif = /n't$/i.test(m[1] ?? "") || !!m[3];
+      if (/^equipped$/i.test(m[5]!) && !negatif && c.on === "dies") return [{ de: "attache", type: "Equipment" }];
+      if (/^enchanted$/i.test(m[5]!) && !negatif && c.on === "dies") return [{ de: "attache", type: "Aura" }];
+      const filtre = filtreParti(/^historic$/i.test(m[5]!) ? "historic permanent" : m[5]!);
+      return filtre && (m[4] || /^historic$/i.test(m[5]!)) ? [{ de: "objet", filtre, ...(negatif ? { non: true as const } : {}) }] : null;
+    }
+    if ((m = /^its (power|toughness) was (?:(\d+) or (greater|less)|less than (\d+))$/i.exec(t)) && c.on === "dies") {
+      const cle = m[1]!.toLowerCase() === "power" ? "Power" : "Toughness";
+      const n = m[2] ? parseInt(m[2], 10) : parseInt(m[4]!, 10) - 1;
+      return [{ de: "objet", filtre: { types: [], notTypes: [], [`${m[3]?.toLowerCase() === "greater" ? "min" : "max"}${cle}`]: n } }];
+    }
+    if ((m = /^it had no (?:([^ ]+) )?counters on it$/i.exec(t))) return [{ de: "sansMarqueur", ...(m[1] ? { marqueur: m[1].toLowerCase() } : {}) }];
+  }
+  // --- L'objet qui arrive, ou le sort lancé ---
+  if (c.on === "enters" || c.on === "cast") {
+    if (c.on === "enters") {
+      if (/^it wasn't cast$/i.test(t)) return [{ de: "lance", pasLance: true }];
+      if (/^you cast it from your hand$/i.test(t)) return [{ de: "lance", deLaMain: true }];
+      if (/^you cast it from anywhere other than your hand$/i.test(t)) return [{ de: "lance", deLaMain: false }];
+      if (/^it has greater power or toughness than ~$|^its power is greater than ~'s power or its toughness is greater than ~'s toughness$/i.test(t) && !soi) return [{ de: "plusFort", endurance: true }];
+    }
+    if ((m = /^at least (\w+) mana was spent to cast (?:it|that spell)$/i.exec(t)) && NOMBRES[m[1]!.toLowerCase()]) return [{ de: "lance", minMana: NOMBRES[m[1]!.toLowerCase()]! }];
+    if ((m = /^at least (\w+) mana of the same color was spent to cast it$/i.exec(t)) && NOMBRES[m[1]!.toLowerCase()]) return [{ de: "lance", minMemeCouleur: NOMBRES[m[1]!.toLowerCase()]! }];
+    if (c.on === "cast" && /^no colored mana was spent to cast it$/i.test(t)) return [{ de: "lance", sansCouleur: true }];
+    if (c.on === "cast" && /^that spell was kicked$/i.test(t)) return [{ de: "lance", kicke: true }];
+  }
+  // --- L'état de la partie ---
+  // « it » : la source quand l'événement parle d'elle ; sinon l'objet de l'événement, pas lu ici.
+  let etat = t;
+  if (/^(?:it|its|it's|that|he|she|he's|she's|his|her)\b/i.test(t) && !/^it(?:'s| is) (?:your|an opponent's|day|night|the first)\b/i.test(t)) {
+    if (!soi || PARTI.has(c.on)) return null;
+    etat = t.replace(/^(?:it|he|she)'s not\b/i, "~ is not").replace(/^(?:it|he|she)'s\b/i, "~ is").replace(/^(?:it|he|she)\b/i, "~").replace(/^(?:its|his|her)\b/i, "~'s");
+  }
+  // « ~ is not suspected » se lit « ~ isn't suspected » ; « ~ is an X » d'une source partie n'aurait plus de sens.
+  const cond = parseStaticCondition(etat) ?? (etat === t ? null : parseStaticCondition(t));
+  if (!cond || parleDesCibles(cond)) return null;
+  if (PARTI.has(c.on) && !sansSource(cond)) return null;
+  return [{ de: "etat", cond }];
+}
+
+/** Un filtre que la dernière information connue sait vérifier (types, couleur, jeton, force…). */
+function filtreParti(texte: string): PermanentFilter | null {
+  const f = /^token$/i.test(texte) ? { types: [], notTypes: [], token: true } : parsePermanentFilterText(texte);
+  const exclus: (keyof PermanentFilter)[] = ["withKeyword", "withoutKeyword", "withAnyKeyword", "withAllKeywords", "modified", "state", "commander", "named", "status", "enchanted", "equipped", "attackingYou", "threshold", "chosenType", "faceDown"];
+  return f && !exclus.some((k) => f[k] !== undefined) ? f : null;
+}
+
+const morceaux = (c: StaticCondition): StaticCondition[] => (c.kind === "any" || c.kind === "all" ? c.conds.flatMap(morceaux) : c.kind === "not" ? morceaux(c.cond) : [c]);
+/** La condition ne parle pas de la source elle-même (`self`, ses marqueurs, son hôte). */
+const sansSource = (c: StaticCondition): boolean => morceaux(c).every((x) => (x.kind === "self" ? /Turn$|Phase$|YourTurn$/.test(x.state) && !/^(?:entered|attacked)/.test(x.state) : !["selfCounters", "selfPower", "selfSubtype", "etatSource", "hote"].includes(x.kind) && !(x.kind === "attackedWith" && x.what === "self")));
+const parleDesCibles = (c: StaticCondition): boolean => morceaux(c).some((x) => x.kind === "targets");
+
+// ---------------------------------------------------------------------------------------------
+// Vérification
+
+export interface ContexteSi {
+  sourceId: CardInstanceId;
+  controllerId: PlayerId;
+  eventCardId?: CardInstanceId;
+  eventPlayerId?: PlayerId;
+  /** L'événement, au déclenchement ; absent à la résolution (la dernière information connue n'a pas changé depuis). */
+  event?: TriggerEvent;
+  lastKnown?: LastKnown;
+}
+
+/** Les conditions sont-elles remplies ? Au déclenchement (`event`), puis à la résolution (603.4). */
+export function siTient(g: GameState, si: SiDeclencheur[] | undefined, ctx: ContexteSi): boolean {
+  return !si || si.every((s) => (s.seulementAuDeclenchement && !ctx.event) || unSiTient(g, s, ctx));
+}
+
+function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
+  const ici = g.cards[ctx.sourceId];
+  // 608.2h : une source partie du champ de bataille est lue sur sa dernière information connue.
+  const src = ici && { ...ici, controllerId: ctx.controllerId, ...(ctx.lastKnown ? { counters: ctx.lastKnown.counters, tapped: ctx.lastKnown.tapped } : {}) };
+  const pour = (id: PlayerId | undefined, cond: StaticCondition) => !!src && !!id && !!g.players[id] && staticConditionHolds(g, cond, { ...src, controllerId: id } as CardInstance);
+  const objet = ctx.eventCardId ? g.cards[ctx.eventCardId] : undefined;
+  switch (s.de) {
+    case "etat":
+      return pour(ctx.controllerId, s.cond);
+    case "joueur":
+      return pour(ctx.eventPlayerId, s.cond);
+    case "defenseur":
+      return pour(ctx.eventCardId ? (g.combat?.attackers[ctx.eventCardId] ?? g.combat?.formerAttackers?.[ctx.eventCardId]) : undefined, s.cond);
+    case "equipe":
+      return g.turnOrder.some((id) => (id === ctx.controllerId || areTeammates(g, id, ctx.controllerId)) && pour(id, s.cond));
+    case "objet": {
+      if (!ctx.event) return true;
+      if (ctx.event.type !== "dies" && ctx.event.type !== "leaves") return !!objet && matchesPermanent(g, objet, s.filtre, ctx.controllerId) !== !!s.non;
+      return lastKnownMatches(g, ctx.event, s.filtre, ctx.controllerId) !== !!s.non;
+    }
+    case "attache":
+      if (!ctx.event) return true;
+      return ctx.event.type === "dies" && (ctx.event.attachedIds ?? []).some((id) => new RegExp(`\\b${s.type}\\b`).test(g.cardData[g.cards[id]?.cardId ?? ""]?.typeLine ?? ""));
+    case "sansMarqueur": {
+      if (!ctx.event) return true;
+      if (ctx.event.type !== "dies" && ctx.event.type !== "leaves") return false;
+      const n = ctx.event.counters ?? {};
+      return s.marqueur ? (n[s.marqueur] ?? 0) <= 0 : !Object.values(n).some((x) => x > 0);
+    }
+    case "plusFort": {
+      // 603.4 : revérifiée à la résolution ; un objet parti garde ses dernières valeurs connues, déjà comparées.
+      if (!objet || !ici || objet.zone !== "battlefield" || ici.zone !== "battlefield") return !ctx.event;
+      const a = creatureStats(g, objet);
+      const b = creatureStats(g, ici);
+      return a.power > b.power || (!!s.endurance && a.toughness > b.toughness);
+    }
+    case "lance": {
+      // Comment il a été lancé ne change plus : vérifié une fois, au déclenchement.
+      if (!ctx.event) return true;
+      if (!objet) return false;
+      const parMana = objet.manaSpentCast ?? "";
+      if (ctx.event.type === "enters") {
+        const lance = !!ctx.event.cast;
+        if (s.pasLance) return !lance;
+        if (!lance) return false;
+        if (s.deLaMain !== undefined && !!ctx.event.castFromHand !== s.deLaMain) return false;
+        // « you cast it » : celui qui l'a lancé est celui sous le contrôle de qui il arrive.
+        if (s.deLaMain !== undefined && objet.controllerId !== ctx.controllerId) return false;
+      } else if (ctx.event.type !== "cast" || ctx.event.copied) return false;
+      if (s.minMana !== undefined && parMana.length < s.minMana) return false;
+      if (s.minMemeCouleur !== undefined && !["W", "U", "B", "R", "G"].some((c) => [...parMana].filter((x) => x === c).length >= s.minMemeCouleur!)) return false;
+      if (s.sansCouleur && /[WUBRG]/.test(parMana)) return false;
+      return !s.kicke || !!objet.kicked;
+    }
+  }
+}

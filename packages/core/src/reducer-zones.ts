@@ -13,7 +13,8 @@ import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
-import { emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
+import { noteFait } from "./statics-conditions-tour.js";
+import { descriptionFait, emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
@@ -386,6 +387,7 @@ export function moveCardTo(
     }
   }
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
+  const castFromHand = from === "stack" && !!card.castFromHand;
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
   if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, controllerId: card.controllerId, ...(card.isToken ? { token: true } : {}), typeLine: card.faceDown ? "" : currentTypeLine(g, card), info: objectInfo(g, card) });
@@ -779,6 +781,7 @@ export function moveCardTo(
     // Révolte : un permanent de ce joueur a quitté le champ de bataille ce tour.
     const leaver = g.players[card.controllerId];
     if (leaver) leaver.leftBattlefieldTurn = g.turn.number;
+    noteFait(g, { k: "part", p: card.controllerId, prop: card.ownerId, ...descriptionFait(g, card), vers: to });
     // Fight for the Throne : la créature meurt ce tour-là, le joueur devient le monarque (s'il contrôle son commandant).
     if (to === "graveyard" && card.monarchOnDeath?.turn === g.turn.number && (!card.monarchOnDeath.ifCommander || controlsCommander(g, card.monarchOnDeath.playerId))) {
       setMonarch(g, card.monarchOnDeath.playerId);
@@ -1110,7 +1113,7 @@ export function moveCardTo(
     }
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
     if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
-    emitEnters(g, entered, from === "stack", spellX, true, from);
+    emitEnters(g, entered, from === "stack", spellX, true, from, castFromHand);
   }
   if (exileLinkTo && g.cards[id]?.zone === "exile" && !g.cards[id]!.isToken) editCard(g, id).exiledWith = exileLinkTo;
   if (exileCounters.length > 0 && g.cards[id]?.zone === "exile") {

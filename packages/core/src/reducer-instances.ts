@@ -6,7 +6,8 @@ import { fouillable, maxHandSizeOf, staticsOf, staticsOfData, isChangeling, type
 import { CARD_TYPES } from "./statics-conditions.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
-import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
+import { noteFait } from "./statics-conditions-tour.js";
+import { type CardInstance, type CardInstanceId, type FaitDuTour, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { removeFromZone, zoneList } from "./reducer-zones.js";
 import { activePlayers } from "./reducer-verification.js";
 import { cardName, handSizeDiscards, log, names } from "./reducer-divers.js";
@@ -289,7 +290,34 @@ export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "enters" && g.cards[event.cardId] && !g.cards[event.cardId]!.isToken && isCreature(g, g.cards[event.cardId]!)) {
     noteTurnCount(g, g.cards[event.cardId]!.controllerId, (n) => ({ nontokenCreaturesEntered: (n.nontokenCreaturesEntered ?? 0) + 1 }));
   }
+  noteEvenement(g, event);
   (g.events ??= []).push(event);
+}
+
+/** Ce que le journal du tour garde d'un permanent ou d'une carte : ligne de type d'alors, jeton, face cachée. */
+export function descriptionFait(g: GameState, card: CardInstance): Pick<FaitDuTour, "id" | "types" | "toutType" | "jeton" | "cache"> {
+  return {
+    ...(card.isToken ? { jeton: true as const } : { id: card.instanceId }),
+    types: card.faceDown ? "Creature" : currentTypeLine(g, card),
+    ...(!card.faceDown && isChangeling(g, card) ? { toutType: true as const } : {}),
+    ...(card.faceDown ? { cache: true as const } : {}),
+  };
+}
+
+/** Journal du tour (`statics-conditions-tour.ts`) ; les départs du champ de bataille sont notés par `moveCardTo`. */
+function noteEvenement(g: GameState, event: TriggerEvent): void {
+  if (event.type === "crime") return noteFait(g, { k: "crime", p: event.playerId });
+  if (event.type === "discarded") return noteFait(g, { k: "defausse", p: event.playerId });
+  if (event.type === "landPlayed") return noteFait(g, { k: "terrain", p: event.playerId });
+  if (event.type === "leftGraveyard") return noteFait(g, { k: "cimetiere", p: event.playerId });
+  if (event.type === "sacrificed") return noteFait(g, { k: "sacrifie", p: event.controllerId, types: event.typeLine, ...(event.isToken ? { jeton: true as const } : {}) });
+  if (event.type !== "enters" && event.type !== "putIntoExile" && event.type !== "countersPut") return;
+  const card = g.cards[event.cardId];
+  if (!card) return;
+  if (event.type === "enters") noteFait(g, { k: "arrive", p: card.controllerId, ...descriptionFait(g, card) });
+  else if (event.type === "putIntoExile") {
+    if (!card.isToken) noteFait(g, { k: "exil", p: card.ownerId });
+  } else if (event.by) noteFait(g, { k: "marqueur", p: event.by, types: card.faceDown ? "Creature" : currentTypeLine(g, card) });
 }
 
 /** Complète l'historique du tour d'un joueur (`turnCounts`), remis à zéro à chaque nouveau tour. */
@@ -320,7 +348,7 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
 }
 
 
-export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false, fromZone?: string): void {
+export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false, fromZone?: string, castFromHand = false): void {
   // 800.4b, 800.4d : un jeton qui serait créé sous le contrôle (ou avec pour propriétaire) un joueur qui a quitté la partie n'est pas créé.
   if (!fromMove && card.isToken && card.zone === "battlefield" && (g.players[card.controllerId]?.hasConceded || g.players[card.ownerId]?.hasConceded)) {
     removeFromZone(g, card);
@@ -350,6 +378,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
     controllerId: card.controllerId,
     creature: !card.faceDown && isCreature(g, card),
     ...(cast ? { cast } : {}),
+    ...(castFromHand ? { castFromHand } : {}),
     ...(fromZone ? { fromZone } : {}),
     ...(card.tapped ? { tapped: true } : {}),
     ...(x !== undefined ? { x } : {}),

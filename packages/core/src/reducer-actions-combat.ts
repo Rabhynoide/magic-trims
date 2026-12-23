@@ -185,6 +185,11 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const commander = same?.commander || attackers.some((a) => g.cards[a.cardId]?.isCommander);
       me.attackedPlayersTurn = { turn: g.turn.number, ids: [...new Set([...before, ...attackers.filter((a) => !a.permanent).map((a) => a.defender)])], creatures, ...(token ? { token } : {}), ...(commander ? { commander } : {}) };
     }
+    for (const { cardId } of attackers) {
+      const c = g.cards[cardId]!;
+      const total = (combat.declaredPower ??= {});
+      total[c.controllerId] = (total[c.controllerId] ?? 0) + creatureStats(g, c).power;
+    }
     for (const { cardId, defender, permanent, exert } of attackers) {
       combat.attackers[cardId] = defender;
       (combat.declared ??= []).push(cardId);

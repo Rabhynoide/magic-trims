@@ -497,8 +497,11 @@ export function lireRecherche(c: Lecture): boolean {
     }
   }
   // Otherworldly Escort : « … return it to the battlefield … It's a Spirit Detective. » (le rappel « It's no longer a Human » est retiré).
-  if ((m = /^it's an? ((?:[A-Z][a-z]+ ?)+)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
-    (result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>).setCreatureTypes = m[1]!.trim().split(" ");
+  // Infernal Vessel : « It's a Demon in addition to its other types. » : ajoutés à ses types au lieu de les remplacer.
+  if ((m = /^it's an? ([A-Z][a-z]+(?: [A-Z][a-z]+)*?)( in addition to its other (?:creature )?types)?$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
+    const retour = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
+    retour.setCreatureTypes = m[1]!.trim().split(" ");
+    if (m[2]) retour.inAddition = true;
     return true;
   }
   // Sensei's Divining Top : « Draw a card, then put this artifact on top of its owner's library. » (le permanent source de la capacité).
