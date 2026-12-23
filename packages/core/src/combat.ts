@@ -452,6 +452,12 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
     if (has === s.unless) continue;
     return s.unless ? `${defender.name} doit contrôler un tel permanent.` : `${defender.name} contrôle un permanent qui l'en empêche.`;
   }
+  // Chained Throatseeker, Crown-Hunter Hireling, Vantress Gargoyle : « ~ can't attack unless defending player is poisoned / the monarch / has seven or more cards in their graveyard ».
+  for (const s of staticsOfKind(g, card, "attackDefenderState")) {
+    if (s.kind !== "attackDefenderState") continue;
+    const ok = s.state === "poisoned" ? defender.poison > 0 : s.state === "monarch" ? g.monarch === defenderId : defender.zones.graveyard.length >= (s.min ?? 1);
+    if (!ok) return s.state === "poisoned" ? `${defender.name} n'a aucun marqueur poison.` : s.state === "monarch" ? `${defender.name} n'est pas le monarque.` : `${defender.name} a trop peu de cartes dans son cimetière.`;
+  }
   // Vow of Duty : « Enchanted creature … can't attack you or planeswalkers you control ».
   if (grantedTo(g, card).keywords.some((k) => k.startsWith(CANT_ATTACK_PLAYER) && k.slice(CANT_ATTACK_PLAYER.length) === defenderId.toLowerCase())) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers.`;
   // Fealty to the Realm : « … can't attack you » (le joueur seul).

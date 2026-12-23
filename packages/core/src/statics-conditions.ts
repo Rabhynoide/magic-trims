@@ -56,7 +56,31 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Temple of Power : « red sources you controlled dealt 4 or more noncombat damage this turn ».
   if ((m = /^(white|blue|black|red|green) sources you controlled dealt (\d+) or more noncombat damage this turn$/i.exec(t))) return { kind: "player", whose: "you", stat: "colorNoncombatDamageThisTurn", color: ({ white: "W", blue: "U", black: "B", red: "R", green: "G" } as Record<string, string>)[m[1]!.toLowerCase()]!, min: parseInt(m[2]!, 10) };
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
-  if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
+  if ((m = /^an opponent (?:was|has been) dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
+  // Goblin Cohort, Silburlind Snapper : « you've cast a creature spell this turn », « … a noncreature spell this turn ».
+  if ((m = /^you(?:'ve| have) cast an? ((?:non)?creature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) {
+    const count = parseCount(`${m[1]!.toLowerCase()} spells you've cast this turn`);
+    if (count) return { kind: "count", count, min: 1 };
+  }
+  // Lupine Prototype : « a player has no cards in hand » (un joueur suffit).
+  if (/^a player has no cards in hand$/i.test(t)) return { kind: "player", whose: "someone", stat: "hand", max: 0 };
+  // Hazoret, Godseeker : « you have max speed » (702.179f : vitesse 4).
+  if (/^you have max speed$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
+  // Ketramose, the New Dawn : « there are seven or more cards in exile » (tous les joueurs).
+  if ((m = /^there are (\w+) or more cards in exile$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const count = parseCount("cards in exile");
+    if (count) return { kind: "count", count, min: numberOf(m[1]!)! };
+  }
+  // Glacial Crasher : « there is a Mountain on the battlefield » (au moins un).
+  if ((m = /^there (?:is|are) an? (.+?) on the battlefield$/i.exec(t))) {
+    const count = parseCount(`${pluralize(m[1]!)} on the battlefield`);
+    if (count) return { kind: "count", count, min: 1 };
+  }
+  // War Falcon, Olog-hai Crusher, Howlpack Wolf : « you control a Knight or a Soldier », « another Wolf or Werewolf » (deux types de créature au choix).
+  if ((m = /^you control (an?|another) ([A-Z][a-z]+) or (?:an? )?([A-Z][a-z]+)$/.exec(t)) && isCreatureSubtype(m[2]!) && isCreatureSubtype(m[3]!)) {
+    const filter = parsePermanentSubject(`${m[1] === "another" ? "other " : ""}${pluralize(m[2]!)} you control`);
+    if (filter) return { kind: "count", count: { kind: "permanents", filter: { ...filter, orSubtype: m[3]! } }, min: 1 };
+  }
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   // Sanwell, Avenger Ace : « an artifact creature you control is attacking » = « you control an attacking artifact creature ».
   if ((m = /^an? (.+?) you control is attacking$/i.exec(t))) return parseStaticCondition(`you control an attacking ${m[1]!}`);

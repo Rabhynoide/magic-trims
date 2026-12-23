@@ -1,0 +1,2349 @@
+{
+ "lot": "unless-1",
+ "titre": "Unless et conditions, lot 1 (PR 922)",
+ "moteur": 204,
+ "cartes": [
+  {
+   "carte": {
+    "id": "b29c9e4f-7b98-4610-a681-ae6297e8fc72",
+    "oracleId": "62648946-1708-48f4-ba40-c057563ab11b",
+    "name": "Argoth, Sanctum of Nature",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped unless you control a legendary green creature.\n{T}: Add {G}.\n{2}{G}{G}, {T}: Create a 2/2 green Bear creature token, then mill three cards. Activate only as a sorcery.\n(Melds with Titania, Voice of Gaea.)",
+    "colors": [],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "256",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{G}{G}, {T}: Create a 2/2 green Bear creature token, then mill three cards. Activate only as a sorcery.",
+       "costText": "{2}{G}{G}, {T}",
+       "cost": {
+        "mana": "{2}{G}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Bear"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         },
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "legendary": true,
+          "colors": [
+           "G"
+          ]
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f4ec6fc4-efbf-4071-860e-ba244e27e2d3",
+    "oracleId": "a10e5b31-c9c1-45ca-85cc-4a50ed8c4946",
+    "name": "Bloodcrazed Goblin",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Goblin Berserker",
+    "oracleText": "This creature can't attack unless an opponent has been dealt damage this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m11",
+    "collectorNumber": "125",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "unlessCond": {
+        "kind": "player",
+        "whose": "opponent",
+        "stat": "damageTakenThisTurn",
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3a7bb447-c2b0-429e-bf82-02d6a966fe73",
+    "oracleId": "f971a597-caa7-4289-ae8f-1efdc9abb593",
+    "name": "Chained Throatseeker",
+    "manaCost": "{5}{U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Phyrexian Horror",
+    "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nThis creature can't attack unless defending player is poisoned.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Infect"
+    ],
+    "commanderLegality": "legal",
+    "set": "nph",
+    "collectorNumber": "30",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attackDefenderState",
+       "state": "poisoned"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4fcd08ad-4dac-4236-9030-f59e473b3ec7",
+    "oracleId": "ed77fdf2-59c0-4310-9b12-80d28beeaeef",
+    "name": "Chocobo Camp",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped unless you control a legendary creature.\n{T}: Add {G}. When you next cast a Bird creature spell this turn, it enters with an additional +1/+1 counter on it.\n{2}{G}{G}, {T}: Create a 2/2 green Bird creature token with \"Whenever a land you control enters, this token gets +1/+0 until end of turn.\"",
+    "colors": [],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "462",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{G}{G}, {T}: Create a 2/2 green Bird creature token with \"Whenever a land you control enters, this token gets +1/+0 until end of turn.\"",
+       "costText": "{2}{G}{G}, {T}",
+       "cost": {
+        "mana": "{2}{G}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Bird"
+           ],
+           "keywords": [],
+           "abilities": [
+            "Whenever a land you control enters, this token gets +1/+0 until end of turn."
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "legendary": true
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "deaa0b9b-258e-4daf-8fec-ce64864d6bbf",
+    "oracleId": "97428d25-d850-4a98-8852-9440e06a9091",
+    "name": "Cosmic Larva",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Trample\nAt the beginning of your upkeep, sacrifice this creature unless you sacrifice two lands.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "63",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, sacrifice this creature unless you sacrifice two lands.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "permanent": {
+         "action": "sacrifice",
+         "filter": {
+          "types": [
+           "land"
+          ],
+          "notTypes": []
+         },
+         "count": 2
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0babeae3-79fe-4d04-b496-e3dc7fa2ad60",
+    "oracleId": "fece36a3-deb6-4fef-a456-b6514056bfd2",
+    "name": "Crown-Hunter Hireling",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Ogre Mercenary",
+    "oracleText": "When this creature enters, you become the monarch.\nThis creature can't attack unless defending player is the monarch.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cn2",
+    "collectorNumber": "50",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you become the monarch.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "monarch",
+          "who": "you"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attackDefenderState",
+       "state": "monarch"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e8bf55bf-ee38-4e68-81ca-0fdb8af779ef",
+    "oracleId": "42441362-d638-423a-8928-ab3fd9b2d4f2",
+    "name": "Glacial Crasher",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)\nThis creature can't attack unless there is a Mountain on the battlefield.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "m15",
+    "collectorNumber": "57",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "all",
+          "subtype": "Mountain"
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "faa652d7-16d3-400f-9ba4-7ba8078d4a08",
+    "oracleId": "88f9a7e3-0b35-43e4-b16a-19c54a1e4e2c",
+    "name": "Goblin Cohort",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "This creature can't attack unless you've cast a creature spell this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "evg",
+    "collectorNumber": "38",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "spellsCast",
+         "whose": "you",
+         "types": [
+          "creature"
+         ]
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e2f66043-0872-4334-a91f-0e9bbbdddf66",
+    "oracleId": "6c5d8599-75ca-4479-a02b-1b257b7aea57",
+    "name": "Hazoret, Godseeker",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — God",
+    "oracleText": "Indestructible, haste\nStart your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\n{1}, {T}: Target creature with power 2 or less can't be blocked this turn.\nHazoret can't attack or block unless you have max speed.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Indestructible",
+     "Haste",
+     "Start your engines!"
+    ],
+    "commanderLegality": "legal",
+    "set": "dft",
+    "collectorNumber": "133",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Target creature with power 2 or less can't be blocked this turn.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature de force 2 ou moins",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "maxPower": 2
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't be blocked"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "block": true,
+       "unlessCond": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "speed",
+        "min": 4
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d3173377-9a9c-4dd9-a638-89be0cdccaba",
+    "oracleId": "0ec153ee-2a91-4196-9105-212dd1864aea",
+    "name": "Hecatomb",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, sacrifice this enchantment unless you sacrifice four creatures.\nTap an untapped Swamp you control: This enchantment deals 1 damage to any target.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me1",
+    "collectorNumber": "71",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, sacrifice this enchantment unless you sacrifice four creatures.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "permanent": {
+         "action": "sacrifice",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": []
+         },
+         "count": 4
+        }
+       }
+      }
+     ],
+     "activated": [
+      {
+       "text": "Tap an untapped Swamp you control: This enchantment deals 1 damage to any target.",
+       "costText": "Tap an untapped Swamp you control",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 1,
+         "filter": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "subtype": "Swamp",
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e7379689-8e4f-4c23-9276-3510f70ba7ff",
+    "oracleId": "a2fb7d03-d6bf-4716-9ca4-bd7dbcf9ae66",
+    "name": "Howlpack Wolf",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Wolf",
+    "oracleText": "This creature can't block unless you control another Wolf or Werewolf.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "soi",
+    "collectorNumber": "164",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "block": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "others": true,
+          "subtype": "Wolf",
+          "orSubtype": "Werewolf"
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "770fc080-ac42-4a5a-846f-6e49b4aaf4ba",
+    "oracleId": "5a7cd356-c07b-47dd-b089-8ecdd0e15581",
+    "name": "Hungry Ridgewolf",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Wolf",
+    "oracleText": "As long as you control another Wolf or Werewolf, this creature gets +1/+0 and has trample.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "160",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "others": true,
+          "subtype": "Wolf",
+          "orSubtype": "Werewolf"
+         }
+        },
+        "min": 1
+       },
+       "power": 1,
+       "toughness": 0,
+       "keywords": [
+        "trample"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ae02ff5c-c667-4cb6-8bf4-8532d82c4fbf",
+    "oracleId": "303f91ae-1acb-4250-a4a5-71207c228dcc",
+    "name": "Lupine Prototype",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact Creature — Wolf Construct",
+    "oracleText": "This creature can't attack or block unless a player has no cards in hand.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "267",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "block": true,
+       "unlessCond": {
+        "kind": "player",
+        "whose": "someone",
+        "stat": "hand",
+        "max": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "66de5a3e-7b08-438b-866e-9fce1a36b243",
+    "oracleId": "262e1cf6-61c8-444d-a71b-050eebcaf932",
+    "name": "Lurking Green Dragon",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying\nThis creature can't attack unless defending player controls a creature with flying.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "239",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attackDefender",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "withKeyword": {
+         "keywords": [
+          "flying"
+         ]
+        }
+       },
+       "unless": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b38b6760-616f-4b11-8ce7-ac1223c7fd53",
+    "oracleId": "7b0d7e62-0287-454a-8702-b0bfa7b41245",
+    "name": "Minas Tirith",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Legendary Land",
+    "oracleText": "Minas Tirith enters tapped unless you control a legendary creature.\n{T}: Add {W}.\n{1}{W}, {T}: Draw a card. Activate only if you attacked with two or more creatures this turn.",
+    "colors": [],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "256",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{W}, {T}: Draw a card. Activate only if you attacked with two or more creatures this turn.",
+       "costText": "{1}{W}, {T}",
+       "cost": {
+        "mana": "{1}{W}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "attackersThisTurn",
+        "min": 2
+       }
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "legendary": true
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0be723d6-4ada-4c3f-b87b-8ab83a4bbb8f",
+    "oracleId": "583cdebe-0195-45be-bd2e-5765f07cb902",
+    "name": "Mines of Moria",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Legendary Land",
+    "oracleText": "Mines of Moria enters tapped unless you control a legendary creature.\n{T}: Add {R}.\n{3}{R}, {T}, Exile three cards from your graveyard: Create two Treasure tokens.",
+    "colors": [],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "257",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{R}, {T}, Exile three cards from your graveyard: Create two Treasure tokens.",
+       "costText": "{3}{R}, {T}, Exile three cards from your graveyard",
+       "cost": {
+        "mana": "{3}{R}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "exileFromGraveyard": {
+         "count": 3,
+         "filter": {
+          "types": [],
+          "whose": "you"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Treasure",
+          "count": 2,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "legendary": true
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c67c26d7-f752-40a5-b79e-1f4c531cbef5",
+    "oracleId": "b015686d-07e1-46c7-8e51-2bec646860d6",
+    "name": "Mogg Conscripts",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Goblin",
+    "oracleText": "This creature can't attack unless you've cast a creature spell this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tpr",
+    "collectorNumber": "143",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "spellsCast",
+         "whose": "you",
+         "types": [
+          "creature"
+         ]
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "649a33aa-7eac-4161-ae1a-fcbc758abccf",
+    "oracleId": "7ce9513e-50f3-4d36-889b-b180a8a16252",
+    "name": "Mold Demon",
+    "manaCost": "{5}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Creature — Fungus Demon",
+    "oracleText": "When this creature enters, sacrifice it unless you sacrifice two Swamps.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "leg",
+    "collectorNumber": "112",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, sacrifice it unless you sacrifice two Swamps.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "permanent": {
+         "action": "sacrifice",
+         "filter": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "subtype": "Swamp"
+         },
+         "count": 2
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3cebc85a-a75f-47a4-b286-f66fe18303a7",
+    "oracleId": "fb6f04bc-3514-49b2-9d17-f80980d996a8",
+    "name": "Olog-hai Crusher",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Troll Soldier",
+    "oracleText": "Trample\nThis creature can't block unless you control a Goblin or Orc.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "hoc",
+    "collectorNumber": "200",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "block": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Goblin",
+          "orSubtype": "Orc"
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "70a4e884-b36c-4fde-84bb-a19a3ce160ae",
+    "oracleId": "f4170db0-3adf-4744-b0ec-e889c713bb93",
+    "name": "Primeval Force",
+    "manaCost": "{2}{G}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "When this creature enters, sacrifice it unless you sacrifice three Forests.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "8ed",
+    "collectorNumber": "273",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "8"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, sacrifice it unless you sacrifice three Forests.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "permanent": {
+         "action": "sacrifice",
+         "filter": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "subtype": "Forest"
+         },
+         "count": 3
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9ec3d43c-2b3e-4b79-a61d-03efd6a689d4",
+    "oracleId": "6a180f07-7afa-4605-9c58-4521a5f3fcc1",
+    "name": "Rathi Dragon",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nWhen this creature enters, sacrifice it unless you sacrifice two Mountains.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "tpr",
+    "collectorNumber": "150",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, sacrifice it unless you sacrifice two Mountains.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "permanent": {
+         "action": "sacrifice",
+         "filter": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "subtype": "Mountain"
+         },
+         "count": 2
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bacd500c-1389-4314-a53e-0ad510d6fb79",
+    "oracleId": "2550099d-b3e2-4eb6-9f36-0fc412828ca6",
+    "name": "Rivendell",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Legendary Land",
+    "oracleText": "Rivendell enters tapped unless you control a legendary creature.\n{T}: Add {U}.\n{1}{U}, {T}: Scry 2. Activate only if you control a legendary creature.",
+    "colors": [],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "259",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{U}, {T}: Scry 2. Activate only if you control a legendary creature.",
+       "costText": "{1}{U}, {T}",
+       "cost": {
+        "mana": "{1}{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "ifControls": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "legendary": true
+        },
+        "atLeast": 1
+       }
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "legendary": true
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7f0b7bfc-f126-4885-a663-6f8dcc52e663",
+    "oracleId": "a0b2d446-fe90-40f8-8674-7421c425b489",
+    "name": "Seeker of Insight",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "{T}: Draw a card, then discard a card. Activate only if you've cast a noncreature spell this turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "akh",
+    "collectorNumber": "69",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Draw a card, then discard a card. Activate only if you've cast a noncreature spell this turn.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1,
+          "drawFirst": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "count",
+        "count": {
+         "kind": "spellsCast",
+         "whose": "you",
+         "notTypes": [
+          "creature"
+         ]
+        },
+        "min": 1
+       }
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d7347f4c-a4b3-4c71-91e5-699475e5926e",
+    "oracleId": "eb2fe2f7-60f7-44d3-8d4a-4e102012435d",
+    "name": "Silburlind Snapper",
+    "manaCost": "{5}{U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Turtle",
+    "oracleText": "This creature can't attack unless you've cast a noncreature spell this turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "soi",
+    "collectorNumber": "85",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "spellsCast",
+         "whose": "you",
+         "notTypes": [
+          "creature"
+         ]
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a1ad561c-ccb4-480a-88a4-0555d0ef245e",
+    "oracleId": "978a7a96-ca79-4f73-a4c6-99d662605969",
+    "name": "Snarling Warg",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Wolf",
+    "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nAs long as you control a Goblin or Orc, this creature gets +1/+0.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "109",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Goblin",
+          "orSubtype": "Orc"
+         }
+        },
+        "min": 1
+       },
+       "power": 1,
+       "toughness": 0,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0bbfb7ae-9a32-428d-903c-99d0d8669b8d",
+    "oracleId": "d60e14b4-f750-40cc-85b5-17c87ae8a584",
+    "name": "Sword Coast Serpent // Capsizing Wave",
+    "manaCost": "{5}{U}{U} // {1}{U}",
+    "manaValue": 7,
+    "typeLine": "Creature — Serpent Dragon // Instant — Adventure",
+    "oracleText": "This creature can't be blocked as long as you've cast a noncreature spell this turn.\n//\nReturn target creature to its owner's hand. (Then exile this card. You may cast the creature later from exile.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "99",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6",
+    "faces": [
+     {
+      "name": "Sword Coast Serpent",
+      "manaCost": "{5}{U}{U}",
+      "typeLine": "Creature — Serpent Dragon",
+      "oracleText": "This creature can't be blocked as long as you've cast a noncreature spell this turn.",
+      "power": "6",
+      "toughness": "6",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774",
+       "normal": "https://cards.scryfall.io/normal/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774",
+       "large": "https://cards.scryfall.io/large/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774"
+      }
+     },
+     {
+      "name": "Capsizing Wave",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant — Adventure",
+      "oracleText": "Return target creature to its owner's hand. (Then exile this card. You may cast the creature later from exile.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774",
+       "normal": "https://cards.scryfall.io/normal/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774",
+       "large": "https://cards.scryfall.io/large/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/0/b/0bbfb7ae-9a32-428d-903c-99d0d8669b8d.jpg?1783922774"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBeBlocked",
+       "when": {
+        "kind": "count",
+        "count": {
+         "kind": "spellsCast",
+         "whose": "you",
+         "notTypes": [
+          "creature"
+         ]
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "122e5e24-d704-4f1c-9577-0f25aaabb7ed",
+    "oracleId": "9248f9b9-ddaa-459c-91e6-9045a65b0f07",
+    "name": "Tapestry of the Ages",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "{2}, {T}: Draw a card. Activate only if you've cast a noncreature spell this turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dtk",
+    "collectorNumber": "246",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}: Draw a card. Activate only if you've cast a noncreature spell this turn.",
+       "costText": "{2}, {T}",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "count",
+        "count": {
+         "kind": "spellsCast",
+         "whose": "you",
+         "notTypes": [
+          "creature"
+         ]
+        },
+        "min": 1
+       }
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d5178a1b-588b-4414-a370-ac6eed51187a",
+    "oracleId": "9abf9a0e-8e7d-406b-a01d-d4870b30134e",
+    "name": "The Shire",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Legendary Land",
+    "oracleText": "The Shire enters tapped unless you control a legendary creature.\n{T}: Add {G}.\n{1}{G}, {T}, Tap an untapped creature you control: Create a Food token.",
+    "colors": [],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Food"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "260",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{G}, {T}, Tap an untapped creature you control: Create a Food token.",
+       "costText": "{1}{G}, {T}, Tap an untapped creature you control",
+       "cost": {
+        "mana": "{1}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 1,
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Food",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "legendary": true
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a349800f-b634-4e74-a9d9-185df37ad909",
+    "oracleId": "7b9a574f-6d56-421b-8fbd-94da1e6e3ce1",
+    "name": "Traxos, Academy Guardian",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Artifact Creature — Dragon Construct",
+    "oracleText": "This spell costs {2} less to cast if you've cast a noncreature spell this turn.\nFlying, vigilance\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Prowess",
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "222",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Prowess",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfCost",
+       "amount": 2,
+       "when": {
+        "kind": "count",
+        "count": {
+         "kind": "spellsCast",
+         "whose": "you",
+         "notTypes": [
+          "creature"
+         ]
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "daff1c8d-0f25-4bec-bd50-208ae2ac0aac",
+    "oracleId": "fc7c0197-bfa1-43b8-87c8-f134192b14c0",
+    "name": "Vantress Gargoyle",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Artifact Creature — Gargoyle",
+    "oracleText": "Flying\nThis creature can't attack unless defending player has seven or more cards in their graveyard.\nThis creature can't block unless you have four or more cards in hand.\n{T}: Each player mills a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "71",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Each player mills a card.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "all",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attackDefenderState",
+       "state": "graveyard",
+       "min": 7
+      },
+      {
+       "kind": "restriction",
+       "block": true,
+       "unlessCond": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "hand",
+        "min": 4
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "7e092a0d-c031-4a76-86c1-7f83878a06e8",
+    "oracleId": "406bccb6-6602-4486-a556-e0b550650253",
+    "name": "War Falcon",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nThis creature can't attack unless you control a Knight or a Soldier.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "m13",
+    "collectorNumber": "38",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Knight",
+          "orSubtype": "Soldier"
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7a743426-6333-4ca6-9207-163b325ba435",
+    "oracleId": "ac3d07cd-88c4-4e22-9d86-f92d34f406d4",
+    "name": "Wolfkin Outcast // Wedding Crasher",
+    "manaCost": "{5}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Human Werewolf // Creature — Werewolf",
+    "oracleText": "This spell costs {2} less to cast if you control a Wolf or Werewolf.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)\n//\nWhenever this creature or another Wolf or Werewolf you control dies, draw a card.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Transform",
+     "Daybound",
+     "Nightbound"
+    ],
+    "commanderLegality": "legal",
+    "set": "vow",
+    "collectorNumber": "229",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Wolfkin Outcast",
+      "manaCost": "{5}{G}",
+      "typeLine": "Creature — Human Werewolf",
+      "oracleText": "This spell costs {2} less to cast if you control a Wolf or Werewolf.\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)",
+      "power": "5",
+      "toughness": "4",
+      "colors": [
+       "G"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803",
+       "normal": "https://cards.scryfall.io/normal/front/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803",
+       "large": "https://cards.scryfall.io/large/front/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803"
+      }
+     },
+     {
+      "name": "Wedding Crasher",
+      "manaCost": "",
+      "typeLine": "Creature — Werewolf",
+      "oracleText": "Whenever this creature or another Wolf or Werewolf you control dies, draw a card.\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)",
+      "power": "6",
+      "toughness": "5",
+      "colors": [
+       "G"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803",
+       "normal": "https://cards.scryfall.io/normal/back/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803",
+       "large": "https://cards.scryfall.io/large/back/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/7/a/7a743426-6333-4ca6-9207-163b325ba435.jpg?1783924803"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfCost",
+       "amount": 2,
+       "when": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Wolf",
+          "orSubtype": "Werewolf"
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature or another Wolf or Werewolf you control dies, draw a card.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "anyOf": [
+          {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "subtype": "Wolf"
+          },
+          {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "subtype": "Werewolf"
+          }
+         ]
+        },
+        "another": true,
+        "orSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -264,6 +264,11 @@ export type StaticAbility =
    */
   | { kind: "attackDefender"; filter: PermFilter; unless: boolean }
   /**
+   * Chained Throatseeker : « ~ can't attack unless defending player is poisoned » ; Crown-Hunter Hireling : « … is the monarch » ;
+   * Vantress Gargoyle : « … has seven or more cards in their graveyard » (508.1c : permis seulement si l'état du joueur défenseur tient).
+   */
+  | { kind: "attackDefenderState"; state: "poisoned" | "monarch" | "graveyard"; min?: number }
+  /**
    * Queen Mother Ramonda : « As long as you're the monarch, creatures with power 2 or less can't attack you. »
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
@@ -439,6 +444,8 @@ export type StaticAbility =
       unlessAnyLifeAtMost?: number;
       /** Dragonskull Summit : dégagé si l'on contrôle un terrain d'un de ces types (Swamp, Mountain) ; Temple of the Dragon Queen : ou, à défaut, si l'on révèle (`unlessReveal`). */
       unlessControl?: string[];
+      /** Rivendell, The Shire : « enters tapped unless you control a legendary creature » : dégagé si la condition tient à l'arrivée (briques de `parseStaticCondition`). */
+      unlessCond?: StaticCondition;
       /** Blackcleave Cliffs : dégagé si l'on contrôle au plus ce nombre d'autres terrains. */
       unlessLandsAtMost?: number;
       /** Deserted Beach : dégagé si l'on contrôle au moins ce nombre d'autres terrains. */
