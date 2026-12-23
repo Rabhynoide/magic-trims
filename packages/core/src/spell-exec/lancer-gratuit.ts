@@ -253,7 +253,8 @@ export function lancerCopies(c: EffectContext, effect: Extract<Effect, { type: "
     declined: "stay",
     ...(copies.length > 1 ? { queue: copies.slice(1) } : {}),
     ...(total !== undefined ? { totalMv: total } : {}),
+    ...(effect.must ? { must: true } : {}),
     ...(effect.ifCast ? { onCast: { sourceId: holder, effects: effect.ifCast } } : {}),
   };
-  log(g, null, `${caster.name} peut lancer une copie de ${copies.map((id) => cardName(g, g.cards[id]!)).join(", ")}${effect.pay ? "" : effect.altCost ? ` pour ${effect.altCost}` : " sans payer son coût de mana"} (${sourceName}).`);
+  log(g, null, `${caster.name} ${effect.must ? "doit" : "peut"} lancer une copie de ${copies.map((id) => cardName(g, g.cards[id]!)).join(", ")}${effect.pay ? "" : effect.altCost ? ` pour ${effect.altCost}` : " sans payer son coût de mana"}${effect.must ? " si possible" : ""} (${sourceName}).`);
 }

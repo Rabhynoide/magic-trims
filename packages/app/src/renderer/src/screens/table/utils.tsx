@@ -165,7 +165,7 @@ export function visibleCards(view: GameView): Map<string, VisibleCardView> {
 /** Pendant le choix des cibles : les cartes qu'on peut cibler deviennent cliquables. */
 export function targetProps(view: GameView, targeting: Targeting, card: CardView): Partial<Parameters<typeof Card>[0]> {
   const id = card.instanceId;
-  const spec = targeting.specs[targeting.chosen.length];
+  const spec = targeting.specs[targeting.index];
   const selected = targeting.chosen.some((t) => t.kind === "card" && t.id === id);
   // 115.3 : un même objet ne se choisit pas deux fois pour un même mot « target » (ni pour un même coût).
   if (!id || !spec || (selected && spec.distinct) || !canTargetCard(view, spec, card, targeting.sourceId)) return { selected };

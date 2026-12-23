@@ -303,7 +303,7 @@ export function lirePermissionExil(c: Lecture): boolean {
     if (k[2]) totalMv = /^X$/.test(k[2]) ? "X" : amount(k[2]);
     // « the exiled card » sans exil dans la résolution : celle que la source a exilée (607.2a : Surge to Victory, Massimo).
     const pool = from === "thisWay" && rangExil(c) < 0 ? "exiledWith" : from;
-    const effect: Extract<Effect, { type: "castCopies" }> = { type: "castCopies", from: pool, ...(k[5] ? { altCost: k[5] } : k[4] ? {} : { pay: true }), ...(totalMv !== undefined ? { totalMv } : {}) };
+    const effect: Extract<Effect, { type: "castCopies" }> = { type: "castCopies", from: pool, ...(k[5] ? { altCost: k[5] } : k[4] ? {} : { pay: true }), ...(totalMv !== undefined ? { totalMv } : {}), ...(/^(?:then )?cast /i.test(next) ? { must: true } : {}) };
     const after = /^if you do, (.+)$/i.exec((sentences[c.index + 2] ?? "").replace(/\.$/, ""));
     followUps.push(new RegExp(`^${echapper(next)}$`, "i"));
     if (after) {

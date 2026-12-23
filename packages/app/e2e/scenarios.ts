@@ -278,10 +278,10 @@ export function dePlanaire(): Scenario {
  * Archenemy : Alice (p1) est l'archenemy, avec une pioche de 10 machinations (Oracle exact) ; au début de sa première phase principale,
  * « Roots of All Evil » est mise en marche (zone de commandement) et sa capacité est sur la pile. En Supervillain Rumble, chacun des trois joueurs a sa pioche.
  */
-export function archenemy(mode: "archenemy" | "supervillainRumble" = "archenemy"): Scenario {
+export function archenemy(mode: "archenemy" | "supervillainRumble" = "archenemy", premiere?: { nom: string; texte: string }, avant: (g: GameState) => GameState = (g) => g): Scenario {
   const scheme = (name: string, oracleText: string, ongoing = false) => fakeCard(name, { typeLine: ongoing ? "Ongoing Scheme" : "Scheme", oracleText, manaCost: "", manaValue: 0, colors: [] });
   const schemes = [
-    scheme("Roots of All Evil", "When you set this scheme in motion, create five 1/1 green Saproling creature tokens."),
+    premiere ? scheme(premiere.nom, premiere.texte) : scheme("Roots of All Evil", "When you set this scheme in motion, create five 1/1 green Saproling creature tokens."),
     ...Array.from({ length: 9 }, (_, i) => scheme(`Machination ${i + 1}`, "When you set this scheme in motion, draw a card.")),
   ];
   let g = keepAllHands(createGame({
@@ -292,8 +292,23 @@ export function archenemy(mode: "archenemy" | "supervillainRumble" = "archenemy"
     randomTurnOrder: false,
     players: ["Alice", "Bruno", "Chloé"].map((name, i) => ({ id: `p${i + 1}`, name, deck: fakeDeck(name), priorityStops: [], ...(i === 0 || mode === "supervillainRumble" ? { schemes } : {}) })),
   }));
-  g = act(g, "p1", { type: "nextStep", to: "main1" });
+  g = act(avant(g), "p1", { type: "nextStep", to: "main1" });
   return { game: g, ids: {} };
+}
+
+/** All Shall Smolder in My Wake : trois « up to one target » de sortes différentes ; Bruno a un enchantement et un terrain, aucun artefact. */
+export function ciblesFacultatives(): Scenario {
+  const ids: Record<string, string> = {};
+  const s = archenemy("archenemy", { nom: "All Shall Smolder in My Wake", texte: "When you set this scheme in motion, destroy up to one target artifact, up to one target enchantment, and up to one target nonbasic land." }, (depart) => {
+    let g = depart;
+    // La machination voulue sur le dessus de la pioche mélangée.
+    const pioche = g.players.p1!.zones.schemes;
+    pioche.sort((a, b) => Number(/^All Shall/.test(g.cardData[g.cards[b]!.cardId]!.name)) - Number(/^All Shall/.test(g.cardData[g.cards[a]!.cardId]!.name)));
+    ({ g, id: ids.enchantement } = enJeu(g, "p2", CARTES.sentinelle));
+    ({ g, id: ids.terrain } = enJeu(g, "p2", oracle("Tour du caveau", "Land", "", "{T}: Add {C}.")));
+    return g;
+  });
+  return { game: s.game, ids };
 }
 
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */

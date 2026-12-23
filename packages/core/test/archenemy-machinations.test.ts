@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, type Target } from "../src/effects.js";
 import { createGame } from "../src/setup.js";
 import { viewFor } from "../src/view.js";
 import { landPlaysAllowed } from "../src/statics-restrictions.js";
@@ -61,12 +61,12 @@ function put(g: GameState, playerId: string, card: CardData, n = 0): GameState {
 const pending = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
 
 /** Avance jusqu'à la première phase principale de p1, puis résout la pile ; `targets` répond au choix des cibles, `option` au choix « self or others ». */
-function setInMotion(g: GameState, targets: { kind: "card" | "player"; id: string }[] = [], option?: 1 | 2): GameState {
+function setInMotion(g: GameState, targets: Target[] = [], option?: 1 | 2): GameState {
   for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
   return settle(g, targets, option);
 }
 
-function settle(g: GameState, targets: { kind: "card" | "player"; id: string }[] = [], option?: 1 | 2): GameState {
+function settle(g: GameState, targets: Target[] = [], option?: 1 | 2): GameState {
   for (let i = 0; i < 80; i++) {
     if (g.replacementChoice || g.stack.some((id) => g.cards[id]?.ability?.awaitingDecision)) return g;
     if (g.triggerOrder?.length) {
@@ -333,6 +333,25 @@ describe("Archenemy, lot 4 : machinations à effet unique", () => {
     const ids = [named(g, "p2", "Bibelot")[0]!, named(g, "p2", "Malédiction")[0]!, named(g, "p3", "Tour")[0]!];
     g = setInMotion(g, ids.map((id) => ({ kind: "card" as const, id })));
     expect(ids.map((id) => g.cards[id]!.zone)).toEqual(["graveyard", "graveyard", "graveyard"]);
+  });
+
+  it("All Shall Smolder in My Wake : sans artefact en jeu, l'enchantement seul ou le terrain seul peuvent être visés", () => {
+    const table = () => {
+      const g = put(archenemyGame(["All Shall Smolder in My Wake"]), "p2", fakeCard("Malédiction", { typeLine: "Enchantment", manaCost: "{1}{B}", manaValue: 2 }), 0);
+      return put(g, "p3", fakeCard("Tour", { typeLine: "Land", oracleText: "{T}: Add {C}.", manaCost: "", manaValue: 0 }), 0);
+    };
+    const zones = (slots: number[]) => {
+      const g = table();
+      const ids = [named(g, "p2", "Malédiction")[0]!, named(g, "p3", "Tour")[0]!];
+      const end = setInMotion(g, slots.map((slot) => ({ kind: "card" as const, id: ids[slot - 1]!, slot })));
+      return ids.map((id) => end.cards[id]!.zone);
+    };
+    expect(zones([1])).toEqual(["graveyard", "battlefield"]);
+    expect(zones([2])).toEqual(["battlefield", "graveyard"]);
+    expect(zones([1, 2])).toEqual(["graveyard", "graveyard"]);
+    // L'enchantement ne peut pas prendre la place de l'artefact.
+    const g = table();
+    expect(() => setInMotion(g, [{ kind: "card", id: named(g, "p2", "Malédiction")[0]! }])).toThrow(/Cible invalide/);
   });
 
   it("Rotted Ones, Lay Siege : un Zombie par adversaire, obligé d'attaquer ce joueur à chaque combat", async () => {
@@ -681,6 +700,18 @@ describe("Archenemy, lot 9 : lancer « If you do », adversaire au plus de vie, 
     expect(g.players.p4!.zones.graveyard).toEqual([]);
   });
 
+  it("Into the Earthen Maw : le cimetière seul, ou la créature sans vol seule", () => {
+    let g = put(archenemyGame(["Into the Earthen Maw"]), "p3", creature("Ours"), 0);
+    g = act(g, "p4", { type: "moveCard", cardId: g.players.p4!.zones.hand[0]!, to: "graveyard", force: true });
+    const bear = named(g, "p3", "Ours")[0]!;
+    const yard = setInMotion(g, [{ kind: "player", id: "p4", slot: 2 }]);
+    expect(yard.players.p4!.zones.graveyard).toEqual([]);
+    expect(yard.cards[bear]?.zone).toBe("battlefield");
+    const alone = setInMotion(g, [{ kind: "card", id: bear, slot: 1 }]);
+    expect(alone.cards[bear]?.zone).toBe("exile");
+    expect(alone.players.p4!.zones.graveyard.length).toBe(1);
+  });
+
   it("My Wings Enfold All : ce tour, chaque éphémère lancé est copié", () => {
     let g = archenemyGame(["My Wings Enfold All"], { sharedTeamLife: false });
     g = setInMotion(g, [], 2);
@@ -949,12 +980,22 @@ describe("Archenemy, lot 12 : interdictions jusqu'au prochain tour de l'archenem
     expect(() => setInMotion(table("Know Evil"), [player("p2"), player("p2")])).toThrow(/deux fois/);
   });
 
-  it("Know Evil : avec moins de cibles, l'archenemy dit quelle interdiction s'applique", async () => {
-    let g = setInMotion(table("Know Evil"), [player("p2")]);
-    expect(g.replacementChoice?.playerId).toBe("p1");
-    expect(g.replacementChoice!.options.map((o) => o.id)).toEqual(["attack", "creatureSpells", "noncreatureSpells"]);
-    g = settle(act(g, "p1", { type: "chooseReplacement", optionId: "noncreatureSpells" }));
+  it("Know Evil : avec moins de trois cibles, l'interdiction de chacune est fixée au choix des cibles (601.2c, 603.3d)", async () => {
+    // Un seul joueur visé, par la troisième interdiction : les deux premiers « up to one » sont laissés vides.
+    let g = setInMotion(table("Know Evil"), [{ ...player("p2"), slot: 2 }]);
+    expect(g.replacementChoice).toBeUndefined();
     expect(await allowed(g)).toEqual({ p1: "ACS", p2: "AC", p3: "ACS", p4: "ACS" });
+    // Sans rien dire, la première cible reçoit la première interdiction ; ici la deuxième est sautée.
+    g = setInMotion(table("Know Evil"), [player("p2"), { ...player("p4"), slot: 2 }]);
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "CS", p3: "ACS", p4: "AC" });
+    // Aucune cible.
+    expect(await allowed(setInMotion(table("Know Evil"), []))).toEqual({ p1: "ACS", p2: "ACS", p3: "ACS", p4: "ACS" });
+  });
+
+  it("Know Evil : des emplacements en double, à l'envers ou hors de la liste sont refusés", () => {
+    for (const slots of [[1, 1], [2, 1], [0, 3], [0, 1.5]]) {
+      expect(() => setInMotion(table("Know Evil"), [{ ...player("p2"), slot: slots[0] }, { ...player("p3"), slot: slots[1] }])).toThrow(/Nombre de cibles/);
+    }
   });
 
   it("Choose Your Champion : seuls l'archenemy et le joueur choisi par l'adversaire ciblé agissent", async () => {
@@ -1469,7 +1510,7 @@ describe("Archenemy, lot 17 : machinations qui en remettent d'autres en marche, 
 
   const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
   const awaiting = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
-  const decide = (g: GameState, accept: boolean, targets: { kind: "card" | "player"; id: string }[] = []) => settle(act(g, "p1", { type: "decideOptional", cardId: awaiting(g)!.instanceId, accept }), targets);
+  const decide = (g: GameState, accept: boolean, targets: Target[] = []) => settle(act(g, "p1", { type: "decideOptional", cardId: awaiting(g)!.instanceId, accept }), targets);
   /** Avance jusqu'à la prochaine première phase principale de l'archenemy, pile résolue. */
   const nextScheme = (g: GameState) => setInMotion(passTurn(passTurn(g)));
   const REST = "Your Will Is Not Your Own";

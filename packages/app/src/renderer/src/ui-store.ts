@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { multiTargetSpecs, type CardView, type ManaSource, type ManaType, type Target, type TargetSpec } from "@magic-trims/core";
+import { apresSaut, multiTargetSpecs, type CardView, type ManaSource, type ManaType, type Target, type TargetSpec } from "@magic-trims/core";
 
 /** État d'interface local (aperçu de carte, menus, invites). */
 
@@ -24,6 +24,8 @@ export interface Targeting {
   sourceName: string;
   sourceId: string;
   specs: TargetSpec[];
+  /** L'emplacement (« target ») à remplir maintenant ; il dépasse le nombre de cibles choisies quand un « up to one target » a été passé. */
+  index: number;
   chosen: Target[];
   resolve: (targets: Target[] | null) => void;
 }
@@ -160,7 +162,7 @@ export const ui = {
   /** Demande les cibles d'un sort, une par une. `null` si le joueur annule. */
   chooseTargets(sourceName: string, sourceId: string, specs: TargetSpec[]): Promise<Target[] | null> {
     state.targeting?.resolve(null);
-    return new Promise((resolve) => set({ targeting: { sourceName, sourceId, specs, chosen: [], resolve } }));
+    return new Promise((resolve) => set({ targeting: { sourceName, sourceId, specs, index: 0, chosen: [], resolve } }));
   },
   /**
    * Choisit de `min` à `max` objets différents d'une même nature (coûts en cartes : fouille, cartes du
@@ -174,22 +176,27 @@ export const ui = {
   pickTarget(target: Target) {
     ui.pickTargets([target]);
   },
-  /** Plusieurs cibles d'un même groupe choisies d'un coup ; `finish` : les emplacements restants (facultatifs) restent vides. */
+  /** Plusieurs cibles d'un même groupe choisies d'un coup ; `finish` : les emplacements restants du groupe (facultatifs) restent vides. */
   pickTargets(targets: Target[], finish = false) {
     const t = state.targeting;
     if (!t) return;
-    const chosen = [...t.chosen, ...targets];
-    if (finish || chosen.length >= t.specs.length) {
-      set({ targeting: null });
-      t.resolve(chosen);
-    } else set({ targeting: { ...t, chosen } });
+    // Après un emplacement passé, chaque cible dit celui qu'elle remplit (`slot`).
+    const placed = targets.map((x, k) => (t.index === t.chosen.length ? x : { ...x, slot: t.index + k }));
+    const next = t.index + targets.length;
+    ui.advanceTargeting([...t.chosen, ...placed], finish ? (apresSaut(t.specs, next) ?? next) : next);
   },
-  /** « up to one target » : ne pas choisir les cibles restantes. */
+  /** « up to one target » : laisse cet emplacement vide et passe au suivant. */
   skipTargets() {
     const t = state.targeting;
+    if (t) ui.advanceTargeting(t.chosen, apresSaut(t.specs, t.index) ?? t.specs.length);
+  },
+  advanceTargeting(chosen: Target[], index: number) {
+    const t = state.targeting;
     if (!t) return;
-    set({ targeting: null });
-    t.resolve(t.chosen);
+    if (index >= t.specs.length) {
+      set({ targeting: null });
+      t.resolve(chosen);
+    } else set({ targeting: { ...t, chosen, index } });
   },
   cancelTargeting() {
     state.targeting?.resolve(null);

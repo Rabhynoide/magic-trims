@@ -214,8 +214,8 @@ describe("Blocages trouvés en jouant des parties entières de bots", () => {
     expect(botAims(g)).toEqual(["Ours A", "Ours B"]);
   });
 
-  it("bot : sans artefact en jeu, All Shall Smolder in My Wake ne décale pas l'enchantement", () => {
-    expect(botAims(put(rumble(["All Shall Smolder in My Wake", QUIET, QUIET]), "p2", card("Malédiction", "Enchantment")))).toEqual([]);
+  it("bot : sans artefact en jeu, All Shall Smolder in My Wake vise quand même l'enchantement", () => {
+    expect(botAims(put(rumble(["All Shall Smolder in My Wake", QUIET, QUIET]), "p2", card("Malédiction", "Enchantment")))).toEqual(["Malédiction"]);
   });
 
   function attackStep(g: GameState): GameState {

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
+import { archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -440,6 +440,25 @@ test("cible choisie d'office : la source, la cible et la bande s'affichent même
   await page.screenshot({ path: "e2e-captures/cible-auto.png" });
   // Elle disparaît d'elle-même.
   await expect(bande).toBeHidden({ timeout: 6000 });
+});
+
+test("« up to one target » : « Passer cette cible » laisse la première vide et vise quand même la suivante", async () => {
+  appli = await lancer(ciblesFacultatives());
+  const { page, ids } = appli;
+  const bandeau = page.locator(".targeting-banner", { hasText: "All Shall Smolder in My Wake" });
+  const passer = page.getByTestId("cible-passer");
+  await expect(bandeau).toContainText("cible 1 sur 3");
+  await expect(passer).toHaveText("Passer cette cible");
+  await page.screenshot({ path: "e2e-captures/cible-passer.png" });
+  await passer.click();
+  await expect(bandeau).toContainText("cible 2 sur 3");
+  await page.locator(`[data-instance-id="${ids.enchantement}"]`).first().click();
+  await expect(bandeau).toContainText("cible 3 sur 3");
+  await expect(passer).toHaveText("Terminé");
+  await passer.click();
+  // Le moteur a accepté le choix : une seule cible, l'enchantement.
+  await expect(passer).toBeHidden();
+  await expect(page.getByText(/cible : Sentinelle du caveau\)|vise Sentinelle du caveau avec/).first()).toBeVisible();
 });
 
 test("pile ou face visuel : la pièce tourne puis s'arrête sur l'issue du journal", async () => {

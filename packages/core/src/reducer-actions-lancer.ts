@@ -3,7 +3,7 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
@@ -200,14 +200,14 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       const early = castWhenError(g, actor.id, card, faceIndex);
       if (early) throw new ActionError(early);
     }
-    const chosen = targets ?? [];
+    const chosen = rangerCibles(targets ?? []);
     // Open the Way : « X can't be greater than the number of players in the game » (601.2b).
     if (effects?.maxXPlayers && xValue > g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length) throw new ActionError(`X ne peut pas dépasser le nombre de joueurs dans la partie (${g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length}).`);
     if (effects && effects.targets.length > 0) {
       // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer ; « any number of target » : de zéro à autant que d'objets légaux (601.2c).
       // Guff Rewrites History : « for each player » : une cible par joueur au plus (autant d'emplacements que de joueurs).
       const capacity = expandTargetSpecs(effects.targets, effects.targets.some((s) => s.perPlayer) ? opponentsOf(g, actor.id).length : 1, anyNumberSlots(g)).length;
-      if (chosen.length > capacity || chosen.length < requiredTargets(effects.targets)) {
+      if (!(rangsValides(effects.targets, capacity, chosen) ?? (chosen.length <= capacity && chosen.length >= requiredTargets(effects.targets)))) {
         throw new ActionError(`Choisis ${effects.targets.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
       }
       if (effects.targets.some((s) => s.perPlayer)) {
@@ -218,16 +218,16 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
       // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
       const xSpec = effects.targets.findIndex((s) => s.maxX);
-
-      if (xSpec >= 0 && chosen.length - xSpec > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
-      if (xSpec >= 0 && effects.targets[xSpec]!.exactX && chosen.length - xSpec !== xValue) throw new ActionError(`Choisis exactement ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
+      const forX = chosen.filter((_, i) => rangCible(chosen, i) >= xSpec).length;
+      if (xSpec >= 0 && forX > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
+      if (xSpec >= 0 && effects.targets[xSpec]!.exactX && forX !== xValue) throw new ActionError(`Choisis exactement ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
       const distinctSpec = effects.targets.findIndex((s) => s.maxDistinct !== undefined);
-      if (distinctSpec >= 0 && new Set(chosen.slice(distinctSpec).map((t) => `${t.kind}:${t.id}`)).size > effects.targets[distinctSpec]!.maxDistinct!) {
+      if (distinctSpec >= 0 && new Set(chosen.filter((_, i) => rangCible(chosen, i) >= distinctSpec).map((t) => `${t.kind}:${t.id}`)).size > effects.targets[distinctSpec]!.maxDistinct!) {
         throw new ActionError(`Au plus ${effects.targets[distinctSpec]!.maxDistinct} cibles différentes.`);
       }
       if (x !== undefined) card.xValue = xValue;
       chosen.forEach((tgt, i) => {
-        const spec = specAt(effects.targets, i)!;
+        const spec = specAt(effects.targets, rangCible(chosen, i))!;
         if (!isLegalTarget(g, spec, tgt, actor.id, card.instanceId)) {
           throw new ActionError(`Cible invalide : il faut ${spec.label === "n'importe quelle cible" ? "une créature, un planeswalker ou un joueur" : `un(e) ${spec.label}`}.`);
         }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, apresSaut, rangCible, specAt, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, targetSlots } from "../../menus";
@@ -60,7 +60,7 @@ export function CopyTargetsBanner(props: { view: GameView }) {
     // Deflecting Swat : une capacité (activée ou déclenchée) relit ses propres cibles.
     const effects = copy.ability ? stackAbilityEffects(data, copy.ability) : data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name) : undefined;
     // Mysterious Stranger : une copie lancée sans cibles les choisit toutes (601.2c).
-    const specs = copy.freshTargets ? (effects?.targets ?? []) : (effects?.targets ?? []).slice(0, copy.targets?.length ?? 0);
+    const specs = copy.freshTargets ? (effects?.targets ?? []) : (copy.targets ?? []).flatMap((_, i) => specAt(effects?.targets ?? [], rangCible(copy.targets!, i)) ?? []).map((s) => ({ ...s, upTo: false, anyNumber: false }));
     const chosen = await ui.chooseTargets(label, id, specs);
     if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
   };
@@ -213,7 +213,8 @@ export function TargetingBanner() {
     return () => window.removeEventListener("keydown", onKey);
   }, [targeting]);
   if (!targeting) return null;
-  const index = targeting.chosen.length;
+  const index = targeting.index;
+  const next = apresSaut(targeting.specs, index);
   const spec = targeting.specs[index]!;
   // Les cibles dans un cimetière ou en exil se choisissent dans la fenêtre de choix (plusieurs d'un coup si elles forment un groupe).
   const modal = Boolean(spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent);
@@ -226,7 +227,7 @@ export function TargetingBanner() {
         {spec.choice ? `un(e) ${spec.label}` : spec.label === "n'importe quelle cible" ? "n'importe quelle cible" : `une cible (${spec.label})`}
         {spec.anyNumber ? `, autant de cibles que tu veux (${index} choisie${index > 1 ? "s" : ""})` : group ? `, ${group.min === group.count ? group.count : `jusqu'à ${group.count}`} d'un coup` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. {group ? "Coche-les dans la fenêtre, puis valide." : `Clique sur ${where}.`}
       </span>
-      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>{index > 0 ? "Terminé" : spec.choice ? "Aucune" : "Sans cible"}</button>}
+      {next !== null && <button data-testid="cible-passer" onClick={() => ui.skipTargets()}>{next < targeting.specs.length ? "Passer cette cible" : targeting.chosen.length > 0 ? "Terminé" : spec.choice ? "Aucune" : "Sans cible"}</button>}
       <button onClick={() => ui.cancelTargeting()}>Annuler</button>
     </div>
   );
@@ -284,14 +285,14 @@ export function PendingCastBanner(props: { view: GameView }) {
   return (
     <div className="targeting-banner" role="status">
       <span>
-        Tu peux lancer <strong>{cardName(view, card)}</strong> sans payer son coût, maintenant ou jamais.
+        {pending.must ? "Tu dois lancer" : "Tu peux lancer"} <strong>{cardName(view, card)}</strong> sans payer son coût{pending.must ? ", si c'est possible" : ", maintenant ou jamais"}.
       </span>
       {item?.onClick && <button className="primary" onClick={() => void item.onClick!()}>Lancer {cardName(view, card)}</button>}
       {others.map((other) => {
         const first = playItems(view, other).find((i) => !i.separator);
         return first?.onClick ? <button key={other.instanceId} onClick={() => void first.onClick!()}>Lancer d'abord {cardName(view, other)}</button> : null;
       })}
-      <button onClick={() => void act({ type: "declineCast", cardId: pending.cardId })}>Ne pas la lancer</button>
+      <button onClick={() => void act({ type: "declineCast", cardId: pending.cardId })}>{pending.must ? "Impossible à lancer" : "Ne pas la lancer"}</button>
     </div>
   );
 }

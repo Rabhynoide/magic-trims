@@ -1349,6 +1349,8 @@ export interface GameState {
     totalMv?: number;
     /** Plargg and Nassari : « up to two spells » : nombre de sorts encore permis (celui-ci compris). */
     left?: number;
+    /** Spelltwine : « Cast the copies if able » : le joueur n'y renonce que si aucun lancer n'est possible (101.3 ; `lancerObligatoire`). */
+    must?: boolean;
     /** I Am Duskmourn : « If you do, abandon this scheme » : effets appliqués (même résolution) une fois la carte lancée. */
     onCast?: { sourceId: CardInstanceId; effects: Effect[] };
     /**

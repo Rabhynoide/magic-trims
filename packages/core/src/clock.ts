@@ -8,6 +8,7 @@
  * main…), jamais une action qui révélerait ou ferait gagner quoi que ce soit.
  */
 import type { GameAction } from "./actions.js";
+import { lancerObligatoire } from "./ia/coups.js";
 import { defaultNameType, mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand } from "./modes.js";
 import { handSizeDiscards } from "./reducer.js";
@@ -92,8 +93,8 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   if (g.replacementChoice?.playerId === playerId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
   if (g.replacementChoice) return null;
 
-  // Lancer gratuit (cascade, suspension) : à défaut de réponse, le joueur y renonce.
-  if (g.pendingCast?.playerId === playerId) return { type: "declineCast", cardId: g.pendingCast.cardId };
+  // Lancer gratuit (cascade, suspension) : à défaut de réponse, le joueur y renonce (sauf un lancer obligatoire, Spelltwine).
+  if (g.pendingCast?.playerId === playerId) return lancerObligatoire(g, playerId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
 
   // Règle des légendes : à défaut de réponse, la plus récente est gardée.

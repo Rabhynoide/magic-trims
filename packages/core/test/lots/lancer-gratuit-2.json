@@ -1,7 +1,7 @@
 {
  "lot": "lancer-gratuit-2",
  "titre": "Lancer gratuitement, lot 2 (#915)",
- "moteur": 197,
+ "moteur": 206,
  "cartes": [
   {
    "carte": {
@@ -5039,7 +5039,8 @@
       },
       {
        "type": "castCopies",
-       "from": "thisWay"
+       "from": "thisWay",
+       "must": true
       }
      ],
      "unknown": [],

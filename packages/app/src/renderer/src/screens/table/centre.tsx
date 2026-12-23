@@ -79,7 +79,7 @@ export function CenterStack(props: { view: GameView }) {
   const topController = top.controllerId ? view.players[top.controllerId]?.name : undefined;
   const topLabel = top.hidden ? "" : top.ability ? `Capacité de ${cardName(view, top)}` : cardName(view, top);
   // Pendant un ciblage qui ne vise pas un sort, la pile s'efface pour laisser cliquer les cartes dessous.
-  const spec = targeting?.specs[targeting.chosen.length];
+  const spec = targeting?.specs[targeting.index];
   const passive = Boolean(targeting && !spec?.spell);
   return (
     <div className={`center-stack ${passive ? "passive" : ""}`} aria-label="Pile">

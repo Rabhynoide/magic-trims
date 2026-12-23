@@ -2,7 +2,7 @@ import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
-import { auraTarget, isLegalTarget, targetSetError, expandTargetSpecs, specAt, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { auraTarget, isLegalTarget, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsFiables, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
@@ -28,7 +28,8 @@ export function retargetSlotsToSelf(g: GameState, spell: CardInstance, self: Car
   const slots: number[] = [];
   (spell.targets ?? []).forEach((t, k) => {
     if (t.kind === "card" && t.id === self.instanceId) return;
-    if (specs[k] && isLegalTarget(g, specs[k]!, { kind: "card", id: self.instanceId }, spell.controllerId, spell.instanceId)) slots.push(k);
+    const spec = specs[rangCible(spell.targets!, k)];
+    if (spec && isLegalTarget(g, spec, { kind: "card", id: self.instanceId }, spell.controllerId, spell.instanceId)) slots.push(k);
   });
   return slots;
 }
@@ -66,10 +67,16 @@ export function legalModes(g: GameState, card: CardInstance): number[] {
   return spec.list.flatMap((mode, i) => {
     if (taken.includes(i)) return [];
     const specs = expandTargetSpecs(mode.targets ?? [], opponents, anyNumberSlots(g));
-    const required = requiredTargets(specs);
-    const ok = specs.slice(0, required).every((t) => legalTargets(g, t, card.controllerId, card.instanceId).length > 0);
+    const ok = obligatoires(specs).every((k) => legalTargets(g, specs[k]!, card.controllerId, card.instanceId).length > 0);
     return ok ? [i] : [];
   });
+}
+
+
+/** Les rangs des cibles obligatoires (601.2c) : un « up to one target » peut rester vide, même suivi d'une cible obligatoire. */
+function obligatoires(specs: TargetSpec[]): number[] {
+  if (!rangsFiables(specs)) return Array.from({ length: requiredTargets(specs) }, (_, i) => i);
+  return specs.flatMap((s, i) => (s.upTo || s.anyNumber ? [] : [i]));
 }
 
 
@@ -96,7 +103,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     return;
   }
   const effects = abilityEffects(g, card);
-  const targets = card.targets ?? [];
+  const choisies = card.targets ?? [];
   if (!effects) {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
@@ -165,7 +172,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     return;
   }
   if (onceSource) editCardOf(g, onceSource).usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
-  const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
+  const { targets, legal } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)));
   if (targets.length > 0 && legal.every((ok) => !ok) && !effects.resolvesIfTargetIllegal) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
   } else {
@@ -208,10 +215,12 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
   if ((card.retargetBy ?? card.controllerId) !== actor.id) throw new ActionError("Seul le joueur qui change les cibles les choisit.");
   const fresh = !!card.freshTargets;
+  // Changer des cibles (115.7) ne change pas les emplacements remplis : un « up to one target » laissé vide le reste.
+  targets = fresh ? rangerCibles(targets) : targets.map((t, i) => remplacerCible(card.targets?.[i], t));
   const raw = stackTargetSpecs(g, card);
   // « For each opponent » : des cibles déjà développées (copie d'une capacité qui vise chaque adversaire).
   const specs = fresh || (card.targets?.length ?? 0) > raw.length ? expandTargetSpecs(raw, opponentsOf(g, card.controllerId).length, anyNumberSlots(g)) : raw;
-  if (fresh ? targets.length < requiredTargets(specs) || targets.length > specs.length : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
+  if (fresh ? !(rangsValides(raw, specs.length, targets) ?? (targets.length >= requiredTargets(specs) && targets.length <= specs.length)) : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
   if (fresh) {
     const dup = targetSetError(g, stackTargetSpecs(g, card), targets, card.xValue ?? 0);
     if (dup) throw new ActionError(dup);
@@ -221,11 +230,12 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   targets.forEach((t, i) => {
     // 115.7a / 115.7d : une cible laissée inchangée reste, même devenue illégale (sort passé sous le contrôle d'un autre joueur, Perplexing Chimera).
     const kept = !fresh && card.targets?.[i] !== undefined && sameTarget(t, card.targets[i]!);
-    if (!kept && !isLegalTarget(g, specs[i]!, t, viewer, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+    const spec = specs[rangCible(targets, i)]!;
+    if (!kept && !isLegalTarget(g, spec, t, viewer, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
   });
   // Misdirection (115.7a) : « change the target » : une autre cible légale doit être choisie s'il en existe une.
   if (card.mustChange && targets.length === 1 && sameTarget(targets[0]!, card.targets![0]!)) {
-    const spec = specs[0]!;
+    const spec = specs[rangCible(targets, 0)]!;
     const others: Target[] = [...g.turnOrder.map((id) => ({ kind: "player" as const, id })), ...Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack" || c.zone === "graveyard").map((c) => ({ kind: "card" as const, id: c.instanceId }))];
     if (others.some((t) => !sameTarget(t, card.targets![0]!) && t.id !== card.instanceId && isLegalTarget(g, spec, t, viewer, card.instanceId))) {
       throw new ActionError("Il faut changer la cible : une autre cible légale existe (115.7a).");
@@ -315,17 +325,17 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
     g.rngState = r.state;
     choices[i] = [choices[i]![Math.floor(r.value * choices[i]!.length)]!];
   }
-  const required = requiredTargets(specs);
-  if (choices.slice(0, required).some((c) => c.length === 0) || !exchangePairLegal(g, effects, (i) => choices[i] ?? [])) {
+  const required = obligatoires(specs);
+  const optional = specs.map((_, i) => i).filter((i) => !required.includes(i));
+  if (required.some((i) => choices[i]!.length === 0) || !exchangePairLegal(g, effects, (i) => choices[i] ?? [])) {
     g.stack = g.stack.filter((id) => id !== instance.instanceId);
     delete g.cards[instance.instanceId];
     return false;
   }
-  // « up to one target » sans aucune cible possible : on s'arrête aux cibles obligatoires.
-  if (required < specs.length && choices.slice(required).every((c) => c.length === 0)) {
-    instance.targets = choices.slice(0, required).length === required && choices.slice(0, required).every((c) => c.length === 1) ? choices.slice(0, required).map((c) => c[0]!) : [];
-    if (instance.targets.length < required) ability.needsTargets = true;
-  } else if (required === specs.length && choices.every((c) => c.length === 1)) instance.targets = choices.map((c) => c[0]!);
+  // « up to one target » sans aucune cible possible : seulement les cibles obligatoires.
+  if (optional.every((i) => choices[i]!.length === 0) && required.every((i) => choices[i]!.length === 1)) {
+    instance.targets = rangerCibles(required.map((i) => ({ ...choices[i]![0]!, slot: i })));
+  }
   else {
     instance.targets = [];
     ability.needsTargets = true;

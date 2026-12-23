@@ -362,6 +362,8 @@ export interface CastCopies {
   totalMv?: Amount;
   /** Kaervek : « If you do, you lose 2 life ». */
   ifCast?: Effect[];
+  /** Spelltwine : « Cast the copies if able » : le joueur ne renonce qu'à une copie qu'il ne peut pas lancer (101.3, 118.8c). */
+  must?: boolean;
 }
 
 /** Filtre d'un lancer gratuit : types (« an instant or sorcery spell »), sous-type (« an Aura spell »), borne de valeur de mana, parité (« if its mana value is odd »), type partagé avec un autre objet (Baral and Kari Zev, Counterlash). */
