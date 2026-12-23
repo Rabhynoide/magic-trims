@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advanceUntil, fakeCard, newTestGame } from "./helpers.js";
 import { act, creature, inHand, inLibrary, mana, named, put, resolveAll, toMain } from "./argentum-helpers.js";
+import { creatureStats } from "../src/combat.js";
 import type { CardData, GameState } from "../src/types.js";
 import cartes from "./declencheurs-si-oracle.json" with { type: "json" };
 
@@ -105,7 +106,7 @@ describe("« if » : vérifié au déclenchement et à la résolution (603.4)", 
     g = act(mana(g, "p1", "GG"), "p1", { type: "castSpell", cardId: s });
     g = resolveAll(g);
     expect(g.cards[s]!.zone).toBe("battlefield");
-    expect(g.cards[s]!.ptBoosts ?? []).toEqual([]);
+    expect(creatureStats(g, g.cards[s]!).power).toBe(2);
   });
 
   it("Alex Wilder lancé du cimetière (évasion) se donne +2/+0", () => {
