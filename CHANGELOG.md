@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **192 cartes Commander de plus gérées** : celles qui regardent ou révèlent le dessus d'une bibliothèque, en prennent certaines et rangent le reste (Collected Company, Genesis Ultimatum, Winota, Muxus, Delver of Secrets, Goblin Guide, les cartes à parenté…). Chaque choix (révéler, prendre, ordre du reste) est posé au joueur. Moteur 198 (PR 916).
 - **Lancer gratuitement, lot 2** : 73 cartes de plus sont gérées (21 602 en Commander) : jouer une carte révélée sans payer, terrain compris (Djinn of Wishes), garder le droit de jouer une carte exilée (Neyali, Rundvelt Hordemaster, Intet, Theater of Horrors), lancer une copie d'une carte (Flawless Forgery, Arcane Bombardment, Mizzix's Mastery, Spelltwine). Moteur 197 (PR 915).
 - **Correctif : cartes exilées de la main** : Night Terrors, Intimidation Tactics et d'autres exilent la carte choisie au lieu de la faire défausser (PR 915).
 - 120 cartes Commander de plus sont gérées (21 529) : celles dont le nombre dépend d'une carte touchée par l'effet, comme Terastodon, Felothar the Steadfast, Hoard-Smelter Dragon, Goblin Negotiation ou Bishop of Binding. (PR 914)
