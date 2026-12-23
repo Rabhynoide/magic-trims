@@ -184,5 +184,19 @@
   "manaValue": 3,
   "colors": [],
   "keywords": []
+ },
+ {
+  "name": "Iname as One",
+  "typeLine": "Legendary Creature — Spirit",
+  "oracleText": "When Iname as One enters, if you cast it from your hand, you may search your library for a Spirit permanent card, put it onto the battlefield, then shuffle.\nWhen Iname as One dies, you may exile it. If you do, return target Spirit permanent card from your graveyard to the battlefield.",
+  "manaCost": "{8}{B}{B}{G}{G}",
+  "manaValue": 12,
+  "colors": [
+   "B",
+   "G"
+  ],
+  "keywords": [],
+  "power": "8",
+  "toughness": "8"
  }
 ]

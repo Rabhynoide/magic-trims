@@ -348,7 +348,7 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
 }
 
 
-export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false, fromZone?: string): void {
+export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false, fromZone?: string, castFromHand = false): void {
   // 800.4b, 800.4d : un jeton qui serait créé sous le contrôle (ou avec pour propriétaire) un joueur qui a quitté la partie n'est pas créé.
   if (!fromMove && card.isToken && card.zone === "battlefield" && (g.players[card.controllerId]?.hasConceded || g.players[card.ownerId]?.hasConceded)) {
     removeFromZone(g, card);
@@ -378,6 +378,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
     controllerId: card.controllerId,
     creature: !card.faceDown && isCreature(g, card),
     ...(cast ? { cast } : {}),
+    ...(castFromHand ? { castFromHand } : {}),
     ...(fromZone ? { fromZone } : {}),
     ...(card.tapped ? { tapped: true } : {}),
     ...(x !== undefined ? { x } : {}),

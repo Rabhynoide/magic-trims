@@ -109,6 +109,29 @@ describe("« if » : vérifié au déclenchement et à la résolution (603.4)", 
     expect(creatureStats(g, g.cards[s]!).power).toBe(2);
   });
 
+  it("Iname as One : seulement si elle est lancée de la main", () => {
+    let g = debut();
+    let i: string;
+    const sansSort = put(g, "p1", carte("Iname as One"))[0];
+    expect(declenchees(sansSort, "Iname as One")).toBe(0);
+    [g, i] = inHand(g, "p1", carte("Iname as One"));
+    g = act(mana(g, "p1", "BBGGCCCCCCCC"), "p1", { type: "castSpell", cardId: i });
+    for (let k = 0; k < 2; k++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    expect(g.cards[i]!.zone).toBe("battlefield");
+    expect(declenchees(g, "Iname as One")).toBe(1);
+  });
+
+  it("Adamant : trois manas de la même couleur dépensés pour le lancer", () => {
+    for (const [pool, n] of [["RRR", 1], ["RRG", 0]] as const) {
+      let g = debut();
+      let s: string;
+      [g, s] = inHand(g, "p1", creature("Forgeron", 2, 2, { manaCost: "{2}{R}", manaValue: 3, colors: ["R"], oracleText: "Adamant — When this creature enters, if at least three mana of the same color was spent to cast it, draw a card." }));
+      g = act(mana(g, "p1", pool), "p1", { type: "castSpell", cardId: s });
+      for (let k = 0; k < 2; k++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+      expect(declenchees(g, "Forgeron")).toBe(n);
+    }
+  });
+
   it("Alex Wilder lancé du cimetière (évasion) se donne +2/+0", () => {
     let g = debut();
     let a: string;

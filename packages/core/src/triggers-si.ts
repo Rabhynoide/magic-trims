@@ -324,7 +324,7 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
         const lance = !!ctx.event.cast;
         if (s.pasLance) return !lance;
         if (!lance) return false;
-        if (s.deLaMain !== undefined && !!objet.castFromHand !== s.deLaMain) return false;
+        if (s.deLaMain !== undefined && !!ctx.event.castFromHand !== s.deLaMain) return false;
         // « you cast it » : celui qui l'a lancé est celui sous le contrôle de qui il arrive.
         if (s.deLaMain !== undefined && objet.controllerId !== ctx.controllerId) return false;
       } else if (ctx.event.type !== "cast" || ctx.event.copied) return false;

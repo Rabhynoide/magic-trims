@@ -387,6 +387,7 @@ export function moveCardTo(
     }
   }
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
+  const castFromHand = from === "stack" && !!card.castFromHand;
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
   if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, controllerId: card.controllerId, ...(card.isToken ? { token: true } : {}), typeLine: card.faceDown ? "" : currentTypeLine(g, card), info: objectInfo(g, card) });
@@ -1112,7 +1113,7 @@ export function moveCardTo(
     }
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
     if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
-    emitEnters(g, entered, from === "stack", spellX, true, from);
+    emitEnters(g, entered, from === "stack", spellX, true, from, castFromHand);
   }
   if (exileLinkTo && g.cards[id]?.zone === "exile" && !g.cards[id]!.isToken) editCard(g, id).exiledWith = exileLinkTo;
   if (exileCounters.length > 0 && g.cards[id]?.zone === "exile") {
