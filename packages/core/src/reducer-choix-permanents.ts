@@ -183,7 +183,7 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
   }
   // Spirit-Sister's Call : un permanent qui partage un type de carte avec la carte visée (facultatif).
   if (effect.type === "sacrificeSharedReturn") {
-    const chosen = g.cards[card.targets?.[effect.target]?.id ?? ""];
+    const chosen = g.cards[targets[effect.target]?.id ?? ""];
     const types = chosen?.zone === "graveyard" ? parseTypeLine(g.cardData[chosen.cardId]?.typeLine.split(" // ")[0] ?? "").types : [];
     const options = types.length > 0 ? controller.zones.battlefield.filter((id) => characteristics(g, g.cards[id]!).types.some((t) => types.includes(t))) : [];
     if (options.length === 0) {

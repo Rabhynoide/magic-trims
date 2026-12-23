@@ -2,7 +2,7 @@ import { cloneState, editCard, editCardOf } from "./etat-copie.js";
 import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
 import { MANA_TYPES, parseManaCost, payFromPool, type ManaType } from "./mana.js";
-import { cardSupport, isLegalTarget, specAt, spellEffectsOf, auraTarget } from "./effects.js";
+import { cardSupport, ciblesParRang, isLegalTarget, rangCible, specAt, spellEffectsOf, auraTarget } from "./effects.js";
 import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuousEffects } from "./layers.js";
@@ -42,8 +42,8 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       log(g, null, `${name} se résout et va au cimetière (appliquez son effet à la main).`);
       return;
     }
-    const targets = card.targets!;
-    const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
+    const choisies = card.targets!;
+    const { targets, legal } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)));
     // Toutes ses cibles sont devenues invalides : le sort ne fait rien (règle 608.2b).
     if (targets.length > 0 && legal.every((ok) => !ok)) {
       moveCardTo(g, id, "graveyard", "top");

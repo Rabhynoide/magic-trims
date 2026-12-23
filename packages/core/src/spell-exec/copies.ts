@@ -6,7 +6,7 @@ import type { Effect } from "../effects.js";
 import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, copyTokenReplacement, copyTokenKind, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
-import type { Target } from "../effects-types.js";
+import { remplacerCible, type Target } from "../effects-types.js";
 import type { CardInstance, GameState, PlayerId } from "../types.js";
 
 /** 707.10 : une copie d'une capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »), contrôlée par `controllerId`. */
@@ -200,7 +200,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       for (const id of source.choices?.[state.current] ?? []) {
         if (!allowed.includes(id)) continue;
         // 707.10 : « The copy targets that creature » : chaque cible du sort (c'était ~) devient cette créature.
-        copySpellOnStack(g, spell, caster.id, false, undefined, (spell.targets ?? []).map(() => ({ kind: "card" as const, id })));
+        copySpellOnStack(g, spell, caster.id, false, undefined, (spell.targets ?? []).map((t) => remplacerCible(t, { kind: "card", id })));
         log(g, null, `${caster.name} copie ${cardName(g, spell)} : la copie cible ${cardName(g, g.cards[id]!)}.`);
       }
       break;

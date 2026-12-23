@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { dungeonRooms, counterLabel, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
+import { dungeonRooms, counterLabel, apresSaut, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { Modal } from "../../components/Modal";
 import { abilitySourceName } from "../../cards";
@@ -406,18 +406,18 @@ function VoteChoice(props: { view: GameView; title: string; hint: string; choice
 export function GraveyardTargetPicker(props: { view: GameView }) {
   const { view } = props;
   const { targeting } = useUi();
-  const spec = targeting?.specs[targeting.chosen.length];
+  const spec = targeting?.specs[targeting.index];
   if (!targeting || (!spec?.graveyard && !spec?.suspended && !spec?.exiledOfEvent && !spec?.exiledWithSource && !spec?.exiledOfOpponent)) return null;
   // Une carte suspendue (en exil) se choisit aussi dans cette fenêtre, avec les permanents possibles ; Time Reaper : une carte en exil.
   const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : (spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent) ? ["exile"] : ["graveyard"];
-  const index = targeting.chosen.length;
+  const index = targeting.index;
   // 115.3 : un objet déjà choisi pour un même mot « target » (ou un même coût) ne peut pas l'être de nouveau.
   const taken = new Set(spec.distinct ? targeting.chosen.map((t) => t.id) : []);
   const options = [...visibleCards(view).values()].filter((c) => zones.includes(c.zone) && !taken.has(c.instanceId!) && canTargetCard(view, spec, c, targeting.sourceId));
   // Plusieurs emplacements identiques (« up to six target cards », six cartes à exiler) : un seul passage, un seul Valider.
   const group = targetGroup(targeting.specs, index);
   const max = group?.count ?? 1;
-  const min = Math.min(group ? group.min : 1, max);
+  const min = Math.min(group ? group.min : apresSaut(targeting.specs, index) !== null ? 0 : 1, max);
   const what = spec.choice ? spec.label : `cible : ${spec.label}`;
   const total = targeting.specs.length;
   const where = total > 1 && max < total ? ` (${index + 1}${max > 1 ? `–${index + max}` : ""}/${total})` : "";

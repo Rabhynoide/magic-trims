@@ -251,7 +251,7 @@ export function placeUnderNewTriggers(g: GameState, cardId: CardInstanceId, befo
 
 
 /** Improvisation Capstone : propose la carte suivante de la file (« any number of spells »), s'il en reste en exil. */
-export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined, stackBefore?: CardInstanceId[], extra?: { totalMv?: number; left?: number }): void {
+export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined, stackBefore?: CardInstanceId[], extra?: { totalMv?: number; left?: number; must?: boolean }): void {
   // Un sort qui n'est plus proposé (« up to two spells », « total mana value N or less ») perd sa permission : il ne se lance que pendant cette résolution.
   const retirer = (id: CardInstanceId) => {
     if (g.cards[id]?.castPermission && !g.cards[id]!.castPermission!.copy) delete editCard(g, id).castPermission;
@@ -273,7 +273,7 @@ export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardIn
     if (!c?.castPermission || !["exile", "hand", "library", "graveyard"].includes(c.zone) || !exilePermissionHolds(g, c)) continue;
     {
       // Guff Rewrites History : chaque joueur peut lancer sa carte : la permission dit qui la lance.
-      g.pendingCast = { ...(before ? { stackBefore: before } : {}), cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}), ...(extra?.totalMv !== undefined ? { totalMv: extra.totalMv } : {}), ...(extra?.left !== undefined ? { left: extra.left } : {}) };
+      g.pendingCast = { ...(before ? { stackBefore: before } : {}), cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}), ...(extra?.totalMv !== undefined ? { totalMv: extra.totalMv } : {}), ...(extra?.left !== undefined ? { left: extra.left } : {}), ...(extra?.must ? { must: true } : {}) };
       return;
     }
   }

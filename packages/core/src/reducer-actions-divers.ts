@@ -3,7 +3,7 @@ import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, poisonSharers, turnDriverId } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, cibleAuRang, rangCible, rangerCibles, rangsValides, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
 import { stackTrigger } from "./triggers.js";
 import { mayStayTapped, isCreatureSubtype } from "./statics.js";
 import { nextTimestamp } from "./layers.js";
@@ -135,6 +135,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
   },
 
   chooseTargets(g, actor, { cardId, targets }) {
+    targets = rangerCibles(targets);
     const card = getCardToEdit(g, cardId);
     if (card.newTargets) return chooseCopyTargets(g, actor, card, targets);
     let ability = card.ability;
@@ -144,7 +145,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     const raw = abilityEffects(g, card);
     const effects = raw && raw.targets.some((s) => s.maxKicks || s.maxEventAmount) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets, ability.eventAmount ?? 0) } : raw;
     const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
-    if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
+    if (!effects || !(rangsValides(effects.targets, maxTargets, targets) ?? (targets.length <= maxTargets && targets.length >= requiredTargets(effects.targets)))) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.
     if (effects.targets.some((s) => s.perOpponent || s.perPlayer)) {
       const owners = targets.filter((t) => t.kind === "card").map((t) => (g.cards[t.id]?.zone === "graveyard" ? g.cards[t.id]?.ownerId : g.cards[t.id]?.controllerId));
@@ -153,12 +154,12 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
     }
     targets.forEach((t, i) => {
-      const spec = specAt(effects.targets, i)!;
+      const spec = specAt(effects.targets, rangCible(targets, i))!;
       if (!isLegalTarget(g, spec, t, card.controllerId, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
     });
     const dup = targetSetError(g, effects.targets, targets, card.xValue ?? 0);
     if (dup) throw new ActionError(dup);
-    if (!exchangePairLegal(g, effects, (i) => (targets[i] ? [targets[i]!] : []))) throw new ActionError("Ces deux cibles ne respectent pas la condition de l'échange.");
+    if (!exchangePairLegal(g, effects, (i) => [cibleAuRang(targets, i)].filter((t) => t !== undefined))) throw new ActionError("Ces deux cibles ne respectent pas la condition de l'échange.");
     card.targets = targets.map((t) => ({ ...t }));
     delete ability.needsTargets;
     emitTargeted(g, card);

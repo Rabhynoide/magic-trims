@@ -6,7 +6,7 @@ import { shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
@@ -274,18 +274,21 @@ export function activateAbility(
   // « Exile up to three target cards from a single graveyard » : un nombre libre de cibles, comme pour un sort (601.2c).
   // Vronos : « For each opponent, … up to one target … » : un emplacement par adversaire.
   const specs = ability.effects.targets.some((t) => t.anyNumber || t.perOpponent || t.perPlayer) ? expandTargetSpecs(ability.effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)) : ability.effects.targets;
-  if (targets.length !== specs.length && !(targets.length >= requiredTargets(specs) && targets.length < specs.length)) {
+  targets = rangerCibles(targets);
+  if (!(rangsValides(ability.effects.targets, specs.length, targets) ?? (targets.length >= requiredTargets(specs) && targets.length <= specs.length))) {
     throw new ActionError(`Choisis ${specs.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
   }
   targets.forEach((t, i) => {
-    if (!isLegalTarget(g, specs[i]!, t, actor.id, card.instanceId, xPaid)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+    const spec = specs[rangCible(targets, i)]!;
+    if (!isLegalTarget(g, spec, t, actor.id, card.instanceId, xPaid)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
   });
   const duplicate = targetSetError(g, specs, targets, xPaid);
   if (duplicate) throw new ActionError(duplicate);
   // Candelabra of Tawnos, Orcish Settlers : « X target … » / « up to X target … » : le nombre de cibles dépend du X choisi à l'activation (602.2b, 601.2b-c).
   const xSpec = ability.effects.targets.findIndex((s) => s.maxX);
-  if (xSpec >= 0 && targets.length - xSpec > xPaid) throw new ActionError(`Au plus ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
-  if (xSpec >= 0 && ability.effects.targets[xSpec]!.exactX && targets.length - xSpec !== xPaid) throw new ActionError(`Choisis exactement ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
+  const forX = targets.filter((_, i) => rangCible(targets, i) >= xSpec).length;
+  if (xSpec >= 0 && forX > xPaid) throw new ActionError(`Au plus ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
+  if (xSpec >= 0 && ability.effects.targets[xSpec]!.exactX && forX !== xPaid) throw new ActionError(`Choisis exactement ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
   const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
   if (anyColor && (!color || !isManaType(color) || color === "C")) throw new ActionError("Choisis la couleur du mana.");
   // Opal Palace : une couleur de l'identité des commandants (903.4) ; aucune s'il n'y en a pas (903.4f).

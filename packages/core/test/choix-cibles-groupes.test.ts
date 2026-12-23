@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { multiTargetSpecs, parseSpellEffects, targetGroup, type TargetSpec } from "../src/index.js";
+import { apresSaut, multiTargetSpecs, parseSpellEffects, targetGroup, type TargetSpec } from "../src/index.js";
 
 const carte: TargetSpec = { label: "carte de ton cimetière à exiler", graveyard: { types: [], whose: "you" }, choice: true };
 
@@ -30,9 +30,12 @@ describe("choix groupé de plusieurs cibles dans une même fenêtre", () => {
     expect(targetGroup([{ ...carte, distinct: true }, autre], 0)).toBeNull();
   });
 
-  it("un groupe facultatif suivi d'une autre cible : choix un par un (les rangs suivants doivent rester en place)", () => {
+  it("un groupe facultatif suivi d'une autre cible : d'un coup aussi, la suite dit l'emplacement qu'elle remplit", () => {
     const autre: TargetSpec = { label: "créature", permanent: { types: ["creature"], notTypes: [] } };
-    expect(targetGroup([...multiTargetSpecs(carte, 0, 3), autre], 0)).toBeNull();
+    const specs = [...multiTargetSpecs(carte, 0, 3), autre];
+    expect(targetGroup(specs, 0)).toEqual({ count: 3, min: 0 });
+    // Passer les emplacements qui restent mène à la cible suivante, obligatoire.
+    expect([0, 1, 2, 3].map((i) => apresSaut(specs, i))).toEqual([3, 3, 3, null]);
     // Un groupe obligatoire peut être suivi d'autres cibles.
     expect(targetGroup([...multiTargetSpecs(carte, 3, 3), autre], 0)).toEqual({ count: 3, min: 3 });
   });

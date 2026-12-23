@@ -9,7 +9,7 @@
  */
 import type { GameAction } from "./actions.js";
 import { canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
-import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
+import { isLegalTarget, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
@@ -22,7 +22,7 @@ import { attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, cre
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
-import { availableManaUpperBound, legalActions } from "./ia/coups.js";
+import { availableManaUpperBound, lancerObligatoire, legalActions } from "./ia/coups.js";
 import { copieDePileExcessive } from "./ia/garde-copies.js";
 import { RE_TYPE_PERMANENT_NON_TERRAIN } from "./motifs-types.js";
 
@@ -83,7 +83,7 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
 
   // Lancer pendant une résolution (cascade, suspension, Mindclaw Shaman…) : il lance le sort s'il le peut, sinon il y renonce.
   // Avant l'ordre des capacités déclenchées : elles ne vont sur la pile qu'à la fin de la résolution (603.3, #626).
-  if (g.pendingCast?.playerId === botId) return pendingCastAction(g, botId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
+  if (g.pendingCast?.playerId === botId) return pendingCastAction(g, botId) ?? lancerObligatoire(g, botId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
 
   // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
@@ -203,7 +203,9 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     // Les cibles facultatives qui manquent ne bloquent pas (« up to », « any number of » : le bot n'en choisit aucune de plus).
     const picked: Target[] = [];
     let ok = true;
-    for (const spec of specs) {
+    // Une cible choisie après un « up to one target » laissé vide dit l'emplacement qu'elle remplit (`slot`).
+    const slots = rangsFiables(specs);
+    for (const [rang, spec] of specs.entries()) {
       // « For each player, choose target … that player controls » : un permanent valide par joueur.
       // « For each opponent, … target permanent that player controls » (Chaos Is My Plaything) : un par adversaire, le plus fort d'abord.
       if (spec.perOpponent) {
@@ -224,11 +226,10 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       // Une cible « distincte » (115.3, « another target ») se cherche parmi les objets pas encore choisis :
       // sinon la 2e reprenait la 1re (Saheeli + Repeated Reverberation) et le bot passait la priorité en boucle.
       const t = candidates.find((c) => isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)));
-      if (t && !spec.anyNumber) picked.push(t);
+      if (t && !spec.anyNumber) picked.push(slots && !spec.perPlayer && rang !== picked.length ? { ...t, slot: rang } : t);
       else if (!spec.upTo && !spec.anyNumber) ok = false;
-      // Les cibles se rangent dans l'ordre des emplacements : après une cible facultative introuvable, les suivantes prendraient sa place
-      // (All Shall Smolder in My Wake sans artefact en jeu) et le moteur refuserait le choix.
-      else if (spec.upTo && specs.slice(specs.indexOf(spec) + 1).every((s) => s.upTo || s.anyNumber)) break;
+      // Sans rang fiable, la cible suivante prendrait la place de celle qui manque et le moteur refuserait le choix.
+      else if (!slots && specs.slice(rang + 1).every((s) => s.upTo || s.anyNumber)) break;
     }
     // Échange de contrôle avec relation (Puca's Mischief : « valeur de mana égale ou inférieure ») : le premier candidat de chaque cible
     // ne forme pas toujours une paire légale ; on cherche une paire acceptée par le moteur (sinon le bot recommençait le même choix).

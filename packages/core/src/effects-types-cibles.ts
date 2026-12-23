@@ -2,7 +2,11 @@ import type { PlayerId } from "./types.js";
 import { type GraveyardFilter, type PermanentFilter, type SpellFilter } from "./effects-types-filtres.js";
 
 /** Une cible choisie au lancement : une carte (champ de bataille ou pile) ou un joueur. */
-export type Target = { kind: "card"; id: string } | { kind: "player"; id: PlayerId };
+/**
+ * Une cible choisie. `slot` : le rang de l'emplacement (« target ») qu'elle remplit, présent seulement quand un « up to one target »
+ * placé avant a été laissé vide (601.2c) : sans lui, la cible n° `i` de la liste remplit l'emplacement n° `i`.
+ */
+export type Target = ({ kind: "card"; id: string } | { kind: "player"; id: PlayerId }) & { slot?: number };
 
 
 /** Ce qu'une cible doit être. */
@@ -122,8 +126,8 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
  * les emplacements consécutifs identiques (au « up to » près) et marqués `distinct` viennent d'un même
  * mot « target » ou d'un même coût (« up to six target cards », « exile six cards from your graveyard ») :
  * le joueur les choisit d'un coup, des objets tous différents (115.3), entre `min` et `count`.
- * Les emplacements facultatifs doivent finir le groupe, et un groupe incomplet n'est permis que s'il finit
- * la liste (les emplacements suivants gardent leur rang). `null` : un seul emplacement à choisir.
+ * Les emplacements facultatifs doivent finir le groupe ; un « any number of » incomplet n'est permis que s'il finit la liste.
+ * `null` : un seul emplacement à choisir.
  */
 export function targetGroup(specs: TargetSpec[], i: number): { count: number; min: number } | null {
   const first = specs[i];
@@ -135,7 +139,7 @@ export function targetGroup(specs: TargetSpec[], i: number): { count: number; mi
   const min = run.findIndex((s) => s.upTo);
   const required = min === -1 ? run.length : min;
   if (run.slice(required).some((s) => !s.upTo)) return null;
-  if (required < run.length && end < specs.length) return null;
+  if (required < run.length && end < specs.length && estMultiple(first)) return null;
   return run.length > 1 ? { count: run.length, min: required } : null;
 }
 
@@ -150,6 +154,71 @@ export function multiTargetSpecs(spec: TargetSpec, min: number, max: number): Ta
 export function specAt(specs: TargetSpec[], i: number): TargetSpec | undefined {
   const last = specs[specs.length - 1];
   return specs[i] ?? (last?.perOpponent || last?.perPlayer || last?.anyNumber ? last : undefined);
+}
+
+
+/** Un emplacement qui en vaut plusieurs (« any number of target », « for each opponent ») une fois développé par `expandTargetSpecs`. */
+const estMultiple = (s: TargetSpec): boolean => !!(s.anyNumber || s.perOpponent || s.perPlayer);
+const estFacultatif = (s: TargetSpec): boolean => !!(s.upTo || s.anyNumber);
+/** Deux emplacements issus d'un même mot « target » ont la même clé (au « up to » près). */
+const cleEmplacement = (s: TargetSpec): string => JSON.stringify({ ...s, upTo: undefined });
+
+/** Le rang de l'emplacement rempli par la cible n° `i` de la liste. */
+export function rangCible(targets: Target[], i: number): number {
+  return targets[i]?.slot ?? i;
+}
+
+/** La cible choisie pour l'emplacement de ce rang (`undefined` : laissé vide). */
+export function cibleAuRang(targets: Target[], rang: number): Target | undefined {
+  return targets.find((_, i) => rangCible(targets, i) === rang);
+}
+
+/** Copie des cibles choisies, `slot` gardé seulement là où il dit autre chose que la place dans la liste. */
+export function rangerCibles(targets: Target[]): Target[] {
+  return targets.map(({ slot, ...t }, i) => (slot !== undefined && slot !== i ? { ...t, slot } : t) as Target);
+}
+
+/** Remplace la cible n° `i` par un autre objet, sans changer l'emplacement qu'elle remplit. */
+export function remplacerCible(ancienne: Target | undefined, nouvelle: Target): Target {
+  return { kind: nouvelle.kind, id: nouvelle.id, ...(ancienne?.slot !== undefined ? { slot: ancienne.slot } : {}) } as Target;
+}
+
+/**
+ * Pour la résolution : une cible par rang d'emplacement (les effets désignent leurs cibles par ce rang). Un emplacement laissé vide
+ * avant une cible choisie reçoit une cible qui ne désigne aucun objet, jamais légale : l'effet qui la concerne ne fait rien (608.2b).
+ */
+export function ciblesParRang(targets: Target[], legal: boolean[]): { targets: Target[]; legal: boolean[] } {
+  if (targets.every((t) => t.slot === undefined)) return { targets, legal };
+  const length = rangCible(targets, targets.length - 1) + 1;
+  const places = Array.from({ length }, (_, rang) => targets.findIndex((_, i) => rangCible(targets, i) === rang));
+  return { targets: places.map((i) => targets[i] ?? { kind: "player", id: "" }), legal: places.map((i) => legal[i] ?? false) };
+}
+
+/** Le rang d'un emplacement a-t-il le même sens avant et après `expandTargetSpecs` ? Oui si seul le dernier « target » en vaut plusieurs. */
+export function rangsFiables(specs: TargetSpec[]): boolean {
+  const premier = specs.findIndex(estMultiple);
+  return premier < 0 || specs.slice(premier).every((s) => cleEmplacement(s) === cleEmplacement(specs[premier]!));
+}
+
+/** 601.2c : les emplacements choisis conviennent-ils : dans l'ordre, sans trou à une cible obligatoire ? `null` : aucune cible n'a de `slot`, seul leur nombre compte. */
+export function rangsValides(specs: TargetSpec[], capacity: number, targets: Target[]): boolean | null {
+  if (targets.every((t) => t.slot === undefined)) return null;
+  if (!rangsFiables(specs)) return false;
+  const rangs = targets.map((_, i) => rangCible(targets, i));
+  return rangs.every((r, i) => Number.isInteger(r) && r < capacity && r > (rangs[i - 1] ?? -1)) && specs.every((s, r) => estFacultatif(s) || rangs.includes(r));
+}
+
+/**
+ * Laisser vide l'emplacement n° `i` d'une liste développée (« up to one target ») : le rang du suivant à proposer. Les emplacements d'un même
+ * « up to N target » se sautent ensemble. `null` : il est obligatoire (ou un « any number of » suivi d'une cible obligatoire).
+ */
+export function apresSaut(specs: TargetSpec[], i: number): number | null {
+  const spec = specs[i];
+  if (!spec || !estFacultatif(spec)) return null;
+  if (estMultiple(spec)) return specs.slice(i).every(estFacultatif) ? specs.length : null;
+  let end = i + 1;
+  if (spec.distinct) while (end < specs.length && estFacultatif(specs[end]!) && cleEmplacement(specs[end]!) === cleEmplacement(spec)) end++;
+  return end;
 }
 
 

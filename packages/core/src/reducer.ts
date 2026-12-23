@@ -1,5 +1,6 @@
 import { cardSharing, cloneState, isFrozenWrite, thawCards } from "./etat-copie.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
+import { lancerObligatoire } from "./ia/coups.js";
 import { type ActionEnvelope, type GameAction } from "./actions.js";
 import { evaluateOutcome, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
 import { noLoseAtZeroLife } from "./statics.js";
@@ -217,6 +218,10 @@ function applyActionOnce(state: GameState, original: ActionEnvelope, extra?: Ext
     log(base, null, `${state.players[pending.envelope.actorId]?.name ?? "Un joueur"} ne peut pas aller au bout de son action (${replay.error}) : elle est annulée.`);
     return { ok: true, state: base };
   }
+  // « Cast the copies if able » (Spelltwine) : pas de renoncement tant qu'un lancer est possible (101.3).
+  if (envelope.action.type === "declineCast" && state !== V.dryState && state.pendingCast?.must && state.pendingCast.cardId === envelope.action.cardId && state.pendingCast.playerId === envelope.actorId && lancerObligatoire(state, envelope.actorId)) {
+    return { ok: false, error: `Tu dois lancer ${cardName(state, state.cards[state.pendingCast.cardId]!)} : c'est possible.` };
+  }
   return applyActionWithAnswers(state, envelope, [], extra);
 }
 
@@ -344,6 +349,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
         promoteCastQueue(draft, done.playerId, done.queue, done.stackBefore, {
           ...(done.totalMv !== undefined ? { totalMv: done.totalMv - (cast?.zone === "stack" ? (draft.cardData[cast.cardId]?.manaValue ?? 0) : 0) } : {}),
           ...(done.left !== undefined ? { left: done.left - (cast?.zone === "stack" ? 1 : 0) } : {}),
+          ...(done.must ? { must: true } : {}),
         });
       }
     }

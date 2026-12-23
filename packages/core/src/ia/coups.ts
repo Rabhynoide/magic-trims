@@ -21,7 +21,7 @@ import { activeTurnControl } from "../clock.js";
 import { canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
-import { expandTargetSpecs, type AdditionalCost, type TargetSpec } from "../effects-types.js";
+import { apresSaut, expandTargetSpecs, rangsFiables, type AdditionalCost, type TargetSpec } from "../effects-types.js";
 import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
@@ -100,6 +100,33 @@ function offer(ctx: Ctx, action: GameAction): boolean {
 
 function offerAll(ctx: Ctx, actions: Iterable<GameAction>): void {
   for (const a of actions) offer(ctx, a);
+}
+
+/**
+ * « Cast the copies if able » (Spelltwine) : un lancer possible de la carte proposée, que le joueur ne peut donc pas refuser (101.3), sinon
+ * `null`. Il n'est pas tenu de payer un coût supplémentaire qui demande de produire du mana (il n'est jamais obligé d'activer une capacité
+ * de mana), ni un coût qui porte sur des cartes d'une qualité donnée dans une zone cachée (118.8c).
+ */
+export function lancerObligatoire(state: GameState, playerId: PlayerId): GameAction | null {
+  const pending = state.pendingCast;
+  if (!pending?.must || pending.playerId !== playerId) return null;
+  const effects = spellEffectsOf(state, state.cards[pending.cardId]!);
+  if (effects?.additionalCosts?.some((c) => c.kind === "reveal" || c.kind === "beholdExile" || (c.kind === "discard" && c.land))) return null;
+  // Copie : l'état reçu n'est pas gelé.
+  const g = structuredClone(state);
+  freezeState(g);
+  const control = activeTurnControl(g);
+  const ctx: Ctx = { g, playerId, actorId: control?.controlledId === playerId ? control.controllerId : playerId, limit: 64, validate: true, complete: true, out: [], seen: new Set() };
+  castVariants(ctx, g.cards[pending.cardId]!);
+  return ctx.out.find((action) => {
+    const after = tryActionThrough(g, { actorId: ctx.actorId, action });
+    if (!after.ok) return false;
+    const chosen = JSON.stringify(action);
+    return !g.players[playerId]!.zones.battlefield.some((id) => {
+      const c = after.state.cards[id];
+      return !g.cards[id]!.tapped && (!c || c.zone !== "battlefield" || c.tapped) && !chosen.includes(`"${id}"`);
+    });
+  }) ?? null;
 }
 
 // --- Combinatoire bornée -------------------------------------------------------------------------
@@ -189,8 +216,8 @@ function targetCandidates(g: GameState, spec: TargetSpec, casterId: PlayerId, so
 
 /**
  * Les suites de cibles possibles pour des spécifications (déjà développées par `expandTargetSpecs`) : un objet
- * légal par emplacement ; les emplacements facultatifs (« up to », « any number ») peuvent rester vides, à partir
- * du premier vide. Bornées par `limit`.
+ * légal par emplacement ; les emplacements facultatifs (« up to », « any number ») peuvent rester vides, et les cibles
+ * choisies ensuite disent alors le leur (`slot`). Bornées par `limit`.
  */
 const specKey = (s: TargetSpec): string => JSON.stringify({ ...s, upTo: undefined });
 
@@ -205,6 +232,8 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
   };
   const out: Target[][] = [];
   const picked: Target[] = [];
+  const rangs: number[] = [];
+  const slots = rangsFiables(specs);
   const rec = (i: number): boolean => {
     if (i === specs.length) {
       out.push([...picked]);
@@ -212,18 +241,25 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
     }
     const spec = specs[i]!;
     const optional = !!(spec.upTo || spec.anyNumber);
-    // Un emplacement facultatif vide termine la liste (les suivants le sont aussi).
+    // Un emplacement facultatif laissé vide : la liste s'arrête là, ou reprend au « target » suivant.
     if (optional) {
-      out.push([...picked]);
-      if (out.length >= limit) return false;
+      const next = slots ? (apresSaut(specs, i) ?? specs.length) : specs.length;
+      if (next < specs.length) {
+        if (!rec(next)) return false;
+      } else {
+        out.push([...picked]);
+        if (out.length >= limit) return false;
+      }
     }
     for (const t of candidates(spec)) {
       // Même objet deux fois pour une même spécification développée : seulement si elle le permet (blessures réparties).
       // Emplacements « distincts » issus d'un même mot « target » (Aether Gale : « six target nonland permanents », 115.3) : jamais deux fois le même objet.
-      if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && (specs[j] === spec || (spec.distinct && specs[j]!.distinct && specKey(specs[j]!) === specKey(spec))))) continue;
-      picked.push(t);
+      if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && (specs[rangs[j]!] === spec || (spec.distinct && specs[rangs[j]!]!.distinct && specKey(specs[rangs[j]!]!) === specKey(spec))))) continue;
+      picked.push(i === picked.length ? t : { ...t, slot: i });
+      rangs.push(i);
       const go = rec(i + 1);
       picked.pop();
+      rangs.pop();
       if (!go) return false;
     }
     return true;
@@ -286,7 +322,7 @@ function collect(ctx: Ctx): void {
   if (g.replacementChoice) return;
 
   if (g.pendingCast?.playerId === playerId) {
-    offer(ctx, { type: "declineCast", cardId: g.pendingCast.cardId });
+    if (!g.pendingCast.must || !lancerObligatoire(g, playerId)) offer(ctx, { type: "declineCast", cardId: g.pendingCast.cardId });
     castVariants(ctx, g.cards[g.pendingCast.cardId]!);
     return;
   }

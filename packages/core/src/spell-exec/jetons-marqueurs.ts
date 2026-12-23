@@ -2,7 +2,7 @@ import { tapCard } from "../reducer-permanents.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { counterLabel, playerCounterAmount } from "../counters.js";
-import { type Effect, isLegalTarget, matchesPermanent, parseToken } from "../effects.js";
+import { type Effect, isLegalTarget, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
 import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
@@ -876,7 +876,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         const i = (chosenId && target ? slots.find((k) => target.targets![k]!.kind === "card" && target.targets![k]!.id === chosenId) : undefined) ?? slots[0] ?? -1;
         if (!self || i < 0) { log(g, null, `La cible de ${cardName(g, c)} ne peut pas devenir ${cardName(g, self ?? source)}.`); break; }
         c = editCardOf(g, c);
-        c.targets![i] = { kind: "card", id: self.instanceId };
+        c.targets![i] = remplacerCible(c.targets![i], { kind: "card", id: self.instanceId });
         log(g, null, `La cible de ${cardName(g, c)} devient ${cardName(g, self)}.`);
         break;
       }

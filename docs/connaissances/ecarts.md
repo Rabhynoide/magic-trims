@@ -14,7 +14,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 11 | d | M | 4 |
-| 7 | Mana, coûts, réserve | 5 | d | S | 4 |
+| 7 | Mana, coûts, réserve | 6 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
 | 9 | Divers (cartes isolées) | 12 | d | S | 5 |
 
@@ -46,7 +46,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
 - Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
 - Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR 407).
-- Spelltwine (PR 915) : « Cast the copies if able » est proposé comme un choix : le joueur peut renoncer à une copie qu'il devrait lancer (707.12, 101.3) → l'obliger quand un lancer légal existe. Coût S.
+- 601.2c « any number of target » suivi d'une autre cible (Fiery Justice, Waste Management, Cease // Desist, Filigree Vector ; vu en traitant Know Evil) : le premier groupe ne reçoit qu'une cible, ni zéro ni plusieurs → développer les emplacements avant de numéroter les cibles des effets (`rangsFiables`). Coût M.
 - Power Without Equal (PR 898) : les trois sorts à lancer gratuitement sont choisis ensemble avant le premier lancer, au lieu de l'un après l'autre (608.2g) ; même résultat sauf si un sort lancé change la main. Your Mistake Is My Triumph (PR 897) : la carte est choisie parmi celles qui vont être meulées, juste avant la meule.
 - Ugin, the Spirit Dragon −10 : les sept cartes sont piochées au moment du choix des permanents, juste avant le gain de 7 PV au lieu de juste après ; même résultat sauf effet qui dépend du total de PV pendant la pioche (PR 762).
 
@@ -101,8 +101,6 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 608.2d Desecration Demon (« any opponent may sacrifice a creature… if a player does ») : chaque adversaire qui sacrifie tape le Démon et lui ajoute un marqueur ; les adversaires répondent dans l'ordre du tour à partir du joueur actif (cette PR).
 
 - 704.6e / 904.8 Archenemy (PR 892) : une machination non « Ongoing » attend seulement son « When you set this scheme in motion » avant de retourner sous la pioche (pas un déclencheur en attente d'une autre machination) ; seules certaines sortes de statiques jouent depuis la zone de commandement (les autres laissent la machination « partielle »).
-- 603.3d / 601.2c Know Evil (PR 905) : avec moins de trois cibles, l'archenemy dit à la résolution quelle interdiction vise chaque joueur, au lieu de le fixer au choix des cibles.
-- 601.2c cibles facultatives de sortes différentes (All Shall Smolder in My Wake, Into the Earthen Maw ; vu en PR 912) : seules les dernières peuvent manquer. Sans artefact en jeu, on ne peut pas viser seulement l'enchantement ; attendu : sauter n'importe quel « up to one ».
 
 ## 6. Mécaniques à moitié lues (d, M)
 - 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).
@@ -120,6 +118,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
+- 118.9d / 601.2f sort lancé sans payer son coût de mana (ou à un coût alternatif « if you control a commander ») : les hausses de coût (Thalia : « cost {1} more ») ne s'appliquent pas (`noReduction`, `reducer-actions-lancer.ts`) ; attendu : elles s'ajoutent au coût alternatif, même nul. Coût S.
 - Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).

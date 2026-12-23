@@ -69,7 +69,7 @@ export function PlayerArea(props: {
   const { targeting, boardPick } = useUi();
   const stackTargets = useStackTargets();
   const signaledBy = useSignaledBy("player", playerId);
-  const playerTarget = targeting?.specs[targeting.chosen.length]?.player && !p.hasConceded;
+  const playerTarget = targeting?.specs[targeting.index]?.player && !p.hasConceded;
 
   // Une Aura ou un Équipement s'affiche sur la carte hôte, même si celle-ci est
   // à un autre joueur (Pacifisme posé sur une créature adverse).
