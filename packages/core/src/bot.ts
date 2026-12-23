@@ -8,7 +8,7 @@
  * encore) : il lance donc surtout des permanents.
  */
 import type { GameAction } from "./actions.js";
-import { canAttack, canBlock as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
@@ -600,7 +600,7 @@ export function holdsManaForAttackTax(g: GameState, botId: PlayerId): boolean {
 function attackersOf(g: GameState, botId: PlayerId): CardInstance[] {
   return g.players[botId]!.zones.battlefield
     .map((id) => g.cards[id]!)
-    .filter((c) => canAttack(g, c));
+    .filter((c) => canAttackFree(g, c));
 }
 
 function untappedCreatures(g: GameState, playerId: PlayerId): CardInstance[] {

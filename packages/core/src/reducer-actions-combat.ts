@@ -2,9 +2,9 @@ import { editCardOf } from "./etat-copie.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
-import { goadersOf, attackTaxPerCreature, attackTaxFor, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
+import { goadersOf, attackTaxPerCreature, attackTaxFor, combatTaxOn, blockTaxFor, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
 import { withLayerScope } from "./layers.js";
-import { blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, canAttackFree, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertActive, currentTypeLine } from "./reducer-mana.js";
@@ -102,7 +102,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
           const c = g.cards[id]!;
           const forced = forcedAttackFor(g, actor.id, id);
           if (!forced) continue;
-          if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
+          if (!canAttackFree(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
           if (attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) continue;
           // 508.1d : avec « une seule créature peut attaquer », une créature obligée qui attaque son planeswalker remplit déjà l'obligation maximale.
           if (maxOneCreature(g, true) && attackers.some((a) => { const f = forcedAttackFor(g, actor.id, a.cardId); return !!f && a.permanent === f.instanceId; })) continue;
@@ -113,7 +113,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       for (const id of actor.zones.battlefield) {
         const c = g.cards[id]!;
         const defender = forcedPlayerAttackFor(g, id);
-        if (!defender || !canAttack(g, c) || cantAttackPlayer(g, c, defender) || attackTaxPerCreature(g, defender) > 0) continue;
+        if (!defender || !canAttackFree(g, c) || cantAttackPlayer(g, c, defender) || attackTaxPerCreature(g, defender) > 0) continue;
         if (attackers.some((a) => a.cardId === id && a.defender === defender && !a.permanent)) continue;
         if (maxOneCreature(g, true) && attackers.some((a) => forcedPlayerAttackFor(g, a.cardId) === a.defender && !a.permanent)) continue;
         // 508.1d : une créature provoquée par le joueur que Ravener lui désigne ne peut remplir les deux obligations (« un autre joueur que le provocateur »
@@ -128,7 +128,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       for (const id of actor.zones.battlefield) {
         const c = g.cards[id]!;
         const goaders = goadersOf(g, c);
-        if (!goaders.length || !canAttack(g, c)) continue;
+        if (!goaders.length || !canAttackFree(g, c)) continue;
         // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
         // Une taxe d'attaque n'est jamais obligatoire (508.1d) : un adversaire qui en impose une ne compte pas.
         const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
@@ -154,10 +154,18 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     // Taxes d'attaque (Ghostly Prison, Propaganda…) : payées d'office, en engageant des terrains au besoin.
     let tax = 0;
     let taxMana = "";
-    for (const { defender, permanent } of attackers) {
-      const t = attackTaxFor(g, defender, !!permanent && /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[permanent]!)));
-      tax += t.generic;
+    let taxLife = 0;
+    for (const { cardId, defender, permanent } of attackers) {
+      const attacker = g.cards[cardId]!;
+      const t = attackTaxFor(g, defender, !!permanent && /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[permanent]!)), attacker);
+      // « ~ can't attack unless you pay … » (Qal Sisma Behemoth, Brainwash…) : la taxe de la créature elle-même ou de son Aura.
+      const own = combatTaxOn(g, attacker, "attack");
+      tax += t.generic + own.generic;
       taxMana += t.mana;
+      taxLife += t.life;
+    }
+    if (taxLife > 0) {
+      if (actor.life < taxLife) throw new ActionError(`Tu n'as que ${actor.life} PV : tu ne peux pas payer ${taxLife} PV pour la taxe d'attaque.`);
     }
     if (tax > 0 || taxMana) {
       // Norn's Annex : {W/P} se paie avec {W} ou 2 points de vie (107.4f) : le joueur dit combien il en paie en PV (`phyrexianLife`),
@@ -171,6 +179,11 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       if (asLife > 0) payLife(g, actor, 2 * asLife);
       const life = paid.life + 2 * asLife;
       log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : ""}${life > 0 ? `${paid.spent.length > 0 ? " et " : ""}${life} PV` : ""} pour attaquer.`);
+    }
+    // Sivitri, Dragon Master : « … unless their controller pays 2 life for each of those creatures » (119.4 : possible seulement avec assez de PV).
+    if (taxLife > 0) {
+      payLife(g, actor, taxLife);
+      log(g, actor.id, `${actor.name} paie ${taxLife} PV pour attaquer.`);
     }
     const combat = g.combat;
     combat.attackersDeclared = true;
@@ -292,6 +305,25 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       }
       const restriction = blockRestriction(g, card, attacker);
       if (restriction) throw new ActionError(restriction);
+    }
+    // Taxes de blocage (509.1d, 509.1h) : « ~ can't block unless you pay … » (Qal Sisma Behemoth), Archangel of Tithes, Heat Wave. Payées d'office.
+    let blockTax = 0;
+    let blockLife = 0;
+    for (const { cardId, attackerId } of blocks) {
+      const blocker = g.cards[cardId]!;
+      const own = combatTaxOn(g, blocker, "block");
+      const t = blockTaxFor(g, blocker, g.cards[attackerId]!);
+      blockTax += own.generic + t.generic;
+      blockLife += t.life;
+    }
+    if (blockLife > 0 && actor.life < blockLife) throw new ActionError(`Tu n'as que ${actor.life} PV : tu ne peux pas payer ${blockLife} PV pour la taxe de blocage.`);
+    if (blockTax > 0) {
+      const paid = payMana(g, actor, "", 0, blockTax, undefined, `bloquer (taxe de {${blockTax}})`);
+      log(g, actor.id, `${actor.name} paie ${formatMana(paid.spent)}${paid.life > 0 ? ` et ${paid.life} PV` : ""} pour bloquer.`);
+    }
+    if (blockLife > 0) {
+      payLife(g, actor, blockLife);
+      log(g, actor.id, `${actor.name} paie ${blockLife} PV pour bloquer.`);
     }
     for (const { cardId, attackerId } of blocks) {
       combat.blockers[cardId] = attackerId;

@@ -4,7 +4,7 @@ import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, stati
 import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { spellClassMatches } from "./statics-filtres.js";
-import { cardTypeLine } from "./statics-comptage.js";
+import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
 
 export function handTypeLine(g: GameState, id: string): string {
   const data = g.cardData[g.cards[id]!.cardId];
@@ -12,10 +12,15 @@ export function handTypeLine(g: GameState, id: string): string {
 }
 
 
-/** Taxe à payer pour chaque créature qui attaque ce joueur (Ghostly Prison, Propaganda…) : générique et symboles en plus (`mana`). */
-export function attackTaxFor(g: GameState, defenderId: PlayerId, planeswalker = false): { generic: number; mana: string } {
+/**
+ * Taxe à payer pour chaque créature qui attaque ce joueur (Ghostly Prison, Propaganda…) : générique, symboles en plus (`mana`) et points de vie (`life`, Sivitri).
+ * Avec `attacker`, seules comptent les taxes qui visent cette créature (Elephant Grass : « nonblack », Nils : « with one or more counters ») ;
+ * sans, toutes les taxes comptent (le joueur est « taxé » dès qu'une créature quelconque pourrait l'être).
+ */
+export function attackTaxFor(g: GameState, defenderId: PlayerId, planeswalker = false, attacker?: CardInstance): { generic: number; mana: string; life: number } {
   let generic = 0;
   let mana = "";
+  let life = 0;
   const mine = g.players[defenderId]!.zones.battlefield.map((id) => g.cards[id]!);
   // Summon: Yojimbo : « Until your next turn, creatures can't attack you unless … » (emblème temporaire du défenseur).
   const own = emblems(g).filter((e) => e.controllerId === defenderId);
@@ -24,18 +29,24 @@ export function attackTaxFor(g: GameState, defenderId: PlayerId, planeswalker = 
       if (s.kind !== "attackTax") continue;
       const scope = s.scope ?? "both";
       if (planeswalker ? scope === "player" : scope === "planeswalkers") continue;
-      generic += s.amount === "enchantments" ? mine.filter((c) => !c.faceDown && /\bEnchantment\b/.test(typeLineOf(g, c))).length : s.amount;
+      if (s.when && !staticConditionHolds(g, s.when, card)) continue;
+      if (attacker && s.filter && !matchesFilter(g, attacker, { ...s.filter, whose: "all" }, card)) continue;
+      if (s.amount === "enchantments") generic += mine.filter((c) => !c.faceDown && /\bEnchantment\b/.test(typeLineOf(g, c))).length;
+      else if (s.amount === "domain") generic += countValue(g, { kind: "domain" }, card);
+      else if (s.amount === "counters") generic += attacker ? Object.values(attacker.counters).reduce((a, n) => a + n, 0) : 1;
+      else generic += s.amount;
       mana += s.mana ?? "";
+      life += s.life ?? 0;
     }
   }
-  return { generic, mana };
+  return { generic, mana, life };
 }
 
 
 /** Le montant total de la taxe par créature qui attaque ce joueur (0 : aucune taxe). */
-export function attackTaxPerCreature(g: GameState, defenderId: PlayerId, planeswalker = false): number {
-  const t = attackTaxFor(g, defenderId, planeswalker);
-  return t.generic + (t.mana.match(/\{/g) ?? []).length;
+export function attackTaxPerCreature(g: GameState, defenderId: PlayerId, planeswalker = false, attacker?: CardInstance): number {
+  const t = attackTaxFor(g, defenderId, planeswalker, attacker);
+  return t.generic + (t.mana.match(/\{/g) ?? []).length + t.life;
 }
 
 
@@ -337,3 +348,42 @@ export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | u
 }
 
 setCannotLoseHook(cantLoseGame);
+
+
+/**
+ * « ~ can't attack (or block) unless you pay … », « Enchanted creature can't attack unless its controller pays … » (508.1h, 509.1d) : la taxe qui pèse sur cette
+ * créature (la sienne et celles de ses Auras), payée à la déclaration par son contrôleur.
+ */
+export function combatTaxOn(g: GameState, card: CardInstance, what: "attack" | "block"): { generic: number } {
+  let generic = 0;
+  const lire = (source: CardInstance, on: "self" | "enchanted") => {
+    for (const s of staticsOfKind(g, source, "combatTax")) {
+      if (s.kind !== "combatTax" || s.on !== on || !s[what]) continue;
+      const n = s.per === "plusCounters" ? (card.counters["+1/+1"] ?? 0) : s.per === "hand" ? (g.players[source.controllerId]?.zones.hand.length ?? 0) : 1;
+      generic += s.amount * n;
+    }
+  };
+  lire(card, "self");
+  for (const other of battlefield(g)) if (other.attachedTo === card.instanceId) lire(other, "enchanted");
+  return { generic };
+}
+
+
+/** Archangel of Tithes, Heat Wave : taxe de blocage (509.1d) que paie le contrôleur de ce bloqueur pour bloquer cet attaquant. */
+export function blockTaxFor(g: GameState, blocker: CardInstance, attacker: CardInstance): { generic: number; mana: string; life: number } {
+  let generic = 0;
+  let mana = "";
+  let life = 0;
+  for (const source of battlefield(g)) {
+    for (const s of staticsOfKind(g, source, "blockTax")) {
+      if (s.kind !== "blockTax") continue;
+      if (s.yours && attacker.controllerId !== source.controllerId) continue;
+      if (s.when && !staticConditionHolds(g, s.when, source)) continue;
+      if (s.filter && !matchesFilter(g, blocker, { ...s.filter, whose: "all" }, source)) continue;
+      generic += s.amount;
+      mana += s.mana ?? "";
+      life += s.life ?? 0;
+    }
+  }
+  return { generic, mana, life };
+}

@@ -4,7 +4,7 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -485,6 +485,7 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
       if (s.kind === "cantAttackYouWith" && hasKeyword(g, card, (s.keyword.charAt(0).toUpperCase() + s.keyword.slice(1)) as CombatKeyword)) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures avec ${s.keyword} ne peuvent pas attaquer ${defender.name} ni ses planeswalkers.`;
       if (s.kind === "cantAttackYouNamed" && g.cardData[card.cardId]?.name === s.name && !card.faceDown) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures nommées ${s.name} ne peuvent pas attaquer ${defender.name}.`;
       if (s.kind !== "cantAttackYou" || power > s.maxPower) continue;
+      if (s.filter && !matchesFilter(g, card, { ...s.filter, whose: "all" }, source)) continue;
       if (s.monarch && monarchOf(g) !== defenderId) continue;
       const data = g.cardData[source.cardId];
       // Bow to My Command : le joueur choisi seulement ; ses planeswalkers aussi, mais pas ses batailles.
@@ -512,6 +513,13 @@ export function defenderBlocksAttack(g: GameState, card: CardInstance): boolean 
 /** La créature peut-elle attaquer maintenant (dégagée, sans mal d'invocation, sans défenseur) ? */
 export function canAttack(...args: Parameters<typeof canAttackIn>): ReturnType<typeof canAttackIn> {
   return withReadOnlyLayers(args[0], () => canAttackIn(...args));
+}
+/**
+ * Peut attaquer sans rien payer : une taxe d'attaque n'est jamais obligatoire (508.1d), donc une créature taxée (Qal Sisma Behemoth, Brainwash…)
+ * n'est ni forcée d'attaquer ni choisie par un bot.
+ */
+export function canAttackFree(g: GameState, card: CardInstance): boolean {
+  return canAttack(g, card) && combatTaxOn(g, card, "attack").generic === 0;
 }
 function canAttackIn(g: GameState, card: CardInstance): boolean {
   return (
@@ -548,7 +556,9 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
     const source = g.cards[p]!;
     for (const s of staticsOfKind(g, source, "cantBlockMatch")) {
       if (s.kind !== "cantBlockMatch") continue;
-      if (s.subject ? !matchesFilter(g, blocker, s.subject, source) : source.instanceId !== blocker.instanceId) continue;
+      if (s.subject ? !matchesFilter(g, blocker, s.yours ? { ...s.subject, whose: "all" } : s.subject, source) : source.instanceId !== blocker.instanceId) continue;
+      if (s.yours && attacker.controllerId !== source.controllerId) continue;
+      if (s.yours && !s.power && !s.match) return no("car un effet l'en empêche");
       const ap = creatureStats(g, attacker).power;
       const byPower = s.power && (s.power.cmp === "gtSelf" ? ap > creatureStats(g, blocker).power : s.power.cmp === "ge" ? ap >= s.power.n : ap <= s.power.n);
       if (byPower || (s.match && blockerMatches(g, attacker, blocker, s.match))) return no("car elle ne peut pas bloquer une telle créature");
@@ -601,6 +611,12 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
 /** La créature peut-elle bloquer cet attaquant ? Sans attaquant : peut-elle bloquer tout court ? */
 export function canBlock(...args: Parameters<typeof canBlockIn>): ReturnType<typeof canBlockIn> {
   return withReadOnlyLayers(args[0], () => canBlockIn(...args));
+}
+/** Peut bloquer sans rien payer (les bots ne paient pas de taxe de blocage : Qal Sisma Behemoth, Archangel of Tithes, Heat Wave). */
+export function canBlockFree(g: GameState, card: CardInstance, attacker: CardInstance): boolean {
+  if (!canBlock(g, card, attacker)) return false;
+  const t = blockTaxFor(g, card, attacker);
+  return combatTaxOn(g, card, "block").generic === 0 && t.generic === 0 && t.life === 0 && !t.mana;
 }
 function canBlockIn(g: GameState, card: CardInstance, attacker?: CardInstance): boolean {
   if (card.zone !== "battlefield" || !isCreature(g, card) || card.tapped || cantBlock(g, card)) return false;

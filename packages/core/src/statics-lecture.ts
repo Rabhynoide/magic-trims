@@ -591,16 +591,40 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. »
   if (/^each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells$/i.test(l)) return { kind: "oneNonartifactSpellPerTurn" };
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
-  if (
-    (m =
-      /^creatures can't attack (you|you or planeswalkers you control|planeswalkers you control) unless their controller pays \{(\d+|X|[WUBRG]\/P)\} for each (?:creature they control that's attacking (?:you|a planeswalker you control)|of those creatures)(, where X is the number of enchantments you control)?$/i.exec(
-        l,
-      ))
-  ) {
-    const scope = /^you$/i.test(m[1]!) ? "player" : /^you or/i.test(m[1]!) ? "both" : "planeswalkers";
-    if (m[2]!.toUpperCase() === "X") return m[3] ? { kind: "attackTax", amount: "enchantments", scope } : null;
-    if (/\/P$/i.test(m[2]!)) return { kind: "attackTax", amount: 0, scope, mana: `{${m[2]!.toUpperCase()}}` };
-    return { kind: "attackTax", amount: parseInt(m[2]!, 10), scope };
+  // Ghostly Prison, Propaganda, Elephant Grass, Collective Restraint, Archangel of Tithes, Nils, Sivitri : « (Nonblack) creatures can't attack you unless their controller pays {2} for each … » (508.1h).
+  {
+    const taxe = readTax(l);
+    if (taxe) return taxe;
+  }
+  // Archangel of Tithes, Heat Wave : « creatures can't block unless their controller pays … for each (of those|blocking) creature(s) ».
+  if ((m = /^(?:as long as (.+?), )?((?:non)?[a-z]+ creatures|creatures) can't block(?: creatures you control)? unless their controller pays (\{(\d+)\}|(\d+) life) for each (?:of those creatures|blocking creature they control)$/i.exec(l))) {
+    const yours = /can't block creatures you control/i.test(l);
+    const when = m[1] ? parseStaticCondition(m[1]!.replace(/^(?:~|this creature)\b/i, "it")) : undefined;
+    const filter = /^creatures$/i.test(m[2]!) ? undefined : parsePermanentSubject(`all ${m[2]!}`);
+    if ((m[1] && !when) || (filter === null)) return null;
+    return { kind: "blockTax", amount: m[4] ? parseInt(m[4], 10) : 0, ...(m[5] ? { life: parseInt(m[5], 10) } : {}), ...(filter ? { filter } : {}), ...(yours ? { yours: true } : {}), ...(when ? { when } : {}) };
+  }
+  // Heat Wave : « Blue creatures can't block creatures you control. »
+  if ((m = /^((?:non)?(?:white|blue|black|red|green) creatures) can't block creatures you control$/i.exec(l))) {
+    const subject = parsePermanentSubject(`all ${m[1]!}`);
+    if (subject) return { kind: "cantBlockMatch", subject, yours: true };
+  }
+  // Qal Sisma Behemoth, Phyrexian Marauder, Myr Prototype, Brainwash, Oppressive Rays, Cowed by Wisdom : « ~ / enchanted creature can't attack (or block) unless you / its controller pays … » (508.1h, 509.1d).
+  if ((m = /^(~|this creature|enchanted creature) can't (attack|block)(?: or (attack|block))? unless (?:you|its controller) pays? \{(\d+)\}(?: for each (\+1\/\+1 counter on it|card in your hand))?$/i.exec(l))) {
+    const what = [m[2]!, m[3] ?? ""].map((w) => w.toLowerCase());
+    return {
+      kind: "combatTax",
+      on: /^enchanted/i.test(m[1]!) ? "enchanted" : "self",
+      ...(what.includes("attack") ? { attack: true } : {}),
+      ...(what.includes("block") ? { block: true } : {}),
+      amount: parseInt(m[4]!, 10),
+      ...(m[5] ? { per: /counter/i.test(m[5]) ? ("plusCounters" as const) : ("hand" as const) } : {}),
+    };
+  }
+  // Elephant Grass : « Black creatures can't attack you. »
+  if ((m = /^((?:non)?(?:white|blue|black|red|green) creatures) can't attack you$/i.exec(l))) {
+    const filter = parsePermanentSubject(`all ${m[1]!}`);
+    if (filter) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY, filter };
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
   if (/^players can't gain life$/i.test(l)) return { kind: "playersCantGainLife" };
@@ -1607,4 +1631,32 @@ function cdaCount(text: string): CountSpec | null {
     return c ? { kind: "sum", parts: [{ kind: "fixed", n: nombre(m[1]!)! }, c] } : null;
   }
   return parseNombre(t);
+}
+
+
+/**
+ * Taxe d'attaque d'un défenseur (508.1h) : « [As long as …, ] [Domain — ] (nonblack) creatures can't attack you [or planeswalkers you control] unless their
+ * controller pays {2} | 2 life for each creature they control that's attacking you | for each of those creatures[, where X is …] ».
+ */
+function readTax(l: string): StaticAbility | null {
+  const m =
+    /^(?:[A-Z][a-z]+ — )?(?:as long as (.+?), )?(?:each )?((?:non)?[a-z]+ creatures?|creatures?(?: with .+?)?) can't attack (you|you or planeswalkers you control|planeswalkers you control) unless (?:their|its) controller pays (\{(\d+|X|[WUBRG]\/P)\}|(\d+) life)(?: for each (?:creature they control that's attacking (?:you|a planeswalker you control)|of those creatures))?(?:, where X is (the number of (?:enchantments you control|basic land types among lands you control|counters on that creature)))?$/i.exec(
+      l,
+    );
+  if (!m || !(/ for each /i.test(l) || m[7])) return null;
+  const when = m[1] ? parseStaticCondition(m[1].replace(/^(?:~|this creature)\b/i, "it")) : undefined;
+  if (m[1] && !when) return null;
+  const subject = /^creatures$/i.test(m[2]!) ? undefined : parsePermanentSubject(`all ${m[2]!.replace(/^creature /i, "creatures ")}`);
+  if (subject === null) return null;
+  const scope = /^you$/i.test(m[3]!) ? "player" : /^you or/i.test(m[3]!) ? "both" : "planeswalkers";
+  const extra = { scope, ...(subject ? { filter: subject } : {}), ...(when ? { when } : {}) } as const;
+  if (m[6]) return { kind: "attackTax", amount: 0, life: parseInt(m[6], 10), ...extra };
+  const sym = m[5]!.toUpperCase();
+  if (sym === "X") {
+    const x = m[7]?.toLowerCase();
+    const amount = x?.includes("enchantments") ? "enchantments" : x?.includes("basic land types") ? "domain" : x?.includes("counters") ? "counters" : null;
+    return amount ? { kind: "attackTax", amount, ...extra } : null;
+  }
+  if (/\/P$/.test(sym)) return { kind: "attackTax", amount: 0, mana: `{${sym}}`, ...extra };
+  return { kind: "attackTax", amount: parseInt(sym, 10), ...extra };
 }
