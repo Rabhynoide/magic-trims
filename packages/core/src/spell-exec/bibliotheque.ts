@@ -12,6 +12,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { nouveauDessus } from "./dessus.js";
 import { resolvingStack } from "./lancer-jouer.js";
 import { pilePickKey, pileSplitKey, typeFr } from "../reducer-effets.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
@@ -999,6 +1000,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${p.name} meule ${plural(milled, "carte")}.`);
         emitMilled(g, p.id, ids);
       }
+      state.top = nouveauDessus(state.milledThisWay, "graveyard");
       break;
     case "fromGraveyard": {
       const c = card(effect.target);
@@ -1703,6 +1705,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         }
         log(g, null, `${sourceName} : ${plural(state.exiledThisWay.length, "carte")} du dessus de la bibliothèque de ${p.name} exilée(s)${effect.faceDown ? " face cachée" : ""}.`);
       }
+      state.top = nouveauDessus(state.exiledThisWay, "exile");
       break;
     }
     case "imprint": {

@@ -1,5 +1,6 @@
 import type { StaticCondition } from "./statics.js";
 import { type EffectBase } from "./effects-types-effets-8.js";
+import type { ConditionDessus } from "./effects-types-effets-9.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount, type ThisWay } from "./effects-types-quantites.js";
 
@@ -77,6 +78,8 @@ export type Effect = EffectBase & {
   ifTargetType?: { target: number; type: string };
   /** « If a land card was milled this way, … » (Hedge Whisperer) : au moins une carte de ce genre a été déplacée par un effet précédent. */
   ifThisWay?: ThisWay;
+  /** Brique « dessus de la bibliothèque » : « If it's a land card, … », « If you do / don't, … », « If you didn't put a card into your hand this way, … ». */
+  ifTop?: ConditionDessus;
   /** Daredevil : « If that card is a Hero card, … » : l'une des cartes exilées par l'effet précédent a ce sous-type. */
   ifExiledSubtype?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur ; `false` : la phrase remplacée par « If you cast this spell during your main phase, … instead » (Might of Old Krosa). */

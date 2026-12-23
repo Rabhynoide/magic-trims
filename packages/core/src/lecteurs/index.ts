@@ -15,6 +15,7 @@ import { lireChoixTable } from "./choix-table.js";
 import { lireRevelationRedirection } from "./revelation-redirection.js";
 import { lirePileRemplacements } from "./pile-remplacements.js";
 import { lireRetardesLancer } from "./retardes-lancer.js";
+import { lireDessus } from "./dessus.js";
 import { lireRegardMelange } from "./regard-melange.js";
 import { lireSuspensionRevelation } from "./suspension-revelation.js";
 import { lireAnimation } from "./animation.js";
@@ -30,6 +31,7 @@ import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
 
 export const LECTEURS: Lecteur[] = [
+  lireDessus,
   lireTete,
   lireEarthbend,
   lireManaSuites,

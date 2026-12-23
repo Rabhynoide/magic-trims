@@ -9,6 +9,7 @@ import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-fi
 import { damageTarget } from "../effects-helpers.js";
 import { offsetTargets } from "../effects-match.js";
 import type { Amount, ChosenSource, Effect, PreventBy, PreventTo, SpellEffects, TargetSpec, ThisWay } from "../effects-types.js";
+import type { ConditionDessus } from "../effects-types-effets-9.js";
 import { parseSpellEffects } from "../effects.js";
 import { selfToTilde } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
@@ -78,13 +79,15 @@ interface EtatLecture {
   pumpSelfX: { amount: Amount; power: boolean; toughness: boolean } | null;
   pumpX: { amount: Amount; power: boolean; toughness: boolean } | null;
   prev: Effect | undefined;
+  /** Brique « dessus de la bibliothèque » : la condition de la phrase précédente, pour le morceau qui suit « then ». */
+  condDessus?: { index: number; cond: ConditionDessus; sujet?: string };
 }
 
 export type Lecture = ReturnType<typeof nouvelleLecture>;
 /** Un lecteur : vrai si la phrase en cours est lue (ou signalée non reconnue) et que la suivante peut commencer. */
 export type Lecteur = (c: Lecture) => boolean;
 
-export function nouvelleLecture(oracleText: string, cardName: string, options: { alternative?: boolean }) {
+export function nouvelleLecture(oracleText: string, cardName: string, options: { alternative?: boolean; dessus?: boolean }) {
   const c: EtatLecture = {
     roleH: null,
     mm2: null,
