@@ -440,6 +440,45 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
   spawnNamedTokens(g, owner, name, n, tapped, def);
 }
 
+/**
+ * Incuber N (701.53a) : un jeton Incubateur (artefact avec N marqueurs +1/+1 et « {2}: Transform this artifact. »)
+ * dont la face arrière est un artefact créature Phyrexian 0/0 (111.10, jeton double face).
+ */
+export function createIncubators(g: GameState, owner: PlayerState, counters: number): void {
+  const n = tokenCount(g, owner.id, 1, { artifact: true, name: "Incubator" });
+  if (n <= 0) return;
+  if (createReplacedTokens(g, owner, n, false, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} Incubateur` })) return;
+  const id = "token:Incubator";
+  const front = "{2}: Transform this artifact.";
+  g.cardData[id] ??= {
+    id,
+    oracleId: id,
+    name: "Incubator",
+    manaCost: "",
+    manaValue: 0,
+    typeLine: "Token Artifact — Incubator",
+    oracleText: front,
+    colors: [],
+    colorIdentity: [],
+    keywords: [],
+    commanderLegality: "legal",
+    set: "tok",
+    collectorNumber: "0",
+    faces: [
+      { name: "Incubator", manaCost: "", typeLine: "Token Artifact — Incubator", oracleText: front },
+      { name: "Phyrexian", manaCost: "", typeLine: "Token Artifact Creature — Phyrexian", oracleText: "", power: "0", toughness: "0", colors: ["B"] },
+    ],
+  };
+  for (let i = 0; i < n; i++) {
+    const instance = newInstance(g, id, owner.id, "battlefield");
+    instance.isToken = true;
+    owner.zones.battlefield.push(instance.instanceId);
+    if (counters > 0) addCounters(g, instance, "+1/+1", counters);
+    emitEnters(g, instance);
+  }
+  log(g, null, `${owner.name} incube ${counters} : ${n > 1 ? `${n} jetons Incubateur` : "un jeton Incubateur"}.`);
+}
+
 /** Les jetons prédéfinis eux-mêmes, une fois leur nombre fixé (doublements et remplacements déjà appliqués). */
 function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
   const id = `token:${name}`;

@@ -12,7 +12,7 @@
  */
 
 /** Verbes d'action à l'impératif (« draw », « put »…) qui peuvent ouvrir une proposition sans sujet. */
-const ACTION = "prevent|draw|discard|mill|scry|surveil|lose|put|create|return|exile|destroy|sacrifice|tap|untap|shuffle|search|reveal|attach|investigate|proliferate|populate|explore|connive|amass|venture into|goad|regenerate|transform|remove|double|manifest|incubate|clash";
+const ACTION = "prevent|draw|discard|mill|scry|surveil|lose|put|create|return|exile|destroy|sacrifice|tap|untap|shuffle|search|reveal|attach|investigate|proliferate|populate|explore|connive|amass|venture into|goad|regenerate|transform|remove|double|manifest|incubate|clash|counter";
 
 /** Sujets explicites d'une proposition (le joueur ou l'objet qui agit). */
 const SUBJECT = "you|it|~|they|that player|each player|each opponent|target player|target opponent|its controller|that creature|its owner";

@@ -156,7 +156,7 @@ export type EffectPart7 =
   | { type: "exileRevealedEach"; types: string[] }
   /** « You choose a creature or planeswalker card from it. That player discards that card. » */
   /** `filter` : « You choose a noncreature, nonland card from it » (Duress), « a nonland card from it with mana value 3 or less » (Inquisition of Kozilek). */
-  | { type: "chooseDiscard"; who: Who; types: string[]; filter?: PermanentFilter; /** Night Terrors, Intimidation Tactics, Cruelclaw's Heist : « … Exile that card » : exilée, pas défaussée (701.9a). */ exile?: boolean }
+  | { type: "chooseDiscard"; who: Who; types: string[]; filter?: PermanentFilter; /** Night Terrors, Intimidation Tactics, Cruelclaw's Heist : « … Exile that card » : exilée, pas défaussée (701.9a). */ exile?: boolean; /** Brain Maggot, Kitesail Freebooter : « Exile that card until ~ leaves the battlefield » (610.3 : la carte retourne dans la main quand la source part). */ untilLeaves?: boolean; /** Cracked Skull, Severance Priest : « You may choose a nonland card from it » (le lanceur peut ne rien choisir). */ optional?: boolean }
   | { type: "discardHand"; who: Who }
   /** Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one » : chacun défausse, puis chacun pioche autant moins `minus`. */
   /** `optional` : Forgotten Creation, « You may discard all the cards in your hand. If you do, draw that many cards » (le joueur peut refuser). */

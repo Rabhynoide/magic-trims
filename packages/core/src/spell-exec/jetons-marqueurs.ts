@@ -5,7 +5,7 @@ import { counterLabel, playerCounterAmount } from "../counters.js";
 import { type Effect, isLegalTarget, matchesPermanent, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters, proliferateCount } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
@@ -736,6 +736,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         }
         if (n > 0) log(g, null, `${p.name} enquête${n > 1 ? ` ${n} fois` : ""}.`);
       }
+      break;
+    }
+    case "incubate": {
+      // 701.53a : une action par fois ; la valeur de X se lit à chaque fois.
+      const n = Math.max(0, amountOf(effect.counters));
+      for (let i = 0; i < (effect.times ?? 1); i++) createIncubators(g, caster, n);
       break;
     }
     case "bolster": {

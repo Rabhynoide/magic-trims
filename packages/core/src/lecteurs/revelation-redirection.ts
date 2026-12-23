@@ -100,10 +100,33 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       return true;
     }
   }
+  // Tidehollow Sculler, Brain Maggot, Kitesail Freebooter : « target opponent reveals their hand and you choose a nonland card from it ».
+  // Cracked Skull, Severance Priest : « You may choose a nonland card from it » (le choix est facultatif). Nimble Larcenist : « … card from it and exile that card ».
+  const specChoix = (x: string): { types: string[]; filter?: PermanentFilter } | null => {
+    if (/^non\w+(?:, non\w+)*$/i.test(x)) {
+      const filter = parsePermanentFilter(x);
+      return filter ? { types: [], filter } : null;
+    }
+    return /^(?:(?:artifact|creature|planeswalker|enchantment|instant|sorcery|land)(?:, or |, | or )?)+$/i.test(x) ? { types: x.toLowerCase().split(/, or |, | or /) } : null;
+  };
+  if ((m = /^(target opponent|target player) reveals (?:their|his or her) hand and you choose an? (.+?) card from it$/i.exec(s)) && specChoix(m[2]!)) {
+    const who: Who = { target: target(playerTarget(m[1]!)) };
+    result.effects.push({ type: "revealHand", who }, { type: "chooseDiscard", who, ...specChoix(m[2]!)! });
+    return true;
+  }
+  if ((m = /^you (may )?choose an? (.+?) card from it( and exile that card)?$/i.exec(s)) && (m[1] || m[3]) && specChoix(m[2]!) && result.effects.some((e) => e.type === "revealHand")) {
+    const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
+    if (reveal && reveal.type === "revealHand") {
+      result.effects.push({ type: "chooseDiscard", who: reveal.who, ...specChoix(m[2]!)!, ...(m[1] ? { optional: true } : {}), ...(m[3] ? { exile: true } : {}) });
+      return true;
+    }
+  }
   if (/^(?:that player discards that card|those players discard those cards)$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") return true;
   // Night Terrors, Cruelclaw's Heist : « You choose a nonland card from it. Exile that card. » : exilée depuis la main, pas défaussée.
-  if (/^exile that card$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") {
-    (result.effects.at(-1) as Extract<Effect, { type: "chooseDiscard" }>).exile = true;
+  if ((m = /^(?:if you do, )?exile that card( until ~ leaves the battlefield)?$/i.exec(s)) && result.effects.at(-1)?.type === "chooseDiscard") {
+    const e = result.effects.at(-1) as Extract<Effect, { type: "chooseDiscard" }>;
+    e.exile = true;
+    if (m[1]) e.untilLeaves = true;
     return true;
   }
   // Exchange of Words : deux créatures choisies, puis leurs zones de texte échangées tant que la source reste sur le champ de bataille.

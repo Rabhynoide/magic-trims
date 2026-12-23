@@ -44,6 +44,8 @@ export type EffectPart1 =
   | { type: "exileEventCard" }
   /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
   /** `ifAttacked` : Berserk, « destroy that creature if it attacked this turn ». */
+  /** Mercurial Kite, Vertigo Spawn : « tap that creature » (le permanent de l'événement, 701.26a). */
+  | { type: "tapEvent" }
   | { type: "destroyEvent"; ifAttacked?: boolean; /** Ohran Viper, Thicket Basilisk : « destroy that creature at end of combat » (capacité retardée, 603.7). */ atEndOfCombat?: boolean }
   /** Grafted Exoskeleton : « sacrifice that permanent » (le permanent de l'événement, s'il est encore là et qu'on le contrôle). */
   | { type: "sacrificeEvent"; /** Slow Motion : « that player sacrifices that creature » : le joueur de l'événement, s'il la contrôle encore. */ by?: "event" }
