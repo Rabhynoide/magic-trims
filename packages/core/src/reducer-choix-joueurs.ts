@@ -2,7 +2,7 @@ import { areTeammates } from "./modes.js";
 import { matchesPermanent, permanentLabel, type Effect, type Target } from "./effects.js";
 import { isCreature } from "./combat.js";
 import { type PlayerState } from "./types.js";
-import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, applySpellEffects, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
+import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
 import { atBottomRoom, cardName, log, names, plural, ventureOptions } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
@@ -116,11 +116,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   // Myr Battlesphere : les permanents à engager (X), choisis au début de la résolution ; aucun : rien n'est payé.
   if (effect.type === "tapUntappedX") {
     if (card.choices?.[index]) return false;
-    // Augusta, Dean of Order : « untap each creature you control, then tap any number of creatures you control » : le choix porte sur
-    // l'état après le dégagement qui le précède dans la même résolution.
-    const untapFirst = effects.slice(0, index).find((e): e is Extract<Effect, { type: "untapAll" }> => e.type === "untapAll");
-    const { state: _state, ...loose } = effect.filter;
-    const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id) || (!!untapFirst && matchesPermanent(g, g.cards[id]!, loose, controller.id) && matchesPermanent(g, g.cards[id]!, untapFirst.filter, controller.id)));
+    const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
@@ -284,10 +280,6 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   if (effect.type === "clash") {
     if (card.choices?.[index]) return false;
     // Les effets qui précèdent et touchent la bibliothèque (Research the Deep : « Draw a card. Clash… ») ont lieu avant la révélation.
-    if (card.appliedBefore === undefined && effects.slice(0, index).some((e) => e.type === "draw" || e.type === "mill")) {
-      applySpellEffects(g, card, effects.slice(0, index), targets, legal);
-      card.appliedBefore = index;
-    }
     const finish = (result: string[]) => {
       card.choices = { ...(card.choices ?? {}), [index]: [], [clashResultKey(index)]: result };
     };

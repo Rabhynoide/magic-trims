@@ -8,7 +8,7 @@ import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
-import { countThisWay, makeEffectContext, type MoveRecord } from "./spell-exec/context.js";
+import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 import { V } from "./reducer-variables.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { EFFECT_FAMILIES, opponentsOf } from "./reducer-degats.js";
@@ -21,13 +21,17 @@ import { conditionDessus } from "./spell-exec/dessus.js";
 import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 import { hasDesignation } from "./reducer-marqueurs.js";
 
-export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
+/**
+ * `tranche` : la résolution même du sort ou de la capacité (et non des effets imbriqués). Elle reprend après les effets déjà
+ * appliqués (`source.pause`) et, avec `jusqua`, s'arrête avant l'effet de cet index en gardant son état (608.2c).
+ */
+export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[], tranche?: { jusqua?: number }): void {
   const previous = V.countersActor;
   const previousTrigger = V.resolvingTriggerController;
   V.countersActor = source.controllerId;
   V.resolvingTriggerController = source.ability && !source.ability.activated ? source.controllerId : undefined;
   try {
-    withEffectSource(g.cardData[source.cardId]?.name, () => applySpellEffectsInner(g, source, effects, targets, legal));
+    withEffectSource(g.cardData[source.cardId]?.name, () => applySpellEffectsInner(g, source, effects, targets, legal, tranche));
   } finally {
     V.countersActor = previous;
     V.resolvingTriggerController = previousTrigger;
@@ -106,145 +110,177 @@ export function zoneBatchOf(g: GameState): number {
 }
 
 
-function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
-  const c = makeEffectContext(g, source, effects, targets, legal);
-  const { x, caster, self, card, controlledMatching } = c;
+/** Les conditions de l'effet `at` (« if … ») sont-elles remplies à ce moment de la résolution ? */
+function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
+  const { g, source, x, caster, self, card, controlledMatching } = c;
+  const effect = effects[at]!;
+  if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) return false;
+  if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) return false;
+  if (effect.ifEventPower !== undefined) {
+    const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
+    if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) return false;
+  }
+  if (effect.ifEventLegendary) {
+    // 608.2h : la créature encore sur le champ de bataille (même objet) est lue telle qu'elle est ; partie, sa dernière information connue.
+    const ab = source.ability;
+    const ev = ab?.eventCardId ? g.cards[ab.eventCardId] : undefined;
+    const same = !!ev && ev.zone === "battlefield" && (ab?.eventCardMoves === undefined || (ev.moves ?? 0) === ab.eventCardMoves);
+    const typeLine = !ev ? undefined : same ? currentTypeLine(g, ev) : (ev.lastKnown?.typeLine ?? currentTypeLine(g, ev));
+    if (typeLine === undefined || /\bLegendary\b/.test(typeLine) === !!effect.ifEventLegendary.not) return false;
+  }
+  if (effect.ifDesignation) {
+    const d = effect.ifDesignation;
+    const has = hasDesignation(g, caster, d.which);
+    if (has === !!d.not) return false;
+  }
+  if (effect.ifTargetIs) {
+    const back = card(effect.ifTargetIs.target);
+    if (effect.ifTargetIs.tapped && !(back?.zone === "battlefield" && back.tapped)) return false;
+    if (back && effect.ifTargetIs.color && !colorsOf(g, back).includes(effect.ifTargetIs.color)) return false;
+    if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) return false;
+    if (effect.ifTargetIs.cardType && !new RegExp(`\\b${effect.ifTargetIs.cardType}\\b`, "i").test(cardTypeLine(g, back))) return false;
+    if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) return false;
+    if (effect.ifTargetIs.minCounters && (back.zone !== "battlefield" || (back.counters[effect.ifTargetIs.minCounters.kind] ?? 0) < effect.ifTargetIs.minCounters.atLeast)) return false;
+  }
+  if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) return false;
+  if (effect.ifGraveyard) {
+    const need = effect.ifGraveyard;
+    const n = caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
+    if (n < need.atLeast !== !!need.not) return false;
+  }
+  if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) return false;
+  if (effect.ifSelfDealtAtLeast !== undefined) {
+    const d = self?.damageDealtTurn;
+    if (!self || !d || d.turn !== g.turn.number || d.moves !== (self.moves ?? 0) || d.amount < effect.ifSelfDealtAtLeast) return false;
+  }
+  if (effect.ifExiledWithDistinctMv !== undefined) {
+    const holder = c.ability?.sourceId ?? source.instanceId;
+    const mvs = new Set(Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder).map((x) => g.cardData[x.cardId]?.manaValue ?? 0));
+    if (mvs.size < effect.ifExiledWithDistinctMv) return false;
+  }
+  // Treasure Map : la condition est vérifiée une fois, avant « remove those counters » (les effets suivants de la même phrase la gardent).
+  if (effect.ifSelfCounters) {
+    const holder = effect.ifSelfCounters.event ? (c.ability?.eventCardId ? g.cards[c.ability.eventCardId] : undefined) : self;
+    c.state.selfCountersHeld ??= holder?.zone === "battlefield" && (holder.counters[effect.ifSelfCounters.kind] ?? 0) >= effect.ifSelfCounters.atLeast;
+    if (!c.state.selfCountersHeld) return false;
+  }
+  if (effect.ifTargetType) {
+    const was = card(effect.ifTargetType.target);
+    // Forge of Heroes : un permanent est vu avec ses types actuels (couches) ; une carte hors du champ, avec ses types imprimés.
+    const typeLine = was?.zone === "battlefield" ? currentTypeLine(g, was) : (was ? (g.cardData[was.cardId]?.typeLine ?? "") : "");
+    if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(typeLine)) return false;
+  }
+  if (effect.ifThisWay) {
+    c.state.current = effects.indexOf(effect);
+    if (countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId) === 0) return false;
+  }
+  if (effect.ifTop && !conditionDessus(c, effect, effect.ifTop, at)) return false;
+  if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) return false;
+  // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
+  if (effect.ifOpponentCast) {
+    const wanted = effect.ifOpponentCast.colors;
+    const cast = opponentsOf(g, caster.id).some((o) => (o.castHistory?.turn === g.turn.number ? o.castHistory.spells : []).some((r) => r.colors.some((c) => wanted.includes(c))));
+    if (!cast) return false;
+  }
+  if (!kickConditionHolds(source, effect)) return false;
+  if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) return false;
+  if (c.state.noEffect) return false;
+  if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) return false;
+  if (effect.ifPaid === true && !c.state.optionalDone) return false;
+  if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) return false;
+  if (effect.ifFirstResolution !== undefined || effect.ifNthResolution !== undefined) {
+    c.state.resolutionNumber ??= noteAbilityResolution(g, c.ability);
+    if (effect.ifFirstResolution !== undefined && (c.state.resolutionNumber === 1) !== effect.ifFirstResolution) return false;
+    // Nissa, Resurgent Animist : « if this is the second time this ability has resolved this turn ».
+    if (effect.ifNthResolution !== undefined && c.state.resolutionNumber !== effect.ifNthResolution) return false;
+  }
+  if (effect.ifPaid === false && c.state.optionalDone) return false;
+  // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
+  if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) return false;
+  // Delayed Blast Fireball : le sort (ou le permanent source) a été lancé depuis l'exil, ou non (`false`, phrase remplacée par « instead »).
+  if (effect.ifCastFromExile !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromExile !== effect.ifCastFromExile) return false;
+  // Uro : « sacrifice it unless it escaped » (702.138c) : la source (le permanent de la capacité) s'est échappée ou non.
+  if (effect.ifEscaped !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.escaped !== effect.ifEscaped) return false;
+  if (effect.ifVote) {
+    const votes = c.state.votes ?? {};
+    const mine = votes[effect.ifVote.option] ?? 0;
+    const best = Math.max(0, ...Object.values(votes));
+    const others = Object.entries(votes).filter(([o]) => o !== effect.ifVote!.option);
+    const most = others.every(([, n]) => n < mine);
+    const tied = Object.values(votes).filter((n) => n === best).length > 1;
+    if (!most && !(effect.ifVote.tie && tied)) return false;
+  }
+  if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) return false;
+  if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) return false;
+  if (effect.ifDiceFace && (c.state.diceResults ?? []).filter((r) => r === effect.ifDiceFace!.face).length !== effect.ifDiceFace.times) return false;
+  if (effect.ifSelfPower) {
+    const me = g.cards[source.ability?.sourceId ?? source.instanceId];
+    const power = me ? creatureStats(g, me).power : 0;
+    if ((effect.ifSelfPower.max !== undefined && power > effect.ifSelfPower.max) || (effect.ifSelfPower.over !== undefined && power <= effect.ifSelfPower.over)) return false;
+  }
+  if (effect.ifEventHasCounter) {
+    const ev = g.cards[source.ability?.eventCardId ?? ""];
+    if (((ev?.counters[effect.ifEventHasCounter.kind] ?? 0) > 0) === !!effect.ifEventHasCounter.not) return false;
+  }
+  if (effect.ifEventPlayerRad) {
+    c.state.eventPlayerRad ??= (g.players[source.ability?.eventPlayerId ?? ""]?.counters.rad ?? 0) > 0;
+    if (c.state.eventPlayerRad !== (effect.ifEventPlayerRad === "some")) return false;
+  }
+  if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) return false;
+  if (effect.ifEventToken && !source.ability?.eventWasToken) return false;
+  if (effect.ifKicked === false && source.kicked) return false;
+  // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
+  const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
+  if (effect.ifGift === true && !giftTo) return false;
+  if (effect.ifGift === false && giftTo) return false;
+  // Le sort lui-même, ou le permanent source d'une capacité (« if this creature's spectacle cost was paid »).
+  const castAltOf = source.ability ? g.cards[source.ability.sourceId]?.castAlt : source.castAlt;
+  if (typeof effect.ifCastAlt === "string" && castAltOf !== effect.ifCastAlt) return false;
+  if (typeof effect.ifCastAlt === "object" && castAltOf === effect.ifCastAlt.not) return false;
+  // Addendum (« if you cast this spell during your main phase ») : la pile ne change pas d'étape, l'étape de la résolution est celle du lancement.
+  const mainPhase = isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2");
+  if (effect.ifMainPhase === true && !mainPhase) return false;
+  if (effect.ifMainPhase === false && mainPhase) return false;
+  return true;
+}
+
+/**
+ * 608.2c : les effets sont appliqués dans l'ordre du texte. Avant de poser le choix de l'effet `index`, ceux qui le précèdent
+ * ont lieu, et ses conditions sont lues après eux. Rend faux si l'effet n'aura pas lieu : rien à demander.
+ */
+export function avancerJusqua(g: GameState, card: CardInstance, effects: Effect[], targets: Target[], legal: boolean[], index: number): boolean {
+  if ((card.pause?.avant ?? -1) < index) applySpellEffects(g, card, effects, targets, legal, { jusqua: index });
+  const c = makeEffectContext(g, card, effects, targets, legal, card.pause!.etat);
+  const lieu = withEffectSource(g.cardData[card.cardId]?.name, () => effetALieu(c, effects, index));
+  card.pause = { ...card.pause!, etat: c.state };
+  return lieu;
+}
+
+/**
+ * Une résolution est interrompue par un choix (608.2c, 608.2g) : personne ne reçoit la priorité, donc pas d'actions d'état (704.3) et les
+ * capacités déclenchées attendent pour aller sur la pile (603.3).
+ */
+export function enResolution(g: GameState): boolean {
+  if (g.pendingCast?.stackBefore) return true;
+  return g.stack.some((id) => {
+    const c = g.cards[id];
+    return !!c && (!!c.cardChoice || (!!c.scry && !c.scry.done));
+  });
+}
+
+function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[], tranche?: { jusqua?: number }): void {
+  const pause = tranche ? source.pause : undefined;
+  const c = makeEffectContext(g, source, effects, targets, legal, pause?.etat);
+  c.principal = !!tranche;
+  const { caster } = c;
   let rerolls = 0;
   let repeats = 0;
-  V.excessDamage = 0;
-  for (let at = 0; at < effects.length; at++) {
+  V.excessDamage = pause?.exces ?? 0;
+  const fin = tranche?.jusqua ?? effects.length;
+  for (let at = pause?.avant ?? 0; at < fin; at++) {
     const effect = effects[at]!;
     if (effect.suite) V.lot++;
-    if (rerolls === 0 && source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
-    if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
-    if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) continue;
-    if (effect.ifEventPower !== undefined) {
-      const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
-      if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) continue;
-    }
-    if (effect.ifEventLegendary) {
-      // 608.2h : la créature encore sur le champ de bataille (même objet) est lue telle qu'elle est ; partie, sa dernière information connue.
-      const ab = source.ability;
-      const ev = ab?.eventCardId ? g.cards[ab.eventCardId] : undefined;
-      const same = !!ev && ev.zone === "battlefield" && (ab?.eventCardMoves === undefined || (ev.moves ?? 0) === ab.eventCardMoves);
-      const typeLine = !ev ? undefined : same ? currentTypeLine(g, ev) : (ev.lastKnown?.typeLine ?? currentTypeLine(g, ev));
-      if (typeLine === undefined || /\bLegendary\b/.test(typeLine) === !!effect.ifEventLegendary.not) continue;
-    }
-    if (effect.ifDesignation) {
-      const d = effect.ifDesignation;
-      const has = hasDesignation(g, caster, d.which);
-      if (has === !!d.not) continue;
-    }
-    if (effect.ifTargetIs) {
-      const back = card(effect.ifTargetIs.target);
-      if (effect.ifTargetIs.tapped && !(back?.zone === "battlefield" && back.tapped)) continue;
-      if (back && effect.ifTargetIs.color && !colorsOf(g, back).includes(effect.ifTargetIs.color)) continue;
-      if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) continue;
-      if (effect.ifTargetIs.cardType && !new RegExp(`\\b${effect.ifTargetIs.cardType}\\b`, "i").test(cardTypeLine(g, back))) continue;
-      if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) continue;
-      if (effect.ifTargetIs.minCounters && (back.zone !== "battlefield" || (back.counters[effect.ifTargetIs.minCounters.kind] ?? 0) < effect.ifTargetIs.minCounters.atLeast)) continue;
-    }
-    if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) continue;
-    if (effect.ifGraveyard) {
-      const need = effect.ifGraveyard;
-      const n = caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
-      if (n < need.atLeast !== !!need.not) continue;
-    }
-    if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
-    if (effect.ifSelfDealtAtLeast !== undefined) {
-      const d = self?.damageDealtTurn;
-      if (!self || !d || d.turn !== g.turn.number || d.moves !== (self.moves ?? 0) || d.amount < effect.ifSelfDealtAtLeast) continue;
-    }
-    if (effect.ifExiledWithDistinctMv !== undefined) {
-      const holder = c.ability?.sourceId ?? source.instanceId;
-      const mvs = new Set(Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder).map((x) => g.cardData[x.cardId]?.manaValue ?? 0));
-      if (mvs.size < effect.ifExiledWithDistinctMv) continue;
-    }
-    // Treasure Map : la condition est vérifiée une fois, avant « remove those counters » (les effets suivants de la même phrase la gardent).
-    if (effect.ifSelfCounters) {
-      const holder = effect.ifSelfCounters.event ? (c.ability?.eventCardId ? g.cards[c.ability.eventCardId] : undefined) : self;
-      c.state.selfCountersHeld ??= holder?.zone === "battlefield" && (holder.counters[effect.ifSelfCounters.kind] ?? 0) >= effect.ifSelfCounters.atLeast;
-      if (!c.state.selfCountersHeld) continue;
-    }
-    if (effect.ifTargetType) {
-      const was = card(effect.ifTargetType.target);
-      // Forge of Heroes : un permanent est vu avec ses types actuels (couches) ; une carte hors du champ, avec ses types imprimés.
-      const typeLine = was?.zone === "battlefield" ? currentTypeLine(g, was) : (was ? (g.cardData[was.cardId]?.typeLine ?? "") : "");
-      if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(typeLine)) continue;
-    }
-    if (effect.ifThisWay) {
-      c.state.current = effects.indexOf(effect);
-      if (countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId) === 0) continue;
-    }
-    if (effect.ifTop && !conditionDessus(c, effect, effect.ifTop, at)) continue;
-    if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) continue;
-    // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
-    if (effect.ifOpponentCast) {
-      const wanted = effect.ifOpponentCast.colors;
-      const cast = opponentsOf(g, caster.id).some((o) => (o.castHistory?.turn === g.turn.number ? o.castHistory.spells : []).some((r) => r.colors.some((c) => wanted.includes(c))));
-      if (!cast) continue;
-    }
-    if (!kickConditionHolds(source, effect)) continue;
-    if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
-    if (c.state.noEffect) continue;
-    if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) continue;
-    // Industrial Advancement : le coût a été payé avant le choix des cartes regardées (`appliedBefore`).
-    const payeAvant = !!c.ability?.sacrificedStats && (source.appliedBefore ?? 0) > 0 && effects.slice(0, source.appliedBefore).some((e) => e.type === "mayPayCost");
-    if (effect.ifPaid === true && !c.state.optionalDone && !payeAvant) continue;
-    if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) continue;
-    if (effect.ifFirstResolution !== undefined || effect.ifNthResolution !== undefined) {
-      c.state.resolutionNumber ??= noteAbilityResolution(g, c.ability);
-      if (effect.ifFirstResolution !== undefined && (c.state.resolutionNumber === 1) !== effect.ifFirstResolution) continue;
-      // Nissa, Resurgent Animist : « if this is the second time this ability has resolved this turn ».
-      if (effect.ifNthResolution !== undefined && c.state.resolutionNumber !== effect.ifNthResolution) continue;
-    }
-    if (effect.ifPaid === false && c.state.optionalDone) continue;
-    // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
-    if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) continue;
-    // Delayed Blast Fireball : le sort (ou le permanent source) a été lancé depuis l'exil, ou non (`false`, phrase remplacée par « instead »).
-    if (effect.ifCastFromExile !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromExile !== effect.ifCastFromExile) continue;
-    // Uro : « sacrifice it unless it escaped » (702.138c) : la source (le permanent de la capacité) s'est échappée ou non.
-    if (effect.ifEscaped !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.escaped !== effect.ifEscaped) continue;
-    if (effect.ifVote) {
-      const votes = c.state.votes ?? {};
-      const mine = votes[effect.ifVote.option] ?? 0;
-      const best = Math.max(0, ...Object.values(votes));
-      const others = Object.entries(votes).filter(([o]) => o !== effect.ifVote!.option);
-      const most = others.every(([, n]) => n < mine);
-      const tied = Object.values(votes).filter((n) => n === best).length > 1;
-      if (!most && !(effect.ifVote.tie && tied)) continue;
-    }
-    if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
-    if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
-    if (effect.ifDiceFace && (c.state.diceResults ?? []).filter((r) => r === effect.ifDiceFace!.face).length !== effect.ifDiceFace.times) continue;
-    if (effect.ifSelfPower) {
-      const me = g.cards[source.ability?.sourceId ?? source.instanceId];
-      const power = me ? creatureStats(g, me).power : 0;
-      if ((effect.ifSelfPower.max !== undefined && power > effect.ifSelfPower.max) || (effect.ifSelfPower.over !== undefined && power <= effect.ifSelfPower.over)) continue;
-    }
-    if (effect.ifEventHasCounter) {
-      const ev = g.cards[source.ability?.eventCardId ?? ""];
-      if (((ev?.counters[effect.ifEventHasCounter.kind] ?? 0) > 0) === !!effect.ifEventHasCounter.not) continue;
-    }
-    if (effect.ifEventPlayerRad) {
-      const hit = g.players[source.ability?.eventPlayerId ?? ""];
-      if (((hit?.counters.rad ?? 0) > 0) !== (effect.ifEventPlayerRad === "some")) continue;
-    }
-    if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) continue;
-    if (effect.ifEventToken && !source.ability?.eventWasToken) continue;
-    if (effect.ifKicked === false && source.kicked) continue;
-    // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
-    const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
-    if (effect.ifGift === true && !giftTo) continue;
-    if (effect.ifGift === false && giftTo) continue;
-    // Le sort lui-même, ou le permanent source d'une capacité (« if this creature's spectacle cost was paid »).
-    const castAltOf = source.ability ? g.cards[source.ability.sourceId]?.castAlt : source.castAlt;
-    if (typeof effect.ifCastAlt === "string" && castAltOf !== effect.ifCastAlt) continue;
-    if (typeof effect.ifCastAlt === "object" && castAltOf === effect.ifCastAlt.not) continue;
-    // Addendum (« if you cast this spell during your main phase ») : la pile ne change pas d'étape, l'étape de la résolution est celle du lancement.
-    const mainPhase = isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2");
-    if (effect.ifMainPhase === true && !mainPhase) continue;
-    if (effect.ifMainPhase === false && mainPhase) continue;
+    if (!effetALieu(c, effects, at)) continue;
     c.state.current = effects.indexOf(effect);
     if (effect.type === "villainousChoice") continue;
     // 706.3c : « You may roll again » : le même dé (mêmes modificateurs), puis la table est relue.
@@ -297,6 +333,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     run();
   }
+  if (tranche?.jusqua !== undefined) editCardOf(g, source).pause = { avant: tranche.jusqua, legal: [...legal], etat: c.state, debut: c.debut, exces: V.excessDamage };
 }
 
 
@@ -329,8 +366,13 @@ function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, 
  */
 export function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
   const first = effects.effects[0];
-  if (first?.type !== "scry" || card.scry?.done) return false;
+  if (first?.type !== "scry" || card.scry?.done || card.pause) return false;
   if (first.ifForetold && !card.foretold) return false;
+  return lancerRegard(g, card, first);
+}
+
+/** Montre les cartes d'un « scry » ou « surveil » (au début ou au milieu d'un texte, `index`) ; faux s'il n'y a rien à ranger. */
+export function lancerRegard(g: GameState, card: CardInstance, first: Extract<Effect, { type: "scry" }>, index?: number): boolean {
   const player = g.players[card.controllerId]!;
   // Cavalier of Gales : « shuffle it into its owner's library, then scry 2 ».
   if (first.shuffleEventFirst && !card.scry) {
@@ -357,7 +399,7 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
     return false;
   }
   card = editCardOf(g, card);
-  card.scry = { count, ...(first.keepOne ? { keepOne: true } : {}), ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}) };
+  card.scry = { count, ...(first.keepOne ? { keepOne: true } : {}), ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}), ...(index !== undefined ? { index } : {}) };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g, g.cards[id]!, [player.id]);
   log(g, null, `${player.name} regarde ${count === 1 ? "la carte" : `les ${plural(count, "carte")}`} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
   return true;
@@ -505,7 +547,9 @@ const villainMostLifeKey = (index: number) => -(54000 + index);
 /** Qui fait face au choix scélérat d'indice `index`, dans l'ordre APNAP ; « wait » : le contrôleur doit d'abord départager les adversaires au plus de PV. */
 export function villainFacingPlayers(g: GameState, card: CardInstance, facing: VillainFacing, controller: PlayerState, targets: Target[], legal: boolean[], index: number): PlayerState[] | "wait" {
   const live = (p: PlayerState | undefined): PlayerState[] => (p && !p.hasConceded ? [p] : []);
-  const targetCard = (i: number) => (legal[i] && targets[i]?.kind === "card" ? g.cards[targets[i]!.id] : undefined);
+  // 608.2h : la cible a pu quitter sa zone par un effet précédent (« Destroy target creature. Its controller faces … »).
+  const debut = card.pause?.debut ?? debutDesCibles(g, targets, legal);
+  const controleur = (i: number) => (legal[i] && debut.controleurs[i] ? g.players[debut.controleurs[i]!] : undefined);
   let players: PlayerState[];
   if (facing === "mostLife") {
     const opps = opponentsOf(g, controller.id);
@@ -523,10 +567,10 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
     return top;
   }
   if (typeof facing === "object" && "ownerOf" in facing) {
-    const c = targetCard(facing.ownerOf);
-    return live(c ? g.players[c.ownerId] : undefined);
+    const id = legal[facing.ownerOf] ? debut.proprietaires[facing.ownerOf] : undefined;
+    return live(id ? g.players[id] : undefined);
   }
-  if (typeof facing === "object" && "controllersOf" in facing) return facing.controllersOf.flatMap((i) => live(targetCard(i) ? g.players[targetCard(i)!.controllerId] : undefined));
+  if (typeof facing === "object" && "controllersOf" in facing) return facing.controllersOf.flatMap((i) => live(controleur(i)));
   if (typeof facing === "object" && "lostLifeAtLeast" in facing) players = opponentsOf(g, controller.id).filter((p) => p.lifeLost?.turn === g.turn.number && p.lifeLost.amount >= facing.lostLifeAtLeast);
   else if (facing === "opponents") players = opponentsOf(g, controller.id);
   else if (facing === "you") players = [controller];
@@ -542,7 +586,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
     const src = card.ability ? g.cards[card.ability.sourceId] : card;
     players = live(src?.attachedPlayer ? g.players[src.attachedPlayer] : undefined);
   } else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
-  else if ("controllerOf" in facing) players = live(targetCard(facing.controllerOf) ? g.players[targetCard(facing.controllerOf)!.controllerId] : undefined);
+  else if ("controllerOf" in facing) players = live(controleur(facing.controllerOf));
   else players = [];
   return [...players].sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
 }

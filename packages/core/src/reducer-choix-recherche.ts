@@ -41,7 +41,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     const who = effect.who;
     if (who && typeof who === "object" && "controllerOf" in who) {
       const t = targets[who.controllerOf];
-      const id = legal[who.controllerOf] && t?.kind === "card" ? g.cards[t.id]?.controllerId : undefined;
+      const id = legal[who.controllerOf] && t?.kind === "card" ? (card.pause?.debut.controleurs[who.controllerOf] ?? g.cards[t.id]?.controllerId) : undefined;
       if (!id) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         return false;

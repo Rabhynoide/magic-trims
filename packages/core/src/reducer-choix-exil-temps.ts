@@ -2,7 +2,7 @@ import { matchesPermanent, type Effect } from "./effects.js";
 import { isSuspended, hasCreatureType } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { type CardInstance } from "./types.js";
-import { BOTTOM_ORDER_LABEL, applySpellEffects, askBottomOrder, askOrder, confirmKey, counterTweakOptions, graveyardBottomRun, isGraveyardBottom, orderKey, timeTravelObjects, timeTravelRemoveKey } from "./reducer-effets.js";
+import { BOTTOM_ORDER_LABEL, askBottomOrder, askOrder, confirmKey, counterTweakOptions, graveyardBottomRun, isGraveyardBottom, orderKey, timeTravelObjects, timeTravelRemoveKey } from "./reducer-effets.js";
 import { faceTypeLine } from "./reducer-mana.js";
 import { cardName } from "./reducer-divers.js";
 import { pairedPartner } from "./reducer-permanents.js";
@@ -23,10 +23,6 @@ export function choixExilTemps(c: ContexteChoix, effect: Effect, index: number):
   // The Wedding of River Song : la carte de la main à exiler avec des marqueurs de temps (après la pioche qui précède) ; « target opponent does the same » : l'adversaire ciblé choisit.
   if (effect.type === "exileFromHandTime") {
     if (card.choices?.[index]) return false;
-    if ((card.appliedBefore ?? 0) < index) {
-      applySpellEffects(g, card, effects.slice(0, index), targets, legal);
-      card.appliedBefore = index;
-    }
     const t = effect.who === "you" ? undefined : targets[effect.who.target];
     const chooser = effect.who === "you" ? controller : t?.kind === "player" && legal[effect.who.target] ? g.players[t.id] : undefined;
     const options = (chooser?.zones.hand ?? []).filter((id) => !effect.nonland || !/\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
@@ -112,10 +108,6 @@ export function choixExilTemps(c: ContexteChoix, effect: Effect, index: number):
   // puis le joueur choisit les objets qui reçoivent un marqueur, puis ceux qui en perdent un (chaque objet au plus une fois).
   if (effect.type === "timeTravel") {
     if (card.choices?.[index] && card.choices?.[timeTravelRemoveKey(index)]) return false;
-    if ((card.appliedBefore ?? 0) < index) {
-      applySpellEffects(g, card, effects.slice(0, index), targets, legal);
-      card.appliedBefore = index;
-    }
     const options = timeTravelObjects(g, controller.id);
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [], [timeTravelRemoveKey(index)]: [] };

@@ -13,6 +13,7 @@ import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, 
 import { CIPHER_TEXT, DISGUISE_WARD, GRANTED_KEY, MADNESS_CAST, MAX_TRIGGERS_PER_ACTION, MIRACLE_CAST, SUSPEND_CAST, SUSPEND_TICK, TRIGGER_KEY, damageBatchKey, extraTriggers, newInstance, priorityUnits, triggerIdentity } from "./reducer-instances.js";
 import { RADIATION_TEXT, SPEED_TEXT, designationCard, log } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
+import { enResolution } from "./reducer-effets.js";
 import { modalAtStack } from "./reducer-sorts.js";
 import { assignAbilityTargets, legalModes, modesMin, targetName } from "./reducer-cibles.js";
 
@@ -28,6 +29,36 @@ function delayedSource(g: GameState, d: NonNullable<GameState["delayedTriggers"]
 }
 
 
+/** Une capacité qui s'est déclenchée et n'est pas encore sur la pile (603.2, 603.3). */
+export interface DeclencheurEnAttente {
+  source: Pick<CardInstance, "instanceId">;
+  /** Résolution interrompue : `moves` de la source quand la capacité s'est déclenchée (608.2h), si elle était sur le champ de bataille. */
+  sourceMoves?: number;
+  /** De même pour l'objet de l'événement : `moves`, force et endurance au déclenchement. */
+  objet?: { id: CardInstanceId; moves: number; stats?: { power: number; toughness: number } };
+  dataId: string;
+  faceIndex: number;
+  index: number;
+  controllerId: PlayerId;
+  event: TriggerEvent;
+  trigger: TriggeredAbility;
+  grantedText?: string;
+  batch?: CardInstanceId[];
+  /** Blessures de combat regroupées pour tous les joueurs (Hordewing Skaab) : les joueurs blessés. */
+  players?: PlayerId[];
+  /** Capacité retardée (603.7) : la carte dont elle parle. */
+  delayedCardId?: CardInstanceId;
+  /** « that player » d'une capacité retardée (Arcane Denial). */
+  delayedPlayerId?: PlayerId;
+  delayedZone?: Zone;
+  /** Quantité additionnée d'un lot (`cleDuLot`). */
+  montant?: number;
+  /** Marqueurs de plusieurs sortes mis en même temps (« one or more counters ») : le nombre de chacune. */
+  sortes?: Record<string, number>;
+  /** Blessures simultanées regroupées (603.2c) : la clé du regroupement. */
+  damageKey?: string;
+}
+
 /** L'événement parmi ceux qu'une même résolution produit l'un après l'autre (`V.lot`). */
 const lotDe = (e: TriggerEvent): number => ("lot" in e && e.lot) || 0;
 
@@ -35,33 +66,9 @@ export function flushTriggers(g: GameState): boolean {
   const events = g.events ?? [];
   V.lot = 0;
   delete g.events;
-  if (events.length === 0) return false;
+  if (events.length === 0 && !g.declencheursEnAttente) return false;
   noterCartesVues(g, events);
-  type Pending = {
-    source: CardInstance;
-    dataId: string;
-    faceIndex: number;
-    index: number;
-    controllerId: PlayerId;
-    event: TriggerEvent;
-    trigger: TriggeredAbility;
-    grantedText?: string;
-    batch?: CardInstanceId[];
-    /** Blessures de combat regroupées pour tous les joueurs (Hordewing Skaab) : les joueurs blessés. */
-    players?: PlayerId[];
-    /** Capacité retardée (603.7) : la carte dont elle parle. */
-    delayedCardId?: CardInstanceId;
-    /** « that player » d'une capacité retardée (Arcane Denial). */
-    delayedPlayerId?: PlayerId;
-    delayedZone?: Zone;
-    /** Quantité additionnée d'un lot (`cleDuLot`). */
-    montant?: number;
-    /** Marqueurs de plusieurs sortes mis en même temps (« one or more counters ») : le nombre de chacune. */
-    sortes?: Record<string, number>;
-    /** Blessures simultanées regroupées (603.2c) : la clé du regroupement. */
-    damageKey?: string;
-  };
-  const pending: Pending[] = [];
+  const pending: DeclencheurEnAttente[] = [];
   const permanents = g.turnOrder
     .flatMap((id) => [
       ...g.players[id]!.zones.battlefield,
@@ -424,6 +431,25 @@ export function flushTriggers(g: GameState): boolean {
     g.delayedTriggers = g.delayedTriggers.filter((d, i) => !fired.has(i) && !(d.group && firedGroups.has(d.group)));
     if (g.delayedTriggers.length === 0) delete g.delayedTriggers;
   }
+  // 603.3 : pendant une résolution interrompue par un choix, personne ne reçoit la priorité : ce qui s'est déclenché attend sa fin.
+  if (enResolution(g)) {
+    if (pending.length > 0) {
+      g.declencheursEnAttente = [
+        ...(g.declencheursEnAttente ?? []),
+        ...pending.map((p) => {
+          const src = g.cards[p.source.instanceId];
+          const objet = "cardId" in p.event && p.event.cardId ? g.cards[p.event.cardId] : undefined;
+          const stats = objet ? statsConnues(g, objet) : undefined;
+          return { ...p, source: { instanceId: p.source.instanceId }, ...(src?.zone === "battlefield" ? { sourceMoves: src.moves ?? 0 } : {}), ...(objet ? { objet: { id: objet.instanceId, moves: objet.moves ?? 0, ...(stats ? { stats } : {}) } } : {}) };
+        }),
+      ];
+    }
+    return false;
+  }
+  if (g.declencheursEnAttente) {
+    pending.unshift(...g.declencheursEnAttente);
+    delete g.declencheursEnAttente;
+  }
   if (pending.length === 0) return false;
   const order = priorityUnits(g).flat();
   pending.sort((a, b) => order.indexOf(a.controllerId) - order.indexOf(b.controllerId));
@@ -452,7 +478,8 @@ export function flushTriggers(g: GameState): boolean {
     // 608.2h : l'objet du champ de bataille dont elle vient (aussi quand il est parti avec l'événement : 603.10a).
     {
       const src = g.cards[p.source.instanceId];
-      if (src?.zone === "battlefield") instance.ability.sourceMoves = src.moves ?? 0;
+      if (p.sourceMoves !== undefined) instance.ability.sourceMoves = p.sourceMoves;
+      else if (src?.zone === "battlefield") instance.ability.sourceMoves = src.moves ?? 0;
       else if (src?.lastKnown && (src.moves ?? 0) === src.lastKnown.moves + 1 && (ev.type === "dies" || ev.type === "leaves" || ev.type === "sacrificed")) instance.ability.sourceMoves = src.lastKnown.moves;
     }
     if (ev.type === "dies" || ev.type === "leaves") {
@@ -566,10 +593,10 @@ export function flushTriggers(g: GameState): boolean {
     // 608.2h : l'objet de l'événement tel qu'il est maintenant, pour reconnaître à la résolution s'il a changé de zone (Andúril).
     const compare = !!trigger.ifState?.evolve || !!trigger.si?.some((s) => s.de === "plusFort");
     if (instance.ability.eventCardId && compare) {
-      const stats = statsConnues(g, g.cards[instance.ability.eventCardId]);
+      const stats = p.objet?.id === instance.ability.eventCardId ? p.objet.stats : statsConnues(g, g.cards[instance.ability.eventCardId]);
       if (stats) instance.ability.statsAuDeclenchement = stats;
     }
-    if (instance.ability.eventCardId && (compare || trigger.effects.effects.some((e) => e.ifEventLegendary))) instance.ability.eventCardMoves = g.cards[instance.ability.eventCardId]?.moves ?? 0;
+    if (instance.ability.eventCardId && (compare || trigger.effects.effects.some((e) => e.ifEventLegendary))) instance.ability.eventCardMoves = p.objet?.id === instance.ability.eventCardId ? p.objet.moves : (g.cards[instance.ability.eventCardId]?.moves ?? 0);
     // 700.2b : les modes d'une capacité déclenchée se choisissent en la mettant sur la pile (Titan of Industry : puis ses cibles).
     if (modalAtStack(g, instance, trigger.effects)) {
       instance.modes = { atStack: true };

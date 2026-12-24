@@ -77,12 +77,12 @@ describe("Lecture des effets", () => {
       effects: [{ type: "scry", count: 2 }, { type: "draw" }, { type: "life" }],
       unknown: [],
     });
-    // Un regard en dernier se fait en fin de résolution ; au milieu, il reste à faire à la main.
+    // Un regard se fait à sa place, en dernier comme au milieu du texte.
     expect(parse("Draw a card, then scry 1.")).toMatchObject({
       effects: [{ type: "draw" }, { type: "scry", count: 1, after: true }],
       unknown: [],
     });
-    expect(parse("Draw a card, then scry 1. You lose 1 life.")).toMatchObject({ effects: [{ type: "draw" }, { type: "life" }], unknown: ["scry 1."] });
+    expect(parse("Draw a card, then scry 1. You lose 1 life.")).toMatchObject({ effects: [{ type: "draw" }, { type: "scry", count: 1, after: true }, { type: "life" }], unknown: [] });
     expect(parse("Lightning Bolt deals 3 damage to any target.", "Lightning Bolt")).toMatchObject({
       targets: [{ label: "n'importe quelle cible", player: true }],
       effects: [{ type: "damage", amount: 3 }],
@@ -150,7 +150,7 @@ describe("Détail par capacité", () => {
     const opt = abilityReport(spell("Opt", "Draw a card, then scry 1.", "Instant"));
     expect(opt).toEqual([expect.objectContaining({ status: "auto" })]);
     const mid = abilityReport(spell("Mid", "Draw a card, then scry 1. You lose 1 life.", "Instant"));
-    expect(mid).toEqual([expect.objectContaining({ status: "partial" })]);
+    expect(mid).toEqual([expect.objectContaining({ status: "auto" })]);
   });
 });
 

@@ -584,6 +584,16 @@ export function moveCardTo(
   if (from === "battlefield" && to !== "battlefield" && !card.ability) {
     card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card) } : {}) };
   }
+  // 608.2i / 702.171c : une créature qui a sellé une monture ce tour reste connue d'elle après son départ (Calamity, Galloping Inferno).
+  if (from === "battlefield" && to !== "battlefield") {
+    for (const id of g.players[card.controllerId]?.zones.battlefield ?? []) {
+      if (!g.cards[id]?.saddledBy?.includes(card.instanceId)) continue;
+      const mount = editCard(g, id);
+      mount.saddledBy = mount.saddledBy!.filter((x) => x !== card.instanceId);
+      const values = copiable(g, card);
+      mount.saddledGone = [...(mount.saddledGone ?? []), { id: `parti:${card.instanceId}:${card.moves ?? 0}`, ...values, name: cardName(g, card), typeLine: card.lastKnown?.typeLine ?? currentTypeLine(g, card) }];
+    }
+  }
   if (from !== to && !card.ability) card.moves = (card.moves ?? 0) + 1;
   // Une copie (Clone, Sakashima) redevient elle-même hors du champ de bataille.
   if (card.copyBaseId) {
@@ -868,6 +878,7 @@ export function moveCardTo(
     delete card.crewedBy;
     delete card.saddled;
     delete card.saddledBy;
+    delete card.saddledGone;
     delete card.tempCopyRevert;
     delete card.copyUntilTurnOf;
     delete card.copyWhileTapped;
@@ -922,7 +933,7 @@ export function moveCardTo(
     if (to !== "battlefield") delete card.chapter;
     delete card.cardChoice;
     delete card.choices;
-    delete card.appliedBefore;
+    delete card.pause;
     delete card.scry;
     delete card.resolveAnnounced;
     delete card.modes;

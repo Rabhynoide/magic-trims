@@ -133,7 +133,7 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
   if (effect.type === "proliferate") {
     // Les marqueurs que les effets précédents du même sort ou de la même capacité posent avant la prolifération comptent déjà (Courage in Crisis).
     const gaining = new Set<string>();
-    for (const earlier of effects.slice(0, index)) {
+    for (const earlier of card.pause ? [] : effects.slice(0, index)) {
       if (earlier.type === "counterTarget" && earlier.count > 0 && legal[earlier.target] && targets[earlier.target]?.kind === "card") gaining.add((targets[earlier.target] as { id: string }).id);
       if (earlier.type === "counterAll" && earlier.count > 0) {
         for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) if (matchesPermanent(g, g.cards[id]!, earlier.filter, controller.id)) gaining.add(id);

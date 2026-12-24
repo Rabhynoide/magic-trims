@@ -448,7 +448,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.targetsYouPlayer && !(card.targets ?? []).some((t) => t.kind === "player" && t.id === casterId)) return false;
     if (spec.targetsYourPermanent && !(card.targets ?? []).some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId)) return false;
     if (spec.onlyPermanentOrPlayer) {
-      const only = card.targets?.length === 1 ? card.targets[0]! : undefined;
+      // 707.10d : plusieurs cibles, si toutes sont le même permanent ou joueur.
+      const only = card.targets?.every((t) => t.kind === card.targets![0]!.kind && t.id === card.targets![0]!.id) ? card.targets[0] : undefined;
       if (!only || (only.kind === "card" && g.cards[only.id]?.zone !== "battlefield")) return false;
     }
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
