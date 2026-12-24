@@ -537,6 +537,7 @@ export function thisWayOf(text: string): ThisWay | null {
     : verb === "milled" ? { from: "library", to: "graveyard" }
     : verb === "returned" ? { from: "battlefield", to: "hand" } // Arid Archway : « returned this way » (renvoyé du champ de bataille dans la main).
     : /^put into (?:a|your) graveyard$/.test(verb) ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.
+    : verb === "destroyed" ? { from: "battlefield", destroyed: true } // 701.8 : même envoyé ailleurs qu'au cimetière.
     : { from: "battlefield", to: "graveyard" };
   if (verb === "died" && !types.includes("creature")) types.push("creature");
   return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };

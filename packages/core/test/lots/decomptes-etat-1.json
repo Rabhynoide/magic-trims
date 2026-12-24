@@ -1,7 +1,7 @@
 {
  "lot": "decomptes-etat-1",
  "titre": "Décomptes de l'état de la partie, lot 1",
- "moteur": 201,
+ "moteur": 209,
  "cartes": [
   {
    "carte": {
@@ -2500,7 +2500,7 @@
         "q": {
          "thisWay": {
           "from": "battlefield",
-          "to": "graveyard",
+          "destroyed": true,
           "types": [
            "Creature"
           ],
@@ -3473,7 +3473,7 @@
         "perPlayer": {
          "thisWay": {
           "from": "battlefield",
-          "to": "graveyard",
+          "destroyed": true,
           "types": [
            "Creature"
           ],
@@ -4439,7 +4439,7 @@
         "q": {
          "thisWay": {
           "from": "battlefield",
-          "to": "graveyard",
+          "destroyed": true,
           "types": [
            "Creature"
           ],
