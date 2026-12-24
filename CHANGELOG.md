@@ -5,6 +5,10 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- 100 cartes de plus sont gérées (23 393 jouables en Commander) : coûts en X (« exilez X cartes », « défaussez X cartes », « sacrifiez X… » : Firestorm, Conflagrate, Lonis), rétrospectives à coût spécial (Dread Return, Deep Analysis), connivence et exploration en nombre (Raffine, Hakbal), effets « pour chaque adversaire » (Sepulchral Primordial) (PR 946).
+- L'appli demande maintenant la valeur de X avant d'activer une capacité à {X}, et une carte défaussée ou exilée pour payer une capacité de mana quitte bien ta main ou ton cimetière (Skirge Familiar) (PR 946).
+- Karn Liberated : quand il recommence la partie, les cartes laissées en exil arrivent après le choix des mains de départ ; la partie ne se bloque plus si plusieurs d'entre elles ont une capacité d'arrivée (PR 945).
+- **Correctif : parties lentes en fin de partie** : avec des cartes comme Starfield of Nyx ou Indomitable Archangel, ou des centaines de jetons, le jeu calcule jusqu'à 9 fois plus vite ; aucune règle ne change. Moteur 226 (PR 944).
 - Corrige deux blocages de la campagne du moteur 224 : un choix de remplacement n'est plus posé à un joueur parti, et Tragic Arrogance ne plante plus sur un jeton d'Aura déjà parti avec son hôte (PR 943)
 - Retours depuis le cimetière (lot 2) : retours à plusieurs cibles, avec total de valeur de mana, au hasard, attachés, et capacités depuis le cimetière ; 60 cartes de plus sont gérées (PR 942).
 - Règles : les effets « si le sort a été kické » sont bien mieux lus, les kickers qui demandent un sacrifice ou des PV sont payables ; 41 cartes Commander de plus gérées. Moteur 223 (PR 937).
