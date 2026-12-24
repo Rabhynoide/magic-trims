@@ -248,6 +248,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Ohran Viper : « destroy that creature at end of combat ».
   if (/^destroy (?:it|that creature) at end of combat$/i.test(s)) return [{ type: "destroyEvent", atEndOfCombat: true }];
   if (/^sacrifice that permanent$/i.test(s)) return [{ type: "sacrificeEvent" }];
+  if (/^the controller of that creature sacrifices it$/i.test(s)) return [{ type: "sacrificeEvent", by: "controller" }];
   // Mindcrank : « Whenever an opponent loses life, that player mills that many cards. »
   if (/^that player mills that many cards$/i.test(s)) return [{ type: "mill", who: "event", count: "event" }];
   // Coveted Jewel : « that player draws three cards and gains control of ~ ».

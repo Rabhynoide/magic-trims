@@ -55,13 +55,13 @@ describe("Seuils variables : lecture", () => {
       { type: "exileAll", filter: { types: ["creature"], notTypes: [], threshold: { stat: "power", cmp: "gt", amount: "hand" } } },
     ]);
     const tyrant = parseSpellEffects("Return up to one target nonland permanent an opponent controls with mana value less than or equal to that spell's mana value to its owner's hand.", "Hammerhead Tyrant");
-    expect(tyrant.targets[0]!.permanent).toEqual({ types: [], notTypes: ["land"], controller: "notYou", threshold: { stat: "manaValue", cmp: "le", amount: { q: { eventSpell: "manaValue" } } } });
+    expect(tyrant.targets[0]!.permanent).toEqual({ types: [], notTypes: ["land"], controller: "opponent", threshold: { stat: "manaValue", cmp: "le", amount: { q: { eventSpell: "manaValue" } } } });
   });
 
   it("« X or less, where X is … » devient un seuil", () => {
     const deluge = parseSpellEffects("Return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.", "Spectral Deluge");
     expect(deluge.unknown).toEqual([]);
-    expect(deluge.effects[0]).toMatchObject({ type: "bounceAll", filter: { controller: "notYou", threshold: { stat: "toughness", cmp: "le", amount: { q: { count: { kind: "permanents", filter: { subtype: "Island" } } } } } } });
+    expect(deluge.effects[0]).toMatchObject({ type: "bounceAll", filter: { controller: "opponent", threshold: { stat: "toughness", cmp: "le", amount: { q: { count: { kind: "permanents", filter: { subtype: "Island" } } } } } } });
   });
 });
 

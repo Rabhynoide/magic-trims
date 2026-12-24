@@ -165,17 +165,6 @@ export function enterStep(g: GameState, step: TurnStep): void {
     const active = activePlayers(g).map((p) => p.id);
     endTableEffectsUntilTurnOf(g, active);
   }
-  // L'Anneau (niveau 3) : les bloqueurs du porteur sont sacrifiés à la fin du combat.
-  if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatSacrifice?.length) {
-    for (const id of g.endOfCombatSacrifice) {
-      const c = g.cards[id];
-      if (c?.zone !== "battlefield") continue;
-      const name = cardName(g, c);
-      sacrificePermanent(g, c);
-      log(g, null, `${g.players[c.controllerId]?.name ?? ""} sacrifie ${name} (fin du combat).`);
-    }
-    delete g.endOfCombatSacrifice;
-  }
   // Ohran Viper, Thicket Basilisk : « destroy that creature at end of combat ».
   if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatDestroy?.length) {
     for (const id of g.endOfCombatDestroy) {

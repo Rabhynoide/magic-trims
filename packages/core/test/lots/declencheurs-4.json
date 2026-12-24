@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-4",
  "titre": "Déclencheurs, lot 4 (effets non lus)",
- "moteur": 203,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -3142,7 +3142,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],

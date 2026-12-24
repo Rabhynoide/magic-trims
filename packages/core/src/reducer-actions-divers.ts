@@ -16,10 +16,10 @@ import { ActionError, type Handler } from "./reducer-types.js";
 import { annoncerDes, cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { addRevealed, announceReveal, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
-import { missingPerPlayerTarget, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
+import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, extraPhaseNext, followingStep, passTurn } from "./reducer-tour.js";
-import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, exchangePairLegal, kickedTargetSpecs, legalModes, resolveAbility, targetName } from "./reducer-cibles.js";
+import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, resolveAbility, targetName } from "./reducer-cibles.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { activateAbility } from "./reducer-activation.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
@@ -144,15 +144,11 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if ((ability.targetChooser ?? card.controllerId) !== actor.id) throw new ActionError(ability.targetChooser ? "Seul le joueur blessé choisit les cibles de cette capacité." : "Seul le contrôleur de la capacité choisit ses cibles.");
     const raw = abilityEffects(g, card);
     const effects = raw && raw.targets.some((s) => s.maxKicks || s.maxEventAmount) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets, ability.eventAmount ?? 0) } : raw;
-    const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
+    const maxTargets = effects ? emplacementsCibles(g, effects.targets, actor.id).length : 0;
     if (!effects || !(rangsValides(effects.targets, maxTargets, targets) ?? (targets.length <= maxTargets && targets.length >= requiredTargets(effects.targets)))) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.
-    if (effects.targets.some((s) => s.perOpponent || s.perPlayer)) {
-      const owners = targets.filter((t) => t.kind === "card").map((t) => (g.cards[t.id]?.zone === "graveyard" ? g.cards[t.id]?.ownerId : g.cards[t.id]?.controllerId));
-      if (new Set(owners).size !== owners.length) throw new ActionError(effects.targets.some((s) => s.perPlayer) ? "Une seule cible par joueur." : "Une seule cible par adversaire.");
-      const missing = missingPerPlayerTarget(g, effects.targets, targets, actor.id, card.instanceId);
-      if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
-    }
+    const parJoueur = erreurCibleParJoueur(g, effects.targets, targets, actor.id, card.instanceId);
+    if (parJoueur) throw new ActionError(parJoueur);
     targets.forEach((t, i) => {
       const spec = specAt(effects.targets, rangCible(targets, i))!;
       if (!isLegalTarget(g, spec, t, card.controllerId, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);

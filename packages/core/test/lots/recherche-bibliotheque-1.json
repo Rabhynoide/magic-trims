@@ -1,7 +1,7 @@
 {
  "lot": "recherche-bibliotheque-1",
  "titre": "Recherche dans la bibliothèque, lot 1 (#917)",
- "moteur": 199,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -7450,7 +7450,7 @@
            "notTypes": [
             "basic"
            ],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],

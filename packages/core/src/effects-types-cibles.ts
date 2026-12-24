@@ -112,12 +112,12 @@ export interface TargetSpec {
 }
 
 
-/** Une cible « pour chaque adversaire » devient autant de cibles facultatives que d'adversaires (voir `perOpponent`). */
-export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlots = 30): TargetSpec[] {
+/** Une cible « pour chaque adversaire » devient autant de cibles facultatives que d'adversaires (voir `perOpponent`), une cible « pour chaque joueur » autant que de joueurs (`players`, coéquipiers compris). */
+export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlots = 30, players = opponents + 1): TargetSpec[] {
   const fiables = rangsFiables(specs);
   return specs.map((s, mot) => (fiables || s.mot !== undefined ? s : { ...s, mot })).flatMap((s) =>
     s.perOpponent || s.perPlayer
-      ? Array.from({ length: Math.max(1, opponents + (s.perPlayer ? 1 : 0)) }, () => s)
+      ? Array.from({ length: Math.max(1, s.perPlayer ? players : opponents) }, () => s)
       : s.anyNumber
         ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
           Array.from({ length: Math.max(1, s.repeatable && s.max !== undefined ? s.max : s.repeatable && s.maxX ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))

@@ -1,7 +1,7 @@
 {
  "lot": "mots-cles-couts-1",
  "titre": "Mots-clés et coûts partiels, lot 1 (#231)",
- "moteur": 211,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -1160,7 +1160,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],

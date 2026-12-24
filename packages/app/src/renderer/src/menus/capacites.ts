@@ -1,10 +1,10 @@
 import { type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
-import { counterLabel, expandTargetSpecs, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type GameAction, type ManaType } from "@magic-trims/core";
+import { counterLabel, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type GameAction, type ManaType } from "@magic-trims/core";
 import { cardData, cardName, translateOracleLine } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
 import { DISCARD_TYPES_FR, act, chooseCrew, chooseSacrifice, COLOR_CHOICES, costLabel } from "./commun";
-import { targetSlots } from "./carte";
+import { emplacementsVue } from "./carte";
 import { chooseManaSources } from "./jouer";
 
 /**
@@ -147,7 +147,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       }
       let targets;
       if (ability.effects.targets.length > 0) {
-        const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(ability.effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
+        const chosen = await ui.chooseTargets(name, id, emplacementsVue(view, ability.effects.targets));
         if (!chosen) return;
         targets = chosen;
       }

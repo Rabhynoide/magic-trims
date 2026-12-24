@@ -1,7 +1,7 @@
 {
  "lot": "azusa-simples-1",
  "titre": "Azusa, cartes simples (#51, #68, #87)",
- "moteur": 172,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -588,7 +588,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],

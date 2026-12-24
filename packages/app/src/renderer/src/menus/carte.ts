@@ -1,4 +1,4 @@
-import { type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
+import { comptesDeJoueurs, expandTargetSpecs, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
 import { exilePermissionHolds, foretellCostFor, miracleCostFor, unlockCost, mayStayTapped, plotCost, faceUpCost, suspendInfo, stateFromView, landsFromGraveyard, topPlayOption, graveyardPlayOption } from "@magic-trims/core";
 import { cardData, cardName } from "../cards";
 import { ui, type MenuItem } from "../ui-store";
@@ -10,6 +10,12 @@ import { manaItems, graveyardCastItems, playItems } from "./jouer";
 /** Nombre d'emplacements de cibles pour « any number of target » : autant que d'objets qui pourraient être visés. */
 export function targetSlots(view: GameView): number {
   return Object.values(view.players).reduce((n, p) => n + p.zones.battlefield.length, 0) + view.stack.length + Object.keys(view.players).length;
+}
+
+/** Les emplacements de cibles à proposer (« for each opponent » : un par adversaire, sans les coéquipiers ; « for each player » : un par joueur). */
+export function emplacementsVue(view: GameView, specs: TargetSpec[], playerId: PlayerId = view.viewerId): TargetSpec[] {
+  const { adversaires, joueurs } = comptesDeJoueurs(view, playerId);
+  return expandTargetSpecs(specs, adversaires, targetSlots(view), joueurs);
 }
 
 export function cardMenu(view: GameView, card: CardView): MenuItem[] {

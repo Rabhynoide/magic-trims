@@ -249,7 +249,7 @@ export function lireCombatControle(c: Lecture): boolean {
   }
   if ((m = /^for each opponent, goad up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Sontaran General : une cible par adversaire ; « Those creatures can't block this turn » : les mêmes cibles.
-    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "opponent" };
     const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true });
     result.effects.push({ type: "goad", targets: [first], fromIndex: true });
     if (/^those creatures can't block this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
@@ -268,7 +268,7 @@ export function lireCombatControle(c: Lecture): boolean {
     const destroy = /destroy/i.test(m[1]!);
     const draw = !destroy && /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
     const parsed = parsePermanentFilter(m[2]! + (m[3] ?? ""))!;
-    const filter: PermanentFilter = perPlayer ? parsed : { ...parsed, controller: "notYou" };
+    const filter: PermanentFilter = perPlayer ? parsed : { ...parsed, controller: "opponent" };
     result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, ...(perPlayer ? { perPlayer: true } : { perOpponent: true }), ...(required ? { eachRequired: true } : {}) }), draw, ...(destroy ? { destroy: true } : {}), ...(m[4] ? { untilLeaves: true } : {}) });
     if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
     return true;
@@ -276,13 +276,13 @@ export function lireCombatControle(c: Lecture): boolean {
   // Blatant Thievery : « For each opponent, gain control of target permanent that player controls » (une cible obligatoire par adversaire qui en a une, sans durée : 611.2a) ;
   // The Horus Heresy : « … up to one target … for as long as this Saga remains on the battlefield ».
   if ((m = /^for each opponent, gain control of (up to one )?target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
-    const filter: PermanentFilter = { ...parsePermanentFilter(m[2]!)!, controller: "notYou" };
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[2]!)!, controller: "opponent" };
     result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter, perOpponent: true, ...(m[1] ? { upTo: true } : { upTo: true, eachRequired: true }) }), fromIndex: true, duration: "forever" });
     return true;
   }
   // Hideous Taskmaster : « for each opponent, gain control of up to one target creature that player controls until end of turn » (une cible par adversaire).
   if ((m = /^for each opponent, gain control of up to one target (.+?) that player controls until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "opponent" };
     result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true });
     return true;
   }
@@ -621,7 +621,7 @@ export function lireCombatControle(c: Lecture): boolean {
   }
   if ((m = /^for each opponent, return up to one target (.+?) that player controls to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Vronos, Masked Inquisitor −2 : une cible par adversaire.
-    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "opponent" };
     result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true });
     return true;
   }

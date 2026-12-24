@@ -398,6 +398,8 @@ function setController(g: GameState, card: CardInstance, playerId: PlayerId): vo
   const previous = card.controllerId;
   card = editCardOf(g, card);
   card.controllerId = playerId;
+  // 701.54a : le porteur de l'Anneau cesse de l'être dès qu'un autre joueur en prend le contrôle, même s'il revient.
+  for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
   card.summoningSick = true;
   card.echoDue = true;
   if (g.combat) {

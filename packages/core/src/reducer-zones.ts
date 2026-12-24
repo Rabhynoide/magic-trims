@@ -306,7 +306,7 @@ export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: Ent
       .map((c) => c.instanceId);
   }
   return Object.values(g.cards)
-    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || c.controllerId !== controllerId))
+    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)))
     .map((c) => c.instanceId);
 }
 
@@ -756,7 +756,7 @@ export function moveCardTo(
       card.hasDefense = true;
       // Le protecteur choisi en lançant la bataille ; sans choix (posée par un effet), l'adversaire suivant dans l'ordre du tour.
       const first = Math.max(0, g.turnOrder.indexOf(card.controllerId));
-      const foes = [...g.turnOrder.slice(first + 1), ...g.turnOrder.slice(0, first)].filter((id) => id !== card.controllerId && !g.players[id]!.hasConceded);
+      const foes = [...g.turnOrder.slice(first + 1), ...g.turnOrder.slice(0, first)].filter((id) => !areTeammates(g, id, card.controllerId) && !g.players[id]!.hasConceded);
       const protector = card.protectorId && foes.includes(card.protectorId) ? card.protectorId : foes[0];
       if (protector) {
         card.protectorId = protector;

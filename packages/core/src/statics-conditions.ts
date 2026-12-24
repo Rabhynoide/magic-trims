@@ -442,7 +442,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "designation":
       if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
       if (cond.which === "initiative") return g.initiative === source.controllerId;
-      if (cond.which === "opponentMonarch") return !!g.monarch && g.monarch !== source.controllerId;
+      if (cond.which === "opponentMonarch") return !!g.monarch && !areTeammates(g, g.monarch, source.controllerId);
       return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;
     case "controlsPowerAboveBase":
       return (g.players[source.controllerId]?.zones.battlefield ?? []).some((id) => {
