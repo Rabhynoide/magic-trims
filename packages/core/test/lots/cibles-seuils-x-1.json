@@ -298,7 +298,7 @@
          "creature"
         ],
         "notTypes": [],
-        "controller": "notYou"
+        "controller": "opponent"
        }
       }
      ],
@@ -1215,7 +1215,7 @@
          "creature"
         ],
         "notTypes": [],
-        "controller": "notYou"
+        "controller": "opponent"
        }
       }
      ],
@@ -2840,7 +2840,7 @@
              }
             }
            },
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],
@@ -3752,7 +3752,7 @@
              }
             }
            },
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],
@@ -8177,7 +8177,7 @@
              }
             }
            },
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],
