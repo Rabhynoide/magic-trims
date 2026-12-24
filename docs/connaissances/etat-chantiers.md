@@ -8,7 +8,7 @@ Dernière mise à jour : 2026-12-24. **22 959 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 24/12 | Choix du mana dépensé (601.2h, PR 938) : question posée quand la réserve dépasse le coût et que le reste peut différer (`choix-mana.ts`) | 218 | inchangé (22 959) | phyrexian et {2/W} automatiques (`ecarts.md` §7) |
+| 24/12 | Choix du mana dépensé (601.2h, PR 939) : question posée quand la réserve dépasse le coût et que le reste peut différer (`choix-mana.ts`) | 218 | inchangé (22 959) | phyrexian et {2/W} automatiques (`ecarts.md` §7) |
 | 24/12 | Initiative (510.4, PR 935) : vraie seconde étape des blessures de combat, priorité entre les deux, initiative gagnée ou perdue entre-temps (702.7c, 702.4d) | 217 | inchangé (22 959) | pas d'arrêt des adversaires après les dernières blessures (`ecarts.md` §9) |
 | 24/12 | Écarts §5-§6, suite (PR 934) : votes d'objets et de joueurs, plusieurs dés, portes de Salle, symbole {Q}, huit cas isolés | 216 | +49 (22 910 → 22 959) | `ecarts.md` §5-§6 : emblème de l'Anneau, hors de la partie, « an opponent controls » en équipe |
 | 24/12 | Écarts §7 à §9 et « discarded this way » : quantité simple à trouver (701.23d), appariement rompu, actions d'état entre les deux passages de blessures, sacrifices et Sarkhan simultanés, Shaile, mana neige hybride | 215 | inchangé (22 910) | `ecarts.md` §7-9 |

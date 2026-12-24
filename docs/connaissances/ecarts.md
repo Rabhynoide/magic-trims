@@ -90,7 +90,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
 - 118 coûts « pay {E} » : voir famille 2.
 - Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot.
-- 601.2h choix du mana dépensé (`choix-mana.ts`, PR 938) : {W/P} et {2/W} gardent le paiement automatique (la couleur si elle est là, sinon les PV ou deux génériques) ; un hybride peut manquer une répartition rare ; au-delà de 1 000 répartitions, paiement automatique sans question.
+- 601.2h choix du mana dépensé (`choix-mana.ts`, PR 939) : {W/P} et {2/W} gardent le paiement automatique (la couleur si elle est là, sinon les PV ou deux génériques) ; un hybride peut manquer une répartition rare ; au-delà de 1 000 répartitions, paiement automatique sans question.
 - Carpet of Flowers (« if you haven't added mana with this ability this turn ») : la mémoire est par carte (`manaAddedTurn`), pas par capacité ; sans effet pour cette carte, qui n'a qu'une capacité (fil Azusa, cartes simples).
 - Draugr Necromancer (PR 771) : avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
 
