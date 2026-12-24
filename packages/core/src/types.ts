@@ -1046,7 +1046,7 @@ export interface DamagePrevention {
   /** Surge of Salvation (« black and/or red sources »), Prismatic Strands (« of the color of your choice », choisie à la résolution) : seulement les sources d'au moins une de ces couleurs, au moment des blessures. */
   bySourceColors?: string[];
   /** 609.7 : la source choisie à la résolution (permanent ou sort), dont les propriétés sont revérifiées au moment des blessures (615.9). */
-  byChosen?: { ids: string[]; colors?: string[]; types?: string[] };
+  byChosen?: { ids: string[]; colors?: string[]; types?: string[]; creatureType?: string };
   /** 615.8 : seulement la prochaine fois ; `used` une fois des blessures prévenues (609.7b : une prévention qui ne prévient rien n'est pas consommée). */
   once?: boolean;
   used?: boolean;
@@ -1075,9 +1075,11 @@ export interface DamageRedirect {
   permanentsOf?: PlayerId;
   creaturesOf?: PlayerId;
   byCardIds?: string[];
-  byChosen?: { ids: string[]; colors?: string[]; types?: string[] };
+  byChosen?: { ids: string[]; colors?: string[]; types?: string[]; creatureType?: string };
   byFilter?: PermanentFilter;
   bySpellTypes?: string[];
+  /** Harsh Judgment : la source doit avoir cette couleur. */
+  byColor?: string;
   /** 615.7 (même fonctionnement) : il reste ce nombre de blessures à rediriger. */
   remaining?: number;
   /** 615.8 (même fonctionnement) : la prochaine fois seulement ; `used` une fois appliquée. */
@@ -1251,7 +1253,7 @@ export interface GameState {
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */
   /** Don't Blink : le tour pendant lequel les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque. */
   enterFromExileShuffle?: number;
-  preventionFollowUps?: { followUp: PreventionFollowUp; amount: number; sourcePlayerId: PlayerId; sourceCardId?: CardInstanceId }[];
+  preventionFollowUps?: { followUp: PreventionFollowUp; amount: number; sourcePlayerId: PlayerId; sourceCardId?: CardInstanceId; /** 614.1a : blessures remplacées, pas prévenues (journal). */ replaced?: boolean }[];
   /** Heroic Sacrifice : jusqu'à la fin du tour, les blessures destinées à `controllerId` et à ses créatures vont à la créature choisie (615 : remplacement, tant qu'elle est sur le champ de bataille). */
   damageRedirects?: DamageRedirect[];
   /**

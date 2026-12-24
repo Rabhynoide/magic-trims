@@ -1,9 +1,10 @@
 import { editCardOf } from "./etat-copie.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
-import { applyDamageOp, damageOpLabel, type DamageModify } from "./damage-modify.js";
+import { applyDamageOp, damageOpLabel, type DamageModify, type DamagePrevent } from "./damage-modify.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
+import type { ChosenSource } from "./effects-types.js";
 import { typeLineOf } from "./statics-restrictions.js";
 import { matchesPermanent } from "./statics-types.js";
 import { hasCreatureType } from "./statics-couts.js";
@@ -52,10 +53,21 @@ export function isCreatureSource(g: GameState, source: DamageSource): boolean {
 
 
 /** 609.7b / 615.9 : l'objet a-t-il les propriétés demandées pour une source choisie (une des couleurs, un des types) ? */
-export function chosenSourceMatches(g: GameState, card: CardInstance, spec: { colors?: string[]; types?: string[] }): boolean {
+export function chosenSourceMatches(g: GameState, card: CardInstance, spec: { colors?: string[]; types?: string[]; creatureType?: string }): boolean {
+  if (spec.creatureType && !hasCreatureType(g, card, spec.creatureType)) return false;
   if (spec.colors?.length && !colorsOf(g, card).some((c) => spec.colors!.includes(c))) return false;
   if (spec.types?.length && !spec.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, card)))) return false;
   return true;
+}
+
+
+/** « of the chosen color / type » (Story Circle) : le choix du permanent source (`chosenType`) devient une propriété de la source choisie ; `null` si aucun choix n'est connu. */
+export function resolveChosenSource(g: GameState, spec: ChosenSource, from: CardInstance): { colors?: string[]; types?: string[]; creatureType?: string } | null {
+  const { chosen, ...rest } = spec;
+  if (!chosen) return rest;
+  const pick = from.chosenType ?? (from.ability ? g.cards[from.ability.sourceId]?.chosenType : undefined);
+  if (!pick) return null;
+  return chosen === "color" ? { ...rest, colors: [pick] } : { ...rest, creatureType: pick };
 }
 
 
@@ -121,6 +133,7 @@ export function activeDamageRedirects(g: GameState): DamageRedirect[] {
       staticsOf(g, c).forEach((st, i) => {
         if (st.kind !== "damageRedirect" || (st.when && !staticConditionHolds(g, st.when, c))) return;
         const { to, by, dest, combat } = st.spec;
+        if (by?.chosenColor && !c.chosenType) return;
         const attached = c.attachedTo && g.cards[c.attachedTo]?.zone === "battlefield" ? c.attachedTo : undefined;
         if ((to?.attached || dest.attached) && !attached) return;
         const toCardIds = [...(to?.self ? [c.instanceId] : []), ...(to?.attached ? [attached!] : [])];
@@ -137,6 +150,7 @@ export function activeDamageRedirects(g: GameState): DamageRedirect[] {
           ...(by?.self ? { byCardIds: [c.instanceId] } : {}),
           ...(by?.filter ? { byFilter: by.filter } : {}),
           ...(by?.spellTypes ? { bySpellTypes: by.spellTypes } : {}),
+          ...(by?.chosenColor ? { byColor: c.chosenType! } : {}),
           dest: dest.self ? { card: c.instanceId } : dest.attached ? { card: attached! } : dest.you ? { player: c.controllerId } : dest.sourceController ? { sourceController: true } : dest.victimController ? { victimController: true } : { source: true },
         });
       });
@@ -168,6 +182,7 @@ export function redirectApplies(g: GameState, r: DamageRedirect, source: DamageS
   if (r.byChosen && (!perm || !r.byChosen.ids.includes(perm.instanceId) || !chosenSourceMatches(g, perm, r.byChosen))) return false;
   if (r.byCardIds && (!perm || !r.byCardIds.includes(perm.instanceId))) return false;
   if (r.byFilter && (!perm || source.spell || perm.zone !== "battlefield" || !matchesPermanent(g, perm, r.byFilter, r.controllerId))) return false;
+  if (r.byColor && !(perm ? colorsOf(g, perm) : (source.colors ?? [])).includes(r.byColor)) return false;
   if (r.bySpellTypes && (!source.spell || !c || c.ability || !r.bySpellTypes.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, c))))) return false;
   return true;
 }
@@ -183,6 +198,10 @@ interface ModifyDamageOptions {
   skip?: ReadonlySet<string>;
   /** Reçoit les identifiants des effets appliqués. */
   applied?: string[];
+  /** 616.1f : n'appliquer que cet effet (le joueur vient de le choisir ; les autres effets, redirections comprises, sont reproposés ensuite). */
+  only?: string;
+  /** Avec `dryRun` : reçoit les effets qui changeraient ces blessures. */
+  options?: { id: string; label: string }[];
   /** Ne rien appliquer : renvoie 1 si un effet changerait ces blessures (nombre ou effet de bord), 0 sinon. */
   dryRun?: boolean;
 }
@@ -212,7 +231,13 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (target.card && !unpreventable) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
-    if (srcPerm ? protectedFromObject(g, target.card, srcPerm, source.controllerId) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return opts.dryRun ? 1 : 0;
+    if (srcPerm ? protectedFromObject(g, target.card, srcPerm, source.controllerId) : source.colors?.length && protectedFrom(g, target.card, source.colors)) {
+      const id = `protection:${target.card.instanceId}`;
+      if (!opts.skip?.has(id) && (opts.only === undefined || opts.only === id)) {
+        opts.options?.push({ id, label: `Protection de ${g.cardData[target.card.cardId]?.name ?? "la carte"}` });
+        return opts.dryRun ? 1 : 0;
+      }
+    }
   }
   // Chaque effet qui modifie ces blessures est un remplacement (614, 615) ; le cadre applique 616.1.
   const nm = (gg: GameState, c: CardInstance) => gg.cardData[c.cardId]?.name ?? c.cardId;
@@ -277,10 +302,14 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const srcTyped = (types: string[]) => !!srcPerm && (lki ? types.some((t) => new RegExp(`\\b${t}\\b`).test(lki.typeLine)) : typed(srcPerm, types));
     const srcColors = lki ? lki.colors : srcPerm ? colorsOf(g, srcPerm) : (source.colors ?? []);
     const srcCounters = lki ? lki.counters : srcPerm?.counters ?? {};
-    const applies = (mod: DamageModify, ctrl: PlayerId, holder?: CardInstance): boolean => {
+    const applies = (mod: DamagePrevent["who"], ctrl: PlayerId, holder?: CardInstance): boolean => {
       if ((mod.combat && !source.combat) || (mod.noncombat && source.combat)) return false;
       const s = mod.source;
       if (s.controller === "you" && source.controllerId !== ctrl) return false;
+      if (s.controller === "notYou" && source.controllerId === ctrl) return false;
+      if (s.controller === "opponents" && !isOpp(ctrl, source.controllerId)) return false;
+      if (s.chosenColor && (!holder?.chosenType || !srcColors.includes(holder.chosenType))) return false;
+      if (s.filter && (!srcPerm || source.spell || !matchesPermanent(g, srcPerm, s.filter, ctrl))) return false;
       if (s.self && (!holder || source.spell || srcPerm?.instanceId !== holder.instanceId)) return false;
       if (s.attached && (!holder?.attachedTo || source.spell || srcPerm?.instanceId !== holder.attachedTo)) return false;
       if (s.other && holder && srcPerm?.instanceId === holder.instanceId) return false;
@@ -303,6 +332,8 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       if (!tc || !to.card) return false;
       const k = to.card;
       if (k.types && !typed(tc, k.types)) return false;
+      if (k.filter && !matchesPermanent(g, tc, k.filter, ctrl)) return false;
+      if (k.other && tc.instanceId === holder?.instanceId) return false;
       if (k.controller === "you" && tc.controllerId !== ctrl) return false;
       if (k.controller === "opponents" && !isOpp(ctrl, tc.controllerId)) return false;
       if (k.self && tc.instanceId !== holder?.instanceId) return false;
@@ -313,6 +344,28 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     for (const c of battlefield(g)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "damageModify" && (!s.when || staticConditionHolds(g, s.when, c)) && applies(s.mod, c.controllerId, c)) add(`damageModify:${c.instanceId}:${i}`, `${nm(g, c)} : ${damageOpLabel(s.mod.op)}`, op(s.mod, c));
+        // 615 préventions statiques générales, avec leur suite (615.5) ; `replace` : un remplacement (614.1a), qui ne dépend pas de 615.12.
+        if (s.kind !== "damagePrevent" || (s.when && !staticConditionHolds(g, s.when, c)) || !applies(s.spec.who, c.controllerId, c)) return;
+        const { amount: some, allBut, replace } = s.spec;
+        const max = s.spec.who.max;
+        const left = (n: number) => (max !== undefined && n > max ? n : some !== undefined ? Math.max(0, n - some) : allBut !== undefined ? Math.min(n, allBut) : 0);
+        const suite = s.then
+          ? (before: number) => {
+              const n = (before - left(before)) * (s.times ?? 1);
+              if (n <= 0 || (unpreventable && !replace && !s.always)) return;
+              const hit = target.card;
+              (g.preventionFollowUps ??= []).push({
+                followUp: { source: { ...c }, effects: s.then!, targets: hit ? [{ kind: "card", id: hit.instanceId }] : [], legal: hit ? [true] : [] },
+                amount: n,
+                // « that player » d'un remplacement : le joueur touché (Crumbling Sanctuary) ; sinon le contrôleur de la source.
+                sourcePlayerId: replace && target.player !== undefined ? target.player : source.controllerId,
+                ...(srcPerm ? { sourceCardId: srcPerm.instanceId } : {}),
+                ...(replace ? { replaced: true } : {}),
+              });
+            }
+          : undefined;
+        if (replace) add(`damageReplace:${c.instanceId}:${i}`, `${nm(g, c)} : autre chose à la place des blessures`, left, suite);
+        else prevent(`damagePrevent:${c.instanceId}:${i}`, `${nm(g, c)} : prévient ${some !== undefined ? `${some} blessure${some > 1 ? "s" : ""}` : allBut !== undefined ? `toutes les blessures sauf ${allBut}` : "les blessures"}`, left, suite);
       });
     }
     (g.damageModifiers ?? []).forEach((d, i) => {
@@ -434,9 +487,9 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   }
   if (target.card) {
     let tc = target.card;
-    // « prevent that damage and put that many +1/+1 counters on … » : « that many » = les blessures prévenues (615.5) ; si elles ne peuvent pas l'être, l'effet s'applique sans rien prévenir, donc zéro marqueur (615.12).
+    // « prevent that damage and put that many +1/+1 counters on … » : « that many » = les blessures de l'événement (615.5) ; si elles ne peuvent pas être prévenues, elles sont infligées et les marqueurs sont mis quand même (615.12 ; même avis officiel pour Sekki et Polukranos).
     const addCountersInstead = (card: CardInstance, n: number) => {
-      if (unpreventable || n <= 0) return;
+      if (n <= 0) return;
       const cible = editCardOf(g, card);
       cible.counters["+1/+1"] = (cible.counters["+1/+1"] ?? 0) + n;
     };
@@ -479,8 +532,12 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
   const victim = target.card ? (g.cardData[target.card.cardId]?.name ?? "une carte") : (g.players[target.player!]?.name ?? "un joueur");
   const chooserId = target.player ?? target.card!.controllerId;
-  const live = opts.skip ? effects.filter((e) => !opts.skip!.has(e.id)) : effects;
-  if (opts.dryRun) return live.some((e) => e.applies({ amount }) && (e.apply({ amount }).amount !== amount || (!!e.commit && !e.neutralCommit))) ? 1 : 0;
+  const live = effects.filter((e) => !opts.skip?.has(e.id) && (opts.only === undefined || e.id === opts.only));
+  if (opts.dryRun) {
+    const useful = live.filter((e) => e.applies({ amount }) && (e.apply({ amount }).amount !== amount || (!!e.commit && !e.neutralCommit)));
+    opts.options?.push(...useful.map((e) => ({ id: e.id, label: e.label })));
+    return useful.length > 0 ? 1 : 0;
+  }
   const outcome = resolveReplacements({ amount }, live, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } });
   opts.applied?.push(...outcome.applied);
   const result = outcome.event.amount;

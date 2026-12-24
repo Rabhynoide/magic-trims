@@ -31,6 +31,9 @@ import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
 import { millTop, moveCardTo } from "./reducer-zones.js";
 import { damageHooks } from "./statics-degats.js";
 
+/** Un effet qui remplace les blessures par autre chose (614.1a), sans les prévenir : pas de « prévenues » au journal. */
+export const isReplacedDamage = (id: string): boolean => /^(?:combatDamageToMill|damageReplace):/.test(id);
+
 /** Un morceau de blessures après les redirections : `skip` = effets de remplacement ou de prévention déjà appliqués à l'événement (614.5). */
 interface RoutedDamage {
   t: Target;
@@ -71,24 +74,25 @@ export function routeDamage(g: GameState, sourceName: string, from: DamageSource
   }
   if (candidates.length === 0) return [{ t, amount, ...(skip.size > 0 ? { skip } : {}) }];
   const affected = t.kind === "player" ? t.id : victim.card!.controllerId;
-  const OTHERS = "autres-effets";
   // 616.1 : d'autres remplacements ou préventions s'appliquent ici (bouclier, prévention, doublement…) : ils peuvent passer avant la redirection.
-  const others = modifyDamage(g, from, victim, amount, { skip, dryRun: true }) > 0;
+  // 616.1f : le joueur en choisit un seul, puis le choix recommence avec ce qui s'applique encore.
+  const others: { id: string; label: string }[] = [];
+  modifyDamage(g, from, victim, amount, { skip, dryRun: true, options: others });
   const options = [
     ...candidates.map((c) => ({ id: c.key, label: `${c.r.sourceName} : à ${targetName(g, c.dest)}` })),
-    ...(others ? [{ id: OTHERS, label: `Les autres effets d'abord (prévention, modification) sur ${targetName(g, t)}` }] : []),
+    ...others,
   ];
   const pickId =
     options.length === 1
       ? options[0]!.id
       : askReplacementChoice(affected, `Blessures de ${sourceName} à ${targetName(g, t)} : quel effet s'applique d'abord ?`, options, candidates[0]!.key);
-  if (pickId === OTHERS) {
-    // Les effets du destinataire actuel s'appliquent (le joueur en choisit l'ordre dans `modifyDamage`), puis le reste peut être redirigé.
+  if (others.some((o) => o.id === pickId)) {
+    // Cet effet seul s'applique au destinataire actuel, puis le reste peut encore être modifié ou redirigé.
     const applied: string[] = [];
-    const left = modifyDamage(g, from, victim, amount, { skip, applied });
+    const left = modifyDamage(g, from, victim, amount, { skip, applied, only: pickId });
     const nextSkip = new Set([...skip, ...applied]);
     if (left <= 0) {
-      log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
+      if (!applied.some(isReplacedDamage)) log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
       return [];
     }
     return routeDamage(g, sourceName, from, t, left, used, nextSkip).map((p) => ({ ...p, skip: new Set([...nextSkip, ...(p.skip ?? [])]) }));
@@ -136,7 +140,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   const amount = modifyDamage(g, from, target, raw, { ...(skip ? { skip } : {}), applied });
   if (amount <= 0) {
     // Undead Alchemist : remplacées par de la meule (déjà écrite au journal), pas prévenues.
-    if (!applied.some((id) => id.startsWith("combatDamageToMill:"))) log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
+    if (!applied.some(isReplacedDamage)) log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return 0;
   }
   // Temple of Power : blessures non liées au combat infligées ce tour par les sources de chaque couleur que contrôle ce joueur (couleur au moment des blessures, 609.7).

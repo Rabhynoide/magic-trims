@@ -48,6 +48,8 @@ export interface PreventTo {
 export interface ChosenSource {
   colors?: string[];
   types?: string[];
+  /** « a source of your choice of the chosen color » (Story Circle), « a creature of your choice of the chosen type » : le choix fait par le permanent en arrivant. */
+  chosen?: "color" | "type";
 }
 
 /** La source des blessures prévenues : certaines créatures (sauf un sous-type, adverses, filtre), la source elle-même ou la cible numéro `target`. */
