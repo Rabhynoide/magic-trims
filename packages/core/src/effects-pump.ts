@@ -109,7 +109,12 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   s = s.replace(/\b(gets?) an additional (?=[+-])/i, "$1 ");
   // « Double the power of target creature », « Double target creature's power » (701.10a : +X/+0, X sa force à la résolution).
   const doubler = /^double (?:the power of ((?:up to one (?:other )?|another )?target [^']+?)|((?:up to one (?:other )?|another )?target [^']+?)'s power)( until end of turn)?$/i.exec(s);
-  if (doubler && !!doubler[3] !== !!lead) s = `${(doubler[1] ?? doubler[2])!} gets +X/+0${doubler[3] ?? ""}, where X is its power`;
+  if (doubler && !!doubler[3] !== !!lead) {
+    // La force peut être négative : le moteur la lit telle quelle à la résolution (`doubler`), sans la ramener à 0 (701.10c).
+    const read = parsePumpSentence(`${(doubler[1] ?? doubler[2])!} gets +X/+0 until end of turn, where X is its power`, target, lastTarget);
+    const e = read?.length === 1 ? read[0]! : null;
+    return e?.type === "pumpTarget" ? [{ ...e, doubler: true }] : null;
+  }
   // « … gains flying until end of turn » sans bonus chiffré : un bonus +0/+0 qui donne les mots-clés (le sujet est lu comme pour un bonus).
   if (!/\bgets? [+-]|\bloses?\b/i.test(s)) {
     const gain = /^(.+?) (gains?) ([a-z ,]+?)( until end of turn)?$/i.exec(s);

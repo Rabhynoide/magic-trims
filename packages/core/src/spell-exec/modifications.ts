@@ -476,7 +476,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         : [];
       for (const c of pumped) {
         if (!c || c.zone !== "battlefield") continue;
-        const power = effect.power + (effect.x?.power ? x : 0);
+        const power = effect.doubler ? creatureStats(g, c).power : effect.power + (effect.x?.power ? x : 0);
         const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
         if (power || toughness) {
           addPtBoost(g, c, power, toughness);
