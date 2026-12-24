@@ -88,7 +88,7 @@ export function lireTete(c: Lecture): boolean {
   }
   // Bladegriff Prototype : « destroy target nonland permanent of that player's choice that one of your opponents controls » (le joueur blessé choisit la cible).
   if (/^destroy target nonland permanent of that player's choice that one of your opponents controls$/i.test(s) && result.targets.length === 0) {
-    const t = target({ label: "permanent non-terrain d'un adversaire (au choix du joueur blessé)", permanent: { types: [], notTypes: ["land"], controller: "notYou" }, chosenByEvent: true });
+    const t = target({ label: "permanent non-terrain d'un adversaire (au choix du joueur blessé)", permanent: { types: [], notTypes: ["land"], controller: "opponent" }, chosenByEvent: true });
     result.effects.push({ type: "destroy", target: t });
     return true;
   }

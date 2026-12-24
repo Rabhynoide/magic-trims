@@ -77,7 +77,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
   }
   // Windgrace's Judgment : « For any number of opponents, destroy target nonland permanent that player controls. » (au plus une cible par adversaire, chacune facultative).
   if ((m = /^for any number of opponents, destroy target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "opponent" };
     result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true });
     return true;
   }

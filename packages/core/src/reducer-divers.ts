@@ -708,10 +708,10 @@ export function copyTokenKind(g: GameState, dataId: string): { artifact: boolean
 
 
 /** Oreskos Explorer : le nombre de joueurs qui contrôlent plus de terrains que ce joueur. */
-export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {
+export function playersWithMoreLands(g: GameState, playerId: PlayerId, adversaires = false): number {
   const lands = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(currentTypeLine(g, g.cards[c]!))).length;
   const mine = lands(playerId);
-  return g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded && lands(id) > mine).length;
+  return g.turnOrder.filter((id) => id !== playerId && !(adversaires && areTeammates(g, id, playerId)) && !g.players[id]!.hasConceded && lands(id) > mine).length;
 }
 
 
@@ -736,7 +736,7 @@ export function drawFirstCount(g: GameState, controller: PlayerState, count: Amo
     quantity: (q) => {
       // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur) ; 107.1b : jamais négatif.
       if ("count" in q) return Math.max(0, countValue(g, q.count, source));
-      if ("playersMoreLands" in q) return playersWithMoreLands(g, controller.id);
+      if ("playersMoreLands" in q) return playersWithMoreLands(g, controller.id, q.playersMoreLands === "opponents");
       if ("party" in q) return partySize(g, controller.id);
       if ("snowSpent" in q) return (card.snowSpentCast ?? "").length;
       if ("colorsSpent" in q) return (ability ? self : card)?.colorsSpent ?? 0;

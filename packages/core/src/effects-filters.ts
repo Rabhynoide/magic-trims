@@ -304,7 +304,8 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     t = t.slice(0, seuil.index);
   }
   const suffixes: [RegExp, PermanentFilter["controller"]][] = [
-    [/ (an opponent controls|your opponents control|each opponent controls|you don't control)$/, "notYou"],
+    [/ (an opponent controls|your opponents control|each opponent controls)$/, "opponent"],
+    [/ you don't control$/, "notYou"],
     [/ you control$/, "you"],
   ];
   for (const [re, controller] of suffixes) {
@@ -546,7 +547,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   }
   // Keleth : « a commander you control » (903.3 : un commandant, de n'importe quel propriétaire).
   const commandant = /^commanders?( you control| an opponent controls)$/i.exec(t);
-  if (commandant) return { types: [], notTypes: [], commander: true, controller: /you control/i.test(commandant[1]!) ? "you" : "notYou" };
+  if (commandant) return { types: [], notTypes: [], commander: true, controller: /you control/i.test(commandant[1]!) ? "you" : "opponent" };
   // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
   if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».
@@ -746,7 +747,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;
   if (f.withKeyword) label += ` avec ${KEYWORD_HELP[f.withKeyword]?.name.toLowerCase() ?? f.withKeyword}`;
   if (f.controller === "you") label += " que tu contrôles";
-  if (f.controller === "notYou") label += f.defendingPlayer ? " du joueur attaqué" : " d'un adversaire";
+  if (f.controller === "opponent") label += " d'un adversaire";
+  if (f.controller === "notYou") label += f.defendingPlayer ? " du joueur attaqué" : f.owner === "you" ? "" : " que tu ne contrôles pas";
   if (f.owner === "you" && !f.controller) label += " que tu possèdes";
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;

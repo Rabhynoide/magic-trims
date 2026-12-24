@@ -138,7 +138,7 @@ export function lireCopies(c: Lecture): boolean {
     const copy = /^create a token that's a copy of one of those (?:creatures|permanents)(?:, except (its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures,? and )?(.+))?$/i.exec(next);
     const except = copy?.[2] ? parseCopyExcept(copy[2]) : undefined;
     if (copy && except !== null && (!copy[1] || copy[2])) {
-      result.effects.push({ type: "tokenCopyOfChosenEach", filter: { ...parsePermanentFilter(m[1]!)!, controller: "notYou" }, ...(copy[1] ? { totalPT: true } : {}), ...(except ? { except } : {}) });
+      result.effects.push({ type: "tokenCopyOfChosenEach", filter: { ...parsePermanentFilter(m[1]!)!, controller: "opponent" }, ...(copy[1] ? { totalPT: true } : {}), ...(except ? { except } : {}) });
       followUps.push(/^create a token that's a copy of one of those /i);
       return true;
     }

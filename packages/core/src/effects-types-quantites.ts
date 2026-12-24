@@ -110,7 +110,7 @@ export type Quantity =
   /** Tyranid Invasion : « the number of opponents you have » (adversaires encore en jeu). */
   | { opponentsCount: true }
   /** Oreskos Explorer : « the number of players who control more lands than you ». */
-  | { playersMoreLands: true }
+  | { playersMoreLands: true | "opponents" }
   /** Jace, Mirror Mage : la valeur de mana de la carte piochée et révélée par l'effet précédent (`drawReveal`). */
   | { revealedDrawnMv: true }
   | { greatest: "power" | "toughness" | "manaValue"; filter: PermanentFilter }

@@ -1,3 +1,4 @@
+import { areTeammates } from "../modes.js";
 import { editCardOf, liveCard, editCard } from "../etat-copie.js";
 import { type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
@@ -22,7 +23,7 @@ export function attachByEffect(g: GameState, attachment: CardInstance, host: { k
   if (!isEquipment && !isAura) return false;
   if (host.kind === "player") {
     const spec = isAura ? auraTarget(typeLine, g.cardData[attachment.cardId]?.faces?.[attachment.faceIndex]?.oracleText ?? g.cardData[attachment.cardId]?.oracleText ?? "") : null;
-    if (!spec?.player || (spec.opponent && host.id === attachment.controllerId) || attachment.attachedPlayer === host.id) return false;
+    if (!spec?.player || (spec.opponent && areTeammates(g, host.id, attachment.controllerId)) || attachment.attachedPlayer === host.id) return false;
     const before = attachment.attachedTo;
     const a = editCardOf(g, attachment);
     delete a.attachedTo;

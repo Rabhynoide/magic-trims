@@ -557,7 +557,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         ...creatures.map((id) => ({ id, cardId: id, label: `${cardName(g, g.cards[id]!)} (${g.players[g.cards[id]!.controllerId]!.name})` })),
         ...players.map((pid) => ({ id: `joueur:${pid}`, label: g.players[pid]!.name })),
       ];
-      const pick = askReplacementChoice(caster.id, `${sourceName} : à qui infliger ${n} blessures ?`, options, `joueur:${g.turnOrder.find((pid) => pid !== caster.id && !g.players[pid]!.hasConceded) ?? caster.id}`);
+      const pick = askReplacementChoice(caster.id, `${sourceName} : à qui infliger ${n} blessures ?`, options, `joueur:${opponentsOf(g, caster.id)[0]?.id ?? caster.id}`);
       if (pick.startsWith("joueur:")) state.dealt += dealDamage(g, sourceName, { kind: "player", id: pick.slice(7) }, n, damageFrom);
       else state.dealt += dealDamage(g, sourceName, { kind: "card", id: pick }, n, damageFrom);
       break;

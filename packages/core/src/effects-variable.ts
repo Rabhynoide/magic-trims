@@ -101,7 +101,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   // Jaws of Defeat : « Whenever a creature you control enters, … equal to the difference between that creature's power and its toughness ».
   if (/^the difference between that creature's power and its toughness$/i.test(t) && lastTarget < 0) return { q: { objet: { ref: "event", value: "difference" } } };
   if (/^the number of opponents you have$/i.test(t)) return { q: { opponentsCount: true } };
-  if (/^the number of (?:players|opponents) who control more lands than you$/i.test(t)) return { q: { playersMoreLands: true } };
+  const plusDeTerrains = /^the number of (players|opponents) who control more lands than you$/i.exec(t);
+  if (plusDeTerrains) return { q: { playersMoreLands: /^opp/i.test(plusDeTerrains[1]!) ? "opponents" : true } };
   // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).
   if (/^the damage dealt$/i.test(t) && lastTarget < 0) return "event";
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).

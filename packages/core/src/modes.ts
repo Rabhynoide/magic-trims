@@ -89,12 +89,19 @@ export const GAME_MODES: Record<GameModeType, GameModeInfo> = {
   },
 };
 
-export function teamOf(g: GameState, playerId: PlayerId): PlayerId[] {
+export function teamOf(g: Pick<GameState, "teams">, playerId: PlayerId): PlayerId[] {
   return g.teams.find((t) => t.includes(playerId)) ?? [playerId];
 }
 
-export function areTeammates(g: GameState, a: PlayerId, b: PlayerId): boolean {
+export function areTeammates(g: Pick<GameState, "teams">, a: PlayerId, b: PlayerId): boolean {
   return teamOf(g, a).includes(b);
+}
+
+/** Les nombres d'adversaires et de joueurs encore en jeu vus par ce joueur (102.3 : un coéquipier est un joueur, pas un adversaire) ; aussi pour la vue de l'interface. */
+export function comptesDeJoueurs(g: { players: Record<PlayerId, { hasConceded: boolean }>; teams: PlayerId[][] }, playerId: PlayerId): { adversaires: number; joueurs: number } {
+  const equipe = g.teams.find((t) => t.includes(playerId)) ?? [playerId];
+  const enJeu = Object.keys(g.players).filter((id) => !g.players[id]!.hasConceded);
+  return { adversaires: enJeu.filter((id) => !equipe.includes(id)).length, joueurs: enJeu.length };
 }
 
 /** Ce joueur est-il un archenemy (une pioche de machinations) : celui du mode Archenemy (904.2a), ou chacun en Supervillain Rumble (904.12b) ? */

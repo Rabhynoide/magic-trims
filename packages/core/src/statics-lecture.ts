@@ -1030,7 +1030,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
         yours,
         keepOthers: false,
         ...(opponents ? { opponents: true } : {}),
-        filter: { ...base, ...(yours ? { controller: "you" as const } : opponents ? { controller: "notYou" as const } : {}) },
+        filter: { ...base, ...(yours ? { controller: "you" as const } : opponents ? { controller: "opponent" as const } : {}) },
         ...(except ? { except } : {}),
         ...(m[1] ? { tapped: true } : {}),
       };

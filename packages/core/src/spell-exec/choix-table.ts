@@ -70,7 +70,7 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
         const left = byValue(allMatching(effect.filter).filter((x) => !chosen.some((y) => mv(y) === mv(x))));
         if (left.length === 0) break;
         // Le bot s'arrête quand il ne reste que ses propres créatures.
-        const best = left.find((x) => x.controllerId !== caster.id)?.instanceId ?? NONE;
+        const best = left.find((x) => !areTeammates(g, x.controllerId, caster.id))?.instanceId ?? NONE;
         const id = askReplacementChoice(caster.id, `${sourceName} : quelle créature détruire (valeurs de mana toutes différentes) ?`, [...left.map((x) => ({ ...option(x), label: `${option(x).label}, valeur de mana ${mv(x)}` })), { id: NONE, label: "Aucune autre" }], best);
         if (id === NONE) break;
         chosen.push(g.cards[id]!);

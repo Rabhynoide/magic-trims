@@ -9,9 +9,8 @@ import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
-import { areTeammates } from "./modes.js";
+import { areTeammates, comptesDeJoueurs } from "./modes.js";
 import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
-import { opponentsOf } from "./reducer-degats.js";
 import { TRIGGER_KEY, anyNumberSlots, emit } from "./reducer-instances.js";
 import { exchangeRelationHolds, requiredTargets } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
@@ -50,6 +49,13 @@ function legalTargetsIn(g: GameState, spec: Parameters<typeof isLegalTarget>[1],
 }
 
 
+/** Les emplacements de cibles d'un sort ou d'une capacité de ce joueur (« for each opponent », « for each player », « any number of target »). */
+export function emplacementsCibles(g: GameState, specs: TargetSpec[], playerId: PlayerId): TargetSpec[] {
+  const { adversaires, joueurs } = comptesDeJoueurs(g, playerId);
+  return expandTargetSpecs(specs, adversaires, anyNumberSlots(g), joueurs);
+}
+
+
 /**
  * 700.2b / 603.3c : les modes d'une capacité déclenchée sur la pile qui peuvent être choisis : ceux dont chaque cible
  * obligatoire a au moins un choix légal (« Goad target creature that player controls » sans créature : impossible), hors
@@ -63,10 +69,9 @@ export function legalModes(g: GameState, card: CardInstance): number[] {
   const spec = base?.modes;
   if (!base || !spec) return [];
   const taken = spec.exclusive ? modesAlreadyChosen(g, g.cards[ability.sourceId], spec) : [];
-  const opponents = opponentsOf(g, card.controllerId).length;
   return spec.list.flatMap((mode, i) => {
     if (taken.includes(i)) return [];
-    const specs = expandTargetSpecs(mode.targets ?? [], opponents, anyNumberSlots(g));
+    const specs = emplacementsCibles(g, mode.targets ?? [], card.controllerId);
     const ok = obligatoires(specs).every((k) => legalTargets(g, specs[k]!, card.controllerId, card.instanceId).length > 0);
     return ok ? [i] : [];
   });
@@ -234,7 +239,7 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   targets = fresh ? rangerCibles(targets) : targets.map((t, i) => remplacerCible(card.targets?.[i], t));
   const raw = stackTargetSpecs(g, card);
   // « For each opponent » : des cibles déjà développées (copie d'une capacité qui vise chaque adversaire).
-  const specs = fresh || (card.targets?.length ?? 0) > raw.length ? expandTargetSpecs(raw, opponentsOf(g, card.controllerId).length, anyNumberSlots(g)) : raw;
+  const specs = fresh || (card.targets?.length ?? 0) > raw.length ? emplacementsCibles(g, raw, card.controllerId) : raw;
   if (fresh ? !(rangsValides(raw, specs.length, targets) ?? (targets.length >= requiredTargets(specs) && targets.length <= specs.length)) : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
   if (fresh) {
     const dup = targetSetError(g, stackTargetSpecs(g, card), targets, card.xValue ?? 0);
@@ -345,7 +350,7 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
       return true;
     }
   }
-  specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length, anyNumberSlots(g));
+  specs = emplacementsCibles(g, specs, instance.controllerId);
   // Bladegriff Prototype : « of that player's choice » : le joueur de l'événement choisit les cibles de la capacité.
   if (specs.some((s) => s.chosenByEvent) && ability.eventPlayerId && ability.eventPlayerId !== instance.controllerId) ability.targetChooser = ability.eventPlayerId;
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));

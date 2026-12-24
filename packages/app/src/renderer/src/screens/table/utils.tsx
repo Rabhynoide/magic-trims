@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { choisiesPourMot, isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
+import { areTeammates, choisiesPourMot, isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
 import { Card, DRAG_TYPE } from "../../components/Card";
 import { cardData, cardManaOptions, cardName } from "../../cards";
 import { prioritySound } from "../../sound";
@@ -130,6 +130,7 @@ export function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, 
         changeling: !card.hidden && !card.faceDown && /^Changeling\b/m.test(data?.faces?.[(card as VisibleCardView).faceIndex]?.oracleText ?? data?.oracleText ?? ""),
         colors: card.hidden || card.faceDown ? [] : (data?.colors ?? []),
         controllerId: card.controllerId,
+        controllerAlly: areTeammates(view, card.controllerId, view.viewerId),
         tapped: card.tapped,
         attacking: Boolean(view.combat?.attackers[id]),
         blocking: Boolean(view.combat?.blockers[id]),

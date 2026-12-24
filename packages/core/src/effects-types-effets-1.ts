@@ -48,7 +48,7 @@ export type EffectPart1 =
   | { type: "tapEvent" }
   | { type: "destroyEvent"; ifAttacked?: boolean; /** Ohran Viper, Thicket Basilisk : « destroy that creature at end of combat » (capacité retardée, 603.7). */ atEndOfCombat?: boolean }
   /** Grafted Exoskeleton : « sacrifice that permanent » (le permanent de l'événement, s'il est encore là et qu'on le contrôle). */
-  | { type: "sacrificeEvent"; /** Slow Motion : « that player sacrifices that creature » : le joueur de l'événement, s'il la contrôle encore. */ by?: "event" }
+  | { type: "sacrificeEvent"; /** Slow Motion : « that player sacrifices that creature » : le joueur de l'événement, s'il la contrôle encore ; `controller` : « the controller of that creature sacrifices it » (l'Anneau, à la fin du combat). */ by?: "event" | "controller" }
   /** Berserk : « At the beginning of the next end step, destroy that creature if it attacked this turn. » (capacité retardée, 603.7). */
   | { type: "delayedDestroyTarget"; target: number; ifAttacked: boolean }
   /** Serpent's Soul-Jar : jusqu'à la fin du tour, lancer un sort de ce type parmi les cartes exilées avec la source. */

@@ -6,7 +6,7 @@ import { shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
-import { thresholdValue, isLegalTarget, targetSetError, expandTargetSpecs, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
+import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
@@ -14,13 +14,12 @@ import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
-import { emitTargeted, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
+import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { cardName, log, names, plural } from "./reducer-divers.js";
-import { COMBAT_STEPS, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
+import { COMBAT_STEPS, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
-import { anyNumberSlots, emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
-import { opponentsOf } from "./reducer-degats.js";
+import { emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
 import { V } from "./reducer-variables.js";
 import { askReplacementChoice } from "./replacement.js";
 import { payMana } from "./reducer-pile.js";
@@ -279,11 +278,13 @@ export function activateAbility(
   }
   // « Exile up to three target cards from a single graveyard » : un nombre libre de cibles, comme pour un sort (601.2c).
   // Vronos : « For each opponent, … up to one target … » : un emplacement par adversaire.
-  const specs = ability.effects.targets.some((t) => t.anyNumber || t.perOpponent || t.perPlayer) ? expandTargetSpecs(ability.effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)) : ability.effects.targets;
+  const specs = ability.effects.targets.some((t) => t.anyNumber || t.perOpponent || t.perPlayer) ? emplacementsCibles(g, ability.effects.targets, actor.id) : ability.effects.targets;
   targets = rangerCibles(targets);
   if (!(rangsValides(ability.effects.targets, specs.length, targets) ?? (targets.length >= requiredTargets(specs) && targets.length <= specs.length))) {
     throw new ActionError(`Choisis ${specs.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
   }
+  const parJoueur = erreurCibleParJoueur(g, ability.effects.targets, targets, actor.id, card.instanceId);
+  if (parJoueur) throw new ActionError(parJoueur);
   targets.forEach((t, i) => {
     const spec = specAt(ability.effects.targets, rangCible(targets, i))!;
     if (!isLegalTarget(g, spec, t, actor.id, card.instanceId, xPaid)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);

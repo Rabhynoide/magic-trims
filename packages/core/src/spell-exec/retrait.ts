@@ -163,7 +163,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "sacrificeEvent": {
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       // On ne sacrifie que ce que l'on contrôle (701.21a).
-      const qui = effect.by === "event" && ability?.eventPlayerId ? g.players[ability.eventPlayerId] : caster;
+      const qui = effect.by === "controller" ? g.players[c?.controllerId ?? ""] : effect.by === "event" && ability?.eventPlayerId ? g.players[ability.eventPlayerId] : caster;
       if (!c || !qui || c.zone !== "battlefield" || c.controllerId !== qui.id) break;
       const name = cardName(g, c);
       sacrificePermanent(g, c);
