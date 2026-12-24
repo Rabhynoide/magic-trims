@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Prévention des blessures** : 55 cartes de plus sont gérées, dont Vigor, Swans of Bryn Argoll, Hostility, Phyrexian Vindicator, Story Circle, New Way Forward et Ugin's Conjurant (22 860 cartes Commander au total) (PR 927)
+- **Redirections** (Pariah, guerriers en-Kor…) : le joueur touché choisit maintenant chaque effet un par un, et peut garder une prévention pour après la redirection (PR 927)
+- Correctif : les capacités « Do this only once each turn » qui demandent un choix en se résolvant ne font plus « rien » après ce choix (Tidus, Yuna's Guardian : la pioche et la prolifération ont bien lieu). (PR 925)
 - **Cibles facultatives** : quand une carte dit plusieurs fois « jusqu'à une cible » (All Shall Smolder in My Wake, Into the Earthen Maw, Boom Box, Teferi, Who Slows the Sunset…), tu peux maintenant passer n'importe laquelle avec le bouton « Passer cette cible » ; avant, seules les dernières pouvaient manquer. Pour Know Evil, l'interdiction de chaque joueur se fixe au choix des cibles. Moteur 206 (PR 924).
 - **Spelltwine** : les copies doivent être lancées quand c'est possible, tu ne peux plus y renoncer (PR 924).
 - Taxes d'attaque et de blocage : 10 cartes gérées de plus (22 805 « Commander full ») : taxe en mana ou en PV sur la créature, son Aura ou les créatures d'un joueur (Qal Sisma Behemoth, Brainwash, Elephant Grass, Archangel of Tithes, Heat Wave…) ; « Nonwhite / Nonblack creatures » enfin lu correctement (PR 923).
