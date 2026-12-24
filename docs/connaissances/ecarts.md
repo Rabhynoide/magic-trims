@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **78 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **72 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -12,7 +12,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 2 | Choix et cibles faits au mauvais moment | 5 | d | S | 4 |
 | 3 | Mots-clés et coûts alternatifs partiels | 11 | d (G pour kicker, morph) | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
-| 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
+| 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 6 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 11 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 8 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
@@ -72,12 +72,10 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 805.9 tour partagé : « the active player » d'une capacité d'étape déclenchée une seule fois = le premier joueur de l'équipe active encore en jeu ; attendu : au choix du contrôleur de la capacité (PR 904).
-- 800 équipes : « During your turn » ne compte pas le tour d'un coéquipier ; « an opponent's graveyard » compte un coéquipier comme adversaire (PR 285).
+- 800 équipes : « put into / leaves an opponent's graveyard » comme filtre de déclencheur (`owner: notYou`) compte encore le cimetière d'un coéquipier (PR 285).
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
 - 800.4 / 801 portée d'influence : voir `regles.md`.
 - 800.4g Bladegriff Prototype (joueur blessé éliminé) : le premier autre adversaire du contrôleur choisit les cibles à sa place, au lieu que le contrôleur désigne qui (campagne 1163682609).
-- 509.1 Tide of War (« whenever one or more creatures block ») : en multijoueur, chaque défenseur déclare ses bloqueurs séparément ; le déclencheur se produit une fois par défenseur, au lieu d'une fois pour tous les bloqueurs (cette PR).
-- 608.2d Desecration Demon (« any opponent may sacrifice a creature… if a player does ») : chaque adversaire qui sacrifie tape le Démon et lui ajoute un marqueur ; les adversaires répondent dans l'ordre du tour à partir du joueur actif (cette PR).
 
 - 704.6e / 904.8 Archenemy (PR 892) : une machination non « Ongoing » attend seulement son « When you set this scheme in motion » avant de retourner sous la pioche (pas un déclencheur en attente d'une autre machination) ; seules certaines sortes de statiques jouent depuis la zone de commandement (les autres laissent la machination « partielle »).
 
@@ -85,14 +83,12 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).
 - 701.38 vote : seulement des options en mots (pas de vote d'objet ou de joueur, secret ou supplémentaire) (PR 263).
 - 701.54 l'Anneau : niveaux 2 à 4 donnés au porteur, pas portés par un emblème.
-- 309 donjons : salles non lues (Twisted Caverns, Runestone Caverns, Mad Wizard's Lair, Veils of Fear, Sandfall Cell, Oubliette, Throne of the Dead Three).
-- 709.5 Salles : sans porte déverrouillée garde le nom de la carte ; « When you unlock this door », verrouiller (709.5g) non lus ; copie de Salle non traitée (PR 363).
+- 309 / 101.4 salles à choix de chaque joueur (Veils of Fear, Sandfall Cell) : chacun choisit et agit à son tour, au lieu de choisir puis d'agir ensemble ; Oubliette : créature, artefact et terrain sacrifiés un par un, un permanent à plusieurs types peut être donné au premier et laisser le suivant sans rien.
+- 709.5 Salles : sans porte déverrouillée garde le nom de la carte ; verrouiller ou déverrouiller une porte par un effet (709.5g) non lu ; copie de Salle non traitée (PR 363).
 - 400.11 / 903.11 Karn, the Great Creator −2 : seulement la carte d'artefact en exil, rien hors de la partie (pas de réserve) (PR 725).
-- 727 Karn Liberated −14 (relance de partie) : instances recréées, PV/main/mulligan refaits ; non traités : sous-parties (725), initiative, monarque (conservé à tort), plan de jeu (PR en cours, fil Prismatic Bridge simples).
+- 727 Karn Liberated −14 (relance de partie) : instances recréées, PV/main/mulligan refaits ; non traités : sous-parties (725), initiative, plan de jeu (PR en cours, fil Prismatic Bridge simples).
 - 701.48 apprendre : aucune Leçon hors de la partie. 701.23 affrontement : seuls pioche et meule écrits avant sont appliqués avant la révélation.
 - Psychic Paper : nom choisi en texte libre, attendu un nom de carte réel (PR 368).
-- Fear of Sleep Paralysis : seul le retrait par le dégagement bloqué ; retrait manuel non bloqué (PR 363).
-- Aminatou −6 : « left / right » = sens de l'ordre du tour, pas de sièges réels (PR 362).
 - 603.4 Fathom Fleet Captain : le coût facultatif {2} se paie avant la revérification de la condition à la résolution (PR 634). Icon of Ancestry : la carte prise n'est pas annoncée aux adversaires (PR 636). Zara : le défenseur de la créature mise en jeu est celui que Zara attaque, sans choix (PR 638).
 - 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 

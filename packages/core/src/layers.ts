@@ -1,3 +1,4 @@
+import { isActivePlayer } from "./modes.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 /**
  * Couches (règle 613) : les caractéristiques d'un permanent sont calculées par le moteur de couches générique
@@ -351,7 +352,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           if (s.ifHost?.supertype && !st?.supertypes.includes(s.ifHost.supertype)) return false;
           if (s.ifHost?.subtype && !st?.subtypes.includes(s.ifHost.subtype)) return false;
           if (s.ifHost?.attacking && !g.combat?.attackers[host]) return false;
-          if (s.ifHost?.yourTurn && g.turn.activePlayerId !== src.controllerId) return false;
+          if (s.ifHost?.yourTurn && !isActivePlayer(g, src.controllerId)) return false;
           return true;
         };
         if (s.addTypes && s.addTypes.length > 0) {

@@ -251,7 +251,7 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     case "topGain": {
       const at = (state.top?.prises ?? []).filter((id) => g.cards[id]?.zone === "battlefield");
       if (at.length === 0) return true;
-      addContinuousEffect(g, { layer: 6, duration: { type: effect.forever ? "forever" : "endOfTurn" }, affected: at, mod: { kind: "keywords", keywords: effect.keywords } });
+      addContinuousEffect(g, { layer: 6, duration: effect.nextTurn ? { type: "untilTurnOf", playerId: c.caster.id } : { type: effect.forever ? "forever" : "endOfTurn" }, affected: at, mod: { kind: "keywords", keywords: effect.keywords } });
       // « Sacrifice it at the beginning of the next end step » désigne encore ces cartes (603.7).
       for (const id of at) noteObject(id);
       return true;

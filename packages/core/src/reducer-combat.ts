@@ -47,6 +47,9 @@ export function pendingBlockers(g: GameState): PlayerState[] {
 export function markBlocksDeclared(g: GameState, playerId: PlayerId): void {
   const combat = g.combat!;
   combat.blocksDeclared.push(playerId);
+  // « Whenever one or more creatures block » (509.1) : une seule fois, quand tous les défenseurs ont déclaré, avec tous les bloqueurs.
+  const bloqueurs = Object.keys(combat.blockers);
+  if (bloqueurs.length > 0 && pendingBlockers(g).length === 0) emit(g, { type: "blockersDeclared", playerId, blockers: bloqueurs });
   for (const defender of new Set(Object.values(combat.attackers))) {
     const side = defendingSide(g, defender);
     if (!side.includes(playerId) || !side.every((id) => combat.blocksDeclared.includes(id) || g.players[id]?.hasConceded)) continue;

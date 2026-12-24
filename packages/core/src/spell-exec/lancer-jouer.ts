@@ -1,3 +1,4 @@
+import { isActivePlayer } from "../modes.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 import { editCard, editCardOf } from "../etat-copie.js";
 import { depuis, rangsDepuis, type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
@@ -67,7 +68,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       if (/\bLand\b/.test(faceTypeLine(g, c, 0))) {
-        if (g.turn.activePlayerId !== caster.id || caster.landsPlayed >= landPlaysAllowed(g, caster.id)) {
+        if (!isActivePlayer(g, caster.id) || caster.landsPlayed >= landPlaysAllowed(g, caster.id)) {
           log(g, null, `${caster.name} ne peut pas jouer ${cardName(g, c)} maintenant : la carte reste exilée.`);
           break;
         }

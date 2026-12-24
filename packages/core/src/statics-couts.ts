@@ -1,4 +1,4 @@
-import { areTeammates } from "./modes.js";
+import { areTeammates, isActivePlayer } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
 import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
@@ -66,7 +66,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           if (s.fromZone === "graveyard" ? z !== "graveyard" : s.fromZone === "exile" ? z !== "exile" : s.fromZone === "graveyardOrExile" ? z !== "graveyard" && z !== "exile" : z === "hand") continue;
         }
         if (s.notOwned && spell.ownerId === playerId) continue;
-        if (s.turn && (g.turn.activePlayerId === playerId) !== (s.turn === "yours")) continue;
+        if (s.turn && (isActivePlayer(g, playerId)) !== (s.turn === "yours")) continue;
         if (s.keyword && !new RegExp(`(?:^|, )${s.keyword}\\b`, "im").test(spell.oracleText ?? "")) continue;
         if (s.firstEachTurn) {
           const history = g.players[playerId]?.castHistory;

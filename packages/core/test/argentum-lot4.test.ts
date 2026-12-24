@@ -89,8 +89,16 @@ describe("Donjons et initiative (lot 4 argentum)", () => {
     expect(g.players.p1!.dungeon).toMatchObject({ name: "Tomb of Annihilation", room: "Trapped Entry" });
     expect(g.players.p1!.life).toBe(39);
     expect(g.players.p2!.life).toBe(39);
+    // Une autre créature à sacrifier : Oubliette fait défausser et sacrifier (309.4).
+    let fodder: string;
+    [g, fodder] = put(g, "p1", creature("Sacrifiée", 1, 1));
     g = ventureOnce(g, spell, "Oubliette");
     expect(g.players.p1!.dungeon!.room).toBe("Oubliette");
+    for (let id = pending(g); id; id = pending(g)) {
+      const options = g.cards[id]!.cardChoice!.options;
+      g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: id, cardIds: [options.includes(fodder) ? fodder : options[0]!] }));
+    }
+    expect(g.cards[fodder]!.zone).toBe("graveyard");
     expect(hasKeyword(g, g.cards[stalker]!, "Double strike")).toBe(false);
     g = ventureOnce(g, spell);
     // Cradle of the Death God : The Atropal, puis le donjon est terminé.

@@ -491,6 +491,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       // Un par un (le joueur actif en premier, puis dans l'ordre du tour) : chaque adversaire peut sacrifier une créature de son choix (question rejouée avec la même graine).
       const order = g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded && !areTeammates(g, id, caster.id));
       const start = Math.max(0, order.indexOf(g.turn.activePlayerId));
+      // Une seule suite quel que soit le nombre de sacrifices (règle officielle de Desecration Demon : au plus un marqueur par combat).
+      let done = false;
       for (const oppId of [...order.slice(start), ...order.slice(0, start)]) {
         const opp = g.players[oppId]!;
         const options = opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, caster.id));
@@ -506,7 +508,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${opp.name} sacrifie ${cardName(g, picked)}.`);
         sacrificePermanent(g, picked);
         const me = g.cards[ability?.sourceId ?? source.instanceId];
-        if (!me || me.zone !== "battlefield") continue;
+        if (done || !me || me.zone !== "battlefield") continue;
+        done = true;
         if (effect.tapSelf) tapCard(g, me);
         if (effect.counterOnSelf) addCounters(g, me, effect.counterOnSelf, 1);
       }
