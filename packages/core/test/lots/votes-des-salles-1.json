@@ -1,7 +1,7 @@
 {
  "lot": "votes-des-salles-1",
  "titre": "Votes d'objets et de joueurs, plusieurs dés, portes de Salle",
- "moteur": 213,
+ "moteur": 215,
  "cartes": [
   {
    "carte": {
@@ -1225,7 +1225,7 @@
     }
    ],
    "fumee": {
-    "lancee": false,
+    "lancee": true,
     "activee": false
    }
   },

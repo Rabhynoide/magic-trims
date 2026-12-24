@@ -242,7 +242,7 @@ export function applyVotesDesSallesEffect(c: EffectContext, effect: Effect): boo
       const x = g.cards[id];
       if (n > 0 && x?.zone === "battlefield") {
         addCounters(g, x, effect.kind, n);
-        log(g, null, `${cardName(g, x)} arrive avec ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+        log(g, null, `${cardName(g, g.cards[id]!)} arrive avec ${plural(n, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
       }
       break;
     }
