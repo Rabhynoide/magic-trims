@@ -10,7 +10,7 @@
  * Essayé en dernier recours (après les motifs particuliers et `parseGroupSentence`) : aucune phrase déjà lue ne change.
  */
 import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
-import { KEYWORD_HELP } from "./effects-support.js";
+import { knownKeyword } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
 import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
@@ -75,7 +75,7 @@ function readBoost(ps: string, pv: string, ts: string, tv: string, forEach: stri
 function readKeywords(text: string | undefined): string[] | null {
   if (!text) return [];
   const kws = keywordList(text);
-  return kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) ? kws : null;
+  return kws.length > 0 && kws.every(knownKeyword) ? kws : null;
 }
 
 /** Lit une phrase de bonus temporaire ; `target` enregistre une cible et rend son numéro. */
