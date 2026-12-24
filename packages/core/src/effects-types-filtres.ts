@@ -62,6 +62,8 @@ export interface GraveyardFilter {
   basic?: boolean;
   /** Otrimi : « card with mutate », Niko : « with foretell », Spellpyre Phoenix : « with a cycling ability » (mot-clé imprimé, en minuscules ; « cycling » compte aussi les cyclages de type, 702.29e). */
   withKeyword?: string;
+  /** Edgewall Inn : « card that has an Adventure » (715). */
+  adventure?: boolean;
   /** Ruxa : « creature card with no abilities » (texte de règles vide, 113.1). */
   noAbilities?: boolean;
 }
@@ -78,7 +80,7 @@ export function graveyardLabel(f: GraveyardFilter): string {
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : f.lesserThanEvent ? " (valeur de mana inférieure)" : f.threshold ? ` (${libelleSeuil(f.threshold)})` : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
-  return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${f.basic ? " de base" : ""}${type}${f.colors ? ` ${f.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ")}` : ""}${f.withKeyword ? ` avec ${f.withKeyword}` : ""}${f.noAbilities ? " sans capacité" : ""}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : f.whose === "defending" ? "du cimetière du joueur défenseur" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
+  return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${f.basic ? " de base" : ""}${type}${f.colors ? ` ${f.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ")}` : ""}${f.withKeyword ? ` avec ${f.withKeyword}` : ""}${f.noAbilities ? " sans capacité" : ""}${f.adventure ? " avec une Aventure" : ""}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : f.whose === "defending" ? "du cimetière du joueur défenseur" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
 
 
@@ -102,11 +104,16 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     return inner ? { ...inner, subtypes: ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"] } : null;
   }
   // Otrimi : « target creature card with mutate », Spellpyre Phoenix : « … with a cycling ability », Ruxa : « … with no abilities ».
-  if ((m = /^(.+? card) with (no abilities|a cycling ability|foretell|mutate|flashback|cycling|escape|unearth|disturb|encore|embalm|eternalize)( (?:from|in) .+)$/i.exec(text.trim()))) {
+  if ((m = /^(.+? card) with (no abilities|a cycling ability|cycling abilities|a kicker ability|awaken|infect|foretell|mutate|flashback|cycling|escape|unearth|disturb|encore|embalm|eternalize)( (?:from|in) .+)$/i.exec(text.trim()))) {
     const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
     if (!inner || inner.withKeyword || inner.noAbilities) return null;
     const kw = m[2]!.toLowerCase();
-    return kw === "no abilities" ? { ...inner, noAbilities: true } : { ...inner, withKeyword: kw === "a cycling ability" ? "cycling" : kw };
+    return kw === "no abilities" ? { ...inner, noAbilities: true } : { ...inner, withKeyword: /cycling abilit/.test(kw) ? "cycling" : kw === "a kicker ability" ? "kicker" : kw };
+  }
+  // Edgewall Inn : « target card that has an Adventure from your graveyard ».
+  if ((m = /^(.+? card) that has an Adventure( (?:from|in) .+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[2]!}`);
+    return inner ? { ...inner, adventure: true } : null;
   }
   // Stir the Grave : « with mana value X or less » ; Fiendish Panda : « with mana value less than or equal to ~'s power » : seuil variable.
   if ((m = /^(.+? card) (with (mana value|power|toughness) (?:X( or less| or greater)?|(?:less|greater) than .+?|equal to .+?))( (?:from|in) (?:your|a|an opponent's|defending player's) graveyard)$/i.exec(text.trim())) && !parseGraveyardTargetBase(text)) {

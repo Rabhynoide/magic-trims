@@ -462,8 +462,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Infesting Radroach : « if this creature is in your graveyard, you may return it to your hand » : « it » est la source, et la capacité fonctionne depuis le cimetière.
       if (inGraveyard) body = inGraveyard[1]!.replace(/^(you may )?return it to your hand(\.?)$/i, "$1return ~ from your graveyard to your hand$2")
         // Gigapede, Pyrewild Shaman : « you may pay {3}. If you do, return this card to your hand » : même zone, coût d'abord.
-        .replace(/\breturn (?:this card|~) to your hand(\.?)$/i, "return ~ from your graveyard to your hand$1");
-      const fromGraveyardBody = !!inGraveyard && /return ~ from your graveyard to your hand\.?$/i.test(body);
+        .replace(/\breturn (?:this card|~) to your hand(\.?)$/i, "return ~ from your graveyard to your hand$1")
+        // Pyre Zombie, Master of Death : « … If you do, return it to your hand » ; Ichorid : « … return this card to the battlefield ».
+        .replace(/(\bIf you do, )return it to your hand(\.?)$/i, "$1return ~ from your graveyard to your hand$2")
+        .replace(/\breturn ~ to the battlefield\b/i, "return ~ from your graveyard to the battlefield");
+
+      const fromGraveyardBody = !!inGraveyard && /return ~ from your graveyard to (?:your hand|the battlefield)\.?$/i.test(body);
       // Aerial Surveyor : « if defending player controls more lands than you ».
       const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
       if (defenderLands && condition?.on === "combat") {

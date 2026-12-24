@@ -11,6 +11,7 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
+import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
 import type { EffectContext } from "./context.js";
 import { nouveauDessus } from "./dessus.js";
 import { resolvingStack } from "./lancer-jouer.js";
@@ -1043,7 +1044,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         moveCardTo(g, c.instanceId, "hand", "top");
         log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
       } else {
-        const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: effect.yourControl || c.ownerId === caster.id ? caster.id : c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
+        const controllerId = effect.yourControl || c.ownerId === caster.id ? caster.id : c.ownerId;
+        // « attached to ~ » : sans hôte, une Aura reste au cimetière (303.4i) ; un Équipement revient sans être attaché (301.5c).
+        const aura = effect.attach === "source" && /\bAura\b/.test(currentTypeLine(g, c));
+        if (aura && (!self || self.zone !== "battlefield" || !peutEnchanter(g, c, self, controllerId))) break;
+        const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId, ...(effect.tapped ? { tapped: true } : {}) });
+        if (effect.attach && entered.zone === "battlefield" && self?.zone === "battlefield") {
+          if (effect.attach === "sourceToIt") attachByEffect(g, self, { kind: "card", card: entered });
+          else if (aura) enchanter(g, entered, self);
+          else attachByEffect(g, entered, { kind: "card", card: self });
+        }
         if (effect.counters && entered.zone === "battlefield" && addCounters(g, entered, effect.counters.kind, effect.counters.n) > 0) (state.counteredThisWay ??= []).push({ id: entered.instanceId, kind: effect.counters.kind, by: entered.controllerId });
         if (effect.attacking && entered.zone === "battlefield" && g.combat) {
           const defender = attackDefender(g, undefined, entered.controllerId, cardName(g, entered));
@@ -1258,12 +1268,20 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${caster.name} n'a aucune carte correspondante dans son cimetière.`);
         break;
       }
-      const r = nextRandom(g.rngState);
-      g.rngState = r.state;
-      const pick = options[Math.floor(r.value * options.length)]!;
-      const name = cardName(g, g.cards[pick]!);
-      moveCardTo(g, pick, effect.to, "top", effect.to === "battlefield" ? { controllerId: caster.id } : undefined);
-      log(g, null, effect.to === "battlefield" ? `${name}, tirée au hasard dans le cimetière de ${caster.name}, revient sur le champ de bataille.` : `${name}, tirée au hasard dans le cimetière de ${caster.name}, retourne dans sa main.`);
+      const n = effect.count === undefined ? 1 : amountOf(effect.count, caster);
+      for (let i = 0; i < n && options.length > 0; i++) {
+        let index = options.length - 1; // « the top card » : la dernière arrivée au cimetière.
+        if (!effect.top) {
+          const r = nextRandom(g.rngState);
+          g.rngState = r.state;
+          index = Math.floor(r.value * options.length);
+        }
+        const [pick] = options.splice(index, 1) as [CardInstanceId];
+        const name = cardName(g, g.cards[pick]!);
+        const comment = effect.top ? "du dessus du cimetière" : "tirée au hasard dans le cimetière";
+        moveCardTo(g, pick, effect.to, "top", effect.to === "battlefield" ? { controllerId: caster.id } : undefined);
+        log(g, null, effect.to === "battlefield" ? `${name}, ${comment} de ${caster.name}, revient sur le champ de bataille.` : `${name}, ${comment} de ${caster.name}, retourne dans sa main.`);
+      }
       break;
     }
     case "exileFromThisWay": {

@@ -10,7 +10,7 @@ import { areTeammates } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import { isCreature } from "./combat.js";
 import { isCreatureSubtype } from "./statics-couts.js";
-import type { CardInstance, FaitDuTour, GameState, PlayerId } from "./types.js";
+import type { CardInstance, CardInstanceId, FaitDuTour, GameState, PlayerId } from "./types.js";
 import type { PermanentFilter } from "./effects-types.js";
 import { filterHooks, type ConditionTour, type StaticCondition } from "./statics-types.js";
 
@@ -60,6 +60,8 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   // Barrin, Tolarian Archmage : la main est celle du propriétaire (400.3) ; un jeton renvoyé en main y est allé aussi (111.7).
   if ((m = re(`${Q} (.+?) (?:was|were) (?:put into|returned to) your hand from the battlefield this turn`).exec(t))) return journal("part", m[1]!, m[2]!, { proprietaire: "you", vers: "hand" });
   if ((m = re(`${Q} (.+?) (?:was|were) put into (a|your) graveyard from the battlefield this turn`).exec(t))) return journal("part", m[1]!, m[2]!, { vers: "graveyard", ...(/your/i.test(m[3]!) ? { proprietaire: "you" as const } : {}) });
+  // Cult Conscript : « a non-Skeleton creature died under your control this turn ».
+  if ((m = re(`${Q} (.+?) died under your control this turn`).exec(t))) return journal("part", m[1]!, m[2]!, { qui: "you", vers: "graveyard" });
   if ((m = re(`${Q} creatures? died this turn`).exec(t))) return journal("part", m[1]!, "creature", { vers: "graveyard" });
   if ((m = re(`${Q} cards? left your graveyard this turn`).exec(t))) return journal("cimetiere", m[1]!, undefined, { qui: "you" });
   if ((m = re(`${Q} cards? (?:was|were) put into exile this turn`).exec(t))) return journal("exil", m[1]!, undefined);
@@ -120,6 +122,10 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   // --- Cimetière ---
   if ((m = /^(\w+ or more (?:\w+ )?cards) are in your graveyard$/i.exec(t))) return lire(`there are ${m[1]!} in your graveyard`);
   if ((m = /^there are fewer than (\w+) (.*cards) in your graveyard$/i.exec(t))) return non(lire(`there are ${m[1]!} or more ${m[2]!} in your graveyard`));
+
+  // Nether Spirit, Ashen Ghoul : la place de la source dans le cimetière (404.2 : l'ordre ne change pas).
+  if (/^~ is the only creature card in your graveyard$/i.test(t)) return { kind: "cimetiereSource", seule: true };
+  if ((m = /^(\w+) or more creature cards are above ~$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "cimetiereSource", auDessus: nombre(m[1]!)! };
 
   // --- La source, ou le permanent auquel elle est attachée ---
   if (/^~ didn't attack this turn$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "attackedThisTurn" } };
@@ -240,6 +246,14 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
     }
     case "forceAttaque":
       return (g.combat?.declaredPower?.[moi] ?? 0) >= cond.min;
+    case "cimetiereSource": {
+      // Le dessus du cimetière est à la fin de la liste.
+      const pile = g.players[source.ownerId]!.zones.graveyard;
+      const i = pile.indexOf(source.instanceId);
+      if (i < 0) return false;
+      const creatures = (ids: CardInstanceId[]) => ids.filter((id) => /\bCreature\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine.split("//")[0] ?? ""));
+      return cond.seule ? creatures(pile).join() === source.instanceId : creatures(pile.slice(i + 1)).length >= cond.auDessus!;
+    }
     case "plusQue": {
       const de = (id: PlayerId) => (cond.stat === "life" ? g.players[id]!.life : g.players[id]!.zones.hand.length);
       if (cond.que === "tied") return g.turnOrder.every((id) => g.players[id]!.hasConceded || de(id) <= de(moi));

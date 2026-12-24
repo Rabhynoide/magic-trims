@@ -7,7 +7,7 @@ import { type Amount, type FilterThreshold, type PermanentFilter, type PlayerCou
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
-import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, sharesCreatureType, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import { countValue } from "./statics-comptage.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
@@ -360,6 +360,17 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
     const total = targets.reduce((n, t, i) => n + (specOf(i)?.maxTotalPower !== undefined && t.kind === "card" && g.cards[t.id] ? Math.max(0, parseInt(g.cardData[g.cards[t.id]!.cardId]?.power ?? "0", 10) || 0) : 0), 0);
     if (total > capPower) return `La force totale des cibles (${total}) dépasse ${capPower}.`;
   }
+  const cartes = (garde: (s: TargetSpec) => unknown) => targets.flatMap((t, i) => (t.kind === "card" && g.cards[t.id] && specOf(i) && garde(specOf(i)!) ? [g.cardData[g.cards[t.id]!.cardId]!] : []));
+  // Patch Up : la valeur de mana totale des cartes visées ne dépasse pas N.
+  const capMv = specs.find((s) => s.maxTotalManaValue !== undefined)?.maxTotalManaValue;
+  if (capMv !== undefined) {
+    const total = cartes((s) => s.maxTotalManaValue !== undefined).reduce((n, d) => n + (d.manaValue ?? 0), 0);
+    if (total > capMv) return `La valeur de mana totale des cibles (${total}) dépasse ${capMv}.`;
+  }
+  const noms = cartes((s) => s.differentNames).map((d) => d.name);
+  if (new Set(noms).size < noms.length) return "Les cartes visées doivent avoir des noms différents.";
+  const [premiere, ...suivantes] = cartes((s) => s.shareCreatureType);
+  if (premiere && suivantes.some((d) => !sharesCreatureType(premiere, d))) return "Les cartes visées doivent partager un type de créature.";
   let single: string | undefined;
   for (let i = 0; i < targets.length; i++) {
     const spec = specOf(i);
@@ -584,11 +595,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.snow && !/\bSnow\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.basic && !/\bBasic\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.colors && !f.colors.some((c) => (data?.colors ?? []).includes(c))) return false;
+    if (f.adventure && !data?.faces?.some((face) => /\bAdventure\b/.test(face.typeLine))) return false;
     if (f.withKeyword || f.noAbilities) {
       // Texte de règles imprimé, sans le texte de rappel (113.1 : une carte sans capacité n'a aucun texte de règles).
       const rules = (data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "").replace(/\([^)]*\)/g, "").trim();
       if (f.noAbilities && rules !== "") return false;
-      if (f.withKeyword && !new RegExp(`(?:^|\\n)(?:[\\w -]*${f.withKeyword}|${f.withKeyword})\\b`, "i").test(rules)) return false;
+      if (f.withKeyword && !new RegExp(`(?:^|\\n|, )(?:[\\w -]*${f.withKeyword}|${f.withKeyword})\\b`, "i").test(rules)) return false;
     }
     const colorCount = (data?.colors ?? []).length;
     if (f.multicolored && colorCount < 2) return false;
