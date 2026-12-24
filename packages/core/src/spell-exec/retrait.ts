@@ -36,6 +36,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const holder = ability ? g.cards[ability.sourceId] : self;
       let filter = effect.maxMvCounters ? { ...effect.filter, maxManaValue: holder?.counters[effect.maxMvCounters] ?? 0 } : effect.filter;
       if (effect.manaValueX) filter = { ...filter, minManaValue: x, maxManaValue: x };
+      if (effect.forceMin !== undefined) filter = { ...filter, minPower: amountOf(effect.forceMin) };
       const hurt = holder?.damagedPlayers?.turn === g.turn.number ? (effect.controllerDamagedBySelf === "combat" ? holder.damagedPlayers.combat : holder.damagedPlayers.players) : [];
       const victim = effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       if (effect.player !== undefined && !victim) break;
@@ -47,7 +48,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const limit = creatureStats(g, tc).power;
         filter = { ...filter, minPower: limit + 1 };
       }
-      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c, effect.noRegen)) destroyed++;
+      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && !(effect.exceptSelf && c.instanceId === self?.instanceId) && destroy(c, effect.noRegen)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }

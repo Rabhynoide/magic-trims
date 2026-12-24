@@ -239,7 +239,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you complete a dungeon$/i.test(t)) return { on: "dungeonCompleted", whose: "you" };
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
   // Wyll, Barbarian Class : « Whenever you roll one or more dice » ; « Whenever you roll a die » (un seul dé est lancé à la fois par le moteur).
-  if (/^you roll (?:one or more dice|a die)$/i.test(t)) return { on: "diceRolled", whose: "you" };
+  if (/^you roll a die$/i.test(t)) return { on: "diceRolled", whose: "you" };
+  if (/^you roll one or more dice$/i.test(t)) return { on: "diceRolled", whose: "you", groupe: true };
+  if ((m = /^you roll your (second|third|fourth) die each turn$/i.exec(t))) return { on: "diceRolled", whose: "you", rangDuTour: { second: 2, third: 3, fourth: 4 }[m[1]!.toLowerCase()]! };
+  if (/^players finish voting$/i.test(t)) return { on: "voteFini" };
   if ((m = /^you roll an? (\d+) or higher$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10) };
   if ((m = /^(you|a player|an opponent) (win|lose)s? a coin flip$/i.exec(t))) return { on: "coinFlip", whose: whose(m[1]!)!, won: m[2]!.toLowerCase() === "win" };
   if ((m = /^(you|a player|an opponent) flips? a coin$/i.exec(t))) return { on: "coinFlip", whose: whose(m[1]!)! };

@@ -423,6 +423,16 @@ export function activeNames(g: GameState): string {
 
 
 /** Le plan actif retourne au-dessous de la pioche de plans, et on révèle le suivant. */
+/** Des dés viennent d'être lancés ensemble : un événement par dé (706.2) ; « one or more dice » ne regarde que le premier. */
+export function annoncerDes(g: GameState, joueur: PlayerState, resultats: (number | undefined)[]): void {
+  const lus = resultats.filter((r): r is number => r !== undefined);
+  resultats.forEach((amount, rang) => {
+    const n = (joueur.desDuTour?.turn === g.turn.number ? joueur.desDuTour.n : 0) + 1;
+    joueur.desDuTour = { turn: g.turn.number, n };
+    emit(g, { type: "diceRolled", playerId: joueur.id, ...(amount !== undefined ? { amount } : {}), rang, duTour: n, ...(lus.length > 0 ? { resultats: lus } : {}) });
+  });
+}
+
 export function planeswalk(g: GameState, actor: PlayerState): void {
   if (g.planarDeck.length + g.plane.length === 0) throw new ActionError("La pioche de plans est vide.");
   // Susan Foreman (614.1a) : au lieu de changer de plan, le joueur regarde les deux plans du dessus, en met un dessous et l'autre dessus, puis change de plan.

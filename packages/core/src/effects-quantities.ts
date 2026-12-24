@@ -26,6 +26,7 @@ type InnerParse = ((sentence: string, shiftTargets?: boolean) => { effects: Effe
  */
 const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
   draw: "count",
+  counterAll: "count",
   playerCounters: "count",
   damage: "amount",
   damageCreaturesOf: "amount",

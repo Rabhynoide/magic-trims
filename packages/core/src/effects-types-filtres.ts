@@ -172,7 +172,7 @@ export interface PermanentFilter {
   alsoTypes?: string[];
   controller?: "you" | "notYou";
   /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
-  owner?: "you" | "notYou";
+  owner?: "you" | "notYou" | /** « an opponent owns », « an opponent's graveyard » : pas un coéquipier (102.3). */ "opponent";
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
   state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked";
   /** « with total power and toughness 5 or less » (Cut Down). */

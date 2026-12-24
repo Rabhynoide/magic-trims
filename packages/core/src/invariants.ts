@@ -82,7 +82,7 @@ interface DeckBaseline { dataIds: string[]; counts: Record<string, number> }
 /** Une Salle jouée change d'identifiant de données (`salle:<id>:<portes>`, 709.5) : on la ramène à la carte du deck. */
 export function baseDataId(id: string): string {
   const sansNiveau = id.replace(/#niveau:\d+$/, "");
-  return sansNiveau.startsWith("salle:") ? sansNiveau.split(":")[1]! : sansNiveau;
+  return sansNiveau.replace(/^salle:(.+):[01]{2}$/, "$1");
 }
 
 function countDeckCards(g: GameState, dataIds: string[]): Record<string, number> {

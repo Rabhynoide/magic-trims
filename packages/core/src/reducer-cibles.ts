@@ -2,7 +2,7 @@ import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
-import { auraTarget, isLegalTarget, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { auraTarget, isLegalTarget, matchesPermanent, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
@@ -125,6 +125,13 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
       moveCardTo(g, card.instanceId, "graveyard", "top");
       return;
     }
+  }
+  // Fathom Fleet Captain : « if you control another nontoken Pirate, you may pay {2} » : revérifiée avant de proposer le paiement (603.4).
+  const requis = trigger?.ifControls;
+  if (!reprise && requis && ability.accepted === undefined && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(requis.another && id === ability.sourceId) && matchesPermanent(g, g.cards[id]!, requis.filter, card.controllerId)).length < requis.atLeast) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
   }
   // « if an opponent controls more lands than you » : revérifié à la résolution (règle 603.4).
   if (!reprise && trigger?.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, ability.eventCardId, ability.eventPlayerId)) {

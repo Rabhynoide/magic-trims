@@ -277,7 +277,7 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
       if (/your graveyard/.test(verb) || /an opponent's graveyard/.test(verb)) {
         if (s.filter.owner || s.filter.controller) return null;
         common.filter = { ...s.filter, ...(/your/.test(verb) ? { owner: "you" as const } : {}) };
-        if (/an opponent's/.test(verb)) common.filter = { ...s.filter, owner: "notYou" as const };
+        if (/an opponent's/.test(verb)) common.filter = { ...s.filter, owner: "opponent" as const };
       }
       if (gone) return { on: "dies", self: s.orSelf, others: true, whose: "any", ...(plural ? { batched: true } : {}), ...common };
       return { on: "leaves", ...(plural ? { batched: true } : {}), ...common };
@@ -318,6 +318,7 @@ export function lastKnownMatches(
     const { anyOf, types: _t, ...reste } = filter;
     return anyOf.some((f) => lastKnownMatches(g, info, { ...reste, ...f, ...((f.controller ?? reste.controller) ? { controller: f.controller ?? reste.controller } : {}) }, controllerId));
   }
+  if (filter.owner === "opponent" && card && areTeammates(g, card.ownerId, controllerId)) return false;
   const mots = info.keywords ?? [];
   if (filter.withKeyword && !mots.includes(filter.withKeyword)) return false;
   if (filter.withoutKeyword && mots.includes(filter.withoutKeyword)) return false;

@@ -13,6 +13,7 @@ import type { ConditionDessus } from "../effects-types-effets-9.js";
 import { parseSpellEffects } from "../effects.js";
 import { selfToTilde } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
+import { normaliserVotesEtDes } from "./votes-des-salles.js";
 import { splitSentencesOutsideQuotes, villainSplit } from "./outils.js";
 
 /** Le destinataire d'un morceau de « deals N damage to … and N damage to … » ; `null` si un morceau n'est pas compris. */
@@ -58,7 +59,7 @@ interface EtatLecture {
   pendingMostLife: boolean;
   chosenGroup: number[];
   pendingPerVote: { from: number; option: string; sentence: string } | null;
-  rollRow: { from: number; min: number; max: number } | null;
+  rollRow: { from: number; min: number; max: number; /** « If the result is 3 or less, … » : cette phrase seulement. */ seule?: true } | null;
   pendingNoCounters: { from: number; kind: string } | null;
   pendingSelfCounters: { from: number; kind: string; atLeast: number; event?: boolean } | null;
   pendingXAtLeast: { from: number; n: number } | null;
@@ -313,7 +314,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     /^storm$/i.test(line.trim()) ||
     /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self) ||
     (/^Whenever /i.test(line.trim()) && /\bfrom your graveyard\b/i.test(line) && ((r) => r.unknown.length === 0 && r.triggers.length === 1 && !!r.triggers[0]!.fromGraveyard)(parsePermanentAbilities(line.trim(), cardName)));
-  const text = selfToTilde(oracleText, cardName)
+  const text = normaliserVotesEtDes(selfToTilde(oracleText, cardName))
     .split("\n")
     .filter((line) => !isCastTrigger(line))
     .join("\n");
