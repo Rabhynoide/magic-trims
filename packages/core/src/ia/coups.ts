@@ -21,7 +21,7 @@ import { activeTurnControl } from "../clock.js";
 import { canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
-import { apresSaut, expandTargetSpecs, rangsFiables, type AdditionalCost, type TargetSpec } from "../effects-types.js";
+import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type TargetSpec } from "../effects-types.js";
 import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
@@ -233,7 +233,6 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
   const out: Target[][] = [];
   const picked: Target[] = [];
   const rangs: number[] = [];
-  const slots = rangsFiables(specs);
   const rec = (i: number): boolean => {
     if (i === specs.length) {
       out.push([...picked]);
@@ -243,7 +242,7 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
     const optional = !!(spec.upTo || spec.anyNumber);
     // Un emplacement facultatif laissé vide : la liste s'arrête là, ou reprend au « target » suivant.
     if (optional) {
-      const next = slots ? (apresSaut(specs, i) ?? specs.length) : specs.length;
+      const next = apresSaut(specs, i) ?? specs.length;
       if (next < specs.length) {
         if (!rec(next)) return false;
       } else {
@@ -255,7 +254,7 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
       // Même objet deux fois pour une même spécification développée : seulement si elle le permet (blessures réparties).
       // Emplacements « distincts » issus d'un même mot « target » (Aether Gale : « six target nonland permanents », 115.3) : jamais deux fois le même objet.
       if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && (specs[rangs[j]!] === spec || (spec.distinct && specs[rangs[j]!]!.distinct && specKey(specs[rangs[j]!]!) === specKey(spec))))) continue;
-      picked.push(i === picked.length ? t : { ...t, slot: i });
+      picked.push(placerCible(specs, i, picked.length, t));
       rangs.push(i);
       const go = rec(i + 1);
       picked.pop();

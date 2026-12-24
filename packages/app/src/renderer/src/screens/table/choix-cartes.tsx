@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { dungeonRooms, counterLabel, apresSaut, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
+import { dungeonRooms, counterLabel, apresSaut, choisiesPourMot, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { Modal } from "../../components/Modal";
 import { abilitySourceName } from "../../cards";
@@ -412,7 +412,7 @@ export function GraveyardTargetPicker(props: { view: GameView }) {
   const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : (spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent) ? ["exile"] : ["graveyard"];
   const index = targeting.index;
   // 115.3 : un objet déjà choisi pour un même mot « target » (ou un même coût) ne peut pas l'être de nouveau.
-  const taken = new Set(spec.distinct ? targeting.chosen.map((t) => t.id) : []);
+  const taken = new Set(spec.distinct ? choisiesPourMot(targeting.specs, targeting.index, targeting.chosen).map((t) => t.id) : []);
   const options = [...visibleCards(view).values()].filter((c) => zones.includes(c.zone) && !taken.has(c.instanceId!) && canTargetCard(view, spec, c, targeting.sourceId));
   // Plusieurs emplacements identiques (« up to six target cards », six cartes à exiler) : un seul passage, un seul Valider.
   const group = targetGroup(targeting.specs, index);

@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
-import { isLegalTarget, matchesPermanent, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
+import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
 import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -741,7 +741,7 @@ export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, even
     // Priest of Forgotten Gods : « any number of target players each … sacrifice » : chaque joueur visé encore légal, dans l'ordre du tour (101.4) ; le rang de place est celui du joueur dans cet ordre.
     const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
     const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
-    const hit = new Set(targets.flatMap((t, i) => (i >= who.targetsFrom && legal[i] && t.kind === "player" ? [t.id] : [])));
+    const hit = new Set(targets.flatMap((t, i) => (depuis(targets, i, who.targetsFrom) && legal[i] && t.kind === "player" ? [t.id] : [])));
     return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => hit.has(player.id) && !player.hasConceded);
   }
   // Archenemy : « each of your other opponents » (les adversaires sauf le joueur ciblé), dans l'ordre du tour.

@@ -1,7 +1,7 @@
 {
  "lot": "n-importe-combien-1",
  "titre": "« any number of », lot 1",
- "moteur": 168,
+ "moteur": 207,
  "cartes": [
   {
    "carte": {
@@ -109,6 +109,7 @@
            "notTypes": [],
            "controller": "notYou"
           },
+          "max": 5,
           "anyNumber": true,
           "repeatable": true
          }

@@ -1,3 +1,4 @@
+import { rangsDepuis } from "../effects.js";
 import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CopyExcept, Effect } from "../effects.js";
@@ -198,7 +199,7 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
     }
     case "copyTargetsFill": {
       let made = 0;
-      for (let i = effect.first; i < targets.length; i++) {
+      for (const i of rangsDepuis(targets, effect.first)) {
         const x = card(i);
         if (!x || x.zone !== "battlefield") continue;
         const { dataId, faceIndex } = copiable(g, x);
@@ -208,7 +209,7 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
       break;
     }
     case "reanimateTargets": {
-      for (let i = effect.first; i < targets.length; i++) {
+      for (const i of rangsDepuis(targets, effect.first)) {
         const x = card(i);
         if (!x || x.zone !== "graveyard") continue;
         const name = cardName(g, x);

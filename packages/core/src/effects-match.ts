@@ -3,7 +3,7 @@ import { basePT, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseCopyExcept } from "./effects-helpers.js";
-import { type Amount, type FilterThreshold, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, specAt } from "./effects-types.js";
+import { type Amount, type FilterThreshold, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { staticsOfKind } from "./statics.js";
@@ -301,8 +301,9 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
     if ((spec?.another || spec?.otherThanPrevious) && targets.slice(0, i).some((u, j) => specAt(specs, rangCible(targets, j)) !== spec && u.kind === t.kind && u.id === t.id)) {
       return "« Another target » : choisis un autre objet que les cibles précédentes.";
     }
-    if (!spec?.distinct) continue;
-    const key = `${t.kind}:${t.id}`;
+    if (!spec?.distinct && !(spec?.anyNumber && !spec.repeatable)) continue;
+    // 601.2c : le même objet peut être choisi une fois pour chaque mot « target » (Filigree Vector : une créature-artefact deux fois).
+    const key = `${t.kind}:${t.id}${rangsFiables(specs) ? "" : `:${rangCible(targets, i)}`}`;
     if (seen.has(key)) return "Un même objet ne peut pas être choisi deux fois pour ces cibles.";
     seen.add(key);
   }
@@ -588,14 +589,16 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
   return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate + entwine;
 }
 
-const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf"];
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "creature", "source"];
 
 /** Change les numéros de cible d'un effet par `f`. */
 function mapTargets<T>(value: T, f: (i: number) => number): T {
   if (!value || typeof value !== "object") return value;
   const copy: Record<string, unknown> = { ...(value as Record<string, unknown>) };
   for (const [k, v] of Object.entries(copy)) {
-    if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = f(v);
+    // Un numéro négatif désigne la source, pas une cible (`moveAllCounters.from`).
+    if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = v < 0 ? v : f(v);
+    else if (k === "targets" && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
     else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = mapTargets(v, f);
   }
   return copy as T;
@@ -665,7 +668,7 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
     const mode = effects.modes.list[i];
     if (!mode) continue;
     const offset = targets.length;
-    targets.push(...(mode.targets ?? []));
+    targets.push(...(mode.targets ?? []).map((t) => (t.ofPlayer !== undefined ? { ...t, ofPlayer: t.ofPlayer + offset } : t)));
     list.push(...mode.effects.map((e) => offsetTargets(e, offset)));
   }
   return { ...effects, targets, effects: list };

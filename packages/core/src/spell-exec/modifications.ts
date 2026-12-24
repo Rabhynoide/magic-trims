@@ -1,7 +1,7 @@
 import { editCardOf, liveCard, editCard } from "../etat-copie.js";
 import { type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
-import { type Effect, KEYWORD_HELP, auraTarget, matchesPermanent } from "../effects.js";
+import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, auraTarget, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
 import { emitAttache, emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
@@ -138,7 +138,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "animate": {
-      const cards = effect.self ? [self] : effect.target !== undefined ? (effect.each ? targets.map((_, i) => (i >= effect.target! ? card(i) : undefined)) : [card(effect.target)]) : allMatching(effect.filter!);
+      const cards = effect.self ? [self] : effect.target !== undefined ? (effect.each ? rangsDepuis(targets, effect.target!).map((i) => card(i)) : [card(effect.target)]) : allMatching(effect.filter!);
       for (let c of cards) {
         if (!c || c.zone !== "battlefield" || c.faceDown) continue;
         const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
@@ -301,7 +301,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "untapTarget": {
-      for (const c of effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]) {
+      for (const c of effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]) {
         if (c && c.zone === "battlefield" && c.tapped) {
           untap(g, c);
           log(g, null, `${cardName(g, c)} se dégage.`);
@@ -335,7 +335,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "tap": {
-      for (const c of effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]) {
+      for (const c of effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]) {
         if (c && c.zone === "battlefield" && !c.tapped) {
           tapCard(g, c);
           log(g, null, `${cardName(g, c)} s'engage.`);
@@ -468,7 +468,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "pumpTarget": {
       // Desperate Stand : « any number of target creatures each get … » : chaque cible encore légale à partir de `target`.
-      const pumped = effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)];
+      const pumped = effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)];
       // Bast, Storm : « +X/+X, where X is … », lu maintenant (une seule fois pour toutes les cibles).
       const x = effect.x ? amountOf(effect.x.amount) : 0;
       for (const c of pumped) {
@@ -691,7 +691,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (effect.fromIndex && typeof effect.permanent === "number") {
         // Coveted Falcon : chaque cible encore légale (toujours à toi) passe sous le contrôle du joueur ciblé.
         const from = effect.permanent;
-        const list = targets.flatMap((tgt, i) => (i >= from && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
+        const list = targets.flatMap((tgt, i) => (depuis(targets, i, from) && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
         let gained = 0;
         for (const c of list) {
           if (!p || c.controllerId !== caster.id) continue;
@@ -747,7 +747,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "takeControl": {
       const chosen = effect.chosen ? (state.randomChosen ? g.cards[state.randomChosen] : undefined) : undefined;
       const host = effect.attached ? (ability ? g.cards[ability.sourceId] : self)?.attachedTo : undefined;
-      const taken = effect.attached ? [host ? g.cards[host] : undefined].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? (effect.fromIndex ? targets.map((_, i) => (i >= effect.target! ? card(i) : undefined)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
+      const taken = effect.attached ? [host ? g.cards[host] : undefined].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? (effect.fromIndex ? rangsDepuis(targets, effect.target!).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
       for (const c of taken) {
         // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
         // Kellogg : « for as long as you control ~ » : l'effet prend fin si la source part ou change de contrôleur (611.2b).
