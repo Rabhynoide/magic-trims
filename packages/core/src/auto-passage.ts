@@ -75,7 +75,7 @@ export function nextAutoStep(g: GameState): ActionEnvelope | null {
 
 /** Ce qui doit changer quand un passage automatique avance la partie (sinon il est sans effet et prend fin). */
 export function progressKey(g: GameState): string {
-  return JSON.stringify([g.turn.number, g.turn.activePlayerId, g.turn.step, g.priority, g.stack]);
+  return JSON.stringify([g.turn.number, g.turn.activePlayerId, g.turn.step, g.combat?.damagePasses ?? [], g.priority, g.stack]);
 }
 
 const AUTO_PASS_TEXTS: Record<AutoPassMode, string> = {

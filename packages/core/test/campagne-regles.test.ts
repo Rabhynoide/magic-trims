@@ -119,8 +119,11 @@ describe("Répartition des blessures en attente d'un attaquant sorti du combat (
     expect(g.players.p2!.hasConceded).toBe(true);
     expect(g.combat?.damagePending).toBeUndefined();
     expect(chooseBotAction(g, "p1")?.type).not.toBe("assignCombatDamage");
+    // 510.4 : la seconde étape des blessures a lieu même sans attaquant restant, puis le combat finit.
     g = act(g, "p1", { type: "nextStep" });
-    expect(g.turn.step).not.toBe("combatDamage");
+    expect(g.combat?.damagePending).toBeUndefined();
+    g = act(g, "p1", { type: "nextStep" });
+    expect(g.turn.step).toBe("endCombat");
   });
 });
 

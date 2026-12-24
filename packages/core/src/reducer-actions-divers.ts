@@ -18,7 +18,7 @@ import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, g
 import { addRevealed, announceReveal, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
 import { missingPerPlayerTarget, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
-import { advanceTurn, extraPhaseNext, followingStep, passTurn } from "./reducer-tour.js";
+import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
 import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, exchangePairLegal, kickedTargetSpecs, legalModes, resolveAbility, targetName } from "./reducer-cibles.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { activateAbility } from "./reducer-activation.js";
@@ -74,10 +74,10 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     assertHandSizeRespected(g);
     if (to === undefined && g.turn.step === "cleanup") return advanceTurn(g, actor, { type: "passTurn" });
     if (to !== undefined && !isTurnStep(to)) throw new ActionError("Étape inconnue.");
-    // Phases supplémentaires (500.8) : la suite peut être une étape plus « tôt » dans la liste (second combat).
+    // La suite peut être une étape plus « tôt » dans la liste (phases supplémentaires, 500.8) ou la même (seconde étape des blessures, 510.4).
     const following = followingStep(g);
-    const target = to ?? (stepIndex(following) < stepIndex(g.turn.step) ? following : TURN_STEPS[stepIndex(g.turn.step) + 1]!);
-    if (stepIndex(target) <= stepIndex(g.turn.step) && !(target === following && extraPhaseNext(g))) {
+    const target = to ?? (stepIndex(following) <= stepIndex(g.turn.step) ? following : TURN_STEPS[stepIndex(g.turn.step) + 1]!);
+    if (stepIndex(target) <= stepIndex(g.turn.step) && target !== following) {
       throw new ActionError("On ne revient pas en arrière dans le tour.");
     }
     advanceTurn(g, actor, { type: "nextStep", to: target });
