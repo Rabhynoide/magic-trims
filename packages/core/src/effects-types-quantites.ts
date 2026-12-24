@@ -201,6 +201,8 @@ export interface ThisWay {
   notTypes?: string[];
   /** Kaya's Wrath : « creatures you controlled that were destroyed this way » (contrôlées juste avant par le contrôleur ; avec `perPlayer` : par chaque joueur, Deadly Tempest). */
   controlled?: boolean;
+  /** « destroyed this way » (701.8) : détruit, quelle que soit la zone d'arrivée. */
+  destroyed?: boolean;
   /** Ceaseless Conflict : « nontoken creature … ». */
   nontoken?: boolean;
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */
