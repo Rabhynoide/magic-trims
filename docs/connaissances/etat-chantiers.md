@@ -8,7 +8,7 @@ Dernière mise à jour : 2026-12-24. **23 072 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 24/12 | Retour du cimetière (#52, PR 940) : Auras Dragon et Sword of the Meek reviennent attachées ; « if this card is in your graveyard … return this card to your hand » | 221 | +11 (23 061 → 23 072) | ~260 cartes à une ligne : « return this card » depuis le cimetière (attaque, conditions d'activation) |
+| 24/12 | Retour du cimetière (#52, PR 941) : Auras Dragon et Sword of the Meek reviennent attachées ; « if this card is in your graveyard … return this card to your hand » | 221 | +11 (23 061 → 23 072) | ~260 cartes à une ligne : « return this card » depuis le cimetière (attaque, conditions d'activation) |
 | 24/12 | Écarts §5-§6, équipes et Anneau (PR 938) : un coéquipier n'est plus un adversaire (102.3), emblème de l'Anneau, « for each opponent » d'un sort à plusieurs cibles | 220 | inchangé (23 061) | `ecarts.md` §5-§6 : contrôle du tour, hors de la partie |
 | 24/12 | Choix du mana dépensé (601.2h, PR 939) : question posée quand la réserve dépasse le coût et que le reste peut différer (`choix-mana.ts`) | 219 | inchangé (23 061) | phyrexian et {2/W} automatiques (`ecarts.md` §7) |
 | 24/12 | Bonus conférés et seigneurs, lot 1 (#55 #56 #60) : « gains your choice of », « also gains » sous condition, doubler la force, « attaquer malgré défenseur », groupes (enchantées, équipées, hors-la-loi, commandants), protections d'Aura 702.16n | 218 | 22 959 → 23 061 | ~950 cartes à une phrase, longue traîne |
