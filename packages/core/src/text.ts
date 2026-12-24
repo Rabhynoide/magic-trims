@@ -64,8 +64,11 @@ export function oracleLines(oracleText: string): string[] {
   return joinModes(oracleText)
     .split("\n")
     .map((raw) => raw.replace(/\([^)]*\)/g, "").trim())
-    .filter(Boolean);
+    .filter((l) => l && !RE_REGLE_DE_CONSTRUCTION.test(l));
 }
+
+/** Hare Apparent, Nazgûl : « A deck can have any number of (up to nine) cards named ~. » : règle de construction (100.2a), appliquée par `deck/validate.ts`, sans effet en jeu. */
+export const RE_REGLE_DE_CONSTRUCTION = /^A deck can have (?:any number of|up to \w+) cards named [^."]+\.$/i;
 
 /** Une carte de Classe : ses lignes « {1}{U}: Level 2 » séparent les niveaux. */
 export function isClassText(oracleText: string): boolean {

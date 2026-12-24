@@ -6,7 +6,7 @@ import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTar
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
-import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
+import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
@@ -223,7 +223,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   let known = 0;
   const unknown: string[] = [];
   // Les mots-clés définis par leur texte de rappel (Afterlife, Vanishing…) : chaque phrase du rappel est vérifiée.
-  for (const raw of joinModes(oracleText).split("\n").map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
+  for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
     const line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
@@ -441,7 +441,7 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
   const items: AbilityReportItem[] = [];
   const spell = RE_EPHEMERE_RITUEL.test(typeLine);
   const overload = spell && overloadCost(oracleText) !== undefined;
-  for (const raw of joinModes(oracleText).split("\n").map((r) => r.replace(/^\d+\+ \| /, ""))) {
+  for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).map((r) => r.replace(/^\d+\+ \| /, ""))) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/,\s*/).map((p) => p.trim());

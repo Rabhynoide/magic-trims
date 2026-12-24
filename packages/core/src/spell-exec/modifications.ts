@@ -315,7 +315,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const onFilter = typeof effect.on === "object" && "filter" in effect.on ? (effect.on as { filter: Parameters<typeof allMatching>[0]; player?: number }) : undefined;
       const victim = onFilter?.player !== undefined ? player(onFilter.player) : undefined;
       if (onFilter?.player !== undefined && !victim) break;
-      const hosts = onFilter ? allMatching(onFilter.filter).filter((h) => !victim || h.controllerId === victim.id) : effect.on === "self" ? (self ? [self] : []) : effect.on === "event" ? (ability?.eventCardId && g.cards[ability.eventCardId] ? [g.cards[ability.eventCardId]!] : []) : [card((effect.on as { target: number }).target)];
+      const hosts = onFilter ? allMatching(onFilter.filter).filter((h) => !victim || h.controllerId === victim.id) : effect.on === "self" ? (self ? [self] : []) : effect.on === "event" ? (ability?.eventCardId && g.cards[ability.eventCardId] ? [g.cards[ability.eventCardId]!] : []) : (effect.on as { each?: boolean }).each ? rangsDepuis(targets, (effect.on as { target: number }).target).map((i) => card(i)) : [card((effect.on as { target: number }).target)];
       const held: string[] = [];
       for (const h of hosts) {
         if (!h || h.zone !== "battlefield") continue;

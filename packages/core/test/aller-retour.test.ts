@@ -12,7 +12,7 @@ describe("Test aller-retour (#845) : lignes lues en partie", () => {
   });
 
   it("un Siège dont la capacité d'arrivée n'est pas lue n'est plus « full » (la capacité 310.12b ne suffit pas)", () => {
-    const s = cardSupport(card("Invasion of Lorwyn", "Battle — Siege", "When this Siege enters, destroy target non-Elf creature an opponent controls with power X or less, where X is the number of lands you control."));
+    const s = cardSupport(card("Invasion fictive", "Battle — Siege", "When this Siege enters, each opponent trades places with a nearby statue."));
     expect(s.level).toBe("partial");
   });
 });

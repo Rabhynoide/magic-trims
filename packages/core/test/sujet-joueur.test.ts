@@ -75,7 +75,9 @@ describe("Sujet joueur normalisé (effects-subject.ts)", () => {
 
   it("une phrase hors des verbes lus reste non reconnue", () => {
     expect(effectsOf("Each player sacrifices a creature and exiles a land.").unknown).toHaveLength(1);
-    expect(effectsOf("Each player discards X cards.").unknown).toHaveLength(1);
+    // « discards X cards » se lit désormais (quantité variable, `countAmount`).
+    expect(effectsOf("Each player discards X cards.").unknown).toHaveLength(0);
+    expect(effectsOf("Each player juggles X cards.").unknown).toHaveLength(1);
   });
 
   it("les cartes dont seule cette phrase manquait sont entièrement gérées", () => {

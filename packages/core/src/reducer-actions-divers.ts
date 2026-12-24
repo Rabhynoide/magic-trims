@@ -19,7 +19,7 @@ import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDo
 import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
-import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, resolveAbility, targetName } from "./reducer-cibles.js";
+import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
 import { activateAbility } from "./reducer-activation.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
 import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-effets.js";
@@ -142,7 +142,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     // Bladegriff Prototype : le joueur de l'événement choisit les cibles (« of that player's choice »).
     if ((ability.targetChooser ?? card.controllerId) !== actor.id) throw new ActionError(ability.targetChooser ? "Seul le joueur blessé choisit les cibles de cette capacité." : "Seul le contrôleur de la capacité choisit ses cibles.");
     const raw = abilityEffects(g, card);
-    const effects = raw && raw.targets.some((s) => s.maxKicks || s.maxEventAmount) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets, ability.eventAmount ?? 0) } : raw;
+    const effects = raw && raw.targets.some(nombreFixeSurLaPile) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets, ability.eventAmount ?? 0, card) } : raw;
     const maxTargets = effects ? emplacementsCibles(g, effects.targets, actor.id).length : 0;
     if (!effects || !(rangsValides(effects.targets, maxTargets, targets) ?? (targets.length <= maxTargets && targets.length >= requiredTargets(effects.targets)))) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.

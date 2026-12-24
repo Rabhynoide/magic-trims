@@ -37,7 +37,7 @@ export type EffectPart2 =
   /** Decompose, Dwell on the Past, Footbottom Feast : toutes les cartes de cimetière visées à partir de l'indice `first` (autant que voulu, `TargetSpec.anyNumber`) partent au même endroit. */
   /** Overseer of Vault 76 : « you may remove three quest counters from among permanents you control » (payé à la résolution ; `state.paid` si retirés). */
   | { type: "removeCountersAmong"; kind: string; count: number; optional?: boolean }
-  | { type: "graveyardCards"; first: number; to: "exile" | "library" | "libraryTop" | "libraryBottom" | "hand" | /** Marshal's Anthem : sous le contrôle du lanceur. */ "battlefield" }
+  | { type: "graveyardCards"; first: number; to: "exile" | "library" | "libraryTop" | "libraryBottom" | "hand" | /** Marshal's Anthem : sous le contrôle du lanceur. */ "battlefield"; /** Expel the Interlopers : « … to the battlefield tapped ». */ tapped?: boolean }
   /** Cavalier of Dawn : le contrôleur de la cible (détruite) crée un jeton. */
   /** Cavalier of Thorns : révéler N cartes, un terrain sur le champ de bataille, le reste au cimetière. */
   | { type: "revealLandRestGraveyard"; count: number }

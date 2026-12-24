@@ -1,6 +1,7 @@
 /** Lecture des filtres de permanents et des listes de types (« creature or land you control »). */
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, DigPick, PermanentFilter, TargetSpec } from "./effects-types.js";
+import { libelleSeuil } from "./effects-types-filtres.js";
 import { RE_EPHEMERE_RITUEL_MIN } from "./motifs-types.js";
 
 const NUMBERS: Record<string, number> = {
@@ -319,6 +320,12 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   if (mvx) {
     filter.manaValueX = mvx[1] ? "max" : "eq";
     t = t.slice(0, mvx.index);
+  }
+  // Killing Glare : « with power X or less » ; Ent-Draught Basin : « with power X » (le X du sort ou de la capacité) : seuil variable.
+  const statX = / with (mana value|power|toughness) x(?: or (less|greater))?$/.exec(t);
+  if (statX && !filter.threshold) {
+    filter.threshold = { stat: statX[1] === "mana value" ? "manaValue" : (statX[1] as "power" | "toughness"), cmp: statX[2] === "less" ? "le" : statX[2] === "greater" ? "ge" : "eq", amount: "X" };
+    t = t.slice(0, statX.index);
   }
   const mv = / with mana value (\d+) or (greater|less)$/.exec(t);
   if (mv) {
@@ -746,7 +753,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
-  if (f.threshold) label += ` (${{ manaValue: "valeur de mana", power: "force", toughness: "endurance" }[f.threshold.stat]} ${{ le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" }[f.threshold.cmp]} une quantité)`;
+  if (f.threshold) label += ` (${libelleSeuil(f.threshold)})`;
   if (f.manaValueX) label += f.manaValueX === "max" ? " de valeur de mana X ou moins" : " de valeur de mana X";
   // Pendelhaven : « 1/1 creature ».
   if (f.minPower !== undefined && f.minPower === f.maxPower && f.minToughness !== undefined && f.minToughness === f.maxToughness) return `${label} ${f.minPower}/${f.minToughness}`;
@@ -772,10 +779,12 @@ export function setThresholdQuantityParser(f: (text: string) => Amount | null): 
   thresholdQuantity = f;
 }
 /** « with power greater than the number of cards in your hand » (`brut` : casse d'origine, `lower` : le même texte en minuscules) → seuil, ou `null`. */
-function thresholdOf(brut: string, lower: string): PermanentFilter["threshold"] | null {
+export function thresholdOf(brut: string, lower: string): PermanentFilter["threshold"] | null {
   const m = /^with (mana value|power|toughness) (less than or equal to|less than|greater than or equal to|greater than|equal to) (.+)$/.exec(lower);
   if (!m || !thresholdQuantity || brut.length !== lower.length) return null;
-  const q = thresholdQuantity(brut.slice(brut.length - m[3]!.length));
+  // « the number of counters on that creature » (Puca's Covenant) : l'objet de l'événement, que `thresholdValue` ne sait pas lire.
+  if (/\bthat (?:creature|permanent|card|artifact|player)\b/.test(m[3]!)) return null;
+  const q = m[3] === "x" ? "X" : thresholdQuantity(brut.slice(brut.length - m[3]!.length));
   if (q === null || !thresholdAmountSupported(q)) return null;
   const cmp = ({ "less than or equal to": "le", "less than": "lt", "greater than or equal to": "ge", "greater than": "gt", "equal to": "eq" } as const)[m[2] as "less than"];
   return { stat: m[1] === "mana value" ? "manaValue" : (m[1] as "power" | "toughness"), cmp, amount: q };
@@ -783,9 +792,17 @@ function thresholdOf(brut: string, lower: string): PermanentFilter["threshold"] 
 
 /** Quantités qu'un seuil sait évaluer au ciblage comme à la résolution (`thresholdValue` d'`effects-match.ts`). */
 function thresholdAmountSupported(a: Amount): boolean {
-  if (typeof a === "number" || a === "hand") return true;
-  if (typeof a !== "object" || !("q" in a) || a.negative || a.half) return false;
-  return "count" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
+  if (typeof a === "number" || a === "hand" || a === "X") return true;
+  if (typeof a !== "object" || ("half" in a && a.half) || a.negative) return false;
+  if ("perPermanent" in a) return a.ofPlayer === undefined;
+  if (!("q" in a)) return false;
+  if ("stat" in a.q) return a.q.of === "self";
+  return "count" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
+}
+
+/** La même liste, plus la quantité de l'événement (« the number of cards looked at while scrying this way ») : `TargetSpec.maxOf`. */
+export function quantiteDeSeuil(a: Amount): boolean {
+  return thresholdAmountSupported(a) || a === "event" || (typeof a === "object" && "q" in a && "eventAmount" in a.q && !a.negative && !a.half);
 }
 
 export const neg = (a: Amount): Amount => (a === "X" ? "-X" : a === "event" ? "-event" : -(a as number));
