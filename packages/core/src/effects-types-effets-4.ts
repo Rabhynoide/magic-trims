@@ -48,7 +48,7 @@ export type EffectPart4 =
   | { type: "putSelfFromHand" }
   /** Kozilek's Command : « Target player scries X » (701.22) : c'est le joueur visé qui range les cartes du dessus, une question (secrète) par carte, pendant la résolution. */
   | { type: "scryPlayer"; who: Who; count: Amount }
-  | { type: "returnSelfToBattlefield"; faceChoice: boolean; /** Retrofitted Transmogrant : « with two +1/+1 counters on it ». */ counters?: { kind: string; n: number }; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean; /** Journey to Eternity : « return this card to the battlefield transformed under your control » (712.14a ; sous le contrôle du contrôleur de la capacité). */ transformed?: boolean; underYou?: boolean }
+  | { type: "returnSelfToBattlefield"; faceChoice: boolean; /** Retrofitted Transmogrant : « with two +1/+1 counters on it ». */ counters?: { kind: string; n: number }; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean; /** Journey to Eternity : « return this card to the battlefield transformed under your control » (712.14a ; sous le contrôle du contrôleur de la capacité). */ transformed?: boolean; underYou?: boolean; /** Gryff's Boon : « attached to target creature » (n° de la cible). */ attachTo?: number }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
   /** `x` : « ~ gets +1/+0 until end of turn for each creature you control », « ~ gets +X/+X …, where X is … » (quantité lue à la résolution). */

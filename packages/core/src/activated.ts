@@ -322,8 +322,11 @@ function parseActivationCost(text: string): ActivationCost | null {
     } else if ((m = /^sacrifice (two|three|four|five|six|seven|eight|nine|ten) (other )?(.+)$/i.exec(part))) {
       // Metalwork Colossus : « Sacrifice two artifacts » ; Eldrazi Ravager : « Sacrifice two Eldrazi » (pluriel invariable) ; Falkenrath Forebear : « Sacrifice two Blood tokens ».
       // Voldaren Pariah : « Sacrifice three other creatures » (la source n'en fait pas partie).
-      const filter = parsePermanentFilterText(m[3]!.replace(/s$/, "")) ?? parsePermanentFilterText(m[3]!);
-      if (!filter) return null;
+      // « two Blood tokens » : le sous-type, en jeton.
+      const jetons = /^([A-Z][a-z]+) tokens$/.exec(m[3]!);
+      const lu = jetons ? parsePermanentFilterText(jetons[1]!) : parsePermanentFilterText(m[3]!.replace(/s$/, "")) ?? parsePermanentFilterText(m[3]!);
+      if (!lu) return null;
+      const filter = jetons ? { ...lu, token: true } : lu;
       cost.sacrifice = { ...filter, controller: "you" };
       if (m[2]) cost.sacrificeOther = true;
       cost.sacrificeCount = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1]!.toLowerCase()]!;
@@ -664,6 +667,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     body = body.replace(/\s*Activate only during your turn, before attackers are declared\.?$/i, "");
   }
   let onlyUpkeep = false;
+  // Ashen Ghoul : « Activate only during your upkeep and only if … » : deux restrictions.
+  body = body.replace(/(\s*)Activate only during your upkeep and only if (.+?)\.?$/i, "$1Activate only if $2. Activate only during your upkeep.");
   if (/\s*Activate only during your upkeep\.?$/i.test(body)) {
     ownTurn = true;
     onlyUpkeep = true;

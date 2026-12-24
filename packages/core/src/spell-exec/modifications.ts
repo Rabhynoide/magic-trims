@@ -6,7 +6,7 @@ import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, knownKeyword, auraTarge
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
 import { emitAttache, emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
-import type { CardInstance, GameState } from "../types.js";
+import type { CardInstance, GameState, PlayerId } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
@@ -51,6 +51,22 @@ export function attachByEffect(g: GameState, attachment: CardInstance, host: { k
   log(g, null, `${cardName(g, a)} est attaché(e) à ${cardName(g, target)}.`);
   noteAttached(g, a);
   return true;
+}
+
+/** 303.4i : cette Aura (hors du champ de bataille) peut-elle arriver attachée à ce permanent (« Enchant », protection) ? */
+export function peutEnchanter(g: GameState, aura: CardInstance, host: CardInstance, controllerId: PlayerId): boolean {
+  const data = g.cardData[aura.cardId];
+  const spec = auraTarget(currentTypeLine(g, aura), data?.faces?.[aura.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  return !!spec?.permanent && matchesPermanent(g, host, spec.permanent, controllerId) && !protectedFromObject(g, host, aura);
+}
+
+/** Une Aura qui vient d'arriver s'attache à l'hôte annoncé (vérifié avant par `peutEnchanter`). */
+export function enchanter(g: GameState, aura: CardInstance, host: CardInstance): void {
+  const a = editCardOf(g, aura);
+  a.attachedTo = host.instanceId;
+  emitAttache(g, a);
+  a.timestamp = nextTimestamp(g);
+  log(g, null, `${cardName(g, a)} arrive attachée à ${cardName(g, host)}.`);
 }
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */

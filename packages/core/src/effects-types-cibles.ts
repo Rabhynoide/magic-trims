@@ -54,6 +54,12 @@ export interface TargetSpec {
   onlyPermanentOrPlayer?: boolean;
   /** Reunion of the House : « any number of target creature cards with total power 10 or less » (force totale des cibles de cette spécification). */
   maxTotalPower?: number;
+  /** Patch Up : « with total mana value 3 or less » (valeur de mana totale des cibles de cette spécification). */
+  maxTotalManaValue?: number;
+  /** Behold the Sinister Six! : « with different names ». */
+  differentNames?: boolean;
+  /** Return from Extinction : « two target creature cards that share a creature type ». */
+  shareCreatureType?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */

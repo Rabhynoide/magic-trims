@@ -1,0 +1,5116 @@
+{
+ "lot": "retour-cimetiere-2",
+ "titre": "Retour du cimetière, lot 2 (#52)",
+ "moteur": 222,
+ "cartes": [
+  {
+   "carte": {
+    "id": "6b26c05b-f166-40ab-9693-2129b4bf75e9",
+    "oracleId": "451e8ece-7389-4d52-8bc9-450cb5e53e6a",
+    "name": "Ascend from Avernus",
+    "manaCost": "{X}{W}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Return all creature and planeswalker cards with mana value X or less from your graveyard to the battlefield. Exile Ascend from Avernus.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "5",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardAll",
+       "filter": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "whose": "you",
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": "X"
+        }
+       },
+       "to": "battlefield"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65373ddc-7ca0-4284-be3c-ebdd09c1ccb3",
+    "oracleId": "46fbcbdf-73d0-4fa2-8db7-3b19bfc7ac22",
+    "name": "Ashen Ghoul",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Zombie",
+    "oracleText": "Haste\n{B}: Return this card from your graveyard to the battlefield. Activate only during your upkeep and only if three or more creature cards are above this card.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "78",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{B}: Return this card from your graveyard to the battlefield. Activate only during your upkeep and only if three or more creature cards are above this card.",
+       "costText": "{B}",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "ownTurn": true,
+       "onlyUpkeep": true,
+       "activateIf": {
+        "kind": "cimetiereSource",
+        "auDessus": 3
+       }
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1919bfec-1906-4178-ad32-d4589842e563",
+    "oracleId": "6fa27f8a-bade-460f-853a-abc1c05c946a",
+    "name": "Behold the Sinister Six!",
+    "manaCost": "{6}{B}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to six target creature cards with different names from your graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "51",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "anyNumber": true,
+       "distinct": true,
+       "max": 6,
+       "differentNames": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "graveyardCards",
+       "first": 0,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9c6e19a1-b9ea-4724-96d6-63c4b4967257",
+    "oracleId": "8f59e4d9-67ba-4dc6-ae3e-183e63673318",
+    "name": "Corpse Cur",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Phyrexian Dog",
+    "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhen this creature enters, you may return target creature card with infect from your graveyard to your hand.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Infect"
+    ],
+    "commanderLegality": "legal",
+    "set": "som",
+    "collectorNumber": "147",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may return target creature card with infect from your graveyard to your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature avec infect de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you",
+           "withKeyword": "infect"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "aaed9b00-f6a1-4023-b9b9-22d904fe5271",
+    "oracleId": "59b02ca7-e7bd-4820-ac32-87ea1a8c64c0",
+    "name": "Corpse Dance",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Buyback {2} (You may pay an additional {2} as you cast this spell. If you do, put this card into your hand as it resolves.)\nReturn the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Buyback"
+    ],
+    "commanderLegality": "legal",
+    "set": "tpr",
+    "collectorNumber": "89",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "returnRandomFromGraveyard",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "to": "battlefield",
+       "top": true
+      },
+      {
+       "type": "pumpEvent",
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "haste"
+       ]
+      },
+      {
+       "type": "delayedObject",
+       "text": "Exile ~",
+       "step": "end",
+       "of": "event"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "861e8c51-0cda-497a-b289-a9f678f0e328",
+    "oracleId": "76ee013d-5293-4432-b425-649a2e82bd74",
+    "name": "Crop Sigil",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Enchantment",
+    "oracleText": "At the beginning of your upkeep, you may mill a card.\nDelirium — {2}{G}, Sacrifice this enchantment: Return up to one target creature card and up to one target land card from your graveyard to your hand. Activate only if there are four or more card types among cards in your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Delirium",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "emn",
+    "collectorNumber": "153",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may mill a card.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "Delirium — {2}{G}, Sacrifice this enchantment: Return up to one target creature card and up to one target land card from your graveyard to your hand. Activate only if there are four or more card types among cards in your graveyard.",
+       "costText": "{2}{G}, Sacrifice ~",
+       "cost": {
+        "mana": "{2}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "upTo": true
+         },
+         {
+          "label": "carte de terrain de ton cimetière",
+          "graveyard": {
+           "types": [
+            "land"
+           ],
+           "whose": "you"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyardTypes"
+        },
+        "min": 4
+       }
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "fed77513-94ab-44e2-b9a1-30ba927cd6ee",
+    "oracleId": "e5762815-5fc3-4ae7-abee-69f27c5e4e90",
+    "name": "Cult Conscript",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Creature — Skeleton Warrior",
+    "oracleText": "This creature enters tapped.\n{1}{B}: Return this card from your graveyard to the battlefield. Activate only if a non-Skeleton creature died under your control this turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "88",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{B}: Return this card from your graveyard to the battlefield. Activate only if a non-Skeleton creature died under your control this turn.",
+       "costText": "{1}{B}",
+       "cost": {
+        "mana": "{1}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "journal",
+        "fait": "part",
+        "min": 1,
+        "filtre": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "notSubtype": "Skeleton"
+        },
+        "qui": "you",
+        "vers": "graveyard"
+       }
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5f2facfb-dfde-4e5b-8f6d-4fabb4c85519",
+    "oracleId": "7bc3f92f-68a2-4934-afc4-89f6d0e8cf98",
+    "name": "Dusk // Dawn",
+    "manaCost": "{2}{W}{W} // {3}{W}{W}",
+    "manaValue": 9,
+    "typeLine": "Sorcery // Sorcery",
+    "oracleText": "Destroy all creatures with power 3 or greater.\n//\nAftermath (Cast this spell only from your graveyard. Then exile it.)\nReturn all creature cards with power 2 or less from your graveyard to your hand.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Aftermath"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkc",
+    "collectorNumber": "61",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Dusk",
+      "manaCost": "{2}{W}{W}",
+      "typeLine": "Sorcery",
+      "oracleText": "Destroy all creatures with power 3 or greater.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033",
+       "normal": "https://cards.scryfall.io/normal/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033",
+       "large": "https://cards.scryfall.io/large/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033"
+      }
+     },
+     {
+      "name": "Dawn",
+      "manaCost": "{3}{W}{W}",
+      "typeLine": "Sorcery",
+      "oracleText": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nReturn all creature cards with power 2 or less from your graveyard to your hand.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033",
+       "normal": "https://cards.scryfall.io/normal/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033",
+       "large": "https://cards.scryfall.io/large/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/5/f/5f2facfb-dfde-4e5b-8f6d-4fabb4c85519.jpg?1783913033"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "minPower": 3
+       }
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you",
+        "maxPower": 2
+       },
+       "to": "hand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "12c8f2cc-ac9d-4cf6-9025-efe366b4e07f",
+    "oracleId": "95e1c368-b58a-4e69-9583-587560ad558d",
+    "name": "Eagle's Rescue",
+    "manaCost": "{2}{W/U}{W/U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+2 and has flying.\n{2}{W/U}{W/U}: Return this card from your graveyard to the battlefield attached to target creature you control with power 1 or less. Activate only as a sorcery.",
+    "colors": [
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "hob",
+    "collectorNumber": "155",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{W/U}{W/U}: Return this card from your graveyard to the battlefield attached to target creature you control with power 1 or less. Activate only as a sorcery.",
+       "costText": "{2}{W/U}{W/U}",
+       "cost": {
+        "mana": "{2}{W/U}{W/U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature à enchanter",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "maxPower": 1
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "attachTo": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 2,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ec435e54-628a-43bd-8804-cbc37e375bce",
+    "oracleId": "4dfd33e8-7e30-493b-8564-f7df5f0257aa",
+    "name": "Edgewall Inn",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped.\nAs this land enters, choose a color.\n{T}: Add one mana of the chosen color.\n{3}, {T}, Sacrifice this land: Return target card that has an Adventure from your graveyard to your hand.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "255",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Add one mana of the chosen color.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [
+         "Add one mana of the chosen color."
+        ]
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": true,
+       "equip": false
+      },
+      {
+       "text": "{3}, {T}, Sacrifice this land: Return target card that has an Adventure from your graveyard to your hand.",
+       "costText": "{3}, {T}, Sacrifice ~",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte avec une Aventure de ton cimetière",
+          "graveyard": {
+           "types": [],
+           "whose": "you",
+           "adventure": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      },
+      {
+       "kind": "chooseType",
+       "what": "color"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e41cbd0b-9f54-4e8f-9a4b-fed8e435a2e0",
+    "oracleId": "49e0af9d-eb76-4ad6-b60a-430ae353728c",
+    "name": "Empty the Catacombs",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player returns all creature cards from their graveyard to their hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "86",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "any"
+       },
+       "to": "hand"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "451559d0-b62d-4757-8eb5-f6b0e240899c",
+    "oracleId": "940080ce-c504-48c8-a763-326fef907217",
+    "name": "Falkenrath Forebear",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Vampire",
+    "oracleText": "Flying\nThis creature can't block.\nWhenever this creature deals combat damage to a player, create a Blood token.\n{B}, Sacrifice two Blood tokens: Return this card from your graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "vow",
+    "collectorNumber": "111",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player, create a Blood token.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Blood",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{B}, Sacrifice two Blood tokens: Return this card from your graveyard to the battlefield.",
+       "costText": "{B}, Sacrifice two Blood tokens",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "subtype": "Blood",
+         "token": true,
+         "controller": "you"
+        },
+        "sacrificeCount": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "restriction",
+       "block": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "afd27b8d-3c1f-401b-aad1-268a7aa79f0f",
+    "oracleId": "5fd78088-53db-453b-90a3-b8426b0a8269",
+    "name": "Fell Shepherd",
+    "manaCost": "{5}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Creature — Avatar",
+    "oracleText": "Whenever this creature deals combat damage to a player, you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn.\n{B}, Sacrifice another creature: Target creature gets -2/-2 until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c13",
+    "collectorNumber": "78",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player, you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "graveyardAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "fromBattlefieldThisTurn": true,
+           "whose": "you"
+          },
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "{B}, Sacrifice another creature: Target creature gets -2/-2 until end of turn.",
+       "costText": "{B}, Sacrifice another creature",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": -2,
+          "toughness": -2,
+          "keywords": []
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "1ad217fe-9309-4c67-8a6a-cfb8b1ce91f1",
+    "oracleId": "c8c5cd28-4f27-424d-92bc-e7d6f15a5f9f",
+    "name": "Forcemage Advocate",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Centaur Shaman",
+    "oracleText": "{T}: Return target card from an opponent's graveyard to their hand. Put a +1/+1 counter on target creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "116",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Return target card from an opponent's graveyard to their hand. Put a +1/+1 counter on target creature.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          }
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "counterTarget",
+          "target": 1,
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "0a721695-8734-47bf-a74d-0dd619f68bde",
+    "oracleId": "bb7389fa-ab01-4ca2-bd18-03cf5b4cedf6",
+    "name": "Gleancrawler",
+    "manaCost": "{3}{B/G}{B/G}{B/G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Insect Horror",
+    "oracleText": "({B/G} can be paid with either {B} or {G}.)\nTrample\nAt the beginning of your end step, return to your hand all creature cards in your graveyard that were put there from the battlefield this turn.",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "ddj",
+    "collectorNumber": "64",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, return to your hand all creature cards in your graveyard that were put there from the battlefield this turn.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "graveyardAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "fromBattlefieldThisTurn": true,
+           "whose": "you"
+          },
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a01e7a3f-9654-4f72-8adc-20dad0b5d14e",
+    "oracleId": "f62f3f4e-d506-43a9-91d8-bbc86e0a9167",
+    "name": "Gryff's Boon",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+0 and has flying.\n{3}{W}: Return this card from your graveyard to the battlefield attached to target creature. Activate only as a sorcery.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "25",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{W}: Return this card from your graveyard to the battlefield attached to target creature. Activate only as a sorcery.",
+       "costText": "{3}{W}",
+       "cost": {
+        "mana": "{3}{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature à enchanter",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "attachTo": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 1,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dc3e3b18-bf00-4f1a-9918-9a0e9d75b747",
+    "oracleId": "3aa709b5-0465-4103-aea1-8cfb15086f76",
+    "name": "Halimar Tidecaller",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard Ally",
+    "oracleText": "When this creature enters, you may return target card with awaken from your graveyard to your hand.\nLand creatures you control have flying.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bfz",
+    "collectorNumber": "79",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may return target card with awaken from your graveyard to your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte avec awaken de ton cimetière",
+          "graveyard": {
+           "types": [],
+           "whose": "you",
+           "withKeyword": "awaken"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature",
+          "land"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [
+        "flying"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c3dba1c4-ee9a-4ea6-bf66-f639d38711cd",
+    "oracleId": "62855d00-4a6b-45a5-a1c0-2e7699e821cb",
+    "name": "Herald of the Forgotten",
+    "manaCost": "{6}{W}{W}",
+    "manaValue": 8,
+    "typeLine": "Creature — Cat Beast",
+    "oracleText": "Flying\nWhen this creature enters, if you cast it, return any number of target permanent cards with cycling abilities from your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "c20",
+    "collectorNumber": "27",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, if you cast it, return any number of target permanent cards with cycling abilities from your graveyard to the battlefield.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you",
+        "ifCast": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de permanent avec cycling de ton cimetière",
+          "graveyard": {
+           "types": [
+            "artifact",
+            "creature",
+            "enchantment",
+            "land",
+            "planeswalker",
+            "battle"
+           ],
+           "whose": "you",
+           "permanent": "any",
+           "withKeyword": "cycling"
+          },
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "graveyardCards",
+          "first": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "30be9a07-5803-4bef-9313-391c926bfcec",
+    "oracleId": "8571bd94-66c0-4cca-b10f-2c34062d008e",
+    "name": "Interceptor, Shadow's Hound",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Dog",
+    "oracleText": "Menace\nAssassins you control have menace.\nWhenever you attack with one or more legendary creatures, you may pay {2}{B}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "47",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you attack with one or more legendary creatures, you may pay {2}{B}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+       "condition": {
+        "on": "attack",
+        "whose": "you",
+        "attackersWith": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "legendary": true
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "tapped": true,
+          "attacking": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{2}{B}",
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Assassin"
+        }
+       ],
+       "keywords": [
+        "menace"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5c99c962-aa33-4e19-96b2-7a05b97d06d4",
+    "oracleId": "f8cf31db-6c33-4bfb-a24c-f22644ccd377",
+    "name": "Iridescent Drake",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Drake",
+    "oracleText": "Flying\nWhen this creature enters, put target Aura card from a graveyard onto the battlefield under your control attached to this creature.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "uma",
+    "collectorNumber": "59",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, put target Aura card from a graveyard onto the battlefield under your control attached to this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte Aura d'un cimetière",
+          "graveyard": {
+           "types": [],
+           "subtype": "Aura",
+           "whose": "any"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield",
+          "yourControl": true,
+          "attach": "source"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "457fdbb9-5439-460f-8e37-176f8919362c",
+    "oracleId": "f4629329-a79b-4460-a1bc-9ae0f59adf5a",
+    "name": "Joshua, Phoenix's Dominant // Phoenix, Warden of Fire",
+    "manaCost": "{1}{R}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Noble Wizard // Legendary Enchantment Creature — Saga Phoenix",
+    "oracleText": "When Joshua enters, discard up to two cards, then draw that many cards.\n{3}{R}{W}, {T}: Exile Joshua, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery.\n//\n(As this Saga enters and after your draw step, add a lore counter.)\nI, II — Rising Flames — Phoenix deals 2 damage to each opponent.\nIII — Flames of Rebirth — Return any number of target creature cards with total mana value 6 or less from your graveyard to the battlefield. Exile Phoenix, then return it to the battlefield (front face up).\nFlying, lifelink",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Lifelink",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "229",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Joshua, Phoenix's Dominant",
+      "manaCost": "{1}{R}{W}",
+      "typeLine": "Legendary Creature — Human Noble Wizard",
+      "oracleText": "When Joshua enters, discard up to two cards, then draw that many cards.\n{3}{R}{W}, {T}: Exile Joshua, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery.",
+      "power": "3",
+      "toughness": "4",
+      "colors": [
+       "R",
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574",
+       "normal": "https://cards.scryfall.io/normal/front/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574",
+       "large": "https://cards.scryfall.io/large/front/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574"
+      }
+     },
+     {
+      "name": "Phoenix, Warden of Fire",
+      "manaCost": "",
+      "typeLine": "Legendary Enchantment Creature — Saga Phoenix",
+      "oracleText": "(As this Saga enters and after your draw step, add a lore counter.)\nI, II — Rising Flames — Phoenix deals 2 damage to each opponent.\nIII — Flames of Rebirth — Return any number of target creature cards with total mana value 6 or less from your graveyard to the battlefield. Exile Phoenix, then return it to the battlefield (front face up).\nFlying, lifelink",
+      "power": "4",
+      "toughness": "4",
+      "colors": [
+       "R",
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574",
+       "normal": "https://cards.scryfall.io/normal/back/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574",
+       "large": "https://cards.scryfall.io/large/back/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/4/5/457fdbb9-5439-460f-8e37-176f8919362c.jpg?1783906574"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Joshua enters, discard up to two cards, then draw that many cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 2,
+          "optional": true,
+          "thenDrawThatMany": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{3}{R}{W}, {T}: Exile Joshua, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery.",
+       "costText": "{3}{R}{W}, {T}",
+       "cost": {
+        "mana": "{3}{R}{W}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileSelfPermanent"
+         },
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": true,
+          "transformed": true
+         }
+        ],
+        "unknown": [],
+        "exileSelf": true
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "I, II — Rising Flames — Phoenix deals 2 damage to each opponent.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1,
+         2
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "opponents"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "III — Flames of Rebirth — Return any number of target creature cards with total mana value 6 or less from your graveyard to the battlefield. Exile Phoenix, then return it to the battlefield.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         3
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "anyNumber": true,
+          "distinct": true,
+          "maxTotalManaValue": 6
+         }
+        ],
+        "effects": [
+         {
+          "type": "graveyardCards",
+          "first": 0,
+          "to": "battlefield"
+         },
+         {
+          "type": "exileSelfPermanent"
+         },
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": true
+         }
+        ],
+        "unknown": [],
+        "exileSelf": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "70476534-2fc7-4872-a009-3380dd5ce2ab",
+    "oracleId": "8f85088c-256d-4925-a4dd-aafcc2632282",
+    "name": "Magnetic Snuffler",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "When this creature enters, return target Equipment card from your graveyard to the battlefield attached to this creature.\nWhenever you sacrifice an artifact, put a +1/+1 counter on this creature.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "254",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, return target Equipment card from your graveyard to the battlefield attached to this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte Equipment de ton cimetière",
+          "graveyard": {
+           "types": [],
+           "subtype": "Equipment",
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield",
+          "attach": "source"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you sacrifice an artifact, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "sacrificed",
+        "whose": "you",
+        "nontoken": false,
+        "subtype": "artifact"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d0a8508d-25a7-4fb2-8aa3-349275f80c42",
+    "oracleId": "888ccda6-896f-40f3-93a1-efc48254af34",
+    "name": "Make a Wish",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Return two cards at random from your graveyard to your hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "isd",
+    "collectorNumber": "192",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "returnRandomFromGraveyard",
+       "filter": {
+        "types": [],
+        "whose": "you"
+       },
+       "to": "hand",
+       "count": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "044dd138-fc8e-4a24-ad6d-2df71f94c0c0",
+    "oracleId": "9d2b9f3b-9ba1-4f28-8cd9-490803190e24",
+    "name": "March from the Tomb",
+    "manaCost": "{3}{W}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Return any number of target Ally creature cards with total mana value 8 or less from your graveyard to the battlefield.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bfz",
+    "collectorNumber": "214",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature Ally de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "subtype": "Ally",
+        "whose": "you"
+       },
+       "anyNumber": true,
+       "distinct": true,
+       "maxTotalManaValue": 8
+      }
+     ],
+     "effects": [
+      {
+       "type": "graveyardCards",
+       "first": 0,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "73903784-06c9-48ec-9d4a-e78461903617",
+    "oracleId": "3a16bdda-8499-47e4-b870-b9576f4c1a83",
+    "name": "Master of Death",
+    "manaCost": "{1}{U}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Zombie Wizard",
+    "oracleText": "When this creature enters, surveil 2. (Look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)\nAt the beginning of your upkeep, if this card is in your graveyard, you may pay 1 life. If you do, return it to your hand.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Surveil"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkc",
+    "collectorNumber": "216",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, surveil 2.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2,
+          "surveil": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "At the beginning of your upkeep, if this card is in your graveyard, you may pay 1 life. If you do, return it to your hand.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payLife": 1,
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0831f747-b3e5-4e5f-9cc2-ad581a90797a",
+    "oracleId": "7fe9d30f-c778-4769-a3ae-3cb48cd23e07",
+    "name": "Mistmoon Griffin",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Griffin",
+    "oracleText": "Flying\nWhen this creature dies, exile it, then return the top creature card of your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "vma",
+    "collectorNumber": "34",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, exile it, then return the top creature card of your graveyard to the battlefield.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileEventCard"
+         },
+         {
+          "type": "returnRandomFromGraveyard",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "to": "battlefield",
+          "top": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "714ba062-f8ae-4ae6-a1c2-8fa093cc0fb2",
+    "oracleId": "3c4d5392-27cf-492e-9ae1-dee330b82223",
+    "name": "Moldgraf Monstrosity",
+    "manaCost": "{4}{G}{G}{G}",
+    "manaValue": 7,
+    "typeLine": "Creature — Insect",
+    "oracleText": "Trample\nWhen this creature dies, exile it, then return two creature cards at random from your graveyard to the battlefield.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsc",
+    "collectorNumber": "83",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "8"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, exile it, then return two creature cards at random from your graveyard to the battlefield.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileEventCard"
+         },
+         {
+          "type": "returnRandomFromGraveyard",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "to": "battlefield",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f53472b7-53da-4833-b7f9-204706dfb721",
+    "oracleId": "dfa8c557-f2f5-4763-85c7-e2ec14d9e6b6",
+    "name": "Murasa Sproutling",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Plant Elemental",
+    "oracleText": "Kicker {1}{G} (You may pay an additional {1}{G} as you cast this spell.)\nWhen this creature enters, if it was kicked, return target card with a kicker ability from your graveyard to your hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "196",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, if it was kicked, return target card with a kicker ability from your graveyard to your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte avec kicker de ton cimetière",
+          "graveyard": {
+           "types": [],
+           "whose": "you",
+           "withKeyword": "kicker"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifKicked": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "82f1f3e1-d986-4c0b-850e-5e8f2eaa0642",
+    "oracleId": "194e2563-c0bf-4151-bbb0-0d626130b055",
+    "name": "Nether Spirit",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "At the beginning of your upkeep, if this card is the only creature card in your graveyard, you may return this card to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh1",
+    "collectorNumber": "98",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, if this card is the only creature card in your graveyard, you may return this card to the battlefield.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "fromGraveyard": true,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "cimetiereSource",
+          "seule": true
+         }
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65cfd454-5bc3-456c-9ca2-151af99f69ce",
+    "oracleId": "d03fd358-ff3f-45ab-9601-07dbb535cb51",
+    "name": "No Rest for the Wicked",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Sacrifice this enchantment: Return to your hand all creature cards in your graveyard that were put there from the battlefield this turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "165",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this enchantment: Return to your hand all creature cards in your graveyard that were put there from the battlefield this turn.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "graveyardAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "fromBattlefieldThisTurn": true,
+           "whose": "you"
+          },
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f9b6338c-3ddf-47e2-8e03-ad536bcf474c",
+    "oracleId": "558568a6-5e22-482f-9096-e76682965c21",
+    "name": "Nullmage Advocate",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Insect Druid",
+    "oracleText": "{T}: Return two target cards from an opponent's graveyard to their hand. Destroy target artifact or enchantment.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "pca",
+    "collectorNumber": "70",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Return two target cards from an opponent's graveyard to their hand. Destroy target artifact or enchantment.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          },
+          "distinct": true,
+          "singleGraveyard": true
+         },
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          },
+          "distinct": true,
+          "singleGraveyard": true
+         },
+         {
+          "label": "artefact ou enchantement",
+          "permanent": {
+           "types": [
+            "artifact",
+            "enchantment"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         },
+         {
+          "type": "destroy",
+          "target": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "2ce30c92-c5f2-45d2-819e-177390bc26f5",
+    "oracleId": "34a7026f-c6ca-4d89-8364-fd60fb613634",
+    "name": "Patch Up",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to three target creature cards with total mana value 3 or less from your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "23",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "anyNumber": true,
+       "distinct": true,
+       "max": 3,
+       "maxTotalManaValue": 3
+      }
+     ],
+     "effects": [
+      {
+       "type": "graveyardCards",
+       "first": 0,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8b900c71-713b-4b7e-b4be-ad9f4aa0c139",
+    "oracleId": "77eb76cf-a361-44e0-aeee-e8ef4b695799",
+    "name": "Persistent Marshstalker",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Rat Berserker",
+    "oracleText": "This creature gets +1/+0 for each other Rat you control.\nThreshold — Whenever you attack with one or more Rats, if there are seven or more cards in your graveyard, you may pay {2}{B}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "104",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Threshold — Whenever you attack with one or more Rats, if there are seven or more cards in your graveyard, you may pay {2}{B}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+       "condition": {
+        "on": "attack",
+        "whose": "you",
+        "attackersWith": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Rat"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "tapped": true,
+          "attacking": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{2}{B}",
+       "fromGraveyard": true,
+       "ifState": {
+        "condition": {
+         "kind": "count",
+         "count": {
+          "kind": "graveyard",
+          "types": [],
+          "whose": "you"
+         },
+         "min": 7
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfPump",
+       "power": 1,
+       "toughness": 0,
+       "count": {
+        "kind": "permanents",
+        "filter": {
+         "types": [],
+         "whose": "you",
+         "others": true,
+         "subtype": "Rat"
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76bdc912-61da-428d-b0d7-3a38676a402a",
+    "oracleId": "40bb7b6b-a75d-4b59-ba45-a5801dcd59a1",
+    "name": "Phoenix Chick",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Phoenix",
+    "oracleText": "Flying, haste\nThis creature can't block.\nWhenever you attack with three or more creatures, you may pay {R}{R}. If you do, return this card from your graveyard to the battlefield tapped and attacking with a +1/+1 counter on it.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "140",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you attack with three or more creatures, you may pay {R}{R}. If you do, return this card from your graveyard to the battlefield tapped and attacking with a +1/+1 counter on it.",
+       "condition": {
+        "on": "attack",
+        "whose": "you",
+        "min": 3,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "tapped": true,
+          "attacking": true,
+          "counters": {
+           "kind": "+1/+1",
+           "n": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{R}{R}",
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "block": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "db08975d-ae6e-43b2-8170-79f12149ad83",
+    "oracleId": "c5782f70-05c6-4df9-812d-7ecbe2dbaaff",
+    "name": "Pre-War Formalwear",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "When this Equipment enters, return target creature card with mana value 3 or less from your graveyard to the battlefield and attach this Equipment to it.\nEquipped creature gets +2/+2 and has vigilance.\nEquip {3}",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "sld",
+    "collectorNumber": "2450",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Equipment enters, return target creature card with mana value 3 or less from your graveyard to the battlefield and attach this Equipment to it.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature (valeur de mana 3 ou moins) de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "maxManaValue": 3,
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield",
+          "attach": "sourceToIt"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {3}",
+       "costText": "{3}",
+       "cost": {
+        "mana": "{3}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "vigilance"
+       ],
+       "power": 2,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a051b622-fa1d-4694-aef7-0fcdd7bff8d2",
+    "oracleId": "1c0a72dc-4756-4d60-b6b4-4c2c69699efd",
+    "name": "Pull from the Deep",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to one target instant card and up to one target sorcery card from your graveyard to your hand. Exile Pull from the Deep.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jou",
+    "collectorNumber": "47",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de éphémère de ton cimetière",
+       "graveyard": {
+        "types": [
+         "instant"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de rituel de ton cimetière",
+       "graveyard": {
+        "types": [
+         "sorcery"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "hand"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 1,
+       "to": "hand"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0dce0e8f-9ad6-42b6-af61-c883613efc97",
+    "oracleId": "06e4355b-02d4-4238-a6e6-b03a5773346c",
+    "name": "Pulsemage Advocate",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "{T}: Return three target cards from an opponent's graveyard to their hand. Return target creature card from your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "19",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Return three target cards from an opponent's graveyard to their hand. Return target creature card from your graveyard to the battlefield.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          },
+          "distinct": true,
+          "singleGraveyard": true
+         },
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          },
+          "distinct": true,
+          "singleGraveyard": true
+         },
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          },
+          "distinct": true,
+          "singleGraveyard": true
+         },
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 2,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 3,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "49c2db45-0ef7-45c8-ac65-eb785c173bd7",
+    "oracleId": "accb82be-4f90-4d9a-bafd-f8de3622b3a3",
+    "name": "Pyre Zombie",
+    "manaCost": "{1}{B}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Zombie",
+    "oracleText": "At the beginning of your upkeep, if this card is in your graveyard, you may pay {1}{B}{B}. If you do, return it to your hand.\n{1}{R}{R}, Sacrifice this creature: It deals 2 damage to any target.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "194",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, if this card is in your graveyard, you may pay {1}{B}{B}. If you do, return it to your hand.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{1}{B}{B}",
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{R}{R}, Sacrifice this creature: It deals 2 damage to any target.",
+       "costText": "{1}{R}{R}, Sacrifice ~",
+       "cost": {
+        "mana": "{1}{R}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "1a67c196-632c-4c7b-a132-de07d894e634",
+    "oracleId": "8727284f-e9a6-49ea-9fb8-1076883ceecf",
+    "name": "Raise the Draugr",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Choose one —\n• Return target creature card from your graveyard to your hand.\n• Return two target creature cards that share a creature type from your graveyard to your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "105",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Return target creature card from your graveyard to your hand.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          }
+         }
+        ]
+       },
+       {
+        "label": "Return two target creature cards that share a creature type from your graveyard to your hand.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "distinct": true,
+          "shareCreatureType": true
+         },
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "distinct": true,
+          "shareCreatureType": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6c6be129-56da-4fe7-a6bd-6a1d402c09e1",
+    "oracleId": "a69a24d0-ca58-4a44-8af1-a3bd1608d2f9",
+    "name": "Raise the Past",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Return all creature cards with mana value 2 or less from your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "22",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 2,
+        "whose": "you"
+       },
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c0b7e59a-5302-4a73-816a-b759adff3ee6",
+    "oracleId": "27bc0219-3fc1-4c84-92cc-da2273a5fd16",
+    "name": "Reap the Past",
+    "manaCost": "{X}{R}{G}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Return X cards at random from your graveyard to your hand. Exile Reap the Past.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh1",
+    "collectorNumber": "211",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "returnRandomFromGraveyard",
+       "filter": {
+        "types": [],
+        "whose": "you"
+       },
+       "to": "hand",
+       "count": "X"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3e565e38-43d5-482e-a911-ce525dfee74f",
+    "oracleId": "97fad58a-8ee4-4f01-a47a-5ddc9ed845af",
+    "name": "Reconstruct History",
+    "manaCost": "{2}{R}{W}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to one target artifact card, up to one target enchantment card, up to one target instant card, up to one target sorcery card, and up to one target planeswalker card from your graveyard to your hand.\nExile Reconstruct History.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "222",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de artefact de ton cimetière",
+       "graveyard": {
+        "types": [
+         "artifact"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de enchantement de ton cimetière",
+       "graveyard": {
+        "types": [
+         "enchantment"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de éphémère de ton cimetière",
+       "graveyard": {
+        "types": [
+         "instant"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de rituel de ton cimetière",
+       "graveyard": {
+        "types": [
+         "sorcery"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de planeswalker de ton cimetière",
+       "graveyard": {
+        "types": [
+         "planeswalker"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "hand"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 1,
+       "to": "hand"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 2,
+       "to": "hand"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 3,
+       "to": "hand"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 4,
+       "to": "hand"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be",
+    "oracleId": "7aef5d2e-b66d-4822-b563-44d21d008272",
+    "name": "Restless Bloodseeker // Bloodsoaked Reveler",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Vampire // Creature — Vampire",
+    "oracleText": "At the beginning of your end step, if you gained life this turn, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")\nSacrifice two Blood tokens: Transform this creature. Activate only as a sorcery.\n//\nAt the beginning of your end step, if you gained life this turn, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")\n{4}{B}: Each opponent loses 2 life and you gain 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "128",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Restless Bloodseeker",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Vampire",
+      "oracleText": "At the beginning of your end step, if you gained life this turn, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")\nSacrifice two Blood tokens: Transform this creature. Activate only as a sorcery.",
+      "power": "1",
+      "toughness": "3",
+      "colors": [
+       "B"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139",
+       "normal": "https://cards.scryfall.io/normal/front/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139",
+       "large": "https://cards.scryfall.io/large/front/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139"
+      }
+     },
+     {
+      "name": "Bloodsoaked Reveler",
+      "manaCost": "",
+      "typeLine": "Creature — Vampire",
+      "oracleText": "At the beginning of your end step, if you gained life this turn, create a Blood token. (It's an artifact with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")\n{4}{B}: Each opponent loses 2 life and you gain 2 life.",
+      "power": "3",
+      "toughness": "3",
+      "colors": [
+       "B"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139",
+       "normal": "https://cards.scryfall.io/normal/back/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139",
+       "large": "https://cards.scryfall.io/large/back/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/6/8/68f71dcf-b0eb-43c7-9ea5-5ff7a7f991be.jpg?1783908139"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, if you gained life this turn, create a Blood token.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Blood",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "player",
+         "whose": "you",
+         "stat": "lifeGainedThisTurn",
+         "min": 1
+        }
+       }
+      }
+     ],
+     "activated": [
+      {
+       "text": "Sacrifice two Blood tokens: Transform this creature. Activate only as a sorcery.",
+       "costText": "Sacrifice two Blood tokens",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "subtype": "Blood",
+         "token": true,
+         "controller": "you"
+        },
+        "sacrificeCount": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "transformSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, if you gained life this turn, create a Blood token.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Blood",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "player",
+         "whose": "you",
+         "stat": "lifeGainedThisTurn",
+         "min": 1
+        }
+       }
+      }
+     ],
+     "activated": [
+      {
+       "text": "{4}{B}: Each opponent loses 2 life and you gain 2 life.",
+       "costText": "{4}{B}",
+       "cost": {
+        "mana": "{4}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": -2
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "63682db3-1a56-4d8e-a9b7-04465a577518",
+    "oracleId": "36f71d49-0f64-4b5d-b1ee-bb0af5e9db9a",
+    "name": "Restoration Specialist",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Dwarf Artificer",
+    "oracleText": "{W}, Sacrifice this creature: Return up to one target artifact card and up to one target enchantment card from your graveyard to your hand.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "aer",
+    "collectorNumber": "21",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{W}, Sacrifice this creature: Return up to one target artifact card and up to one target enchantment card from your graveyard to your hand.",
+       "costText": "{W}, Sacrifice ~",
+       "cost": {
+        "mana": "{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de artefact de ton cimetière",
+          "graveyard": {
+           "types": [
+            "artifact"
+           ],
+           "whose": "you"
+          },
+          "upTo": true
+         },
+         {
+          "label": "carte de enchantement de ton cimetière",
+          "graveyard": {
+           "types": [
+            "enchantment"
+           ],
+           "whose": "you"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "9e997f78-22a2-4b66-ac10-1adc9a72ce3b",
+    "oracleId": "157a4cba-b2e6-4c42-b7dc-62db19625c9c",
+    "name": "Retrieve",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to one target creature card and up to one target noncreature permanent card from your graveyard to your hand. Exile Retrieve.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vow",
+    "collectorNumber": "215",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de permanent non-créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "artifact",
+         "creature",
+         "enchantment",
+         "land",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": [
+         "creature"
+        ],
+        "whose": "you",
+        "permanent": "any"
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "hand"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 1,
+       "to": "hand"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c6db664e-f0c4-4e60-add7-89b9f210cbc7",
+    "oracleId": "3937a96c-3be1-465d-98b6-1db67d2215e6",
+    "name": "Return from Extinction",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose one —\n• Return target creature card from your graveyard to your hand.\n• Return two target creature cards that share a creature type from your graveyard to your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh1",
+    "collectorNumber": "104",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Return target creature card from your graveyard to your hand.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          }
+         }
+        ]
+       },
+       {
+        "label": "Return two target creature cards that share a creature type from your graveyard to your hand.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "distinct": true,
+          "shareCreatureType": true
+         },
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "distinct": true,
+          "shareCreatureType": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d560e242-44ef-4162-8589-965897e4cdad",
+    "oracleId": "a4372c4c-3577-43ca-a801-1f2bd1488a2f",
+    "name": "Roar of Reclamation",
+    "manaCost": "{5}{W}{W}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player returns all artifact cards from their graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "14",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardAll",
+       "filter": {
+        "types": [
+         "artifact"
+        ],
+        "whose": "any"
+       },
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "609ac18c-ec58-4fa7-bbee-3912a69d0ec6",
+    "oracleId": "8b205480-b1fb-490c-b1c9-cf5cc3c5acdb",
+    "name": "Sandman, Shifting Scoundrel",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Sand Elemental Villain",
+    "oracleText": "Sandman's power and toughness are each equal to the number of lands you control.\nSandman can't be blocked by creatures with power 2 or less.\n{3}{G}{G}: Return this card and target land card from your graveyard to the battlefield tapped.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "112",
+    "duelLegality": "legal",
+    "power": "*",
+    "toughness": "*"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{G}{G}: Return this card and target land card from your graveyard to the battlefield tapped.",
+       "costText": "{3}{G}{G}",
+       "cost": {
+        "mana": "{3}{G}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de terrain de ton cimetière",
+          "graveyard": {
+           "types": [
+            "land"
+           ],
+           "whose": "you",
+           "another": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "tapped": true
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield",
+          "tapped": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "ptEquals",
+       "count": {
+        "kind": "permanents",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "whose": "you"
+        }
+       }
+      },
+      {
+       "kind": "cantBeBlocked",
+       "by": {
+        "stat": "power",
+        "cmp": "le",
+        "n": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d5c782cc-c951-4c6f-a93f-774ae6c1c214",
+    "oracleId": "9843d8a6-bcbf-40c2-8c41-316e97db9c62",
+    "name": "Shallow Grave",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Return the top creature card of your graveyard to the battlefield. That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "141",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "returnRandomFromGraveyard",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "to": "battlefield",
+       "top": true
+      },
+      {
+       "type": "pumpEvent",
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "haste"
+       ]
+      },
+      {
+       "type": "delayedObject",
+       "text": "Exile ~",
+       "step": "end",
+       "of": "event"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2ea66a41-cb2e-49d6-81fe-3f69b0dfd40e",
+    "oracleId": "57188b3d-567c-4dff-8b93-7cc7a47894be",
+    "name": "Shieldmage Advocate",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "{T}: Return target card from an opponent's graveyard to their hand. Prevent all damage that would be dealt to any target this turn by a source of your choice.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "22",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Return target card from an opponent's graveyard to their hand. Prevent all damage that would be dealt to any target this turn by a source of your choice.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          }
+         },
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "preventDamage",
+          "to": {
+           "target": 1
+          },
+          "by": {
+           "chosen": {}
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "782e5600-ac63-4f90-acbe-49c04d2840ee",
+    "oracleId": "6eaa343d-0097-4f05-80ab-deb016d4e15e",
+    "name": "Shreds of Sanity",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to one target instant card and up to one target sorcery card from your graveyard to your hand, then discard a card. Exile Shreds of Sanity.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "emn",
+    "collectorNumber": "141",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de éphémère de ton cimetière",
+       "graveyard": {
+        "types": [
+         "instant"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "carte de rituel de ton cimetière",
+       "graveyard": {
+        "types": [
+         "sorcery"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "hand"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 1,
+       "to": "hand"
+      },
+      {
+       "type": "discardChoose",
+       "count": 1
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9e449e38-6f03-4316-8ebc-d0faf79d6bc7",
+    "oracleId": "5a6f4181-f5ad-4ecf-9566-e52870af14d0",
+    "name": "Slimefoot and Squee",
+    "manaCost": "{B}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Fungus Goblin",
+    "oracleText": "Whenever Slimefoot and Squee enters or attacks, create a 1/1 green Saproling creature token.\n{1}{B}{R}{G}, Sacrifice a Saproling: Return this card and up to one other target creature card from your graveyard to the battlefield. Activate only as a sorcery.",
+    "colors": [
+     "B",
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "447",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Slimefoot and Squee enters or attacks, create a 1/1 green Saproling creature token.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Saproling"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Slimefoot and Squee enters or attacks, create a 1/1 green Saproling creature token.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Saproling"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{B}{R}{G}, Sacrifice a Saproling: Return this card and up to one other target creature card from your graveyard to the battlefield. Activate only as a sorcery.",
+       "costText": "{1}{B}{R}{G}, Sacrifice a Saproling",
+       "cost": {
+        "mana": "{1}{B}{R}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Saproling",
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you",
+           "another": true
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9c014b89-895c-432f-94f5-cda2dfac57e4",
+    "oracleId": "0477b923-9f32-4e7f-ac08-c715cca819a4",
+    "name": "Spurnmage Advocate",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Creature — Human Nomad",
+    "oracleText": "{T}: Return two target cards from an opponent's graveyard to their hand. Destroy target attacking creature.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmd",
+    "collectorNumber": "33",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Return two target cards from an opponent's graveyard to their hand. Destroy target attacking creature.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          },
+          "distinct": true,
+          "singleGraveyard": true
+         },
+         {
+          "label": "carte du cimetière d'un adversaire",
+          "graveyard": {
+           "types": [],
+           "whose": "opponent"
+          },
+          "distinct": true,
+          "singleGraveyard": true
+         },
+         {
+          "label": "créature attaquant(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "attacking"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         },
+         {
+          "type": "destroy",
+          "target": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cc339d3b-9c89-4679-bc83-8399d9a864c7",
+    "oracleId": "b545e26f-2034-409c-80cc-51b72e75e6e4",
+    "name": "Thwart the Grave",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "This spell costs {1} less to cast for each creature in your party. (Your party consists of up to one each of Cleric, Rogue, Warrior, and Wizard.)\nReturn target creature card and up to one target Cleric, Rogue, Warrior, or Wizard creature card from your graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "773",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      },
+      {
+       "label": "carte Cleric ou Rogue ou Warrior ou Wizard de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "subtypes": [
+         "Cleric",
+         "Rogue",
+         "Warrior",
+         "Wizard"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 1,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "919a32a6-b66d-4a75-a02f-fa1c4c87b738",
+    "oracleId": "e790f7e6-45f5-45df-b8e5-bcbda4f69f8a",
+    "name": "Tocasia, Dig Site Mentor",
+    "manaCost": "{1}{G}{W}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Artificer",
+    "oracleText": "Creatures you control have vigilance and \"{T}: Surveil 1.\" (To surveil 1, look at the top card of your library. You may put that card into your graveyard.)\n{2}{G}{G}{W}{W}{U}{U}, Exile this card from your graveyard: Return any number of target artifact cards with total mana value 10 or less from your graveyard to the battlefield. Activate only as a sorcery.",
+    "colors": [
+     "G",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Surveil"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "224",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{G}{G}{W}{W}{U}{U}, Exile this card from your graveyard: Return any number of target artifact cards with total mana value 10 or less from your graveyard to the battlefield. Activate only as a sorcery.",
+       "costText": "{2}{G}{G}{W}{W}{U}{U}, Exile ~ from your graveyard",
+       "cost": {
+        "mana": "{2}{G}{G}{W}{W}{U}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "exileSelf": true,
+        "fromGraveyard": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de artefact de ton cimetière",
+          "graveyard": {
+           "types": [
+            "artifact"
+           ],
+           "whose": "you"
+          },
+          "anyNumber": true,
+          "distinct": true,
+          "maxTotalManaValue": 10
+         }
+        ],
+        "effects": [
+         {
+          "type": "graveyardCards",
+          "first": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [
+        "vigilance"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "{T}: Surveil 1."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "753c4ef2-d61a-4cfe-8e8b-8379402c8713",
+    "oracleId": "eff736bc-d311-4bef-9c7e-de4ebe32e46f",
+    "name": "Twilight Shepherd",
+    "manaCost": "{3}{W}{W}{W}",
+    "manaValue": 6,
+    "typeLine": "Creature — Angel",
+    "oracleText": "Flying, vigilance\nWhen this creature enters, return to your hand all cards in your graveyard that were put there from the battlefield this turn.\nPersist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Persist",
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "dvd",
+    "collectorNumber": "11",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, return to your hand all cards in your graveyard that were put there from the battlefield this turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "graveyardAll",
+          "filter": {
+           "types": [],
+           "fromBattlefieldThisTurn": true,
+           "whose": "you"
+          },
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Persist",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": true,
+          "counters": {
+           "kind": "-1/-1",
+           "count": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifNoCounters": "-1/-1"
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a6e04dd2-75ad-4427-93cc-37226340c2fb",
+    "oracleId": "ae0a1d9c-19cb-42ee-97c3-464e38e84615",
+    "name": "Twilight's Call",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "You may cast this spell as though it had flash if you pay {2} more to cast it. (You may cast it any time you could cast an instant.)\nEach player returns all creature cards from their graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddj",
+    "collectorNumber": "76",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "any"
+       },
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b00766db-4109-4225-a62a-fa12fd526970",
+    "oracleId": "e2928d3c-b64a-443e-a1c1-fd204bb098ba",
+    "name": "Unbury",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Choose one —\n• Return target creature card from your graveyard to your hand.\n• Return two target creature cards that share a creature type from your graveyard to your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "123",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Return target creature card from your graveyard to your hand.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          }
+         }
+        ]
+       },
+       {
+        "label": "Return two target creature cards that share a creature type from your graveyard to your hand.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 1,
+          "to": "hand"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "distinct": true,
+          "shareCreatureType": true
+         },
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "distinct": true,
+          "shareCreatureType": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3a078c3d-88db-4459-9667-ce610ae2f660",
+    "oracleId": "a36c2b76-d595-42ba-b8c2-bb8f02639981",
+    "name": "Underworld Cerberus",
+    "manaCost": "{3}{B}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Dog",
+    "oracleText": "This creature can't be blocked except by three or more creatures.\nCards in graveyards can't be the targets of spells or abilities.\nWhen this creature dies, exile it and each player returns all creature cards from their graveyard to their hand.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ths",
+    "collectorNumber": "208",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, exile it and each player returns all creature cards from their graveyard to their hand.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileEventCard"
+         },
+         {
+          "type": "graveyardAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "whose": "any"
+          },
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "minBlockers",
+       "n": 3
+      },
+      {
+       "kind": "graveyardUntargetable"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ff561f01-8dbc-4988-be00-592d1e417396",
+    "oracleId": "5297f646-8235-47da-a290-a6883b374977",
+    "name": "Warcry Phoenix",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Phoenix",
+    "oracleText": "Flying, haste\nWhenever you attack with three or more creatures, you may pay {2}{R}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "dom",
+    "collectorNumber": "150",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you attack with three or more creatures, you may pay {2}{R}. If you do, return this card from your graveyard to the battlefield tapped and attacking.",
+       "condition": {
+        "on": "attack",
+        "whose": "you",
+        "min": 3,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "tapped": true,
+          "attacking": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{2}{R}",
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

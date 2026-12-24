@@ -781,9 +781,20 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
   if (/^cast ~ by paying its madness cost$/i.test(s)) return [{ type: "madnessCast" }];
   if (/^(?:you may )?cast ~ by paying its miracle cost$/i.test(s)) return [{ type: "miracleCast" }];
-  if ((m = /^return ~ from your graveyard to the battlefield( tapped)?( face up or face down)?(?: with (a|an|one|two|three|four) (\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|him|her))?$/i.exec(s))) {
+  // Gryff's Boon, Eagle's Rescue : « return this card from your graveyard to the battlefield attached to target creature [you control with power 1 or less] ».
+  if ((m = /^return ~ from your graveyard to the battlefield attached to target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) return [{ type: "returnSelfToBattlefield", faceChoice: false, attachTo: target({ label: m[1]!.startsWith("creature") ? "créature à enchanter" : "permanent à enchanter", permanent: filter }) }];
+  }
+  // Sandman, Slimefoot and Squee : « return this card and [up to one other] target … card from your graveyard to the battlefield [tapped] ».
+  if ((m = /^return ~ and (up to one )?(?:other )?target (.+? card) from your graveyard to the battlefield( tapped)?$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[2]!} from your graveyard`);
+    const tapped = m[3] ? { tapped: true } : {};
+    if (filter) return [{ type: "returnSelfToBattlefield", faceChoice: false, ...tapped }, { type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: { ...filter, another: true }, ...(m[1] ? { upTo: true } : {}) }), to: "battlefield", ...tapped }];
+  }
+  if ((m = /^return ~ from your graveyard to the battlefield( tapped and attacking| tapped)?( face up or face down)?(?: with (a|an|one|two|three|four) (\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|him|her))?$/i.exec(s))) {
     const n = m[3] ? (m[3].toLowerCase() === "a" || m[3].toLowerCase() === "an" ? 1 : NUMBER_WORDS[m[3].toLowerCase()]!) : 0;
-    return [{ type: "returnSelfToBattlefield", faceChoice: !!m[2], ...(m[1] ? { tapped: true } : {}), ...(n ? { counters: { kind: counterKind(m[4]!), n } } : {}) }];
+    return [{ type: "returnSelfToBattlefield", faceChoice: !!m[2], ...(m[1] ? { tapped: true } : {}), ...(/attacking/i.test(m[1] ?? "") ? { attacking: true } : {}), ...(n ? { counters: { kind: counterKind(m[4]!), n } } : {}) }];
   }
   // Journey to Eternity : « return this card to the battlefield transformed under your control » (la source, dans le cimetière).
   if (/^return ~ to the battlefield transformed under your control$/i.test(s)) return [{ type: "returnSelfToBattlefield", faceChoice: false, transformed: true, underYou: true }];

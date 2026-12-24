@@ -123,7 +123,7 @@ export type EffectPart6 =
   /** Stitcher Geralf : « Exile up to two creature cards put into graveyards this way » : le lanceur choisit jusqu'à `count` cartes (de ces types) mises dans un cimetière par l'effet précédent ; elles sont exilées (« cards exiled this way »). */
   | { type: "exileFromThisWay"; count: number; types: string[] }
   /** Tomb Tyrant : « Return a Zombie creature card at random from your graveyard to the battlefield » (une carte tirée au hasard parmi celles qui correspondent ; aucune cible). */
-  | { type: "returnRandomFromGraveyard"; filter: GraveyardFilter; to: "battlefield" | "hand" }
+  | { type: "returnRandomFromGraveyard"; filter: GraveyardFilter; to: "battlefield" | "hand"; /** Make a Wish : « two cards at random ». */ count?: Amount; /** Corpse Dance : « the top creature card » (la plus récente, pas au hasard). */ top?: boolean }
   /** Aminatou's Augury : « You may put a land card from among them onto the battlefield » (parmi les cartes exilées juste avant). */
   /** Oblivion Sower : « then you may put any number of land cards that player owns from exile onto the battlefield under your control » (`any` : autant de cartes qu'on veut, parmi celles exilées du joueur visé par `exileTop`). */
   | { type: "putExiledLand"; types: string[]; any?: boolean }

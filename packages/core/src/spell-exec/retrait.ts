@@ -12,7 +12,7 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
-import { attachByEffect } from "./modifications.js";
+import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
 import { applyMayPayCost } from "./cout-resolution.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 
@@ -1163,7 +1163,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (!faces || faces.length !== 2 || faces[1]!.manaCost !== "") break;
         self.faceIndex = 1;
       }
-      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: effect.underYou ? caster.id : self.ownerId, faceDown, ...(effect.tapped ? { tapped: true } : {}) });
+      const controllerId = effect.underYou ? caster.id : self.ownerId;
+      // 303.4i : sans hôte légal (cible perdue, protection), l'Aura reste au cimetière.
+      const host = effect.attachTo !== undefined ? card(effect.attachTo) : undefined;
+      if (effect.attachTo !== undefined && (!host || !peutEnchanter(g, self, host, controllerId))) break;
+      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId, faceDown, ...(effect.tapped ? { tapped: true } : {}) });
+      if (host && back.zone === "battlefield") enchanter(g, back, host);
       // Jocasta : arrive attaquante sans avoir été déclarée (pas de déclencheur « attacks »), contre le même joueur que les autres attaquants.
       if (effect.counters && back.zone === "battlefield") addCounters(g, back, effect.counters.kind, effect.counters.n);
       if (effect.attacking && back.zone === "battlefield" && g.combat) {

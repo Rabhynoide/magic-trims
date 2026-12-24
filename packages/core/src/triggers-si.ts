@@ -68,8 +68,10 @@ function relireSi(mot: string, suite: string, lire: Lire): TriggeredAbility[] | 
   for (const v of virgules(reste)) {
     const si = reste.slice(0, v);
     if (/[."]/.test(si)) return null;
-    const corps = sujetDeLaCondition(evenement, si, reste.slice(v + 2));
+    let corps = sujetDeLaCondition(evenement, si, reste.slice(v + 2));
     if (corps === null || renvoieALaCondition(si, corps)) continue;
+    // Nether Spirit : la condition dit que la carte est au cimetière ; « return ~ to the battlefield » part de là.
+    if (/^~ is the only creature card in your graveyard$/i.test(si)) corps = corps.replace(/\breturn ~ to the battlefield\b/i, "return ~ from your graveyard to the battlefield");
     const lues = conditions ? conditions.map((c) => lireSi(si, evenement, c)) : null;
     if (!lues || lues.some((x) => !x)) continue;
     const triggers = lireLigne(`${mot} ${evenement}, ${corps}`, lire);

@@ -7,7 +7,7 @@ import { counterKind } from "./effects-helpers.js";
 import { type Effect, type GraveyardFilter, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { NUMBER_WORDS } from "./text.js";
 
-const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 interface Tail {
   tapped?: boolean;
@@ -15,6 +15,10 @@ interface Tail {
   yourControl?: boolean;
   finality?: boolean;
   counters?: { kind: string; n: number };
+  /** « attached to ~ » : la carte revient attachée à la source. */
+  attachSelf?: boolean;
+  /** « and attach ~ to it » : la source s'attache à la créature revenue. */
+  attachSource?: boolean;
 }
 
 /** La fin d'une phrase « … to the battlefield » : « tapped and attacking », « under your control », « with two +1/+1 counters on it ». */
@@ -25,6 +29,8 @@ function parseReturnTail(tail: string): Tail | null {
     let m: RegExpExecArray | null;
     if ((m = /^tapped and attacking\b\s*/i.exec(rest))) (out.tapped = true), (out.attacking = true);
     else if ((m = /^tapped\b\s*/i.exec(rest))) out.tapped = true;
+    else if ((m = /^attached to (?:~|this creature)(?=\s|$)\s*/i.exec(rest))) out.attachSelf = true;
+    else if ((m = /^and attach (?:~|this equipment) to it\b\s*/i.exec(rest))) out.attachSource = true;
     else if ((m = /^under your control\b\s*/i.exec(rest))) out.yourControl = true;
     // Immortal Obligation : « under their control » (le propriétaire, comme sans précision : 110.2).
     else if ((m = /^under (?:their|its owner's|their owners'|their owner's) control\b\s*/i.exec(rest))) {}
@@ -39,7 +45,7 @@ function parseReturnTail(tail: string): Tail | null {
   return out;
 }
 
-const TAIL = "((?: (?:tapped and attacking|tapped|under your control|under their control|under its owner's control|under their owners' control|under their owner's control|with (?:a|an|one|two|three|four|five|six) (?:additional )?(?:\\+1/\\+1|-1/-1|[a-z]+) counters? on (?:it|them|him|her)|with a finality counter on it))*)";
+const TAIL = "((?: (?:attached to (?:~|this creature)|and attach (?:~|this Equipment) to it|tapped and attacking|tapped|under your control|under their control|under its owner's control|under their owners' control|under their owner's control|with (?:a|an|one|two|three|four|five|six) (?:additional )?(?:\\+1/\\+1|-1/-1|[a-z]+) counters? on (?:it|them|him|her)|with a finality counter on it))*)";
 
 /**
  * Cartes de cimetière visées en nombre libre et envoyées au même endroit : Decompose « Exile up to three target cards from a single graveyard »,
@@ -69,11 +75,14 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     const player = target({ label: "joueur", player: true });
     return [{ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, ofPlayer: player }), to: "libraryTop" }];
   }
-  // Reunion of the House, Nethroi : « Return any number of target creature cards with total power 10 or less from your graveyard to the battlefield. »
-  if ((m = /^return any number of target (.+? cards?) with total power (\d+) or less from your graveyard to the battlefield$/i.exec(s))) {
-    const filter = parseGraveyardTarget(`target ${m[1]!.replace(/cards\b/i, "card")} from your graveyard`);
+  // Reunion of the House, Patch Up, Behold the Sinister Six! : « Return up to three target creature cards with total mana value 3 or less … »,
+  // « any number of target … with total power 10 or less », « up to six target creature cards with different names ».
+  if ((m = /^(?:you may )?return (?:up to (one|two|three|four|five|six|seven) |(any number of) )target (.+? cards?) (?:with total (mana value|power) (\d+) or less|with different names) from your graveyard to (the battlefield|your hand)$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${listeEnOr(m[3]!).replace(/cards\b/i, "card")} from your graveyard`);
     if (!filter) return null;
-    return [{ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, distinct: true, maxTotalPower: parseInt(m[2]!, 10) }), to: "battlefield" }];
+    const borne = m[4] === undefined ? { differentNames: true } : m[4].toLowerCase() === "power" ? { maxTotalPower: parseInt(m[5]!, 10) } : { maxTotalManaValue: parseInt(m[5]!, 10) };
+    const first = target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, distinct: true, ...(m[1] ? { max: COUNT[m[1].toLowerCase()]! } : {}), ...borne });
+    return [{ type: "graveyardCards", first, to: /hand$/i.test(m[6]!) ? "hand" : "battlefield" }];
   }
   m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
   if (!m) return null;
@@ -95,6 +104,30 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
   return [{ type: "graveyardCards", first, to: dest }];
 }
 
+/** « artifact, creature, and land » → « artifact or creature or land » : la liste de types que lit `parseGraveyardTarget`. */
+function listeEnOr(types: string): string {
+  return types.replace(/,? (?:and|or|and\/or) |, /gi, " or ");
+}
+
+/** « Return up to one target creature card and up to one target land card from your graveyard to your hand », « … two target creature cards that share a creature type … ». */
+function parseSeveralTargets(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^(?:you may )?return two target creature cards that share a creature type from your graveyard to your hand$/i.exec(s))) {
+    const filter = parseGraveyardTarget("target creature card from your graveyard")!;
+    return [0, 1].map(() => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(filter), graveyard: filter, distinct: true, shareCreatureType: true }), to: "hand" as const }));
+  }
+  m = /^(?:you may )?return ((?:up to one )?target .+? card(?:(?:,? and|,) (?:up to one )?target .+? card)+) from your graveyard to (your hand|the battlefield)$/i.exec(s);
+  if (!m) return null;
+  const parts = m[1]!.split(/(?:,? and|,) (?=(?:up to one )?target )/i).map((p) => {
+    const upTo = /^up to one /i.test(p);
+    const words = p.replace(/^up to one target /i, "").replace(/^target /i, "").replace(/, (?:or )?/g, " or ");
+    return { upTo, filter: parseGraveyardTarget(`target ${words} from your graveyard`) };
+  });
+  if (parts.some((p) => !p.filter)) return null;
+  const to = /hand$/i.test(m[2]!) ? ("hand" as const) : ("battlefield" as const);
+  return parts.map((p) => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(p.filter!), graveyard: p.filter!, ...(p.upTo ? { upTo: true } : {}) }), to }));
+}
+
 export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
   const original = s;
   let m: RegExpExecArray | null;
@@ -105,11 +138,34 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
   }
   const set = parseGraveyardSet(s, target);
   if (set) return set;
+  // Retrieve, Restoration Specialist, Thwart the Grave : plusieurs mots « target » dans la même phrase, une cible chacun.
+  const several = parseSeveralTargets(s, target);
+  if (several) return several;
   const place = (d: string): "hand" | "battlefield" | "libraryTop" | "libraryBottom" =>
     /hand$/i.test(d) ? "hand" : /^on top/i.test(d) ? "libraryTop" : /^on the bottom/i.test(d) ? "libraryBottom" : "battlefield";
   // Hourglass of the Lost : « Return each nonland permanent card with mana value X from your graveyard … » (le X payé).
   const mvX = / cards? with mana value X from /i.test(s);
   if (mvX) s = s.replace(/ (cards?) with mana value X from /i, " $1 from ");
+  // Twilight Shepherd, Gleancrawler, No Rest for the Wicked : « return to your hand all [creature] cards in your graveyard that were put there from the battlefield this turn ».
+  if ((m = /^(?:you may )?return to your hand all (?:(.+?) )?cards (?:in your graveyard that were put there|that were put into your graveyard) from the battlefield this turn$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1] ? `${listeEnOr(m[1])} ` : ""}card from your graveyard that was put there from the battlefield this turn`);
+    if (filter) return [{ type: "graveyardAll", filter, to: "hand" }];
+  }
+  // Roar of Reclamation, Twilight's Call, Empty the Catacombs : « Each player returns all creature cards from their graveyard to the battlefield / to their hand. »
+  if ((m = /^each player returns (?:all|each) (.+?) cards? from their graveyard to (the battlefield|their hand)$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${listeEnOr(m[1]!)} card from a graveyard`);
+    if (filter) return [{ type: "graveyardAll", filter, to: /hand$/i.test(m[2]!) ? "hand" : "battlefield" }];
+  }
+  // Make a Wish, Moldgraf Monstrosity, Reap the Past : « return two cards at random from your graveyard to your hand ».
+  if ((m = /^(?:then )?return (two|three|four|five|X) (.+? )?cards? at random from your graveyard to (your hand|the battlefield)$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[2] ?? ""}card from your graveyard`);
+    if (filter) return [{ type: "returnRandomFromGraveyard", filter, to: /hand$/i.test(m[3]!) ? "hand" : "battlefield", count: /^x$/i.test(m[1]!) ? "X" : COUNT[m[1]!.toLowerCase()]! }];
+  }
+  // Corpse Dance, Mistmoon Griffin : « return the top creature card of your graveyard to the battlefield » (la plus récente, sans choix, 404.3).
+  if ((m = /^(?:then )?return the top (creature )?card of your graveyard to (your hand|the battlefield)$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1] ?? ""}card from your graveyard`);
+    if (filter) return [{ type: "returnRandomFromGraveyard", filter, to: /hand$/i.test(m[2]!) ? "hand" : "battlefield", top: true }];
+  }
   // Garna, the Bloodflame : « Return to your hand all creature cards in your graveyard that were put there from anywhere this turn ».
   if ((m = /^return to your hand all (.+?) cards? in your graveyard that were put there from anywhere this turn$/i.exec(s))) {
     const filter = parseGraveyardTarget(`target ${m[1]!.replace(/ and /gi, " or ")} card from your graveyard that was put there from anywhere this turn`);
@@ -128,16 +184,17 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "graveyardAll", filter, to: "exile", player: target(m[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true }) }];
   }
   // Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield », « Put all creature cards from all graveyards onto the battlefield under your control ».
-  if ((m = new RegExp(`^(?:you may )?(?:return|put) (?:all|each) (?:(.+?) )?cards? from (your graveyard|all graveyards) (to your hand|to the battlefield|onto the battlefield)${TAIL}$`, "i").exec(s))) {
-    const filter = parseGraveyardTarget(`target ${m[1] ? `${m[1].replace(/ and /gi, " or ")} ` : ""}card from ${/^your/i.test(m[2]!) ? "your" : "a"} graveyard`);
-    const to = place(m[3]!);
-    const tail = parseReturnTail(m[4]!);
-    if (!filter || !tail || tail.attacking || tail.counters || tail.finality || (to === "hand" && (tail.tapped || tail.yourControl))) return null;
+  // « with mana value 2 or less », « with power 2 or less », « with mana value X or less » (Raise the Past, Dusk // Dawn, Ascend from Avernus).
+  if ((m = new RegExp(`^(?:you may )?(?:return|put) (?:all|each) (?:(.+?) )?cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? from (your graveyard|all graveyards) (to your hand|to the battlefield|onto the battlefield)${TAIL}$`, "i").exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1] ? `${listeEnOr(m[1])} ` : ""}card${m[2] ?? ""} from ${/^your/i.test(m[3]!) ? "your" : "a"} graveyard`);
+    const to = place(m[4]!);
+    const tail = parseReturnTail(m[5]!);
+    if (!filter || !tail || tail.attacking || tail.counters || tail.finality || tail.attachSelf || tail.attachSource || (to === "hand" && (tail.tapped || tail.yourControl))) return null;
     return [{ type: "graveyardAll", filter, to: to as "hand" | "battlefield", ...(tail.tapped ? { tapped: true } : {}), ...(tail.yourControl ? { yourControl: true } : {}), ...(mvX ? { manaValueX: true } : {}) }];
   }
   s = original;
   // Regenesis, Gravedigger, Death's Duet, Yore-Tiller Nephilim, Evil Reawakened, Puppeteer Clique…
-  m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five) |(two|three|four|five) )?((?:another )?target .+?) (?:from|in) (your|a|an opponent's|defending player's) graveyard( that was milled this turn)? (to your hand|to its owner's hand|to their owner's hand|to the battlefield|onto the battlefield|on top of your library|on top of its owner's library|on the bottom of your library|on the bottom of its owner's library)${TAIL}$`, "i").exec(s);
+  m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five|six) |(two|three|four|five|six) )?((?:another )?target .+?) (?:from|in) (your|a|an opponent's|defending player's) graveyard( that was milled this turn)? (to your hand|to their hand|to its owner's hand|to their owner's hand|to the battlefield|onto the battlefield|on top of your library|on top of its owner's library|on the bottom of your library|on the bottom of its owner's library)${TAIL}$`, "i").exec(s);
   if (!m) return null;
   // The Master, Transcendent : « target creature card in a graveyard that was milled this turn ».
   const filter: GraveyardFilter | null = parseGraveyardTarget(`${m[3]!.replace(/cards\b/i, "card")} from ${m[4]!} graveyard${m[5] ?? ""}`);
@@ -147,14 +204,18 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
   if (to !== "battlefield" && Object.keys(tail).length > 0) return null;
   const n = COUNT[(m[1] ?? m[2] ?? "one").toLowerCase()]!;
   const upTo = !!m[1];
+  // « two target cards from an opponent's graveyard » (les Advocates) : un seul cimetière.
+  const single = n > 1 && filter.whose !== "you" && /opponent|defending/i.test(m[4]!);
   return Array.from({ length: n }, () => ({
     type: "fromGraveyard" as const,
-    target: target({ label: graveyardLabel(filter), graveyard: filter, ...(upTo ? { upTo: true } : {}), ...(n > 1 ? { distinct: true } : {}) }),
+    target: target({ label: graveyardLabel(filter), graveyard: filter, ...(upTo ? { upTo: true } : {}), ...(n > 1 ? { distinct: true } : {}), ...(single ? { singleGraveyard: true } : {}) }),
     to,
     ...(tail.tapped ? { tapped: true } : {}),
     ...(tail.attacking ? { attacking: true } : {}),
     ...(tail.finality ? { finality: true } : {}),
     ...(tail.counters ? { counters: tail.counters } : {}),
     ...(tail.yourControl ? { yourControl: true } : {}),
+    ...(tail.attachSelf ? { attach: "source" as const } : {}),
+    ...(tail.attachSource ? { attach: "sourceToIt" as const } : {}),
   }));
 }
