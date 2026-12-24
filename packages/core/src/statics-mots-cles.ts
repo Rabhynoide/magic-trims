@@ -1,12 +1,13 @@
 import { characteristicsBeforePT } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, selfToTilde } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
 import { isCreature } from "./combat.js";
 import { RE_TYPE_PERMANENT } from "./motifs-types.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import type { AdditionalCost } from "./effects-types-sorts.js";
 import { battlefield, emblems, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { matchesFilter } from "./statics-comptage.js";
-import { type CountSpec, type StaticAbility, type StaticCondition } from "./statics-types.js";
+import { type CountSpec, type StaticAbility, type StaticCondition, parsePermanentFilter } from "./statics-types.js";
 
 /** Les mots-clés (minuscules) que les effets (couche 6) donnent à ce permanent : seigneurs, Auras, Équipements, sorts, marqueurs. */
 export function grantedTo(g: GameState, card: CardInstance): { keywords: string[] } {
@@ -99,8 +100,8 @@ export function equipCostRules(g: GameState, playerId: PlayerId): { reduce: numb
 
 
 /** Ce qu'une créature ajoute à sa force quand elle pilote (jeton Pilote : « as though its power were 2 greater »). */
-export function crewPower(g: GameState, card: CardInstance, power: number): number {
-  const bonus = staticsOf(g, card).reduce((n, s) => (s.kind === "crewBonus" ? n + s.amount : n), 0);
+export function crewPower(g: GameState, card: CardInstance, power: number, saddle = false): number {
+  const bonus = staticsOf(g, card).reduce((n, s) => (s.kind === "crewBonus" && (!saddle || s.saddle) ? n + s.amount : n), 0);
   return Math.max(0, power) + bonus;
 }
 
@@ -225,25 +226,36 @@ export interface MorphCost {
   life: number;
   /** « Discard a card » : une carte de la main à défausser. */
   discard: boolean;
+  /** « Discard a Zombie card » : le sous-type exigé de la carte à défausser. */
+  discardType?: string;
+  /** « Return a Bird you control to its owner's hand », « Sacrifice two Mountains » : des permanents à soi. */
+  give?: { action: "return" | "sacrifice"; count: number; filter: string };
   /** « Reveal a green card in your hand » : la couleur de la carte à révéler (W, U, B, R, G). */
   reveal?: string;
 }
 
+
+/** « two Mountains » : le sous-type au singulier. */
+const singular = (words: string, count: string) => (/^(?:a|an|one)$/i.test(count) ? words : words.replace(/s$/, ""));
 
 /** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Disguise {1}{U} » : le coût, ou `null` si non lu. */
 export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   const m = /^(Mega)?(morph|disguise)\s*(?:[—–-]\s*)?(.+?)\s*(?:\(|$)/im.exec(text);
   if (!m) return null;
-  const out: MorphCost = { cost: m[3]!, mega: !!m[1], mana: "", life: 0, discard: false, ...(/^disguise$/i.test(m[2]!) ? { disguise: true } : {}) };
+  const out: MorphCost = { cost: m[3]!.replace(/\.$/, ""), mega: !!m[1], mana: "", life: 0, discard: false, ...(/^disguise$/i.test(m[2]!) ? { disguise: true } : {}) };
   if (out.mega && out.disguise) return null;
   const colors: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
   for (const part of m[3]!.split(/,\s*/)) {
-    const p = part.trim();
+    const p = part.trim().replace(/\.$/, "");
     let x: RegExpExecArray | null;
     if (/^(?:\{[^}]+\})+$/.test(p)) out.mana += p;
     else if ((x = /^pay (\d+) life$/i.exec(p))) out.life += parseInt(x[1]!, 10);
-    else if (/^discard (?:a|one) card$/i.test(p) && !out.discard) out.discard = true;
+    else if ((x = /^discard (?:a|an|one) (?:([A-Z][a-z]+) )?card$/i.exec(p)) && !out.discard) {
+      out.discard = true;
+      if (x[1]) out.discardType = x[1];
+    } else if ((x = /^(return|sacrifice) (a|an|one|two|three) (.+?)(?: you control to (?:its|their) owner's hand)?$/i.exec(p)) && !out.give && (x[1]!.toLowerCase() === "sacrifice") === !/ owner's hand$/i.test(p) && parsePermanentFilter(singular(x[3]!, x[2]!)))
+      out.give = { action: x[1]!.toLowerCase() as "return" | "sacrifice", count: NUMBER_WORDS[x[2]!.toLowerCase()]!, filter: singular(x[3]!, x[2]!) };
     else if ((x = /^reveal an? (white|blue|black|red|green) card in your hand$/i.exec(p)) && !out.reveal) out.reveal = colors[x[1]!.toLowerCase()];
     else return null;
   }
@@ -303,6 +315,10 @@ export interface KickerInfo {
   tap?: string;
   /** Rachat (702.27a) : coût supplémentaire facultatif ; payé, le sort revient dans la main de son propriétaire en se résolvant. */
   buyback?: boolean;
+  /** Rachat non mana (« Buyback—Discard two cards. ») : des coûts supplémentaires, choisis comme ceux d'un sort. */
+  extra?: AdditionalCost[];
+  /** Le texte de ce coût, pour le menu. */
+  extraText?: string;
   /** Réplique (702.56a) : payée autant de fois que voulu ; une copie du sort par paiement. */
   replicate?: boolean;
   /** Plusieurs kickers distincts (702.33b, « Kicker {1}{U} and/or {B} ») : chaque coût se paie au plus une fois, l'un, l'autre ou les deux. */

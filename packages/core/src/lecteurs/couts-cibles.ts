@@ -6,7 +6,7 @@
  */
 import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { parseAdditionalCost } from "../effects-helpers.js";
-import { KEYWORD_HELP } from "../effects-support.js";
+import { knownKeyword } from "../effects-support.js";
 import { parseTriggerSentence } from "../effects-trigger.js";
 import type { Amount, Effect, PermanentFilter, TargetSpec, Who } from "../effects-types.js";
 import { parseVariableSentence, quantityOf } from "../effects-variable.js";
@@ -293,7 +293,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
   if ((m = new RegExp(`^up to ${NUM} target (.+?) each get ([+-]\\d+)/([+-]\\d+)(?: and gain (.+?))? until end of turn$`, "i").exec(s)) &&
     typeof amount(m[1]!) === "number" &&
     parsePermanentFilter(m[2]!.replace(/s$/i, ""))?.types.includes("creature") &&
-    keywordList(m[5] ?? "").every((k) => KEYWORD_HELP[k])) {
+    keywordList(m[5] ?? "").every(knownKeyword)) {
     const filter = parsePermanentFilter(m[2]!.replace(/s$/i, ""))!;
     for (let i = 0; i < (amount(m[1]!) as number); i++) {
       const t = target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true });
@@ -305,7 +305,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
     typeof amount(m[1]!) === "number" &&
     parsePermanentFilter(m[2]!) &&
     keywordList(m[3]!).length > 0 &&
-    keywordList(m[3]!).every((k) => KEYWORD_HELP[k])) {
+    keywordList(m[3]!).every(knownKeyword)) {
     // Invisible Force Field : « Up to four target permanents you control gain indestructible until end of turn. » (autant de cibles facultatives, toutes différentes).
     const filter = parsePermanentFilter(m[2]!.replace(/^(permanent|creature|artifact|enchantment|land)s\b/i, "$1"))!;
     for (let i = 0; i < (amount(m[1]!) as number); i++) {
@@ -322,7 +322,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
     return true;
   }
   if ((m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))?|gains (.+?)) (until (?:end of turn|your next turn)|for as long as you control ~)$/i.exec(s)) &&
-    keywordList(m[5] ?? m[6] ?? "").every((k) => KEYWORD_HELP[k]) &&
+    keywordList(m[5] ?? m[6] ?? "").every(knownKeyword) &&
     // Un bonus de force ne va qu'à une créature ; des mots-clés seuls, à tout permanent (Tamiyo's Safekeeping).
     (m[3] ? parsePermanentFilter(m[2]!)?.types.includes("creature") : !!parsePermanentFilter(m[2]!))) {
     const filter = parsePermanentFilter(m[2]!)!;

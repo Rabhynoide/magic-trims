@@ -5,7 +5,7 @@
  * Effets produits : `damage`, `damageUnpreventableTurn`, `payEnergy`, `grantEscape`, `grantFlashback`, `grantJumpStart`, `tapUntappedX`, `takeControl`, `fromGraveyard`, `grantAll`, `counterAll`, `revealedDamagesOpponents`.
  */
 import { amount, COLORS, NUM, parsePermanentFilter } from "../effects-filters.js";
-import { KEYWORD_HELP } from "../effects-support.js";
+import { knownKeyword } from "../effects-support.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf, thisWayOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
@@ -490,7 +490,7 @@ export function lireConditions(c: Lecture): boolean {
   if (
     previous?.type === "grantAll" &&
     (m = /^put a \+1\/\+1 counter on each of those (?:creatures|permanents)(?: and they gain (.+?) until end of turn)?$/i.exec(s)) &&
-    keywordList(m[1] ?? "").every((k) => KEYWORD_HELP[k])
+    keywordList(m[1] ?? "").every(knownKeyword)
   ) {
     result.effects.push({ type: "counterAll", filter: previous.filter, kind: "+1/+1", count: 1 });
     if (m[1]) result.effects.push({ type: "grantAll", filter: previous.filter, keywords: keywordList(m[1]) });

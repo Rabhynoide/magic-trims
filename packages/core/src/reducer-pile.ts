@@ -166,7 +166,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // Imminence : pas une créature tant qu'il a un marqueur de temps (statique lu sur la ligne « Impending ») ; un marqueur retiré à chaque étape de fin.
     if (impending && entered.zone === "battlefield") {
       entered.impending = true;
-      grantAbilityText(g, entered, "At the beginning of your end step, remove a time counter from ~.", { type: "forever" });
+      grantAbilityText(g, entered, "At the beginning of your end step, if this permanent has a time counter on it, remove a time counter from ~.", { type: "forever" });
     } else if (entered.zone === "battlefield") delete entered.impending;
     if (castAlt === "warp" && entered.zone === "battlefield") {
       entered.warped = g.turn.number;

@@ -29,7 +29,7 @@ export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./eff
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
 export { printedAlternativeLine, duplicateTargetError, targetSetError, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
-export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
+export { KEYWORD_HELP, knownKeyword, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
 export { AWAKEN_RE } from "./lecteurs/outils.js";
 

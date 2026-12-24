@@ -387,7 +387,7 @@ export type StaticAbility =
   | { kind: "improvise" }
   | { kind: "grantCrew"; filter: PermFilter; crew: number }
   /** Jeton Pilote : « This token crews Vehicles as though its power were 2 greater ». */
-  | { kind: "crewBonus"; amount: number }
+  | { kind: "crewBonus"; amount: number; /** « saddles Mounts and crews Vehicles » : le bonus vaut aussi pour seller (702.171a). */ saddle?: boolean }
   /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
   /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
   | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness"; /** Pyrogoyf : « … and its toughness is equal to that number plus 1 » (la force vaut le décompte, l'endurance le décompte + N). */ toughnessPlus?: number }

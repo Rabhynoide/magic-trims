@@ -365,6 +365,7 @@ export function graveyardCastOption(
   actor: PlayerState,
   kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize" | undefined,
   permission: CardInstance["castPermission"],
+  grantedCost = false,
 ): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean; removeCounters?: number; harmonize?: boolean } | undefined {
   if (!kind || permission) return undefined;
   if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
@@ -372,7 +373,7 @@ export function graveyardCastOption(
   const name = cardName(g, card);
   if (kind === "flashback") {
     // Snapcaster Mage : rétrospective donnée jusqu'à la fin du tour, au coût de mana de la carte (702.34a).
-    const cost = flashbackCost(data, 0) ?? grantedFlashbackCost(g, card);
+    const cost = (grantedCost ? null : flashbackCost(data, 0)) ?? grantedFlashbackCost(g, card);
     if (!cost) throw new ActionError(`${name} n'a pas de rétrospective (flashback).`);
     return { mana: cost, reason: "rétrospective", exile: true };
   }

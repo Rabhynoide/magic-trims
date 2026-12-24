@@ -9,7 +9,7 @@ import { type CardInstanceId, type GameState, type PlayerState } from "./types.j
 import { ActionError, type ActionResult } from "./reducer-types.js";
 import { V } from "./reducer-variables.js";
 import { getPlayer, removeFromZone } from "./reducer-zones.js";
-import { activeNames, cardName, log } from "./reducer-divers.js";
+import { activeNames, cardName, log, trueCardName } from "./reducer-divers.js";
 import { placeUnderNewTriggers, promoteCastQueue } from "./reducer-sorts.js";
 import { checkStateBasedActions, offerRebound, settleLeftChoices } from "./reducer-joueurs.js";
 import { pruneDamagePending } from "./reducer-combat.js";
@@ -127,7 +127,19 @@ function handlerFor(type: string, extra?: ExtraHandlers) {
 export function applyActionWith(state: GameState, original: ActionEnvelope, extra?: ExtraHandlers): ActionResult {
   const result = applyActionShared(state, original, extra);
   if (!result.ok || V.dryState !== null) return result;
-  return runAutoPasses(result.state, extra);
+  const done = runAutoPasses(result.state, extra);
+  return done.ok ? { ...done, state: revealFaceDownAtEnd(done.state) } : done;
+}
+
+/** 708.11 : à la fin de la partie, chaque joueur révèle ses cartes face cachée (au journal, une seule fois). */
+function revealFaceDownAtEnd(state: GameState): GameState {
+  const hidden = [...state.turnOrder.flatMap((id) => state.players[id]!.zones.battlefield), ...state.stack]
+    .map((id) => state.cards[id])
+    .filter((c) => c?.faceDown);
+  if (hidden.length === 0 || evaluateOutcome(state, (id) => noLoseAtZeroLife(state, id)).winners === null) return state;
+  const g = cloneState(state);
+  for (const c of hidden) log(g, null, `Partie terminée : ${state.players[c!.controllerId]!.name} révèle ${trueCardName(g, c!)} (face cachée).`);
+  return g;
 }
 
 

@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-24. **22 860 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 24/12 | Écarts famille 3, mots-clés et coûts partiels : mots-clés déclenchés donnés, coûts de mue et de rachat sans mana, éternisation, aide, imminence, selle | 210 | 22 860 → 22 888 | `ecarts.md` famille 3 (Emblazoned Golem, aide, miracle) ; ~70 cartes à kicker dont l'effet « if ~ was kicked » n'est pas lu |
 | 24/12 | Écarts aux règles (Opus, PR 926) : « any number of target » suivi d'une autre cible (`TargetSpec.mot`), hausses de coût sur un sort gratuit (118.9d) | 209 | inchangé (22 860) | aucun des deux |
 | 24/12 | Prévention et redirection (Opus, PR 927) : statique `damagePrevent` avec suite, « of the chosen color », suites déclenchées, redirection et autres effets choisis un par un (616.1f) | 208 | 22 805 → 22 860 | `ecarts.md` famille 1 (Pollen Remedy, « prevent X of that damage ») |
 | 24/12 | Correctif #882 (PR 925) : « Do this only once each turn » annulait la capacité après un choix à la résolution (Tidus : ni pioche ni prolifération) | 207 | inchangé (22 805) | |

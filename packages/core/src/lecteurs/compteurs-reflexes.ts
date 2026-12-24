@@ -6,7 +6,7 @@
  */
 import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { counterKind, parseToken } from "../effects-helpers.js";
-import { KEYWORD_HELP } from "../effects-support.js";
+import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
@@ -70,7 +70,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   if ((m = /^choose (up to one )?target (creature)$/i.exec(s))) {
     const next = /^put a \+1\/\+1 counter and a counter from among (.+?) on it\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
     const kinds = next?.[1]!.split(/,? or |, /).map((k) => k.trim().toLowerCase()).filter(Boolean) ?? [];
-    if (next && kinds.length >= 2 && kinds.every((k) => KEYWORD_HELP[k])) {
+    if (next && kinds.length >= 2 && kinds.every(knownKeyword)) {
       const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] }, ...(m[1] ? { upTo: true } : {}) });
       result.effects.push({ type: "counterTarget", target: t, kind: "+1/+1", count: 1 }, { type: "counterTarget", target: t, kind: kinds[0]!, count: 1, choiceKinds: kinds });
       followUps.push(/^put a \+1\/\+1 counter and a counter from among .+ on it$/i);
