@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, type GameAction } from "./preparation.js";
-import { creatureStats, hasKeyword } from "../src/combat.js";
+import { creatureStats, hasKeyword, protectionColors } from "../src/combat.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 
@@ -42,8 +42,8 @@ describe("bonus et capacités conférés", () => {
     g = cast(g, "Target creature gains your choice of lifelink or indestructible until end of turn.", bear);
     expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(["lifelink", "indestructible"]);
     g = act(g, "p1", { type: "chooseReplacement", optionId: "indestructible" });
-    expect(hasKeyword(g, g.cards[bear]!, "indestructible")).toBe(true);
-    expect(hasKeyword(g, g.cards[bear]!, "lifelink")).toBe(false);
+    expect(hasKeyword(g, g.cards[bear]!, "Indestructible")).toBe(true);
+    expect(hasKeyword(g, g.cards[bear]!, "Lifelink")).toBe(false);
   });
 
   it("« it also gains » sous condition : seulement si la créature visée convient", () => {
@@ -54,7 +54,7 @@ describe("bonus et capacités conférés", () => {
       [g, c] = put(g, creature("Cible", typeLine));
       g = cast(g, sort, c);
       expect(creatureStats(g, g.cards[c]!).power).toBe(4);
-      expect(hasKeyword(g, g.cards[c]!, "haste")).toBe(haste);
+      expect(hasKeyword(g, g.cards[c]!, "Haste")).toBe(haste);
     }
   });
 
@@ -80,7 +80,7 @@ describe("bonus et capacités conférés", () => {
       [g, ward] = put(g, aura(suite));
       g = act(g, "p1", { type: "attach", cardId: ward, targetId: bear });
       expect(g.cards[ward]!.zone).toBe(zone);
-      if (zone === "battlefield") expect(hasKeyword(g, g.cards[bear]!, "protection from white")).toBe(true);
+      if (zone === "battlefield") expect(protectionColors(g, g.cards[bear]!)).toContain("W");
     }
   });
 
@@ -91,7 +91,7 @@ describe("bonus et capacités conférés", () => {
       let c: string;
       let a: string;
       [g, c] = put(g, creature("Hôte", typeLine));
-      [g, a] = put(g, aura, 1);
+      [g, a] = put(g, aura);
       g = act(g, "p1", { type: "attach", cardId: a, targetId: c });
       expect(creatureStats(g, g.cards[c]!).power).toBe(power);
     }
