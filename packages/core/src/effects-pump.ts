@@ -80,6 +80,18 @@ function readKeywords(text: string | undefined): string[] | null {
 
 /** Lit une phrase de bonus temporaire ; `target` enregistre une cible et rend son numéro. */
 export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Effect[] | null {
+  // « gains your choice of A, B, or C » (608.2d : choisi par le contrôleur à la résolution) : lu comme un bonus sans mot-clé, qui porte le choix.
+  const choix = /^(.+?) (gains?) your choice of ([a-z ]+?(?:(?:,? or |, )[a-z ]+?)+)( until end of turn)?$/i.exec(sentence.replace(/\.$/, ""));
+  if (choix) {
+    const options = choix[3]!.toLowerCase().split(/,? or |, /).map((k) => k.trim()).filter(Boolean);
+    const durAvant = /^until end of turn, /i.test(choix[1]!);
+    if (options.length < 2 || !options.every((k) => KEYWORD_HELP[k]) || (!choix[4] && !durAvant)) return null;
+    const read = parsePumpSentence(`${choix[1]!} gets +0/+0${durAvant ? "" : " until end of turn"}`, target, lastTarget);
+    // Un seul objet ou un groupe (le même choix pour tous) ; plusieurs cibles choisiraient chacune à leur tour : non lu.
+    const e = read?.length === 1 ? read[0]! : null;
+    if (!e || (e.type !== "pumpSelf" && e.type !== "pumpTarget" && e.type !== "grantAll") || (e.type === "pumpTarget" && e.each)) return null;
+    return [{ ...e, chooseKeyword: options }];
+  }
   // Mot de capacité (207.2c, sans effet de jeu) : « Domain — Target creature gets +1/+1 … for each basic land type … ».
   let s = sentence.replace(/\.$/, "").replace(/^(?!choose )[A-Z][a-z']+(?: [a-z']+)? — (?=[A-Z])/, "");
   // « you may have target creature get +2/+0 until end of turn » (le « may » est porté par la capacité déclenchée) : « Have target … get ».
@@ -93,6 +105,16 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   }
   // Baldin : « up to one hundred target creatures » : au plus cent cibles, soit toutes les créatures en pratique (lu « any number of target »).
   s = s.replace(/^up to one hundred target /i, "any number of target ");
+  // « Citizens you control get an additional +1/+1 » : « additional » ne change pas le bonus.
+  s = s.replace(/\b(gets?) an additional (?=[+-])/i, "$1 ");
+  // « Double the power of target creature », « Double target creature's power » (701.10a : +X/+0, X sa force à la résolution).
+  const doubler = /^double (?:the power of ((?:up to one (?:other )?|another )?target [^']+?)|((?:up to one (?:other )?|another )?target [^']+?)'s power)( until end of turn)?$/i.exec(s);
+  if (doubler && !!doubler[3] !== !!lead) s = `${(doubler[1] ?? doubler[2])!} gets +X/+0${doubler[3] ?? ""}, where X is its power`;
+  // « … gains flying until end of turn » sans bonus chiffré : un bonus +0/+0 qui donne les mots-clés (le sujet est lu comme pour un bonus).
+  if (!/\bgets? [+-]|\bloses?\b/i.test(s)) {
+    const gain = /^(.+?) (gains?) ([a-z ,]+?)( until end of turn)?$/i.exec(s);
+    if (gain && !!gain[4] !== !!lead && readKeywords(gain[3])?.length) s = `${gain[1]!} ${/^gains$/i.test(gain[2]!) ? "gets" : "get"} +0/+0 and ${gain[2]!} ${gain[3]!}${gain[4] ?? ""}`;
+  }
   // Restrictions et obligations de combat jusqu'à la fin du tour (508.1c, 509.1b) : « Target creature can't block this turn »,
   // « Creatures without flying can't block this turn », « Target creature attacks this turn if able » : lues comme un bonus +0/+0.
   // Spara's Adjudicators : « Target creature an opponent controls can't attack or block until your next turn » ; Spin Engine : « Target creature can't block this creature this turn ».
@@ -282,7 +304,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   const filter = parsePermanentFilter(subj.replace(/^(?:all|each) /i, "").replace(/^other /i, ""));
   if (!filter?.types.includes("creature")) return null;
   // Comme pour parseGroupSentence : un type de créature seul doit être marqué (« all », un contrôleur, « creatures »).
-  if (filter.subtype && !(/^(?:all|each) /i.test(subj) || RE_SUFFIXE_QUI_CONTROLE.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
+  if (filter.subtype && !(/^(?:all|each|attacking|blocking) /i.test(subj) || RE_SUFFIXE_QUI_CONTROLE.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
   return group(filter, undefined, others);
 
   function group(filter: NonNullable<ReturnType<typeof parsePermanentFilter>>, ofTarget?: number, others = false): Effect[] | null {

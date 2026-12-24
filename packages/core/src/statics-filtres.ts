@@ -61,6 +61,7 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
   else if (low === "permanents" || low === "permanent") {
     /* tout permanent */
   } else if (low === "tokens" || low === "token") filter.token = true;
+  else if (low === "outlaws") filter.anySubtype = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
   else if (/^[A-Z]/.test(noun) && !NOT_SUBTYPES.test(noun)) filter.subtype = singularSubtype(noun);
   else return null;
   for (const w of words.slice(0, -1)) {
@@ -76,6 +77,8 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     else if (lw === "token") filter.token = true;
     else if (lw === "commander") filter.commander = true;
     else if (lw === "modified") filter.modified = true;
+    // « Enchanted creatures you control » : un groupe (au pluriel) ; au singulier, c'est l'hôte de l'Aura.
+    else if ((lw === "enchanted" || lw === "equipped") && low.endsWith("s")) filter[lw] = true;
     else if (lw === "multicolored") filter.multicolored = true;
     else if (lw === "colorless") filter.colorless = true;
     else if (lw === "historic") filter.historic = true;
@@ -123,6 +126,10 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const th = parseInt(exactPT[3]!, 10);
     return base && !base.exactPT ? { ...base, exactPT: { power: p, toughness: th } } : null;
   }
+  // « Commanders you control have protection from everything » (903.3).
+  if (/^commanders you control$/i.test(t)) return { types: [], commander: true, whose: "you" };
+  // « Creatures with flying your opponents control » : le mot-clé avant le contrôleur.
+  if ((m = /^(.+?) (with(?:out)? [a-z ]+?) (you control|your opponents control)$/i.exec(t)) && !/counter/i.test(m[2]!)) t = `${m[1]!} ${m[3]!} ${m[2]!}`;
   const statSuffix = / with (power|toughness) (\d+) or (greater|less)$/i.exec(t);
   if (statSuffix) {
     const base = parsePermanentSubject(t.slice(0, statSuffix.index));
@@ -540,6 +547,10 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
     const names = thatsA[1]!.split(/,? or |, /).filter(Boolean);
     if (names.length > 1) return parseAnthem(`Other ${names.map((n) => `${n}s`).join(", ")} you control ${thatsA[2]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
   }
+  const horsTour = /^During turns other than yours, (.+)$/i.exec(line);
+  if (horsTour) return parseAnthem(`${horsTour[1]!.replace(/\.$/, "")} as long as it's not your turn`, noQuoted);
+  // « Creatures you control that are enchanted get +1/+1 » = « Enchanted creatures you control get +1/+1 ».
+  line = line.replace(/^(creatures|permanents) you control that are (enchanted|equipped) /i, (_m, n: string, e: string) => `${e.charAt(0).toUpperCase()}${e.slice(1).toLowerCase()} ${n.toLowerCase()} you control `);
   // Prava of the Steel Legion : « During your turn, creature tokens you control get +1/+4 » (condition « c'est ton tour »).
   const duringTurn = /^During your turn, (.+)$/i.exec(line);
   if (duringTurn) return parseAnthem(`${duringTurn[1]!.replace(/\.$/, "")} as long as it's your turn`, noQuoted);
@@ -629,7 +640,9 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
   // Narfi, Betrayer King : « Other snow and Zombie creatures you control » = « other snow creatures » ou « other Zombie creatures » (union de deux groupes).
   const subject = m[1]!.replace(/^([Oo]ther )?snow and ([A-Z][a-z]+) (creatures .+)$/, "$1snow $3, $1$2 $3");
   // Raphael, Fiendish Savior : « Other Demons, Devils, Imps, and Tieflings you control » = une union de sous-types, chacun avec « you control ».
-  const typeList = /^([Oo]ther )?((?:[A-Z][a-z]+s|Mice)(?:,? (?:and |or )?(?:[A-Z][a-z]+s|Mice))+) (you control|your opponents control)$/.exec(subject);
+  const typeList = /^([Oo]ther )?((?:[A-Z][a-z]+s|Mice|Treefolk|Merfolk)(?:,? (?:and |or )?(?:[A-Z][a-z]+s|Mice|Treefolk|Merfolk))+) (you control|your opponents control)$/.exec(subject)
+    // « Creatures and lands you control » : deux types de permanent, le même contrôleur.
+    ?? /^([Oo]ther )?((?:[Cc]reatures|[Aa]rtifacts|[Ll]ands|[Ee]nchantments|[Pp]laneswalkers) and (?:creatures|artifacts|lands|enchantments|planeswalkers)) (you control|your opponents control)$/.exec(subject);
   const expanded = typeList ? typeList[2]!.split(/,? and |,? or |, /).map((t) => `${typeList[1] ?? ""}${t} ${typeList[3]!}`).join(", ") : subject;
   const parts = expanded.split(RE_SEPARATEUR_LISTE).filter(Boolean);
   const filters: PermFilter[] = [];

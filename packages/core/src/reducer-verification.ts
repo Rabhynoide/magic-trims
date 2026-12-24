@@ -156,6 +156,20 @@ function legendGroups(g: GameState, groups: NonNullable<GameState["legendChoices
 
 
 /**
+ * L'hôte est-il protégé contre cette Aura ? Pas par la protection que donne une Aura qui dit « This effect doesn't remove this Aura »
+ * (ou « … doesn't remove Auras », 702.16n) : on vérifie alors la protection sans cette Aura-là.
+ */
+function auraProtegee(g: GameState, host: CardInstance, aura: CardInstance): boolean {
+  if (!protectedFromObject(g, host, aura)) return false;
+  const gardiennes = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.attachedTo === host.instanceId && staticsOf(g, c).some((s) => s.kind === "attached" && (s.keepsAttached === "auras" || (s.keepsAttached === "self" && c.instanceId === aura.instanceId))));
+  if (gardiennes.length === 0) return true;
+  const cards = { ...g.cards };
+  for (const c of gardiennes) cards[c.instanceId] = { ...c, attachedTo: undefined };
+  return protectedFromObject({ ...g, cards }, host, aura);
+}
+
+
+/**
  * Aura attachée à un objet illégal (704.5m : hôte qui ne correspond plus à « Enchant … », protection
  * contre la couleur de l'aura) → cimetière ; Équipement attaché à un permanent qui n'est plus une
  * créature ou qui en est protégé (704.5n) → il se détache et reste sur le champ de bataille.
@@ -210,8 +224,8 @@ function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
       // Animate Dead, Necromancy : « enchant creature put onto the battlefield with ~ » remplace l'enchantement imprimé (la même créature, toujours une créature).
       const link = card.reanimated;
       const illegal = link
-        ? link.id !== host.instanceId || (host.moves ?? 0) !== link.moves || !isCreature(g, host) || protectedFromObject(g, host, card)
-        : (spec?.graveyard && !card.bestowed) || (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFromObject(g, host, card);
+        ? link.id !== host.instanceId || (host.moves ?? 0) !== link.moves || !isCreature(g, host) || auraProtegee(g, host, card)
+        : (spec?.graveyard && !card.bestowed) || (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || auraProtegee(g, host, card);
       if (illegal && card.bestowed) {
         // Grâce (702.103f) : elle se détache et reste sur le champ de bataille, comme une créature.
         actions.push(() => {
