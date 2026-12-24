@@ -5,6 +5,10 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Initiative et double initiative : il y a maintenant deux étapes de blessures (« Blessures 1/2 » puis « 2/2 »), et on peut lancer un sort ou activer une capacité entre les deux. Pendant le tour d'un autre joueur, l'arrêt « Blocage » donne aussi la main à ce moment-là. (PR 935)
+- **Votes, dés et Salles** : on peut voter pour un permanent, une carte ou un joueur (Council's Judgment, Expropriate, Círdan), lancer plusieurs dés et choisir un résultat (les « Endeavor »), verrouiller ou déverrouiller une porte de Salle par un effet (Marina Vendrell). 49 cartes gérées de plus. Moteur 216 (PR 934).
+- **Correctif : symbole {Q}** : Pili-Pala, Silkbind Faerie et une quinzaine de cartes peuvent enfin se dégager pour payer leur capacité ; avec Umbral Mantle, c'est la créature équipée qui a la capacité (PR 934).
+- **Correctif : choix simultanés** : quand chaque joueur choisit (Torment of Hailfire, Veils of Fear), tout a lieu ensemble une fois les choix faits (PR 934).
 - Écarts aux règles : une recherche d'« une carte » oblige à la prendre, les défausses « this way » comptent hors du cimetière, l'âme liée se rompt quand une créature cesse d'en être une, et les joueurs morts à l'initiative perdent avant les blessures normales (PR 933).
 - Règles : les mots-clés donnés par un effet (persistance, prouesse, exaltation…) se déclenchent ; coûts de mue et de rachat sans mana joués ; 33 cartes Commander de plus gérées (PR 932).
 - Les six salles de donjon restantes se jouent ; en tour d’équipe, « pendant ton tour » vaut aussi pour ton coéquipier ; corrections de Tide of War et Desecration Demon ; 22 877 cartes Commander gérées (PR 931).
