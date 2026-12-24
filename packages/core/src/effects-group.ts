@@ -6,7 +6,7 @@
  * Essayé en dernier recours (après tous les motifs particuliers) : aucune phrase déjà lue ne change.
  */
 import { parsePermanentFilter } from "./effects-filters.js";
-import { KEYWORD_HELP } from "./effects-support.js";
+import { knownKeyword } from "./effects-support.js";
 import type { Effect } from "./effects-types.js";
 import { keywordList } from "./text.js";
 import { RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE, RE_SUFFIXE_QUI_CONTROLE } from "./motifs-phrases.js";
@@ -32,7 +32,7 @@ export function parseGroupSentence(s: string): Effect[] | null {
   if (filter.subtype && !marked) return null;
   const keywords = keywordList(m[5] ?? m[6] ?? "");
   if (keywords.length === 0 && !m[3]) return null;
-  if (!keywords.every((k) => KEYWORD_HELP[k])) return null;
+  if (!keywords.every(knownKeyword)) return null;
   // Un bonus de force / d'endurance ne vise que des créatures.
   if (m[3] && !filter.types.includes("creature")) return null;
   const pt = (v: string): number | "X" | "-X" => (/x$/i.test(v) ? (v.startsWith("-") ? "-X" : "X") : parseInt(v, 10));

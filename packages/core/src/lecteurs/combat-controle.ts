@@ -6,7 +6,7 @@
  */
 import { amount, CARD_TYPES, COLORS, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel, playerTarget, singularSubtypeName } from "../effects-filters.js";
 import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
-import { KEYWORD_HELP } from "../effects-support.js";
+import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
 import { ALL_MUST_BLOCK, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
@@ -499,7 +499,7 @@ export function lireCombatControle(c: Lecture): boolean {
   if ((m = /^(?:it|that creature|that [A-Z][a-z]+) gains (.+?) until end of turn$/i.exec(s)) &&
     result.targets.length === 0 &&
     keywordList(m[1]!).length > 0 &&
-    keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+    keywordList(m[1]!).every(knownKeyword)) {
     result.effects.push({ type: "pumpEvent", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
     return true;
   }

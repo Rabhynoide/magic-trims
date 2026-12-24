@@ -2,7 +2,7 @@ import { corpsDessus } from "./lecteurs/dessus.js";
 import { quantityOf } from "./effects-variable.js";
 import { type Amount } from "./effects-types-quantites.js";
 import { type Unless } from "./effects-types-condition.js";
-import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
+import { knownKeyword, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
 import { resolutionCostOf } from "./activated.js";
 import { porteSonMay } from "./lecteurs/permission-exil.js";
@@ -351,7 +351,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   const share = /^creatures you control gain ([a-z ]+) until end of turn if a creature you control has \1\. The same is true for (.+?)\.?$/i.exec(text);
   if (share) {
     const keywords = [share[1]!.toLowerCase(), ...keywordList(share[2]!)];
-    if (keywords.every((k) => KEYWORD_HELP[k])) return fixed({ type: "shareKeywords", keywords });
+    if (keywords.every(knownKeyword)) return fixed({ type: "shareKeywords", keywords });
   }
   // Fable of the Mirror-Breaker : « You may discard up to two cards. If you do, draw that many cards. » (le choix de défausser porte sur l'effet).
   if (/^you may discard up to \w+ cards?\. If you do, draw that many cards\.?$/i.test(text)) return { effects: parseSpellEffects(text, "~"), optional: false };

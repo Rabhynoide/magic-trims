@@ -27,7 +27,7 @@ import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pil
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -38,7 +38,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
     const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary) || (card.zone === "command" && card.castPermission?.fromCommand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
-    const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
+    const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission, grantedCost);
     // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
     const topCast = card.zone === "library" ? topPlayOption(g, card, actor.id) : null;
     // The Eighth Doctor : un sort de permanent historique de son cimetière, une fois pendant chacun de ses tours.
@@ -512,7 +512,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Coûts supplémentaires (601.2b) : exiler des cartes du cimetière, défausser, renvoyer en main, sacrifier ou engager plusieurs permanents, payer des PV, révéler (« or pay {N} » : au choix).
     const extraPlan: { cost: AdditionalCost; cards: CardInstance[] }[] = [];
     let extraMana = "";
-    (effects?.additionalCosts ?? printedCost?.additional ?? []).forEach((cost, i) => {
+    [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? [])].forEach((cost, i) => {
       const given = extraCosts?.[i];
       if (cost.orMana && given?.mana) {
         extraMana += cost.orMana;
