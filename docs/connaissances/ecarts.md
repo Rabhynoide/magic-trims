@@ -8,7 +8,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
-| 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
+| 1 | Remplacements, prévention, redirections, dernière information | 5 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 9 | d | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 13 | G/d | M | 2 |
@@ -27,12 +27,8 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - 615 prévention, formes non lues (les statiques générales « If … would deal damage to …, prevent … » avec leur suite, « of the chosen color », « When damage is prevented this way », Serra's Hymn, Spirit of Resistance : lues, PR 927) : Pollen Remedy kické (« prevent the next 6 damage this way instead », nombre d'emplacements qui dépend du kicker), Magma Pummeler (« When one or more counters are removed this way »), Immortal Coil (cartes à exiler au choix), Shield of the Avatar et Battletide Alchemist (« prevent X of that damage »), Judgment of Alexander, « creatures it's blocking / blocking it » (Wall of Vapor, Armored Transport). d, S.
 - 615.7 bouclier « the next N damage » touché par plusieurs sources en même temps : il s'applique dans l'ordre où le moteur inflige les blessures → le joueur devrait choisir quelles blessures il prévient. d, M.
 - 614.6 / 603.10 remplacement porté par une créature qui quitte le champ de bataille en même temps que l'objet remplacé (Valgavoth, Terror Eater et The Darkness Crystal sous une destruction de masse) : les départs sont traités l'un après l'autre, le remplacement ne s'applique pas toujours aux autres créatures détruites en même temps (attendu : il s'applique à tout l'événement) (PR 801).
-- 111.1 / 614.1a jetons de l'Encore (702.141) et de la Myriade (702.116) : créés sans passer par les remplacements de création de jetons (doublement, Divine Visitation, Jinnie Fay) ; les autres créations (jetons décrits, prédéfinis, de terrain, Rôles, copies) y passent (PR 834).
-- 614.1a / 401.4 Library of Leng : plusieurs cartes défaussées en même temps (« discard your hand ») sont mises sur la bibliothèque une à une, dans l'ordre de la défausse (une question par carte) ; attendu : le joueur choisit librement l'ordre de celles qu'il met dessus (PR 839).
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
-- 701.8 / 614 « destroyed this way » (Kaya's Wrath, Deadly Tempest, Ceaseless Conflict, PR 913) : une créature détruite mais exilée à la place (Rest in Peace) n'est pas comptée → elle a bien été détruite, elle devrait l'être. d, S.
-- 608.2c « discard a card for each card drawn this way » (Ancient Excavation, PR 914) : le nombre est celui de la pioche demandée, pas des cartes vraiment piochées (bibliothèque trop courte, pioche remplacée). d, S.
-- 607.2a « the exiled card » (Bishop of Binding, PR 914) : si la source a exilé plusieurs cartes (déclencheur doublé), la plus grande force est prise. d, S.
+- 701.9 « discarded this way » : une carte défaussée ailleurs qu'au cimetière (folie, Library of Leng) n'est pas comptée par les « this way » → elle a bien été défaussée. d, S.
 
 ## 2. Choix et cibles faits au mauvais moment (G/d, M)
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
@@ -50,7 +46,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - Ugin, the Spirit Dragon −10 : les sept cartes sont piochées au moment du choix des permanents, juste avant le gain de 7 PV au lieu de juste après ; même résultat sauf effet qui dépend du total de PV pendant la pioche (PR 762).
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, L)
-Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`). Comblés (moteur 211) : mots-clés déclenchés donnés par un effet (persist, undying, prowess, exalted, flanking, melee, battle cry, toxic N, afterlife N…), coûts de mue (renvoyer, sacrifier, défausser une carte d'un type, révéler), révélation des cartes face cachée en fin de partie, rachat sans mana, éternisation avec défausse, aide, imminence, selle, rétrospective donnée en plus de l'imprimée.
+Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`). Comblés (moteur 212) : mots-clés déclenchés donnés par un effet (persist, undying, prowess, exalted, flanking, melee, battle cry, toxic N, afterlife N…), coûts de mue (renvoyer, sacrifier, défausser une carte d'un type, révéler), révélation des cartes face cachée en fin de partie, rachat sans mana, éternisation avec défausse, aide, imminence, selle, rétrospective donnée en plus de l'imprimée.
 - 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem) : le paiement ne sait pas imposer des couleurs différentes pour X.
 - 702.34 rétrospective donnée : l'appli ne propose qu'un des deux coûts quand ils sont identiques (même résultat).
 - 702.37 morph : « turn face down » et les hausses de coût de mue (Exiled Doomsayer, Backslide) non lus.

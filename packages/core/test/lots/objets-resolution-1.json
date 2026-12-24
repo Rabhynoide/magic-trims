@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-1",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (1)",
- "moteur": 208,
+ "moteur": 209,
  "cartes": [
   {
    "carte": {
@@ -150,8 +150,8 @@
       {
        "type": "discardChoose",
        "count": 1,
-       "countAmount": "hand",
-       "drawFirst": "hand"
+       "drawFirst": "hand",
+       "countDrawn": true
       }
      ],
      "unknown": []
@@ -1520,7 +1520,7 @@
         "perPlayer": {
          "thisWay": {
           "from": "battlefield",
-          "to": "graveyard",
+          "destroyed": true,
           "types": [
            "Creature"
           ],
