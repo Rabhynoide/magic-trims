@@ -167,6 +167,14 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "playExiledFree", lands: true, paid: true, untilNextExile: true });
     return true;
   }
+  // Runestone Caverns : « exile the top two cards of your library. You may play them. » (sans durée : tant qu'elles restent exilées).
+  if (/^you may play (?:them|those cards)$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+    const last = result.effects.at(-1) as Extract<(typeof result.effects)[number], { type: "exileTop" }>;
+    if (last.who === "you" && !last.faceDown) {
+      result.effects.push({ type: "playExiledFree", lands: true, paid: true });
+      return true;
+    }
+  }
   // Rassilon, the War President : « exile the top card of your library. You may play that card for as long as it remains exiled. »
   if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => (e.type === "search" && e.to === "exile") || (e.type === "exileTop" && e.who === "you" && e.count === 1 && !e.faceDown))) {
     result.effects.push({ type: "playExiledFree", lands: true, paid: true });

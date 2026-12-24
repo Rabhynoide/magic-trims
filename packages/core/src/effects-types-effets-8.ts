@@ -16,7 +16,7 @@ import { type EffectPart7 } from "./effects-types-effets-7.js";
 import { type EffectPart9 } from "./effects-types-effets-9.js";
 
 export type EffectPart8 =
-  /** Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it » (chaque adversaire décide, un par un ; la suite a lieu pour chacun qui sacrifie). */
+  /** Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it » (chaque adversaire décide, un par un ; la suite n'a lieu qu'une fois). */
   | { type: "opponentsMaySacrifice"; filter: PermanentFilter; tapSelf?: boolean; counterOnSelf?: string }
   /**
    * My Forces Are Innumerable : « they may sacrifice two creatures of their choice. If they do, abandon this scheme. » : les joueurs désignés

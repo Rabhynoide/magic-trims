@@ -1,3 +1,4 @@
+import { isActivePlayer } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
@@ -59,7 +60,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
       if (s.once) {
-        if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+        if ((s.once === "yourTurn" && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number) continue;
         if (!once) once = { id: source.instanceId, ...(s.whenYouDo ? { text: s.whenYouDo } : {}) };
         continue;
       }
@@ -113,14 +114,14 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
       if (s.kind !== "playFromGraveyard") continue;
       if (s.perType) {
         // Muldrotha : un terrain (type « Land ») et un sort de permanent de chaque autre type, une fois chacun par tour ; une carte à plusieurs types n'en utilise qu'un.
-        if (g.turn.activePlayerId !== playerId || RE_EPHEMERE_RITUEL.test(typeLine)) continue;
+        if (!isActivePlayer(g, playerId) || RE_EPHEMERE_RITUEL.test(typeLine)) continue;
         const used = source.graveyardTypesUsed?.turn === g.turn.number ? source.graveyardTypesUsed.types : [];
         const kinds = /\bLand\b/.test(typeLine) ? ["Land"] : ["Artifact", "Battle", "Creature", "Enchantment", "Planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`).test(typeLine));
         const freeTypes = kinds.filter((t) => !used.includes(t));
         if (freeTypes.length === 0) continue;
         return { sourceId: source.instanceId, exileIfLeaves: false, freeTypes };
       }
-      if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+      if ((s.once === "yourTurn" && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number) continue;
       if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number))) continue;
       if (s.maxManaValue !== undefined && (/\bLand\b/.test(typeLine) || (data?.manaValue ?? 0) > s.maxManaValue)) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
@@ -279,7 +280,7 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
       if (st.spellTypes && !st.spellTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
       if (st.spellSubtype && !new RegExp(`\\b${st.spellSubtype}\\b`).test(typeLine.split("—")[1] ?? "")) continue;
       if (st.colorless && (g.cardData[card.cardId]?.colors.length ?? 0) > 0) continue;
-      if (st.oncePerTurn && ((!st.anyTurn && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number)) continue;
+      if (st.oncePerTurn && ((!st.anyTurn && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number)) continue;
       if (st.maxMvCounters !== undefined && (g.cardData[card.cardId]?.manaValue ?? 0) > (source.counters[st.maxMvCounters] ?? 0)) continue;
       out.push({ source, cost: st.cost });
     }

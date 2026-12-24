@@ -107,7 +107,7 @@ export type TriggerEvent =
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
   | { type: "unblocked"; playerId: PlayerId; defender: PlayerId; cardIds: CardInstanceId[] }
   | { type: "blocks"; cardId: CardInstanceId }
-  /** Tide of War : « whenever one or more creatures block » : les bloqueurs d'une déclaration (un seul événement par déclaration de `playerId`). */
+  /** Tide of War : « whenever one or more creatures block » : tous les bloqueurs du combat (un seul événement, quand le dernier défenseur, `playerId`, a déclaré). */
   | { type: "blockersDeclared"; playerId: PlayerId; blockers: CardInstanceId[] }
   /** Une créature attaquante devient bloquée (509.1h) : « Whenever ~ becomes blocked ». */
   | { type: "blocked"; cardId: CardInstanceId }

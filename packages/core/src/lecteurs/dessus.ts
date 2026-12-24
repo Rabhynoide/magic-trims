@@ -346,10 +346,10 @@ function lireSuite(phrase: string, c: Lecture, etat: Etat): Effect[] | null {
   const prise = lirePrise(phrase, etat);
   if (prise) return prise;
   let m: RegExpExecArray | null;
-  if ((m = /^(?:it|that creature|that permanent|that [A-Z][a-z]+) gains? ([a-z ,]+?)( until end of turn)?$/i.exec(phrase))) {
+  if ((m = /^(?:it|that creature|that permanent|that [A-Z][a-z]+) gains? ([a-z ,]+?)( until end of turn| until your next turn)?$/i.exec(phrase))) {
     const last = dernier(c.result.effects, (e) => e.type === "topTake") as Prise | undefined;
     const mots = m[1]!.split(/,? and |, /);
-    if (last?.to === "battlefield" && mots.every((k) => /^(?:haste|indestructible|trample|flying|hexproof|vigilance|lifelink|menace|first strike|double strike|deathtouch|reach)$/i.test(k))) return [{ type: "topGain", keywords: mots.map((k) => k.toLowerCase()), ...(m[2] ? {} : { forever: true }) }];
+    if (last?.to === "battlefield" && mots.every((k) => /^(?:haste|indestructible|trample|flying|hexproof|vigilance|lifelink|menace|first strike|double strike|deathtouch|reach)$/i.test(k))) return [{ type: "topGain", keywords: mots.map((k) => k.toLowerCase()), ...(!m[2] ? { forever: true as const } : /next turn/i.test(m[2]) ? { nextTurn: true as const } : {}) }];
   }
   // « A and B » dont la première partie est une prise : « put that card into your hand and you gain 3 life ».
   for (const coupe of [...phrase.matchAll(/,? and (?!the rest\b)/gi)]) {

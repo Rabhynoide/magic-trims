@@ -1,3 +1,4 @@
+import { isActivePlayer } from "../modes.js";
 import { rangsDepuis } from "../effects.js";
 import { editCardOf, editCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
@@ -86,8 +87,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const step = g.turn.step;
       const inMain = step === "main1" || step === "main2";
       const inCombat = COMBAT_STEPS.includes(step);
-      const ok = (effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw") && (!effect.yourTurn || g.turn.activePlayerId === caster.id);
-      const condOk = !effect.onlyIf || (effect.onlyIf === "yourMainPhase" ? g.turn.activePlayerId === caster.id && inMain : (g.turn.combats ?? 0) <= 1 && (effect.onlyIf === "firstCombat" || g.turn.activePlayerId === caster.id));
+      const ok = (effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw") && (!effect.yourTurn || isActivePlayer(g, caster.id));
+      const condOk = !effect.onlyIf || (effect.onlyIf === "yourMainPhase" ? isActivePlayer(g, caster.id) && inMain : (g.turn.combats ?? 0) <= 1 && (effect.onlyIf === "firstCombat" || isActivePlayer(g, caster.id)));
       if (!condOk) break;
       if (!ok) {
         log(g, null, "Les phases supplémentaires n'ont pas lieu : l'effet doit se résoudre pendant la phase indiquée.");
