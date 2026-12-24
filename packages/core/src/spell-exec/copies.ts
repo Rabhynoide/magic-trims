@@ -8,6 +8,13 @@ import type { EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
 import { rangCible, remplacerCible, specAt, type Target } from "../effects-types.js";
 import type { CardInstance, GameState, PlayerId } from "../types.js";
+import { selfToTilde } from "../text.js";
+
+/**
+ * 201.5 : la capacité gardée par la copie (« except it has this ability ») parle de l'objet lui-même. Volrath, the
+ * Shapestealer s'y nomme : devenu une copie, il porte un autre nom, donc son nom y est remplacé par « this permanent ».
+ */
+const ligneSansNom = (ligne: string, nom: string): string => (nom ? selfToTilde(ligne, nom).replace(/~/g, "this permanent") : ligne);
 
 /** 707.10 : une copie d'une capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »), contrôlée par `controllerId`. */
 function copyAbilityOnStack(g: GameState, original: CardInstance, controllerId: PlayerId, newTargets?: boolean, targetsOverride?: Target[]): CardInstance {
@@ -542,7 +549,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       if (except.thisAbility) {
         const own = g.cardData[holder.copyBaseId ?? holder.cardId];
         const line = (own?.oracleText ?? "").split("\n").find((l) => /\bbecomes? a copy of/i.test(l));
-        except = { ...except, thisAbility: undefined, abilities: [...(except.abilities ?? []), ...(line ? [line] : [])] };
+        except = { ...except, thisAbility: undefined, abilities: [...(except.abilities ?? []), ...(line ? [ligneSansNom(line, own?.name ?? "")] : [])] };
       }
       const before = cardName(g, holder);
       const copyId = copyDataWith(g, moved.cardId, 0, except);
@@ -590,18 +597,27 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       if (except.thisAbility) {
         const own = g.cardData[self.copyBaseId ?? self.cardId];
         const line = (own?.oracleText ?? "").split("\n").find((l) => /\bbecomes? a copy of/i.test(l));
-        except = { ...except, thisAbility: undefined, abilities: [...(except.abilities ?? []), ...(line ? [line] : [])] };
+        except = { ...except, thisAbility: undefined, abilities: [...(except.abilities ?? []), ...(line ? [ligneSansNom(line, own?.name ?? "")] : [])] };
       }
       // Sunfrill Imitator : « except its name is ~ » : le nom de la carte d'origine (707.9b).
       if (except.name === "~") except = { ...except, name: g.cardData[self.copyBaseId ?? self.cardId]?.name ?? cardName(g, self) };
       const copyId = copyDataWith(g, values.dataId, values.faceIndex, except);
       const before = cardName(g, self);
       if (effect.whileTapped) self.copyWhileTapped = { of: src.instanceId, revert: self.copyWhileTapped?.revert ?? self.cardId };
-      else if (effect.duration !== "forever") self.tempCopyRevert ??= self.cardId;
+      else if (effect.duration === "untilYourNextTurn") {
+        // 613.7 : posée après une copie « jusqu'à la fin du tour », elle la recouvre et lui survit.
+        self.copyUntilTurnOf = { playerId: caster.id, revert: self.copyUntilTurnOf?.revert ?? self.tempCopyRevert ?? self.cardId };
+        delete self.tempCopyRevert;
+      } else if (effect.duration !== "forever") self.tempCopyRevert ??= self.cardId;
+      else {
+        // Sans durée (611.2a) : elle recouvre pour de bon les copies temporaires d'avant.
+        delete self.tempCopyRevert;
+        delete self.copyUntilTurnOf;
+      }
       self.copyBaseId ??= self.cardId;
       self.cardId = copyId;
       self.faceIndex = 0;
-      log(g, null, `${before} devient une copie de ${cardName(g, src)}${effect.duration === "forever" ? "" : effect.whileTapped ? ` tant que ${cardName(g, src)} reste engagée` : " jusqu'à la fin du tour"}.`);
+      log(g, null, `${before} devient une copie de ${cardName(g, src)}${effect.duration === "forever" ? "" : effect.whileTapped ? ` tant que ${cardName(g, src)} reste engagée` : effect.duration === "untilYourNextTurn" ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
       break;
     }
     default:

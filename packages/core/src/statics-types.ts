@@ -568,7 +568,7 @@ export type StaticAbility =
    * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
    * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
    */
-  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
+  | { kind: "counterModify"; /** Doubling Season : « if an effect would put … » : ni les coûts de loyauté, ni le marqueur de savoir de chaque tour. */ effectOnly?: true; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
   /**
    * Vorinclex, Monstrous Raider : « If you would put one or more counters on a permanent or player, put twice that many … instead » (`actor` « you », `half` faux) ;
    * « If an opponent would put …, they put half that many … instead, rounded down » (`actor` « opponents », `half`). Remplacement selon le joueur qui met

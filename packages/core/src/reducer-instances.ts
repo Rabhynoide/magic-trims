@@ -1,4 +1,5 @@
 import { editCardOf } from "./etat-copie.js";
+import { V } from "./reducer-variables.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
@@ -298,7 +299,8 @@ export function emit(g: GameState, event: TriggerEvent): void {
     noteTurnCount(g, g.cards[event.cardId]!.controllerId, (n) => ({ nontokenCreaturesEntered: (n.nontokenCreaturesEntered ?? 0) + 1 }));
   }
   noteEvenement(g, event);
-  (g.events ??= []).push(event);
+  const successif = V.lot > 0 && (event.type === "damageDealt" || event.type === "damaged" || event.type === "playerDamaged" || event.type === "playerDamage" || event.type === "countersPut");
+  (g.events ??= []).push(successif ? ({ ...event, lot: V.lot } as TriggerEvent) : event);
 }
 
 /** Ce que le journal du tour garde d'un permanent ou d'une carte : ligne de type d'alors, jeton, face cachée. */
@@ -641,6 +643,12 @@ export function attachmentsOf(g: GameState, card: CardInstance): { attachments?:
 
 
 export function damageBatchKey(c: TriggerCondition, event: TriggerEvent): string | undefined {
+  const cle = cleDeBlessures(c, event);
+  // Deux blessures infligées l'une après l'autre par une même résolution (608.2c) sont deux événements.
+  return cle === undefined ? undefined : `${cle}|${("lot" in event && event.lot) || 0}`;
+}
+
+function cleDeBlessures(c: TriggerCondition, event: TriggerEvent): string | undefined {
   if (c.on === "damaged" && event.type === "damaged") return event.cardId;
   // Darien : « Whenever you're dealt damage » : une fois par événement de blessures (603.2c), avec le total.
   if (c.on === "youDealt" && event.type === "playerDamaged") return `joueur:${event.playerId}`;

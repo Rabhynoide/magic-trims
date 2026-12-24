@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-1",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (1)",
- "moteur": 196,
+ "moteur": 208,
  "cartes": [
   {
    "carte": {
@@ -2850,7 +2850,25 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "count",
+          "count": {
+           "kind": "permanents",
+           "filter": {
+            "types": [
+             "artifact"
+            ],
+            "whose": "you"
+           }
+          },
+          "min": 4
+         }
+        }
+       ]
       }
      ],
      "activated": [],

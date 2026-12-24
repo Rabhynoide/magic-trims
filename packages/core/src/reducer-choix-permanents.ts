@@ -1,6 +1,6 @@
 import { counterLabel, playerCounterAmount } from "./counters.js";
 import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
-import { cantBeCountered, proliferateCount } from "./statics.js";
+import { cantBeCountered, countersForbiddenOn, proliferateCount } from "./statics.js";
 import { parseTypeLine, characteristics } from "./layers.js";
 import { isCreature } from "./combat.js";
 import { makeEffectContext } from "./spell-exec/context.js";
@@ -120,7 +120,7 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
     const proliferated = [...new Set([...(card.choices?.[index - 1] ?? []), ...Array.from({ length: 99 }, (_, k) => card.choices?.[distributeKey(index - 1, k)] ?? []).flat()])];
     const options = proliferated.filter((id) => {
       const c = g.cards[id];
-      return !!c && c.zone === "battlefield" && c.controllerId === controller.id && Object.values(c.counters).some((n) => n > 0);
+      return !!c && c.zone === "battlefield" && c.controllerId === controller.id && !countersForbiddenOn(g, c) && Object.values(c.counters).some((n) => n > 0);
     });
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };

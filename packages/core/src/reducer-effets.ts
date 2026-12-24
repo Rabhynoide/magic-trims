@@ -266,6 +266,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
   const fin = tranche?.jusqua ?? effects.length;
   for (let at = pause?.avant ?? 0; at < fin; at++) {
     const effect = effects[at]!;
+    if (effect.suite) V.lot++;
     if (!effetALieu(c, effects, at)) continue;
     c.state.current = effects.indexOf(effect);
     if (effect.type === "villainousChoice") continue;
@@ -283,6 +284,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     // (la condition « milled this way » ne regarde que la nouvelle meule). Garde-fou contre une boucle sans fin.
     if (effect.type === "repeatProcess") {
       if (++repeats > 1000) continue;
+      V.lot++;
       for (let i = effect.from; i < effects.length; i++) delete c.state.moves[i];
       at = effect.from - 1;
       continue;

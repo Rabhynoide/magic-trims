@@ -606,6 +606,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     // (Aid from the Cowl, Lurking Predators, Matter Reshaper : choix à la résolution, `mayMatch` / `mayOtherwise`).
     .replace(/(\breveal the top card of your library\. )(?:If it's an? [a-z]+ card, you may put it onto the battlefield( tapped)?|You may put that card onto the battlefield if it's an? [a-z]+ card(?: with mana value \d+ or less)?)\.\s*/i, "$1")
     .replace(/(\breveal the top card of your library\. (?:If it's an? [a-z]+ card, put it onto the battlefield( tapped)?\. )?)Otherwise, you may put (?:it|that card) on the bottom of your library\.?$/i, "$1")
+    // T'Pring : « choose … You may have the chosen creatures fight each other » (choix à la résolution, `fight.may`).
+    .replace(/\. You may have the chosen creatures fight each other\./i, ".")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };

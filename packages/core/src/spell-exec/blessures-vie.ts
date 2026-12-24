@@ -1,4 +1,5 @@
 import { editCard } from "../etat-copie.js";
+import { V } from "../reducer-variables.js";
 import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, type Target, matchesPermanent } from "../effects.js";
@@ -842,7 +843,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
       const pa = Math.max(0, creatureStats(g, a).power);
       const pb = Math.max(0, creatureStats(g, b).power);
+      if (effect.type === "fight" && effect.may && askReplacementChoice(caster.id, `${sourceName} : faire se battre ${cardName(g, a)} et ${cardName(g, b)} ?`, [{ id: "yes", label: "Se battre" }, { id: "no", label: "Ne pas se battre" }], "yes") !== "yes") break;
       log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
+      (state.battus ??= []).push(a.instanceId, b.instanceId);
       // Les deux créatures s'infligent leurs blessures en même temps (701.12).
       const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, pa);
       const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);
@@ -864,6 +867,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       for (const [a, b] of pairs) {
         if (a.zone !== "battlefield" || b.zone !== "battlefield") continue;
+        V.lot++;
         log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
         const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, Math.max(0, creatureStats(g, a).power));
         const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, Math.max(0, creatureStats(g, b).power));
