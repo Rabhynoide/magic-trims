@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- En équipe, « un adversaire » ne compte plus jamais ton coéquipier : cibles, blessures de zone, sacrifices (« chaque adversaire sacrifie… »), taille de main, monarque, protecteur d'une bataille. (PR 938)
+- L'Anneau te donne un vrai emblème : ses capacités marchent même si le porteur a perdu les siennes, et le bloqueur est sacrifié par une capacité à la fin du combat. Les sorts « pour chaque adversaire » (Windgrace's Judgment, Blatant Thievery…) acceptent enfin une cible par adversaire. (PR 938)
 - Mana : quand ta réserve contient plus de mana que le coût, tu choisis lequel dépenser et lequel garder (couleur, mana neige, mana d'Opal Palace ou d'Arena of Glory…). Aucune question si le choix ne change rien. (PR 939)
 - Plus de 100 cartes de plus sont gérées (23 061 cartes Commander) : capacités au choix, bonus conditionnels, force doublée, nouveaux groupes de seigneurs, Auras de protection qui restent attachées (PR 936).
 - Initiative et double initiative : il y a maintenant deux étapes de blessures (« Blessures 1/2 » puis « 2/2 »), et on peut lancer un sort ou activer une capacité entre les deux. Pendant le tour d'un autre joueur, l'arrêt « Blocage » donne aussi la main à ce moment-là. (PR 935)
