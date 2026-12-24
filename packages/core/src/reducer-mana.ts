@@ -3,7 +3,7 @@ import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { emptyPool, type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
-import { withLayerScope, characteristicsBeforePT, memoInScope } from "./layers.js";
+import { withLayerScope, characteristicsBeforePT, memoInScope, withReadOnlyLayers } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { STEP_LABELS, type TurnStep } from "./turn.js";
 import { type AutoPass, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState, type PriorityStops } from "./types.js";
@@ -292,7 +292,12 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
   return memoEtatGele(g, card, () => (g.cards[card.instanceId] === card ? memoInScope(g, `mana:${card.instanceId}`, () => cardManaDetailedCalc(g, card)) : cardManaDetailedCalc(g, card)));
 }
 
+/** Une lecture : les caractéristiques des terrains parcourus (Exotic Orchard, Reflecting Pool) ne se calculent qu'une fois (#848). */
 function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
+  return withReadOnlyLayers(g, () => cardManaDetailedIn(g, card, textOverride));
+}
+
+function cardManaDetailedIn(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
   const data = g.cardData[card.cardId];
   if (!data) return [];
   const face = data.faces?.[card.faceIndex];

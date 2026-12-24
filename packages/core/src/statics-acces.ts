@@ -144,6 +144,15 @@ export function staticsOfKind<K extends StaticAbility["kind"]>(g: GameState, car
 }
 
 
+/**
+ * Ce permanent a-t-il un statique imprimé de l'une de ces sortes ? Tri rapide avant `staticsOf` dans une boucle sur le champ de
+ * bataille : hors d'une portée, `staticsOf` relit tout le champ de bataille pour chaque permanent (mille jetons : #848).
+ */
+export function aStatiqueImprime(g: GameState, card: CardInstance, ...kinds: StaticAbility["kind"][]): boolean {
+  return rawStaticsOf(g, card).some((s) => kinds.includes(s.kind));
+}
+
+
 export function battlefield(g: GameState): CardInstance[] {
   return g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => g.cards[id]!);
 }

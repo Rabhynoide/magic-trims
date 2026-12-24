@@ -52,6 +52,11 @@ export interface LayerEffect<S> {
    * réexamine alors que les objets changés par l'autre effet au lieu de tout le monde (des centaines de jetons : #670).
    */
   affectsOne?(world: World<S>, id: string): boolean;
+  /**
+   * Facultatif : ce que l'effet change (un mot-clé ou un texte donné) n'est lu par aucun effet de la liste pour savoir s'il
+   * existe, ce qu'il touche ou ce qu'il fait. Aucun autre effet ne peut donc dépendre de lui (613.8a) : rien à essayer.
+   */
+  discret?: boolean;
 }
 
 const key = (v: unknown): string => JSON.stringify(v) ?? "";
@@ -72,17 +77,20 @@ function changedIds<S>(world: World<S>, after: Map<string, S>): string[] {
 }
 
 function changedSome<S>(world: World<S>, after: Map<string, S>): boolean {
+  if (after === world) return false;
   for (const [id, st] of after) if (world.get(id) !== st) return true;
   return false;
 }
 
-/** Applique un seul effet au monde. `locked` : ensembles déjà fixés par groupe (613.6). */
-function applyOne<S>(world: World<S>, e: LayerEffect<S>, locked: Map<string, string[]>): Map<string, S> {
-  const next = new Map(world);
+/** Applique un seul effet au monde (copié s'il touche un objet, rendu tel quel sinon). `locked` : ensembles déjà fixés par groupe (613.6). */
+function applyOne<S>(world: Map<string, S>, e: LayerEffect<S>, locked: Map<string, string[]>): Map<string, S> {
   const lockedSet = e.group ? locked.get(e.group) : undefined;
-  if (!lockedSet && e.exists && !e.exists(world)) return next;
+  if (!lockedSet && e.exists && !e.exists(world)) return world;
   const ids = lockedSet ?? e.affects(world);
   if (e.group && !lockedSet) locked.set(e.group, ids);
+  // Rien de touché : le monde lui-même, sans copie (le cas courant : condition fausse, filtre sans objet).
+  if (ids.length === 0) return world;
+  const next = new Map(world);
   for (const id of ids) {
     const obj = next.get(id);
     if (obj !== undefined) next.set(id, e.apply(obj, next, id));
@@ -94,8 +102,9 @@ function applyOne<S>(world: World<S>, e: LayerEffect<S>, locked: Map<string, str
  * 613.8a : `a` dépend-il de `b` ? Oui si les deux sont dans la même couche, que `a` et `b` sont tous deux des CDA ou
  * aucun, et qu'appliquer `b` change l'existence de `a`, ce à quoi il s'applique ou ce qu'il y fait.
  */
-function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<S>, locked: Map<string, string[]> = new Map(), memo?: DependencyMemo<S>): boolean {
+function dependsOn<S>(world: Map<string, S>, a: LayerEffect<S>, b: LayerEffect<S>, locked: Map<string, string[]> = new Map(), memo?: DependencyMemo<S>): boolean {
   if (a === b || a.layer !== b.layer || !!a.cda !== !!b.cda) return false;
+  if (b.discret) return false;
   // Une partie d'effet dont l'ensemble est déjà fixé (613.6) ne dépend plus de rien.
   if (a.group && locked.has(a.group)) return false;
   const after = memo ? cached(memo.after, b, () => applyOne(world, b, new Map(locked))) : applyOne(world, b, new Map(locked));
@@ -140,6 +149,14 @@ interface DependencyMemo<S> {
   beforeSet: Map<LayerEffect<S>, Set<string>>;
 }
 
+const newMemo = <S>(): DependencyMemo<S> => ({ after: new Map(), existed: new Map(), before: new Map(), changed: new Map(), diff: new Map(), beforeSet: new Map() });
+
+/** Les effets de ce groupe viennent d'être fixés (613.6) : ce qu'on savait d'eux est à relire. */
+function forgetGroup<S>(memo: DependencyMemo<S>, group: string | undefined, effects: LayerEffect<S>[]): void {
+  if (!group) return;
+  for (const e of effects) if (e.group === group) for (const m of Object.values(memo) as Map<LayerEffect<S>, unknown>[]) m.delete(e);
+}
+
 function cached<K, V>(m: Map<K, V>, k: K, make: () => V): V {
   if (m.has(k)) return m.get(k)!;
   const v = make();
@@ -156,9 +173,10 @@ function byTimestamp<S>(effects: LayerEffect<S>[]): LayerEffect<S>[] {
  * Le prochain effet à appliquer parmi ceux qui restent : le premier par horodatage, sauf s'il dépend d'un autre qui
  * reste (il attend alors). Dans une boucle de dépendances (613.8b), on prend le plus ancien de la boucle.
  */
-function nextEffect<S>(world: World<S>, remaining: LayerEffect<S>[], locked: Map<string, string[]>): LayerEffect<S> {
+function nextEffect<S>(world: Map<string, S>, remaining: LayerEffect<S>[], locked: Map<string, string[]>, memo: DependencyMemo<S> = newMemo()): LayerEffect<S> {
+  // Un seul effet dans la couche : rien à attendre.
+  if (remaining.length === 1) return remaining[0]!;
   const sorted = byTimestamp(remaining);
-  const memo: DependencyMemo<S> = { after: new Map(), existed: new Map(), before: new Map(), changed: new Map(), diff: new Map(), beforeSet: new Map() };
   const chain: LayerEffect<S>[] = [];
   let current = sorted[0]!;
   for (;;) {
@@ -224,10 +242,15 @@ function runLayers<S>(current: Map<string, S>, effects: LayerEffect<S>[], locked
       }
       continue;
     }
+    let memo: DependencyMemo<S> | undefined;
     while (remaining.length > 0) {
-      const e = nextEffect(current, remaining, locked);
+      const e = nextEffect(current, remaining, locked, (memo ??= newMemo()));
       remaining.splice(remaining.indexOf(e), 1);
-      current = applyOne(current, e, locked);
+      const next = applyOne(current, e, locked);
+      // Le monde n'a pas changé : ce qu'on sait des autres effets vaut toujours pour choisir le suivant (613.8a).
+      if (next === current) forgetGroup(memo, e.group, remaining);
+      else memo = undefined;
+      current = next;
     }
   }
   return current;
