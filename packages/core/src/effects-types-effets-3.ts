@@ -4,6 +4,7 @@ import { type Effect, type Unless } from "./effects-types-condition.js";
 import { type Amount, type FaceDownAs, type VillainFacing, type Who } from "./effects-types-quantites.js";
 import { type TokenSpec } from "./effects-types-sorts.js";
 import { type Duration } from "./effects-types-condition.js";
+import type { PermanentFilter } from "./effects-types-filtres.js";
 
 /** Une réduction de coût temporaire du lanceur : sorts de ces types (`types` vide : tous), sans ces types, de l'une de ces couleurs. */
 export interface TurnCostReduction {
@@ -76,7 +77,7 @@ export type EffectPart3 =
    * Explorer (701.44) : révéler le dessus ; un terrain va en main, sinon la créature reçoit un marqueur +1/+1 et son contrôleur peut mettre la carte au cimetière.
    * `on` : « ~ explores » (la source), « it explores » (la créature de l'événement, à défaut la source), ou une cible (Enter the Unknown).
    */
-  | { type: "explore"; on: "self" | "event" | { target: number } }
+  | { type: "explore"; on: "self" | "event" | { target: number; /** Toutes les cibles à partir de `target`, l'une après l'autre (701.44d). */ each?: boolean } | /** Hakbal : « each Merfolk creature you control explores » (701.44d). */ { all: PermanentFilter }; /** Jadelight Spelunker : « it explores X times ». */ times?: Amount }
   /** Ascension d'un sort (702.131a) : à la résolution, dix permanents ou plus → bénédiction de la cité (Secrets of the Golden City). */
   | { type: "ascend" }
   /** Détenir (701.35) : jusqu'au prochain tour du contrôleur, le permanent ne peut ni attaquer, ni bloquer, ni activer ses capacités (Azorius Arrester). */
@@ -90,7 +91,7 @@ export type EffectPart3 =
   /** Brine Elemental : « each opponent skips their next untap step ». */
   | { type: "skipNextUntap"; who: Who }
   /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
-  | { type: "connive"; on: "self" | "event" | { target: number } | /** Lethal Scheme : « Each creature that convoked ~ connives » (701.50c, l'une après l'autre). */ "convokers" }
+  | { type: "connive"; /** Conniver N (701.50d) : « connives X, where X is … » (Raffine) ; rien du tout si N vaut 0 (701.50e). */ n?: Amount; on: "self" | "event" | { target: number; /** Change of Plans : « each of X target creatures you control connive » (701.50c). */ each?: boolean } | { all: PermanentFilter } | /** Lethal Scheme : « Each creature that convoked ~ connives » (701.50c, l'une après l'autre). */ "convokers" }
   /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */
   | { type: "discover"; count: Amount; who?: Who }
   /** Suspecter (701.60) : menace et ne peut pas bloquer (Frantic Scapegoat). `on` : la source, la créature de l'événement, une cible ou la créature enchantée. */

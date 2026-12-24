@@ -5,7 +5,7 @@ import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-hel
 import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { escapeCost, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
+import { escapeCost, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
@@ -100,7 +100,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // Grist, the Hunger Tide : créature hors du champ de bataille (113.6), appliquée par `printedState` / `cardTypeLine`.
   if (/^As long as ~ isn't on the battlefield, it's an? \d+\/\d+ (?:[A-Z][a-z]+ )*creature in addition to its other types\.?$/.test(selfToTilde(line, name))) return { title: "Créature hors du champ de bataille", status: "auto" };
   // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
-  if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
+  if (/^Flashback (?:\{[^}]+\})+$/i.test(line) || flashbackCompose(line)) return { title: "Rétrospective", status: "auto" };
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
   if (/^Harmonize (?:\{[^}]+\})+$/i.test(line)) return { title: "Harmonie", status: "auto" };
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };

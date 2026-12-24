@@ -169,7 +169,9 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     }
   }
   // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
-  if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
+  // Obscura Interceptor : « it connives. When it connives this way, return up to one target spell to its owner's hand. »
+  const parConnive = /^(?:connive|explore)$/.test(result.effects.at(-1)?.type ?? "") ? /^when (?:it|~) (?:connives|explores) this way, (.+)$/i.exec(s) : null;
+  if ((m = parConnive ?? /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
     // Dream Eater : « When you do, you may return target … » : les cibles sont choisies à la mise sur la pile, le « you may » à la résolution.
     const may = /^you may (.+)$/i.exec(m[1]!);
     const mayBody = may ? parseSpellEffects(may[1]!.charAt(0).toUpperCase() + may[1]!.slice(1), "~") : undefined;

@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { areTeammates, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -35,6 +35,27 @@ export function manaItems(view: GameView, card: CardView): MenuItem[] {
   }));
 }
 
+/** Les cartes choisies pour chaque coût supplémentaire (601.2b), ou « or pay {N} » à la place ; `null` si le joueur annule. */
+async function chooseExtraCosts(title: string, name: string, id: string, costs: AdditionalCost[], x: number | undefined): Promise<{ cards?: string[]; mana?: boolean }[] | null> {
+  const out: { cards?: string[]; mana?: boolean }[] = [];
+  for (const cost of costs) {
+    if (cost.orMana) {
+      const pick = await ui.chooseModes(`${title} : coût supplémentaire`, [extraCostLabel(cost), `Payer ${cost.orMana} à la place`], 1, 1);
+      if (!pick) return null;
+      if (pick[0] === 1) {
+        out.push({ mana: true });
+        continue;
+      }
+    }
+    const spec = extraCostSpec(cost);
+    const times = "count" in cost ? (cost.count === "X" ? x ?? 0 : cost.count ?? 1) : 1;
+    const cards = spec ? await ui.chooseCards(name, id, spec, times, times) : [];
+    if (!cards) return null;
+    out.push({ cards });
+  }
+  return out;
+}
+
 /** Rétrospective (flashback), perturbation (disturb) et échappée (escape) : lancer la carte depuis le cimetière. */
 export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const id = card.instanceId;
@@ -45,6 +66,17 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize", face: number, n = 0, grantedCost = false) => async () => {
     const faceData = data.faces?.[face] ?? data;
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, faceData.name ?? data.name) : null;
+    // Devil's Play ({X} dans le coût), Conflagrate (« Discard X cards ») : X d'abord, puis les coûts de la rétrospective autres que du mana (702.34a).
+    const composed = kind === "flashback" && !grantedCost ? flashbackCompose(faceData.oracleText) : null;
+    const manaCost = kind === "flashback" ? (grantedCost ? null : flashbackCost(data, 0)) ?? faceData.manaCost ?? "" : kind === "harmonize" ? harmonizeCost(data, 0) ?? "" : kind === "disturb" ? disturbCost(data) ?? "" : faceData.manaCost ?? data.manaCost;
+    let x: number | undefined;
+    if (hasX(manaCost) || coutSupplementaireEnX(composed?.extra)) {
+      const value = await ui.askNumber("Valeur de X", 1, 0);
+      if (value === null) return;
+      x = value;
+    }
+    const extraCosts = composed ? await chooseExtraCosts(name, name, id, composed.extra, x) : [];
+    if (!extraCosts) return;
     let targets: Target[] | undefined;
     if (parsed && parsed.targets.length > 0) {
       const chosen = await ui.chooseTargets(name, id, emplacementsVue(view, parsed.targets));
@@ -71,14 +103,15 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
       if (!chosen) return;
       discardCost = chosen[0]!.id;
     }
-    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(grantedCost ? { grantedCost } : {}), ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}), ...(tapCost ? { tapCost } : {}) };
+    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(grantedCost ? { grantedCost } : {}), ...(x !== undefined ? { x } : {}), ...(extraCosts.length > 0 ? { extraCosts } : {}), ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}), ...(tapCost ? { tapCost } : {}) };
     const payWith = await chooseManaSources(view, `Payer ${name}`, action, id);
     if (payWith === null) return;
     void act(payWith ? { ...action, payWith } : action);
   };
   const items: MenuItem[] = [];
   const flashback = flashbackCost(data, 0);
-  if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
+  const extraFlashback = flashbackCompose(data.faces?.[0]?.oracleText ?? data.oracleText)?.extra.map(extraCostLabel).join(", ");
+  if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}${extraFlashback ? ` (${extraFlashback})` : ""}`, onClick: cast("flashback", 0) });
   // Snapcaster Mage, Past in Flames, Lier : rétrospective donnée, au coût de mana de la carte, en plus de l'imprimée s'il y en a une.
   const granted = card.hidden ? null : grantedFlashbackCost(state, state.cards[id] ?? card);
   if (granted && granted !== flashback) items.push({ label: `Lancer ${name} en rétrospective ${granted}`, onClick: cast("flashback", 0, 0, !!flashback) });
@@ -316,30 +349,15 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             tapCost = chosen;
           }
           // Coûts supplémentaires (Makeshift Mauler, Deprive, Spark Harvest…) : les cartes à choisir pour chacun, ou « or pay {N} » à la place.
-          const extraCosts: { cards?: string[]; mana?: boolean }[] = [];
           // Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a).
           const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : [])];
-          if (additionalCosts.some((c) => c.kind === "sacrificeMany" && c.count === "X") && x === undefined) {
-            const value = await ui.ask("Valeur de X (créatures à sacrifier)", "1", "number");
+          if (coutSupplementaireEnX(additionalCosts) && x === undefined) {
+            const value = await ui.askNumber("Valeur de X (coût supplémentaire)", 1, 0);
             if (value === null) return;
-            x = Math.max(0, Math.floor(Number(value) || 0));
+            x = value;
           }
-          for (const cost of additionalCosts) {
-            const label = extraCostLabel(cost);
-            if (cost.orMana) {
-              const pick = await ui.chooseModes(`${f.name} : coût supplémentaire`, [label, `Payer ${cost.orMana} à la place`], 1, 1);
-              if (!pick) return;
-              if (pick[0] === 1) {
-                extraCosts.push({ mana: true });
-                continue;
-              }
-            }
-            const spec = extraCostSpec(cost);
-            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? (cost.count === "X" ? x ?? 0 : cost.count) : cost.kind === "bounce" || cost.kind === "reveal" || cost.kind === "beholdExile" ? 1 : 0;
-            const cards = spec ? await ui.chooseCards(cardName(view, card), id, spec, times, times) : [];
-            if (!cards) return;
-            extraCosts.push({ cards });
-          }
+          const extraCosts = await chooseExtraCosts(f.name, cardName(view, card), id, additionalCosts, x);
+          if (!extraCosts) return;
           // Sephara : coût alternatif « payer {W} et engager quatre créatures dégagées » : les permanents à engager.
           const altTap: string[] = [];
           if (alternative && effects?.alternativeTap) {

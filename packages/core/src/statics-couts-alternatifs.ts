@@ -3,7 +3,7 @@ import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
-import { type StaticAbility, parsePermanentFilter } from "./statics-types.js";
+import { type StaticAbility, filterHooks, parsePermanentFilter } from "./statics-types.js";
 import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
 import { areTeammates } from "./modes.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -129,7 +129,29 @@ function wordCount(w: string): number {
 /** « Flashback {2}{R} » (702.34) : le coût pour lancer la carte depuis le cimetière, ou `null`. */
 export function flashbackCost(data: CardData | undefined, faceIndex = 0): string | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  return /^Flashback ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+  const simple = /^Flashback ((?:\{[^}]+\})+)/m.exec(text)?.[1];
+  return simple ?? flashbackCompose(text)?.mana ?? null;
+}
+
+/**
+ * « Flashback—{R}{R}, Discard X cards. » (Conflagrate), « Flashback—Sacrifice three creatures. » (Dread Return), « Flashback—{1}{U}, Pay 3 life. » (Deep Analysis) :
+ * le mana (« {0} » s'il n'y en a pas) et les autres coûts, payés avec le mana (702.34a, 601.2h) ; `null` si l'un d'eux n'est pas lu.
+ */
+export function flashbackCompose(text: string): { mana: string; extra: AdditionalCost[] } | null {
+  const m = /^Flashback\s*[—–-]\s*([^\n(]+?)\.?\s*(?:\(|$)/m.exec(text);
+  if (!m) return null;
+  let mana = "";
+  const extra: AdditionalCost[] = [];
+  for (const part of m[1]!.split(/,\s*/)) {
+    if (/^(?:\{[^}]+\})+$/.test(part)) {
+      mana += part;
+      continue;
+    }
+    const cost: AdditionalCost | null = /^discard a card$/i.test(part) ? { kind: "discard", count: 1 } : (filterHooks.parseExtraCost?.(part.charAt(0).toLowerCase() + part.slice(1)) ?? null);
+    if (!cost || cost.orMana) return null;
+    extra.push(cost);
+  }
+  return extra.length > 0 ? { mana: mana || "{0}", extra } : null;
 }
 
 

@@ -14,6 +14,7 @@ import { RE_CARTES_EN_MAIN, RE_CREATURES_DU_GROUPE, RE_SUR_LE_CHAMP, RE_CARTES_P
 export function countOf(text: string): Amount | null {
   const t = text.trim();
   if (RE_CARTES_EN_MAIN.test(t)) return "hand";
+  if (/^opponents? who can't$/i.test(t)) return { q: { cantDiscard: true } };
   // Clown Car, Circuits Act (706.4) : « for each odd result », « for each different result ».
   if (/^odd results?$/i.test(t)) return { q: { oddDice: true } };
   if (/^even results?$/i.test(t)) return { q: { evenDice: true } };

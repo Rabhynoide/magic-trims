@@ -241,8 +241,8 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).bigX = true;
     return true;
   }
-  if (/^return X target creature cards from your graveyard to the battlefield$/i.test(s)) {
-    // Wake the Dead : les X cartes sont choisies à la résolution.
+  if (/^return X target creature cards from your graveyard to the battlefield$/i.test(s) && /^sacrifice those creatures at the beginning of the next end step\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    // Wake the Dead : les X cartes sont choisies à la résolution (sans la suite, elles sont ciblées : `cibles-en-nombre.ts`).
     result.effects.push({ type: "returnCards", count: "X" });
     return true;
   }

@@ -6,6 +6,7 @@ import { formatMana, parseManaCost } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
+import { coutSupplementaireEnX } from "./effects-helpers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "./combat.js";
@@ -136,7 +137,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     } else {
       assertSorceryTiming(g, actor, "lancer ce sort");
     }
-    const xValue = permission?.free ? 0 : (x ?? 0);
+    // 107.3b : sans payer le coût de mana, le {X} de ce coût vaut 0 ; un X annoncé pour un coût supplémentaire (Toxic Deluge, Skeletal Scrying) reste au choix.
+    const xValue = permission?.free && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
     const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
@@ -510,7 +512,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Coûts supplémentaires (601.2b) : exiler des cartes du cimetière, défausser, renvoyer en main, sacrifier ou engager plusieurs permanents, payer des PV, révéler (« or pay {N} » : au choix).
     const extraPlan: { cost: AdditionalCost; cards: CardInstance[] }[] = [];
     let extraMana = "";
-    [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? [])].forEach((cost, i) => {
+    const coutsEnPlus = [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? []), ...(gyCast?.extra ?? [])];
+    if (coutSupplementaireEnX(coutsEnPlus) && x === undefined) throw new ActionError(`Choisis X pour le coût supplémentaire de ${name}.`);
+    coutsEnPlus.forEach((cost, i) => {
       const given = extraCosts?.[i];
       if (cost.orMana && given?.mana) {
         extraMana += cost.orMana;
@@ -524,35 +528,37 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       let cards: CardInstance[] = [];
       switch (cost.kind) {
         case "exileGraveyard":
-          cards = need(cost.count, "carte(s) de ton cimetière à exiler");
+          cards = need(cost.count === "X" ? xValue : cost.count, "carte(s) de ton cimetière à exiler");
           for (const c of cards) {
-            if (c.zone !== "graveyard" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.types && !cost.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, c))))) {
+            if (c.zone !== "graveyard" || (cost.color && !colorsOf(g, c).includes(cost.color)) || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.types && !cost.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, c))))) {
               throw new ActionError(`${cardName(g, c)} ne convient pas : il faut ${cost.count} carte(s)${cost.types ? ` ${cost.types.join("/")}` : ""} de ton cimetière à exiler.`);
             }
           }
           break;
-        case "discard":
+        case "discard": {
+          const n = cost.count === "X" ? xValue : cost.count;
           if (cost.random) {
             const pool = actor.zones.hand.filter((id) => id !== card.instanceId).map((id) => g.cards[id]!);
-            if (pool.length < cost.count) throw new ActionError(`Tu n'as pas assez de cartes en main pour lancer ${name}.`);
+            if (pool.length < n) throw new ActionError(`Tu n'as pas assez de cartes en main pour lancer ${name}.`);
             // Au hasard (déterministe : tiré avec le générateur de la partie, puis rejoué à l'identique).
             const rest = [...pool];
-            for (let k = 0; k < cost.count; k++) {
+            for (let k = 0; k < n; k++) {
               const r = nextRandom(g.rngState);
               g.rngState = r.state;
               cards.push(rest.splice(Math.floor(r.value * rest.length), 1)[0]!);
             }
           } else {
-            cards = need(cost.count, `carte(s)${cost.land ? " de terrain" : ""} de ta main à défausser`);
+            cards = need(n, `carte(s)${cost.land ? " de terrain" : ""} de ta main à défausser`);
             for (const c of cards) {
-              if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.land && !/\bLand\b/.test(currentTypeLine(g, c)))) throw new ActionError(`${cardName(g, c)} ne peut pas être défaussée pour lancer ${name}.`);
+              if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.land && !/\bLand\b/.test(currentTypeLine(g, c))) || (cost.cardType && !new RegExp(`\\b${cost.cardType}\\b`, "i").test(currentTypeLine(g, c)))) throw new ActionError(`${cardName(g, c)} ne peut pas être défaussée pour lancer ${name}.`);
             }
           }
           break;
+        }
         case "bounce":
         case "sacrificeMany":
         case "tapMany": {
-          const n = cost.kind === "bounce" ? 1 : cost.count === "X" ? xValue : cost.count;
+          const n = cost.count === "X" ? xValue : cost.count ?? 1;
           cards = need(n, `permanent(s) (${permanentLabel(cost.filter)})`);
           for (const c of cards) {
             if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, cost.filter, actor.id) || (cost.kind === "tapMany" && c.tapped)) {

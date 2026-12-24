@@ -119,6 +119,14 @@ export function lireConditions(c: Lecture): boolean {
       }
     }
   }
+  // Hakbal : « you may put a land card from your hand onto the battlefield. If you don't, draw a card. »
+  if ((m = /^if you don't, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "putFromHand") {
+    const suite = c.readAlone(m[1]!);
+    if (suite && suite.targets.length === 0) {
+      result.effects.push(...suite.effects.map((e) => ({ ...e, ifThisWay: { from: "hand" as const, to: "battlefield" as const, aucune: true as const } })));
+      return true;
+    }
+  }
   // Pest Rescuer : « If you don't control a Pest creature token, create … » : l'effet n'a lieu que si le joueur ne contrôle aucun permanent de ce genre (`not`, 603.4 pour la version déclenchée).
   if ((m = /^if you don't control (?:an?|any) (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
     const base = parsePermanentFilter(m[1]!);

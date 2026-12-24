@@ -302,6 +302,11 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // Sokenzan : « Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. »
+  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "copyTarget") {
+    // Devastating Onslaught : « Create X tokens that are copies of target artifact or creature you control. Those tokens gain haste until end of turn. »
+    prev.gainsHaste = true;
+    return true;
+  }
   if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "token" && !prev.gainsHaste) {
     prev.gainsHaste = {};
     return true;

@@ -10,7 +10,9 @@
  * Effets produits : ceux de la phrase au singulier (`each` / `fromIndex`), `graveyardCards`.
  */
 import { quantiteDeSeuil } from "../effects-filters.js";
+import { offsetTargets } from "../effects-match.js";
 import type { Effect, TargetSpec } from "../effects-types.js";
+import { parseSpellEffects } from "../effects.js";
 import { quantityOf } from "../effects-variable.js";
 import type { Lecture } from "./contexte.js";
 
@@ -40,7 +42,22 @@ function pourChacune(e: Effect): Effect | null {
       return { ...e, each: true };
     case "bounce":
     case "destroy":
-      return { ...e, fromIndex: true };
+    case "takeControl":
+    case "phaseOut":
+      return { ...e, fromIndex: true } as Effect;
+    case "goad":
+      return e.targets.length === 1 ? { ...e, fromIndex: true } : null;
+    case "permanentToLibrary":
+      return { ...e, each: true };
+    case "copyTarget":
+      return { ...e, each: true };
+    case "noUntap":
+      return typeof e.on === "object" && "target" in e.on ? { ...e, on: { ...e.on, each: true } } : null;
+    case "connive":
+    case "explore":
+      return typeof e.on === "object" && "target" in e.on ? ({ ...e, on: { ...e.on, each: true } } as Effect) : null;
+    case "animate":
+      return e.target !== undefined ? { ...e, each: true } : null;
     case "damage":
       return typeof e.target === "number" ? { ...e, fromIndex: true } : null;
     case "exile":
@@ -56,7 +73,62 @@ function pourChacune(e: Effect): Effect | null {
   }
 }
 
+/**
+ * « For each opponent, tap up to one target creature that player controls. » (Hapatra) : relue avec « target creature an opponent controls », puis la cible
+ * devient un emplacement par adversaire (`perOpponent`), facultatif après « up to one », sinon obligatoire si l'adversaire en a une (601.2c, 603.3d).
+ */
+function lirePourChaqueAdversaire(c: Lecture): boolean {
+  const { result, readAlone } = c;
+  const m = /^(?:then )?for each opponent, (.+)$/i.exec(c.s);
+  if (!m || (m[1]!.match(/\btargets?\b/gi) ?? []).length !== 1 || /["•]/.test(m[1]!)) return false;
+  const facultatif = /\bup to one (?:other )?target\b/i.test(m[1]!);
+  const corps = m[1]!
+    .replace(/\bup to one ((?:other )?)target\b/i, (_, o: string) => `${o ? "another " : ""}target`)
+    .replace(/\b(?:that (?:player|opponent) controls|they control)\b/i, "an opponent controls")
+    .replace(/\bfrom (?:that (?:player|opponent)'s|their) graveyard\b/i, "from an opponent's graveyard");
+  if (corps === m[1] || /\b(?:that (?:player|opponent)|they|their)\b/i.test(corps)) return false;
+  c.readAfterOther = c.index > 0;
+  const lu = readAlone(corps, true);
+  if (!lu || lu.targets.length !== 1) return false;
+  const effets = lu.effects.map(pourChacune);
+  if (effets.some((e) => !e)) return false;
+  const { upTo: _u, ...spec } = lu.targets[0]!;
+  if (spec.anyNumber || spec.perOpponent || spec.perPlayer || spec.choice || (spec.permanent ? spec.permanent.controller !== "opponent" : spec.graveyard?.whose !== "opponent")) return false;
+  result.targets.push({ ...spec, upTo: true, perOpponent: true, ...(facultatif ? {} : { eachRequired: true }) });
+  result.effects.push(...(effets as Effect[]));
+  return true;
+}
+
+/**
+ * « Put a stun counter on each of those creatures. », « Those creatures don't untap … », après une phrase à plusieurs cibles (un « any number of », « X target » ou
+ * « for each opponent ») : relue avec « target creature », puis appliquée à chacune de ces mêmes cibles.
+ */
+function lireSuiteDesCibles(c: Lecture): boolean {
+  const { result, cardName } = c;
+  const i = result.targets.length - 1;
+  const spec = result.targets[i];
+  if (!spec?.permanent || !(spec.anyNumber || spec.perOpponent || spec.perPlayer) || spec.repeatable || /["•]|\btarget/i.test(c.s)) return false;
+  const nom = spec.permanent.types.length === 1 && spec.permanent.types[0] === "creature" ? "creature" : "permanent";
+  const reste = "(?:creatures|permanents|artifacts|lands)";
+  let phrase = c.s.replace(new RegExp(`\\b(?:each of (?:those ${reste}|them)|those ${reste})\\b`, "i"), `target ${nom}`);
+  if (phrase === c.s) phrase = c.s.replace(/^they\b/i, `target ${nom}`).replace(/\b(on|untap|tap|goad|exile|destroy) them\b/i, `$1 target ${nom}`);
+  if (phrase === c.s || (phrase.match(/\btarget\b/g) ?? []).length !== 1 || /\b(?:those|them|they)\b/i.test(phrase)) return false;
+  phrase = auSingulier(phrase).replace(/\btheir controllers?'s?\b/i, "its controller's").replace(/\buntap steps\b/i, "untap step").replace(/\bbecome\b/i, "becomes").replace(/\btheir\b/gi, "its");
+  const lu = parseSpellEffects(`${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`, cardName);
+  if (lu.unknown.length > 0 || lu.modes || lu.targets.length !== 1 || Object.keys(lu.targets[0]!).some((k) => k !== "label" && k !== "permanent")) return false;
+  const effets = lu.effects.map(pourChacune);
+  if (effets.length === 0 || effets.some((e) => !e || !vise(e))) return false;
+  result.effects.push(...(effets as Effect[]).map((e) => offsetTargets(e, i)));
+  return true;
+}
+
+/** L'effet agit-il sur la cible (et non sur autre chose de la phrase) ? */
+function vise(e: Effect): boolean {
+  return JSON.stringify(offsetTargets(e, 1)) !== JSON.stringify(e);
+}
+
 export function lireCiblesEnNombre(c: Lecture): boolean {
+  if (lirePourChaqueAdversaire(c) || lireSuiteDesCibles(c)) return true;
   const { result, readAlone } = c;
   let phrase = c.s;
   let maxOf: TargetSpec["maxOf"];
@@ -78,7 +150,8 @@ export function lireCiblesEnNombre(c: Lecture): boolean {
   if ((maxOf !== undefined && (libre || /\bX\b/.test(avant + apres))) || /\b(?:divided|total|different|each with)\b/i.test(phrase)) return false;
   const cible = /^targets$/i.test(m[3]!) ? "any target" : "target";
   if (cible === "any target" && m[2]) return false;
-  c.readAfterOther = c.index > 0;
+  // Aether Tide : après le seul coût supplémentaire, « their owners' hands » renvoie aux cibles : pas un pronom d'une phrase d'avant.
+  c.readAfterOther = c.index > 0 && (result.targets.length > 0 || /\b(?:that|those|they|them|their|its|it)\b/i.test(phrase.replace(/\b(?:its|their) owners?'s? hands?\b/gi, "")));
   const lu = readAlone(`${avant}${m[2] ? "another " : ""}${cible}${auSingulier(apres)}`, true);
   if (!lu || lu.targets.length !== 1) return false;
   const effets = lu.effects.map(pourChacune);

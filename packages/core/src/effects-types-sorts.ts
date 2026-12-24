@@ -76,9 +76,10 @@ export interface PreventBy {
  * « tap two untapped creatures you control », « reveal a Dinosaur card from your hand ». `orMana` : « … or pay {2} » (le joueur choisit l'un ou l'autre).
  */
 export type AdditionalCost = (
-  | { kind: "exileGraveyard"; count: number; types?: string[] }
-  | { kind: "discard"; count: number; random?: boolean; land?: boolean }
-  | { kind: "bounce"; filter: PermanentFilter }
+  /** « exile X cards from your graveyard » (Skeletal Scrying), « discard X cards » (Firestorm), « return X Swamps you control » (Infernal Harvest) : X est annoncé en lançant le sort (107.3a, 601.2b). */
+  | { kind: "exileGraveyard"; count: number | "X"; types?: string[]; /** Flash of Insight : « X blue cards » (lettre de la couleur). */ color?: string }
+  | { kind: "discard"; count: number | "X"; random?: boolean; land?: boolean; /** Aether Tide : « discard X creature cards » (minuscules). */ cardType?: string }
+  | { kind: "bounce"; /** 1 si absent. */ count?: number | "X"; filter: PermanentFilter }
   | { kind: "sacrificeMany"; /** Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a). */ count: number | "X"; filter: PermanentFilter }
   | { kind: "tapMany"; count: number; filter: PermanentFilter }
   | { kind: "payLife"; amount: number }

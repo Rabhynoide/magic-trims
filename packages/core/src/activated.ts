@@ -51,12 +51,20 @@ export interface ActivationCost {
   exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean };
   /** Ludevic : « X can't be 0. » */
   xMin?: number;
+  /** Krumar Initiate : « Pay X life » (le X de la capacité). */
+  lifeX?: boolean;
+  /** Martyr of Sands : « Reveal X white cards from your hand » : des cartes de sa main du filtre, choisies à l'activation (`reveal` de l'action), seulement montrées. */
+  revealCards?: { filter: PermanentFilter };
+  /** Chthonian Nightmare : « Return this enchantment to its owner's hand » : la source retourne en main pour payer le coût. */
+  returnSelf?: boolean;
   /** Un autre permanent à sacrifier (« Sacrifice a creature »), choisi à l'activation. */
   sacrifice?: PermanentFilter;
   /** Combien de permanents du filtre `sacrifice` (« Sacrifice two artifacts », Metalwork Colossus) ; 1 si absent. */
   sacrificeCount?: number;
   /** Radiant Lotus : « Sacrifice one or more artifacts » : le joueur choisit combien (au moins un) ; leur nombre devient le X de la capacité (« for each artifact sacrificed this way »). */
   sacrificeAny?: boolean;
+  /** Chatterfang : « Sacrifice X Squirrels » : X permanents du filtre (107.3a : X est choisi en activant la capacité, zéro permis). */
+  sacrificeX?: boolean;
   /** « Sacrifice another creature », « four other artifact creatures » : la source n'est pas parmi les permanents choisis. Sans lui, elle peut l'être (« Sacrifice ten nonland permanents », Bolas's Citadel). */
   sacrificeOther?: boolean;
   /** « Exile this Vehicle and four other artifact creatures… » (Mechtitan Core) : les permanents choisis (`sacrifice`) sont exilés, pas sacrifiés, et liés à la source. */
@@ -83,7 +91,7 @@ export interface ActivationCost {
    * « Tap four untapped creatures you control » (Nullmage Shepherd, Voice of the Woods) : engager d'autres permanents
    * dégagés du filtre, choisis à l'activation (le mal d'invocation n'empêche pas de les engager).
    */
-  tapOthers?: { count: number; filter: PermanentFilter };
+  tapOthers?: { count: number; filter: PermanentFilter; /** Aryel : « Tap X untapped Knights you control ». */ countX?: boolean };
   /** « Discard X cards » (Gix) : autant de cartes de sa main que l'on veut ; X = leur nombre. */
   discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
@@ -99,7 +107,7 @@ export interface ActivationCost {
    * Tekuthal : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » ; O'aka : « Remove a counter from a nonland
    * permanent you control » : des marqueurs de ses permanents du filtre (`kind` : d'une seule sorte), choisis à l'activation (`counters` de l'action, un par marqueur).
    */
-  removeCountersAmong?: { count: number; filter: PermanentFilter; kind?: string; other?: boolean };
+  removeCountersAmong?: { count: number; filter: PermanentFilter; kind?: string; other?: boolean; /** Retribution of the Ancients : « Remove X +1/+1 counters from among creatures you control ». */ countX?: boolean; /** Moxite Refinery : « from an artifact or creature you control » : tous du même permanent. */ single?: boolean };
   removeCounter?: { kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
@@ -162,6 +170,14 @@ export interface ActivatedAbility {
   activateIf?: StaticCondition;
 }
 
+/**
+ * Le X d'une capacité dont le coût compte des objets, des points de vie ou des marqueurs (« Tap X untapped Knights you control », « Exile X cards from your graveyard ») :
+ * il est choisi en activant la capacité (107.3a, 602.2b), avec ou sans {X} dans le coût de mana.
+ */
+export function coutEnX(cost: ActivationCost): boolean {
+  return !!(cost.sacrificeX || cost.tapOthers?.countX || cost.exileFromGraveyard?.countX || cost.removeCountersAmong?.countX || cost.revealCards || cost.lifeX || cost.discardX || cost.energyX || cost.removeCounter?.any);
+}
+
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
 function parseActivationCost(text: string): ActivationCost | null {
   const cost: ActivationCost = { mana: "", tap: false, life: 0, sacrificeSelf: false };
@@ -173,12 +189,13 @@ function parseActivationCost(text: string): ActivationCost | null {
     return cost;
   }
   // Le filtre peut contenir des virgules (« artifacts, creatures, and planeswalkers ») : la partie est lue avant le découpage.
-  const among = /(?:^|,\s*)remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:([\w+/-]+) )?counters? from (?:among )?(other |another )?(?:an? )?(.+?) you control$/i.exec(text.trim());
+  const among = /(?:^|,\s*)remove (x|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:([\w+/-]+) )?counters? from (among )?(other |another )?(?:an? )?(.+?) you control$/i.exec(text.trim());
   if (among) {
+    const countX = /^x$/i.test(among[1]!);
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-    const filter = parsePermanentFilterText(`${among[4]!} you control`);
+    const filter = parsePermanentFilterText(`${among[5]!} you control`);
     if (!filter) return null;
-    cost.removeCountersAmong = { count: words[among[1]!.toLowerCase()] ?? parseInt(among[1]!, 10), filter: { ...filter, controller: "you" }, ...(among[2] ? { kind: counterKey(among[2]) } : {}), ...(among[3] ? { other: true } : {}) };
+    cost.removeCountersAmong = { count: countX ? 0 : words[among[1]!.toLowerCase()] ?? parseInt(among[1]!, 10), filter: { ...filter, controller: "you" }, ...(among[2] ? { kind: counterKey(among[2]) } : {}), ...(among[4] ? { other: true } : {}), ...(countX ? { countX, ...(among[3] ? {} : { single: true }) } : {}) };
     text = text.trim().slice(0, among.index);
     if (!text.trim()) return cost;
   }
@@ -194,6 +211,10 @@ function parseActivationCost(text: string): ActivationCost | null {
       else cost.energy = (cost.energy ?? 0) + (NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10));
     }
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
+    else if (/^pay x life$/i.test(part)) cost.lifeX = true;
+    else if (/^return ~ to its owner's hand$/i.test(part)) cost.returnSelf = true;
+    // Martyr of Frost : « Reveal X blue cards from your hand ».
+    else if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/i.exec(part))) cost.revealCards = { filter: { types: [], notTypes: [], colors: [COLORS[m[1]!.toLowerCase()]!] } };
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
     else if (/^put ~ on the bottom of its owner's library$/i.test(part)) cost.libraryBottomSelf = true;
@@ -244,8 +265,8 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.fromHand = true;
     }
     // « Exile two legendary cards from your graveyard » (Kethis), « Exile another creature card from your graveyard » (Gallia), « Exile an instant or sorcery card … » (Postmortem Professor), « Exile seven other cards … » (Bone Dragon) : la source n'est jamais choisie.
-    else if ((m = /^exile X (creature|artifact|instant|sorcery|land|enchantment) cards from your graveyard$/i.exec(part))) {
-      cost.exileFromGraveyard = { count: 0, filter: { types: [m[1]!.toLowerCase()], whose: "you" }, countX: true };
+    else if ((m = /^exile X (?:(creature|artifact|instant|sorcery|land|enchantment) )?cards from your graveyard$/i.exec(part))) {
+      cost.exileFromGraveyard = { count: 0, filter: { types: m[1] ? [m[1].toLowerCase()] : [], whose: "you" }, countX: true };
     }
     else if ((m = /^exile (?:(a|an|one|two|three|four|five|six|seven|eight|\d+) (?:other )?|another )(legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?: or (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))* )?cards? from your graveyard$/i.exec(part))) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
@@ -301,6 +322,20 @@ function parseActivationCost(text: string): ActivationCost | null {
       else filter.colors = [COLORS[w]!];
       cost.discardCards = 1;
       cost.discardFilter = filter;
+    }
+    // Aryel : « Tap X untapped Knights you control ».
+    else if ((m = /^tap x untapped (.+?) you control$/i.exec(part))) {
+      const filter = parsePermanentFilterText(`${m[1]!} you control`);
+      if (!filter) return null;
+      cost.tapOthers = { count: 0, countX: true, filter: { ...filter, controller: "you", state: "untapped" } };
+    }
+    // Chatterfang : « Sacrifice X Squirrels » ; Champion of Stray Souls : « Sacrifice X other creatures ».
+    else if ((m = /^sacrifice x (other )?(.+)$/i.exec(part))) {
+      const filter = parsePermanentFilterText(m[2]!.replace(/s$/, "")) ?? parsePermanentFilterText(m[2]!);
+      if (!filter) return null;
+      cost.sacrifice = { ...filter, controller: "you" };
+      cost.sacrificeX = true;
+      if (m[1]) cost.sacrificeOther = true;
     }
     // « Tap five untapped Elves you control », « Tap an untapped creature you control ».
     else if ((m = /^tap (an?|two|three|four|five|six|seven|eight|nine|ten|\d+) untapped (.+?) you control$/i.exec(part))) {
@@ -364,7 +399,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
+    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
     if (c.life) out.life = (out.life ?? 0) + c.life;
     if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
     if (c.sacrifice) {

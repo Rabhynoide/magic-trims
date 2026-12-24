@@ -187,6 +187,8 @@ export type GameAction =
       x?: number;
       /** Les marqueurs retirés pour le coût « Remove three counters from among … you control » (Tekuthal) : un élément par marqueur. */
       counters?: { id: CardInstanceId; kind: string }[];
+      /** Les cartes de sa main révélées pour le coût (« Reveal X white cards from your hand », Martyr of Sands). */
+      reveal?: CardInstanceId[];
     }
   /** Répond à une capacité facultative (« you may ») sur la pile ; `choice` : le permanent choisi (sacrifice). */
   /** `x` : la valeur payée pour « you may pay {X} » (Well of Lost Dreams). */

@@ -79,7 +79,7 @@ export type Effect = EffectBase & {
   /** Rescue : « If it was an artifact, … » : la cible (déjà retournée en main) avait ce type de carte. */
   ifTargetType?: { target: number; type: string };
   /** « If a land card was milled this way, … » (Hedge Whisperer) : au moins une carte de ce genre a été déplacée par un effet précédent. */
-  ifThisWay?: ThisWay;
+  ifThisWay?: ThisWay & { /** Hakbal : « you may put a land card … onto the battlefield. If you don't, … » : seulement si aucune ne l'a été. */ aucune?: true };
   /** Brique « dessus de la bibliothèque » : « If it's a land card, … », « If you do / don't, … », « If you didn't put a card into your hand this way, … ». */
   ifTop?: ConditionDessus;
   /** Daredevil : « If that card is a Hero card, … » : l'une des cartes exilées par l'effet précédent a ce sous-type. */

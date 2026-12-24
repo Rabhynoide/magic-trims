@@ -50,11 +50,11 @@ export function extraCostLabel(cost: AdditionalCost): string {
   const n = (k: number, one: string, many: string) => (k > 1 ? `${k} ${many}` : `un(e) ${one}`);
   switch (cost.kind) {
     case "exileGraveyard":
-      return `Exiler ${n(cost.count, "carte", "cartes")} de ton cimetière`;
+      return `Exiler ${cost.count === "X" ? "X cartes" : n(cost.count, "carte", "cartes")} de ton cimetière`;
     case "discard":
-      return `Défausser ${cost.count > 1 ? `${cost.count} cartes` : "une carte"}${cost.random ? " au hasard" : ""}`;
+      return `Défausser ${cost.count === "X" ? "X cartes" : cost.count > 1 ? `${cost.count} cartes` : "une carte"}${cost.random ? " au hasard" : ""}`;
     case "bounce":
-      return `Renvoyer en main un(e) ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
+      return `Renvoyer en main ${cost.count === "X" ? "X ×" : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "sacrificeMany":
       return `Sacrifier ${cost.count === "X" ? "X ×" : cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "tapMany":
@@ -72,7 +72,7 @@ export function extraCostLabel(cost: AdditionalCost): string {
 export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
   switch (cost.kind) {
     case "exileGraveyard":
-      return { label: "carte de ton cimetière à exiler", graveyard: { types: cost.types ?? [], whose: "you" }, choice: true };
+      return { label: "carte de ton cimetière à exiler", graveyard: { types: cost.types ?? [], whose: "you", ...(cost.color ? { colors: [cost.color] } : {}) }, choice: true };
     case "discard":
       return cost.random ? null : { label: "carte de ta main à défausser", hand: true, choice: true };
     case "reveal":
@@ -95,18 +95,21 @@ export function costLabel(cost: ActivationCost): string {
     cost.mana,
     cost.tap ? "engager" : "",
     cost.life > 0 ? `${cost.life} PV` : "",
+    cost.lifeX ? "X PV" : "",
+    cost.returnSelf ? "la renvoyer en main" : "",
+    cost.revealCards ? `révéler X cartes de ta main (${permanentLabel(cost.revealCards.filter)})` : "",
     cost.sacrificeSelf ? "la sacrifier" : "",
     cost.exileSelf ? (cost.fromGraveyard ? "l'exiler du cimetière" : "l'exiler") : "",
     cost.discardSelf ? "la défausser" : "",
-    cost.sacrifice ? `${cost.sacrificeReturn ? "renvoyer en main" : cost.sacrificeExile ? "exiler" : "sacrifier"} ${cost.sacrificeAny ? "un ou plusieurs" : (cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
+    cost.sacrifice ? `${cost.sacrificeReturn ? "renvoyer en main" : cost.sacrificeExile ? "exiler" : "sacrifier"} ${cost.sacrificeAny ? "un ou plusieurs" : cost.sacrificeX ? "X ×" : (cost.sacrificeCount ?? 1) > 1 ? `${cost.sacrificeCount} ×` : "un(e)"} ${permanentLabel(cost.sacrifice).replace(/ que tu contrôles$/, "")}` : "",
     cost.exileToGraveyard ? "mettre une carte d'un adversaire en exil dans son cimetière" : "",
-    cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
+    cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.countX ? "X" : cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
     cost.discardX ? "défausser X cartes" : "",
     cost.discardHand ? "défausser sa main" : "",
     cost.discardCards && cost.discardRandom ? `défausser ${cost.discardCards > 1 ? `${cost.discardCards} cartes` : "une carte"} au hasard` : cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : ""}`) : "",
-    cost.removeCountersAmong ? `retirer ${cost.removeCountersAmong.count > 1 ? `${cost.removeCountersAmong.count} marqueurs` : "un marqueur"}${cost.removeCountersAmong.kind ? ` ${counterLabel(cost.removeCountersAmong.kind)}` : ""} de ${cost.removeCountersAmong.other ? "tes autres" : "tes"} ${permanentLabel(cost.removeCountersAmong.filter).replace(/ que tu contrôles$/, "")}` : "",
-    cost.tapOthers ? `engager ${cost.tapOthers.count} × ${permanentLabel(cost.tapOthers.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}` : "",
+    cost.removeCountersAmong ? `retirer ${cost.removeCountersAmong.countX ? "X marqueurs" : cost.removeCountersAmong.count > 1 ? `${cost.removeCountersAmong.count} marqueurs` : "un marqueur"}${cost.removeCountersAmong.kind ? ` ${counterLabel(cost.removeCountersAmong.kind)}` : ""} de ${cost.removeCountersAmong.other ? "tes autres" : "tes"} ${permanentLabel(cost.removeCountersAmong.filter).replace(/ que tu contrôles$/, "")}` : "",
+    cost.tapOthers ? `engager ${cost.tapOthers.countX ? "X" : cost.tapOthers.count} × ${permanentLabel(cost.tapOthers.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}` : "",
   ].filter(Boolean);
   return parts.join(", ") || "gratuit";
 }

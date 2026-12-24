@@ -3,9 +3,9 @@ import { pairedPartner } from "./reducer-permanents.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText, renameSelf } from "./text.js";
-import { parseToken, type CopyExcept } from "./effects.js";
+import { parseToken, type AdditionalCost, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { aStatiqueImprime, graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
+import { aStatiqueImprime, flashbackCompose, graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
@@ -442,16 +442,18 @@ export function graveyardCastOption(
   kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize" | undefined,
   permission: CardInstance["castPermission"],
   grantedCost = false,
-): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean; removeCounters?: number; harmonize?: boolean } | undefined {
+): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean; removeCounters?: number; harmonize?: boolean; /** Coûts d'une rétrospective autres que du mana (Dread Return, Conflagrate). */ extra?: AdditionalCost[] } | undefined {
   if (!kind || permission) return undefined;
   if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
   const data = g.cardData[card.cardId]!;
   const name = cardName(g, card);
   if (kind === "flashback") {
     // Snapcaster Mage : rétrospective donnée jusqu'à la fin du tour, au coût de mana de la carte (702.34a).
-    const cost = (grantedCost ? null : flashbackCost(data, 0)) ?? grantedFlashbackCost(g, card);
+    const imprime = grantedCost ? null : flashbackCost(data, 0);
+    const cost = imprime ?? grantedFlashbackCost(g, card);
     if (!cost) throw new ActionError(`${name} n'a pas de rétrospective (flashback).`);
-    return { mana: cost, reason: "rétrospective", exile: true };
+    const extra = imprime ? flashbackCompose(data.faces?.[0]?.oracleText ?? data.oracleText)?.extra : undefined;
+    return { mana: cost, reason: "rétrospective", exile: true, ...(extra ? { extra } : {}) };
   }
   // Après-coup (aftermath, 702.127a) : la seconde moitié se lance depuis le cimetière, puis est exilée.
   if (kind === "aftermath") {

@@ -17,9 +17,10 @@
  * (paiement automatique du moteur), les capacités de mana activées à la main, l'abandon, les réglages (arrêts de priorité).
  */
 import type { GameAction } from "../actions.js";
+import { coutEnX } from "../activated.js";
 import { activeTurnControl } from "../clock.js";
 import { canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
-import { isLegalTarget, spellEffectsOf, type Target } from "../effects.js";
+import { coutSupplementaireEnX, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
 import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type TargetSpec } from "../effects-types.js";
 import { matchesPermanent } from "../effects-match.js";
@@ -28,7 +29,7 @@ import type { ManaType } from "../mana.js";
 import { comptesDeJoueurs, isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
 import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction, tryActionThrough } from "../reducer.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
-import { typeLineHasCreatureType, crewCost, crewPower, kickerInfo, mutateTarget } from "../statics.js";
+import { typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
@@ -663,13 +664,15 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   if (/\bFuse\b/.test(text)) ways.push({ fuse: true });
 
   // Toxic Deluge : « As an additional cost to cast this spell, pay X life » : X hors du coût de mana (#578).
-  const lifeX = !!spellEffectsOf(g, card)?.payLifeX;
+  // Skeletal Scrying, Firestorm : « exile / discard X cards » de même, X borné par les cartes qui restent (petites valeurs).
+  const objetsX = coutSupplementaireEnX(spellEffectsOf(g, card)?.additionalCosts) && !/\{X\}/.test(data.manaCost ?? "");
+  const lifeX = !!spellEffectsOf(g, card)?.payLifeX || objetsX;
   const hasX = lifeX || /\{X\}/.test(data.manaCost ?? "") || (data.faces ?? []).some((f) => /\{X\}/.test(f.manaCost ?? ""));
   // Permanent à X : X petit et non nul (0 ne montre rien) ; éphémère ou rituel : toutes les valeurs jusqu'à 16.
   const permanentX = hasX && RE_TYPE_PERMANENT_NON_TERRAIN.test(data.typeLine ?? "");
   const xs = hasX
     ? lifeX
-      ? Array.from({ length: Math.max(0, Math.min(5, g.players[playerId]!.life - 1)) }, (_, i) => i + 1)
+      ? Array.from({ length: Math.max(0, Math.min(objetsX ? 3 : 5, g.players[playerId]!.life - 1)) }, (_, i) => i + 1)
       : permanentX
       ? Array.from({ length: Math.min(3, availableManaUpperBound(g, playerId)) }, (_, i) => i + 1)
       : Array.from({ length: Math.min(16, availableManaUpperBound(g, playerId)) + 1 }, (_, i) => i)
@@ -757,13 +760,13 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
   }
   // Kicker à coût composé : ses coûts s'ajoutent à ceux du texte.
   const kickerExtra = action.kicked ? kickerInfo(g.cardData[card.cardId], action.face ?? 0)?.extra : undefined;
-  const additional = [...(effects?.additionalCosts ?? printed?.additional ?? []), ...(kickerExtra ?? [])];
+  const additional = [...(effects?.additionalCosts ?? printed?.additional ?? []), ...(kickerExtra ?? []), ...(action.graveyardCast === "flashback" && !action.grantedCost ? flashbackCompose(faceData?.oracleText ?? "")?.extra ?? [] : [])];
   if (additional.length) {
     // Coûts supplémentaires (défausse, exil, sacrifice de plusieurs permanents, renvoi en main…) : les cartes à choisir
     // pour chaque coût (la variante « payer le mana à la place » quand elle existe, puis quelques choix de cartes).
     ctx.complete = false;
     if (additional.some((c) => c.orMana)) offer(ctx, { ...action, extraCosts: additional.map(() => ({ mana: true })) });
-    const choices = additional.map((cost) => additionalCostChoices(ctx, card, cost, mine));
+    const choices = additional.map((cost) => additionalCostChoices(ctx, card, cost, mine, action.x));
     // Produit borné (un choix par coût, dans l'ordre).
     let combos: NonNullable<Cast["extraCosts"]>[] = [[]];
     for (const options of choices) combos = combos.flatMap((c) => options.map((o) => [...c, o])).slice(0, ctx.limit);
@@ -773,21 +776,23 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
 }
 
 /** Les choix de cartes possibles pour un coût supplémentaire (borné par `ctx.limit`) : exiler, défausser, renvoyer, sacrifier, engager, révéler. */
-function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCost, mine: CardInstanceId[]): { cards?: CardInstanceId[]; mana?: boolean }[] {
+function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCost, mine: CardInstanceId[], x = 0): { cards?: CardInstanceId[]; mana?: boolean }[] {
   const { g, playerId } = ctx;
   const me = g.players[playerId]!;
-  const pick = (pool: CardInstanceId[], n: number) => subsets(pool, n, n, ctx.limit, ctx).map((cards) => ({ cards }));
+  // Un coût en X multiplie déjà les coups par ses valeurs : trois choix de cartes par valeur suffisent (Channeled Force : X, joueur et créature visés).
+  const limite = "count" in cost && cost.count === "X" ? Math.min(3, ctx.limit) : ctx.limit;
+  const pick = (pool: CardInstanceId[], n: number) => subsets(pool, n, n, limite, ctx).map((cards) => ({ cards }));
+  // « Discard X cards » : le X de l'action.
+  const nombre = (n: number | "X" | undefined) => (n === "X" ? x : n ?? 1);
   switch (cost.kind) {
     case "exileGraveyard":
-      return pick(me.zones.graveyard.filter((id) => id !== card.instanceId && (!cost.types || cost.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))), cost.count);
+      return pick(me.zones.graveyard.filter((id) => id !== card.instanceId && (!cost.types || cost.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))) && (!cost.color || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).includes(cost.color))), nombre(cost.count));
     case "discard":
       if (cost.random) return [{}];
-      return pick(me.zones.hand.filter((id) => id !== card.instanceId && (!cost.land || /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))), cost.count);
+      return pick(me.zones.hand.filter((id) => id !== card.instanceId && (!cost.land || /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")) && (!cost.cardType || new RegExp(`\\b${cost.cardType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))), nombre(cost.count));
     case "bounce":
     case "sacrificeMany":
-      // « Sacrifice X creatures » (Immoral Bargain) : le bot ne choisit pas X pour un coût supplémentaire ; pas de coup.
-      if (cost.kind === "sacrificeMany" && cost.count === "X") return [];
-      return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.kind === "bounce" || cost.count === "X" ? 1 : cost.count);
+      return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), nombre(cost.count));
     case "tapMany":
       return pick(mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.count);
     case "reveal":
@@ -820,58 +825,76 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
     const quick = tryAction(g, { actorId: ctx.actorId, action: base });
     if (!quick.ok && !/^(Choisis|Cible|Il faut|Valeur de X|X ne|Au plus)/.test(quick.error)) return;
     const { cost } = ability;
-    // Choix des coûts.
-    const costChoices: Partial<Activate>[][] = [];
-    if (cost.sacrifice) {
-      const n = cost.sacrificeCount ?? 1;
-      const pool = mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.sacrifice!, playerId) && !(id === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)));
-      costChoices.push(subsets(pool, n, n, ctx.limit, ctx).map(([first, ...rest]) => ({ sacrifice: first, ...(rest.length ? { sacrifices: rest } : {}) })));
-    }
-    if (cost.discardCards && !cost.discardRandom && !cost.discardHand) {
-      const n = cost.discardCards;
-      const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId);
-      costChoices.push(subsets(hand, n, n, ctx.limit, ctx).map((discard) => ({ discard })));
-    }
-    if (cost.exileFromGraveyard && !cost.exileFromGraveyard.countX) {
-      const n = cost.exileFromGraveyard.count;
-      const spec = { label: "", graveyard: cost.exileFromGraveyard.filter };
-      const gy = g.players[playerId]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId));
-      costChoices.push(subsets(gy, n, n, ctx.limit, ctx).map((exile) => ({ exile })));
-    }
-    if (cost.exileToGraveyard) {
-      const spec = { label: "", exiledOfOpponent: true };
-      const ex = Object.values(g.cards).filter((c) => c.zone === "exile" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, playerId)).map((c) => c.instanceId);
-      costChoices.push(ex.slice(0, 4).map((id) => ({ exile: [id] })));
-    }
-    if (cost.tapOthers) {
-      const { count, filter } = cost.tapOthers;
-      const pool = mine.filter((id) => (!cost.tap || id !== card.instanceId) && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
-      costChoices.push(subsets(pool, count, count, ctx.limit, ctx).map((tap) => ({ tap })));
-    }
-    // Tekuthal, O'aka : les marqueurs à retirer, un élément par marqueur ; les combinaisons identiques (même permanent, même sorte) ne comptent qu'une fois.
-    if (cost.removeCountersAmong) {
-      const { count, filter, kind, other } = cost.removeCountersAmong;
-      const pool = mine
-        .filter((id) => !(other && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, filter, playerId))
-        .flatMap((id) => Object.entries(g.cards[id]!.counters).filter(([k, n]) => n > 0 && (!kind || k === kind)).flatMap(([k, n]) => Array.from({ length: Math.min(n, count) }, () => ({ id, kind: k }))));
-      const seen = new Set<string>();
-      const picks: { id: CardInstanceId; kind: string }[][] = [];
-      for (const set of subsets(pool, count, count, ctx.limit * 4, ctx)) {
-        const key = set.map((p) => `${p.id}|${p.kind}`).sort().join(",");
-        if (seen.has(key)) continue;
-        seen.add(key);
-        picks.push(set);
-        if (picks.length >= ctx.limit) break;
+    // Choix des coûts, pour un X donné (« Sacrifice X Squirrels » : X objets).
+    const choixDesCouts = (x: number): Partial<Activate>[] => {
+      const costChoices: Partial<Activate>[][] = [];
+      if (cost.sacrifice) {
+        const n = cost.sacrificeX ? x : cost.sacrificeCount ?? 1;
+        const pool = mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.sacrifice!, playerId) && !(id === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)));
+        costChoices.push(subsets(pool, n, n, ctx.limit, ctx).map(([first, ...rest]) => ({ ...(first ? { sacrifice: first } : {}), ...(rest.length ? { sacrifices: rest } : {}) })));
       }
-      costChoices.push(picks.map((counters) => ({ counters })));
-    }
-    if (cost.crew !== undefined) costChoices.push(crewChoices(ctx, card, cost.crew).map((crew) => ({ crew })));
-    const costs = product(costChoices, ctx.limit, ctx).map((parts) => Object.assign({}, ...parts) as Partial<Activate>);
+      if (cost.discardCards && !cost.discardRandom && !cost.discardHand) {
+        const n = cost.discardCards;
+        const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId);
+        costChoices.push(subsets(hand, n, n, ctx.limit, ctx).map((discard) => ({ discard })));
+      }
+      if (cost.discardX) {
+        const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId);
+        costChoices.push(subsets(hand, x, x, ctx.limit, ctx).map((discard) => ({ discard })));
+      }
+      if (cost.revealCards) {
+        const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId && matchesCardInHand(g, g.cards[id]!, cost.revealCards!.filter, playerId));
+        costChoices.push(subsets(hand, x, x, ctx.limit, ctx).map((reveal) => ({ reveal })));
+      }
+      if (cost.exileFromGraveyard) {
+        const n = cost.exileFromGraveyard.countX ? x : cost.exileFromGraveyard.count;
+        const spec = { label: "", graveyard: cost.exileFromGraveyard.filter };
+        const gy = g.players[playerId]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId));
+        costChoices.push(subsets(gy, n, n, ctx.limit, ctx).map((exile) => ({ exile })));
+      }
+      if (cost.exileToGraveyard) {
+        const spec = { label: "", exiledOfOpponent: true };
+        const ex = Object.values(g.cards).filter((c) => c.zone === "exile" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, playerId)).map((c) => c.instanceId);
+        costChoices.push(ex.slice(0, 4).map((id) => ({ exile: [id] })));
+      }
+      if (cost.tapOthers) {
+        const { filter } = cost.tapOthers;
+        const count = cost.tapOthers.countX ? x : cost.tapOthers.count;
+        const pool = mine.filter((id) => (!cost.tap || id !== card.instanceId) && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
+        costChoices.push(subsets(pool, count, count, ctx.limit, ctx).map((tap) => ({ tap })));
+      }
+      // Tekuthal, O'aka : les marqueurs à retirer, un élément par marqueur ; les combinaisons identiques (même permanent, même sorte) ne comptent qu'une fois.
+      if (cost.removeCountersAmong) {
+        const { filter, kind, other, single } = cost.removeCountersAmong;
+        const count = cost.removeCountersAmong.countX ? x : cost.removeCountersAmong.count;
+        const pool = mine
+          .filter((id) => !(other && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, filter, playerId))
+          .flatMap((id) => Object.entries(g.cards[id]!.counters).filter(([k, n]) => n > 0 && (!kind || k === kind)).flatMap(([k, n]) => Array.from({ length: Math.min(n, count) }, () => ({ id, kind: k }))));
+        const seen = new Set<string>();
+        const picks: { id: CardInstanceId; kind: string }[][] = [];
+        for (const set of subsets(pool, count, count, ctx.limit * 4, ctx)) {
+          const key = set.map((p) => `${p.id}|${p.kind}`).sort().join(",");
+          if (seen.has(key) || (single && new Set(set.map((p) => p.id)).size > 1)) continue;
+          seen.add(key);
+          picks.push(set);
+          if (picks.length >= ctx.limit) break;
+        }
+        costChoices.push(picks.map((counters) => ({ counters })));
+      }
+      if (cost.crew !== undefined) costChoices.push(crewChoices(ctx, card, cost.crew).map((crew) => ({ crew })));
+      return product(costChoices, ctx.limit, ctx).map((parts) => Object.assign({}, ...parts) as Partial<Activate>);
+    };
+    const objetX = coutEnX(cost) && !cost.energyX;
     const hasX = /\{X\}/.test(cost.mana ?? "") || cost.loyaltyX || cost.energyX;
-    const xs = hasX ? Array.from({ length: Math.min(16, Math.max(availableManaUpperBound(g, playerId), card.counters.loyalty ?? 0, g.players[playerId]!.counters.energy ?? 0)) + 1 }, (_, i) => i) : [undefined];
+    const xs = hasX ? Array.from({ length: Math.min(16, Math.max(availableManaUpperBound(g, playerId), card.counters.loyalty ?? 0, g.players[playerId]!.counters.energy ?? 0)) + 1 }, (_, i) => i) : objetX ? [1, 2, 3, 4, 0] : [undefined];
     const specs = expand(g, ability.effects.targets, playerId);
     let budget = ctx.limit;
+    const costsFixes = objetX ? null : choixDesCouts(0);
     for (const x of xs) {
+      // « Remove X counters from ~ » : pas plus que la source n'en porte.
+      if (cost.removeCounter?.any && (x ?? 0) > (card.counters[cost.removeCounter.kind] ?? 0)) continue;
+      const costs = costsFixes ?? choixDesCouts(x ?? 0);
+      if (costs.length === 0) continue;
       for (const targets of targetSequences(ctx, specs, playerId, card.instanceId, x)) {
         for (const c of costs) {
           offer(ctx, { ...base, ...c, ...(x !== undefined ? { x } : {}), ...(targets.length ? { targets } : {}) });

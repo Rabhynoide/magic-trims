@@ -220,6 +220,8 @@ export function lireDegats(c: Lecture): boolean {
     // Eiganjo (canalisation) : « It deals 4 damage to target attacking or blocking creature » (« it » : la carte défaussée).
     const spec = damageTarget(m[2]!);
     if (!spec) {
+      // Firestorm : « ~ deals X damage to each of X targets » : lu par `cibles-en-nombre.ts`.
+      if (/\bX targets?\b/i.test(m[2]!)) return false;
       result.unknown.push(sentence);
       return true;
     }

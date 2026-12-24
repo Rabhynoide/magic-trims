@@ -126,9 +126,10 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     return false;
   }
   // Conniver (701.50) : le contrôleur de la créature pioche, puis choisit la carte à défausser.
-  if (effect.type === "connive" && effect.on !== "convokers") {
+  // Conniver N ou plusieurs créatures à la suite : la pioche et la défausse se font à l'exécution (spell-exec/jetons-marqueurs.ts).
+  if (effect.type === "connive" && effect.on !== "convokers" && effect.n === undefined && !(typeof effect.on === "object" && ("all" in effect.on || effect.on.each))) {
     if (card.choices?.[index]) return false;
-    const who = actingPermanent(g, card, effect.on, targets, legal);
+    const who = actingPermanent(g, card, effect.on as "self" | "event" | { target: number }, targets, legal);
     if (!who) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;

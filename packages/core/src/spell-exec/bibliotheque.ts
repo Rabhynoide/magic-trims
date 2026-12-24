@@ -4,7 +4,7 @@ import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
-import { type TargetSpec, graveyardLabel } from "../effects-types.js";
+import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
 import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { noteScry, searchDeclined } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
@@ -405,6 +405,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const index = effects.indexOf(effect);
       const nombre = effect.countAmount !== undefined ? Math.max(0, amountOf(effect.countAmount)) : effect.count;
       if (effect.downTo !== undefined) state.discardedThisWay = [];
+      state.discardUnable = whoOf(effect.who).filter((p) => p.zones.hand.length === 0).length;
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
       for (const p of whoOf(effect.who)) {
         if (effect.ifCantSacrifice && !(state.sacrificeUnable ?? []).includes(p.id)) continue;
@@ -1239,12 +1240,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "permanentToLibrary": {
-      const c = card(effect.target);
-      if (!c) break;
-      const owner = g.players[c.ownerId]!;
-      const name = cardName(g, c);
-      moveCardTo(g, c.instanceId, "library", effect.position);
-      log(g, null, typeof effect.position === "number" ? `${name} est mis en ${effect.position + 1}e position depuis le dessus de la bibliothèque de ${owner.name}.` : `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+      for (const i of effect.each ? rangsDepuis(targets, effect.target) : [effect.target]) {
+        const c = card(i);
+        if (!c) continue;
+        const owner = g.players[c.ownerId]!;
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "library", effect.position);
+        log(g, null, typeof effect.position === "number" ? `${name} est mis en ${effect.position + 1}e position depuis le dessus de la bibliothèque de ${owner.name}.` : `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+      }
       break;
     }
     case "reanimateEachPlayer": {

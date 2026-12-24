@@ -425,10 +425,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "chooseDiscard" && e.optional)) return { effects: parsed, optional: false };
   }
   // Gallifrey Stands : « you may put a Doctor creature card from your hand onto the battlefield. Then if you control thirteen or more Doctors, you win the game. » :
-  // le choix porte sur la carte (`putFromHand`, facultatif) ; la suite a lieu dans tous les cas.
-  if (/^you may put an? [^.]+? card from your hand onto the battlefield\. Then\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
-    const parsed = parseSpellEffects(cap(text.replace(/^you may /i, "")), "~");
-    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "putFromHand") return { effects: parsed, optional: false };
+  // le choix porte sur la carte (`putFromHand`, facultatif) ; la suite a lieu dans tous les cas (Hakbal : « If you don't, draw a card. », lue par `ifThisWay.aucune`).
+  if (/^you may put an? [^.]+? card(?: with [^.]+?)? from your hand onto the battlefield\. (?:Then\b|If you don't, )/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    for (const lu of [text.replace(/^you may /i, ""), text]) {
+      const parsed = parseSpellEffects(cap(lu), "~");
+      if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "putFromHand") return { effects: parsed, optional: false };
+    }
   }
   // Breathkeeper Seraph : « you may return it … at the beginning of your next upkeep » : le choix appartient à la capacité retardée (603.7),
   // il se fait à sa résolution ; la capacité « dies » elle-même n'est pas facultative.
@@ -610,6 +612,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     .replace(/\. You may have the chosen creatures fight each other\./i, ".")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, "")
+    // Sepulchral Primordial : « for each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield … » (`reanimateTargets.may`).
+    .replace(/^for each opponent, you may put up to one target [^.]+? from that player's graveyard onto the battlefield under your control/i, "")
     // Círdan : « Each player who received no votes may put a permanent card from their hand onto the battlefield » ; Model of Unity : « you and each opponent who voted … may scry 2 »
     // (choix de chaque joueur à la résolution, `poserPermanents`, `regardDeChacun`).
     .replace(/\. Each player who received no votes may put a permanent card from their hand onto the battlefield\.?$/i, "")

@@ -68,6 +68,8 @@ export type Quantity =
   /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
   | { commonType: true }
   /** Windfall : « the greatest number of cards a player discarded this way » (le plus grand nombre de cartes défaussées par un joueur, par l'effet précédent). */
+  /** Refurbished Familiar : « each opponent discards a card. For each opponent who can't, … » (sans carte en main à défausser). */
+  | { cantDiscard: true }
   | { mostDiscarded: true }
   /** Shared Animosity : « each other attacking creature that shares a creature type with it » (la créature de l'événement). */
   | { sharedTypeAttackers: true }

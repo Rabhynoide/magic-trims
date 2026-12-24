@@ -132,10 +132,11 @@ export const ui = {
     const start = opts.some((o) => o.value === initial) ? initial! : (opts[0]?.value ?? "");
     return new Promise((resolve) => set({ prompt: { title, kind: "choice", initial: start, options: opts, resolve } }));
   },
-  async askNumber(title: string, initial = 1): Promise<number | null> {
+  /** Un nombre entier, au moins `min` (1 par défaut ; 0 quand « X = 0 » est permis). */
+  async askNumber(title: string, initial = 1, min = 1): Promise<number | null> {
     const value = await ui.ask(title, String(initial), "number");
-    const n = value === null ? NaN : Number(value);
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+    const n = value === null || value.trim() === "" ? NaN : Number(value);
+    return Number.isFinite(n) && n >= min ? Math.floor(n) : null;
   },
   closePrompt: (value: string | null) => {
     state.prompt?.resolve(value);

@@ -6,16 +6,43 @@ import { counterLabel, playerCounterAmount } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, isLegalTarget, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, discardCards, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters, proliferateCount } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
-import type { CardInstance, CardInstanceId } from "../types.js";
+import type { PermanentFilter } from "../effects-types.js";
+import type { CardInstance, CardInstanceId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching, noteObject, destroy } = c;
+  /** Les permanents d'un « each … explores / connives » : ceux du filtre, ou toutes les cibles encore légales. */
+  const ceuxQuiAgissent = (on: "self" | "event" | { target: number; each?: boolean } | { all: PermanentFilter }): (CardInstanceId | undefined)[] =>
+    typeof on === "object" && "all" in on ? allMatching(on.all).map((c) => c.instanceId)
+      : typeof on === "object" && on.each ? rangsDepuis(targets, on.target).flatMap((i) => (legal[i] ? [card(i)?.instanceId] : [])).filter(Boolean)
+      : [actingPermanent(g, source, on, targets, legal)?.instanceId].filter(Boolean);
+  /**
+   * 701.44d, 701.50c : plusieurs permanents explorent ou connivent l'un après l'autre : le premier joueur dans l'ordre APNAP qui en contrôle
+   * encore (ou en contrôlait en dernier) choisit le suivant. Un permanent parti le fait quand même, avec sa dernière information connue.
+   */
+  const chacunSonTour = (ids: (CardInstanceId | undefined)[], question: string, agit: (who: CardInstance | undefined, controller: PlayerState) => void): void => {
+    const controllerOf = (id: CardInstanceId | undefined) => {
+      const c = id ? g.cards[id] : undefined;
+      return c?.zone === "battlefield" ? c.controllerId : caster.id;
+    };
+    const remaining = [...ids];
+    while (remaining.length > 0) {
+      const chooser = remaining.map(controllerOf).sort((a, b) => apnapRank(g, a) - apnapRank(g, b))[0]!;
+      const mine = remaining.map((id, i) => ({ id, i })).filter(({ id }) => controllerOf(id) === chooser);
+      const labelOf = (id: CardInstanceId | undefined) => (id && g.cards[id] ? cardName(g, g.cards[id]!) : "une créature");
+      const pickAt = mine.length === 1 || mine.every(({ id }) => id === mine[0]!.id)
+        ? mine[0]!.i
+        : Number(askReplacementChoice(chooser, question, mine.map(({ id, i }) => ({ id: String(i), label: labelOf(id) })), String(mine[0]!.i)));
+      const id = remaining.splice(pickAt, 1)[0];
+      agit(id ? g.cards[id] : undefined, g.players[controllerOf(id)]!);
+    }
+  };
   switch (effect.type) {
     case "removeCountersAmong": {
       // Overseer of Vault 76 : les marqueurs peuvent venir de plusieurs permanents ; le joueur choisit chacun (rien sans assez de marqueurs).
@@ -611,42 +638,37 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     case "connive": {
-      if (effect.on === "convokers") {
-        // 701.50c : chaque créature qui a convoqué le sort connive l'une après l'autre : le premier joueur dans l'ordre APNAP
-        // qui en contrôle encore choisit celle qui connive, et ainsi de suite (une créature partie connive quand même,
-        // son dernier contrôleur connu étant le lanceur, 701.50b).
-        const controllerOf = (entry: { id?: CardInstanceId }) => {
-          const c = entry.id ? g.cards[entry.id] : undefined;
-          return c?.zone === "battlefield" ? c.controllerId : caster.id;
-        };
-        const remaining = [...(source.convokedBy ?? [])];
-        while (remaining.length > 0) {
-          const chooser = remaining.map(controllerOf).sort((a, b) => apnapRank(g, a) - apnapRank(g, b))[0]!;
-          const mine = remaining.map((entry, i) => ({ entry, i })).filter(({ entry }) => controllerOf(entry) === chooser);
-          const labelOf = (entry: { id?: CardInstanceId }) => (entry.id && g.cards[entry.id] ? cardName(g, g.cards[entry.id]!) : "une créature");
-          const pickAt = mine.length === 1 || mine.every(({ entry }) => entry.id === mine[0]!.entry.id)
-            ? mine[0]!.i
-            : Number(askReplacementChoice(chooser, "Choisis la créature qui connive maintenant (701.50c)", mine.map(({ entry, i }) => ({ id: String(i), label: labelOf(entry) })), String(mine[0]!.i)));
-          const entry = remaining.splice(pickAt, 1)[0]!;
-          const who = entry.id ? g.cards[entry.id] : undefined;
-          const p = g.players[controllerOf(entry)]!;
+      if (effect.on === "convokers" || effect.n !== undefined || (typeof effect.on === "object" && ("all" in effect.on || effect.on.each))) {
+        const n = Math.max(0, effect.n === undefined ? 1 : amountOf(effect.n));
+        // 701.50e : conniver 0 n'est pas un événement.
+        if (n === 0) break;
+        const acteurs = effect.on === "convokers" ? (source.convokedBy ?? []).map((e) => e.id) : ceuxQuiAgissent(effect.on);
+        chacunSonTour(acteurs, "Choisis la créature qui connive maintenant (701.50c)", (who, p) => {
           const label = who ? cardName(g, who) : "une créature";
-          drawCards(g, p, 1);
-          const hand = [...p.zones.hand];
-          if (hand.length > 0) {
-            const pick = hand.length === 1 ? hand[0]! : askReplacementChoice(p.id, `${label} connive : choisis la carte à défausser (si ce n'est pas un terrain, elle reçoit un marqueur +1/+1)`, hand.map((h) => ({ id: h, label: cardName(g, g.cards[h]!) })), hand[0]!, true);
-            const nonland = !/\bLand\b/.test(currentTypeLine(g, g.cards[pick]!));
-            const n = cardName(g, g.cards[pick]!);
-            discardCard(g, pick);
-            log(g, null, `${p.name} défausse ${n} (${label} connive).`);
-            if (nonland && who?.zone === "battlefield") addCounters(g, who, "+1/+1", 1);
+          drawCards(g, p, n);
+          // 701.50d : N cartes choisies puis défaussées ensemble, un marqueur par carte non-terrain.
+          const reste = [...p.zones.hand];
+          const picks: CardInstanceId[] = [];
+          while (picks.length < n && reste.length > 0) {
+            const manque = n - picks.length;
+            const pick = reste.length <= manque ? reste[0]! : askReplacementChoice(p.id, `${label} connive : choisis la carte à défausser${n > 1 ? ` (${picks.length + 1}/${n})` : ""} (si ce n'est pas un terrain, elle reçoit un marqueur +1/+1)`, reste.map((h) => ({ id: h, label: cardName(g, g.cards[h]!) })), reste[0]!, true);
+            picks.push(...reste.splice(reste.indexOf(pick), 1));
+          }
+          if (picks.length > 0) {
+            const nonland = picks.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))).length;
+            const noms = picks.map((id) => cardName(g, g.cards[id]!)).join(", ");
+            if (picks.length === 1) discardCard(g, picks[0]!);
+            else discardCards(g, picks);
+            log(g, null, `${p.name} défausse ${noms} (${label} connive${n > 1 ? ` ${n}` : ""}).`);
+            const ici = who ? g.cards[who.instanceId] : undefined;
+            if (nonland > 0 && ici?.zone === "battlefield") addCounters(g, ici, "+1/+1", nonland);
           }
           if (who) emit(g, { type: "connived", cardId: who.instanceId, controllerId: p.id });
-        }
+        });
         break;
       }
       // 701.50a : la défausse choisie ; un non-terrain donne un marqueur +1/+1 à la créature (si elle est encore là).
-      const who = actingPermanent(g, source, effect.on, targets, legal);
+      const who = actingPermanent(g, source, effect.on as "self" | "event" | { target: number }, targets, legal);
       const [id] = (source.choices?.[effects.indexOf(effect)] ?? []).filter((x) => g.cards[x]?.zone === "hand");
       if (!who) break;
       const p = g.players[who.controllerId]!;
@@ -699,37 +721,41 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "explore": {
-      // 701.44a : révélation au moment où l'effet s'applique (après les effets écrits plus tôt) ; terrain en main, sinon marqueur +1/+1
-      // et le contrôleur de la créature explorante choisit de laisser la carte ou de la mettre au cimetière.
-      const explorer = actingPermanent(g, source, effect.on, targets, legal);
-      const explorerName = explorer ? cardName(g, explorer) : "La créature";
-      const onField = !!explorer && explorer.zone === "battlefield";
-      const owner = onField ? g.players[explorer!.controllerId]! : caster;
-      const top = owner.zones.library[0];
-      if (!top) {
-        log(g, null, `${explorerName} explore : la bibliothèque est vide.`);
+      // 701.44d : plusieurs créatures, ou plusieurs fois : l'une après l'autre.
+      const fois = Math.max(0, effect.times === undefined ? 1 : amountOf(effect.times));
+      const explorers = typeof effect.on === "object" && ("all" in effect.on || effect.on.each) ? ceuxQuiAgissent(effect.on) : [actingPermanent(g, source, effect.on as "self" | "event" | { target: number }, targets, legal)?.instanceId];
+      const explorer1 = (explorer: CardInstance | undefined, owner: PlayerState): void => {
+        // 701.44a : révélation au moment où l'effet s'applique (après les effets écrits plus tôt) ; terrain en main, sinon marqueur +1/+1
+        // et le contrôleur de la créature explorante choisit de laisser la carte ou de la mettre au cimetière.
+        const explorerName = explorer ? cardName(g, explorer) : "La créature";
+        const onField = !!explorer && explorer.zone === "battlefield";
+        const top = owner.zones.library[0];
+        if (!top) {
+          log(g, null, `${explorerName} explore : la bibliothèque est vide.`);
+          if (onField) addCounters(g, explorer!, "+1/+1", 1);
+          if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
+          return;
+        }
+        const revealed = g.cards[top]!;
+        addRevealed(g, revealed, g.turnOrder);
+        announceReveal(g, owner.id, [top]);
+        const name = cardName(g, revealed);
+        if (/\bLand\b/.test(currentTypeLine(g, revealed))) {
+          moveCardTo(g, top, "hand", "top");
+          log(g, null, `${explorerName} explore : ${name} (terrain) va dans la main de ${owner.name}.`);
+          if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: true });
+          return;
+        }
         if (onField) addCounters(g, explorer!, "+1/+1", 1);
+        log(g, null, `${explorerName} explore : ${name} est révélée${onField ? `, ${explorerName} reçoit un marqueur +1/+1` : ""}.`);
         if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
-        break;
-      }
-      const revealed = g.cards[top]!;
-      addRevealed(g, revealed, g.turnOrder);
-      announceReveal(g, owner.id, [top]);
-      const name = cardName(g, revealed);
-      if (/\bLand\b/.test(currentTypeLine(g, revealed))) {
-        moveCardTo(g, top, "hand", "top");
-        log(g, null, `${explorerName} explore : ${name} (terrain) va dans la main de ${owner.name}.`);
-        if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: true });
-        break;
-      }
-      if (onField) addCounters(g, explorer!, "+1/+1", 1);
-      log(g, null, `${explorerName} explore : ${name} est révélée${onField ? `, ${explorerName} reçoit un marqueur +1/+1` : ""}.`);
-      if (explorer) emit(g, { type: "explored", cardId: explorer.instanceId, controllerId: owner.id, land: false });
-      const answer = askReplacementChoice(owner.id, `${explorerName} explore : mettre ${name} dans ton cimetière ?`, [{ id: "graveyard", label: "Au cimetière" }, { id: "keep", label: "Laisser sur le dessus" }], "keep");
-      if (answer === "graveyard" && g.cards[top]?.zone === "library") {
-        moveCardTo(g, top, "graveyard", "top");
-        log(g, null, `${owner.name} met ${name} dans son cimetière.`);
-      }
+        const answer = askReplacementChoice(owner.id, `${explorerName} explore : mettre ${name} dans ton cimetière ?`, [{ id: "graveyard", label: "Au cimetière" }, { id: "keep", label: "Laisser sur le dessus" }], "keep");
+        if (answer === "graveyard" && g.cards[top]?.zone === "library") {
+          moveCardTo(g, top, "graveyard", "top");
+          log(g, null, `${owner.name} met ${name} dans son cimetière.`);
+        }
+      };
+      for (let k = 0; k < fois; k++) chacunSonTour(explorers, "Choisis la créature qui explore maintenant (701.44d)", explorer1);
       break;
     }
     case "investigate": {

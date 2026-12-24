@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-2",
  "titre": "Déclencheurs, lot 2 : événements",
- "moteur": 217,
+ "moteur": 228,
  "cartes": [
   {
    "carte": {
@@ -4474,7 +4474,9 @@
          },
          {
           "type": "connive",
-          "on": "event"
+          "on": {
+           "target": 0
+          }
          }
         ],
         "unknown": []
