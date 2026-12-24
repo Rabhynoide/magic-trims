@@ -72,6 +72,8 @@ export function removeAttacker(combat: CombatState, id: CardInstanceId): void {
   if (defender) (combat.formerAttackers ??= {})[id] = defender;
   const blocked = combat.blockers[id];
   if (blocked) (combat.formerBlockers ??= {})[id] = blocked;
+  // Revenue au combat, ce serait un nouvel attaquant ou bloqueur (510.4).
+  if (combat.firstStrikers) combat.firstStrikers = combat.firstStrikers.filter((x) => x !== id);
   delete combat.attackers[id];
   delete combat.attackTargets?.[id];
 }
@@ -157,38 +159,55 @@ export function damageSplitError(g: GameState, attackerId: CardInstanceId, split
 }
 
 
+/** 510.4 : l'étape des blessures de l'initiative est faite, une seconde étape des blessures de combat doit suivre. */
+export function secondDamageStepNext(g: GameState): boolean {
+  const passes = g.combat?.damagePasses;
+  return g.turn.step === "combatDamage" && passes?.length === 1 && !g.combat?.damagePending?.length;
+}
+
+
 /**
- * Blessures de combat (règle 510) : d'abord les créatures avec l'initiative
- * ou la double initiative, puis les autres (et de nouveau la double initiative).
+ * Début d'une étape des blessures de combat (règle 510). Avec l'initiative ou la double initiative (510.4), il y a deux étapes :
+ * d'abord ces créatures, puis, après la priorité des joueurs, les autres (et de nouveau la double initiative).
  */
 export function dealCombatDamage(g: GameState): void {
   const combat = g.combat;
   if (!combat) return;
+  const second = secondDamageStepNext(g);
   const attackers = Object.keys(combat.attackers).filter((id) => onBattlefield(g, id));
-  if (attackers.length === 0) return;
-  const firstStriker = (id: CardInstanceId) => hasKeyword(g, g.cards[id]!, "First strike") || hasKeyword(g, g.cards[id]!, "Double strike");
-  const participants = [...attackers, ...Object.keys(combat.blockers).filter((id) => onBattlefield(g, id))];
-  const passes: ("first" | "regular")[] = participants.some(firstStriker) ? ["first", "regular"] : ["regular"];
-  combat.damagePasses = passes;
-  combat.damagePassTotal = passes.length;
+  if (attackers.length === 0) {
+    delete combat.damagePasses;
+    return;
+  }
   delete combat.damagePending;
   delete combat.damageConfirmed;
+  if (second) {
+    log(g, null, "Seconde étape des blessures de combat (blessures normales).");
+    continueCombatDamage(g);
+    return;
+  }
+  const firstStriker = (id: CardInstanceId) => hasKeyword(g, g.cards[id]!, "First strike") || hasKeyword(g, g.cards[id]!, "Double strike");
+  const participants = [...attackers, ...Object.keys(combat.blockers).filter((id) => onBattlefield(g, id))];
+  const first = participants.filter(firstStriker);
+  if (first.length > 0) combat.firstStrikers = first;
+  combat.damagePasses = first.length > 0 ? ["first", "regular"] : ["regular"];
   continueCombatDamage(g);
 }
 
 
 /** La créature inflige-t-elle des blessures de combat pendant ce passage ? */
-function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | "regular", total: number): boolean {
-  const kw = (k: Parameters<typeof hasKeyword>[2]) => hasKeyword(g, g.cards[id]!, k);
-  const firstStriker = kw("First strike") || kw("Double strike");
-  return onBattlefield(g, id) && (pass === "first" ? firstStriker : !firstStriker || kw("Double strike") || total === 1);
+function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | "regular"): boolean {
+  if (!onBattlefield(g, id)) return false;
+  // 510.4 / 702.7c : l'initiative gagnée ou perdue entre les deux étapes ne change rien, seule la double initiative actuelle compte.
+  const struckFirst = g.combat!.firstStrikers?.includes(id) ?? false;
+  return pass === "first" ? struckFirst : !struckFirst || hasKeyword(g, g.cards[id]!, "Double strike");
 }
 
 
 /** Cet attaquant doit-il répartir ses blessures lui-même (plusieurs bloqueurs, ou piétinement) ? */
-function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "first" | "regular", total: number): boolean {
+function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "first" | "regular"): boolean {
   const combat = g.combat!;
-  if (!combat.blocked.includes(attackerId) || !strikesInPass(g, attackerId, pass, total)) return false;
+  if (!combat.blocked.includes(attackerId) || !strikesInPass(g, attackerId, pass)) return false;
   if (combatDamagePower(g, g.cards[attackerId]!) <= 0) return false;
   const live = blockersOfAttacker(g, attackerId).length;
   // Thorn Elemental, Zilortha : le joueur choisit s'il assigne ses blessures comme si l'attaquant n'était pas bloqué (même sans bloqueur restant).
@@ -206,8 +225,7 @@ export function pruneDamagePending(g: GameState): boolean {
   const combat = g.combat;
   if (!combat?.damagePending || !combat.damagePasses?.length) return false;
   const pass = combat.damagePasses[0]!;
-  const total = combat.damagePassTotal ?? 1;
-  const still = combat.damagePending.filter((a) => a in combat.attackers && onBattlefield(g, a) && needsDamageAssignment(g, a, pass, total));
+  const still = combat.damagePending.filter((a) => a in combat.attackers && onBattlefield(g, a) && needsDamageAssignment(g, a, pass));
   if (still.length === combat.damagePending.length) return false;
   for (const a of combat.damagePending) if (!still.includes(a)) delete combat.damageSplit?.[a];
   if (still.length > 0) {
@@ -221,43 +239,42 @@ export function pruneDamagePending(g: GameState): boolean {
 
 
 /**
- * Enchaîne les passages de blessures. S'arrête quand un attaquant doit répartir ses blessures
+ * Inflige les blessures de l'étape en cours. S'arrête quand un attaquant doit répartir ses blessures
  * (règle 510.1c) : `damagePending` liste ces attaquants, avec la répartition proposée dans `damageSplit`.
  */
 export function continueCombatDamage(g: GameState): void {
   const combat = g.combat;
   if (!combat) return;
-  while (combat.damagePasses && combat.damagePasses.length > 0) {
-    const pass = combat.damagePasses[0]!;
-    const total = combat.damagePassTotal ?? 1;
-    const needing = Object.keys(combat.attackers).filter(
-      (a) => onBattlefield(g, a) && !(combat.damageConfirmed ?? []).includes(a) && needsDamageAssignment(g, a, pass, total),
-    );
-    if (needing.length > 0) {
-      combat.damagePending = needing;
-      for (const a of needing) (combat.damageSplit ??= {})[a] = defaultDamageSplit(g, a);
-      log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
-      return;
-    }
-    runDamagePass(g, pass, total);
-    // La partie peut s'arrêter ou le combat disparaître entre les deux passages (joueur actif éliminé).
-    if (g.combat !== combat || !combat.damagePasses) return;
-    combat.damagePasses.shift();
-    delete combat.damageConfirmed;
+  const pass = combat.damagePasses?.[0];
+  if (!pass) return;
+  const needing = Object.keys(combat.attackers).filter(
+    (a) => onBattlefield(g, a) && !(combat.damageConfirmed ?? []).includes(a) && needsDamageAssignment(g, a, pass),
+  );
+  if (needing.length > 0) {
+    combat.damagePending = needing;
+    for (const a of needing) (combat.damageSplit ??= {})[a] = defaultDamageSplit(g, a);
+    log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
+    return;
   }
-  delete combat.damagePasses;
-  delete combat.damagePassTotal;
+  runDamagePass(g, pass);
+  // La partie peut s'arrêter ou le combat disparaître avec ces blessures (joueur actif éliminé).
+  if (g.combat !== combat || !combat.damagePasses) return;
+  delete combat.damageConfirmed;
+  delete combat.damageSplit;
+  // 510.4 : les blessures normales attendent la seconde étape, après la priorité des joueurs.
+  combat.damagePasses.shift();
+  if (combat.damagePasses.length === 0) delete combat.damagePasses;
 }
 
 
 /** Le monarque au début d'un passage de blessures de combat (simultanées : le changement de monarque ne compte qu'après). */
 let monarchAtDamage: PlayerId | undefined;
 
-function runDamagePass(g: GameState, pass: "first" | "regular", total: number): void {
+function runDamagePass(g: GameState, pass: "first" | "regular"): void {
   const combat = g.combat!;
   const attackers = Object.keys(combat.attackers).filter((id) => onBattlefield(g, id));
   const blockersOf = (attackerId: CardInstanceId) => blockersOfAttacker(g, attackerId);
-  const strikes = (id: CardInstanceId) => strikesInPass(g, id, pass, total);
+  const strikes = (id: CardInstanceId) => strikesInPass(g, id, pass);
   const kw = (id: CardInstanceId, k: Parameters<typeof hasKeyword>[2]) => hasKeyword(g, g.cards[id]!, k);
   {
     type Hit = { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number };
@@ -300,7 +317,7 @@ function runDamagePass(g: GameState, pass: "first" | "regular", total: number): 
       for (const hit of hits) applyCombatHit(g, hit);
     });
     monarchAtDamage = undefined;
-    // 510.4 : avant le second passage (initiative), toutes les actions d'état ont lieu, pas seulement les destructions.
+    // 510.4 : avant la seconde étape (initiative), toutes les actions d'état ont lieu, pas seulement les destructions.
     if (combat.damagePasses!.length > 1) checkStateBasedActions(g);
     else destroyLethal(g);
   }
@@ -413,7 +430,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     // C'est une capacité déclenchée de la désignation (« Whenever one or more creatures a player controls deal combat damage to you »),
     // une seule fois par joueur et par étape de dégâts.
     if (g.initiative && g.initiative !== source.controllerId && sharers.some((p) => p.id === g.initiative)) {
-      const key = `${g.turn.number}:${g.turn.step}:${g.initiative}`;
+      const key = `${g.turn.number}:${g.turn.combats ?? 0}:${g.combat?.damagePasses?.length ?? 0}:${g.initiative}`;
       const marks = ((g.initiativeHitMarks ??= {}) as Record<string, string>);
       if (marks[source.controllerId] !== key) {
         marks[source.controllerId] = key;

@@ -4,7 +4,7 @@ import { goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, ma
 import { canAttack, canAttackFree, cantAttackPlayer } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
-import { pendingBlockers, permanentDefender, pruneDamagePending } from "./reducer-combat.js";
+import { pendingBlockers, permanentDefender, pruneDamagePending, secondDamageStepNext } from "./reducer-combat.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, handSizeDiscards, log, names } from "./reducer-divers.js";
 import { openResponseWindow } from "./reducer-mana.js";
@@ -296,6 +296,8 @@ function advanceTo(g: GameState, target: TurnStep): TurnStep {
  * de combat n'ont pas lieu (règle 508.8).
  */
 export function followingStep(g: GameState): TurnStep {
+  // 510.4 : après l'étape des blessures de l'initiative, une seconde étape des blessures de combat.
+  if (secondDamageStepNext(g)) return "combatDamage";
   if (g.turn.step === "upkeep" && (g.turn.extraUpkeeps ?? 0) > 0) return "upkeep";
   const normal = g.turn.step === "declareAttackers" && noAttack(g) ? "endCombat" : TURN_STEPS[stepIndex(g.turn.step) + 1]!;
   // Fin d'une phase : les phases supplémentaires créées (500.8) ont lieu avant la phase normale suivante.
@@ -313,12 +315,6 @@ export function followingStep(g: GameState): TurnStep {
 
 /** Dernières étapes de phase où une phase supplémentaire peut s'insérer. */
 export const PHASE_END_STEPS: TurnStep[] = ["draw", "main1", "endCombat", "main2"];
-
-
-/** La prochaine étape est-elle celle d'une phase supplémentaire (ou le retour de l'une d'elles) ? */
-export function extraPhaseNext(g: GameState): boolean {
-  return PHASE_END_STEPS.includes(g.turn.step) && ((g.turn.extraPhases?.length ?? 0) > 0 || !!g.turn.resumeStep);
-}
 
 
 /** Les attaquants sont déclarés, et il n'y en a aucun. */
