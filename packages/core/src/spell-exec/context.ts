@@ -4,7 +4,7 @@ import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature, objectInfo, type ObjectInfo } from "../combat.js";
 import { V } from "../reducer-variables.js";
-import { type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches, withThresholdBounds } from "../effects.js";
+import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
@@ -551,7 +551,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     if ("targetsFrom" in who) {
       const ps: PlayerState[] = [];
-      for (let i = who.targetsFrom; i < targets.length; i++) {
+      for (const i of rangsDepuis(targets, who.targetsFrom)) {
         const p = player(i);
         if (p && !p.hasConceded && !ps.includes(p)) ps.push(p);
       }

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { apresSaut, multiTargetSpecs, type CardView, type ManaSource, type ManaType, type Target, type TargetSpec } from "@magic-trims/core";
+import { apresSaut, multiTargetSpecs, placerCible, type CardView, type ManaSource, type ManaType, type Target, type TargetSpec } from "@magic-trims/core";
 
 /** État d'interface local (aperçu de carte, menus, invites). */
 
@@ -181,7 +181,7 @@ export const ui = {
     const t = state.targeting;
     if (!t) return;
     // Après un emplacement passé, chaque cible dit celui qu'elle remplit (`slot`).
-    const placed = targets.map((x, k) => (t.index === t.chosen.length ? x : { ...x, slot: t.index + k }));
+    const placed = targets.map((x, k) => placerCible(t.specs, t.index + k, t.chosen.length + k, x));
     const next = t.index + targets.length;
     ui.advanceTargeting([...t.chosen, ...placed], finish ? (apresSaut(t.specs, next) ?? next) : next);
   },

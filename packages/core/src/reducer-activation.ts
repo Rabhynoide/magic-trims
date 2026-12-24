@@ -6,7 +6,7 @@ import { shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
@@ -279,14 +279,14 @@ export function activateAbility(
     throw new ActionError(`Choisis ${specs.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
   }
   targets.forEach((t, i) => {
-    const spec = specs[rangCible(targets, i)]!;
+    const spec = specAt(ability.effects.targets, rangCible(targets, i))!;
     if (!isLegalTarget(g, spec, t, actor.id, card.instanceId, xPaid)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
   });
   const duplicate = targetSetError(g, specs, targets, xPaid);
   if (duplicate) throw new ActionError(duplicate);
   // Candelabra of Tawnos, Orcish Settlers : « X target … » / « up to X target … » : le nombre de cibles dépend du X choisi à l'activation (602.2b, 601.2b-c).
   const xSpec = ability.effects.targets.findIndex((s) => s.maxX);
-  const forX = targets.filter((_, i) => rangCible(targets, i) >= xSpec).length;
+  const forX = targets.filter((_, i) => cibleDuMot(ability.effects.targets, targets, i, xSpec)).length;
   if (xSpec >= 0 && forX > xPaid) throw new ActionError(`Au plus ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
   if (xSpec >= 0 && ability.effects.targets[xSpec]!.exactX && forX !== xPaid) throw new ActionError(`Choisis exactement ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
   const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
