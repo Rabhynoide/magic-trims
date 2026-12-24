@@ -2,7 +2,7 @@ import { tapCard } from "../reducer-permanents.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { counterLabel, playerCounterAmount } from "../counters.js";
-import { type Effect, isLegalTarget, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
+import { depuis, rangsDepuis, type Effect, isLegalTarget, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
 import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
@@ -237,13 +237,14 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const total = amountOf(effect.amount);
       let left = total;
       const shares = new Map<string, number>();
-      for (let i = effect.from; i < targets.length && left > 0; i++) {
+      for (const i of rangsDepuis(targets, effect.from)) {
+        if (left <= 0) break;
         const t = targets[i];
         if (!legal[i] || t?.kind !== "card") continue;
         shares.set(t.id, (shares.get(t.id) ?? 0) + 1);
         left--;
       }
-      const unchosen = Math.max(0, total - (targets.length - effect.from));
+      const unchosen = Math.max(0, total - rangsDepuis(targets, effect.from).length);
       const first = targets[effect.from];
       if (unchosen > 0 && first?.kind === "card" && legal[effect.from]) shares.set(first.id, (shares.get(first.id) ?? 0) + unchosen);
       const parts: string[] = [];
@@ -276,7 +277,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (c) hosts.push(c);
       } else
         for (const [i, tgt] of targets.entries()) {
-          if (i < effect.target || (effect.single && i !== effect.target) || !legal[i] || tgt.kind !== "card") continue;
+          if (!depuis(targets, i, effect.target) || (effect.single && i !== effect.target) || !legal[i] || tgt.kind !== "card") continue;
           const c = g.cards[tgt.id];
           if (c) hosts.push(c);
         }

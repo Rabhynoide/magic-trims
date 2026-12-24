@@ -9,7 +9,7 @@
  */
 import type { GameAction } from "./actions.js";
 import { canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
-import { isLegalTarget, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
+import { isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
@@ -211,7 +211,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       if (spec.perOpponent) {
         for (const pid of g.turnOrder) {
           const t = candidates.find((c) => c.kind === "card" && (g.cards[c.id]!.zone === "graveyard" ? g.cards[c.id]!.ownerId : g.cards[c.id]!.controllerId) === pid && isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId));
-          if (t) picked.push(t);
+          if (t) picked.push(slots ? t : placerCible(specs, rang, picked.length, t));
         }
         continue;
       }
@@ -219,17 +219,15 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
         for (const pid of g.turnOrder) {
           // Mysterious Stranger : « for each graveyard … » : une carte par cimetière.
           const t = g.players[pid]!.zones[spec.graveyard ? "graveyard" : "battlefield"].find((id) => isLegalTarget(g, spec, { kind: "card", id }, waiting.controllerId, waiting.instanceId));
-          if (t) picked.push({ kind: "card", id: t });
+          if (t) picked.push(slots ? { kind: "card", id: t } : placerCible(specs, rang, picked.length, { kind: "card", id: t }));
         }
         continue;
       }
       // Une cible « distincte » (115.3, « another target ») se cherche parmi les objets pas encore choisis :
       // sinon la 2e reprenait la 1re (Saheeli + Repeated Reverberation) et le bot passait la priorité en boucle.
       const t = candidates.find((c) => isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)));
-      if (t && !spec.anyNumber) picked.push(slots && !spec.perPlayer && rang !== picked.length ? { ...t, slot: rang } : t);
+      if (t && !spec.anyNumber) picked.push(placerCible(specs, rang, picked.length, t));
       else if (!spec.upTo && !spec.anyNumber) ok = false;
-      // Sans rang fiable, la cible suivante prendrait la place de celle qui manque et le moteur refuserait le choix.
-      else if (!slots && specs.slice(rang + 1).every((s) => s.upTo || s.anyNumber)) break;
     }
     // Échange de contrôle avec relation (Puca's Mischief : « valeur de mana égale ou inférieure ») : le premier candidat de chaque cible
     // ne forme pas toujours une paire légale ; on cherche une paire acceptée par le moteur (sinon le bot recommençait le même choix).

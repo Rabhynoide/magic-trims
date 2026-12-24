@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
+import { choisiesPourMot, isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
 import { Card, DRAG_TYPE } from "../../components/Card";
 import { cardData, cardManaOptions, cardName } from "../../cards";
 import { prioritySound } from "../../sound";
@@ -168,7 +168,8 @@ export function targetProps(view: GameView, targeting: Targeting, card: CardView
   const spec = targeting.specs[targeting.index];
   const selected = targeting.chosen.some((t) => t.kind === "card" && t.id === id);
   // 115.3 : un même objet ne se choisit pas deux fois pour un même mot « target » (ni pour un même coût).
-  if (!id || !spec || (selected && spec.distinct) || !canTargetCard(view, spec, card, targeting.sourceId)) return { selected };
+  const pris = choisiesPourMot(targeting.specs, targeting.index, targeting.chosen).some((t) => t.kind === "card" && t.id === id);
+  if (!id || !spec || (pris && spec.distinct) || !canTargetCard(view, spec, card, targeting.sourceId)) return { selected };
   return { selected, onSelect: () => ui.pickTarget({ kind: "card", id }) };
 }
 

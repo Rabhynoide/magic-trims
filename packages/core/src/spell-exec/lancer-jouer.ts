@@ -1,6 +1,6 @@
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 import { editCard, editCardOf } from "../etat-copie.js";
-import { type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
+import { depuis, rangsDepuis, type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
 import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
 import { counterLabel } from "../counters.js";
@@ -412,7 +412,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "exileGraveyardTargetsCopyRandom": {
       const exiled: CardInstance[] = [];
-      for (let i = effect.first; i < targets.length; i++) {
+      for (const i of rangsDepuis(targets, effect.first)) {
         const c = legal[i] ? card(i) : undefined;
         if (!c || c.zone !== "graveyard") continue;
         const name = cardName(g, c);
@@ -516,7 +516,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
       // Tamiyo, Field Researcher : plusieurs créatures visées ; seules celles encore légales comptent (608.2b).
       if (effect.targets || effect.targetsFrom !== undefined) {
-        const indices = effect.targets ?? targets.map((_, i) => i).filter((i) => i >= effect.targetsFrom!);
+        const indices = effect.targets ?? rangsDepuis(targets, effect.targetsFrom!);
         const ids = indices.flatMap((i) => (targets[i]?.kind === "card" && legal[i] ? [(targets[i] as { id: string }).id] : []));
         if (ids.length === 0) break;
         (g.delayedTriggers ??= []).push({
@@ -635,7 +635,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     case "castGraveyardFree": {
       if (effect.each) {
         // Diluvian Primordial : une carte par adversaire, proposées l'une après l'autre (608.2g).
-        for (let i = effect.target; i < targets.length; i++) {
+        for (const i of rangsDepuis(targets, effect.target)) {
           const c = legal[i] ? card(i) : undefined;
           if (!c || c.zone !== "graveyard") continue;
           c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
@@ -762,7 +762,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     case "shuffleTargetsExileUntil": {
       // Guff Rewrites History : chaque permanent visé retourne dans la bibliothèque de son propriétaire, qui la mélange ; chaque ancien contrôleur
       // exile ensuite jusqu'à une carte non-terrain, met le reste dessous au hasard, puis peut la lancer gratuitement (608.2g, ordre APNAP).
-      const hit = targets.map((t, i) => (i >= effect.target && legal[i] && t.kind === "card" ? g.cards[t.id] : undefined)).filter((c): c is CardInstance => !!c && c.zone === "battlefield");
+      const hit = targets.map((t, i) => (depuis(targets, i, effect.target) && legal[i] && t.kind === "card" ? g.cards[t.id] : undefined)).filter((c): c is CardInstance => !!c && c.zone === "battlefield");
       const controllers = new Set(hit.map((c) => c.controllerId));
       const owners = new Set<string>();
       for (const c of hit) {

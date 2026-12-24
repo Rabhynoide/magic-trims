@@ -2,7 +2,7 @@ import { editCardOf, editCard, liveCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
-import { type Effect, typeLineMatches } from "../effects.js";
+import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
@@ -134,7 +134,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "graveyardCards": {
       // Cartes visées en nombre libre : chacune qui est encore dans un cimetière part au même endroit (608.2b : celles qui ne sont plus légales sont ignorées).
       const shuffled = new Set<string>();
-      let picked = targets.flatMap((tgt, i) => (i >= effect.first && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "graveyard" ? [tgt.id] : []));
+      let picked = targets.flatMap((tgt, i) => (depuis(targets, i, effect.first) && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "graveyard" ? [tgt.id] : []));
       // 401.4 : plusieurs cartes au même endroit d'une bibliothèque : chaque propriétaire range les siennes (de la plus haute à la plus basse).
       if (effect.to === "libraryBottom" || effect.to === "libraryTop") {
         const owners = [...new Set(picked.map((id) => g.cards[id]!.ownerId))];

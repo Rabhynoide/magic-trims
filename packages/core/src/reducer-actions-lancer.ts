@@ -3,7 +3,7 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
@@ -218,11 +218,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
       // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
       const xSpec = effects.targets.findIndex((s) => s.maxX);
-      const forX = chosen.filter((_, i) => rangCible(chosen, i) >= xSpec).length;
+      const forX = chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, xSpec)).length;
       if (xSpec >= 0 && forX > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
       if (xSpec >= 0 && effects.targets[xSpec]!.exactX && forX !== xValue) throw new ActionError(`Choisis exactement ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
       const distinctSpec = effects.targets.findIndex((s) => s.maxDistinct !== undefined);
-      if (distinctSpec >= 0 && new Set(chosen.filter((_, i) => rangCible(chosen, i) >= distinctSpec).map((t) => `${t.kind}:${t.id}`)).size > effects.targets[distinctSpec]!.maxDistinct!) {
+      if (distinctSpec >= 0 && new Set(chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, distinctSpec)).map((t) => `${t.kind}:${t.id}`)).size > effects.targets[distinctSpec]!.maxDistinct!) {
         throw new ActionError(`Au plus ${effects.targets[distinctSpec]!.maxDistinct} cibles différentes.`);
       }
       if (x !== undefined) card.xValue = xValue;
@@ -415,11 +415,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // Réductions de coût (Jet Medallion…).
     const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), power: Number.parseInt(faceData?.power ?? data.power ?? "", 10) || 0, zone: card.zone, ownerId: card.ownerId, targets: chosen });
-    // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
-    const selfReduction = !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
+    // Ce que le sort change à son propre coût (The Great Henge, Blasphemous Act). Hausses et réductions valent aussi pour un coût alternatif,
+    // même nul (118.9d, 601.2f) : un sort lancé sans payer son coût de mana paie la hausse de Thalia ; le total ne descend pas sous {0}.
+    const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen);
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    const noReduction = !!(permission?.free || grant || (alternative && effects?.alternativeIf));
-    let reduction = noReduction ? 0 : reductions.generic + selfReduction + emergeReduction;
+    let reduction = reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + striveExtraCost(g, card, faceIndex, chosen.length);
@@ -447,7 +447,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
     for (const i of kickedWith) paidCost += kickOptions![i]!;
     // Réductions colorées (Morophon, Edgewalker) : symboles de la couleur, puis hybrides, puis générique (118.7b, 118.7c), après les hausses (601.2f).
-    if (!noReduction && reductions.colored.length > 0) {
+    if (reductions.colored.length > 0) {
       const applied = applyColoredReductions(paidCost, reductions.colored);
       paidCost = applied.cost;
       reduction += applied.generic;

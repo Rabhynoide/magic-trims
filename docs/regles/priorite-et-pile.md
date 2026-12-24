@@ -11,7 +11,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 601.2 lancement (ordre annonce, modes, cibles, coûts) | P | `red.castSpell` (~l. 560-740) | modes/cibles avant coûts : OK ; additional costs limités à sacrifice/PV/improvise/kicker (mana, multikicker, sacrifier, engager) | |
 | 601.2g/h paiement du mana par le joueur | R | `payMana` (`payWith`), `suggestPayment`, `mana.ts payFromPool`, `menus.ts chooseManaSources` | | |
 | 601.2f hausses/baisses de coût ; 118.7a-c, 118.7f réductions de mana coloré (Morophon, Edgewalker, « cost {R} less » sans restriction : réduit le générique à défaut) | R | `costReductions`, `selfCostReduction`, taxe, `applyColoredReductions` (`statics-couts.ts`) | hausses et baisses génériques additionnées (même résultat que « hausses puis baisses ») ; réduction colorée : symbole de la couleur, puis hybride ou phyrexian qui la contient (ruling de Morophon : la moitié est choisie avant le calcul), puis générique si la phrase « reduces only the amount of colored mana » est absente (PR 807) | |
-| 118.9 un seul coût alternatif | R | `alternative`, `evoke` | | |
+| 118.9 un seul coût alternatif ; 118.9d les hausses et réductions s'appliquent à un coût alternatif, même nul (Thalia et un sort lancé sans payer son coût de mana) | R | `alternative`, `evoke` ; `costReductions` et `selfCostReduction` dans `reducer-actions-lancer.ts` | | |
 | 307 / 304 / 117.1 timing (rituel, éclair) | R | `assertSorceryTiming`, `fast` | | |
 | 608.2b cibles toutes illégales → pas de résolution | R | `red.resolveTop` | | |
 | 608.2b cible partiellement illégale | P | `legal` passé à `applySpellEffects` | OK pour les cas courants | |

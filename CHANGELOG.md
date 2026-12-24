@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Correctif : plusieurs cibles puis une autre** : Waste Management, Cease // Desist, Fiery Justice et Filigree Vector acceptent zéro, une ou plusieurs cibles dans leur premier groupe avant de demander la suivante. Des blessures ou marqueurs répartis ne proposent plus que le nombre de cibles possible (cinq au plus pour 5 blessures). Moteur 209 (PR 926).
+- **Correctif : hausses de coût et sorts gratuits** : un sort lancé sans payer son coût de mana paie quand même les hausses de coût, comme celle de Thalia (PR 926).
 - **Prévention des blessures** : 55 cartes de plus sont gérées, dont Vigor, Swans of Bryn Argoll, Hostility, Phyrexian Vindicator, Story Circle, New Way Forward et Ugin's Conjurant (22 860 cartes Commander au total) (PR 927)
 - **Redirections** (Pariah, guerriers en-Kor…) : le joueur touché choisit maintenant chaque effet un par un, et peut garder une prévention pour après la redirection (PR 927)
 - Correctif : les capacités « Do this only once each turn » qui demandent un choix en se résolvant ne font plus « rien » après ce choix (Tidus, Yuna's Guardian : la pioche et la prolifération ont bien lieu). (PR 925)

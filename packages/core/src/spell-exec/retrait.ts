@@ -5,7 +5,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "../combat.js";
-import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
+import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
 import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
@@ -20,7 +20,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
   switch (effect.type) {
     case "destroy": {
       if (effect.fromIndex) {
-        for (let i = effect.target; i < targets.length; i++) {
+        for (const i of rangsDepuis(targets, effect.target)) {
           const c = card(i);
           if (c) destroy(c, effect.noRegen);
         }
@@ -271,7 +271,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "bounce": {
       if (effect.type === "bounce" && effect.fromIndex) {
         // Une cible par adversaire : chacune encore légale retourne dans la main de son propriétaire.
-        for (let i = effect.target; i < targets.length; i++) {
+        for (const i of rangsDepuis(targets, effect.target)) {
           const c = card(i);
           if (!c || c.zone !== "battlefield") continue;
           const name = cardName(g, c);
@@ -324,7 +324,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const of = effect.of;
       const ofId = of === "self" ? (ability?.sourceId ?? source.instanceId) : of && typeof of === "object" && "target" in of ? (legal[of.target] ? card(of.target)?.instanceId : undefined) : undefined;
       // Vronos : « Up to two other target planeswalkers you control phase out at the beginning of the next end step » (toutes les cibles à partir de l'indice).
-      const fromTargets = of && typeof of === "object" && "targetsFrom" in of ? targets.map((_, i) => (i >= of.targetsFrom ? card(i)?.instanceId : undefined)).filter((id): id is string => !!id && g.cards[id]?.zone === "battlefield") : undefined;
+      const fromTargets = of && typeof of === "object" && "targetsFrom" in of ? rangsDepuis(targets, of.targetsFrom).map((i) => card(i)?.instanceId).filter((id): id is string => !!id && g.cards[id]?.zone === "battlefield") : undefined;
       const ids = of === "exiledThisWay" ? state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile") : fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
@@ -521,7 +521,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "phaseOut": {
       if (effect.fromIndex) {
-        const list = targets.flatMap((tgt, i) => (i >= effect.target && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
+        const list = targets.flatMap((tgt, i) => (depuis(targets, i, effect.target) && legal[i] && tgt.kind === "card" && g.cards[tgt.id]?.zone === "battlefield" ? [g.cards[tgt.id]!] : []));
         if (list.length > 0) phaseOut(g, list);
         break;
       }
@@ -881,7 +881,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       const list =
         effect.type === "counterTarget"
-          ? (effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield")
+          ? (effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield")
           : effect.player !== undefined
             ? owner
               ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)
@@ -970,7 +970,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       const tokenOwners: string[] = [];
-      for (let i = effect.first; i < targets.length; i++) {
+      for (const i of rangsDepuis(targets, effect.first)) {
         const c = legal[i] ? card(i) : undefined;
         if (!c || c.zone !== "battlefield") continue;
         // The Curse of Fenric : « destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates … ».
@@ -1065,7 +1065,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.all) {
         // Hour of Eternity : chaque cible encore légale est exilée (608.2b) ; « exiled this way » = celles-ci seulement.
         state.exiledThisWay = [];
-        for (let i = effect.target; i < targets.length; i++) {
+        for (const i of rangsDepuis(targets, effect.target)) {
           const c = legal[i] ? card(i) : undefined;
           if (!c || c.zone !== "graveyard") continue;
           const name = cardName(g, c);

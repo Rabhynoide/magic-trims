@@ -1,3 +1,4 @@
+import { rangsDepuis } from "../effects.js";
 import { editCardOf, editCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
@@ -204,7 +205,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         : [];
       // « goad each creature that had a double strike counter put on it this way » (Spectacular Showdown, Agitator Ant).
       if (effect.thisWayCounter) each.push(...(state.counteredThisWay ?? []).filter((r) => effect.thisWayCounter === "*" || r.kind === effect.thisWayCounter).map((r) => g.cards[r.id]!).filter((c) => c && c.zone === "battlefield" && !each.includes(c)));
-      const listed = effect.fromIndex ? targets.map((_, i) => (i >= effect.targets[0]! ? card(i) : undefined)) : effect.targets.map((i) => card(i));
+      const listed = effect.fromIndex ? rangsDepuis(targets, effect.targets[0]!).map((i) => card(i)) : effect.targets.map((i) => card(i));
       if (effect.whileYouControlSource) {
         // 611.2b : « for as long as you control ~ » : rien si la durée est déjà finie (source partie ou passée sous un autre contrôle).
         const holder = source.ability ? g.cards[source.ability.sourceId] : self;

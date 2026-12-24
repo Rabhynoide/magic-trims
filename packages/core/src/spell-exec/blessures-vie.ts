@@ -1,7 +1,7 @@
 import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
-import { type Effect, type Target, matchesPermanent } from "../effects.js";
+import { depuis, rangsDepuis, type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers, teamOf } from "../modes.js";
 import { addCounters, emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
@@ -146,14 +146,15 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const total = amountOf(effect.amount);
       const shares = new Map<string, { t: Target; n: number }>();
       let left = total;
-      for (let i = effect.from; i < targets.length && left > 0; i++) {
+      for (const i of rangsDepuis(targets, effect.from)) {
+        if (left <= 0) break;
         if (!legal[i]) continue;
         const t = targets[i]!;
         const key = `${t.kind}:${t.id}`;
         shares.set(key, { t, n: (shares.get(key)?.n ?? 0) + 1 });
         left--;
       }
-      const unchosen = Math.max(0, total - (targets.length - effect.from));
+      const unchosen = Math.max(0, total - rangsDepuis(targets, effect.from).length);
       const first = targets[effect.from];
       if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen;
       const list = g.damagePreventions ?? (g.damagePreventions = []);
@@ -254,7 +255,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         // Une cible par adversaire : chaque cible encore légale reçoit les blessures.
         const n = amountOf(effect.amount);
         targets.forEach((to, i) => {
-          if (i >= (effect.target as number) && legal[i]) state.dealt += dealDamage(g, sourceName, to, n, damageFrom);
+          if (depuis(targets, i, effect.target as number) && legal[i]) state.dealt += dealDamage(g, sourceName, to, n, damageFrom);
         });
       } else if (legal[effect.target]) {
         let to = targets[effect.target]!;
@@ -296,7 +297,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       // Shatterskull Smashing : X de 6 ou plus, chaque emplacement vaut 2 blessures (« twice X damage », division par paquets de 2).
       const unit = effect.doubleIfXAtLeast !== undefined && c.x >= effect.doubleIfXAtLeast ? 2 : 1;
       const shares = new Map<string, { t: Target; n: number }>();
-      for (let i = effect.from; i < targets.length && left > 0; i++) {
+      for (const i of rangsDepuis(targets, effect.from)) {
+        if (left <= 0) break;
         if (!legal[i]) continue;
         const t = targets[i]!;
         const key = `${t.kind}:${t.id}`;
@@ -305,7 +307,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       // 601.2d : tout le total est réparti ; les emplacements laissés vides (« up to eight targets ») reviennent à la première cible choisie
       // (une cible devenue illégale perd sa part, 608.2b).
-      const unchosen = Math.max(0, amountOf(effect.amount) - (targets.length - effect.from));
+      const unchosen = Math.max(0, amountOf(effect.amount) - rangsDepuis(targets, effect.from).length);
       const first = targets[effect.from];
       if (unchosen > 0 && first && legal[effect.from]) shares.get(`${first.kind}:${first.id}`)!.n += unchosen * unit;
       for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
