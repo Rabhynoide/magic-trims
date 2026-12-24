@@ -210,6 +210,8 @@ export interface ThisWay {
   controlled?: boolean;
   /** « destroyed this way » (701.8) : détruit, quelle que soit la zone d'arrivée. */
   destroyed?: boolean;
+  /** « discarded this way » : défaussée (701.9), quelle que soit la zone d'arrivée. */
+  discarded?: boolean;
   /** Ceaseless Conflict : « nontoken creature … ». */
   nontoken?: boolean;
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */

@@ -252,6 +252,8 @@ export interface PermanentFilter {
   /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour) ; `false` : « noncommander » (pas un commandant). */
   commander?: boolean;
   enteredThisTurn?: boolean;
+  /** « … under your control this turn » : arrivé sous le contrôle de celui qui le contrôle (pas volé depuis). */
+  enteredUnder?: boolean;
   /** The Fifth Doctor : « creature you control that didn't attack or enter this turn » (ni déclarée attaquante, 508.1, ni arrivée ce tour). */
   quietThisTurn?: boolean;
   /** « creatures that attacked this turn » (Waves of Aggression) : déclarées attaquantes ce tour (`attackedTurn`). */

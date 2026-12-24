@@ -129,6 +129,18 @@ export const FINALITY = "finality";
 
 
 /**
+ * Note la défausse dans le journal de la résolution en cours (« discarded this way »). Partie vers une zone cachée sans être
+ * révélée, la carte n'a plus de caractéristiques (701.9c).
+ */
+function noteDiscarded(cardId: CardInstanceId, hidden = false): void {
+  const move = [...(V.moveJournal ?? [])].reverse().find((m) => m.cardId === cardId && m.from === "hand");
+  if (!move) return;
+  move.discarded = true;
+  if (hidden) move.typeLine = "";
+}
+
+
+/**
  * Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis.
  * `cost` : défausse payée en coût (ou imposée par la taille maximale de main), qui n'est pas « causée par un effet » (Library of Leng).
  */
@@ -153,6 +165,7 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
   if (where === "madness") {
     const exiled = moveCardTo(g, cardId, "exile", "top");
     if (exiled.zone === "exile") {
+      noteDiscarded(cardId);
       log(g, null, `${cardName(g, exiled)} est défaussée en exil (folie).`);
       emit(g, { type: "discarded", playerId, cardId, ...cause });
       emit(g, { type: "madnessExiled", cardId });
@@ -163,12 +176,14 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
     const name = cardName(g, c);
     const moved = moveCardTo(g, cardId, "library", "top");
     if (moved.zone === "library") {
+      noteDiscarded(cardId, true);
       log(g, null, `${name} est défaussée sur le dessus de la bibliothèque de ${g.players[playerId]!.name}.`);
       emit(g, { type: "discarded", playerId, cardId, ...cause });
       return moved.instanceId;
     }
   }
   const moved = moveCardTo(g, cardId, "graveyard", "top");
+  noteDiscarded(cardId);
   if (moved.zone === "graveyard") {
     editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "discard" };
     emit(g, { type: "discarded", playerId, cardId, ...cause });
@@ -685,6 +700,7 @@ export function moveCardTo(
     }
     card.summoningSick = true;
     card.enteredTurn = g.turn.number;
+    card.enteredUnder = card.controllerId;
     const enteringData = g.cardData[card.cardId];
     const enteringPlayer = g.players[card.controllerId];
     if (enteringPlayer && !card.faceDown && /\bLand\b/.test(enteringData?.typeLine ?? "")) {
