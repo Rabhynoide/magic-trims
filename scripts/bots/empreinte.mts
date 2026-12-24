@@ -30,7 +30,7 @@ let count = 0;
 for (const line of lines.slice(1)) {
   const game = JSON.parse(line) as { seed: number; ordre: number[]; actions: [string, Parameters<typeof applyAction>[1]["action"]][] };
   const decks = game.ordre.map((i) => header.decks[i]!);
-  let g = createGame({ id: `sim-${game.seed}`, seed: game.seed, players: decks.map((d, i) => ({ id: `p${i + 1}`, name: d.name, deck: d.deck, priorityStops: [] })) });
+  let g = createGame({ id: `sim-${game.seed}`, seed: game.seed, players: decks.map((d, i) => ({ id: `p${i + 1}`, name: d.name, deck: d.deck, priorityStops: [], autoMana: true })) });
   const hash = createHash("sha1");
   for (const [actorId, action] of game.actions) {
     const r = applyAction(g, { actorId, action });

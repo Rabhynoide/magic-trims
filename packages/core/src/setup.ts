@@ -31,6 +31,8 @@ export interface NewGamePlayer {
   schemes?: CardData[];
   /** Arrêts pour répondre pendant le tour des autres (aucun pour un bot). */
   priorityStops?: PriorityStops;
+  /** Un bot : pas de question sur le mana à dépenser. */
+  autoMana?: true;
   /** Dos de carte (`cleanSleeve`) ; absent : celui de l'identité de couleur du commandant (`defaultSleeve`). */
   sleeve?: string;
 }
@@ -158,6 +160,7 @@ export function createGame(options: NewGameOptions): GameState {
       hasConceded: false,
     };
     if (p.priorityStops) player.priorityStops = p.priorityStops;
+    if (p.autoMana) player.autoMana = true;
     g.players[p.id] = player;
 
     for (const commander of p.deck.commanders) {

@@ -53,7 +53,7 @@ const DECKS = [
 function journal(seed: number, maxActions: number): { log: GameLogFile; final: ReturnType<typeof playBotGame>["state"] } {
   const decks = [DECKS[0]!, DECKS[1]!];
   const game = playBotGame({ decks, seed, maxActions });
-  const start = createGame({ id: `sim-${seed}`, seed, players: decks.map((d, i) => ({ id: `p${i + 1}`, name: d.name, deck: d.deck, priorityStops: [] })) });
+  const start = createGame({ id: `sim-${seed}`, seed, players: decks.map((d, i) => ({ id: `p${i + 1}`, name: d.name, deck: d.deck, priorityStops: [], autoMana: true })) });
   const actions = game.replay.map((a, i) => ({ t: i, version: i, actorId: a.actorId, action: a.action }));
   actions.splice(3, 0, { t: 3, version: 3, actorId: "p1", action: { type: "keepHand" }, refused: "refusée" } as never);
   const log = { format: 1, gameId: "x", players: [], summary: {} as never, config: {}, seed, actions, log: [], start: { engine: ENGINE_VERSION, state: start } } as GameLogFile;

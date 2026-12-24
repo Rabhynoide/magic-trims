@@ -86,12 +86,13 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
-- Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
+- Opal Palace, Study Hall : « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
 - 118 coûts « pay {E} » : voir famille 2.
-- Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot. Biophagus / Nexos : le mana porteur n'est pas choisi par le joueur (fil Tyranid Swarm, simples).
+- Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot.
+- 601.2h choix du mana dépensé (`choix-mana.ts`, PR 939) : {W/P} et {2/W} gardent le paiement automatique (la couleur si elle est là, sinon les PV ou deux génériques) ; un hybride peut manquer une répartition rare ; au-delà de 1 000 répartitions, paiement automatique sans question.
 - Carpet of Flowers (« if you haven't added mana with this ability this turn ») : la mémoire est par carte (`manaAddedTurn`), pas par capacité ; sans effet pour cette carte, qui n'a qu'une capacité (fil Azusa, cartes simples).
 - Draugr Necromancer (PR 771) : avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
 
@@ -111,7 +112,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - Deck Hail, Caesar (PR 480) : V.A.T.S., l'endurance égale des cibles n'est vérifiée qu'au choix des cibles  ; Mr. House, seul le mana des Trésors engagés pendant le paiement de l'activation compte (pas un mana de Trésor déjà en réserve).
 - Deck Child of Alara (PR 462) : Animate Dead / Necromancy, « loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with this Aura" » est un lien vers la créature ramenée (`CardInstance.reanimated`), pas un vrai changement du texte de l'Aura (303.4, 613.1c).
 - Deck Blast from the Past (PR 429) : The Second Doctor, l'interdiction d'attaquer dure jusqu'au prochain tour du contrôleur au lieu du prochain tour de chaque adversaire qui a pioché ; lecture anticipée donnée (Barbara Wright) : chapitre choisi au lancement au lieu de l'arrivée (714.3b) ; The Curse of Fenric : nouveau nom appliqué avec la couche 3 ; The Fourth Doctor : l'appli ne propose la carte du dessus que si le joueur la voit déjà (aucune action « jouer à l'aveugle »).
-- Deck Delina (PR 409) : Shatterskull Smashing « twice X » répartit les blessures doublées par paquets de 2 (107.1b) ; Aspiring Champion : « If you do » après l'auto-sacrifice est approché si la créature a déjà quitté le champ ; hideaway : jouer la carte cachée exige le joueur actif avec une action de terrain libre ; Arena of Glory : le joueur ne choisit pas quel mana il dépense pour obtenir la célérité (celui qui la donne sert d'abord pour un sort de créature) ; Port Razer s'appuie sur l'identifiant du défenseur.
+- Deck Delina (PR 409) : Shatterskull Smashing « twice X » répartit les blessures doublées par paquets de 2 (107.1b) ; Aspiring Champion : « If you do » après l'auto-sacrifice est approché si la créature a déjà quitté le champ ; hideaway : jouer la carte cachée exige le joueur actif avec une action de terrain libre ; Port Razer s'appuie sur l'identifiant du défenseur.
 - Fins de familles (PR 529) : Watcher of Hours, « Whenever you remove a time counter from this card while it's exiled » se déclenche pour tout marqueur de temps retiré en exil, même par l'effet d'un adversaire (en pratique, seul son propriétaire en retire, 702.62a) ; Enhanced Surveillance, les deux cartes en plus sont toujours regardées (le « may » n'est pas proposé ; on peut les remettre dessus dans le même ordre, sans effet sur la partie).
 
 - Ashling, the Limitless (moteur 60) : « if {X}{X} was spent to cast it » n'est vérifié qu'à la mise sur la pile du déclencheur (603.4 demande aussi la vérification à la résolution) ; Muldrotha : le type consommé est choisi au moment de jouer la carte (601.2) ; interface « behold » non testée dans l'appli.
