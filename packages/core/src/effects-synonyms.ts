@@ -220,6 +220,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "main-de-leur-proprietaire", example: "Return up to two target creatures to their owner's hand.", from: /\bto their owner's hand\b/gi, to: "to their owners' hands" },
   // Dawn's Truce : « If the gift was promised, permanents you control also gain indestructible until end of turn. » : « also » ne change pas la lecture.
   { id: "aussi-gagnent", example: "If the gift was promised, permanents you control also gain indestructible until end of turn.", from: /\b(permanents|creatures) you control also (gain|have)\b/gi, to: "$1 you control $2" },
+  // Blessing of Belzenlok : « If it's legendary, it also gains lifelink » ; « that creature also gets +2/+2 » : « also » ne change pas la lecture.
+  { id: "aussi-lui", example: "Target creature gets +1/+1 until end of turn. If it's legendary, it also gains lifelink until end of turn.", from: /\b(that creature|it|those creatures|they) also (?=gets? |gains? )/gi, to: "$1 " },
   // Maester Seymour : « put a number of +1/+1 counters equal to ~'s power on another target creature you control » = « put X +1/+1 counters on …, where X is ~'s power ».
   { id: "un-nombre-de-marqueurs-egal", example: "Put a number of +1/+1 counters equal to ~'s power on another target creature you control.", from: /^put a number of (\+1\/\+1|-1\/-1|[a-z]+) counters equal to (.+?) on (.+?)(\.?)$/i, to: "Put X $1 counters on $3, where X is $2$4" },
   // Scourge of Fleets : « with toughness X or less …, where X is the number of Islands you control » = seuil variable du filtre (`threshold`).

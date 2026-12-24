@@ -360,7 +360,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean; /** Javelin of Lightning : « During your turn, equipped creature … » (tour du contrôleur de la source). */ yourTurn?: boolean }; /** Starforged Sword : « … and loses flying » (couche 6). */ lose?: string[]; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean; /** Javelin of Lightning : « During your turn, equipped creature … » (tour du contrôleur de la source). */ yourTurn?: boolean; /** « as long as it's black », « … an enchantment ». */ color?: string; type?: string; /** « Otherwise, … » : la condition niée. */ not?: boolean }; /** « This effect doesn't remove this Aura » (`self`) / « … doesn't remove Auras » (`auras`), 702.16n. */ keepsAttached?: "self" | "auras"; /** Starforged Sword : « … and loses flying » (couche 6). */ lose?: string[]; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -764,6 +764,11 @@ export interface PermFilter {
   untapped?: boolean;
   /** Ce type de créature (ou de permanent : « Equipment »). */
   subtype?: string;
+  /** Hors-la-loi (700.12) : l'un de ces types de créature. */
+  anySubtype?: string[];
+  /** « Enchanted creatures you control » / « Equipped creatures you control » : au moins une Aura / un Équipement attaché. */
+  enchanted?: boolean;
+  equipped?: boolean;
   /** Le type choisi en arrivant par la source. */
   chosenType?: boolean;
   /** Caged Sun, Hall of Triumph : la couleur choisie en arrivant par la source (`chosenType` de la source). */
