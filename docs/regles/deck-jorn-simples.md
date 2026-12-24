@@ -4,7 +4,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
-| 107.4h {S} payé par du mana de source neige ; « the amount of {S} spent to cast ~ » (Graven Lore) | R | voir `docs/regles/mana-et-couts.md` | approximation du choix du mana dépensé | |
+| 107.4h {S} payé par du mana de source neige ; « the amount of {S} spent to cast ~ » (Graven Lore) | R | voir `docs/regles/mana-et-couts.md` | le joueur choisit le mana neige dépensé si le sort regarde {S} | |
 | 700.2 / 608.2 « Then … » après la dernière puce d'un sort à modes (Blood on the Snow) : vaut pour chaque mode choisi | R | `parseSpellEffects` (`effects.ts`, bloc modal : ligne « Then … » commune ajoutée à chaque mode) | | |
 | 701.19 / 701.20 « Look at the top card of your library. If it's a snow card, you may reveal it and put it into your hand » (Frost Augur, Scrying Sheets) | R | `lookTopChosen.snow` (`lecteurs/cimetiere-bibliotheque.ts`, `reducer-choix-cartes.ts`) | | |
 | 701.20 « Reveal the top six cards … any number of snow permanent cards … into your hand. Put the rest into your graveyard » (Glacial Revelation) | R | `digTop.snowPermanent` | | |

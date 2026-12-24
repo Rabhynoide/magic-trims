@@ -12,7 +12,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 601.2 « cast … from among those cards » (Mindclaw), Imperial Recruiter (cherche une créature de force ≤ 2) | R | `castFromHandFree.revealedOf`, `search.stat` | | |
 | 107.1b blessures réparties « twice X » (Shatterskull Smashing) | P | `damageDivided.doubleIfXAtLeast` | les blessures doublées sont réparties par paquets de 2 | |
 | 122.5 déplacer un marqueur de la source vers une cible (Diamond City) ; condition « two or more creatures entered this turn » | R | `moveCounterSelfToTarget`, `creaturesEnteredThisTurn` | | |
-| 701.43 épuiser comme coût d'une capacité de mana (Arena of Glory), mana qui donne la célérité à la créature lancée | R | `ActivationCost.exert`, `manaRider "creatureHaste"`, `enterHaste` | le joueur ne choisit pas quel mana il dépense : celui qui donne la célérité sert d'abord pour un sort de créature | |
+| 701.43 épuiser comme coût d'une capacité de mana (Arena of Glory), mana qui donne la célérité à la créature lancée | R | `ActivationCost.exert`, `manaRider "creatureHaste"`, `enterHaste` | — | |
 | 700.2 « choose one that hasn't been chosen this turn » (Parapet Thrasher) | R | `modes.exclusiveThisTurn`, `modesChosenTurn` | | |
 | 508.1b / 508.4 Port Razer : « can't attack the same player again this turn » ; Star Athlete : le contrôleur de la cible choisit (sacrifice ou blessures) | R | `cantAttackAgain`, `attackedPlayers` ; `sacrificeOrDamage` (`askReplacementChoice`) | Port Razer : repose sur l'identifiant du défenseur | |
 

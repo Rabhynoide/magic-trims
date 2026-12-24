@@ -66,6 +66,7 @@ export function performRestart(g: GameState): void {
       landsPlayed: 0,
       hasConceded: old.hasConceded,
       ...(old.priorityStops ? { priorityStops: old.priorityStops } : {}),
+      ...(old.autoMana ? { autoMana: true as const } : {}),
     };
     // Les cartes laissées en exil restent dans leur zone.
     for (const cardId of pending.keep) if (g.cards[cardId]?.ownerId === id) fresh.zones.exile.push(cardId);

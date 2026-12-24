@@ -1037,6 +1037,8 @@ export interface PlayerState {
   manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste" | "creatureCounter"; sourceId: CardInstanceId; sourceName: string }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
+  /** Un bot : le mana de sa réserve se dépense selon la proposition automatique, sans question (`choix-mana.ts`). */
+  autoMana?: true;
   /** Passage automatique demandé par le joueur (touches 2, 6, 0) ; réglage privé, seule sa vue le reçoit. */
   autoPass?: AutoPass;
   hasConceded: boolean;
