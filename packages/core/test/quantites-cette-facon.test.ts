@@ -36,7 +36,7 @@ describe("« this way » : lecture", () => {
     });
   }
   it("vocabulaire", () => {
-    expect(thisWayOf("creature destroyed this way")).toEqual({ from: "battlefield", to: "graveyard", types: ["Creature"] });
+    expect(thisWayOf("creature destroyed this way")).toEqual({ from: "battlefield", destroyed: true, types: ["Creature"] });
     expect(thisWayOf("land card discarded this way")).toEqual({ from: "hand", to: "graveyard", types: ["Land"] });
     expect(thisWayOf("nonland card exiled from their hand this way")).toEqual({ to: "exile", from: "hand", notTypes: ["Land"] });
     expect(thisWayOf("card revealed this way")).toBeNull();

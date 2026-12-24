@@ -3,7 +3,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
-import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import { repriseDe, type EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -236,15 +236,18 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       if (!attacker || attacker.zone !== "battlefield" || !defending || !g.combat) break;
       for (const opponent of opponentsOf(g, caster.id)) {
         if (opponent.id === defending) continue;
-        const token = newInstance(g, attacker.cardId, caster.id, "battlefield");
-        token.faceIndex = attacker.faceIndex;
-        token.isToken = true;
-        token.tapped = true;
-        caster.zones.battlefield.push(token.instanceId);
-        g.combat.attackers[token.instanceId] = opponent.id;
-        (g.endOfCombatExile ??= []).push(token.instanceId);
-        emitEnters(g, token);
-        log(g, null, `Myriade : un jeton copie de ${cardName(g, attacker)} attaque ${opponent.name}.`);
+        // 111.1 / 614.1a : les jetons copie passent par les remplacements (doublement, substitution).
+        for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, attacker.cardId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, attacker.cardId) : undefined; k < made; k++) {
+          const token = newInstance(g, sub ?? attacker.cardId, caster.id, "battlefield");
+          token.faceIndex = sub ? 0 : attacker.faceIndex;
+          token.isToken = true;
+          token.tapped = true;
+          caster.zones.battlefield.push(token.instanceId);
+          g.combat.attackers[token.instanceId] = opponent.id;
+          (g.endOfCombatExile ??= []).push(token.instanceId);
+          emitEnters(g, token);
+          log(g, null, `Myriade : un jeton copie de ${cardName(g, token)} attaque ${opponent.name}.`);
+        }
       }
       break;
     }

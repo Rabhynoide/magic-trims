@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-24. **22 860 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 24/12 | Écarts §1, petits cas : « destroyed / drawn this way » avec remplacement, « the exiled card » au pluriel (607.3), jetons de l'Encore et de la Myriade doublés ou substitués, ordre des défausses avec Library of Leng | 209 | inchangé (22 860) | « discarded this way » hors cimetière |
 | 24/12 | Prévention et redirection (Opus, PR 927) : statique `damagePrevent` avec suite, « of the chosen color », suites déclenchées, redirection et autres effets choisis un par un (616.1f) | 208 | 22 805 → 22 860 | `ecarts.md` famille 1 (Pollen Remedy, « prevent X of that damage ») |
 | 24/12 | Correctif #882 (PR 925) : « Do this only once each turn » annulait la capacité après un choix à la résolution (Tidus : ni pioche ni prolifération) | 207 | inchangé (22 805) | |
 | 23/12 | Écarts aux règles (Opus, PR 924) : `Target.slot` (sauter n'importe quel « up to one target » : Know Evil, All Shall Smolder in My Wake, Into the Earthen Maw et ~20 cartes), Spelltwine oblige à lancer (`lancerObligatoire`) | 206 | inchangé (22 805) | « any number of target » suivi d'une autre cible ; hausses de coût sur un sort gratuit (118.9d) |

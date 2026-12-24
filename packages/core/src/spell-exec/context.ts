@@ -144,6 +144,8 @@ export interface MoveRecord {
   /** Son contrôleur juste avant (« creatures you controlled that were destroyed this way »). */
   controllerId: PlayerId;
   token?: boolean;
+  /** Détruit (701.8), même si un remplacement l'a envoyé ailleurs qu'au cimetière (614). */
+  destroyed?: boolean;
   /** Ses valeurs juste avant (608.2h). */
   info: ObjectInfo;
 }
@@ -238,7 +240,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("sacrificed" in q && q.linked && !(ability?.sacrificedStats ?? source.sacrificedStats)) {
           // Bishop of Binding : sans carte exilée pour un coût, « the exiled card » est celle que la source a exilée (607.2a).
           const porteur = ability?.sourceId ?? source.instanceId;
-          return Math.max(0, ...Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === porteur).map((c) => objectInfo(g, c)[q.sacrificed]));
+          // 607.3 : plusieurs cartes exilées (capacité doublée) : la somme des valeurs.
+          return Math.max(0, Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === porteur).reduce((total, c) => total + objectInfo(g, c)[q.sacrificed], 0));
         }
         if ("sacrificed" in q) return Math.max(0, (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats ?? (ability ? g.cards[ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
@@ -573,6 +576,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     // Le journal dit la destruction avant ses suites (aura qui tombe, capacités « dies ») : c'est l'ordre réel.
     log(g, null, `${name} est détruit(e).`);
     moveCardTo(g, c.instanceId, "graveyard", "top");
+    const move = [...(V.moveJournal ?? [])].reverse().find((m) => m.cardId === c.instanceId && m.from === "battlefield");
+    if (move) move.destroyed = true;
     return true;
   };
   // Gary Clone : « each creature you control named ~ » : le nom de la source (201.5 : celui qu'elle a maintenant, ou en dernier).
@@ -729,6 +734,7 @@ const fitsThisWay =
     !(w.other && m.cardId === sourceId) &&
     !(w.controlled && m.controllerId !== playerId) &&
     !(w.nontoken && m.token) &&
+    (!w.destroyed || !!m.destroyed) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&

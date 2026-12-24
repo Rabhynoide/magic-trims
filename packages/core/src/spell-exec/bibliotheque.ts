@@ -5,7 +5,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { noteScry, searchDeclined } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -430,7 +430,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           log(g, null, `${p.name} exile ${names.join(", ")}.`);
           continue;
         }
-        for (const id of chosen) discardCard(g, id);
+        discardCards(g, chosen);
         if (effect.downTo !== undefined) state.discardedThisWay = [...(state.discardedThisWay ?? []), ...chosen];
         state.paid = true;
         log(g, null, `${p.name} défausse ${names.join(", ")}${effect.random ? " (au hasard)" : ""}.`);
@@ -449,7 +449,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         }
         break;
       }
-      for (const id of chosen) discardCard(g, id);
+      discardCards(g, chosen);
       state.discardedThisWay = chosen;
       if (chosen.length > 0) state.paid = state.optionalDone = true;
       if (chosen.length > 0) log(g, null, `${caster.name} défausse ${plural(chosen.length, "carte")}.`);
@@ -967,7 +967,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "discardHand":
       for (const p of whoOf(effect.who)) {
         const n = p.zones.hand.length;
-        for (const id of [...p.zones.hand]) discardCard(g, id);
+        discardCards(g, [...p.zones.hand]);
         if (n > 0) log(g, null, `${p.name} défausse sa main (${plural(n, "carte")}).`);
       }
       break;
@@ -979,7 +979,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Tous défaussent d'abord, puis tous piochent autant de cartes moins `minus` (au moins zéro).
       const counts = whoOf(effect.who).filter((p) => !effect.optional || askReplacementChoice(p.id, `${sourceName} : défausser toute ta main puis piocher autant de cartes ?`, [{ id: "yes", label: "Défausser et piocher" }, { id: "no", label: "Ne pas défausser" }], p.zones.hand.length > 1 ? "yes" : "no") === "yes").map((p) => {
         const n = p.zones.hand.length;
-        for (const id of [...p.zones.hand]) discardCard(g, id);
+        discardCards(g, [...p.zones.hand]);
         if (n > 0) log(g, null, `${p.name} défausse sa main (${plural(n, "carte")}).`);
         return { p, n };
       });
