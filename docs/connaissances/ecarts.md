@@ -70,7 +70,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 805.9 tour partagé : « the active player » d'une capacité d'étape déclenchée une seule fois = le premier joueur de l'équipe active encore en jeu ; attendu : au choix du contrôleur de la capacité (PR 904).
-- 102.3 équipes : « … an opponent controls » d'un filtre de permanent (`controller: "notYou"`) compte encore les permanents d'un coéquipier ; attendu : adversaires seulement (constaté dans la PR 933).
+- 102.3 équipes : « … an opponent controls » d'un filtre de permanent (`controller: "notYou"`) compte encore les permanents d'un coéquipier ; attendu : adversaires seulement (constaté dans la PR 934).
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
 - 800.4 / 801 portée d'influence : voir `regles.md`.
 
