@@ -14,6 +14,10 @@ import { RE_CARTES_EN_MAIN, RE_CREATURES_DU_GROUPE, RE_SUR_LE_CHAMP, RE_CARTES_P
 export function countOf(text: string): Amount | null {
   const t = text.trim();
   if (RE_CARTES_EN_MAIN.test(t)) return "hand";
+  // Clown Car, Circuits Act (706.4) : « for each odd result », « for each different result ».
+  if (/^odd results?$/i.test(t)) return { q: { oddDice: true } };
+  if (/^even results?$/i.test(t)) return { q: { evenDice: true } };
+  if (/^different results?$/i.test(t)) return { q: { differentDice: true } };
   let mc: RegExpExecArray | null;
   // Fountain of Cho : « for each storage counter removed this way » : le nombre retiré en payant le coût (X de la capacité).
   if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return "X";
@@ -173,6 +177,11 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (/^the number of times (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
   // Ancient Gold Dragon : « roll a d20. Create a number of … tokens equal to the result » (dé de l'effet précédent).
   if (/^the result$/i.test(t)) return { q: { dieRoll: true } };
+  // Les « Endeavor », Pair o' Dice Lost, Circuits Act (706.4) ; Emissary Green : « the number of security votes » (701.38).
+  if (/^the other result$/i.test(t)) return { q: { otherDie: true } };
+  if (/^the total of those results$/i.test(t)) return { q: { totalDice: true } };
+  if ((m = /^the number of ([a-z][a-z' ]*?) votes$/i.exec(t))) return { q: { votes: m[1]!.toLowerCase() } };
+  if ((m = /^the number of opponents who voted for a choice you (voted|didn't vote) for$/i.exec(t))) return { q: { votants: /^voted$/i.test(m[1]!) ? "memes" : "autres" } };
   // Painful Truths (converge) : « the number of colors of mana spent to cast ~ ».
   if (/^the number of colors of mana spent to cast (?:it|~|this spell)$/i.test(t)) return { q: { colorsSpent: true } };
   // Surgehacker Mech : « twice the number of Vehicles you control ».
@@ -533,7 +542,7 @@ export function thisWayOf(text: string): ThisWay | null {
   const zone = m[4]?.toLowerCase() as ThisWay["from"] | undefined;
   const way: ThisWay =
     verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
-    : verb === "discarded" ? { from: "hand", to: "graveyard" }
+    : verb === "discarded" ? { from: "hand", discarded: true } // 701.9 : même envoyée ailleurs qu'au cimetière.
     : verb === "milled" ? { from: "library", to: "graveyard" }
     : verb === "returned" ? { from: "battlefield", to: "hand" } // Arid Archway : « returned this way » (renvoyé du champ de bataille dans la main).
     : /^put into (?:a|your) graveyard$/.test(verb) ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.

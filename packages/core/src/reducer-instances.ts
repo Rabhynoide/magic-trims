@@ -14,7 +14,7 @@ import { activePlayers } from "./reducer-verification.js";
 import { cardName, handSizeDiscards, log, names } from "./reducer-divers.js";
 import { ActionError } from "./reducer-types.js";
 import { speedUp } from "./reducer-joueurs.js";
-import { subtypesOf } from "./reducer-sorts.js";
+import { roomBase, setRoomDoors, subtypesOf } from "./reducer-sorts.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { copiable, enterCopyData } from "./reducer-marqueurs.js";
@@ -58,6 +58,7 @@ export function newInstance(g: GameState, cardId: string, ownerId: PlayerId, zon
   if (zone === "battlefield") {
     instance.summoningSick = true;
     instance.enteredTurn = g.turn.number;
+    instance.enteredUnder = instance.controllerId;
     // 306.5b : un planeswalker (jeton copie compris, Jace, Mirror Mage) arrive avec autant de marqueurs de loyauté que sa loyauté imprimée.
     const data = g.cardData[cardId];
     const loyalty = parseInt(data?.faces?.[0]?.loyalty ?? data?.loyalty ?? "", 10);
@@ -380,6 +381,11 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
       card.baseControllerId = e.controllerId;
       g.players[e.controllerId]!.zones.battlefield.push(card.instanceId);
     }
+  }
+  // 709.5d : un jeton copie d'une Salle arrive sans porte déverrouillée.
+  if (!fromMove && card.zone === "battlefield" && !card.faceDown && !card.unlocked && roomBase(g, card)) {
+    setRoomDoors(g, card, [false, false]);
+    card = g.cards[card.instanceId]!;
   }
   emit(g, {
     type: "enters",

@@ -372,27 +372,50 @@ function VentureChoice(props: { view: GameView; title: string; hint: string; cho
   );
 }
 
-/** Vote (701.38) : le décompte des votes déjà exprimés est public. */
+/** Vote (701.38) : le décompte des votes déjà exprimés est public. On vote pour un mot, un joueur ou un objet (permanent, carte du cimetière). */
 function VoteChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; onVote: (optionId: string) => void }) {
-  const { choice } = props;
+  const { view, choice } = props;
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [choice.index]);
   const votes = choice.votes ?? [];
+  const cards = visibleCards(view);
+  const mots = choice.options.filter((o) => o.startsWith("choix:"));
+  const objets = choice.options.map((o) => cards.get(o)).filter((c): c is VisibleCardView => Boolean(c));
   const word = (id: string) => id.slice("choix:".length);
+  const pour = (option: string) => votes.filter((v) => v.option === option);
   return (
-    <Modal title={props.title} onClose={() => {}} peek>
+    <Modal title={props.title} onClose={() => {}} wide={objets.length > 0} peek>
       <div className="choice-source">
-        <Card view={props.view} card={props.source} size="small" />
+        <Card view={view} card={props.source} size="small" />
         <p className="hint">{props.hint}</p>
       </div>
+      {objets.length > 0 && (
+        <div className="zone-grid">
+          {objets.map((c) => (
+            <div key={c.instanceId}>
+              <Card view={view} card={c} size="medium" selected={picked === c.instanceId} onSelect={() => setPicked(c.instanceId!)} />
+              <small>
+                <strong>{pour(c.instanceId!).length}</strong> {pour(c.instanceId!).map((v) => v.name).join(", ")}
+              </small>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="vote-tally">
-        {choice.options.map((o) => (
+        {mots.map((o) => (
           <div key={o}>
-            <strong>{votes.filter((v) => v.option === word(o)).length}</strong> {word(o)}
-            <small> {votes.filter((v) => v.option === word(o)).map((v) => v.name).join(", ")}</small>
+            <strong>{pour(word(o)).length}</strong> {word(o)}
+            <small> {pour(word(o)).map((v) => v.name).join(", ")}</small>
           </div>
         ))}
       </div>
       <div className="row">
-        {choice.options.map((o) => (
+        {objets.length > 0 && (
+          <button className="primary" disabled={!picked} onClick={() => picked && props.onVote(picked)}>
+            {picked ? "Voter pour cette carte" : "Choisis une carte"}
+          </button>
+        )}
+        {mots.map((o) => (
           <button key={o} className="primary" onClick={() => props.onVote(o)}>
             Voter « {word(o)} »
           </button>

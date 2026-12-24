@@ -334,7 +334,7 @@ export function lireTete(c: Lecture): boolean {
     if (voteIf && options.includes(voteIf[1]!.toLowerCase())) {
       c.pendingVote = { from: result.effects.length, option: voteIf[1]!.toLowerCase(), tie: !!voteIf[2] };
       s = c.s = voteIf[3]!.charAt(0).toUpperCase() + voteIf[3]!.slice(1);
-    } else if (each) {
+    } else if (each && !/^(?:choose a permanent owned by the voter|each opponent (?:sacrifices|discards)|~ deals \d+ damage to that player) /i.test(`${each.inner} `)) {
       const { option, inner } = each;
       if (options.includes(option.toLowerCase())) {
         c.pendingPerVote = { from: result.effects.length, option: option.toLowerCase(), sentence };
@@ -347,13 +347,23 @@ export function lireTete(c: Lecture): boolean {
   const row = /^(\d+)(?:\s*[—–-]\s*(\d+)|(\+))? \| (.+)$/.exec(s);
   // Comet, Stellar Pup : « 1 or 2 — … », « 3 — … », « 4 or 5 — … » (lignes de capacité de loyauté liées au dé).
   const rowDash = /^(\d+)(?: or (\d+))? — (.+)$/.exec(s);
-  if (!row && rowDash && result.effects.some((e) => e.type === "rollDie")) {
+  if (c.rollRow?.seule && !c.group) c.rollRow = null;
+  // Dissatisfied Customer : « If the result is 3 or less, you lose that much life. » (706.4 : pas de table, la condition ne porte que sur cette phrase).
+  const siResultat = /^if the result is (\d+)( or less| or higher| or greater)?, (.+)$/i.exec(s);
+  if (siResultat && result.effects.some((e) => e.type === "rollDie")) {
+    const n = parseInt(siResultat[1]!, 10);
+    c.rollRow = { from: result.effects.length, min: siResultat[2] && /less/i.test(siResultat[2]) ? Number.MIN_SAFE_INTEGER : n, max: siResultat[2] && !/less/i.test(siResultat[2]) ? Number.MAX_SAFE_INTEGER : n, seule: true };
+    s = c.s = siResultat[3]!
+      .replace(/^(you lose|you gain) that much life$/i, "$1 X life, where X is the result")
+      .replace(/^~ deals that much damage to (.+)$/i, "~ deals X damage to $1, where X is the result")
+      .replace(/^scry a number of cards equal to the result$/i, "Scry X, where X is the result");
+  } else if (!row && rowDash && result.effects.some((e) => e.type === "rollDie")) {
     c.rollRow = { from: result.effects.length, min: parseInt(rowDash[1]!, 10), max: parseInt(rowDash[2] ?? rowDash[1]!, 10) };
     s = c.s = rowDash[3]!;
   } else if (row && result.effects.some((e) => e.type === "rollDie")) {
     c.rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: row[3] ? Number.MAX_SAFE_INTEGER : parseInt(row[2] ?? row[1]!, 10) };
     s = c.s = row[4]!;
-  } else if (c.rollRow) c.rollRow.from = result.effects.length;
+  } else if (c.rollRow && !c.rollRow.seule) c.rollRow.from = result.effects.length;
   // Terror, Wrath of God, Damn : « It can't be regenerated » / « They can't be regenerated » / « A creature destroyed this way can't be regenerated » (701.19c) : marque la destruction qui précède.
   if (/^(?:it|they|that creature|those creatures|an? creatures? destroyed this way|creatures destroyed this way) can't be regenerated\.?$/i.test(sentence)) {
     const last = result.effects.at(-1);

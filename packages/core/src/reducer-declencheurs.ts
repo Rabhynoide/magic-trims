@@ -564,6 +564,7 @@ export function flushTriggers(g: GameState): boolean {
     // Brainstealer Dragon : « they lose life » : le propriétaire (adverse) du permanent arrivé sous votre contrôle.
     if (ev.type === "enters" && trigger.condition.on === "enters" && trigger.condition.ownedByOpponent && g.cards[ev.cardId]) instance.ability.eventPlayerId = g.cards[ev.cardId]!.ownerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;
+    if (ev.type === "voteFini") instance.ability.voteBy = ev.voteBy;
     if (p.players) instance.ability.eventAmount = p.players.length;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
     if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && (trigger.condition.to === "creature" || trigger.condition.recipient) && ev.targetId ? ev.targetId : ev.cardId;

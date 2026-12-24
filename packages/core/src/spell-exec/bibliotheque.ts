@@ -10,7 +10,7 @@ import { noteScry, searchDeclined } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, searchHijacker, typeLineHasCreatureType } from "../statics.js";
-import type { CardInstance, CardInstanceId, GameState } from "../types.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { nouveauDessus } from "./dessus.js";
 import { resolvingStack } from "./lancer-jouer.js";
@@ -647,7 +647,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "putFromHand": {
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       // Shadowfax : le défenseur est fixé avant que les créatures n'arrivent.
-      // Zara : le joueur (ou le contrôleur du planeswalker) que la source attaque, sans question.
+      // Zara : « attacking that player or a planeswalker they control » : le contrôleur choisit parmi le joueur défenseur et ses planeswalkers (508.4).
       const zaraTarget = effect.fromDefenderHand && ability && g.combat ? g.combat.attackers[ability.sourceId] : undefined;
       const defender = effect.fromDefenderHand ? (zaraTarget && g.players[zaraTarget] ? zaraTarget : zaraTarget ? g.cards[zaraTarget]?.controllerId : undefined) : effect.sameDefender && ability && g.combat ? g.combat.attackers[ability.sourceId] : effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
       for (const id of effect.any ? chosen : chosen.slice(0, effect.upTo ?? 1)) {
@@ -662,7 +662,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (effect.haste) grantKeywords(g, entered, ["haste"]);
         if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of your end step, sacrifice this permanent.");
         if (effect.attacking || effect.tapped) entered.tapped = true;
-        if (defender && g.combat && entered.zone === "battlefield") g.combat.attackers[entered.instanceId] = zaraTarget ?? defender;
+        if (defender && g.combat && entered.zone === "battlefield") g.combat.attackers[entered.instanceId] = effect.fromDefenderHand ? defenseurDe(g, caster.id, defender, zaraTarget, cardName(g, entered)) : defender;
         if (effect.returnAtEnd && entered.zone === "battlefield") addDelayedAction(g, { action: "returnHand", cardIds: [entered.instanceId], controllerId: caster.id, player: "any" });
         const how = effect.haste ? " avec la célérité" : defender && g.combat ? `, engagé(e) et attaquant ${g.players[defender]!.name}` : effect.attacking ? ", engagé(e)" : "";
         log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille${how}.`);
@@ -986,7 +986,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       });
       // Your Plans Mean Nothing : « Each opponent draws … Then if you discarded a card this way, draw seven cards. »
       const others = effect.selfDraw === undefined ? counts : counts.filter(({ p }) => p.id !== caster.id);
-      for (const { p, n } of others) drawCards(g, p, Math.max(0, n - effect.minus));
+      for (const { p, n } of others) drawCards(g, p, effect.pioche ?? Math.max(0, n - effect.minus));
       if (effect.selfDraw !== undefined && counts.some(({ p, n }) => p.id === caster.id && n > 0)) drawCards(g, caster, effect.selfDraw);
       break;
     }
@@ -1467,6 +1467,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const looked = caster.zones.library.slice(0, digPicksCount(g, source, effect));
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => looked.includes(id));
       const rest = looked.filter((id) => !chosen.includes(id));
+      if (effect.annoncer && chosen.length > 0) {
+        for (const id of chosen) addRevealed(g, g.cards[id]!, g.turnOrder);
+        announceReveal(g, caster.id, chosen);
+        log(g, null, `${caster.name} révèle ${chosen.map((id) => cardName(g, g.cards[id]!)).join(", ")}.`);
+      }
       for (const id of chosen) moveCardTo(g, id, "hand", "top");
       if (effect.rest === "bottom") {
         for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
@@ -1872,4 +1877,12 @@ function bottomOrder(g: GameState, source: CardInstance, index: number, random: 
   const out = [...ids];
   g.rngState = shuffleInPlace(out, g.rngState);
   return out;
+}
+
+/** « Attacking that player or a planeswalker they control » : le joueur, ou l'un de ses planeswalkers, au choix du contrôleur de la créature (508.4). */
+function defenseurDe(g: GameState, chooser: PlayerId, joueur: PlayerId, conseil: string | undefined, nom: string): string {
+  const walkers = g.players[joueur]!.zones.battlefield.filter((id) => /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[id]!)));
+  if (walkers.length === 0) return joueur;
+  const options = [{ id: joueur, label: g.players[joueur]!.name }, ...walkers.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) }))];
+  return askReplacementChoice(chooser, `${nom} : qui attaque-t-elle ?`, options, options.some((o) => o.id === conseil) ? conseil! : joueur);
 }

@@ -8,7 +8,9 @@ import { RE_SEPARATEUR_LISTE } from "./motifs-phrases.js";
  */
 export function selfToTilde(oracleText: string, cardName: string): string {
   const text = namesToTilde(oracleText.replace(/\([^)]*\)/g, ""), cardName);
-  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Case|Spacecraft|Mount|Class|Siege|battle|emblem|scheme)\b/gi, "~");
+  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Case|Spacecraft|Mount|Class|Siege|battle|emblem|scheme)\b/gi, "~")
+    // « this Room » (709.5) : la Salle ; « this room » (309) reste la pièce du donjon.
+    .replace(/\b[Tt]his Room\b/g, "~");
 }
 
 /**
@@ -21,13 +23,13 @@ export function renameSelf(oracleText: string, oldName: string, newName: string)
 
 /** Les mentions du nom de la carte (complet, d'une face, ou court) remplacées par « ~ ». */
 function namesToTilde(oracleText: string, cardName: string): string {
-  // « Rhys the Exiled » s'appelle « Rhys » dans son texte (« Shang-Chi and the Ten Rings » : « Shang-Chi »), comme « Vito, Thorn of the Dusk Rose » s'appelle « Vito ».
-  const shortThe = /^([A-Z][A-Za-z'-]{2,}) (?:and )?the [A-Z]/.exec(cardName)?.[1];
+  // « Rhys the Exiled » s'appelle « Rhys » dans son texte (« Shang-Chi and the Ten Rings » : « Shang-Chi »), comme « Vito, Thorn of the Dusk Rose » s'appelle « Vito » (lettres accentuées comprises : « Círdan the Shipwright »).
+  const shortThe = /^([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]{2,}) (?:and )?the [A-Z]/.exec(cardName)?.[1];
   // « Kiora of Fire and Ashes » s'appelle « Kiora » (« Rosie Cotton of South Lane » : « Rosie Cotton ») : le nom avant « of », seulement pour une carte sans virgule.
-  const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-Z][A-Za-z'-]{2,}(?: [A-Z][A-Za-z'-]+)?) of (?:the )?[A-Z]/.exec(cardName)?.[1] : undefined;
+  const shortOf = !cardName.includes(",") && !cardName.includes("//") ? /^([A-ZÀ-Þ][A-Za-zÀ-ÿ'-]{2,}(?: [A-Z][A-Za-zÀ-ÿ'-]+)?) of (?:the )?[A-Z]/.exec(cardName)?.[1] : undefined;
   // « Garruk Relentless » s'appelle « Garruk » dans son texte (planeswalkers à deux mots) : le premier mot, comme le nom court avant « of ».
   const front = cardName.split(" // ")[0]!;
-  const shortTwo = !front.includes(",") ? /^([A-Z][a-z'-]{2,}) [A-Z][a-z'-]+$/.exec(front)?.[1] : undefined;
+  const shortTwo = !front.includes(",") ? /^([A-ZÀ-Þ][a-zß-ÿ'-]{2,}) [A-ZÀ-Þ][a-zß-ÿ'-]+$/.exec(front)?.[1] : undefined;
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
   let text = oracleText;
   // Kher Keep : « token named Kobolds of Kher Keep » : le nom de la carte dans un nom plus long n'est pas la carte.

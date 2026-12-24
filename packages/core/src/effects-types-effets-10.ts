@@ -1,0 +1,47 @@
+import type { PermanentFilter } from "./effects-types-filtres.js";
+import type { Amount, Who } from "./effects-types-quantites.js";
+
+/** Effets des votes (701.38), des lancers de dés (706) et des portes de Salle (709.5) : exécution dans `spell-exec/votes-des-salles.ts`. */
+export type EffectPart10 =
+  /** 709.5f-g : « Unlock a locked door of … », « Lock or unlock a door of target Room you control » (`verrouiller`) ; sans cible, une Salle du contrôleur. */
+  | { type: "porteDeSalle"; target?: number; verrouiller?: true }
+  /** Objets pour lesquels on a voté : ceux qui ont le plus de votes, à égalité compris (`max`), ou chacun de ceux qui en ont reçu (`tous`). */
+  | { type: "objetsVotes"; quoi: "max" | "tous"; action: "exile" | "destroy" | "hand" | "stunTap" }
+  /** Círdan the Shipwright : « Each player draws a card for each vote they received. » */
+  | { type: "piocheParVoteRecu" }
+  /** Council Guardian : « ~ gains protection from each color with the most votes or tied for most votes. » */
+  | { type: "protectionVotee" }
+  /** Expropriate : « For each money vote, choose a permanent owned by the voter and gain control of it. » */
+  | { type: "prendreAuxVotants"; option: string }
+  /** Truth or Consequences : « Choose an opponent at random » : il devient « that player ». */
+  | { type: "adversaireAuHasard" }
+  /** Model of Unity : « … may scry 2 » pour plusieurs joueurs (chacun son regard, 701.22). */
+  | { type: "regardDeChacun"; who: Who; count: number }
+  /** « Each opponent sacrifices X creatures of their choice, where X is … » : choix dans l'ordre APNAP (101.4), puis sacrifices ensemble. */
+  | { type: "sacrificeNombre"; who: Who; filter: PermanentFilter; count: Amount }
+  /** Oubliette : « Discard a card and sacrifice a creature, an artifact, and a land » : un permanent différent par sorte (autant que possible, 101.3), tout ensemble. */
+  | { type: "sacrificeEnsemble"; filtres: PermanentFilter[]; defausse?: true }
+  /** « Each opponent discards X cards, where X is … ». */
+  | { type: "defausseNombre"; who: Who; count: Amount }
+  /** « Return X cards from your graveyard to your hand », « each player returns up to two cards from their graveyard … » ; `mvTotale` : « any number of cards with total mana value X or less ». */
+  | { type: "reprendreCartes"; who: Who; count: Amount | "any"; auPlus?: true; types?: string[]; mvTotale?: Amount }
+  /** Círdan, Selvala's Stampede : « may put up to X permanent cards from their hand onto the battlefield ». */
+  | { type: "poserPermanents"; who: Who; count: Amount }
+  /** Selvala's Stampede : « Reveal cards from the top of your library until you reveal X creature cards. Put those cards onto the battlefield, then shuffle the rest into your library. » */
+  | { type: "revelerJusquaNombre"; mot: string; count: Amount }
+  /** Grave Endeavor : « Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to … ». */
+  | { type: "reanimerAvecMarqueurs"; mot: string; kind: string; count: Amount }
+  /** Galadriel, Elven-Queen : « put a +1/+1 counter on your Ring-bearer » (701.54). */
+  | { type: "marqueurPorteur"; kind: string; count: number }
+  /** Sail into the West : « If return gets more votes, …, then you exile ~ » : le sort va en exil au lieu du cimetière, si la condition est remplie. */
+  | { type: "exilerCeSort" }
+  /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
+  | { type: "changerDePlan" };
+
+/** Objets proposés au vote (701.38b) : des permanents, ou des cartes du cimetière du contrôleur ; `facultatif` : « up to one ». */
+export interface ObjetsVote {
+  filter?: PermanentFilter;
+  cimetiere?: string[];
+  facultatif?: true;
+  label: string;
+}

@@ -6,6 +6,7 @@
 import type { Lecteur } from "./contexte.js";
 import { lireTete } from "./tete.js";
 import { lireEarthbend } from "./earthbend.js";
+import { lireVotesDesSalles } from "./votes-des-salles.js";
 import { lireManaSuites } from "./mana-suites.js";
 import { lireCompteursReflexes } from "./compteurs-reflexes.js";
 import { lireConditions } from "./conditions.js";
@@ -37,6 +38,7 @@ export const LECTEURS: Lecteur[] = [
   lireDessus,
   lireTete,
   lireEarthbend,
+  lireVotesDesSalles,
   lireManaSuites,
   lireCompteursReflexes,
   lireConditions,

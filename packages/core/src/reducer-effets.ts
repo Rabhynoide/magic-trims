@@ -1,8 +1,9 @@
+import type { ObjetsVote } from "./effects-types-effets-10.js";
 import { editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
-import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
+import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatches, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
 import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -85,6 +86,19 @@ export function withDamageEvent<T>(g: GameState, run: () => T): T {
     else g.damageEvent = previous;
     if (previousBatch === undefined) delete g.zoneBatch;
     else g.zoneBatch = previousBatch;
+  }
+}
+
+
+/** Les départs faits par `run` sont simultanés (603.10a) ; un lot déjà ouvert est gardé. */
+export function withZoneBatch<T>(g: GameState, run: () => T): T {
+  if (g.zoneBatch !== undefined) return run();
+  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  g.zoneBatch = g.damageEventSeq;
+  try {
+    return run();
+  } finally {
+    delete g.zoneBatch;
   }
 }
 
@@ -188,6 +202,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifCastFromExile !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromExile !== effect.ifCastFromExile) return false;
   // Uro : « sacrifice it unless it escaped » (702.138c) : la source (le permanent de la capacité) s'est échappée ou non.
   if (effect.ifEscaped !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.escaped !== effect.ifEscaped) return false;
+  if (effect.ifVote?.min !== undefined) return (c.state.votes?.[effect.ifVote.option] ?? 0) >= effect.ifVote.min;
   if (effect.ifVote) {
     const votes = c.state.votes ?? {};
     const mine = votes[effect.ifVote.option] ?? 0;
@@ -566,7 +581,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "defending") {
     const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
     players = live(d ? g.players[d] : undefined);
-  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "eventController" || facing === "mostLifeOpponent") players = [];
+  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "eventController" || facing === "mostLifeOpponent" || (typeof facing === "object" && ("votants" in facing || "sansVote" in facing))) players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {
@@ -594,14 +609,24 @@ export function villainChoosers(g: GameState, card: CardInstance, who: VillainWh
   });
 }
 
-/** Les votants : en partant du contrôleur (« starting with you »), dans l'ordre du tour. */
-export function votersFrom(g: GameState, controllerId: PlayerId): PlayerState[] {
+/** Un vote à exprimer ; `extra` : un vote supplémentaire du même joueur, `facultatif` s'il peut ne pas l'exprimer. */
+export interface Bulletin {
+  joueur: PlayerState;
+  extra?: true;
+  facultatif?: true;
+}
+
+/** Les votes à exprimer, en partant du contrôleur (« starting with you »), dans l'ordre du tour. */
+export function votersFrom(g: GameState, controllerId: PlayerId): Bulletin[] {
   const start = Math.max(0, g.turnOrder.indexOf(controllerId));
-  // 701.38d : « While voting, you may vote an additional time » (The Valeyard) : un vote de plus, juste après le sien, pour chaque tel permanent.
+  // 701.38d : « you may vote an additional time » (The Valeyard), « you get an additional vote » (Brago's Representative) : juste après le sien, pour chaque tel permanent.
   return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)]
     .map((id) => g.players[id]!)
     .filter((p) => !p.hasConceded)
-    .flatMap((p) => [p, ...p.zones.battlefield.flatMap((id) => staticsOfKind(g, g.cards[id]!, "extraVote").filter((st) => st.kind === "extraVote").map(() => p))]);
+    .flatMap((joueur) => [
+      { joueur },
+      ...joueur.zones.battlefield.flatMap((id) => staticsOfKind(g, g.cards[id]!, "extraVote").flatMap((st) => (st.kind === "extraVote" ? [{ joueur, extra: true as const, ...(st.oblige ? {} : { facultatif: true as const }) }] : []))),
+    ]);
 }
 
 /** Feather : les autres créatures que le sort de l'événement (encore sur la pile) pourrait cibler, avec la même spécification de cible. */
@@ -624,15 +649,21 @@ export function payXMax(g: GameState, abilityCard: CardInstance, trigger: Trigge
 }
 
 /** Qui vote (ou choisit) pour cet effet de vote : tous les joueurs à partir du contrôleur, ou ses adversaires (« each opponent secretly chooses »). */
-export function voteParticipants(g: GameState, controllerId: PlayerId, effect: { voters?: "opponents" }): PlayerState[] {
+export function voteParticipants(g: GameState, controllerId: PlayerId, effect: { voters?: "opponents" }): Bulletin[] {
   if (effect.voters !== "opponents") return votersFrom(g, controllerId);
   const start = Math.max(0, g.turnOrder.indexOf(controllerId));
-  return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)].map((id) => g.players[id]!).filter((p) => !p.hasConceded && p.id !== controllerId && !areTeammates(g, p.id, controllerId));
+  return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)].map((id) => g.players[id]!).filter((p) => !p.hasConceded && p.id !== controllerId && !areTeammates(g, p.id, controllerId)).map((joueur) => ({ joueur }));
 }
 
 /** Options d'un vote pour un votant : les mots du texte, ou les autres joueurs (« votes for another player », par leur nom). */
-export function voteOptionsFor(g: GameState, effect: { options: string[]; forPlayer?: boolean }, voter: PlayerState): string[] {
-  return effect.forPlayer ? g.turnOrder.filter((id) => id !== voter.id && !g.players[id]!.hasConceded).map((id) => g.players[id]!.name) : effect.options;
+export function voteOptionsFor(g: GameState, effect: { options: string[]; forPlayer?: boolean | "any" }, voter: PlayerState): string[] {
+  return effect.forPlayer ? g.turnOrder.filter((id) => (id !== voter.id || effect.forPlayer === "any") && !g.players[id]!.hasConceded).map((id) => g.players[id]!.name) : effect.options;
+}
+
+/** Objets proposés au vote (701.38b) : les permanents du filtre, ou des cartes du cimetière du contrôleur. */
+export function objetsDuVote(g: GameState, objets: ObjetsVote, controllerId: PlayerId): CardInstanceId[] {
+  if (objets.cimetiere) return g.players[controllerId]!.zones.graveyard.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), objets.cimetiere!));
+  return Object.values(g.cards).filter((c) => c.zone === "battlefield" && matchesPermanent(g, c, objets.filter ?? { types: [], notTypes: [] }, controllerId)).map((c) => c.instanceId);
 }
 
 /** Vote supplémentaire facultatif (701.38d) : l'option pour ne pas l'exprimer. */

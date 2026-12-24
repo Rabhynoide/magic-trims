@@ -151,6 +151,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       // Salles, prototype, grâce : la carte d'origine (déverrouiller une porte lit ses deux moitiés).
       const original = card.originalCardId ? g.cardData[card.originalCardId] : undefined;
       if (original) cardData[original.id] = original;
+      const salle = data?.salle && !card.faceDown ? g.cardData[data.salle] : undefined;
+      if (salle) cardData[salle.id] = salle;
       const view: VisibleCardView = { ...structuredClone(card), hidden: false };
       // Une résolution interrompue garde des informations internes (cartes regardées, retenues par « this way »).
       delete view.pause;

@@ -172,7 +172,7 @@ export interface PermanentFilter {
   alsoTypes?: string[];
   controller?: "you" | "notYou";
   /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
-  owner?: "you" | "notYou";
+  owner?: "you" | "notYou" | /** « an opponent owns », « an opponent's graveyard » : pas un coéquipier (102.3). */ "opponent";
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
   state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked";
   /** « with total power and toughness 5 or less » (Cut Down). */
@@ -252,6 +252,8 @@ export interface PermanentFilter {
   /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour) ; `false` : « noncommander » (pas un commandant). */
   commander?: boolean;
   enteredThisTurn?: boolean;
+  /** « … under your control this turn » : arrivé sous le contrôle de celui qui le contrôle (pas volé depuis). */
+  enteredUnder?: boolean;
   /** The Fifth Doctor : « creature you control that didn't attack or enter this turn » (ni déclarée attaquante, 508.1, ni arrivée ce tour). */
   quietThisTurn?: boolean;
   /** « creatures that attacked this turn » (Waves of Aggression) : déclarées attaquantes ce tour (`attackedTurn`). */

@@ -376,7 +376,7 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   if ((m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number" &&
     /^you may reveal a creature card of the chosen type from among them and put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
     /^put the rest on the bottom of your library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
-    result.effects.push({ type: "digTop", count: amount(m[1]!) as number, take: 1, reveal: false, rest: "bottom", randomOrder: true, chosenCreatureType: true, optional: true });
+    result.effects.push({ type: "digTop", count: amount(m[1]!) as number, take: 1, reveal: false, rest: "bottom", randomOrder: true, chosenCreatureType: true, optional: true, annoncer: true });
     followUps.push(/^you may reveal a creature card of the chosen type from among them and put it into your hand$/i, /^put the rest on the bottom of your library in a random order$/i);
     return true;
   }

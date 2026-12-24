@@ -47,6 +47,8 @@ export interface EffectState {
   dieRoll?: number;
   /** Luck Bobblehead : tous les résultats des dés lancés par cette résolution. */
   diceResults?: number[];
+  /** « Roll two d6 and choose one result » : le résultat non choisi (« the other result »). */
+  otherDie?: number;
   /** Affrontement : le dernier a-t-il été gagné ? */
   clashWon?: boolean;
   /** Vote : le nombre de votes de chaque option. */
@@ -152,6 +154,8 @@ export interface MoveRecord {
   token?: boolean;
   /** Détruit (701.8), même si un remplacement l'a envoyé ailleurs qu'au cimetière (614). */
   destroyed?: boolean;
+  /** Défaussée (701.9), même envoyée ailleurs qu'au cimetière (folie, Library of Leng). */
+  discarded?: boolean;
   /** Ses valeurs juste avant (608.2h). */
   info: ObjectInfo;
 }
@@ -282,6 +286,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         // 202.3 : valeur de mana d'un permanent (valeurs copiables ; un jeton sans coût vaut 0).
         if ("greatest" in q) return q.greatest === "manaValue" ? Math.max(0, ...allMatching(q.filter).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]));
+        if ("oddDice" in q) return (state.diceResults ?? []).filter((r) => r % 2 !== 0).length;
+        if ("differentDice" in q) return new Set(state.diceResults ?? []).size;
+        if ("totalDice" in q) return (state.diceResults ?? []).reduce((a, b) => a + b, 0);
+        if ("otherDie" in q) return state.otherDie ?? 0;
+        if ("votants" in q) return votantsDe(q.votants).length;
         if ("evenDice" in q) return (state.diceResults ?? []).filter((r) => r % 2 === 0).length;
         if ("sacrificed" in q && q.linked && !(ability?.sacrificedStats ?? source.sacrificedStats)) {
           // Bishop of Binding : sans carte exilée pour un coût, « the exiled card » est celle que la source a exilée (607.2a).
@@ -499,6 +508,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   };
   // Brique « sujet » (#846) : les joueurs désignés par `who`. Plusieurs joueurs sont pris dans l'ordre APNAP (101.4), ou dans
   // l'ordre des sièges (`seat`) pour un effet simultané sans choix (blessures, emblèmes).
+  /** Les adversaires qui ont voté comme le contrôleur, ou pour un choix qu'il n'a pas fait (« whenever players finish voting »). */
+  const votantsDe = (quels: "memes" | "autres"): PlayerState[] => {
+    const votes = ability?.voteBy ?? state.voteBy ?? {};
+    const miens = votes[caster.id] ?? [];
+    return apnap(opponentsOf(g, caster.id).filter((p) => (votes[p.id] ?? []).some((v) => miens.includes(v) === (quels === "memes"))));
+  };
   const whoOf = (who: Who, order: "apnap" | "seat" = "apnap"): PlayerState[] => {
     const ordered = (players: PlayerState[]) => (order === "seat" ? players : apnap(players));
     if (who === "you") return [caster];
@@ -559,6 +574,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       const { counter, atLeast } = who.opponentsWith;
       return apnap(opponentsOf(g, caster.id).filter((p) => playerCounterAmount(p, counter) >= atLeast));
     }
+    if ("votants" in who) return [...(who.toi ? [caster] : []), ...votantsDe(who.votants)];
+    if ("sansVote" in who) return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded && !(state.votes?.[p.id] ?? 0)));
     if ("villain" in who) return villainChoosers(g, source, who);
     if ("opponentsExcept" in who) {
       const t = targets[who.opponentsExcept];
@@ -760,6 +777,7 @@ const fitsThisWay =
     !(w.controlled && m.controllerId !== playerId) &&
     !(w.nontoken && m.token) &&
     (!w.destroyed || !!m.destroyed) &&
+    (!w.discarded || !!m.discarded) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&

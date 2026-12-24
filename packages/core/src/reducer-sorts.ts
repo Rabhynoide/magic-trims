@@ -548,7 +548,9 @@ export function roomData(g: GameState, baseId: string, unlocked: [boolean, boole
   g.cardData[id] = {
     ...base,
     id,
-    // Sans porte déverrouillée, la Salle n'a pas de nom (709.5) : le nom de la carte reste affiché.
+    salle: baseId,
+    // 709.5 : sans porte déverrouillée, la Salle n'a pas de nom ; celui de la carte reste pour l'affichage seulement.
+    ...(open.length === 0 ? { sansNom: true as const } : {}),
     name: open.length > 0 ? open.map((o) => o.f.name).join(" // ") : base.name,
     typeLine: faces[0]!.typeLine,
     // 709.5h : « When you unlock this door » appartient à cette porte-là : on la numérote pour que la capacité ne se déclenche que pour elle.
@@ -564,19 +566,45 @@ export function roomData(g: GameState, baseId: string, unlocked: [boolean, boole
 
 /** Donne à une Salle ses portes déverrouillées et les données de carte qui vont avec. */
 export function setRoomDoors(g: GameState, card: CardInstance, unlocked: [boolean, boolean]): void {
-  const baseId = card.originalCardId ?? card.cardId;
+  const baseId = roomBase(g, card);
+  if (!baseId) return;
   card = editCardOf(g, card);
-  card.originalCardId = baseId;
   card.unlocked = unlocked;
   card.cardId = roomData(g, baseId, unlocked);
   card.faceIndex = 0;
 }
 
+/** Les données entières (deux moitiés) d'une Salle, quelles que soient ses portes ; `undefined` si ce n'en est pas une. */
+export function roomBase(g: GameState, card: CardInstance): string | undefined {
+  const data = g.cardData[card.cardId];
+  return data?.salle ?? (isRoomData(data) ? card.cardId : undefined);
+}
+
+/**
+ * 709.5c, 707.2 : un permanent devenu une copie de Salle (ou un jeton copie) en a les deux moitiés, avec ses propres portes
+ * déverrouillées : aucune s'il n'en avait pas.
+ */
+export function accorderSalles(g: GameState): void {
+  for (const c of Object.values(g.cards)) if (c.zone === "battlefield" && !c.faceDown && isRoomData(g.cardData[c.cardId])) setRoomDoors(g, c, c.unlocked ?? [false, false]);
+}
+
+/** Donne (709.5f) ou retire (709.5g) la désignation « déverrouillée » d'une porte ; rend faux si la porte l'avait déjà (ou ne l'avait pas). */
+export function changeDoor(g: GameState, card: CardInstance, door: 0 | 1, open: boolean, playerId: PlayerId): boolean {
+  const base = roomBase(g, card);
+  if (!base || card.zone !== "battlefield" || card.faceDown || !!card.unlocked?.[door] === open) return false;
+  const doors: [boolean, boolean] = [card.unlocked?.[0] ?? false, card.unlocked?.[1] ?? false];
+  doors[door] = open;
+  setRoomDoors(g, card, doors);
+  // 709.5h-i : « When you unlock this door », « whenever you fully unlock a Room ».
+  if (open) emit(g, { type: "doorUnlocked", playerId, cardId: card.instanceId, door, full: doors[0] && doors[1] });
+  return true;
+}
+
 
 /** Ce que coûte le déverrouillage d'une porte : son coût de mana, moins les réductions (Inquisitive Glimmer). */
 export function unlockCost(g: GameState, card: CardInstance, door: 0 | 1): { cost: string; reduction: number } | null {
-  const base = g.cardData[card.originalCardId ?? card.cardId];
-  if (!isRoomData(base) || card.zone !== "battlefield" || card.unlocked?.[door]) return null;
+  const base = g.cardData[roomBase(g, card) ?? ""];
+  if (!isRoomData(base) || card.faceDown || card.zone !== "battlefield" || card.unlocked?.[door]) return null;
   const cost = base!.faces![door]!.manaCost || base!.manaCost.split(" // ")[door] || "";
   return { cost, reduction: unlockReduction(g, card.controllerId) };
 }

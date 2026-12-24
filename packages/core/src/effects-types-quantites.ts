@@ -118,6 +118,13 @@ export type Quantity =
   | { sacrificed: "power" | "toughness" | "manaValue"; /** Bishop of Binding : « the exiled card » : à défaut de coût, la carte que la source a exilée (607.2a). */ linked?: true }
   /** Luck Bobblehead : « for each even result » (dés lancés par l'effet précédent). */
   | { evenDice: true }
+  /** « for each odd result » ; « for each different result » ; « the total of those results » ; « the other result » (706.4). */
+  | { oddDice: true }
+  | { differentDice: true }
+  | { totalDice: true }
+  | { otherDie: true }
+  /** Erestor : « the number of opponents who voted for a choice you didn't vote for ». */
+  | { votants: "memes" | "autres" }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
   | { counters: string }
   /** Multikicker (702.33c) : « for each time it was kicked » : le nombre de fois que le kicker de la source a été payé (0 sinon). */
@@ -203,6 +210,8 @@ export interface ThisWay {
   controlled?: boolean;
   /** « destroyed this way » (701.8) : détruit, quelle que soit la zone d'arrivée. */
   destroyed?: boolean;
+  /** « discarded this way » : défaussée (701.9), quelle que soit la zone d'arrivée. */
+  discarded?: boolean;
   /** Ceaseless Conflict : « nontoken creature … ». */
   nontoken?: boolean;
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */
@@ -215,7 +224,7 @@ export interface ThisWay {
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
-export type Who = "you" | "opponents" | /** The Mighty Will Fall : « the opponent with the highest life total among your opponents » (à égalité, le contrôleur choisit ; une fois par résolution). */ "mostLifeOpponent" | /** Human Torch : « each other opponent » : les adversaires sauf le joueur de l'événement. */ "otherOpponents" | "all" | /** Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet `damageGroup` précédent. */ "dealtThisWay" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | /** Fraying Sanity : le joueur enchanté par l'Aura source (« enchanted player »). */ "enchanted" | "gift" | { target: number } | /** Priest of Forgotten Gods : « any number of target players » : tous les joueurs ciblés à partir de cet indice (dans l'ordre APNAP). */ { targetsFrom: number } | /** « its controller », « that creature's controller » (Chandra's Outrage), « that player or planeswalker's controller » : le contrôleur de la cible (relevé au début de la résolution), ou le joueur ciblé lui-même. */ { controllerOf: number } | /** Heat of Battle, Dingus Staff : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille, 603.10a). */ "eventController" | /** Ixhel, Scion of Atraxa : « each opponent who has three or more poison counters » (les adversaires qui ont au moins N marqueurs de ce type, à la résolution). */ { opponentsWith: { counter: string; atLeast: number } } | /** Archenemy : « each of your other opponents » après « target opponent chooses self or others » : les adversaires sauf le joueur ciblé. */ { opponentsExcept: number } | VillainWho;
+export type Who = /** « each opponent who voted for a choice you voted for / didn't vote for » (le vote de l'événement) ; `toi` : « you and each opponent … ». */ { votants: "memes" | "autres"; toi?: true } | /** Círdan : « each player who received no votes ». */ { sansVote: true } | "you" | "opponents" | /** The Mighty Will Fall : « the opponent with the highest life total among your opponents » (à égalité, le contrôleur choisit ; une fois par résolution). */ "mostLifeOpponent" | /** Human Torch : « each other opponent » : les adversaires sauf le joueur de l'événement. */ "otherOpponents" | "all" | /** Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet `damageGroup` précédent. */ "dealtThisWay" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | /** Fraying Sanity : le joueur enchanté par l'Aura source (« enchanted player »). */ "enchanted" | "gift" | { target: number } | /** Priest of Forgotten Gods : « any number of target players » : tous les joueurs ciblés à partir de cet indice (dans l'ordre APNAP). */ { targetsFrom: number } | /** « its controller », « that creature's controller » (Chandra's Outrage), « that player or planeswalker's controller » : le contrôleur de la cible (relevé au début de la résolution), ou le joueur ciblé lui-même. */ { controllerOf: number } | /** Heat of Battle, Dingus Staff : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille, 603.10a). */ "eventController" | /** Ixhel, Scion of Atraxa : « each opponent who has three or more poison counters » (les adversaires qui ont au moins N marqueurs de ce type, à la résolution). */ { opponentsWith: { counter: string; atLeast: number } } | /** Archenemy : « each of your other opponents » après « target opponent chooses self or others » : les adversaires sauf le joueur ciblé. */ { opponentsExcept: number } | VillainWho;
 
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
 /** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */

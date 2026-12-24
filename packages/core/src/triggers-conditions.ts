@@ -561,8 +561,12 @@ export function conditionMatches(
     case "clashed":
       if (c.on !== "clashed" || (c.won && !event.won)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "voteFini":
+      return c.on === "voteFini";
     case "diceRolled":
       if (c.on !== "diceRolled") return false;
+      if (c.groupe && event.rang) return false;
+      if (c.rangDuTour !== undefined && event.duTour !== c.rangDuTour) return false;
       if (c.min !== undefined && (event.amount ?? 0) < c.min) return false;
       if (c.max !== undefined && (event.amount === undefined || event.amount > c.max)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
@@ -656,7 +660,8 @@ export function permanentMatches(g: GameState, card: CardInstance, f: { legendar
 /** Nom de la face visible d'une carte. */
 export function nameOf(g: GameState, card: CardInstance): string | undefined {
   const data = g.cardData[card.cardId];
-  return data?.faces?.[card.faceIndex]?.name ?? data?.name;
+  // 709.5 : une Salle sans porte déverrouillée n'a pas de nom.
+  return data?.sansNom ? undefined : (data?.faces?.[card.faceIndex]?.name ?? data?.name);
 }
 
 

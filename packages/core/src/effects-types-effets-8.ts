@@ -13,6 +13,7 @@ import { type EffectPart4 } from "./effects-types-effets-4.js";
 import { type EffectPart5 } from "./effects-types-effets-5.js";
 import { type EffectPart6 } from "./effects-types-effets-6.js";
 import { type EffectPart7 } from "./effects-types-effets-7.js";
+import { type EffectPart10 } from "./effects-types-effets-10.js";
 import { type EffectPart9 } from "./effects-types-effets-9.js";
 
 export type EffectPart8 =
@@ -381,4 +382,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10;

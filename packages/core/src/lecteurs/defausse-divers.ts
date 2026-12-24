@@ -367,12 +367,11 @@ export function lireDefausseDivers(c: Lecture): boolean {
       return true;
     }
   }
-  // Oubliette : « discard a card and sacrifice a creature, an artifact, and a land » : une instruction par élément (608.2c).
+  // Oubliette : « discard a card and sacrifice a creature, an artifact, and a land » : une seule instruction, tout a lieu ensemble.
   if ((m = /^(discard a card and )?sacrifice (an? \w+), (an? \w+), and (an? \w+)$/i.exec(s))) {
-    const phrases = [...(m[1] ? ["Discard a card."] : []), ...[m[2]!, m[3]!, m[4]!].map((x) => `Sacrifice ${x}.`)];
-    const r = parseSpellEffects(phrases.join(" "), cardName);
-    if (r.unknown.length === 0 && r.targets.length === 0) {
-      result.effects.push(...r.effects);
+    const filtres = [m[2]!, m[3]!, m[4]!].map((x) => parsePermanentFilter(x.replace(/^an? /i, "")));
+    if (filtres.every((f) => !!f)) {
+      result.effects.push({ type: "sacrificeEnsemble", filtres: filtres as PermanentFilter[], ...(m[1] ? { defausse: true as const } : {}) });
       return true;
     }
   }

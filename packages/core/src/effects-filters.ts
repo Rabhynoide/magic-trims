@@ -273,9 +273,10 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     filter.controller = "notYou";
   }
   // Kothophed, Soul Hoarder : « a permanent owned by another player », « a permanent an opponent owns », « a creature you don't own ».
-  if (/ (?:owned by (?:another player|an opponent)|an opponent owns|you don't own)$/.test(t)) {
-    t = t.replace(/ (?:owned by (?:another player|an opponent)|an opponent owns|you don't own)$/, "");
-    filter.owner = "notYou";
+  const proprietaire = / (owned by (?:another player|an opponent)|an opponent owns|you don't own)$/.exec(t);
+  if (proprietaire) {
+    t = t.slice(0, proprietaire.index);
+    filter.owner = /opponent/.test(proprietaire[1]!) ? "opponent" : "notYou";
   }
   // Aminatou, the Fateshifter : « another target permanent you own » (qu'on le contrôle ou non).
   if (/ you own$/.test(t)) {
@@ -548,7 +549,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const entered = /^(.+?) that entered (?:the battlefield )?(under your control )?this turn$/i.exec(t);
   if (entered) {
     const inner = parsePermanentFilter(entered[2] ? `${entered[1]!} you control` : entered[1]!);
-    return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true } : null;
+    return inner && !inner.enteredThisTurn ? { ...inner, enteredThisTurn: true, ...(entered[2] ? { enteredUnder: true } : {}) } : null;
   }
   // The Curse of Fenric : « creature named Fenric ».
   // Gary Clone : « creature you control named ~ » (le nom de la source, résolu à l'exécution).

@@ -193,23 +193,25 @@ describe("Torment of Hailfire", () => {
     g.players.p2!.life = 3;
     g = mana(g, "p1", "BBBB");
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, x: 2 }));
-    // Tour 1 : p2 choisit de perdre 3 PV : 0 point de vie, mais pas d'action d'état pendant la résolution (704.3).
+    // Tour 1 : p2 choisit de perdre 3 PV ; la perte attend le choix de tous (101.4).
     let waiting = pending(g)!;
     expect(g.cards[waiting]!.cardChoice!.playerId).toBe("p2");
     g = act(g, "p2", { type: "chooseCards", cardId: waiting, cardIds: [waiting] });
-    expect(lifeOf(g, "p2")).toBe(0);
-    expect(g.players.p2!.hasConceded).toBe(false);
+    expect(lifeOf(g, "p2")).toBe(3);
     // Puis p3 (et non p4), puis p4.
     waiting = pending(g)!;
     expect(g.cards[waiting]!.cardChoice!.playerId).toBe("p3");
     g = act(g, "p3", { type: "chooseCards", cardId: waiting, cardIds: [waiting] });
     waiting = pending(g)!;
     expect(g.cards[waiting]!.cardChoice!.playerId).toBe("p4");
-    // Pendant le choix de p4, p2 abandonne (104.3a : tout de suite).
+    g = act(g, "p4", { type: "chooseCards", cardId: waiting, cardIds: [waiting] });
+    // Les pertes ont eu lieu : p2 est à 0 point de vie, mais pas d'action d'état pendant la résolution (704.3).
+    expect(lifeOf(g, "p2")).toBe(0);
+    expect(g.players.p2!.hasConceded).toBe(false);
+    // Tour 2 : pendant son choix, p2 abandonne (104.3a : tout de suite) ; il est sauté.
+    expect(g.cards[pending(g)!]!.cardChoice!.playerId).toBe("p2");
     g = act(g, "p2", { type: "concede" });
     expect(g.players.p2!.hasConceded).toBe(true);
-    g = act(g, "p4", { type: "chooseCards", cardId: waiting, cardIds: [waiting] });
-    // Tour 2 : p2 est sauté.
     waiting = pending(g)!;
     expect(g.cards[waiting]!.cardChoice!.playerId).toBe("p3");
     g = act(g, "p3", { type: "chooseCards", cardId: waiting, cardIds: [waiting] });

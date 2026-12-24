@@ -1,11 +1,11 @@
 import { matchesPermanent, type Effect } from "./effects.js";
 import { countValue } from "./statics.js";
-import { type GameState, type PlayerId } from "./types.js";
+import { type CardInstanceId, type GameState, type PlayerId } from "./types.js";
 import { BOTTOM_ORDER_LABEL, WORD_OPTION, actingPermanent, apnapRank, askOrder, conniveKey, inChosenOrder, orderKey, pileOpponentKey, pilePickKey, pileSplitKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { cardName, drawCards, log, names } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
-import { discardCard, moveCardTo } from "./reducer-zones.js";
+import { discardCards, moveCardTo } from "./reducer-zones.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { sacrificePermanent } from "./reducer-permanents.js";
 import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
@@ -65,24 +65,33 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     const opps = st.players;
     const present = (id: string | undefined) => !!id && !!g.players[id] && !g.players[id]!.hasConceded;
     if (answer) {
-      // La réponse de l'adversaire de ce tour : un permanent (sacrifié), une carte de sa main (défaussée) ou le sort (il perd les PV).
-      const oppId = opps[st.player];
-      const opp = oppId ? g.players[oppId] : undefined;
-      const picked = g.cards[answer[0]!];
+      (st.reponses ??= {})[st.player] = answer[0]!;
       delete card.choices![index];
-      if (!opp || !present(oppId)) {
-        // Il a quitté la partie pendant son choix : rien ne se passe pour lui.
-      } else if (picked && picked.zone === "battlefield" && picked.controllerId === opp.id) {
-        const n = cardName(g, picked);
-        sacrificePermanent(g, picked);
-        log(g, null, `${opp.name} sacrifie ${n}.`);
-      } else if (picked && picked.zone === "hand" && picked.ownerId === opp.id) {
-        const n = cardName(g, picked);
-        discardCard(g, picked.instanceId);
-        log(g, null, `${opp.name} défausse ${n}.`);
-      } else changeLife(g, opp.id, -perte(opp.id));
       st.player++;
     }
+    // 101.4 : chacun choisit dans l'ordre APNAP, puis les sacrifices, les défausses et les pertes de points de vie ont lieu en même temps.
+    const appliquer = () => {
+      const defausses: CardInstanceId[] = [];
+      const pertes: PlayerId[] = [];
+      for (const [k, id] of opps.entries()) {
+        const reponse = st.reponses?.[k];
+        if (reponse === undefined || !present(id)) continue;
+        const opp = g.players[id]!;
+        const picked = g.cards[reponse];
+        if (picked && picked.zone === "battlefield" && picked.controllerId === id) {
+          const n = cardName(g, picked);
+          sacrificePermanent(g, picked);
+          log(g, null, `${opp.name} sacrifie ${n}.`);
+        } else if (picked && picked.zone === "hand" && picked.ownerId === id) {
+          defausses.push(picked.instanceId);
+          log(g, null, `${opp.name} défausse ${cardName(g, picked)}.`);
+        } else pertes.push(id);
+      }
+      const montants = pertes.map((id) => perte(id));
+      discardCards(g, defausses);
+      for (const [k, id] of pertes.entries()) changeLife(g, id, -montants[k]!);
+      delete st.reponses;
+    };
     while (st.done < total) {
       while (st.player < opps.length) {
         if (!present(opps[st.player])) {
@@ -93,7 +102,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
         const options = effect.discardOnly ? [...opp.zones.hand] : effect.sacrifice ? opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...effect.sacrifice!, controller: "you" }, opp.id)) : [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
         if (options.length === 0) {
           // Rien à sacrifier ni à défausser : il perd les PV.
-          changeLife(g, opp.id, -perte(opp.id));
+          (st.reponses ??= {})[st.player] = "";
           st.player++;
           continue;
         }
@@ -108,6 +117,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
         };
         return true;
       }
+      appliquer();
       st.player = 0;
       st.done++;
     }
