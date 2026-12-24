@@ -108,10 +108,10 @@ describe("Deck Baldin : cartes délicates", () => {
     expect(creatureStats(g, g.cards[venom]!)).toMatchObject({ power: 8, toughness: 8 });
     // Seulement lui : les autres créatures sont blessées normalement.
     expect(modifyDamage(g, OPP, { card: g.cards[other]! }, 2)).toBe(2);
-    // Blessures qui ne peuvent pas être prévenues : infligées, aucun marqueur (615.12).
+    // Blessures qui ne peuvent pas être prévenues : infligées, et les marqueurs sont mis quand même (615.12 : les effets en plus ont lieu ; avis officiels de Sekki et Polukranos).
     g.damageUnpreventableTurn = true;
     expect(modifyDamage(g, OPP, { card: g.cards[venom]! }, 2)).toBe(2);
-    expect(g.cards[venom]!.counters["+1/+1"]).toBe(3);
+    expect(g.cards[venom]!.counters["+1/+1"]).toBe(5);
   });
 
   it("Continue? ramène jusqu'à quatre créatures mortes ce tour, pas celles d'un tour précédent", () => {

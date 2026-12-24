@@ -1,6 +1,6 @@
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, type Effect } from "./effects.js";
-import { chosenSourceMatches } from "./statics.js";
+import { chosenSourceMatches, resolveChosenSource } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { TYPE_FR, damageSourceCandidates, distributeKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -90,9 +90,9 @@ export function choixRepartition(c: ContexteChoix, effect: Effect, index: number
   // 609.7a : « a [red] source of your choice » : la source est choisie à la résolution, parmi les objets qui peuvent l'être (`damageSourceCandidates`) et qui ont les propriétés demandées.
   const chosenBy = effect.type === "preventDamage" ? effect.by?.chosen : effect.type === "redirectDamage" ? effect.spec.by?.chosen : undefined;
   if (chosenBy && !card.choices?.[index]) {
-    const spec = chosenBy;
-    const options = damageSourceCandidates(g).filter((id) => chosenSourceMatches(g, g.cards[id]!, spec));
-    if (options.length === 0) {
+    const spec = resolveChosenSource(g, chosenBy, card);
+    const options = spec ? damageSourceCandidates(g).filter((id) => chosenSourceMatches(g, g.cards[id]!, spec)) : [];
+    if (!spec || options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }

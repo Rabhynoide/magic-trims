@@ -1,6 +1,6 @@
 import { areTeammates, teamOf } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
-import { creatureStats, isCreature } from "./combat.js";
+import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { basePT } from "./layers.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { type CountSpec, type StaticCondition, matchesPermanent, parsePermanentFilter } from "./statics-types.js";
@@ -146,6 +146,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) return { kind: "targets", filter };
   }
+  if (/^you control a permanent of each color$/i.test(t)) return { kind: "controlsEachColor" };
   if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
   // Queen Marchesa : « if an opponent is the monarch ».
   if (/^an opponent is the monarch$/i.test(t)) return { kind: "designation", which: "opponentMonarch" };
@@ -341,7 +342,7 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
   if (cond.kind === "not") return !staticConditionHolds(g, cond.cond, source, castTargets);
   if (cond.kind === "journal" || cond.kind === "sortsLances" || cond.kind === "forceAttaque" || cond.kind === "plusQue" || cond.kind === "etatSource" || cond.kind === "hote") return conditionTourHolds(g, cond, source);
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":
       return cond.conds.some((c) => staticConditionHolds(g, c, source, castTargets));
@@ -430,6 +431,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "opponentControlsNo": {
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) === 0);
+    }
+    case "controlsEachColor": {
+      const seen = new Set((g.players[source.controllerId]?.zones.battlefield ?? []).flatMap((id) => colorsOf(g, g.cards[id]!)));
+      return ["W", "U", "B", "R", "G"].every((c) => seen.has(c));
     }
     case "designation":
       if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;

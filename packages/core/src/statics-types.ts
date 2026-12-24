@@ -1,4 +1,4 @@
-import { type DamageModify } from "./damage-modify.js";
+import { type DamageModify, type DamagePrevent } from "./damage-modify.js";
 import { type DamageRedirectSpec } from "./damage-redirect.js";
 import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
@@ -614,6 +614,11 @@ export type StaticAbility =
    * appliquée par `routeDamage` (`reducer.ts`) via `activeDamageRedirects`. `when` : « As long as this creature is untapped ».
    */
   | { kind: "damageRedirect"; spec: DamageRedirectSpec; when?: StaticCondition }
+  /**
+   * 615 prévention statique générale (Vigor, Swans of Bryn Argoll, Phyrexian Hydra, Sphere of Law, Prismatic Ward…) : `damage-modify.ts`. `then` : la suite
+   * (615.5), « that many » = les blessures, `times` fois ; `always` : elle a lieu même si les blessures ne peuvent pas être prévenues (615.12).
+   */
+  | { kind: "damagePrevent"; spec: DamagePrevent; when?: StaticCondition; then?: Effect[]; always?: true; times?: number }
   /** « When there are nine or more incarnation counters on ~, exile it. » */
   | { kind: "exileAtCounters"; counter: string; count: number }
   /**
@@ -1010,6 +1015,8 @@ export type StaticCondition =
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number; /** Sab-Sunen : nombre total de marqueurs (`counter: "*"`) impair ou pair. */ parity?: "odd" | "even" }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
+  /** Spirit of Resistance : « you control a permanent of each color » (105.2 : les cinq couleurs parmi tes permanents). */
+  | { kind: "controlsEachColor" }
   | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" }
   /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
   | { kind: "creatureDied" }

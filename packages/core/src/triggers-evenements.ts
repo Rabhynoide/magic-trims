@@ -19,6 +19,7 @@ import { cardTypeLine, parseStaticCondition } from "./statics.js";
 import { needsBattlefield, parseSubject, precisionsTiennent, type ConditionPieces } from "./trigger-pieces.js";
 import type { TriggerCondition, TriggerEvent, Whose } from "./triggers-types.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, StackAbility, Zone } from "./types.js";
+import { NUMBER_WORDS } from "./text.js";
 
 /** Un objet d'un événement : le filtre et les précisions communes de `trigger-pieces.ts`. */
 export type Objet = ConditionPieces & { filter: PermanentFilter };
@@ -131,6 +132,8 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
   if ((m = /^enchanted (artifact|land|enchantment|creature|permanent) is put into a graveyard$/i.exec(t))) return lire(`enchanted ${m[1]} is put into a graveyard from the battlefield`);
   if ((m = /^(an? .+?) is put into a player's graveyard from the battlefield$/i.exec(t))) return lire(`${m[1]} is put into a graveyard from the battlefield`);
   // --- Déclencheurs d'état (603.8) ---
+  // Force Bubble : « When there are four or more depletion counters on ~, sacrifice it. »
+  if ((m = /^there are (\w+) or more ([a-z]+|\+1\/\+1|-1\/-1) counters on ~$/i.exec(t)) && NUMBER_WORDS[m[1]!.toLowerCase()]) return { on: "stateHolds", condition: { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: NUMBER_WORDS[m[1]!.toLowerCase()]! } };
   if ((m = /^~ has no ([a-z]+|\+1\/\+1|-1\/-1) counters on it$/i.exec(t))) return { on: "stateHolds", condition: { kind: "selfCounters", counter: m[1]!.toLowerCase(), max: 0 } };
   // Drop of Honey, Last Laugh, Goblins of the Flarg : « there are no creatures on the battlefield », « you control a Dwarf ».
   if (/^(?:there are no .+ on the battlefield|no .+ are on the battlefield|you control an? .+)$/i.test(t)) {

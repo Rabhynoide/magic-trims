@@ -9,7 +9,7 @@ import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
 import { flipCoin } from "../pile-ou-face.js";
-import { extraDiceFor, sharesCreatureType, staticsOf } from "../statics.js";
+import { extraDiceFor, resolveChosenSource, sharesCreatureType, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import { typeFr } from "../reducer-effets.js";
@@ -109,7 +109,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const withChosen = (p: DamagePrevention) => {
         if (effect.once) p.once = true;
         const ch = effect.by?.chosen;
-        if (ch) p.byChosen = { ids: (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]), ...(ch.colors ? { colors: ch.colors } : {}), ...(ch.types ? { types: ch.types } : {}) };
+        if (ch) p.byChosen = { ids: (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]), ...resolveChosenSource(g, ch, source) };
       };
       const list = g.damagePreventions ?? (g.damagePreventions = []);
       if (effect.once || effect.by?.chosen) {
@@ -211,7 +211,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         ...(sp.to?.permanents ? { permanentsOf: caster.id } : {}),
         ...(sp.to?.creatures ? { creaturesOf: caster.id } : {}),
         ...(sp.by?.self || byT?.kind === "card" ? { byCardIds: [...(sp.by?.self ? [selfId] : []), ...(byT?.kind === "card" ? [byT.id] : [])] } : {}),
-        ...(chosen ? { byChosen: { ids: chosen, ...(sp.by!.chosen!.colors ? { colors: sp.by!.chosen!.colors } : {}), ...(sp.by!.chosen!.types ? { types: sp.by!.chosen!.types } : {}) } } : {}),
+        ...(chosen ? { byChosen: { ids: chosen, ...resolveChosenSource(g, sp.by!.chosen!, source) } } : {}),
         ...(sp.by?.filter ? { byFilter: sp.by.filter } : {}),
         ...(sp.by?.spellTypes ? { bySpellTypes: sp.by.spellTypes } : {}),
         ...(next !== undefined ? { remaining: next } : {}),

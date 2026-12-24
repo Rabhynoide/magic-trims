@@ -1,0 +1,3791 @@
+{
+ "lot": "prevention-statique-1",
+ "titre": "Prévention et redirection, lot 1 (#231)",
+ "moteur": 207,
+ "cartes": [
+  {
+   "carte": {
+    "id": "cd4aee25-496d-453e-95b7-d773fe21cacc",
+    "oracleId": "92380c57-0a92-48eb-b562-2be149b5792a",
+    "name": "Angel of Suffering",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Nightmare Angel",
+    "oracleText": "Flying\nIf damage would be dealt to you, prevent that damage and mill twice that many cards.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "67",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "player": "you"
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "mill",
+         "who": "you",
+         "count": "event"
+        }
+       ],
+       "always": true,
+       "times": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6d672009-a442-495a-b2aa-b25b92db7030",
+    "oracleId": "bbf183bc-d502-4432-8202-f29f60c08396",
+    "name": "Argothian Pixies",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Faerie",
+    "oracleText": "This creature can't be blocked by artifact creatures.\nPrevent all damage that would be dealt to this creature by artifact creatures.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me4",
+    "collectorNumber": "142",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBeBlocked",
+       "by": {
+        "match": {
+         "filter": {
+          "types": [
+           "creature",
+           "artifact"
+          ],
+          "whose": "all"
+         }
+        }
+       }
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "filter": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [],
+           "alsoTypes": [
+            "creature"
+           ]
+          }
+         },
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "36b0d5b3-84d7-4888-90e9-2d0eb16c11d6",
+    "oracleId": "f3aaef18-dc32-40d6-b48c-f957aa31247f",
+    "name": "Argothian Treefolk",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Treefolk",
+    "oracleText": "Prevent all damage that would be dealt to this creature by artifact sources.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me4",
+    "collectorNumber": "143",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "types": [
+             "Artifact"
+            ]
+           }
+          ]
+         },
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0ca9c239-84ff-4527-aa23-bdb11856744c",
+    "oracleId": "50261dca-bfeb-40b3-95b6-9057491ef3ad",
+    "name": "Bubble Matrix",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "Prevent all damage that would be dealt to creatures.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wth",
+    "collectorNumber": "146",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": []
+           }
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "330028c4-8e91-4fe3-a87d-1660dfd2507e",
+    "oracleId": "7a2336ff-c8ed-4daa-b182-403c21bc8133",
+    "name": "Callous Giant",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Creature — Giant",
+    "oracleText": "If a source would deal 3 or less damage to this creature, prevent that damage.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "139",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         },
+         "max": 3
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "07f567dc-8a60-40e1-b947-199872d8df08",
+    "oracleId": "14ebedd1-7a2d-413b-9b76-8610511292a4",
+    "name": "Circle of Solace",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "As this enchantment enters, choose a creature type.\n{1}{W}: The next time a creature of the chosen type would deal damage to you this turn, prevent that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ons",
+    "collectorNumber": "13",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{W}: The next time a creature of the chosen type would deal damage to you this turn, prevent that damage.",
+       "costText": "{1}{W}",
+       "cost": {
+        "mana": "{1}{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "preventDamage",
+          "once": true,
+          "by": {
+           "chosen": {
+            "types": [
+             "Creature"
+            ],
+            "chosen": "type"
+           }
+          },
+          "to": {
+           "you": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "creature"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d8fa6d6c-c1cd-46f3-8430-94f67be55bf7",
+    "oracleId": "f9269fda-e1e6-4e10-9a64-26e8c0f38b0c",
+    "name": "Crumbling Sanctuary",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact",
+    "oracleText": "If damage would be dealt to a player, that player exiles that many cards from the top of their library instead.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "292",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "player": "any"
+         }
+        },
+        "replace": true
+       },
+       "then": [
+        {
+         "type": "exileTop",
+         "who": "event",
+         "count": "event"
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "15ff6797-f59c-4333-98ea-5711150fd5b8",
+    "oracleId": "7668f7bc-9a43-4024-87c3-995aa0a65aaa",
+    "name": "Encumbered Reejerey",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Merfolk Soldier",
+    "oracleText": "This creature enters with three -1/-1 counters on it.\nWhenever this creature becomes tapped while it has a -1/-1 counter on it, remove a -1/-1 counter from it.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "14",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature becomes tapped while it has a -1/-1 counter on it, remove a -1/-1 counter from it.",
+       "condition": {
+        "on": "tapped",
+        "whose": "any",
+        "types": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "-1/-1",
+          "count": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "selfCounters",
+          "counter": "-1/-1",
+          "min": 1
+         },
+         "seulementAuDeclenchement": true
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "-1/-1",
+       "count": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "81ff5770-b207-41e1-97b7-b9347c72b407",
+    "oracleId": "fbf7a7f4-9915-4a53-84b3-e55e9f487323",
+    "name": "Energy Field",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Prevent all damage that would be dealt to you by sources you don't control.\nWhen a card is put into your graveyard from anywhere, sacrifice this enchantment.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "usg",
+    "collectorNumber": "73",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When a card is put into your graveyard from anywhere, sacrifice this enchantment.",
+       "condition": {
+        "on": "toGraveyard",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "controller": "notYou"
+         },
+         "to": {
+          "player": "you"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a8628e29-3d20-4601-8693-70524dac3f98",
+    "oracleId": "567d3de7-8d56-4b6d-a59a-f8674172f595",
+    "name": "Energy Storm",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Cumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nPrevent all damage that would be dealt by instant and sorcery spells.\nCreatures with flying don't untap during their controllers' untap steps.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Cumulative upkeep"
+    ],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "11",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cumulative upkeep {1}",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "perAge": true,
+        "mana": "{1}"
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "kind": "spell"
+           }
+          ]
+         }
+        }
+       }
+      },
+      {
+       "kind": "noUntapGroup",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "withKeyword": {
+         "keywords": [
+          "flying"
+         ]
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "742ac116-86ed-4ce6-9805-76f47a41c4c4",
+    "oracleId": "655ae8e7-372b-4d8d-b33f-4aca46831abb",
+    "name": "Force Bubble",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If damage would be dealt to you, put that many depletion counters on this enchantment instead.\nWhen there are four or more depletion counters on this enchantment, sacrifice it.\nAt the beginning of each end step, remove all depletion counters from this enchantment.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "scg",
+    "collectorNumber": "14",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When there are four or more depletion counters on this enchantment, sacrifice it.",
+       "condition": {
+        "on": "stateHolds",
+        "condition": {
+         "kind": "selfCounters",
+         "counter": "depletion",
+         "min": 4
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "At the beginning of each end step, remove all depletion counters from this enchantment.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "depletion",
+          "count": 0,
+          "all": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "player": "you"
+         }
+        },
+        "replace": true
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "depletion",
+         "count": 1,
+         "times": "event"
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1b00c711-007d-4c85-9dd9-dd9d52f1649d",
+    "oracleId": "48b8ab2d-9f3f-42b2-9c5d-7497bceae43e",
+    "name": "Gloom Surgeon",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "If combat damage would be dealt to this creature, prevent that damage and exile that many cards from the top of your library.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "avr",
+    "collectorNumber": "104",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "combat": true,
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "exileTop",
+         "who": "you",
+         "count": "event"
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4f8ec9c1-da73-44fb-9e30-5279a7ed4e7e",
+    "oracleId": "3f086b72-6e7c-40d4-b995-d5f94c494462",
+    "name": "Goblin Furrier",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "Prevent all damage that this creature would deal to snow creatures.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "csp",
+    "collectorNumber": "82",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "self": true
+         },
+         "to": {
+          "card": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "snow": true
+           }
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "34c78dee-ab45-4638-b89a-10686145b19a",
+    "oracleId": "1fa272bf-8759-4750-b40b-8e2f6972d570",
+    "name": "Harsh Judgment",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "As this enchantment enters, choose a color.\nIf an instant or sorcery spell of the chosen color would deal damage to you, it deals that damage to its controller instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "19",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "damageRedirect",
+       "spec": {
+        "to": {
+         "you": true
+        },
+        "by": {
+         "spellTypes": [
+          "Instant",
+          "Sorcery"
+         ],
+         "chosenColor": true
+        },
+        "dest": {
+         "sourceController": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9b54945a-d355-40fd-b1fd-9ecb2d696de5",
+    "oracleId": "be16e9d8-aa73-448b-919c-7d02e2e15911",
+    "name": "Hostility",
+    "manaCost": "{3}{R}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental Incarnation",
+    "oracleText": "Haste\nIf a spell you control would deal damage to an opponent, prevent that damage. Create a 3/1 red Elemental Shaman creature token with haste for each 1 damage prevented this way.\nWhen Hostility is put into a graveyard from anywhere, shuffle it into its owner's library.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "cm2",
+    "collectorNumber": "105",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Hostility is put into a graveyard from anywhere, shuffle it into its owner's library.",
+       "condition": {
+        "on": "toGraveyard",
+        "whose": "any",
+        "selfOnly": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "shuffleEventCard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "controller": "you",
+          "alts": [
+           {
+            "kind": "spell"
+           }
+          ]
+         },
+         "to": {
+          "player": "opponents"
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "token",
+         "count": "event",
+         "token": {
+          "power": "3",
+          "toughness": "1",
+          "colors": [
+           "R"
+          ],
+          "subtypes": [
+           "Elemental",
+           "Shaman"
+          ],
+          "keywords": [
+           "Haste"
+          ],
+          "artifact": false
+         },
+         "tapped": false
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1604acc8-0d54-42bb-ac4b-399987a6b554",
+    "oracleId": "4f4a5966-3713-45c7-acc2-9ddb4ff73eab",
+    "name": "Hyperion, Supreme Hero",
+    "manaCost": "{4}{W}{W}{W}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Eternal Hero",
+    "oracleText": "Flash\nFlying\nIf a source would deal damage to you or a Hero you control, prevent all but 1 of that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "599",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "player": "you",
+          "card": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Hero"
+           }
+          }
+         }
+        },
+        "allBut": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "af6e976c-3c0b-4ba5-b614-e1b576b57e86",
+    "oracleId": "d82bde29-1576-4736-a755-df9c37765202",
+    "name": "Indentured Oaf",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Ogre Warrior",
+    "oracleText": "Prevent all damage that this creature would deal to red creatures.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "133",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "self": true
+         },
+         "to": {
+          "card": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "colors": [
+             "R"
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0215cbbf-7bac-4ff7-bceb-23d728797848",
+    "oracleId": "cef72b9b-91b1-47ff-ab6e-91d3c548e98b",
+    "name": "Ironscale Hydra",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Hydra",
+    "oracleText": "If a creature would deal combat damage to this creature, prevent that damage and put a +1/+1 counter on this creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "thb",
+    "collectorNumber": "296",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "kind": "creature"
+           }
+          ]
+         },
+         "combat": true,
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": 1
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76f0c356-a81d-41d4-a8b7-8c159146a8b8",
+    "oracleId": "ee7f698d-55c5-4a7a-803d-304febe6a758",
+    "name": "Lichenthrope",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Plant Fungus",
+    "oracleText": "If damage would be dealt to this creature, put that many -1/-1 counters on it instead.\nAt the beginning of your upkeep, remove a -1/-1 counter from this creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "112",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, remove a -1/-1 counter from this creature.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "-1/-1",
+          "count": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        },
+        "replace": true
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "-1/-1",
+         "count": 1,
+         "times": "event"
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "daff382a-980e-4f0c-b26c-70c8a43c66f1",
+    "oracleId": "c34cf404-729d-46ef-8661-1095e5581766",
+    "name": "Light of Sanction",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "Prevent all damage that would be dealt to creatures you control by sources you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "24",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "controller": "you"
+         },
+         "to": {
+          "card": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           }
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e34fc636-439f-4ce0-8189-5d00b0cf6b1a",
+    "oracleId": "7b0f482d-35a3-47f1-8283-0fd47e30cc31",
+    "name": "Luminesce",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Prevent all damage that black sources and red sources would deal this turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "28",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "by": {
+        "colors": [
+         "B",
+         "R"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "95b0f586-a100-4817-93f8-1ee2df39ce03",
+    "oracleId": "fc24af7b-f3d0-41d0-aaac-d83424455717",
+    "name": "Magebane Armor",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +2/+4 and loses flying.\nPrevent all noncombat damage that would be dealt to equipped creature.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "m10",
+    "collectorNumber": "214",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Equip {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": 4,
+       "lose": [
+        "flying"
+       ]
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "noncombat": true,
+         "to": {
+          "card": {
+           "attached": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d9d48f9e-79f0-478c-9db0-ff7ac4a8f401",
+    "oracleId": "429368e6-3de1-4a44-a062-86cbbb73e243",
+    "name": "New Way Forward",
+    "manaCost": "{2}{U}{R}{W}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "The next time a source of your choice would deal damage to you this turn, prevent that damage. When damage is prevented this way, New Way Forward deals that much damage to that source's controller and you draw that many cards.",
+    "colors": [
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "211",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "once": true,
+       "by": {
+        "chosen": {}
+       },
+       "to": {
+        "you": true
+       },
+       "then": [
+        {
+         "type": "reflexive",
+         "effects": {
+          "targets": [],
+          "effects": [
+           {
+            "type": "damage",
+            "target": "event",
+            "amount": "event"
+           },
+           {
+            "type": "draw",
+            "who": "you",
+            "count": "event"
+           }
+          ],
+          "unknown": []
+         }
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9173ffda-1d3b-4dab-8dcb-de44717de464",
+    "oracleId": "16c293c8-bd1d-4db9-b197-da14f2f37cb1",
+    "name": "Oathsworn Knight",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "This creature enters with four +1/+1 counters on it.\nThis creature attacks each combat if able.\nIf damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage and remove a +1/+1 counter from it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "98",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 4
+      },
+      {
+       "kind": "combatDuty",
+       "duty": "attacks each combat if able"
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "when": {
+        "kind": "selfCounters",
+        "counter": "+1/+1",
+        "min": 1
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": -1
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c33ba4e5-217f-47e3-a6ce-f935a70c7566",
+    "oracleId": "c420d9c8-dc54-46b8-bd22-39c21019c3d7",
+    "name": "Orbs of Warding",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact",
+    "oracleText": "You have hexproof. (You can't be the target of spells or abilities your opponents control.)\nIf a creature would deal damage to you, prevent 1 of that damage.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ori",
+    "collectorNumber": "234",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [],
+       "keywords": [
+        "hexproof"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "player": [
+        "hexproof"
+       ]
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "kind": "creature"
+           }
+          ]
+         },
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cb135aa1-9f46-4d60-a1a4-97aa0e852ced",
+    "oracleId": "b16085d5-6d00-4d47-ab8b-d18d55c72141",
+    "name": "Phyrexian Hydra",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Phyrexian Hydra",
+    "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nIf damage would be dealt to this creature, prevent that damage. Put a -1/-1 counter on this creature for each 1 damage prevented this way.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Infect"
+    ],
+    "commanderLegality": "legal",
+    "set": "mbs",
+    "collectorNumber": "85",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "-1/-1",
+         "count": 1,
+         "times": "event"
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e18780ce-add4-4346-8028-4bc3b4099d71",
+    "oracleId": "9b5cfbb7-21ed-491d-b77d-547e4d30a7da",
+    "name": "Phyrexian Vindicator",
+    "manaCost": "{W}{W}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Phyrexian Horror",
+    "oracleText": "Flying\nIf damage would be dealt to this creature, prevent that damage. When damage is prevented this way, this creature deals that much damage to any other target.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "27",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "reflexive",
+         "effects": {
+          "targets": [
+           {
+            "label": "n'importe quelle cible",
+            "player": true,
+            "permanent": {
+             "types": [
+              "creature",
+              "planeswalker",
+              "battle"
+             ],
+             "notTypes": []
+            },
+            "another": true
+           }
+          ],
+          "effects": [
+           {
+            "type": "damage",
+            "target": 0,
+            "amount": "event"
+           }
+          ],
+          "unknown": []
+         }
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a5928146-27c6-47f6-8f09-43fe80359309",
+    "oracleId": "4f5a7b65-b7f4-4bad-acfd-35edfb8f86a7",
+    "name": "Phytohydra",
+    "manaCost": "{2}{G}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Plant Hydra",
+    "oracleText": "If damage would be dealt to this creature, put that many +1/+1 counters on it instead.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "210",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        },
+        "replace": true
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": 1,
+         "times": "event"
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "873fddf3-40e7-41ee-9519-98d0a5268fd1",
+    "oracleId": "30b99bee-c16e-4936-b688-1a256dd0c196",
+    "name": "Plated Pegasus",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Pegasus",
+    "oracleText": "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nIf a spell would deal damage to a permanent or player, prevent 1 damage that spell would deal to that permanent or player.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsp",
+    "collectorNumber": "34",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "kind": "spell"
+           }
+          ]
+         }
+        },
+        "amount": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8d4e3de4-f173-4bcc-a5fb-089eee7108d3",
+    "oracleId": "022dae2e-7fc3-486e-9168-59652d9ab21c",
+    "name": "Prismatic Circle",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "Cumulative upkeep {1} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nAs this enchantment enters, choose a color.\n{1}: The next time a source of your choice of the chosen color would deal damage to you this turn, prevent that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Cumulative upkeep"
+    ],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "34",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cumulative upkeep {1}",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "perAge": true,
+        "mana": "{1}"
+       }
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}: The next time a source of your choice of the chosen color would deal damage to you this turn, prevent that damage.",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "preventDamage",
+          "once": true,
+          "by": {
+           "chosen": {
+            "chosen": "color"
+           }
+          },
+          "to": {
+           "you": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "24b8ce55-2fb1-4330-9db4-146a120aed81",
+    "oracleId": "ad5e2cb0-00d7-4dad-b20e-23bd41ada398",
+    "name": "Prismatic Ward",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAs this Aura enters, choose a color.\nPrevent all damage that would be dealt to enchanted creature by sources of the chosen color.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "5ed",
+    "collectorNumber": "53",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "chosenColor": true
+         },
+         "to": {
+          "card": {
+           "attached": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "154a335d-188d-49c3-af6d-c8e702b4b3ba",
+    "oracleId": "23ef92b0-2298-4e8d-bf64-46d096c84a9d",
+    "name": "Purity",
+    "manaCost": "{3}{W}{W}{W}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental Incarnation",
+    "oracleText": "Flying\nIf noncombat damage would be dealt to you, prevent that damage. You gain life equal to the damage prevented this way.\nWhen Purity is put into a graveyard from anywhere, shuffle it into its owner's library.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "lrw",
+    "collectorNumber": "37",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Purity is put into a graveyard from anywhere, shuffle it into its owner's library.",
+       "condition": {
+        "on": "toGraveyard",
+        "whose": "any",
+        "selfOnly": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "shuffleEventCard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "noncombat": true,
+         "to": {
+          "player": "you"
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "life",
+         "who": "you",
+         "amount": "event"
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b31e307a-9689-4e11-8c5f-96b7a4b50bed",
+    "oracleId": "21971c8b-ff9b-40f8-8c9a-93d26c2615b7",
+    "name": "Rem Karolus, Stalwart Slayer",
+    "manaCost": "{1}{R}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Knight",
+    "oracleText": "Flying, haste\nIf a spell would deal damage to you or another permanent you control, prevent that damage.\nIf a spell would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "mid",
+    "collectorNumber": "235",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "kind": "spell"
+           }
+          ]
+         },
+         "to": {
+          "player": "you",
+          "card": {
+           "filter": {
+            "types": [],
+            "notTypes": [],
+            "controller": "you"
+           },
+           "other": true
+          }
+         }
+        }
+       }
+      },
+      {
+       "kind": "damageModify",
+       "mod": {
+        "source": {
+         "alts": [
+          {
+           "kind": "spell"
+          }
+         ]
+        },
+        "to": {
+         "player": "opponents",
+         "card": {
+          "controller": "opponents"
+         }
+        },
+        "op": {
+         "kind": "plus",
+         "n": 1
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b1de62ed-79e6-4daf-a2ab-dc0726e1f7df",
+    "oracleId": "af669df1-3526-46ca-b90c-19b112b7ba44",
+    "name": "Samite Ministration",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Prevent all damage that would be dealt to you this turn by a source of your choice. Whenever damage from a black or red source is prevented this way this turn, you gain that much life.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "36",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "to": {
+        "you": true
+       },
+       "by": {
+        "chosen": {}
+       },
+       "then": [
+        {
+         "type": "reflexive",
+         "effects": {
+          "targets": [],
+          "effects": [
+           {
+            "type": "life",
+            "who": "you",
+            "amount": "event"
+           }
+          ],
+          "unknown": []
+         }
+        }
+       ],
+       "thenFrom": {
+        "colors": [
+         "B",
+         "R"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9883e973-54c3-4bec-91d8-22f2829cdfa2",
+    "oracleId": "1b92501c-80fe-4ae7-834e-72f57ba41a6a",
+    "name": "Sekki, Seasons' Guide",
+    "manaCost": "{5}{G}{G}{G}",
+    "manaValue": 8,
+    "typeLine": "Legendary Creature — Spirit",
+    "oracleText": "Sekki enters with eight +1/+1 counters on it.\nIf damage would be dealt to Sekki, prevent that damage, remove that many +1/+1 counters from Sekki, and create that many 1/1 colorless Spirit creature tokens.\nSacrifice eight Spirits: Return this card from your graveyard to the battlefield.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "148",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice eight Spirits: Return this card from your graveyard to the battlefield.",
+       "costText": "Sacrifice eight Spirits",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Spirit",
+         "controller": "you"
+        },
+        "sacrificeCount": 8
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 8
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": -1,
+         "times": "event"
+        },
+        {
+         "type": "token",
+         "count": "event",
+         "token": {
+          "power": "1",
+          "toughness": "1",
+          "colors": [],
+          "subtypes": [
+           "Spirit"
+          ],
+          "keywords": [],
+          "artifact": false
+         },
+         "tapped": false
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "74b8205a-608e-4274-a32c-802a7ce52d9c",
+    "oracleId": "66a3ffde-4c81-4798-b99b-a6cc3a93c3e3",
+    "name": "Serra's Hymn",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment",
+    "oracleText": "At the beginning of your upkeep, you may put a verse counter on this enchantment.\nSacrifice this enchantment: Prevent the next X damage that would be dealt this turn to any number of targets, divided as you choose, where X is the number of verse counters on this enchantment.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "usg",
+    "collectorNumber": "48",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may put a verse counter on this enchantment.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "verse",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "Sacrifice this enchantment: Prevent the next X damage that would be dealt this turn to any number of targets, divided as you choose, where X is the number of verse counters on this enchantment.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          },
+          "anyNumber": true,
+          "repeatable": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "preventDivided",
+          "from": 0,
+          "amount": {
+           "q": {
+            "counters": "verse"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "7207edf8-8534-4982-969f-df97febcb9fc",
+    "oracleId": "d669ed30-efe9-4455-813a-c747b123333f",
+    "name": "Shield of the Realm",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "If a source would deal damage to equipped creature, prevent 2 of that damage.\nEquip {1}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "dom",
+    "collectorNumber": "228",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "attached": true
+          }
+         }
+        },
+        "amount": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "4bdcd0de-6466-488c-a882-bad80c86504d",
+    "oracleId": "c1612eef-5059-46fd-a5fd-c8ebf6779a6e",
+    "name": "Sphere of Duty",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If a green source would deal damage to you, prevent 2 of that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "48",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "colors": [
+             "G"
+            ]
+           }
+          ]
+         },
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d5b49d82-6d11-4294-a367-0b5b45c05e44",
+    "oracleId": "e45de1f7-ad45-494d-855e-3e11f109909d",
+    "name": "Sphere of Grace",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If a black source would deal damage to you, prevent 2 of that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "49",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "colors": [
+             "B"
+            ]
+           }
+          ]
+         },
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f3451ddf-efec-474b-884c-64288e5552d2",
+    "oracleId": "a8da7c57-c60f-42b1-b611-64a0a43295f2",
+    "name": "Sphere of Law",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If a red source would deal damage to you, prevent 2 of that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "50",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "colors": [
+             "R"
+            ]
+           }
+          ]
+         },
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "392944d5-bff1-4125-86db-68d05682a430",
+    "oracleId": "790d3ee2-8b93-464c-9b16-afe62db0048c",
+    "name": "Sphere of Purity",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If an artifact would deal damage to you, prevent 1 of that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "26",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "types": [
+             "Artifact"
+            ]
+           }
+          ]
+         },
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76ef2016-b3c8-4615-a056-3000bcccb68e",
+    "oracleId": "de85c961-622d-4d70-8cd7-f722c1ac5ed1",
+    "name": "Sphere of Reason",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If a blue source would deal damage to you, prevent 2 of that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "51",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "colors": [
+             "U"
+            ]
+           }
+          ]
+         },
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7c3de9f5-a05c-4341-a2c2-a1a475d400fd",
+    "oracleId": "e6325604-cdce-4872-af03-e436631004de",
+    "name": "Sphere of Truth",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If a white source would deal damage to you, prevent 2 of that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "52",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "alts": [
+           {
+            "colors": [
+             "W"
+            ]
+           }
+          ]
+         },
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5fb66439-df73-4a01-a8d4-6f2334297fdf",
+    "oracleId": "b075b645-2e5a-4d91-9440-02db4e6f5d08",
+    "name": "Spirit of Resistance",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "As long as you control a permanent of each color, prevent all damage that would be dealt to you.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "38",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "preventToYou",
+       "when": {
+        "kind": "controlsEachColor"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2afded81-2fc1-4285-bf48-d25f72e72138",
+    "oracleId": "2e83e8c8-adc4-4e33-9f8b-966b7231a6c9",
+    "name": "Stormwild Capridor",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Bird Goat",
+    "oracleText": "Flying\nIf noncombat damage would be dealt to this creature, prevent that damage. Put a +1/+1 counter on this creature for each 1 damage prevented this way.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "34",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "noncombat": true,
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": 1,
+         "times": "event"
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6194fab1-c185-4df5-8900-37d28ffae545",
+    "oracleId": "7071aee8-b5ca-4be5-9ba0-2df7e3af303b",
+    "name": "Story Circle",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "As this enchantment enters, choose a color.\n{W}: The next time a source of your choice of the chosen color would deal damage to you this turn, prevent that damage.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "49",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{W}: The next time a source of your choice of the chosen color would deal damage to you this turn, prevent that damage.",
+       "costText": "{W}",
+       "cost": {
+        "mana": "{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "preventDamage",
+          "once": true,
+          "by": {
+           "chosen": {
+            "chosen": "color"
+           }
+          },
+          "to": {
+           "you": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a8903e1d-e255-4eda-bb8e-c6229a88c8a7",
+    "oracleId": "b187aeeb-5cf5-4b73-a3ef-f39188d2ba33",
+    "name": "Swans of Bryn Argoll",
+    "manaCost": "{2}{W/U}{W/U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Bird Spirit",
+    "oracleText": "Flying\nIf a source would deal damage to this creature, prevent that damage. The source's controller draws cards equal to the damage prevented this way.",
+    "colors": [
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "mm2",
+    "collectorNumber": "199",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "draw",
+         "who": "event",
+         "count": "event"
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7f1bb4c5-99be-46cc-ad54-7affb5f0144c",
+    "oracleId": "2e3ec514-fc9e-4964-a493-2a6cc9e63630",
+    "name": "The Mindskinner",
+    "manaCost": "{U}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Enchantment Creature — Nightmare",
+    "oracleText": "The Mindskinner can't be blocked.\nIf a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "66",
+    "duelLegality": "legal",
+    "power": "10",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBeBlocked"
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "controller": "you"
+         },
+         "to": {
+          "player": "opponents"
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "mill",
+         "who": "opponents",
+         "count": "event"
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b852d9f9-069d-419a-b8d1-db30c72aaac6",
+    "oracleId": "df344469-1177-4168-91af-3621b2a65182",
+    "name": "Tresserhorn Skyknight",
+    "manaCost": "{5}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Creature — Zombie Knight",
+    "oracleText": "Flying\nPrevent all damage that would be dealt to this creature by creatures with first strike.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "csp",
+    "collectorNumber": "73",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "withKeyword": "first strike"
+          }
+         },
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9957ecca-5ea0-446f-bfd3-46c2aaa42f08",
+    "oracleId": "787055e6-5d65-458e-a56e-66ef0574d2ca",
+    "name": "Ugin's Conjurant",
+    "manaCost": "{X}",
+    "manaValue": 0,
+    "typeLine": "Creature — Spirit Monk",
+    "oracleText": "This creature enters with X +1/+1 counters on it.\nIf damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage and remove that many +1/+1 counters from this creature.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "war",
+    "collectorNumber": "3",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": "X"
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "when": {
+        "kind": "selfCounters",
+        "counter": "+1/+1",
+        "min": 1
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": -1,
+         "times": "event"
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dd119aa8-8414-4942-9a28-3e68a9a52a8e",
+    "oracleId": "e6cd9203-e4d3-4d9f-b59f-4e454fc5a477",
+    "name": "Unbreathing Horde",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Zombie",
+    "oracleText": "This creature enters with a +1/+1 counter on it for each other Zombie you control and each Zombie card in your graveyard.\nIf this creature would be dealt damage, prevent that damage and remove a +1/+1 counter from it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddq",
+    "collectorNumber": "66",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "per": {
+        "kind": "sum",
+        "parts": [
+         {
+          "kind": "permanents",
+          "filter": {
+           "types": [],
+           "whose": "you",
+           "others": true,
+           "subtype": "Zombie"
+          }
+         },
+         {
+          "kind": "graveyard",
+          "types": [],
+          "whose": "you",
+          "subtype": "Zombie"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": -1
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b4aec56c-66cb-4522-a6f6-2847172ac538",
+    "oracleId": "cb0eb84d-b41b-4147-aa7c-089b7fabd835",
+    "name": "Undergrowth Champion",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "If damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage and remove a +1/+1 counter from this creature.\nLandfall — Whenever a land you control enters, put a +1/+1 counter on this creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Landfall"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "736",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Landfall — Whenever a land you control enters, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "self": true
+          }
+         }
+        }
+       },
+       "when": {
+        "kind": "selfCounters",
+        "counter": "+1/+1",
+        "min": 1
+       },
+       "then": [
+        {
+         "type": "counterSelf",
+         "kind": "+1/+1",
+         "count": -1
+        }
+       ],
+       "always": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e40375cf-8649-4f06-9e08-f0577f35d1bf",
+    "oracleId": "e5fa232a-c8f2-4532-88bf-60d1223181b0",
+    "name": "Urza's Armor",
+    "manaCost": "{6}",
+    "manaValue": 6,
+    "typeLine": "Artifact",
+    "oracleText": "If a source would deal damage to you, prevent 1 of that damage.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "8ed",
+    "collectorNumber": "318",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "player": "you"
+         }
+        },
+        "amount": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ea7047d8-8d32-48a3-829b-7eb5427ed53a",
+    "oracleId": "70787d8b-0a40-43ea-837a-9617dc13e7e5",
+    "name": "Vigor",
+    "manaCost": "{3}{G}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental Incarnation",
+    "oracleText": "Trample\nIf damage would be dealt to another creature you control, prevent that damage. Put a +1/+1 counter on that creature for each 1 damage prevented this way.\nWhen Vigor is put into a graveyard from anywhere, shuffle it into its owner's library.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "215",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Vigor is put into a graveyard from anywhere, shuffle it into its owner's library.",
+       "condition": {
+        "on": "toGraveyard",
+        "whose": "any",
+        "selfOnly": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "shuffleEventCard"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "fromGraveyard": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damagePrevent",
+       "spec": {
+        "who": {
+         "source": {},
+         "to": {
+          "card": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           },
+           "other": true
+          }
+         }
+        }
+       },
+       "then": [
+        {
+         "type": "counterTarget",
+         "target": 0,
+         "kind": "+1/+1",
+         "count": 1,
+         "x": "event"
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "95ed6354-161e-496e-9ac7-74432f9b0818",
+    "oracleId": "c5d27469-96e1-44ec-a887-2fc26f9e10d3",
+    "name": "Woolly Razorback",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Boar Beast",
+    "oracleText": "This creature enters with three ice counters on it.\nAs long as this creature has an ice counter on it, prevent all combat damage it would deal and it has defender.\nWhenever this creature blocks, remove an ice counter from it.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "csp",
+    "collectorNumber": "25",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature blocks, remove an ice counter from it.",
+       "condition": {
+        "on": "combat",
+        "attacks": false,
+        "blocks": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "ice",
+          "count": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "ice",
+       "count": 3
+      },
+      {
+       "kind": "preventDamage",
+       "bySelf": true,
+       "combat": true,
+       "when": {
+        "kind": "selfCounters",
+        "counter": "ice",
+        "min": 1
+       }
+      },
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "selfCounters",
+        "counter": "ice",
+        "min": 1
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "defender"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

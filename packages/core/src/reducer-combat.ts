@@ -12,7 +12,7 @@ import { grantedTo } from "./statics.js";
 import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
-import { noteDamagedPlayer, routeDamage } from "./reducer-degats.js";
+import { isReplacedDamage, noteDamagedPlayer, routeDamage } from "./reducer-degats.js";
 import { addCounters, addPoison, avecPoseur } from "./reducer-marqueurs.js";
 import { lifeLocked, pairedPartner } from "./reducer-permanents.js";
 import { subtypesOf } from "./reducer-sorts.js";
@@ -318,15 +318,16 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
   const sourceName = cardName(g, source);
   const infect = hasKeyword(g, source, "Infect");
   // Prévention et blessures doublées (Statecraft, Glacial Chasm, Goldnight Castigator…).
+  const applied: string[] = [];
   const modified = modifyDamage(
     g,
     combatDamageSource(g, source),
     hit.card ? { card: g.cards[hit.card] } : { player: hit.player },
     hit.amount,
-    skip ? { skip } : {},
+    { ...(skip ? { skip } : {}), applied },
   );
   if (modified <= 0) {
-    log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
+    if (!applied.some(isReplacedDamage)) log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return;
   }
   hit = { ...hit, amount: modified };

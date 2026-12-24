@@ -1,5 +1,5 @@
 import { counterKey } from "./counters.js";
-import { parseDamageModify } from "./damage-modify.js";
+import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
 import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
@@ -11,7 +11,7 @@ import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
-import type { Effect } from "./effects-types.js";
+import type { Effect, SpellEffects } from "./effects-types.js";
 
 const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
 
@@ -115,6 +115,12 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     const b = parseStaticLine(`${m[1]!} doesn't untap during its controller's untap step`);
     if (a && b) return [a, b];
   }
+  // Woolly Razorback : « As long as ~ has an ice counter on it, prevent all combat damage it would deal and it has defender. »
+  if ((m = /^as long as ([^,]+), prevent all (combat )?damage it would deal and it has ([a-z ]+)$/i.exec(l))) {
+    const when = parseStaticCondition(m[1]!);
+    const b = parseStaticLine(`As long as ${m[1]!}, ~ has ${m[3]!}`);
+    if (when && b) return [{ kind: "preventDamage", bySelf: true, ...(m[2] ? { combat: true } : {}), when }, b];
+  }
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
   // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
   if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?)$/i.exec(l))) {
@@ -158,6 +164,57 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   return word ? parseStaticLineRaw(word[1]!, opts) : null;
 }
 
+
+/**
+ * 615.5 : la suite d'une prévention statique. « that many » compte les blessures de l'événement, même si elles ne peuvent pas être prévenues
+ * (615.12 : les effets en plus ont lieu, `always`) ; « prevented this way » compte les blessures vraiment prévenues. La cible n° 0 de la suite est
+ * le permanent touché. `null` : une phrase n'est pas lue.
+ */
+function preventionTail(tail: string): { then?: Effect[]; always?: true; times?: number } | null {
+  const text = tail.replace(/^(?:[.,]| and)\s*/i, "").trim();
+  if (!text) return {};
+  const always = !/\bprevented this way\b/i.test(text);
+  const then: Effect[] = [];
+  let times: number | undefined;
+  for (const part of text.split(/, and |, then |, |\. | and (?=(?:remove|put|create|mill|exile|you|each) )/i)) {
+    let p = part.trim().replace(/\bthis (?:creature|enchantment|artifact)\b/gi, "~");
+    let m: RegExpExecArray | null;
+    if ((m = /^remove (that many|an?) (\S+) counters? from (?:it|him|her|~)$/i.exec(p))) {
+      then.push({ type: "counterSelf", kind: counterKey(m[2]!), count: -1, ...(/^that/i.test(m[1]!) ? { times: "event" as const } : {}) });
+      continue;
+    }
+    if ((m = /^put an? (\S+) counter on (~|that creature) for each 1 damage prevented this way$/i.exec(p))) {
+      then.push(m[2] === "~" ? { type: "counterSelf", kind: counterKey(m[1]!), count: 1, times: "event" } : { type: "counterTarget", target: 0, kind: counterKey(m[1]!), count: 1, x: "event" });
+      continue;
+    }
+    if (/^the source's controller draws cards equal to the damage prevented this way$/i.test(p)) {
+      then.push({ type: "draw", who: "event", count: "event" });
+      continue;
+    }
+    if ((m = /^(each opponent mills|mill) (twice )?that many cards$/i.exec(p))) {
+      then.push({ type: "mill", who: /^each/i.test(m[1]!) ? "opponents" : "you", count: "event" });
+      if (m[2]) times = 2;
+      continue;
+    }
+    // 603.12, 615.13 : « When damage is prevented this way, ~ deals that much damage to any other target » (Phyrexian Vindicator) : capacité déclenchée, sur la pile.
+    if ((m = /^when damage is prevented this way$/i.exec(p)) && !then.length) {
+      const body = text.slice(text.search(/when damage is prevented this way, /i) + "when damage is prevented this way, ".length).replace(/\bthis creature\b/gi, "~");
+      const other = /\bany other target\b/i.test(body);
+      const read = filterHooks.parseSpell?.(`${body.charAt(0).toUpperCase()}${body.slice(1).replace(/\bany other target\b/i, "any target")}.`) as SpellEffects | undefined;
+      if (!read || read.unknown.length > 0 || read.effects.length === 0) return null;
+      return { then: [{ type: "reflexive", effects: { targets: read.targets.map((t) => (other ? { ...t, another: true } : t)), effects: read.effects, unknown: [] } }] };
+    }
+    if (/^you gain life equal to the damage prevented this way$/i.test(p)) p = "you gain that much life";
+    else if ((m = /^create an? (.+? token)( with .+?)? for each 1 damage prevented this way$/i.exec(p))) p = `create that many ${m[1]!}s${m[2] ?? ""}`;
+    else p = p.replace(/^(put .+ counters? on) (?:it|him|her)$/i, "$1 ~");
+    const read = filterHooks.parseSpell?.(`${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
+    if (!read || read.unknown.length > 0 || read.targets.length > 0 || read.effects.length === 0) return null;
+    then.push(...(read.effects as Effect[]));
+  }
+  // Un seul multiplicateur vaut pour toute la suite : pas de mélange « twice that many » / « that many ».
+  if (times && then.length > 1) return null;
+  return { then, ...(always ? { always: true as const } : {}), ...(times ? { times } : {}) };
+}
 
 function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
   // Âme liée (702.95) : « As long as ~ is paired with another creature, both creatures have reach / each of those creatures has "…" / gets +2/+2 » :
@@ -781,9 +838,16 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   {
     const cond = /^as long as ([^,]+), (all .+ instead)$/i.exec(l);
     const body = cond ? cond[2]! : l;
-    const rd = /^all .+ instead$/i.test(body) ? parseDamageRedirect(body, { filter: parsePermanentFilter, target: null }) : null;
+    const rd = /^(?:all|if an instant or sorcery spell of the chosen color) .+ instead$/i.test(body) ? parseDamageRedirect(body, { filter: parsePermanentFilter, target: null }) : null;
     const when = cond ? parseStaticCondition(cond[1]!.replace(/^(?:~|this creature) is /i, "it is ")) : undefined;
     if (rd && !rd.turn && when !== null) return { kind: "damageRedirect", spec: rd.spec, ...(when ? { when } : {}) };
+  }
+  // 615 forme générale des préventions statiques, après les formes particulières ci-dessus (dont elle ne change pas la lecture).
+  {
+    const dp = parseDamagePrevent(l, { filter: parsePermanentFilter });
+    const when = dp?.whenText ? parseStaticCondition(dp.whenText) : undefined;
+    const suite = dp ? preventionTail(dp.tail) : null;
+    if (dp && suite && when !== null) return { kind: "damagePrevent", spec: dp.spec, ...(when ? { when } : {}), ...suite };
   }
   if (/^your devotion to each color and each combination of colors is increased by one$/i.test(l)) return { kind: "devotionBonus", amount: 1 };
   if ((m = /^as ~ enters, you get an emblem with "(.+?)\.?"$/i.exec(l))) {

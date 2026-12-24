@@ -494,6 +494,9 @@ export function activateAbility(
   instance.faceIndex = sourceFaceIndex;
   instance.revealedTo = [...g.turnOrder];
   instance.ability = costExiledIds.length > 0 ? { ...stackAbility, costExiledIds } : stackAbility;
+  // Story Circle : la couleur ou le type choisi par la source reste connu si elle quitte le champ de bataille avant la résolution (113.7a).
+  const chosenBySource = g.cards[card.instanceId]?.chosenType;
+  if (chosenBySource) instance.chosenType = chosenBySource;
   if (cost.discardX) instance.xValue = toDiscard.length;
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
   if (hasX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
