@@ -636,6 +636,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "eventCardToHandAtEnd", toBattlefield: /owner/i.test(m[1]!) ? "owner" : "you", ...(/your/i.test(m[2]!) ? { yourNext: true as const } : {}) }];
   }
   if (/^return ~ to the battlefield attached to that creature$/i.test(s)) return [{ type: "returnSelfAttached" }];
+  // Auras Dragon, Sword of the Meek : la carte revient du cimetière attachée à la créature de l'événement (« …, then attach it to that creature »).
+  if (/^return ~ from your graveyard to the battlefield(?: attached to|, then attach (?:it|~) to) that creature$/i.test(s)) return [{ type: "returnSelfAttached", fromGraveyard: true }];
   // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
   if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];
   // Ojer Pakpatiq : « return it to the battlefield tapped and transformed under its owner's control with three time counters on it ».

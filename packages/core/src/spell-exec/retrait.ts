@@ -5,13 +5,14 @@ import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.j
 import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
-import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "../combat.js";
-import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
+import { colorsOf, creatureStats, isCreature, sacrificedInfo, protectedFromObject } from "../combat.js";
+import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, auraTarget, typeLineMatches } from "../effects.js";
 import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { attachByEffect } from "./modifications.js";
 import { applyMayPayCost } from "./cout-resolution.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 
@@ -382,6 +383,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const aura = ability ? g.cards[ability.sourceId] : undefined;
       const host = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!aura || aura.zone !== "graveyard" || !host || host.zone !== "battlefield") break;
+      // Équipement (Sword of the Meek) : il revient, puis s'attache si c'est légal (301.5c ; sinon il reste détaché).
+      if (/\bEquipment\b/.test(currentTypeLine(g, aura))) {
+        const sword = moveCardTo(g, aura.instanceId, "battlefield", "top", { controllerId: aura.ownerId });
+        log(g, null, `${cardName(g, sword)} revient du cimetière sur le champ de bataille.`);
+        attachByEffect(g, sword, { kind: "card", card: host });
+        break;
+      }
+      // 303.4i : une Aura qui ne peut pas enchanter ce permanent (« Enchant », protection) reste au cimetière.
+      const data = g.cardData[aura.cardId];
+      const spec = auraTarget(currentTypeLine(g, aura), data?.faces?.[aura.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+      if (!spec?.permanent || !matchesPermanent(g, host, spec.permanent, aura.ownerId) || protectedFromObject(g, host, aura)) break;
       const back = moveCardTo(g, aura.instanceId, "battlefield", "top", { controllerId: aura.ownerId });
       back.attachedTo = host.instanceId;
       emitAttache(g, back);
