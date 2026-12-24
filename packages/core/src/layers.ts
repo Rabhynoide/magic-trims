@@ -617,9 +617,6 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   const ring = g.players[card.controllerId]?.ring;
   if (ring?.bearer === card.instanceId) {
     out.push({ id: "porteur", layer: 4, timestamp: MAX_STAMP, affects: () => target, apply: (o) => ({ ...o, supertypes: [...new Set([...o.supertypes, "Legendary"])] }) });
-    // Niveaux 2 à 4 de l'emblème : portés ici par le porteur (approximation : ce sont des capacités de l'emblème).
-    const texts = RING_LEVELS.slice(0, Math.max(0, Math.min(4, ring.tempted) - 1));
-    if (texts.length > 0) out.push({ id: "porteur:capacités", layer: 6, timestamp: MAX_STAMP, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
   }
   // Station : un vaisseau avec force et endurance est une créature-artefact à partir de son seuil.
   const station = stationOf(g, card);
@@ -686,13 +683,6 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   }
   return out;
 }
-
-/** L'Anneau (701.54) : les capacités des niveaux 2, 3 et 4, données au porteur. */
-export const RING_LEVELS = [
-  "Whenever this creature attacks, draw a card, then discard a card.",
-  "Whenever this creature becomes blocked by a creature, that creature's controller sacrifices it at end of combat.",
-  "Whenever this creature deals combat damage to a player, each opponent loses 3 life.",
-];
 
 /**
  * Ce qui ne dépend que de l'état de la partie, pas du permanent évalué : les sources de couches, le drapeau

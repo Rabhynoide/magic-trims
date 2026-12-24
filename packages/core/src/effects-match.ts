@@ -6,7 +6,7 @@ import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
-import { staticsOfKind } from "./statics.js";
+import { isRingBearer, staticsOfKind } from "./statics.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import { countValue } from "./statics-comptage.js";
@@ -66,8 +66,12 @@ function hasTypes(typeLine: string, types: string[], notTypes: string[]): boolea
 export interface PermanentFacts {
   typeLine: string;
   controllerId: PlayerId;
+  /** Le contrôleur est un coéquipier du joueur qui regarde : pas un adversaire (102.3). */
+  controllerAlly?: boolean;
   /** Le propriétaire (filtre « you own »). */
   ownerId?: PlayerId;
+  /** Le propriétaire est un coéquipier du joueur qui regarde. */
+  ownerAlly?: boolean;
   tapped: boolean;
   attacking: boolean;
   /** Attaquant non bloqué (les bloqueurs de son défenseur sont déclarés, 509.1h). */
@@ -94,9 +98,11 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (!hasTypes(facts.typeLine, filter.types, filter.notTypes)) return false;
   if (filter.alsoTypes?.some((t) => !hasTypes(facts.typeLine, [t], []))) return false;
   if (filter.controller === "you" && facts.controllerId !== casterId) return false;
-  if (filter.controller === "notYou" && facts.controllerId === casterId) return false;
+  if ((filter.controller === "notYou" || filter.controller === "opponent") && facts.controllerId === casterId) return false;
+  if (filter.controller === "opponent" && facts.controllerAlly) return false;
   if (filter.owner === "you" && facts.ownerId !== casterId) return false;
   if ((filter.owner === "notYou" || filter.owner === "opponent") && facts.ownerId === casterId) return false;
+  if (filter.owner === "opponent" && facts.ownerAlly) return false;
   if (filter.state === "tapped" && !facts.tapped) return false;
   if (filter.state === "untapped" && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
@@ -150,7 +156,6 @@ export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>)
 }
 function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
-  if (filter.owner === "opponent" && areTeammates(g, card.ownerId, casterId)) return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
     return anyOf.some((f) => matchesPermanent(g, card, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));
@@ -168,6 +173,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.withoutCounter && (card.counters[filter.withoutCounter] ?? 0) > 0) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.modified && !isModified(g, card)) return false;
+  if (filter.ringBearer && !isRingBearer(g, card)) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
   if (filter.controllerCombatDamagedBy) {
@@ -210,7 +216,9 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
       manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
       isToken: card.isToken,
       controllerId: card.controllerId,
+      controllerAlly: areTeammates(g, card.controllerId, casterId),
       ownerId: card.ownerId,
+      ownerAlly: areTeammates(g, card.ownerId, casterId),
       tapped: card.tapped,
       attacking: !!g.combat?.attackers[card.instanceId],
       unblocked: !!g.combat?.attackers[card.instanceId] && g.combat.blocksDeclared.includes(g.combat.attackers[card.instanceId]!) && !g.combat.blocked.includes(card.instanceId),
@@ -278,6 +286,7 @@ export function matchesCardInHand(g: GameState, card: CardInstance, filter: Perm
       isToken: card.isToken,
       controllerId: casterId,
       ownerId: card.ownerId,
+      ownerAlly: areTeammates(g, card.ownerId, casterId),
       tapped: false,
       attacking: false,
       blocking: false,
@@ -483,7 +492,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       }
       return true;
     }
-    if (spec.exiledOfOpponent) return !card.faceDown && card.ownerId !== casterId;
+    if (spec.exiledOfOpponent) return !card.faceDown && !areTeammates(g, card.ownerId, casterId);
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).
     const src = sourceId ? g.cards[sourceId] : undefined;
     return !!spec.exiledOfEvent && !card.faceDown && !!src?.ability?.eventPlayerId && card.ownerId === src.ability.eventPlayerId;

@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-1",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (1)",
- "moteur": 211,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -525,7 +525,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],
@@ -1660,7 +1660,7 @@
           "creature"
          ],
          "notTypes": [],
-         "controller": "notYou"
+         "controller": "opponent"
         }
        ]
       }

@@ -23,7 +23,7 @@ describe("« any number of », lot 1 : lecture", () => {
     expect(abzan.targets[0]).toMatchObject({ player: true, opponent: true, anyNumber: true });
     expect(abzan.effects.map((e) => e.type)).toEqual(["sacrificeMany", "life"]);
     const windgrace = parseSpellEffects("For any number of opponents, destroy target nonland permanent that player controls.", "Windgrace's Judgment");
-    expect(windgrace.targets[0]).toMatchObject({ upTo: true, perOpponent: true, permanent: { controller: "notYou" } });
+    expect(windgrace.targets[0]).toMatchObject({ upTo: true, perOpponent: true, permanent: { controller: "opponent" } });
     expect(parseSpellEffects("Exile any number of target players' graveyards.", "Stonespeaker Crystal").effects).toEqual([{ type: "exileGraveyard", who: { targetsFrom: 0 } }]);
   });
 

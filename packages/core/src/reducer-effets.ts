@@ -826,7 +826,7 @@ export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, even
     const t = targets[who.opponentsExcept];
     const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
     const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
-    return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && player.id !== caster.id && !(t?.kind === "player" && player.id === t.id));
+    return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && !areTeammates(g, player.id, caster.id) && !(t?.kind === "player" && player.id === t.id));
   }
   if (typeof who === "object") {
     const t = "target" in who && legal[who.target] ? targets[who.target] : undefined;
@@ -841,7 +841,7 @@ export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, even
   if (who === "you") return [{ player: caster, seat: 0 }];
   const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
   const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
-  return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && (who !== "opponents" || player.id !== caster.id));
+  return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && (who !== "opponents" || !areTeammates(g, player.id, caster.id)));
 }
 
 

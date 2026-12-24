@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 202,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -10057,7 +10057,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou",
+           "controller": "opponent",
            "colors": [
             "G",
             "W"
@@ -11311,7 +11311,7 @@
                "creature"
               ],
               "notTypes": [],
-              "controller": "notYou"
+              "controller": "opponent"
              },
              "keywords": [],
              "power": -1,
@@ -11375,7 +11375,7 @@
                "creature"
               ],
               "notTypes": [],
-              "controller": "notYou"
+              "controller": "opponent"
              },
              "keywords": [],
              "power": -1,

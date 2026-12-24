@@ -1,6 +1,6 @@
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
-import { isLegalTarget, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
+import { isLegalTarget, rangCible, specAt, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
 import { opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
@@ -441,6 +441,23 @@ export function missingPerPlayerTarget(g: GameState, specs: TargetSpec[], chosen
     (pid) => !g.players[pid]!.hasConceded && !covered.has(pid) && g.players[pid]!.zones[spec.graveyard ? "graveyard" : "battlefield"].some((id) => isLegalTarget(g, spec, { kind: "card", id }, actorId, sourceId)),
   );
   return missing ? g.players[missing]!.name : undefined;
+}
+
+
+/** « For each opponent / player, … target … that player controls » (601.2c) : au plus une cible par joueur pour ce mot, et celles qui sont obligatoires. Le message d'erreur, ou `null`. */
+export function erreurCibleParJoueur(g: GameState, specs: TargetSpec[], chosen: Target[], actorId: PlayerId, sourceId: CardInstanceId): string | null {
+  if (!specs.some((s) => s.perOpponent || s.perPlayer)) return null;
+  const vus = new Set<string>();
+  for (const [i, t] of chosen.entries()) {
+    const spec = specAt(specs, rangCible(chosen, i));
+    const c = t.kind === "card" ? g.cards[t.id] : undefined;
+    if (!c || !spec || !(spec.perOpponent || spec.perPlayer)) continue;
+    const joueur = c.zone === "graveyard" ? c.ownerId : c.controllerId;
+    if (vus.has(joueur)) return spec.perPlayer ? "Une seule cible par joueur." : "Une seule cible par adversaire.";
+    vus.add(joueur);
+  }
+  const missing = missingPerPlayerTarget(g, specs, chosen, actorId, sourceId);
+  return missing ? `Choisis aussi une cible contrôlée par ${missing}.` : null;
 }
 
 

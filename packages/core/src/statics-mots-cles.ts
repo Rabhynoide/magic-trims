@@ -1,4 +1,4 @@
-import { isActivePlayer } from "./modes.js";
+import { areTeammates, isActivePlayer } from "./modes.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
@@ -188,7 +188,7 @@ export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
     for (const id of g.players[controllerId]!.zones.battlefield) {
       const card = g.cards[id]!;
       for (const s of staticsOfKind(g, card, "maxHandSize")) {
-        if (s.kind !== "maxHandSize" || (s.who === "you" ? controllerId !== playerId : controllerId === playerId)) continue;
+        if (s.kind !== "maxHandSize" || (s.who === "you" ? controllerId !== playerId : areTeammates(g, controllerId, playerId))) continue;
         effects.push({ timestamp: card.timestamp ?? 0, ...(s.set !== undefined ? { set: s.set } : {}), ...(s.delta !== undefined ? { delta: s.delta } : {}) });
       }
     }

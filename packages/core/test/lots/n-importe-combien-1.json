@@ -1,7 +1,7 @@
 {
  "lot": "n-importe-combien-1",
  "titre": "« any number of », lot 1",
- "moteur": 207,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -107,7 +107,7 @@
             "planeswalker"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           },
           "max": 5,
           "anyNumber": true,
@@ -1570,7 +1570,7 @@
         "notTypes": [
          "land"
         ],
-        "controller": "notYou"
+        "controller": "opponent"
        },
        "upTo": true,
        "perOpponent": true
