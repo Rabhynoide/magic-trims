@@ -272,6 +272,15 @@ export function lireManaSuites(c: Lecture): boolean {
     const last = result.effects.at(-1);
     const plural = /^(?:they|those creatures)$/i.test(m[1]!);
     const kws = keywordList(m[2]!);
+    // « If it's a Goblin, it gains haste » : une condition posée par cette phrase ne porte que sur ses propres effets ; les mots-clés
+    // vont dans un effet à part (mêmes objets), jamais dans l'effet précédent, qui, lui, n'est pas conditionnel.
+    if (last && phraseConditionnee(c) && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k])) {
+      if (!plural && last.type === "pumpTarget" && !last.each) result.effects.push({ type: "pumpTarget", target: last.target, power: 0, toughness: 0, keywords: kws });
+      else if (!plural && last.type === "pumpSelf") result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, keywords: kws });
+      else if (plural && last.type === "grantAll" && last.duration !== "untilYourNextTurn") result.effects.push({ ...last, power: 0, toughness: 0, keywords: kws, xFrom: undefined });
+      else return false;
+      return true;
+    }
     // Run the Play : « Put a +1/+1 counter on each of up to X target creatures. Those creatures gain flying until end of turn. » (les mêmes cibles).
     if (last?.type === "counterTarget" && last.each && plural && kws.length > 0 && kws.every(knownKeyword)) {
       result.effects.push({ type: "pumpTarget", target: last.target, power: 0, toughness: 0, keywords: kws, each: true });
@@ -386,4 +395,10 @@ export function lireManaSuites(c: Lecture): boolean {
     return true;
   }
   return false;
+}
+
+/** La phrase en cours porte une condition en attente (kicker, « if … ») : elle commence exactement aux effets à venir. */
+function phraseConditionnee(c: Lecture): boolean {
+  const n = c.result.effects.length;
+  return Object.entries(c).some(([k, v]) => k.startsWith("pending") && (v === n || (!!v && typeof v === "object" && "from" in v && v.from === n)));
 }

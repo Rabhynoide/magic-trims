@@ -349,11 +349,16 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         // Combat Research : seulement tant que l'hôte est légendaire (ou du sous-type demandé), dans l'état laissé par les couches précédentes.
         const hostOk = (w: ReadonlyMap<string, CardState>) => {
           const st = w.get(host);
-          if (s.ifHost?.supertype && !st?.supertypes.includes(s.ifHost.supertype)) return false;
-          if (s.ifHost?.subtype && !st?.subtypes.includes(s.ifHost.subtype)) return false;
-          if (s.ifHost?.attacking && !g.combat?.attackers[host]) return false;
-          if (s.ifHost?.yourTurn && !isActivePlayer(g, src.controllerId)) return false;
-          return true;
+          const c = s.ifHost;
+          if (!c) return true;
+          const ok =
+            !(c.supertype && !st?.supertypes.includes(c.supertype)) &&
+            !(c.subtype && !st?.subtypes.includes(c.subtype) && !st?.changeling && !st?.allCreatureTypes) &&
+            !(c.color && !st?.colors.includes(c.color)) &&
+            !(c.type && !st?.types.some((t) => t.toLowerCase() === c.type)) &&
+            !(c.attacking && !g.combat?.attackers[host]) &&
+            !(c.yourTurn && !isActivePlayer(g, src.controllerId));
+          return c.not ? !ok : ok;
         };
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;

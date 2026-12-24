@@ -115,6 +115,20 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     const b = parseStaticLine(`${m[1]!} doesn't untap during its controller's untap step`);
     if (a && b) return [a, b];
   }
+  // « Enchanted creature gets +2/+2 as long as it's a Vampire. Otherwise, it gets -2/-2. » : deux effets, la condition et sa négation.
+  if ((m = /^(enchanted|equipped) creature (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) as long as it's (an? [A-Za-z]+|white|blue|black|red|green|legendary)\. otherwise, it (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?)$/i.exec(l))) {
+    const mot = m[3]!.replace(/^an? /i, "");
+    const low = mot.toLowerCase();
+    const cond = COLOR_WORDS[low] ? { color: COLOR_WORDS[low]! } : low === "legendary" ? { supertype: "Legendary" } : ["artifact", "enchantment", "creature", "land"].includes(low) ? { type: low } : isCreatureSubtype(mot) ? { subtype: mot } : null;
+    const a = grant(m[2]!);
+    const b = grant(m[4]!);
+    if (cond && a && b && !a.perCount && !b.perCount) return [{ kind: "attached", ...a, ifHost: cond }, { kind: "attached", ...b, ifHost: { ...cond, not: true } }];
+  }
+  // Protections données par une Aura qui ne la retire pas (702.16n) : « Enchanted creature has protection from white. This effect doesn't remove this Aura. »
+  if ((m = /^(.+)\. this effect doesn't remove (this aura|~|auras)$/i.exec(l))) {
+    const st = parseStaticLine(m[1]!);
+    if (st?.kind === "attached") return [{ ...st, keepsAttached: /^auras/i.test(m[2]!) ? "auras" : "self" }];
+  }
   // Woolly Razorback : « As long as ~ has an ice counter on it, prevent all combat damage it would deal and it has defender. »
   if ((m = /^as long as ([^,]+), prevent all (combat )?damage it would deal and it has ([a-z ]+)$/i.exec(l))) {
     const when = parseStaticCondition(m[1]!);
@@ -1186,7 +1200,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return condition ? { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: [], notCreature: true } : null;
   }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
-  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+)?|has .+|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't|can attack) .+)?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
     const gr = grant(grantText);
@@ -1544,7 +1558,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Combat Research : « As long as enchanted creature is legendary, it gets +1/+1 and has ward {1}. »
   if ((m = /^as long as (?:equipped|enchanted) creature is (legendary|an? ([A-Z][a-z]+)), it (.+)$/.exec(l.replace(/^As long/, "as long")))) {
-    const g = grant(m[3]!);
+    const g = grant(m[3]!.replace(/\bgets an additional /i, "gets "));
     if (g) return { kind: "attached", ...g, ifHost: m[2] ? { subtype: m[2] } : { supertype: "Legendary" } };
   }
   // Faith's Fetters, Silken Strength : « Enchanted permanent can't attack or block … » : la même lecture que pour une créature (613.4c ne touche que les créatures).

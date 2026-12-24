@@ -50,7 +50,7 @@ export type EffectPart5 =
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
   /** `each` : « any number of target creatures each get +1/+1 … » (Desperate Stand) : toutes les cibles à partir de `target` (spécification `anyNumber`). */
-  | { type: "pumpTarget"; target: number; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
+  | { type: "pumpTarget"; target: number; /** « Double the power of target creature » : la force à la résolution, négative comprise (701.10c). */ doubler?: boolean; /** « gains your choice of … » : choisi à la résolution. */ chooseKeyword?: string[]; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
   /** « Creatures you control gain lifelink until end of turn. » */
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
