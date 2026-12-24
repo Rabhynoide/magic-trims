@@ -757,6 +757,8 @@ export interface PermFilter {
   attackedThisTurn?: boolean;
   /** Deathleaper : « creatures you control that entered this turn » (arrivées ce tour sur le champ de bataille). */
   enteredThisTurn?: boolean;
+  /** Comme dans les filtres d'effets : pas volé depuis son arrivée. */
+  enteredUnder?: boolean;
   /** Saryth : « Other tapped creatures you control » / « Other untapped creatures you control ». */
   tapped?: boolean;
   untapped?: boolean;

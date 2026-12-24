@@ -8,6 +8,12 @@ import { opponentsOf } from "./reducer-degats.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
 
+/** Une recherche d'« une carte » sans aucune qualité (Demonic Tutor) : ni type, ni nom, ni borne, ni « up to ». */
+function simplyOneCard(e: Extract<Effect, { type: "search" }>): boolean {
+  return !e.may && !e.anyNumber && !e.countAmount && (e.count ?? 1) === 1 && e.types.length === 0 && !e.orTypes && !e.orBasicLand && !e.basic && !e.legendary && !e.nonlegendary && !e.snow && !e.colorless && !e.colors && !e.notSubtype && !e.names && !e.mv && !e.stat && !e.manaAbility && !e.manaCosts;
+}
+
+
 /**
  * Étape de `startCardChoice` (reducer-choix-cartes.ts) : recherche dans une bibliothèque et défausse au choix (fin commune).
  * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
@@ -166,6 +172,8 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     card.choices = { ...(card.choices ?? {}), [index]: [] };
     return false;
   }
+  // 701.23d : chercher « une carte », sans qualité, oblige à la trouver (un « you may search » non refusé garde le choix de ne pas chercher).
+  if (effect.type === "search" && options.length > 0 && simplyOneCard(effect)) min = 1;
   const maxPick = effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card)) : (effect.count ?? 1), options.length) : 1;
   // « Jusqu'à 0 » (Oreskos Explorer, X = 0) : rien à choisir, la recherche se fait quand même (le mélange suit).
   if (maxPick === 0) {

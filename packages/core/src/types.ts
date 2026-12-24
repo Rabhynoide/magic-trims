@@ -391,6 +391,8 @@ export interface CardInstance {
   resolvedAbilities?: { turn: number; moves: number; indices: number[] };
   /** Tour où ce permanent est arrivé sur le champ de bataille (Power-up : « if he entered this turn »). */
   enteredTurn?: number;
+  /** Le joueur sous le contrôle duquel le permanent est arrivé (« entered under your control this turn »). */
+  enteredUnder?: PlayerId;
   /** Power-up : les capacités déjà activées (une seule fois chacune tant que le permanent reste). */
   powerUpUsed?: number[];
   /** Lancée depuis le cimetière avec rétrospective ou perturbation : exilée au lieu d'aller au cimetière en quittant la pile (702.34a). */

@@ -1,3 +1,4 @@
+import { pairedPartner } from "./reducer-permanents.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText, renameSelf } from "./text.js";
@@ -39,6 +40,10 @@ export function checkStateBasedActionsInner(g: GameState): void {
     g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
     g.zoneBatch = g.damageEventSeq;
     syncControl(g);
+    // 702.95e : l'appariement prend fin dès qu'une des deux créatures change de contrôleur, cesse d'être une créature ou part.
+    for (const card of Object.values(g.cards)) {
+      if (card.zone === "battlefield" && card.pairedWith && !pairedPartner(g, card)) delete editCardOf(g, card).pairedWith;
+    }
     // Khârn the Betrayer : l'adversaire choisi pendant la prévention prend le contrôle.
     for (const card of Object.values(g.cards)) {
       if (!card.betrayedTo) continue;

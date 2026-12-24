@@ -89,6 +89,19 @@ export function withDamageEvent<T>(g: GameState, run: () => T): T {
 }
 
 
+/** Les départs faits par `run` sont simultanés (603.10a) ; un lot déjà ouvert est gardé. */
+export function withZoneBatch<T>(g: GameState, run: () => T): T {
+  if (g.zoneBatch !== undefined) return run();
+  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  g.zoneBatch = g.damageEventSeq;
+  try {
+    return run();
+  } finally {
+    delete g.zoneBatch;
+  }
+}
+
+
 /** 603.10a : le numéro du lot de départs simultanés en cours ; hors d'un lot, chaque départ a le sien. */
 export function zoneBatchOf(g: GameState): number {
   if (g.zoneBatch !== undefined) return g.zoneBatch;
