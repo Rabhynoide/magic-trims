@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { isArchenemy, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
+import { combatDamageStep, isArchenemy, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { BackgroundSettings } from "../../components/BackgroundSettings";
@@ -74,6 +74,7 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
   const event = useTableEvent(view);
   const order = TURN_PHASES.flatMap((p) => p.steps);
   const currentIndex = order.indexOf(view.turn.step);
+  const damageStep = combatDamageStep(view);
   return (
     <div className={`turn-band ${mine ? "mine" : ""}`} role="status" aria-label="Étape en cours" data-testid="turn-band">
       <span className="turn-band-owner">
@@ -124,6 +125,7 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
                 }
               >
                 {FRISE_LABELS[step]}
+                {step === "combatDamage" && damageStep && ` ${damageStep}/2`}
               </button>
             );
           }),
