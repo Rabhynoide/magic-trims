@@ -9,9 +9,9 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
 | 1 | Remplacements, prévention, redirections, dernière information | 5 | G | L | 1 |
-| 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
+| 2 | Choix et cibles faits au mauvais moment | 5 | d | S | 4 |
 | 3 | Mots-clés et coûts alternatifs partiels | 11 | d (G pour kicker, morph) | L | 3 |
-| 4 | Déclencheurs retardés, conditions « si », marqueurs | 13 | G/d | M | 2 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 11 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 6 | d | S | 4 |
@@ -30,20 +30,14 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
 - 701.9 « discarded this way » : une carte défaussée ailleurs qu'au cimetière (folie, Library of Leng) n'est pas comptée par les « this way » → elle a bien été défaussée. d, S.
 
-## 2. Choix et cibles faits au mauvais moment (G/d, M)
+## 2. Choix et cibles faits au mauvais moment (d, S)
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
-- 608.2g Rishkar's Expertise : cibles des capacités déclenchées choisies avant le lancer (PR 355).
-- 603.12 « When you do » : coûts facultatifs payés à la résolution lus (`mayPayCost`, PR 679 : engager, sacrifier, exiler du cimetière, défausser, retirer des marqueurs, PV ; sorts et capacités activées comprises, Grist −2) ; Lockjaw, Ace et l'épuisement (« Whenever ~ is exerted ») étaient déjà des capacités réflexes. Reste : « you may discard a card. When you do » (Armix, `discardChoose`) choisit la carte avant la résolution ; coûts « collect evidence », « blight », « one or more », mana + autre chose (PR 260).
-- 115.1 « any number of target » (The Thing) : choix à la résolution pour les capacités activées ; interface plafonnée au nombre d'objets de la table (PR 221, 222).
-- 707.10c copie de capacité « choisir de nouvelles cibles » : le contrôleur choisit (peut reprendre les mêmes) ; pas d'échappée / rétrospective donnée par un effet (PR 219).
-- 701.25 surveillance non gérée au milieu d'un texte ; modes de sort surveillant sans être le premier : fait à la fin (PR 237) ; Enhanced Surveillance, Eye of Duskmantle, River Song, Dream Eater, B'Elanna Torres, Search for Azcanta non gérés.
-- Field of Ruin, Formidable Speaker : la carte cherchée est choisie au début de la résolution (avant la destruction ou la défausse), même résultat sauf si l'effet précédent change la bibliothèque (PR 423).
-- Augusta, Dean of Order : « then tap any number of creatures you control » choisi au début de la résolution, avant le dégagement (options calculées après celui-ci, même résultat) (PR 400).
-- Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
-- Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
-- Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR 407).
-- Power Without Equal (PR 898) : les trois sorts à lancer gratuitement sont choisis ensemble avant le premier lancer, au lieu de l'un après l'autre (608.2g) ; même résultat sauf si un sort lancé change la main. Your Mistake Is My Triumph (PR 897) : la carte est choisie parmi celles qui vont être meulées, juste avant la meule.
-- Ugin, the Spirit Dragon −10 : les sept cartes sont piochées au moment du choix des permanents, juste avant le gain de 7 PV au lieu de juste après ; même résultat sauf effet qui dépend du total de PV pendant la pioche (PR 762).
+Faits (PR 930) : `CardInstance.pause` interrompt la résolution avant chaque choix (Field of Ruin, Formidable Speaker, Augusta, Ugin −10, Your Mistake Is My Triumph, surveillance et regard au milieu d'un texte), déclencheurs et actions d'état après la résolution (Rishkar's Expertise), Power Without Equal, Calamity (608.2i). Vérifiés, conformes : Armix (603.12), « any number of target » des capacités activées (115.1), 707.10c, Wyll's Reversal, Radiant Performer (707.10d : cibles vues depuis l'original).
+- 603.12 « When you do » : coûts « collect evidence », « blight », « one or more », mana + autre chose non lus (PR 260, 679).
+- Résolution qui revient en arrière (relancer un dé 706.3c, « repeat this process ») : pas d'interruption, ses choix se font encore au début ; un regard au milieu d'un tel texte reste non lu.
+- 707.10d Radiant Performer : l'ordre des copies sur la pile n'est pas demandé à leur contrôleur (même résultat le plus souvent).
+- 800.4g Torment of Hailfire : le joueur interrogé abandonne pendant son choix : un autre joueur est interrogé à sa place (sans effet), au lieu de passer au suivant.
+- 701.25 Eye of Duskmantle (jouer depuis le cimetière les cartes surveillées ce tour) non gérée.
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
@@ -69,7 +63,6 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - « {E} you've paid or lost this turn » : seule l'énergie payée comptée (aucun effet du moteur n'en fait perdre) (PR 372).
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
 - 701.19 Opposition Agent : seules les recherches des effets « search » et `topSearch` (PR 917) sont détournées, pas les recherches particulières de `spell-exec/bibliotheque.ts` (PR 215).
-- 608.2c « draw a card and proliferate » (Tidus) : le choix de prolifération est demandé avant que la pioche ait lieu (vu avec l'issue #882, PR 925).
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).

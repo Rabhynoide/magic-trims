@@ -384,6 +384,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
         delete card.crewedBy;
         delete card.saddled;
         delete card.saddledBy;
+        delete card.saddledGone;
         if (card.tempCopyRevert) {
           card.cardId = card.tempCopyRevert;
           delete card.tempCopyRevert;
