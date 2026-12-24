@@ -1,4 +1,5 @@
 import { tapCard } from "../reducer-permanents.js";
+import { V } from "../reducer-variables.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { counterLabel, playerCounterAmount } from "../counters.js";
@@ -385,6 +386,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const rounds = proliferateCount(g, caster.id, effect.times !== undefined ? Math.max(0, Math.min(99, amountOf(effect.times))) : 1);
       const multi = effect.times !== undefined || rounds !== 1;
       for (let round = 0; round < rounds; round++) {
+      if (round > 0) V.lot++;
       const chosen = (multi ? source.choices?.[distributeKey(at, round)] : source.choices?.[at]) ?? [];
       const grown: string[] = [];
       for (const id of chosen) {
@@ -412,7 +414,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         const kinds = Object.keys(c.counters).filter((k) => (c.counters[k] ?? 0) > 0);
         if (kinds.length === 0 || countersForbiddenOn(g, c)) continue;
         // 701.27a : un marqueur de plus de chaque sorte, mis comme tout marqueur (remplacements 614 et déclencheurs « counters are put »).
-        for (const k of kinds) addCounters(g, c, k, 1);
+        let mis = 0;
+        for (const k of kinds) mis += addCounters(g, c, k, 1);
+        if (mis === 0) continue;
+        (state.proliferes ??= []).push(id);
         grown.push(cardName(g, liveCard(g, c)));
       }
       log(g, null, grown.length > 0 ? `${caster.name} prolifère : ${grown.join(", ")}.` : `${caster.name} prolifère (aucun marqueur de plus).`);

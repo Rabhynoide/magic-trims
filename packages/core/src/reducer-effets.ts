@@ -101,6 +101,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
   V.excessDamage = 0;
   for (let at = 0; at < effects.length; at++) {
     const effect = effects[at]!;
+    if (effect.suite) V.lot++;
     if (rerolls === 0 && source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
     if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
     if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) continue;
@@ -247,6 +248,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     // (la condition « milled this way » ne regarde que la nouvelle meule). Garde-fou contre une boucle sans fin.
     if (effect.type === "repeatProcess") {
       if (++repeats > 1000) continue;
+      V.lot++;
       for (let i = effect.from; i < effects.length; i++) delete c.state.moves[i];
       at = effect.from - 1;
       continue;

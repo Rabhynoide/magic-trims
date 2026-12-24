@@ -339,6 +339,10 @@ export interface CardInstance {
   saddledBy?: CardInstanceId[];
   /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
   tempCopyRevert?: string;
+  /** Marqueurs mis pendant l'arrivée, dont l'événement « put on » part une fois le permanent sur le champ de bataille (122.6). */
+  marqueursArrives?: { kind: string; amount: number; before: number }[];
+  /** Volrath, the Shapestealer : copie jusqu'au début du prochain tour de `playerId` (611.2b) ; `revert` : les données d'avant. */
+  copyUntilTurnOf?: { playerId: PlayerId; revert: string };
   /** Zygon Infiltrator : copie de `of` tant que ce permanent reste engagé ; `revert` : les données d'avant. */
   copyWhileTapped?: { of: CardInstanceId; revert: string };
   /**
@@ -744,9 +748,13 @@ export interface LastKnown {
   controllerId: PlayerId;
   tapped: boolean;
   attachedTo?: CardInstanceId;
+  /** Sa force et son endurance, si c'était une créature. */
+  stats?: { power: number; toughness: number };
 }
 
 export interface StackAbility {
+  /** Force et endurance de l'objet de l'événement au déclenchement (« if it has greater power than ~ », évolution), si c'est un jeton qui cesse d'exister. */
+  statsAuDeclenchement?: { power: number; toughness: number };
   sourceId: CardInstanceId;
   /** 701.27f : nombre de transformations de la source quand la capacité a été mise sur la pile (`CardInstance.transforms`). */
   sourceTransforms?: number;
