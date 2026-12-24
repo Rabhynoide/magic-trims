@@ -108,7 +108,7 @@ function newSimGame(decks: SimDeck[], seed: number): GameState {
   return createGame({
     id: `sim-${seed}`,
     seed,
-    players: decks.map((d, i) => ({ id: playerId(i), name: d.name, deck: d.deck, priorityStops: [] })),
+    players: decks.map((d, i) => ({ id: playerId(i), name: d.name, deck: d.deck, priorityStops: [], autoMana: true })),
   });
 }
 
