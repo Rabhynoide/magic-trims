@@ -1,3 +1,4 @@
+import { accorderSalles, isRoomData } from "./reducer-sorts.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText, renameSelf } from "./text.js";
@@ -74,6 +75,7 @@ export function checkStateBasedActionsInner(g: GameState): void {
     // 704.3 : toutes les actions d'état applicables sont repérées sur le même état (une seule portée des couches), puis faites
     // ensemble : une créature qui meurt ne change pas ce que voient les autres vérifications du même passage (son effet
     // statique compte encore) ; ce qui devient applicable après coup l'est au passage suivant.
+    accorderSalles(g);
     const sba = withLayerScope(g, () => scanStateBasedActions(g));
     if (sba.legendPending) {
       // 704.5j : le choix de la règle des légendes fait partie du passage : rien n'a lieu avant que chacun ait choisi.
@@ -323,10 +325,35 @@ function stripPTDefinition(text: string, name: string, strip: boolean): string {
 /** Sous-types qui ne sont pas des types de créature (205.3g-j : artefact, enchantement, terrain) : gardés quand une copie change ses types de créature. */
 const NON_CREATURE_SUBTYPE = /^(?:Attraction|Blood|Bobblehead|Clue|Contraption|Equipment|Food|Fortification|Gold|Incubator|Junk|Lander|Map|Powerstone|Treasure|Vehicle|Aura|Background|Cartouche|Case|Class|Curse|Role|Room|Rune|Saga|Shard|Shrine|Plains|Island|Swamp|Mountain|Forest|Desert|Gate|Lair|Locus|Cave|Sphere|Town|Mine|Power-Plant|Tower|Urza's)$/;
 
+/** Une moitié de Salle seule (données à une face), pour y appliquer les exceptions d'une copie. */
+function moitieDeSalle(g: GameState, dataId: string, i: number): string {
+  const id = `${dataId}#moitie:${i}`;
+  const base = g.cardData[dataId]!;
+  const f = base.faces![i]!;
+  const manaCost = f.manaCost || base.manaCost.split(" // ")[i] || "";
+  g.cardData[id] ??= { ...base, id, name: f.name, typeLine: f.typeLine, oracleText: f.oracleText, manaCost, faces: undefined } as CardData;
+  return id;
+}
+
+/** 709.5 : une copie de Salle garde ses deux moitiés ; les exceptions (707.9) s'appliquent à chacune. */
+function copieDeSalle(base: CardData, id: string, moitie: (i: number) => CardData): CardData {
+  const deux = [moitie(0), moitie(1)];
+  return {
+    ...deux[0]!,
+    id,
+    name: base.name,
+    manaCost: deux.map((d) => d.manaCost).join(" // "),
+    manaValue: base.manaValue,
+    oracleText: deux.map((d) => d.oracleText).join("\n//\n"),
+    faces: base.faces!.map((f, i) => ({ ...f, name: deux[i]!.name, typeLine: deux[i]!.typeLine, oracleText: deux[i]!.oracleText, manaCost: deux[i]!.manaCost, ...(deux[i]!.power !== undefined ? { power: deux[i]!.power, toughness: deux[i]!.toughness } : {}) })),
+  } as CardData;
+}
+
 export function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: CopyExcept): string {
   const id = `${dataId}#copie:${faceIndex}:${JSON.stringify(except)}`;
   if (g.cardData[id]) return id;
   const base = g.cardData[dataId]!;
+  if (isRoomData(base)) return (g.cardData[id] = copieDeSalle(base, id, (i) => g.cardData[copyDataWith(g, moitieDeSalle(g, dataId, i), 0, except)]!)), id;
   const face = base.faces?.[faceIndex];
   let typeLine = face?.typeLine ?? base.typeLine;
   if (except.nonLegendary) typeLine = typeLine.replace(/\bLegendary\s+/, "");
@@ -549,6 +576,9 @@ function faceDownCopyData(g: GameState): string {
  */
 export function copiable(g: GameState, card: CardInstance): { dataId: string; faceIndex: number } {
   if (card.faceDown) return { dataId: faceDownCopyData(g), faceIndex: 0 };
+  // 709.5 : les deux moitiés d'une Salle sont copiables, pas ses portes déverrouillées.
+  const salle = g.cardData[card.cardId]?.salle;
+  if (salle) return { dataId: salle, faceIndex: 0 };
   return { dataId: card.cardId.replace(/#niveau:\d+$/, ""), faceIndex: card.faceIndex };
 }
 
@@ -559,6 +589,7 @@ export function copiable(g: GameState, card: CardInstance): { dataId: string; fa
  */
 export function enterCopyData(g: GameState, selfDataId: string, copiedId: string, copiedFace: number, keepOthers: boolean, vehicleCrew?: number): string {
   const copied = g.cardData[copiedId]!;
+  if (isRoomData(copied) && !keepOthers && !vehicleCrew) return copiedId;
   const face = copied.faces?.[copiedFace];
   if (!keepOthers && !face && !vehicleCrew) return copiedId;
   const id = `${copiedId}#copie:${copiedFace}${keepOthers ? `+${selfDataId}` : ""}${vehicleCrew ? `+vehicule${vehicleCrew}` : ""}`;

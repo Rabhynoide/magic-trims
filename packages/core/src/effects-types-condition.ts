@@ -107,7 +107,7 @@ export type Effect = EffectBase & {
   /** Affrontement : « If you win, … » / « Otherwise, … » après « Clash with an opponent » (Lash Out). */
   ifClash?: "win" | "lose";
   /** Volonté du conseil : « If grace gets more votes, … » ; `tie` : « … or the vote is tied » (Magister of Worth). */
-  ifVote?: { option: string; tie?: boolean };
+  ifVote?: { option: string; tie?: boolean; /** Travel Through Caradhras : au moins ce nombre de votes (« if you search your library this way »). */ min?: number };
   /** Choix scélérat (701.55a) : l'effet fait partie de l'option `option` du choix d'indice `index` ; il a lieu une fois pour chaque joueur qui l'a prise (« that player » = ce joueur). */
   villain?: { index: number; option: number };
   /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi ; `false` : « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */

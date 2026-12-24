@@ -13,7 +13,7 @@ import { addRevealed, announceReveal, emit, shuffleLibrary } from "./reducer-ins
 import { activePlayers } from "./reducer-verification.js";
 import { passTurn } from "./reducer-tour.js";
 import { payLife, tapCard, untap } from "./reducer-permanents.js";
-import { setRoomDoors, unlockCost } from "./reducer-sorts.js";
+import { changeDoor, roomBase, unlockCost } from "./reducer-sorts.js";
 import { assertSorceryTiming, cardManaOptions, tapForMana } from "./reducer-mana.js";
 import { payMana } from "./reducer-pile.js";
 
@@ -166,15 +166,11 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     // 709.5e : action spéciale, quand on a la priorité, pile vide, pendant une phase principale de son tour.
     assertSorceryTiming(g, actor, "déverrouiller une porte");
     if (g.stack.length > 0) throw new ActionError("Tu ne peux déverrouiller une porte que si la pile est vide.");
-    const base = g.cardData[card.originalCardId ?? card.cardId]!;
+    const base = g.cardData[roomBase(g, card)!]!;
     const doorName = base.faces![door]!.name;
     payMana(g, actor, price.cost, 0, -price.reduction, card.instanceId, `déverrouiller ${doorName}`);
-    const unlocked: [boolean, boolean] = [...(card.unlocked ?? [false, false])] as [boolean, boolean];
-    const wasFull = unlocked[0] && unlocked[1];
-    unlocked[door] = true;
-    setRoomDoors(g, card, unlocked);
     log(g, actor.id, `${actor.name} déverrouille ${doorName}${price.reduction > 0 ? ` (coût réduit de {${price.reduction}})` : ""}.`);
-    emit(g, { type: "doorUnlocked", playerId: actor.id, cardId: card.instanceId, door, full: !wasFull && unlocked[0] && unlocked[1] });
+    changeDoor(g, card, door, true, actor.id);
   },
 
   payLifeForMana(g, actor) {

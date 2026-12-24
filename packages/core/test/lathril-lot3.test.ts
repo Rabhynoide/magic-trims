@@ -144,26 +144,21 @@ describe("Lathril : lot 3 (reste du deck)", () => {
     expect(g.cards[bear]!.zone).toBe("battlefield");
   });
 
-  it("Umbral Mantle : {3} et dégager la créature équipée donne +2/+2 ; il faut qu'elle soit engagée", () => {
+  it("Umbral Mantle : la créature équipée a « {3}, {Q} : +2/+2 » (613.1f) ; il faut qu'elle soit engagée (107.6)", () => {
     let g = toMain(newTestGame(2));
     let mantle: string, host: string;
     [g, host] = put(g, "p1", creature("Porteuse", 1));
     [g, mantle] = put(g, "p1", real("Umbral Mantle"));
-    g = mana(g, "p1", "GGG");
-    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: mantle, index: 1, targets: [{ kind: "card", id: host }] }));
-    g = resolveAll(g);
-    const idx = 0;
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: mantle, index: 0, targets: [{ kind: "card", id: host }] }));
+    expect(g.cards[mantle]!.attachedTo).toBe(host);
     g = act(g, "p1", { type: "setTapped", cardIds: [host], tapped: true });
     g = mana(g, "p1", "GGG");
-    // Le coût d'équipement {0} : l'équiper d'abord si ce n'est pas fait.
-    if (g.cards[mantle]!.attachedTo !== host) g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: mantle, index: 1, targets: [{ kind: "card", id: host }] }));
-    expect(g.cards[mantle]!.attachedTo).toBe(host);
-    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: mantle, index: idx }));
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: host, index: 0 }));
     expect(g.cards[host]!.tapped).toBe(false);
     expect(creatureStats(g, g.cards[host]!)).toMatchObject({ power: 4, toughness: 4 });
     // Dégagée : le coût {Q} n'est plus payable.
     g = mana(g, "p1", "GGG");
-    expect(refuse(g, "p1", { type: "activateAbility", cardId: mantle, index: idx })).toMatch(/engagé/);
+    expect(refuse(g, "p1", { type: "activateAbility", cardId: host, index: 0 })).toMatch(/engagé/);
   });
 
   it("Tyvar : −2 meule trois cartes puis peut remettre une créature de valeur de mana 2 ou moins", () => {

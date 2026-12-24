@@ -21,7 +21,7 @@ import { V } from "./reducer-variables.js";
 import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
-import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
+import { controlsCommander, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
@@ -405,7 +405,6 @@ export function moveCardTo(
     card.cardId = card.originalCardId;
     delete card.originalCardId;
     delete card.bestowed;
-    delete card.unlocked;
   }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
   // The Eighth Doctor : « If this permanent would leave the battlefield… » ne vaut que pour le permanent que devient le sort.
@@ -584,6 +583,12 @@ export function moveCardTo(
   if (card.copyBaseId) {
     card.cardId = card.copyBaseId;
     delete card.copyBaseId;
+  }
+  // 709.5c : hors du champ de bataille, une Salle retrouve ses deux moitiés et perd ses désignations.
+  if (to !== "battlefield") {
+    const salle = g.cardData[card.cardId]?.salle;
+    if (salle) card.cardId = salle;
+    delete card.unlocked;
   }
   const wasPublic = isVisibleToAll(card);
   removeFromZone(g, card);
@@ -1017,8 +1022,9 @@ export function moveCardTo(
   if (card.faceDown && options.faceDownAs) card.faceDownAs = options.faceDownAs;
   else delete card.faceDownAs;
   // Salles (709.5d) : la moitié lancée arrive déverrouillée ; sinon aucune porte ne l'est.
-  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && isRoomData(g.cardData[card.originalCardId ?? card.cardId])) {
-    const cast = from === "stack" && !card.ability ? card.faceIndex : -1;
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && roomBase(g, card)) {
+    // Arrivée en copie d'une Salle (Copy Enchantment) : ce n'est pas une moitié de Salle qui a été lancée.
+    const cast = from === "stack" && !card.ability && !card.copyBaseId ? card.faceIndex : -1;
     setRoomDoors(g, card, [cast === 0, cast === 1]);
     // 709.5h : la porte donnée en arrivant déclenche aussi « When you unlock this door ».
     if (cast === 0 || cast === 1) emit(g, { type: "doorUnlocked", playerId: card.controllerId, cardId: card.instanceId, door: cast, full: false });

@@ -106,14 +106,13 @@ export function activateAbility(
       throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
     }
   }
-  // Umbral Mantle : {Q} dégage la créature équipée, qui doit donc être engagée (et ne plus avoir le mal d'invocation, 302.6).
-  const untapHost = cost.untapAttached && card.attachedTo ? g.cards[card.attachedTo] : undefined;
   if (cost.unattachSelf && !(card.attachedTo && g.cards[card.attachedTo]?.zone === "battlefield")) throw new ActionError(`${name} n'est attaché à aucune créature : on ne peut pas le détacher.`);
-  if (cost.untapAttached) {
-    if (!untapHost || untapHost.zone !== "battlefield") throw new ActionError(`${name} n'est attaché à aucune créature.`);
-    if (!untapHost.tapped) throw new ActionError(`${cardName(g, untapHost)} n'est pas engagé(e) : {Q} impossible.`);
-    if (untapHost.summoningSick && isCreature(g, untapHost) && !hasKeyword(g, untapHost, "Haste") && !abilitiesAsThoughHaste(g, untapHost.controllerId)) {
-      throw new ActionError(`${cardName(g, untapHost)} vient d'arriver : mal d'invocation.`);
+  // {Q} dégage le permanent, qui doit donc être engagé, sans le mal d'invocation s'il est une créature (107.6, 302.6). Avec {T} dans le même coût (Snow Mercy), il finit engagé.
+  const seDegage = !!cost.untapSelf && !cost.tap;
+  if (seDegage) {
+    if (!card.tapped) throw new ActionError(`${name} n'est pas engagé(e) : {Q} impossible.`);
+    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId)) {
+      throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
     }
   }
   if (cost.loyaltyX && (card.counters["loyalty"] ?? 0) < xPaid) throw new ActionError(`${name} n'a pas assez de loyauté pour retirer ${xPaid} marqueurs.`);
@@ -429,9 +428,9 @@ export function activateAbility(
     emitUnattached(g, card, before);
     costParts.push("en se détachant");
   }
-  if (untapHost) {
-    untap(g, untapHost);
-    costParts.push(`en dégageant ${cardName(g, untapHost)}`);
+  if (seDegage) {
+    untap(g, card);
+    costParts.push(`en dégageant ${name}`);
   }
   if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";

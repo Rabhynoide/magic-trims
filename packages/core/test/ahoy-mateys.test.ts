@@ -123,13 +123,17 @@ describe("Fathom Fleet Captain, Blood Money, Windfall", () => {
     return settle(act(g, "p1", { type: "castSpell", cardId: card }));
   };
   it("Fathom Fleet Captain : paie {2} et crée un jeton Pirate 2/2 seulement avec un autre Pirate non-jeton", () => {
-    const attaque = (autrePirate: boolean) => {
+    const attaque = (autrePirate: boolean, repart = false) => {
       let g = toMain(newTestGame(2));
       let capitaine: string;
       [g, capitaine] = put(g, "p1", real("Fathom Fleet Captain"));
-      if (autrePirate) [g] = put(g, "p1", real("Malcolm, Keen-Eyed Navigator", { power: "0", toughness: "1" }), 1);
+      let malcolm = "";
+      if (autrePirate) [g, malcolm] = put(g, "p1", real("Malcolm, Keen-Eyed Navigator", { power: "0", toughness: "1" }), 1);
       g = attackWith(g, "p1", [capitaine], "p2");
+      if (repart) g = act(g, "p1", { type: "moveCard", cardId: malcolm, to: "graveyard" });
       g = settle(g);
+      // 603.4 : la condition est revérifiée avant de proposer le paiement.
+      if (repart) expect(g.stack.some((id) => g.cards[id]!.ability?.awaitingDecision)).toBe(false);
       const p = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
       g = mana(g, "p1", "CC");
       if (p) g = act(g, "p1", { type: "decideOptional", cardId: p.instanceId, accept: true });
@@ -138,6 +142,7 @@ describe("Fathom Fleet Captain, Blood Money, Windfall", () => {
     };
     expect(attaque(true)).toBe(1);
     expect(attaque(false)).toBe(0);
+    expect(attaque(true, true)).toBe(0);
   });
   it("Blood Money : un Trésor engagé par créature non-jeton détruite", () => {
     let g = toMain(newTestGame(2));
@@ -265,6 +270,8 @@ describe("Icon of Ancestry", () => {
     g = act(g, "p1", { type: "chooseCards", cardId: pending.instanceId, cardIds: [top[0]!] });
     g = settle(g);
     expect(g.players.p1!.zones.hand.includes(top[0]!)).toBe(true);
+    // « You may reveal » : la carte prise est montrée à tous.
+    expect(g.log.some((l) => /révèle Corsaire/.test(l.message))).toBe(true);
     const lib = g.players.p1!.zones.library;
     expect(lib.slice(-2).sort()).toEqual([top[1]!, top[2]!].sort());
   });
@@ -406,6 +413,24 @@ describe("Zara, Renegade Recruiter", () => {
     expect(g.cards[proie]!.controllerId).toBe("p1");
     expect(g.cards[proie]!.tapped).toBe(true);
     expect(g.combat!.attackers[proie]).toBe("p2");
+  });
+
+  it("la créature peut attaquer un planeswalker de ce joueur (« that player or a planeswalker they control »)", () => {
+    let g = toMain(newTestGame(2));
+    let zara: string, walker: string;
+    [g, zara] = put(g, "p1", real("Zara, Renegade Recruiter"));
+    [g, walker] = put(g, "p2", real("Skeleton Crew", { name: "Marcheuse", typeLine: "Legendary Planeswalker — Jace", oracleText: "", loyalty: "4" }), 1);
+    g = structuredClone(g);
+    g.cards[walker]!.counters["loyalty"] = 4;
+    const proie = g.players.p2!.zones.hand[0]!;
+    g.cardData[g.cards[proie]!.cardId] = { ...real("Skeleton Crew", { name: "Proie", typeLine: "Creature — Bear", oracleText: "" }), id: g.cards[proie]!.cardId };
+    g = attackWith(g, "p1", [zara], "p2");
+    for (let i = 0; i < 12 && !g.stack.some((id) => g.cards[id]!.cardChoice) && g.priority; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+    g = act(g, "p1", { type: "chooseCards", cardId: g.stack.find((id) => g.cards[id]!.cardChoice)!, cardIds: [proie] });
+    for (let i = 0; i < 12 && !g.replacementChoice && g.stack.length > 0 && g.priority; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+    expect(g.replacementChoice!.options.map((o) => o.id)).toEqual(["p2", walker]);
+    g = act(g, "p1", { type: "chooseReplacement", optionId: walker });
+    expect(g.combat!.attackers[proie]).toBe(walker);
   });
 });
 

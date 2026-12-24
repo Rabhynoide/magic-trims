@@ -12,7 +12,7 @@ import { askReplacementChoice } from "../replacement.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, card, player, allMatching } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, amountOf, card, player, allMatching } = c;
   switch (effect.type) {
     case "lifeLockTurn":
       caster.lifeLockTurn = g.turn.number;
@@ -55,13 +55,15 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "extraTurn": {
       const players = effect.who === "you" ? [caster] : whoOf(effect.who);
+      const tours = effect.count === undefined ? 1 : Math.max(0, amountOf(effect.count));
+      if (tours === 0) break;
       for (const p of players) {
         if (p.hasConceded) continue;
-        for (let i = 0; i < (effect.count ?? 1); i++) {
+        for (let i = 0; i < tours; i++) {
           (g.extraTurns ??= []).push(p.id);
           if (effect.skipUntap || effect.noSchemes) (g.extraTurnRules ??= []).push({ index: g.extraTurns.length - 1, ...(effect.skipUntap ? { skipUntap: true } : {}), ...(effect.noSchemes ? { noSchemes: true } : {}) });
         }
-        log(g, null, `${p.name} prendra ${effect.count && effect.count > 1 ? `${effect.count} tours supplémentaires` : "un tour supplémentaire"} après celui-ci.`);
+        log(g, null, `${p.name} prendra ${tours > 1 ? `${tours} tours supplémentaires` : "un tour supplémentaire"} après celui-ci.`);
       }
       break;
     }

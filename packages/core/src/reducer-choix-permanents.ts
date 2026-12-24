@@ -135,7 +135,7 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
     const gaining = new Set<string>();
     for (const earlier of card.pause ? [] : effects.slice(0, index)) {
       if (earlier.type === "counterTarget" && earlier.count > 0 && legal[earlier.target] && targets[earlier.target]?.kind === "card") gaining.add((targets[earlier.target] as { id: string }).id);
-      if (earlier.type === "counterAll" && earlier.count > 0) {
+      if (earlier.type === "counterAll" && (typeof earlier.count !== "number" || earlier.count > 0)) {
         for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) if (matchesPermanent(g, g.cards[id]!, earlier.filter, controller.id)) gaining.add(id);
       }
       if (earlier.type === "counterSelf" && earlier.count > 0 && card.ability?.sourceId) gaining.add(card.ability.sourceId);

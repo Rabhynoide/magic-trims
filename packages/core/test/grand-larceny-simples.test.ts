@@ -418,6 +418,19 @@ describe("Grand Larceny : cartes simples", () => {
     expect(zoneOf(g, theirs)).toBe("graveyard");
   });
 
+  it("Bladegriff Prototype : à quatre joueurs, le contrôleur désigne l'adversaire qui choisit à la place du joueur parti (800.4g)", () => {
+    let g = toMain(newTestGame(4));
+    let griff: string;
+    [g, griff] = put(g, "p1", real("Bladegriff Prototype", { power: "3", toughness: "3" }));
+    [g] = put(g, "p3", bear("Petit"));
+    g = attackAndHit(g, griff, () => null);
+    g = act(g, "p2", { type: "concede" });
+    expect(g.replacementChoice).toMatchObject({ playerId: "p1" });
+    expect(g.replacementChoice!.options.map((o) => o.id)).toEqual(["p3", "p4"]);
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "p4" });
+    expect(g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)?.ability?.targetChooser).toBe("p4");
+  });
+
   it("Gonti, Canny Acquisitor, Doc Aurlock et Sage of the Beyond : réductions de coût selon la zone d'origine et le propriétaire", () => {
     const spell = (zone?: string, ownerId?: string) => ({ typeLine: "Instant", colors: ["U"], oracleText: "", zone, ownerId });
     let g = toMain(newTestGame(2));
