@@ -490,7 +490,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     const f = spec.graveyard;
     if (!f) return false;
     if (f.whose === "you" && card.ownerId !== casterId) return false;
-    if (f.whose === "opponent" && card.ownerId === casterId) return false;
+    if (f.whose === "opponent" && areTeammates(g, card.ownerId, casterId)) return false;
     // Rakshasa Debaser : le cimetière du joueur que la source attaque (506.2 ; un planeswalker attaqué compte pour son contrôleur).
     if (f.whose === "defending") {
       const src = sourceId ? g.cards[sourceId] : undefined;

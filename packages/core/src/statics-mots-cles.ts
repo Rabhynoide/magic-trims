@@ -1,3 +1,4 @@
+import { isActivePlayer } from "./modes.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
@@ -450,7 +451,7 @@ export function grantedFlashbackCost(g: GameState, card: CardInstance): string |
     if (src.controllerId !== card.ownerId) continue;
     for (const st of staticsOf(g, src)) {
       if (st.kind !== "graveyardFlashback" || !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
-      if (st.yourTurn && g.turn.activePlayerId !== card.ownerId) continue;
+      if (st.yourTurn && !isActivePlayer(g, card.ownerId)) continue;
       return cost;
     }
   }
@@ -467,7 +468,7 @@ export function grantedRetrace(g: GameState, card: CardInstance): boolean {
     if (src.controllerId !== card.ownerId) continue;
     for (const st of staticsOf(g, src)) {
       if (st.kind !== "graveyardRetrace") continue;
-      if (st.yourTurn && g.turn.activePlayerId !== card.ownerId) continue;
+      if (st.yourTurn && !isActivePlayer(g, card.ownerId)) continue;
       const land = /\bLand\b/.test(typeLine);
       const permanent = RE_TYPE_PERMANENT.test(typeLine);
       if (st.what === "permanent" ? permanent : st.what === "nonland" ? !land : permanent && !land) return true;
