@@ -546,7 +546,7 @@ function spreadAttacks(g: GameState, botId: PlayerId, attackers: BotAttack[], ok
 function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
   const ready = attackersOf(g, botId);
   const foePower = foes.reduce((sum, f) => sum + untappedCreatures(g, f).reduce((a, c) => a + Math.max(0, creatureStats(g, c).power), 0), 0);
-  // Fin de partie : plus le tour avance (la limite des campagnes est de 60 tours, tous joueurs confondus), plus le bot
+  // Fin de partie : plus le tour avance (tours de tous les joueurs confondus ; une victoire sur deux tombe avant le tour 40), plus le bot
   // accepte de s'exposer à la riposte (puissance adverse jusqu'à 1,5 puis 3 fois sa vie), jusqu'à tout engager en fin de partie.
   const exposure = g.turn.number >= 40 ? Infinity : g.turn.number >= 32 ? 3 : g.turn.number >= 24 ? 1.5 : 0;
   const late = foePower < g.players[botId]!.life * exposure;

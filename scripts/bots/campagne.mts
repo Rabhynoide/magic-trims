@@ -12,7 +12,7 @@
 //   Importés et connexion au groupe : lus dans miroir-campagne.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
 //   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, la campagne continue.
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel ») · --duree-partie S (300, durée maximale d'une partie avant « gel »)
-//   --max-tours N (60) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
+//   --max-tours N (100, tours de tous les joueurs confondus) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
 // Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
 // Taux de victoire : à la fin d'une campagne complète à 4 joueurs, met à jour packages/core/src/deck/mesure-campagne.ts (liste des decks de l'appli ;
 //   scripts/bots/taux-victoire.mts) : fichier à commiter ensuite. --sans-taux pour ne pas y toucher.
@@ -154,7 +154,7 @@ for (let k = 0; k < config.parties; k++) {
     plan.push({ cle: `${decks[d]!.name}#${k}`, graine: (config.graine + d * 100003 + k) >>> 0, ordre, siege, deck: d });
   }
 }
-const maxTours = num("max-tours", 60), maxActions = num("max-actions", 20000), delai = num("delai", 60) * 1000, dureePartie = num("duree-partie", 300) * 1000;
+const maxTours = num("max-tours", 100), maxActions = num("max-actions", 20000), delai = num("delai", 60) * 1000, dureePartie = num("duree-partie", 300) * 1000;
 const botTimeMs = opt("temps-ia") === undefined ? undefined : num("temps-ia", 0);
 const demande = (j: Job) => ({ decks: j.ordre.map((i) => decks[i]!), seed: j.graine, maxActions, maxTurns: maxTours, bots: j.ordre.map(() => ia), botTimeMs, checkInvariants: true, collectStats: true });
 

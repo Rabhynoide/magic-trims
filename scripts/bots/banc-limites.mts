@@ -1,6 +1,6 @@
 // Banc des parties sans vainqueur (#456) : rejoue avec le code actuel les parties « limite » d'une ou plusieurs campagnes
 // (mêmes decks, même ordre, même graine, bot « test »), et compte celles qui se terminent maintenant.
-//   npx tsx scripts/bots/banc-limites.mts <dossier de campagne>[ …] [--fils N] [--max-tours 60] [--bilan] [--echantillon N]
+//   npx tsx scripts/bots/banc-limites.mts <dossier de campagne>[ …] [--fils N] [--max-tours 100] [--bilan] [--echantillon N]
 // Les replays (`replays/*-limite.jsonl.gz`) portent les decks : aucun deck importé n'est nécessaire. Les actions enregistrées ne
 // sont pas rejouées (le code a changé depuis) : seule la donne de départ est la même. --bilan : plateaux de fin des parties encore à la limite.
 import { readdirSync, readFileSync } from "node:fs";
@@ -16,7 +16,7 @@ const opt = (name: string): string | undefined => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const dossiers = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
-const maxTurns = Number(opt("max-tours") ?? 60);
+const maxTurns = Number(opt("max-tours") ?? 100);
 const bilan = args.includes("--bilan");
 
 interface Cas { nom: string; decks: SimDeck[]; seed: number }

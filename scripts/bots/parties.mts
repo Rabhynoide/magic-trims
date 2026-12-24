@@ -4,7 +4,7 @@
 // Decks : sous-chaîne du nom d'un préconstruit (packages/app/src/renderer/src/data/precons.json), ou `@liste.txt`
 // (liste Moxfield / Archidekt…). Les cartes viennent du bulk Oracle de Scryfall en cache (scripts/photo-moteur/oracle-cache.mts).
 // Options : --parties N (10) · --graine S (aléatoire ; la partie i prend S+i) · --sortie DOSSIER (défaut : <tmp>/magic-trims-parties, hors dépôt)
-//           --max-actions N (20000) · --max-tours N (60) · --tourner (tourne les decks d'une partie à l'autre : place de départ équilibrée)
+//           --max-actions N (20000) · --max-tours N (100) · --tourner (tourne les decks d'une partie à l'autre : place de départ équilibrée)
 //           --fils N (un par cœur) : parties jouées en même temps, chacune dans un thread
 //           --ia evalue,simple : le bot de chaque deck (simple par défaut ; evalue = recherche à un coup ; recherche = manches jouées
 //           quelques tours plus loin, packages/core/src/ia/) · --temps-ia MS : temps de réflexion par décision de ces bots
@@ -59,7 +59,7 @@ const { decks } = await loadDecks(specs);
 const parties = num("parties", 10);
 const baseSeed = num("graine", (Math.random() * 2 ** 31) >>> 0);
 const maxActions = num("max-actions", 20_000);
-const maxTurns = num("max-tours", 60);
+const maxTurns = num("max-tours", 100);
 const timeoutMs = num("delai", 60) * 1000, dureePartieMs = num("duree-partie", 300) * 1000;
 const rotate = args.includes("--tourner");
 const iaArg = (opt("ia") ?? "").split(",").map((s) => s.trim()).filter(Boolean);

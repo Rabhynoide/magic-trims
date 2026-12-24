@@ -4,9 +4,11 @@
  * (ou sa zone de commandement), on mélange, chacun repioche sept cartes et peut faire un mulligan ; le joueur qui a recommencé la partie joue
  * en premier (727.1a). Les cartes laissées en exil arrivent sur le champ de bataille sous son contrôle juste avant le premier dégagement (727.4).
  */
+import { editCardOf } from "./etat-copie.js";
 import { baseDataId } from "./invariants.js";
 import { emptyPool } from "./mana.js";
-import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
+import { playersChoosingOpeningHand } from "./modes.js";
+import { log, moveCardTo, newInstance, plural, shuffleZone } from "./reducer.js";
 import { faceUpSchemes, schemeToBottom } from "./reducer-machinations.js";
 import type { CardInstanceId, GameState, PlayerState, Zone } from "./types.js";
 
@@ -87,8 +89,29 @@ export function performRestart(g: GameState): void {
     if (p.zones.schemes.length > 0) shuffleZone(g, p.zones.schemes);
     for (let i = 0; i < OPENING_HAND_SIZE && p.zones.library.length > 0; i++) moveCardTo(g, p.zones.library[0]!, "hand", "top");
   }
-  // 727.4 : la suite de l'effet, juste avant le premier dégagement.
-  const back: CardInstanceId[] = pending.putOnBattlefield ? pending.keep.filter((cardId) => g.cards[cardId]?.zone === "exile") : [];
-  for (const cardId of back) moveCardTo(g, cardId, "battlefield", "top", { controllerId: pending.controllerId });
-  log(g, null, `La partie est recommencée (727) : ${g.players[pending.controllerId]!.name} joue en premier. Chacun garde sa main de départ ou prend un mulligan.${back.length > 0 ? ` ${back.length} carte(s) laissée(s) en exil arrivent sur le champ de bataille sous son contrôle.` : ""}`);
+  // 727.4 : la suite de l'effet attend que chacun ait gardé sa main (`finishRestart`).
+  if (pending.putOnBattlefield && pending.keep.length > 0) g.restartReturn = { controllerId: pending.controllerId, cardIds: [...pending.keep] };
+  log(g, null, `La partie est recommencée (727) : ${g.players[pending.controllerId]!.name} joue en premier. Chacun garde sa main de départ ou prend un mulligan.`);
+}
+
+/**
+ * 727.4 : une fois toutes les mains de départ gardées, juste avant le premier dégagement, les cartes laissées en exil arrivent sur le champ
+ * de bataille ; leurs capacités déclenchées vont ensuite sur la pile à l'entretien. Avant la fin des mulligans, l'ordre de ces capacités
+ * et leurs cibles étaient demandés alors que seul le choix des mains est permis : plus personne ne pouvait jouer (#456).
+ */
+export function finishRestart(g: GameState): void {
+  const pending = g.restartReturn;
+  if (!pending || playersChoosingOpeningHand(g).length > 0) return;
+  delete g.restartReturn;
+  // 800.4a : l'effet d'un joueur qui a quitté la partie ne met plus rien sur le champ de bataille.
+  if (g.players[pending.controllerId]!.hasConceded) return;
+  const back = pending.cardIds.filter((id) => g.cards[id]?.zone === "exile");
+  if (back.length === 0) return;
+  log(g, null, `${plural(back.length, "carte")} laissée${back.length > 1 ? "s" : ""} en exil ${back.length > 1 ? "arrivent" : "arrive"} sur le champ de bataille sous le contrôle de ${g.players[pending.controllerId]!.name}.`);
+  for (const id of back) {
+    moveCardTo(g, id, "battlefield", "top", { controllerId: pending.controllerId });
+    // 302.6 : contrôlée sans interruption depuis le début de son premier tour, une créature peut attaquer.
+    const card = g.cards[id];
+    if (card?.zone === "battlefield") delete editCardOf(g, card).summoningSick;
+  }
 }
