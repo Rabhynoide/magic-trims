@@ -1,7 +1,7 @@
 import { matchesPermanent, type Effect } from "./effects.js";
 import { countValue } from "./statics.js";
 import { type GameState, type PlayerId } from "./types.js";
-import { BOTTOM_ORDER_LABEL, WORD_OPTION, actingPermanent, askOrder, conniveKey, inChosenOrder, orderKey, pileOpponentKey, pilePickKey, pileSplitKey } from "./reducer-effets.js";
+import { BOTTOM_ORDER_LABEL, WORD_OPTION, actingPermanent, apnapRank, askOrder, conniveKey, inChosenOrder, orderKey, pileOpponentKey, pilePickKey, pileSplitKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { cardName, drawCards, log, names } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
@@ -58,7 +58,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     if (!st.players) {
       // Starseer Mentor : seul l'adversaire visé (si la cible est devenue illégale, personne : 608.2b).
       const tgt = effect.target !== undefined ? targets[effect.target] : undefined;
-      st.players = effect.event ? (card.ability?.eventPlayerId ? [card.ability.eventPlayerId] : []) : effect.target !== undefined ? (tgt?.kind === "player" && legal[effect.target] ? [tgt.id] : []) : opponentsOf(g, controller.id).map((p) => p.id);
+      st.players = effect.event ? (card.ability?.eventPlayerId ? [card.ability.eventPlayerId] : []) : effect.target !== undefined ? (tgt?.kind === "player" && legal[effect.target] ? [tgt.id] : []) : effect.each ? [...g.turnOrder].sort((a, b) => apnapRank(g, a) - apnapRank(g, b)) : opponentsOf(g, controller.id).map((p) => p.id);
     }
     // Tomb Blade : la perte se compte chez le joueur qui choisit, au moment où elle a lieu (608.2h).
     const perte = (id: PlayerId) => (effect.lifeCount ? Math.max(0, countValue(g, effect.lifeCount, { ...(g.cards[card.ability?.sourceId ?? ""] ?? card), controllerId: id })) : effect.life);
@@ -90,7 +90,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
           continue;
         }
         const opp = g.players[opps[st.player]!]!;
-        const options = effect.sacrifice ? opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...effect.sacrifice!, controller: "you" }, opp.id)) : [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
+        const options = effect.discardOnly ? [...opp.zones.hand] : effect.sacrifice ? opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...effect.sacrifice!, controller: "you" }, opp.id)) : [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
         if (options.length === 0) {
           // Rien à sacrifier ni à défausser : il perd les PV.
           changeLife(g, opp.id, -perte(opp.id));
@@ -103,7 +103,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
           options: [card.instanceId, ...options],
           min: 1,
           max: 1,
-          label: effect.sacrifice ? `${cardName(g, card)} : perdre ${perte(opp.id)} PV (choisis la capacité) ou sacrifier un permanent (choisis-le)` : `${cardName(g, card)} : perdre ${effect.life} PV (choisis le sort), sacrifier un permanent non-terrain, ou défausser une carte (choisis-la)`,
+          label: effect.discardOnly ? `${cardName(g, card)} : perdre ${effect.life} PV (choisis le sort) ou défausser une carte (choisis-la)` : effect.sacrifice ? `${cardName(g, card)} : perdre ${perte(opp.id)} PV (choisis la capacité) ou sacrifier un permanent (choisis-le)` : `${cardName(g, card)} : perdre ${effect.life} PV (choisis le sort), sacrifier un permanent non-terrain, ou défausser une carte (choisis-la)`,
           playerId: opp.id,
         };
         return true;

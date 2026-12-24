@@ -418,7 +418,7 @@ export function conditionMatches(
         const dealer = g.cards[event.cardId];
         if (!dealer || !colorsOf(g, dealer).includes(c.color)) return false;
       }
-      if (c.yourTurn && g.turn.activePlayerId !== source.controllerId) return false;
+      if (c.yourTurn && !isActivePlayer(g, source.controllerId)) return false;
       if (c.creature) {
         const dealer = g.cards[event.cardId];
         const tl = dealer?.zone === "battlefield" ? cardTypeLine(g, dealer) : event.was ? (g.cardData[event.was.dataId]?.faces?.[event.was.faceIndex]?.typeLine ?? g.cardData[event.was.dataId]?.typeLine ?? "") : "";

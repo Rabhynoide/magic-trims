@@ -1,4 +1,4 @@
-import { areTeammates, teamOf } from "./modes.js";
+import { areTeammates, teamOf, isActivePlayer } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { basePT } from "./layers.js";
@@ -478,13 +478,13 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return attacked || (cond.state === "attackedOrBlockedThisCombat" && !!(combat.blockers[id] || combat.formerBlockers?.[id]));
         }
         case "yourTurn":
-          return g.turn.activePlayerId === source.controllerId;
+          return isActivePlayer(g, source.controllerId);
         case "firstCombatPhase":
           return (g.turn.combats ?? 0) <= 1;
         case "firstCombatPhaseYourTurn":
-          return (g.turn.combats ?? 0) <= 1 && g.turn.activePlayerId === source.controllerId;
+          return (g.turn.combats ?? 0) <= 1 && isActivePlayer(g, source.controllerId);
         case "yourMainPhase":
-          return g.turn.activePlayerId === source.controllerId && (g.turn.step === "main1" || g.turn.step === "main2");
+          return isActivePlayer(g, source.controllerId) && (g.turn.step === "main1" || g.turn.step === "main2");
         case "opponentTurn":
           return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
         case "notInCombat":

@@ -1,3 +1,4 @@
+import { isActivePlayer } from "../modes.js";
 import { editCard } from "../etat-copie.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -176,7 +177,7 @@ export function exileesAinsi(c: EffectContext): CardInstanceId[] {
 
 /** Le joueur peut-il jouer un terrain pendant cette résolution (305.2, 305.3 : pendant son tour, s'il lui reste un jeu de terrain) ? */
 function peutJouerTerrain(g: GameState, playerId: PlayerId): boolean {
-  return g.turn.activePlayerId === playerId && g.players[playerId]!.landsPlayed < landPlaysAllowed(g, playerId) && !cantPlayLands(g, playerId);
+  return isActivePlayer(g, playerId) && g.players[playerId]!.landsPlayed < landPlaysAllowed(g, playerId) && !cantPlayLands(g, playerId);
 }
 
 function jouerTerrainAinsi(c: EffectContext, id: CardInstanceId): void {

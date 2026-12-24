@@ -627,6 +627,8 @@ export interface CardInstance {
   monstrous?: boolean;
   /** Cavalier of Gales : la pioche qui précède le choix des cartes à remettre est faite. */
   drewFirst?: boolean;
+  /** Les cartes piochées et révélées par le `drawFirst` de « cast one of them » (Mad Wizard's Lair). */
+  drawnForCast?: CardInstanceId[];
   /** Combien de cartes ont vraiment été piochées à ce moment-là (« drawn this way »). */
   drewCount?: number;
   /** Mindclaw Shaman : la main du joueur ciblé a été révélée avant le choix du sort à lancer (608.2c). */

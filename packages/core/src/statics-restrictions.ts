@@ -1,4 +1,4 @@
-import { areTeammates, setCannotLoseHook } from "./modes.js";
+import { areTeammates, setCannotLoseHook, isActivePlayer } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
@@ -189,7 +189,7 @@ export function castWhenError(g: GameState, playerId: PlayerId, card: CardInstan
   const source = { ...card, controllerId: playerId };
   for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
     if (s.kind !== "castWhen") continue;
-    const mine = g.turn.activePlayerId === playerId || areTeammates(g, g.turn.activePlayerId, playerId);
+    const mine = isActivePlayer(g, playerId);
     const ok =
       (!s.steps || s.steps.includes(g.turn.step)) &&
       (s.turn === undefined || (s.turn === "you" ? mine : !mine)) &&
