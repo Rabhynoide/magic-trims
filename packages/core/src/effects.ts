@@ -107,7 +107,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.)|\. if ([^.•]+), choose both instead\.)\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.)|\. if ([^.•]+), choose both instead\.|(\. if (?:~|this spell) was kicked, choose any number instead\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -116,7 +116,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     const kind = modal[2]!.toLowerCase();
     const min = kind === "two" ? 2 : kind === "three" ? 3 : kind === "four" ? 4 : kind === "five" ? 5 : kind === "any number" ? 0 : 1;
     const list: { label: string; effects: Effect[]; targets?: TargetSpec[] }[] = [];
-    const bullets = modal[6]!.split("•").map((b) => b.trim()).filter(Boolean);
+    const bullets = modal[7]!.split("•").map((b) => b.trim()).filter(Boolean);
     // Blood on the Snow : la ligne « Then … » qui suit la dernière puce vaut pour chaque mode choisi (700.2), pas pour la seule dernière puce.
     let common: Effect[] = [];
     const lastBullet = bullets.at(-1);
@@ -140,7 +140,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     if (modal[5] && (!allIf || list.some((mode) => mode.targets))) result.unknown.push(`If ${modal[5]}, choose both instead.`);
     // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
     const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
-    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(allIf ? { allIf } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}), ...(/choose one that hasn't been chosen this turn/i.test(oracleText) ? { exclusiveThisTurn: true } : {}) };
+    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(allIf ? { allIf } : {}), ...(modal[6] ? { maxIfKicked: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}), ...(/choose one that hasn't been chosen this turn/i.test(oracleText) ? { exclusiveThisTurn: true } : {}) };
     return result;
   }
   // Contexte de lecture (lecteurs/contexte.ts) : résultat, aides de cible, conditions en attente. Les phrases sont lues par les
@@ -264,7 +264,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   if (!options.relecture) for (let i = result.effects.length - 1; i > 0; i--) {
     const e = result.effects[i]!;
     const prev = result.effects[i - 1]!;
-    if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls) {
+    if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls && prev.ifKicked === e.ifKicked) {
       e.drawFirst = prev.count;
       // Ancient Excavation : « discard a card for each card drawn this way » : les cartes vraiment piochées (608.2c).
       if (typeof e.countAmount === "object" && "q" in e.countAmount && "thisWay" in e.countAmount.q) {

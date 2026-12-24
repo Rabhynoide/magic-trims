@@ -621,8 +621,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
 
 /** Les modes ont-ils des cibles (et se choisissent donc en lançant le sort ou en mettant la capacité sur la pile) ? */
 /** Le nombre maximal de modes, selon que le lanceur contrôle un commandant. */
-export function modesMax(modes: NonNullable<SpellEffects["modes"]>, controlsCommander: boolean): number {
-  if (modes.entwine) return modes.list.length;
+export function modesMax(modes: NonNullable<SpellEffects["modes"]>, controlsCommander: boolean, kicked = false): number {
+  if (modes.entwine || (kicked && modes.maxIfKicked)) return modes.list.length;
   return controlsCommander && modes.maxWithCommander ? modes.maxWithCommander : modes.max;
 }
 

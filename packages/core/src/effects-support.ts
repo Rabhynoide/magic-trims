@@ -134,7 +134,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Kicker\s*[—–-]/i.test(line)) {
     const info = kickerInfo({ oracleText: line } as CardData);
     const filter = info?.sacrifice ?? info?.tap;
-    if (filter && parsePermanentFilter(filter)) return { title: "Kicker", status: "auto" };
+    if ((filter && parsePermanentFilter(filter)) || info?.extra?.length) return { title: "Kicker", status: "auto" };
   }
   // Toski : « This spell can't be countered. » (appliqué par `cantBeCountered`, qui lit le texte de la carte sur la pile).
   if (/^(?:This spell|~) can't be countered\.?$/i.test(line)) return { title: "Ne peut pas être contrecarré", status: "auto" };

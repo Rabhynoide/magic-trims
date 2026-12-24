@@ -109,7 +109,7 @@ export type EffectPart2 =
   /** Vislor Turlough : un adversaire choisi en prend le contrôle (ou non : « you may ») ; provoquée tant qu'il la contrôle. */
   | { type: "donateSelfGoaded" }
   | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean; /** « until ~ leaves the battlefield » (The Moment) ; `tapped` : « can't phase in for as long as ~ remains tapped » (The Pandorica). */ until?: "leaves" | "tapped" }
-  | { type: "phaseOutAll"; filter: PermanentFilter; until?: "leaves"; /** Out of Time : « Put a time counter on ~ for each creature that phased out this way ». */ countersPerPhased?: string }
+  | { type: "phaseOutAll"; filter: PermanentFilter; /** Seulement les permanents du joueur ciblé (n° de cible). */ ofTarget?: number; until?: "leaves"; /** Out of Time : « Put a time counter on ~ for each creature that phased out this way ». */ countersPerPhased?: string }
   /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
   | { type: "phaseOutProliferated" }
   /** Flare of Fortitude : « Until end of turn, your life total can't change » (614, 119.7 : ni gain ni perte jusqu'à la fin du tour). */

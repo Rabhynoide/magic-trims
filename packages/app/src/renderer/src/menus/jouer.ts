@@ -236,7 +236,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let modes: number[] | undefined;
           if (parsed?.modes && modesAtCast(parsed)) {
             const withCommander = view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false;
-            const picked = await ui.chooseModes(`Modes de ${f.name}`, parsed.modes.list.map((m) => m.label), parsed.modes.min, modesMax(parsed.modes, withCommander), parsed.modes.repeat);
+            const picked = await ui.chooseModes(`Modes de ${f.name}`, parsed.modes.list.map((m) => m.label), parsed.modes.min, modesMax(parsed.modes, withCommander, !!kicked), parsed.modes.repeat);
             if (!picked) return;
             modes = picked;
           }
@@ -579,6 +579,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         items.push({ label: `Lancer ${f.name} avec les deux kickers (${kicker.options.join(" et ")})`, onClick: cast(false, undefined, undefined, kicker.options.map((_, i) => i)) });
       } else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
+      else if (kicker?.extra) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana ?? ""} (${kicker.extra.map(extraCostLabel).join(", ")})`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
       // Cadeau (702.174) : promis à un adversaire en lançant le sort.
       const giftLine = /^Gift (an? [^(\n]+?)\s*(?:\(|$)/m.exec(faceText);
