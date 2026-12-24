@@ -132,7 +132,7 @@ export type EffectPart9 =
   /** « You may reveal it / that card » (kinship) : `ifTop.pris` dit s'il l'a fait. */
   | { type: "topReveal"; may?: true }
   /** « That creature gains haste [until end of turn] » : la carte que `topTake` vient de mettre sur le champ de bataille. */
-  | { type: "topGain"; keywords: string[]; forever?: true }
+  | { type: "topGain"; keywords: string[]; forever?: true; /** « until your next turn » (611.2b). */ nextTurn?: true }
   /**
    * Capacité retardée sur un objet (603.7), brique commune « <action> it at the beginning of the next end step / at end of combat » :
    * Brackwater Elemental (« sacrifice it … »), Clockwork Dragon (« remove a +1/+1 counter from it at end of combat »), Saltskitter (« return it to the battlefield … »).

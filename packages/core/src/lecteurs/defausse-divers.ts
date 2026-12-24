@@ -355,5 +355,26 @@ export function lireDefausseDivers(c: Lecture): boolean {
     c.repeatProcessX = false;
     return true;
   }
+  // Veils of Fear, Sandfall Cell : « each player loses 2 life unless they discard a card / sacrifice a creature, artifact, or land of their choice ».
+  if ((m = /^each (player|opponent) loses (\d+) life unless (?:they|that player) discards? a card$/i.exec(s))) {
+    result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, discardOnly: true, ...(m[1]!.toLowerCase() === "player" ? { each: true as const } : {}) });
+    return true;
+  }
+  if ((m = /^each (player|opponent) loses (\d+) life unless (?:they|that player) sacrifices? an? (.+?)(?: of their choice)?$/i.exec(s))) {
+    const sacrifice = parsePermanentFilter(m[3]!);
+    if (sacrifice) {
+      result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, sacrifice, ...(m[1]!.toLowerCase() === "player" ? { each: true as const } : {}) });
+      return true;
+    }
+  }
+  // Oubliette : « discard a card and sacrifice a creature, an artifact, and a land » : une instruction par élément (608.2c).
+  if ((m = /^(discard a card and )?sacrifice (an? \w+), (an? \w+), and (an? \w+)$/i.exec(s))) {
+    const phrases = [...(m[1] ? ["Discard a card."] : []), ...[m[2]!, m[3]!, m[4]!].map((x) => `Sacrifice ${x}.`)];
+    const r = parseSpellEffects(phrases.join(" "), cardName);
+    if (r.unknown.length === 0 && r.targets.length === 0) {
+      result.effects.push(...r.effects);
+      return true;
+    }
+  }
   return false;
 }

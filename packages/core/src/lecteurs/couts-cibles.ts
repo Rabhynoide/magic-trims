@@ -418,6 +418,12 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "eachDealsDamage", filter, amount: amount(m[2]!) as number, to: /^that/i.test(m[3]!) ? "event" : target(playerTarget(m[3]!) as TargetSpec) });
     return true;
   }
+  // Mad Wizard's Lair : « Draw three cards and reveal them. You may cast one of them without paying its mana cost. » (608.2g).
+  if ((m = new RegExp(`^draw ${NUM} cards and reveal them$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && /^you may cast one of them without paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    result.effects.push({ type: "castFromHandFree", drawFirst: amount(m[1]!) as number, drawnOnly: true });
+    followUps.push(/^you may cast one of them without paying its mana cost$/i);
+    return true;
+  }
   // Geode Golem : « you may cast your commander from the command zone without paying its mana cost ».
   if (/^(?:you may )?cast your commander from the command zone without paying its mana cost$/i.test(s)) {
     result.effects.push({ type: "castCommanderFree" });

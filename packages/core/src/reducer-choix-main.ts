@@ -200,8 +200,17 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   // Rishkar's Expertise : on pioche, puis on peut choisir un sort de sa main de valeur de mana bornée (lancé pendant la résolution).
   if (effect.type === "castFromHandFree") {
     if (effect.drawFirst !== undefined && !card.drewFirst) {
+      const avant = new Set(controller.zones.hand);
       drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card));
       card.drewFirst = true;
+      if (effect.drawnOnly) {
+        card.drawnForCast = controller.zones.hand.filter((id) => !avant.has(id));
+        for (const id of card.drawnForCast) addRevealed(g, g.cards[id]!, g.turnOrder);
+        if (card.drawnForCast.length > 0) {
+          announceReveal(g, controller.id, card.drawnForCast);
+          log(g, null, `${controller.name} révèle ${card.drawnForCast.map((id) => cardName(g, g.cards[id]!)).join(", ")}.`);
+        }
+      }
     }
     // Mindclaw Shaman : les cartes de la main révélée du joueur ciblé (instants et rêves).
     if (effect.revealedOf) {
@@ -239,6 +248,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       return true;
     }
     const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {
+      if (effect.drawnOnly && !card.drawnForCast?.includes(id)) return false;
       const d = g.cardData[g.cards[id]!.cardId];
       const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
       return !!d && !/\bLand\b/.test(t) && (effect.maxMv === undefined || d.manaValue <= effect.maxMv) && (!effect.subtype || typeLineHasCreatureType(t, d.faces?.[0]?.oracleText ?? d.oracleText ?? "", effect.subtype)) && (!effect.suspendCost || !!suspendInfo(d, 0)) && (!effect.types || effect.types.some((ty) => new RegExp(`\\b${ty}\\b`, "i").test(t)));
