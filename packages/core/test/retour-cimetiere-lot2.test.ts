@@ -115,7 +115,6 @@ describe("Retour depuis le cimetière, lot 2", () => {
     [g, ids] = cimetiere(g, "p1", epee);
     [g, id] = lancer(g, real("Magnetic Snuffler"), { C: 5 });
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: id }));
-    if (g.pendingTriggerTargets) g = resolveAll(act(g, "p1", { type: "chooseTriggerTargets", targets: [carte(ids[0]!)] }));
     expect(g.cards[ids[0]!]!.attachedTo).toBe(id);
 
     let boon: string;
