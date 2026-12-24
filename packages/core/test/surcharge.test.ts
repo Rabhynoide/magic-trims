@@ -64,7 +64,7 @@ describe("Surcharge : lecture", () => {
     expect(normal.targets).toHaveLength(1);
     const over = parseSpellEffects(rift.oracleText, rift.name, { alternative: true });
     expect(over.targets).toHaveLength(0);
-    expect(over.effects).toEqual([{ type: "bounceAll", filter: { types: [], notTypes: ["land"], controller: "opponent" } }]);
+    expect(over.effects).toEqual([{ type: "bounceAll", filter: { types: [], notTypes: ["land"], controller: "notYou" } }]);
     expect(over.unknown).toEqual([]);
     expect(cardSupport(rift).level).toBe("full");
     expect(abilityReport(rift).map((i) => i.status)).toEqual(["auto", "auto"]);
