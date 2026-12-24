@@ -43,7 +43,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       return;
     }
     const choisies = card.targets!;
-    const { targets, legal } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)));
+    const { targets, legal } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
     // Toutes ses cibles sont devenues invalides : le sort ne fait rien (règle 608.2b).
     if (targets.length > 0 && legal.every((ok) => !ok)) {
       moveCardTo(g, id, "graveyard", "top");

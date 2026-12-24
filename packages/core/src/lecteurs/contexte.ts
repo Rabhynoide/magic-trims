@@ -285,8 +285,9 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     let m: RegExpExecArray | null;
     if ((m = /^any number of (other )?(targets|target .+)$/i.exec(what))) {
       const sp = spec(m[2]!);
+      // 601.2d : chaque cible reçoit au moins 1, donc au plus `total` emplacements.
       // Broodlord : « any number of other target creatures you control » (pas la source).
-      return sp ? { spec: m[1] ? { ...sp, another: true } : sp, slots: 1, anyNumber: true } : null;
+      return sp ? { spec: { ...sp, ...(m[1] ? { another: true } : {}), ...(typeof total === "number" ? { max: total } : {}) }, slots: 1, anyNumber: true } : null;
     }
     // Blaster Hulk : « 8 damage divided as you choose among up to eight targets ».
     if ((m = new RegExp(`^up to ${NUM} (targets|target .+)$`, "i").exec(what))) {

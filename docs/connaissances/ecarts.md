@@ -46,7 +46,6 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
 - Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
 - Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR 407).
-- 601.2c « any number of target » suivi d'une autre cible (Fiery Justice, Waste Management, Cease // Desist, Filigree Vector ; vu en traitant Know Evil) : le premier groupe ne reçoit qu'une cible, ni zéro ni plusieurs → développer les emplacements avant de numéroter les cibles des effets (`rangsFiables`). Coût M.
 - Power Without Equal (PR 898) : les trois sorts à lancer gratuitement sont choisis ensemble avant le premier lancer, au lieu de l'un après l'autre (608.2g) ; même résultat sauf si un sort lancé change la main. Your Mistake Is My Triumph (PR 897) : la carte est choisie parmi celles qui vont être meulées, juste avant la meule.
 - Ugin, the Spirit Dragon −10 : les sept cartes sont piochées au moment du choix des permanents, juste avant le gain de 7 PV au lieu de juste après ; même résultat sauf effet qui dépend du total de PV pendant la pioche (PR 762).
 
@@ -118,7 +117,6 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
-- 118.9d / 601.2f sort lancé sans payer son coût de mana (ou à un coût alternatif « if you control a commander ») : les hausses de coût (Thalia : « cost {1} more ») ne s'appliquent pas (`noReduction`, `reducer-actions-lancer.ts`) ; attendu : elles s'ajoutent au coût alternatif, même nul. Coût S.
 - Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
