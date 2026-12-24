@@ -167,6 +167,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^(?:~|this permanent) is attached to a creature$/i.test(t)) return { kind: "self", state: "attachedToCreature" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
+  if (/^it(?:'s| is) not your turn$/i.test(t)) return { kind: "self", state: "opponentTurn" };
+  if (/^(?:it|~|this creature)(?:'s| is) enchanted or equipped$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "enchanted" }, { kind: "self", state: "equipped" }] };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
   if (/^it(?:'s| is) the first combat phase of the turn$/i.test(t)) return { kind: "self", state: "firstCombatPhase" };
   if (/^it(?:'s| is) the first combat phase of your turn$/i.test(t)) return { kind: "self", state: "firstCombatPhaseYourTurn" };
