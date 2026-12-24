@@ -244,6 +244,8 @@ function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answ
     return runWithReplacementAnswers(answers, () => applyActionBody(state, envelope, extra));
   } catch (err) {
     if (!(err instanceof ReplacementChoiceNeeded)) throw err;
+    // 800.4a : un joueur parti ne peut plus répondre (ses objets ont quitté la partie) : l'option recommandée est prise, sinon la partie reste bloquée.
+    if (state.players[err.playerId]?.hasConceded && err.options.some((o) => o.id === err.recommended)) return applyActionWithAnswers(state, envelope, [...answers, err.recommended], extra);
     const waiting = cloneState(state);
     waiting.replacementChoice = { playerId: err.playerId, what: err.what, options: err.options, recommended: err.recommended, ...(err.kind === "choice" ? { kind: "choice" as const } : {}), ...(err.secret ? { secret: true } : {}), envelope, answers };
     waiting.version += 1;
