@@ -100,6 +100,8 @@ function enMain(g: GameState, playerId: PlayerId, card: CardData, n: number): st
 
 function montage(card: CardData): { g: GameState; id: string } {
   let g = structuredClone(newTestGame(3));
+  // Tous les joueurs sont pilotés par des bots.
+  for (const p of Object.values(g.players)) p.autoMana = true;
   g = prep(g, "p1", { type: "nextStep", to: "main1" });
   // Les cartes du montage remplacent les premières cartes de chaque main (piochées en plus) ; la carte du lot prend la suivante chez Alice.
   for (const p of g.turnOrder) g = prep(g, p, { type: "draw", count: CIBLES.length + CIMETIERE.length + 1 });

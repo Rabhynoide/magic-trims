@@ -832,7 +832,7 @@ export class GameHost {
           schemes: p.schemes,
           ...(p.sleeve ? { sleeve: p.sleeve } : {}),
           // Un bot ne répond jamais : on ne l'attend pas pendant le tour des autres.
-          ...(p.isBot ? { priorityStops: [] } : {}),
+          ...(p.isBot ? { priorityStops: [], autoMana: true as const } : {}),
         })),
       };
       if (this.config.teams) options.teams = this.config.teams;

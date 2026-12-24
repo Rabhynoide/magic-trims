@@ -194,7 +194,18 @@ const prepHandlers: { [T in PrepAction["type"]]: Prep<T> } = {
   },
 };
 
-/** Comme `applyAction`, avec en plus les aides de montage d'état. */
+/** « Quel mana dépenser pour … ? », « Combien de {G} dépenser pour … ? » (`choix-mana.ts`). */
+const QUESTION_MANA = /^(?:Quel mana|Combien de .+) dépenser pour /;
+
+/**
+ * Comme `applyAction`, avec en plus les aides de montage d'état. Les tests remplissent la réserve largement : la question « quel mana
+ * dépenser ? » (601.2h) reçoit d'office la proposition automatique. Pour la tester, passer par l'`applyAction` du moteur.
+ */
 export function applyAction(state: GameState, envelope: { actorId: string; action: GameAction }): ActionResult {
-  return applyActionWith(state, envelope as ActionEnvelope, prepHandlers as never);
+  let result = applyActionWith(state, envelope as ActionEnvelope, prepHandlers as never);
+  while (result.ok && result.state.replacementChoice && QUESTION_MANA.test(result.state.replacementChoice.what)) {
+    const { playerId, recommended } = result.state.replacementChoice;
+    result = applyActionWith(result.state, { actorId: playerId, action: { type: "chooseReplacement", optionId: recommended } }, prepHandlers as never);
+  }
+  return result;
 }
