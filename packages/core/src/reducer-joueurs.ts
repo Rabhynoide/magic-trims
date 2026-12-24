@@ -12,6 +12,7 @@ import { payMana, resolveTop, syncControl } from "./reducer-pile.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { startTurn } from "./reducer-etapes.js";
 import { PROLIFERATE_PLAYER, resolveAbility } from "./reducer-cibles.js";
+import { askReplacementChoice } from "./replacement.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { checkStateBasedActionsInner } from "./reducer-marqueurs.js";
@@ -151,12 +152,16 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
  */
 export function settleLeftChoices(g: GameState): void {
   // Cibles d'une capacité au choix d'un joueur parti (Bladegriff Prototype : le joueur blessé éliminé par ces blessures) : 800.4g, un autre
-  // adversaire du contrôleur les choisit s'il en reste (le premier dans l'ordre du tour), sinon le contrôleur. Approximation : le contrôleur ne choisit pas lequel.
+  // adversaire du contrôleur les choisit s'il en reste (le contrôleur désigne lequel), sinon le contrôleur.
   for (const id of g.stack) {
     const c = g.cards[id];
     const chooser = c?.ability?.needsTargets ? c.ability.targetChooser : undefined;
     if (!c || !chooser || !g.players[chooser]?.hasConceded || g.players[c.controllerId]?.hasConceded) continue;
-    const next = opponentsOf(g, c.controllerId).find((p) => p.id !== chooser)?.id ?? c.controllerId;
+    const autres = opponentsOf(g, c.controllerId).filter((p) => p.id !== chooser);
+    const next =
+      autres.length <= 1
+        ? (autres[0]?.id ?? c.controllerId)
+        : askReplacementChoice(c.controllerId, `${g.players[chooser]!.name} a quitté la partie : quel adversaire choisit les cibles de la capacité de ${c.ability!.sourceName} à sa place ?`, autres.map((p) => ({ id: p.id, label: p.name })), autres[0]!.id);
     const card = editCardOf(g, c);
     card.ability = { ...card.ability!, targetChooser: next };
     log(g, null, `${g.players[chooser]!.name} a quitté la partie : ${g.players[next]!.name} choisit les cibles de la capacité de ${card.ability.sourceName} à sa place (800.4g).`);
@@ -185,7 +190,9 @@ export function settleLeftChoices(g: GameState): void {
       if (!c) return id.includes(":");
       return !g.players[c.ownerId]?.hasConceded;
     });
-    if (pending.kind === "vote" || live.length === 0) {
+    // « Perdre 2 PV (la capacité elle-même) ou défausser une carte » : le choix ne portait que sur les objets et les points de vie du joueur parti.
+    const lesSiens = pending.options.length > 1 && live.length === 1 && live[0] === card.instanceId;
+    if (pending.kind === "vote" || live.length === 0 || lesSiens) {
       // L'effet reprend sans lui (les joueurs encore en lice sont recomptés) ; si la même question lui revient, elle reste sans réponse.
       const key = `${card.instanceId}:${pending.index}`;
       if (!retried.has(key)) log(g, null, `${gone.name} a quitté la partie : son choix pour ${cardName(g, card)} n'a plus d'objet (800.4a).`);

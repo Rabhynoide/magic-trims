@@ -269,17 +269,6 @@ export function lireManaSuites(c: Lecture): boolean {
   s = c.s = s.replace(/^metalcraft — (?=if you control )/i, "");
   // Vote : « Will of the council — Starting with you, … », « Council's dilemma — … » (mots de capacité, sans effet de jeu).
   s = c.s = s.replace(/^(?:will of the council|council's dilemma) — (?=starting with you, )/i, "");
-  // Conseil secret (Mob Verdict) : « Each player secretly votes for another player, then those votes are revealed. »
-  s = c.s = s.replace(/^secret council — (?=each player secretly votes )/i, "");
-  if (/^each player secretly votes for another player$/i.test(s)) {
-    result.effects.push({ type: "vote", options: [], secret: true, forPlayer: true });
-    return true;
-  }
-  // Vault 11 : « Each player secretly votes for up to one creature, then those votes are revealed. »
-  if (/^each player secretly votes for up to one creature$/i.test(s)) {
-    result.effects.push({ type: "vote", options: [], secret: true, forCreature: true });
-    return true;
-  }
   if (/^if no creature got votes, each player draws a card$/i.test(s) && result.effects.at(-1)?.type === "vote") {
     if (/^otherwise, destroy each creature with the most votes or tied for most votes\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
       result.effects.push({ type: "voteCreatureOutcome" });

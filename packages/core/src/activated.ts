@@ -63,8 +63,8 @@ export interface ActivationCost {
   sacrificeExile?: boolean;
   /** « Return a Forest you control to its owner's hand » (Quirion Ranger) : le permanent choisi (`sacrifice`) retourne dans la main de son propriétaire au lieu d'être sacrifié. */
   sacrificeReturn?: boolean;
-  /** Umbral Mantle : « {Q} » : la créature équipée (ou enchantée) doit être engagée, et elle se dégage pour payer le coût. */
-  untapAttached?: boolean;
+  /** « {Q} » (107.6) : le permanent doit être engagé, et il se dégage pour payer le coût (Pili-Pala ; Umbral Mantle : la créature équipée, qui a la capacité). */
+  untapSelf?: boolean;
   /** Sunforger : « Unattach this Equipment » : la source doit être attachée, elle se détache pour payer le coût. */
   unattachSelf?: boolean;
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
@@ -230,7 +230,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.sacrificeReturn = true;
       if (n > 1) cost.sacrificeCount = n;
     }
-    else if (/^\{Q\}$/.test(part)) cost.untapAttached = true;
+    else if (/^\{Q\}$/.test(part)) cost.untapSelf = true;
     else if (/^unattach (?:~|this equipment)$/i.test(part)) cost.unattachSelf = true;
     else if (/^exile ~ from your graveyard$/i.test(part)) {
       cost.exileSelf = true;
@@ -361,7 +361,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapAttached || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
+    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
     if (c.life) out.life = (out.life ?? 0) + c.life;
     if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
     if (c.sacrifice) {

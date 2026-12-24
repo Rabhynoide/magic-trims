@@ -120,7 +120,7 @@ function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
   const typeLine = face?.typeLine ?? data.typeLine ?? "";
   const oracleText = face?.oracleText ?? data.oracleText ?? "";
   const info: FaceInfo = {
-    name: face?.name ?? data.name ?? "",
+    name: data.sansNom ? "" : (face?.name ?? data.name ?? ""),
     typeLine,
     oracleText,
     power: face?.power ?? data.power,

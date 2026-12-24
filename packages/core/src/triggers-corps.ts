@@ -609,7 +609,11 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     // T'Pring : « choose … You may have the chosen creatures fight each other » (choix à la résolution, `fight.may`).
     .replace(/\. You may have the chosen creatures fight each other\./i, ".")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
-    .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
+    .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, "")
+    // Círdan : « Each player who received no votes may put a permanent card from their hand onto the battlefield » ; Model of Unity : « you and each opponent who voted … may scry 2 »
+    // (choix de chaque joueur à la résolution, `poserPermanents`, `regardDeChacun`).
+    .replace(/\. Each player who received no votes may put a permanent card from their hand onto the battlefield\.?$/i, "")
+    .replace(/^you and each opponent who voted for a choice you (?:voted|didn't vote) for may scry \d+\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
 }
 

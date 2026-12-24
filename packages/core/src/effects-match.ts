@@ -96,7 +96,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.controller === "you" && facts.controllerId !== casterId) return false;
   if (filter.controller === "notYou" && facts.controllerId === casterId) return false;
   if (filter.owner === "you" && facts.ownerId !== casterId) return false;
-  if (filter.owner === "notYou" && facts.ownerId === casterId) return false;
+  if ((filter.owner === "notYou" || filter.owner === "opponent") && facts.ownerId === casterId) return false;
   if (filter.state === "tapped" && !facts.tapped) return false;
   if (filter.state === "untapped" && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
@@ -150,6 +150,7 @@ export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>)
 }
 function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
+  if (filter.owner === "opponent" && areTeammates(g, card.ownerId, casterId)) return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
     return anyOf.some((f) => matchesPermanent(g, card, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));

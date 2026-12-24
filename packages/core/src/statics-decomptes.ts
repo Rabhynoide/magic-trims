@@ -111,6 +111,8 @@ export function parseDecompte(text: string): CountSpec | null {
   const t = text.trim().replace(/\.$/, "");
   const cards = parseCartes(t);
   if (cards) return cards;
+  if (/^unlocked doors among Rooms you control$/i.test(t)) return { kind: "portesOuvertes" };
+  if (/^different names among unlocked doors of Rooms you control$/i.test(t)) return { kind: "portesOuvertes", noms: true };
   const spells = parseSortsLances(t);
   if (spells) return spells;
   // Sudden Insight : « different mana value among nonland cards in your graveyard » ; Lunar Insight : « … among nonland permanents you control ».
@@ -336,7 +338,7 @@ export function sansLaSource(spec: CountSpec): CountSpec {
 // ---------------------------------------------------------------------------------------------
 // Valeur
 
-type Decompte = Extract<CountSpec, { kind: "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
+type Decompte = Extract<CountSpec, { kind: "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "portesOuvertes" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
 
 const nomDe = (g: GameState, c: CardInstance) => g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name;
 
@@ -383,6 +385,13 @@ export function valeurDecompte(g: GameState, spec: Decompte, source: CardInstanc
   const nombreChez = (id: PlayerId, f: PermFilter) => countValue(g, { kind: "permanents", filter: f }, { ...source, controllerId: id });
   const plusGrand = (l: number[]) => (l.length === 0 ? 0 : Math.max(...l));
   switch (spec.kind) {
+    case "portesOuvertes": {
+      const noms = battlefield(g).filter((c) => c.controllerId === me.id && !c.faceDown).flatMap((c) => {
+        const faces = g.cardData[g.cardData[c.cardId]?.salle ?? c.cardId]?.faces ?? [];
+        return [0, 1].filter((d) => c.unlocked?.[d]).map((d) => faces[d]?.name ?? "");
+      });
+      return spec.noms ? new Set(noms).size : noms.length;
+    }
     case "cards": {
       const players = spec.whose === "you" ? [me] : spec.whose === "opponents" ? adversaires : enJeu;
       const cards = players.flatMap((p) => spec.zones.flatMap((z) => (z === "exile" ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.ownerId === p.id) : p.zones[z].map((id) => g.cards[id]!)))).filter((c) => carteCorrespond(g, c, spec.card, source));

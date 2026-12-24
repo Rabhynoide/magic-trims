@@ -46,6 +46,10 @@ export interface CardData {
   image?: CardImages;
   /** Faces des cartes double face, scindées, à aventure… */
   faces?: CardFace[];
+  /** Salle sur le champ de bataille (709.5) : l'identifiant de la carte entière, avec ses deux moitiés. */
+  salle?: string;
+  /** Salle sans porte déverrouillée : aucun nom pour les règles (709.5) ; `name` ne sert qu'à l'affichage. */
+  sansNom?: true;
   /**
    * Traduction choisie par le joueur qui regarde (ajoutée par son appli,
    * jamais envoyée par l'hôte). Les champs anglais restent la référence.
@@ -646,7 +650,7 @@ export interface CardInstance {
   /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
   imprinted?: CardInstanceId;
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
-  loopState?: { index: number; done: number; player: number; /** Joueurs concernés, figés au début de la boucle (Torment of Hailfire). */ players?: PlayerId[] };
+  loopState?: { index: number; done: number; player: number; /** Réponses déjà données pour ce passage (101.4 : elles s'appliquent toutes ensemble). */ reponses?: Record<number, string>; /** Joueurs concernés, figés au début de la boucle (Torment of Hailfire). */ players?: PlayerId[] };
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
   /** Ojer Pakpatiq : ce sort sur la pile a gagné le rebond (« it gains rebound »). */
   gainsRebound?: boolean;
@@ -816,6 +820,8 @@ export interface StackAbility {
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
   eventAmount?: number;
+  /** « Whenever players finish voting » : ce pour quoi chacun a voté. */
+  voteBy?: Record<PlayerId, string[]>;
   /** Mr. House : mana produit par des Trésors pour payer cette activation (« for each mana from Treasures spent »). */
   treasureMana?: number;
   /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
@@ -939,6 +945,8 @@ export interface PlayerState {
   /** Cartes (pas les jetons) mises dans son cimetière ce tour, de n'importe où (I Know All, I See All). */
   cardsToGraveyardThisTurn?: { turn: number; count: number };
   /** Terrains arrivés sous son contrôle ce tour (Smuggler's Share). */
+  /** Nombre de dés lancés ce tour (« your third die each turn »). */
+  desDuTour?: { turn: number; n: number };
   landsEnteredThisTurn?: { turn: number; count: number };
   /** Créatures arrivées sous son contrôle ce tour (Diamond City). */
   creaturesEnteredThisTurn?: { turn: number; count: number };

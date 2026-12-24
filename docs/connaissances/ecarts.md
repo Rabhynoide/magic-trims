@@ -12,8 +12,8 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 2 | Choix et cibles faits au mauvais moment | 5 | d | S | 4 |
 | 3 | Mots-clés et coûts alternatifs partiels | 9 | d | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
-| 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 6 | d | M | 4 |
-| 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 11 | d | M | 4 |
+| 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 5 | d | M | 4 |
+| 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 6 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 8 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
 | 9 | Divers (cartes isolées) | 19 | d | S | 5 |
@@ -69,25 +69,19 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 805.9 tour partagé : « the active player » d'une capacité d'étape déclenchée une seule fois = le premier joueur de l'équipe active encore en jeu ; attendu : au choix du contrôleur de la capacité (PR 904).
-- 800 équipes : « put into / leaves an opponent's graveyard » comme filtre de déclencheur (`owner: notYou`) compte encore le cimetière d'un coéquipier (PR 285).
+- 102.3 équipes : « … an opponent controls » d'un filtre de permanent (`controller: "notYou"`) compte encore les permanents d'un coéquipier ; attendu : adversaires seulement (constaté dans la PR 934).
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
 - 800.4 / 801 portée d'influence : voir `regles.md`.
-- 800.4g Bladegriff Prototype (joueur blessé éliminé) : le premier autre adversaire du contrôleur choisit les cibles à sa place, au lieu que le contrôleur désigne qui (campagne 1163682609).
 
 - 704.6e / 904.8 Archenemy (PR 892) : une machination non « Ongoing » attend seulement son « When you set this scheme in motion » avant de retourner sous la pioche (pas un déclencheur en attente d'une autre machination) ; seules certaines sortes de statiques jouent depuis la zone de commandement (les autres laissent la machination « partielle »).
 
 ## 6. Mécaniques à moitié lues (d, M)
-- 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).
-- 701.38 vote : seulement des options en mots (pas de vote d'objet ou de joueur, secret ou supplémentaire) (PR 263).
 - 701.54 l'Anneau : niveaux 2 à 4 donnés au porteur, pas portés par un emblème.
-- 309 / 101.4 salles à choix de chaque joueur (Veils of Fear, Sandfall Cell) : chacun choisit et agit à son tour, au lieu de choisir puis d'agir ensemble ; Oubliette : créature, artefact et terrain sacrifiés un par un, un permanent à plusieurs types peut être donné au premier et laisser le suivant sans rien.
-- 709.5 Salles : sans porte déverrouillée garde le nom de la carte ; verrouiller ou déverrouiller une porte par un effet (709.5g) non lu ; copie de Salle non traitée (PR 363).
 - 400.11 / 903.11 Karn, the Great Creator −2 : seulement la carte d'artefact en exil, rien hors de la partie (pas de réserve) (PR 725).
 - 727 Karn Liberated −14 (relance de partie) : instances recréées, PV/main/mulligan refaits ; non traités : sous-parties (725), initiative, plan de jeu (PR en cours, fil Prismatic Bridge simples).
 - 701.48 apprendre : aucune Leçon hors de la partie. 701.23 affrontement : seuls pioche et meule écrits avant sont appliqués avant la révélation.
 - Psychic Paper : nom choisi en texte libre, attendu un nom de carte réel (PR 368).
-- 603.4 Fathom Fleet Captain : le coût facultatif {2} se paie avant la revérification de la condition à la résolution (PR 634). Icon of Ancestry : la carte prise n'est pas annoncée aux adversaires (PR 636). Zara : le défenseur de la créature mise en jeu est celui que Zara attaque, sans choix (PR 638).
-- 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
+- 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
 - Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
