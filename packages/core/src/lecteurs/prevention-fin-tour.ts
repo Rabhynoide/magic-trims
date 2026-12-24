@@ -5,6 +5,7 @@
  * Effets produits : `permanentToLibrary`, `groupToLibraryChoice`, `shuffleIntoLibrary`, `approach`, `redirectDamage`, `preventDamage`, `sacrificeSharedReturn`, `returnSelfToBattlefield`, `delayedAtEnd`, `exileTargets`, `eachPutCounter`, `drawUpTo`, `banAttackThisWay`, `cantAttackYouWhileCounter`, `attackerDoesSame`, `sacrificeKeep`, `forceAttackSelf`, `extraLoyaltyEach`, `searchEachExile`, `keepOnePerPlayer`, `counterSelf`.
  */
 import { counterLabel } from "../counters.js";
+import { quantityOf } from "../effects-variable.js";
 import { parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "../damage-redirect.js";
 import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { counterKind, damageTarget } from "../effects-helpers.js";
@@ -144,6 +145,10 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   if (/^prevent all damage that would be dealt to (?:him|her) this turn$/i.test(s) && prev?.type === "animate" && prev.self) s = c.s = "Prevent all damage that would be dealt to ~ this turn";
   // Surge of Salvation : « Prevent all damage that black and/or red sources would deal to creatures you control this turn » : même lecture que « that would be dealt to … by … ».
   if ((m = /^prevent all (combat |noncombat )?damage that (.+? sources) would deal(?: to (.+?))? this turn$/i.exec(s))) s = c.s = `Prevent all ${m[1] ?? ""}damage that would be dealt${m[3] ? ` to ${m[3]}` : ""} by ${m[2]} this turn`;
+  // Luminesce : « Prevent all damage that black sources and red sources would deal this turn. »
+  if ((m = /^prevent all damage that would be dealt( to .+?)? by (white|blue|black|red|green) sources and (white|blue|black|red|green) sources this turn$/i.exec(s))) s = c.s = `Prevent all damage that would be dealt${m[1] ?? ""} by ${m[2]} and/or ${m[3]} sources this turn`;
+  // Refraction Trap : « Prevent the next 3 damage that a source of your choice would deal to you and/or permanents you control this turn. »
+  if ((m = new RegExp(`^prevent the next ${NUM} damage that (an? .*?(?:source|creature) of your choice) would deal to (.+?) this turn$`, "i").exec(s))) s = c.s = `Prevent the next ${m[1]!} damage that would be dealt to ${m[3]!} by ${m[2]!} this turn`;
   if ((m = new RegExp(`^prevent (all|the next ${NUM}) (combat |noncombat )?damage that would be dealt(.*)$`, "i").exec(s)) || (m = new RegExp(`^prevent all (combat |noncombat )?damage (target .+?) would deal this turn$`, "i").exec(s))) {
     const direct = /^prevent all (?:combat |noncombat )?damage target/i.test(s);
     const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);
@@ -172,6 +177,16 @@ export function lirePreventionFinTour(c: Lecture): boolean {
         result.effects.push({ type: "preventDivided", from, amount: n });
         return true;
       }
+    }
+  }
+  // Serra's Hymn : « …, divided as you choose, where X is the number of verse counters on ~ » (X = marqueurs de la source, dernière information connue si elle est sacrifiée).
+  if ((m = /^prevent the next X damage that would be dealt (?:this turn to any number of targets|to any number of targets this turn), divided as you choose, where X is (.+)$/i.exec(s))) {
+    const n = quantityOf(m[1]!, -1);
+    const spec = damageTarget("any target");
+    if (n && spec) {
+      const from = target({ ...spec, anyNumber: true, repeatable: true });
+      result.effects.push({ type: "preventDivided", from, amount: n });
+      return true;
     }
   }
   // 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Mirror Strike, Beacon of Destiny, Harm's Way, Saving Grace…).

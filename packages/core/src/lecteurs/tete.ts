@@ -296,6 +296,17 @@ export function lireTete(c: Lecture): boolean {
         if (prev) prev[key] = true;
         else prevention.then = [...(prevention.then ?? []), { type: "reflectPrevented", [key]: true }];
         return true;
+      } else if ((mm = /^when(?:ever)? damage(?: from an? (.+?) source)? is prevented this way(?: this turn)?, (.+)$/i.exec(s))) {
+        // 603.7, 615.13 : New Way Forward, Samite Ministration : la suite est une capacité déclenchée, mise sur la pile avec les blessures prévenues.
+        const from_ = mm[1] ? chosenSource(`a ${mm[1]} source of your choice`) : undefined;
+        const hit = /^~ deals that much damage to that source's controller(?: and (.+))?$/i.exec(mm[2]!);
+        const rest = hit ? hit[1] : mm[2]!;
+        const read = rest ? c.readAlone(rest) : { effects: [], targets: [] };
+        if (from_ !== null && read && result.targets.length === 0) {
+          prevention.then = [...(prevention.then ?? []), { type: "reflexive", effects: { targets: read.targets, effects: [...(hit ? [{ type: "damage" as const, target: "event" as const, amount: "event" as const }] : []), ...read.effects], unknown: [] } }];
+          if (from_) prevention.thenFrom = from_;
+          return true;
+        }
       } else if ((mm = /^if damage(?: from an? (.+?) source)? is prevented this way, (.+)$/i.exec(s))) {
         const from_ = mm[1] ? chosenSource(`a ${mm[1]} source of your choice`) : undefined;
         if (from_ !== null) {

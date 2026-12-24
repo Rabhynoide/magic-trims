@@ -2,6 +2,8 @@
 // triple / that much damage plus N / minus N / half that damage … instead ». Lecture seule ici (pas d'import du moteur, pour éviter
 // les cycles) ; l'application est dans `modifyDamage` (`statics.ts`), qui les range dans la file des remplacements (616.1).
 
+import type { PermanentFilter } from "./effects-types.js";
+
 const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const CARD_TYPES = ["artifact", "creature", "enchantment", "land", "planeswalker", "battle", "instant", "sorcery", "kindred"];
 
@@ -17,8 +19,12 @@ interface DamageSourceAlt {
 export interface DamageModify {
   /** La source, du point de vue du contrôleur de l'effet. */
   source: {
-    /** « you control » ; « controlled by an opponent » n'existe pas encore dans les cartes lues. */
-    controller?: "you";
+    /** « you control », « an opponent controls », « sources you don't control ». */
+    controller?: "you" | "opponents" | "notYou";
+    /** Préventions (615) : un permanent de ce filtre (« by Walls », « by creatures with first strike »). */
+    filter?: PermanentFilter;
+    /** « of the chosen color » (Prismatic Ward) : la couleur choisie par le permanent qui porte l'effet (`chosenType`). */
+    chosenColor?: boolean;
     /** « another » : pas le permanent qui porte l'effet. */
     other?: boolean;
     /** « ~ / this creature » : le permanent qui porte l'effet ; « equipped / enchanted creature » : celui auquel il est attaché. */
@@ -34,10 +40,12 @@ export interface DamageModify {
   /** Le destinataire ; absent : tout permanent ou joueur. */
   to?: {
     player?: "you" | "opponents" | "any" | "enchanted";
-    card?: { types?: string[]; controller?: "you" | "opponents"; self?: boolean; attached?: boolean };
+    card?: { types?: string[]; controller?: "you" | "opponents"; self?: boolean; attached?: boolean; /** Préventions : le permanent touché correspond à ce filtre. */ filter?: PermanentFilter; /** « another » : pas le permanent qui porte l'effet. */ other?: boolean };
   };
   /** Seulement à partir de ce nombre de blessures (Divine Presence : « 4 or more damage »). */
   min?: number;
+  /** Au plus ce nombre de blessures (Callous Giant : « 3 or less damage »). */
+  max?: number;
   op: { kind: "multiply"; factor: number } | { kind: "plus"; n: number } | { kind: "minus"; n: number } | { kind: "half" } | { kind: "set"; n: number } | { kind: "holderPower" };
 }
 
@@ -253,4 +261,100 @@ export function parseDamageModify(sentence: string): { mod: DamageModify; turn: 
   if (!RECALL.test(rest)) return null;
   const mod: DamageModify = { source, ...(kindText?.trim().toLowerCase() === "combat" ? { combat: true } : {}), ...(kindText?.trim().toLowerCase() === "noncombat" ? { noncombat: true } : {}), ...(to ? { to } : {}), ...(min !== undefined ? { min } : {}), op };
   return { mod, turn: !!(turnA || turnB || turnC) };
+}
+
+/**
+ * 615 : une prévention statique générale (« If a red source would deal damage to you, prevent 2 of that damage », « If damage would be dealt to ~
+ * while it has a +1/+1 counter on it, prevent that damage and remove that many +1/+1 counters from it », « Prevent all damage that would be dealt
+ * to enchanted creature by artifact sources »), ou un remplacement complet (« If damage would be dealt to ~, put that many -1/-1 counters on it instead »).
+ */
+export interface DamagePrevent {
+  who: Pick<DamageModify, "source" | "combat" | "noncombat" | "to" | "max">;
+  /** Ce qui est prévenu : tout (absent), N blessures, ou tout sauf N. */
+  amount?: number;
+  allBut?: number;
+  /** 614.1a : les blessures sont remplacées, pas prévenues (« … instead ») : s'applique aussi à des blessures qui ne peuvent pas être prévenues. */
+  replace?: boolean;
+}
+
+interface PreventDeps {
+  filter: (text: string) => PermanentFilter | null;
+}
+
+const SMALL: Record<string, number> = { one: 1, two: 2, three: 3 };
+const small = (t: string): number => SMALL[t.toLowerCase()] ?? parseInt(t, 10);
+
+/** Le destinataire d'une prévention : ceux de `parseRecipient`, puis « you [and|or] [another] X you control », « another X you control », « creatures ». */
+function preventTo(text: string, deps: PreventDeps): DamageModify["to"] | null {
+  const known = parseRecipient(text);
+  if (known !== null) return known;
+  let t = text.trim();
+  let m: RegExpExecArray | null;
+  if (/^players$/i.test(t)) return { player: "any" };
+  let you = false;
+  if ((m = /^you (?:and\/or|and|or) (.+)$/i.exec(t))) {
+    you = true;
+    t = m[1]!;
+  }
+  let other = false;
+  if ((m = /^(?:another|other) (.+)$/i.exec(t))) {
+    other = true;
+    t = m[1]!;
+  } else t = t.replace(/^an? /i, "");
+  if (/\btarget\b|\bthat\b|~/i.test(t)) return null;
+  const filter = deps.filter(t);
+  return filter ? { ...(you ? { player: "you" as const } : {}), card: { filter, ...(other ? { other: true } : {}) } } : null;
+}
+
+/** Les sources d'une prévention « by … » (au pluriel) ; `null` si elles ne sont pas lues. */
+function preventBy(text: string, deps: PreventDeps): DamageModify["source"] | null {
+  let t = text.trim();
+  let m: RegExpExecArray | null;
+  if (/^sources you don't control$/i.test(t)) return { controller: "notYou" };
+  if (/^sources your opponents control$/i.test(t)) return { controller: "opponents" };
+  if (/^sources you control$/i.test(t)) return { controller: "you" };
+  if (/^sources of the (?:last )?chosen color$/i.test(t)) return { chosenColor: true };
+  if (/^instant and sorcery spells$/i.test(t)) return { alts: [{ kind: "spell" }] };
+  if ((m = /^(white|blue|black|red|green|artifact) sources$/i.exec(t))) return parseSource(`a ${m[1]!} source`);
+  if (/\bblocking\b|\btarget|\bthat\b|~/i.test(t)) return null;
+  const filter = deps.filter(t);
+  return filter ? { filter } : null;
+}
+
+/** Lit une prévention statique ; `tail` : la suite (615.5) à lire par l'appelant ; `whenText` : « while … », vérifié au moment des blessures. */
+export function parseDamagePrevent(line: string, deps: PreventDeps): { spec: DamagePrevent; tail: string; whenText?: string } | null {
+  const l = line.trim().replace(/\.$/, "").replace(/^if (.+?) would be dealt (combat |noncombat )?damage\b/i, "If $2damage would be dealt to $1");
+  const kind = (t: string | undefined) => (/^combat/i.test(t ?? "") ? { combat: true } : /^noncombat/i.test(t ?? "") ? { noncombat: true } : {});
+  let m: RegExpExecArray | null;
+  // « If [source] would deal [combat] damage to [destinataire], prevent that damage / N of that damage / all but N of that damage. [suite] »
+  if ((m = /^if (.+?) would deal (combat |noncombat )?(?:(\d+) or less )?damage(?: to (.+?))?, prevent (?:(that damage)|(all but )?(\d+|one|two|three) (?:of that damage|damage that (?:source|spell|creature) would deal to that (?:permanent or player|player or permanent)))((?:[.,]| and) .+)?$/i.exec(l))) {
+    const opp = /^(an? .+) an opponent controls$/i.exec(m[1]!);
+    const source = parseSource(opp ? opp[1]! : m[1]!);
+    const to = m[4] ? preventTo(m[4], deps) : undefined;
+    if (!source || (opp && source.controller) || to === null) return null;
+    if (opp) source.controller = "opponents";
+    const n = m[7] ? small(m[7]) : undefined;
+    return { spec: { who: { source, ...kind(m[2]), ...(to ? { to } : {}), ...(m[3] ? { max: parseInt(m[3], 10) } : {}) }, ...(n !== undefined ? (m[6] ? { allBut: n } : { amount: n }) : {}) }, tail: m[8] ?? "" };
+  }
+  // « If damage would be dealt to [destinataire] [while …], prevent that damage[. suite] »
+  if ((m = /^if (combat |noncombat )?damage would be dealt to (.+?)(?: while ([^,]+))?, prevent that damage((?:[.,]| and) .+)?$/i.exec(l))) {
+    const to = preventTo(m[2]!, deps);
+    return to ? { spec: { who: { source: {}, ...kind(m[1]), to } }, tail: m[4] ?? "", ...(m[3] ? { whenText: m[3] } : {}) } : null;
+  }
+  // 614.1a : « If damage would be dealt to [destinataire], [autre chose] instead »
+  if ((m = /^if (combat |noncombat )?damage would be dealt to (.+?), ((?:put|that player exiles) .+) instead$/i.exec(l))) {
+    const to = preventTo(m[2]!, deps);
+    return to ? { spec: { who: { source: {}, ...kind(m[1]), to }, replace: true }, tail: ` and ${m[3]!}` } : null;
+  }
+  // « Prevent all [combat] damage that would be dealt [to X] [by Y] », « Prevent all damage that ~ would deal to X »
+  if ((m = /^prevent all (combat |noncombat )?damage that ~ would deal to (.+)$/i.exec(l))) {
+    const to = preventTo(m[2]!, deps);
+    return to ? { spec: { who: { source: { self: true }, ...kind(m[1]), to } }, tail: "" } : null;
+  }
+  if ((m = /^prevent all (combat |noncombat )?damage that would be dealt(?: to (.+?))?(?: by (.+))?$/i.exec(l)) && (m[2] || m[3]) && !/\b(?:this turn|this combat|and dealt|during|for as long)\b/i.test(l)) {
+    const to = m[2] ? preventTo(m[2], deps) : undefined;
+    const source = m[3] ? preventBy(m[3], deps) : {};
+    return to !== null && source ? { spec: { who: { source, ...kind(m[1]), ...(to ? { to } : {}) } }, tail: "" } : null;
+  }
+  return null;
 }
