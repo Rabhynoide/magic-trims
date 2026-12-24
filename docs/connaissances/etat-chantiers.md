@@ -8,7 +8,7 @@ Dernière mise à jour : 2026-12-24. **23 009 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 24/12 | Kicker, lot 2 (Opus) : suites « that creature / those tokens », kickers à coût composé, « wasn't kicked », Inscriptions, contresorts par valeur de mana | 217 | +50 (22 959 → 23 009) | 54 cartes à kicker non « full » (`ecarts.md` §3) |
+| 24/12 | Kicker, lot 2 (Opus, PR 937) : suites « that creature / those tokens », kickers à coût composé, « wasn't kicked », Inscriptions, contresorts par valeur de mana | 217 | +50 (22 959 → 23 009) | 54 cartes à kicker non « full » (`ecarts.md` §3) |
 | 24/12 | Écarts §5-§6, suite (PR 934) : votes d'objets et de joueurs, plusieurs dés, portes de Salle, symbole {Q}, huit cas isolés | 216 | +49 (22 910 → 22 959) | `ecarts.md` §5-§6 : emblème de l'Anneau, hors de la partie, « an opponent controls » en équipe |
 | 24/12 | Écarts §7 à §9 et « discarded this way » : quantité simple à trouver (701.23d), appariement rompu, actions d'état entre les deux passages de blessures, sacrifices et Sarkhan simultanés, Shaile, mana neige hybride | 215 | inchangé (22 910) | `ecarts.md` §7-9 |
 | 24/12 | Écarts famille 3, mots-clés et coûts partiels : mots-clés déclenchés donnés, coûts de mue et de rachat sans mana, éternisation, aide, imminence, selle | 214 | +33 (22 877 → 22 910) | `ecarts.md` famille 3 (Emblazoned Golem, aide, miracle) ; ~70 cartes à kicker dont l'effet « if ~ was kicked » n'est pas lu |
