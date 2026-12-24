@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-1",
  "titre": "Déclencheurs, lot 1 : « si », « tant que », deux événements",
- "moteur": 202,
+ "moteur": 207,
  "cartes": [
   {
    "carte": {
@@ -4887,7 +4887,24 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": true
+       "optional": true,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "count",
+          "count": {
+           "kind": "permanents",
+           "filter": {
+            "types": [],
+            "whose": "you",
+            "subtype": "Plains"
+           }
+          },
+          "min": 2
+         }
+        }
+       ]
       }
      ],
      "activated": [],
@@ -5652,7 +5669,24 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": true
+       "optional": true,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "count",
+          "count": {
+           "kind": "permanents",
+           "filter": {
+            "types": [],
+            "whose": "you",
+            "subtype": "Plains"
+           }
+          },
+          "min": 2
+         }
+        }
+       ]
       },
       {
        "text": "When this creature enters, if you control two or more Swamps, you may put a -1/-1 counter on target creature.",

@@ -193,7 +193,7 @@ describe("702.16 : protection contre un joueur", () => {
     expect(blockRestriction(g, ec, hc)).toMatch(/protection/);
     const spec = { label: "créature", permanent: parsePermanentFilterText("creature")! };
     expect(isLegalTarget(g, spec, { kind: "card", id: h }, "p2", enemy)).toBe(false);
-    expect(isLegalTarget(g, spec, { kind: "card", id: h }, "p1", h)).toBe(false); // lui-même : ne se cible pas
+    expect(isLegalTarget(g, spec, { kind: "card", id: h }, "p1", h)).toBe(true); // sa propre capacité peut le cibler (115.5 ne vise que l'objet sur la pile)
     expect(modifyDamage(g, { controllerId: "p2", spell: false, combat: false, creature: ec }, { card: hc }, 2)).toBe(0);
     expect(modifyDamage(g, { controllerId: "p1", spell: false, combat: false }, { card: hc }, 2)).toBe(2);
   });

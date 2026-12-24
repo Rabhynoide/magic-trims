@@ -1,7 +1,7 @@
 {
  "lot": "faldorn-delicates-1",
  "titre": "Faldorn, cartes délicates (#65)",
- "moteur": 171,
+ "moteur": 207,
  "cartes": [
   {
    "carte": {
@@ -58,7 +58,8 @@
         }
        ],
        "players": "opponents",
-       "ifCastFromExile": true
+       "ifCastFromExile": true,
+       "suite": true
       }
      ],
      "unknown": []
