@@ -43,9 +43,11 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       return;
     }
     const choisies = card.targets!;
-    const { targets, legal } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
+    const { targets, legal: legales } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
+    // 608.2b : la légalité des cibles se vérifie une fois, au début ; une résolution qui reprend après un choix garde ce résultat.
+    const legal = card.pause?.legal ?? legales;
     // Toutes ses cibles sont devenues invalides : le sort ne fait rien (règle 608.2b).
-    if (targets.length > 0 && legal.every((ok) => !ok)) {
+    if (!card.pause && targets.length > 0 && legal.every((ok) => !ok)) {
       moveCardTo(g, id, "graveyard", "top");
       log(g, null, `${name} n'a plus de cible valide : il ne fait rien.`);
       return;
@@ -57,7 +59,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     }
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
     delete card.resolveAnnounced;
-    applySpellEffects(g, card, withModes(effects, card), targets, legal);
+    applySpellEffects(g, card, withModes(effects, card), targets, legal, {});
     if (effects.unknown.length > 0) {
       log(g, null, `À appliquer à la main pour ${name} : « ${effects.unknown.join(" ")} »`);
     }

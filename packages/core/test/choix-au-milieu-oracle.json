@@ -1,0 +1,128 @@
+[
+ {
+  "name": "Rishkar's Expertise",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw cards equal to the greatest power among creatures you control.\nYou may cast a spell with mana value 5 or less from your hand without paying its mana cost.",
+  "manaCost": "{4}{G}{G}",
+  "manaValue": 6.0,
+  "colors": [
+   "G"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Niv-Mizzet, Parun",
+  "typeLine": "Legendary Creature — Dragon Wizard",
+  "oracleText": "This spell can't be countered.\nFlying\nWhenever you draw a card, Niv-Mizzet deals 1 damage to any target.\nWhenever a player casts an instant or sorcery spell, you draw a card.",
+  "manaCost": "{U}{U}{U}{R}{R}{R}",
+  "manaValue": 6.0,
+  "colors": [
+   "R",
+   "U"
+  ],
+  "keywords": [
+   "Flying"
+  ],
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Field of Ruin",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles.",
+  "manaCost": "",
+  "manaValue": 0.0,
+  "colors": [],
+  "keywords": []
+ },
+ {
+  "name": "Ugin, the Spirit Dragon",
+  "typeLine": "Legendary Planeswalker — Ugin",
+  "oracleText": "+2: Ugin deals 3 damage to any target.\n−X: Exile each permanent with mana value X or less that's one or more colors.\n−10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
+  "manaCost": "{8}",
+  "manaValue": 8.0,
+  "colors": [],
+  "keywords": [],
+  "loyalty": "7"
+ },
+ {
+  "name": "Magma Jet",
+  "typeLine": "Instant",
+  "oracleText": "Magma Jet deals 2 damage to any target. Scry 2.",
+  "manaCost": "{1}{R}",
+  "manaValue": 2.0,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Scry"
+  ]
+ },
+ {
+  "name": "Path to Exile",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+  "manaCost": "{W}",
+  "manaValue": 1.0,
+  "colors": [
+   "W"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "This Is How It Ends",
+  "typeLine": "Instant",
+  "oracleText": "Target creature's owner shuffles it into their library, then faces a villainous choice — They lose 5 life, or they shuffle another creature they own into their library.",
+  "manaCost": "{3}{B}",
+  "manaValue": 4.0,
+  "colors": [
+   "B"
+  ],
+  "keywords": []
+ },
+ {
+  "name": "Notion Rain",
+  "typeLine": "Sorcery",
+  "oracleText": "Surveil 2, then draw two cards. Notion Rain deals 2 damage to you. (To surveil 2, look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)",
+  "manaCost": "{1}{U}{B}",
+  "manaValue": 3.0,
+  "colors": [
+   "B",
+   "U"
+  ],
+  "keywords": [
+   "Surveil"
+  ]
+ },
+ {
+  "name": "Calamity, Galloping Inferno",
+  "typeLine": "Legendary Creature — Horse Mount",
+  "oracleText": "Haste\nWhenever Calamity attacks while saddled, choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it. Sacrifice that token at the beginning of the next end step. Repeat this process once.\nSaddle 1",
+  "manaCost": "{4}{R}{R}",
+  "manaValue": 6.0,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Saddle",
+   "Haste"
+  ],
+  "power": "4",
+  "toughness": "6"
+ },
+ {
+  "name": "Radiant Performer",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "Flash\nWhen this creature enters, if you cast it from your hand, choose target spell or ability that targets only a single permanent or player. Copy that spell or ability for each other permanent or player the spell or ability could target. Each copy targets a different one of those permanents and players.",
+  "manaCost": "{3}{R}{R}",
+  "manaValue": 5.0,
+  "colors": [
+   "R"
+  ],
+  "keywords": [
+   "Flash"
+  ],
+  "power": "2",
+  "toughness": "2"
+ }
+]

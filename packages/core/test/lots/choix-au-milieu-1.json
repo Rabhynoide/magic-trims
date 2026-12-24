@@ -1,0 +1,561 @@
+{
+ "lot": "choix-au-milieu-1",
+ "titre": "Choix et regards au milieu d'un texte (#231, PR 930)",
+ "moteur": 212,
+ "cartes": [
+  {
+   "carte": {
+    "id": "10ff4bac-1f93-4dd3-987a-523a6f733a1e",
+    "oracleId": "e5e8e116-10fe-48b0-b3d8-6edb39bd5f90",
+    "name": "Alibou, Ancient Witness",
+    "manaCost": "{3}{R}{W}",
+    "manaValue": 5,
+    "typeLine": "Legendary Artifact Creature — Golem",
+    "oracleText": "Other artifact creatures you control have haste.\nWhenever one or more artifact creatures you control attack, Alibou deals X damage to any target and you scry X, where X is the number of tapped artifacts you control.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoc",
+    "collectorNumber": "113",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever one or more artifact creatures you control attack, Alibou deals X damage to any target and you scry X, where X is the number of tapped artifacts you control.",
+       "condition": {
+        "on": "attack",
+        "whose": "any",
+        "filter": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "alsoTypes": [
+          "creature"
+         ]
+        }
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "perPermanent": {
+            "types": [
+             "artifact"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "state": "tapped"
+           }
+          }
+         },
+         {
+          "type": "scry",
+          "count": 0,
+          "countOf": {
+           "perPermanent": {
+            "types": [
+             "artifact"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "state": "tapped"
+           }
+          },
+          "after": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature",
+          "artifact"
+         ],
+         "whose": "you",
+         "others": true
+        }
+       ],
+       "keywords": [
+        "haste"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7b5d9323-ddf4-49b0-9d39-c2249c50f1e3",
+    "oracleId": "a352cc67-eae8-4fa5-abba-507821c4cf47",
+    "name": "Contact Other Plane",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Roll a d20.\n1—9 | Draw two cards.\n10—19 | Scry 2, then draw two cards.\n20 | Scry 3, then draw three cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "62",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 20
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2,
+       "ifRoll": {
+        "min": 1,
+        "max": 9
+       }
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "after": true,
+       "ifRoll": {
+        "min": 10,
+        "max": 19
+       }
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2,
+       "ifRoll": {
+        "min": 10,
+        "max": 19
+       }
+      },
+      {
+       "type": "scry",
+       "count": 3,
+       "after": true,
+       "ifRoll": {
+        "min": 20,
+        "max": 20
+       }
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 3,
+       "ifRoll": {
+        "min": 20,
+        "max": 20
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5377e2d9-a846-4533-aeaf-9144ca8765da",
+    "oracleId": "32ebc862-3bf6-4754-b7b8-8bb73f1651cf",
+    "name": "Cryptic Annelid",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Worm Beast",
+    "oracleText": "When this creature enters, scry 1, then scry 2, then scry 3. (To scry X, look at the top X cards of your library, then put any number of them on the bottom and the rest on top in any order.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsr",
+    "collectorNumber": "60",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, scry 1, then scry 2, then scry 3.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 1
+         },
+         {
+          "type": "scry",
+          "count": 2,
+          "after": true
+         },
+         {
+          "type": "scry",
+          "count": 3,
+          "after": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "74868f21-b8a2-4aa0-9431-3f2171bde9c3",
+    "oracleId": "2c80fc55-86a0-403e-82ce-09ee03095d8a",
+    "name": "Hithlain Knots",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Tap target creature. Scry 1.\nDraw a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "hoc",
+    "collectorNumber": "176",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 1,
+       "after": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f7725dc2-2654-4ffb-b6b3-510ae64ec6af",
+    "oracleId": "100d1c9e-15aa-4bab-9fb3-76c2cd6abc2f",
+    "name": "Horses of the Bruinen",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to two target creatures to their owners' hands. Scry 1. The Ring tempts you.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "55",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true,
+       "distinct": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "bounce",
+       "target": 1
+      },
+      {
+       "type": "scry",
+       "count": 1,
+       "after": true
+      },
+      {
+       "type": "ringTempts"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fe4aceba-f386-457c-bc68-6382eda46754",
+    "oracleId": "a272f15d-caa2-40e9-894f-19638bd5f375",
+    "name": "Plunge into Winter",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Tap up to one target creature. Scry 1, then draw a card.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "22",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 1,
+       "after": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bc64366c-2691-48cd-bb4b-a4b088c6f16b",
+    "oracleId": "2efd6494-c5e1-41de-bc6e-8490ff046cd1",
+    "name": "Spider-Man Noir",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Menace\nWhenever a creature you control attacks alone, put a +1/+1 counter on it. Then surveil X, where X is the number of counters on it. (Look at the top X cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Surveil",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "67",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature you control attacks alone, put a +1/+1 counter on it. Then surveil X, where X is the number of counters on it.",
+       "condition": {
+        "on": "attack",
+        "whose": "you",
+        "alone": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterEvent",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "scry",
+          "count": 0,
+          "countOf": {
+           "q": {
+            "count": {
+             "kind": "selfCounters",
+             "counter": "*"
+            }
+           }
+          },
+          "surveil": true,
+          "after": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -504,17 +504,13 @@ describe("Archenemy, lot 6 : machinations à effet unique", () => {
     let g = archenemyGame(["Power Without Equal"]);
     for (let i = 0; i < 6; i++) g = put(g, "p1", land(`Forêt ${i}`), 0);
     for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, "p1", { type: "nextStep" });
-    for (let i = 0; i < 20 && !g.stack.some((id) => g.cards[id]!.cardChoice); i++) {
+    for (let i = 0; i < 20 && !g.pendingCast; i++) {
       if (!g.priority || g.stack.length === 0) break;
       g = act(g, g.priority.playerId, { type: "passPriority" });
     }
-    const resolving = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
-    expect(resolving.cardChoice!.max).toBe(Math.min(3, resolving.cardChoice!.options.length));
-    expect(resolving.cardChoice!.options.length).toBeGreaterThanOrEqual(2);
-    const picks = resolving.cardChoice!.options.slice(0, 2);
-    g = act(g, "p1", { type: "chooseCards", cardId: resolving.instanceId, cardIds: picks });
-    expect(g.pendingCast?.cardId).toBe(picks[0]);
-    expect(g.pendingCast?.queue).toEqual([picks[1]]);
+    // Les sorts sont choisis l'un après l'autre, pendant la résolution (608.2g) : toute la main est proposée, trois lancers au plus.
+    expect(g.pendingCast?.left).toBe(3);
+    expect([g.pendingCast!.cardId, ...(g.pendingCast!.queue ?? [])].length).toBeGreaterThanOrEqual(2);
     expect(g.players.p1!.untilNextTurn?.noMaxHandSize).toBe(true);
   });
 });

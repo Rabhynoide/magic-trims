@@ -183,7 +183,7 @@ describe("Fynn v2 : coûts alternatifs, mana de la main, lancer gratuit", () => 
     expect(g.players.p1!.manaPool.G ?? 0).toBe(0);
   });
 
-  it("608.2g : le sort lancé par Rishkar's Expertise passe sous les capacités déclenchées pendant sa résolution", () => {
+  it("608.2g : les capacités déclenchées pendant la résolution de Rishkar's Expertise vont sur la pile après le sort lancé gratuitement (603.3)", () => {
     let g = toMain(newTestGame(2));
     let rishkar: string, cheap: string;
     [g] = put(g, "p1", creature("Costaud", 2));
@@ -196,9 +196,11 @@ describe("Fynn v2 : coûts alternatifs, mana de la main, lancer gratuit", () => 
     g = act(g, "p2", { type: "passPriority" });
     const top = g.cards[pending(g)!]!;
     g = act(g, "p1", { type: "chooseCards", cardId: top.instanceId, cardIds: [cheap] });
+    // La résolution n'est pas finie : les deux pioches ont déclenché, mais personne ne va recevoir la priorité.
+    expect(g.stack.filter((id) => g.cards[id]!.ability)).toHaveLength(0);
+    g = act(g, "p1", { type: "castSpell", cardId: cheap });
     const triggers = g.stack.filter((id) => g.cards[id]!.ability);
     expect(triggers).toHaveLength(2);
-    g = act(g, "p1", { type: "castSpell", cardId: cheap });
     // Le sort est sous les deux capacités de pioche : elles se résolvent d'abord.
     expect(g.stack).toEqual([cheap, ...triggers]);
   });

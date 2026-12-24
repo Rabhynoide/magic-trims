@@ -532,6 +532,12 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       shuffleLibrary(g, actor);
       log(g, actor.id, `${actor.name} mélange sa bibliothèque.`);
     }
+    // Regard au milieu d'un texte : la résolution reprend à l'effet suivant.
+    if (card.scry!.index !== undefined) {
+      card = editCardOf(g, card);
+      card.choices = { ...(card.choices ?? {}), [card.scry!.index!]: [] };
+      delete card.scry;
+    }
     if (card.ability) resolveAbility(g, card);
     else resolveTop(g, card.instanceId);
   },
