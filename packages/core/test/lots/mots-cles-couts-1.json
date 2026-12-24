@@ -1,0 +1,2371 @@
+{
+ "lot": "mots-cles-couts-1",
+ "titre": "Mots-clés et coûts partiels, lot 1 (#231)",
+ "moteur": 211,
+ "cartes": [
+  {
+   "carte": {
+    "id": "2fa47810-ba83-4a6e-9940-7315ee7e44a5",
+    "oracleId": "05501e88-d4c3-4474-92a9-c02ab15b107b",
+    "name": "Afterlife Insurance",
+    "manaCost": "{1}{W/B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Creatures you control gain afterlife 1 until end of turn. Draw a card. (When a creature with afterlife 1 dies, create a 1/1 white and black Spirit creature token with flying.)",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clu",
+    "collectorNumber": "23",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [
+        "afterlife 1"
+       ]
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ca66c361-3cea-4f9c-836d-3513f05d6b22",
+    "oracleId": "30572dd1-c982-4872-9f35-a91ed8b238f7",
+    "name": "Antler Skulkin",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact Creature — Scarecrow",
+    "oracleText": "{2}: Target white creature gains persist until end of turn. (When it dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eve",
+    "collectorNumber": "167",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}: Target white creature gains persist until end of turn.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature blanche",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "colors": [
+            "W"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "persist"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ced9db11-ba95-4b09-89b6-0b49ffb1fa82",
+    "oracleId": "55bc7f55-f73b-40b5-8912-9bf76c129ccc",
+    "name": "Azlask, the Swelling Scourge",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Eldrazi",
+    "oracleText": "Whenever Azlask or another colorless creature you control dies, you get an experience counter.\n{W}{U}{B}{R}{G}: Creatures you control get +X/+X until end of turn, where X is the number of experience counters you have. Scions and Spawns you control gain indestructible and annihilator 1 until end of turn.",
+    "colors": [],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m3c",
+    "collectorNumber": "5",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Azlask or another colorless creature you control dies, you get an experience counter.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "colorless": true
+        },
+        "another": true,
+        "orSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "playerCounters",
+          "who": "you",
+          "kind": "experience",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{W}{U}{B}{R}{G}: Creatures you control get +X/+X until end of turn, where X is the number of experience counters you have. Scions and Spawns you control gain indestructible and annihilator 1 until end of turn.",
+       "costText": "{W}{U}{B}{R}{G}",
+       "cost": {
+        "mana": "{W}{U}{B}{R}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [],
+          "power": "X",
+          "toughness": "X",
+          "xFrom": {
+           "q": {
+            "playerCounter": "experience"
+           },
+           "negative": false
+          }
+         },
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "anySubtype": [
+            "Scion",
+            "Spawn"
+           ]
+          },
+          "keywords": [
+           "indestructible",
+           "annihilator 1"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8750abff-ae70-4abe-a51a-b93f71b48ef1",
+    "oracleId": "37c1de8d-30d6-4b08-9368-279cf66d3e85",
+    "name": "Bloodborn Scoundrels",
+    "manaCost": "{5}{B}",
+    "manaValue": 6,
+    "typeLine": "Creature — Vampire Rogue",
+    "oracleText": "Assist (Another player can pay up to {5} of this spell's cost.)\nWhen this creature enters, target opponent loses 2 life and you gain 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Assist"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "45",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target opponent loses 2 life and you gain 2 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "life",
+          "who": {
+           "target": 0
+          },
+          "amount": -2
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "68222ab7-7b9c-43e5-b80e-db643d80a6d9",
+    "oracleId": "0f10f9d1-f9f9-4356-9208-0f21f44bfb97",
+    "name": "Charging Binox",
+    "manaCost": "{7}{G}",
+    "manaValue": 8,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Assist (Another player can pay up to {7} of this spell's cost.)\nTrample",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Assist",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "66",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3380d87a-c460-409c-8d47-9b2fc5ddd2ea",
+    "oracleId": "c86bac69-96d6-4b9f-87e4-2d7faecaa112",
+    "name": "Cloudspire Captain",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Pilot",
+    "oracleText": "Mounts and Vehicles you control get +1/+1.\nThis creature saddles Mounts and crews Vehicles as though its power were 2 greater.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dft",
+    "collectorNumber": "9",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Mount"
+        },
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Vehicle"
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      },
+      {
+       "kind": "crewBonus",
+       "amount": 2,
+       "saddle": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e704fb95-17b7-432a-831c-18abe7d9cc73",
+    "oracleId": "31284a0b-9bd5-4186-bd27-6b16a3597e27",
+    "name": "Deathless Pilot",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Zombie Pilot",
+    "oracleText": "This creature saddles Mounts and crews Vehicles as though its power were 2 greater.\n{3}{B}: Return this card from your graveyard to your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dft",
+    "collectorNumber": "82",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{B}: Return this card from your graveyard to your hand.",
+       "costText": "{3}{B}",
+       "cost": {
+        "mana": "{3}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "crewBonus",
+       "amount": 2,
+       "saddle": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f20656d9-cd4f-4694-8715-04c017eb6760",
+    "oracleId": "ca588f4e-4d2f-4aae-84de-be9862e13f1c",
+    "name": "Dragon's Eye Savants",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "Morph—Reveal a blue card in your hand. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, look at target opponent's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "a25",
+    "collectorNumber": "54",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature is turned face up, look at target opponent's hand.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "revealHand",
+          "who": {
+           "target": 0
+          },
+          "look": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5bfc9243-7aec-48e6-9f3b-1bbbb5370063",
+    "oracleId": "f8b12c43-d83a-4e5b-a525-5ee1ae850817",
+    "name": "Dusk Legion Sergeant",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Vampire Soldier",
+    "oracleText": "Menace\n{1}{B}, Sacrifice this creature: Each nontoken Vampire creature you control gains persist until end of turn. (When it dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "lcc",
+    "collectorNumber": "80",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{B}, Sacrifice this creature: Each nontoken Vampire creature you control gains persist until end of turn.",
+       "costText": "{1}{B}, Sacrifice ~",
+       "cost": {
+        "mana": "{1}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "subtype": "Vampire",
+           "nontoken": true
+          },
+          "keywords": [
+           "persist"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "5a4f96f6-dd91-4357-ae19-1c35db2c2bcb",
+    "oracleId": "5f9ef763-22aa-4d43-b084-ef02465b489c",
+    "name": "Dynamite Diver",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Goblin Pilot",
+    "oracleText": "This creature saddles Mounts and crews Vehicles as though its power were 2 greater.\nWhen this creature dies, it deals 1 damage to any target.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dft",
+    "collectorNumber": "123",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, it deals 1 damage to any target.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "crewBonus",
+       "amount": 2,
+       "saddle": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "27bcf935-6e35-41bc-b1eb-6ec92b1647d5",
+    "oracleId": "ae8dffde-e59f-4f4f-8e7f-e7dc34f62e92",
+    "name": "Fang of the Pack",
+    "manaCost": "{5}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Wolf",
+    "oracleText": "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nAt the beginning of combat on your turn, another target creature you control gains melee until end of turn. (If a creature has multiple instances of melee, each triggers separately.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Melee"
+    ],
+    "commanderLegality": "legal",
+    "set": "cn2",
+    "collectorNumber": "65",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a creature this combat.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "x": {
+           "amount": {
+            "q": {
+             "count": {
+              "kind": "opponents",
+              "attackedThisCombat": true
+             }
+            }
+           },
+           "power": true,
+           "toughness": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "At the beginning of combat on your turn, another target creature you control gains melee until end of turn.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "melee"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6c0f831e-2eb0-499f-9502-418c04ac34a0",
+    "oracleId": "ee042d57-dfca-4639-aa3f-7c7c9336ff57",
+    "name": "Fathom Seer",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Illusion",
+    "oracleText": "Morph—Return two Islands you control to their owner's hand. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, draw two cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsr",
+    "collectorNumber": "68",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature is turned face up, draw two cards.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "58c232e5-54e2-44b7-85b1-ed039a8e5a73",
+    "oracleId": "31ea0a21-9c47-4917-9df9-3469b6e5243d",
+    "name": "Gathan Raiders",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Human Warrior",
+    "oracleText": "Hellbent — This creature gets +2/+2 as long as you have no cards in hand.\nMorph—Discard a card. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Morph",
+     "Hellbent"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsr",
+    "collectorNumber": "165",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "hand",
+        "max": 0
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "53926b92-adf0-4bb2-873f-103d9a1bdda8",
+    "oracleId": "fb7f45eb-c134-4493-af05-e3b14d80e48c",
+    "name": "Horde Ambusher",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Berserker",
+    "oracleText": "Whenever this creature blocks, it deals 1 damage to you.\nMorph—Reveal a red card in your hand. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, target creature can't block this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "ktk",
+    "collectorNumber": "110",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature blocks, it deals 1 damage to you.",
+       "condition": {
+        "on": "combat",
+        "attacks": false,
+        "blocks": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damage",
+          "target": "you",
+          "amount": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this creature is turned face up, target creature can't block this turn.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't block"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3d51a496-1ca6-4286-bdbe-990d43196a25",
+    "oracleId": "79560d80-1745-4773-a5c4-4c8e98475135",
+    "name": "Jabari's Banner",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Target creature gains flanking until end of turn. (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wth",
+    "collectorNumber": "150",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Target creature gains flanking until end of turn.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "flanking"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8465c5dd-c246-49e4-89bf-18e022816162",
+    "oracleId": "f19a8c7e-1552-4786-a403-dd51c5cb2a7d",
+    "name": "Lava-Field Overlord",
+    "manaCost": "{7}{R}{R}",
+    "manaValue": 9,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Assist (Another player can pay up to {7} of this spell's cost.)\nFlying\nWhen this creature enters, it deals 4 damage to target creature an opponent controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying",
+     "Assist"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "60",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, it deals 4 damage to target creature an opponent controls.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ef9d02dc-4cb2-4ae1-84c3-e70aeb3c29ff",
+    "oracleId": "88f6575d-a6cb-4b2c-90dd-c6239f3c6e4d",
+    "name": "Magma Hellion",
+    "manaCost": "{6}{R}",
+    "manaValue": 7,
+    "typeLine": "Creature — Hellion",
+    "oracleText": "Assist (Another player can pay up to {6} of this spell's cost.)\nTrample, haste",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Assist",
+     "Haste",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "61",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5e7eef9e-68ae-4743-ad89-64f6fafbe365",
+    "oracleId": "af7abd22-3134-4872-bbe2-0ad84742d9e5",
+    "name": "Plague Nurse",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Phyrexian Cleric",
+    "oracleText": "Toxic 2\n{2}{G}: Each other creature you control with toxic gains toxic 1 until end of turn. Activate only once each turn. (A player dealt combat damage by a creature with toxic also gets poison counters equal to that creature's total toxic value.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Toxic"
+    ],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "179",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{G}: Each other creature you control with toxic gains toxic 1 until end of turn. Activate only once each turn.",
+       "costText": "{2}{G}",
+       "cost": {
+        "mana": "{2}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "withKeyword": "toxic"
+          },
+          "keywords": [
+           "toxic 1"
+          ],
+          "others": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "toxic",
+       "n": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "9127942b-d73d-42a9-9f97-6a39fa798a8b",
+    "oracleId": "31b43ad8-a20b-4948-bfd2-56d7fe1a78f0",
+    "name": "Putrid Raptor",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Creature — Zombie Dinosaur Beast",
+    "oracleText": "Morph—Discard a Zombie card. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "scg",
+    "collectorNumber": "71",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "558c1fcc-cb01-4031-ada5-4e39d65aee27",
+    "oracleId": "53d58401-c318-47e0-aab0-60001c071dbb",
+    "name": "Rammas Echor, Ancient Shield",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Artifact",
+    "oracleText": "Whenever you cast your second spell each turn, draw a card, then create a 0/3 white Wall creature token with defender.\nAt the beginning of combat on your turn, creatures you control with defender gain exalted until end of turn. (Whenever a creature you control attacks alone, it gets +1/+1 until end of turn for each instance of exalted among permanents you control.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "505",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast your second spell each turn, draw a card, then create a 0/3 white Wall creature token with defender.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "nth": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "0",
+           "toughness": "3",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Wall"
+           ],
+           "keywords": [
+            "Defender"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "At the beginning of combat on your turn, creatures you control with defender gain exalted until end of turn.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "withKeyword": "defender"
+          },
+          "keywords": [
+           "exalted"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c1e11f70-06c3-4dc5-aafe-82d65080085e",
+    "oracleId": "67a1529f-aa37-4df8-97e3-5b1d8c03a76f",
+    "name": "Raven Guild Initiate",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "Morph—Return a Bird you control to its owner's hand. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "scg",
+    "collectorNumber": "46",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2d1bb8ac-7125-4537-b2da-e23a8c28df79",
+    "oracleId": "65c35934-796c-4495-a6b5-eea654dfcd55",
+    "name": "Reckless Pyrosurfer",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Scout",
+    "oracleText": "Haste\nLandfall — Whenever a land you control enters, this creature gains battle cry until end of turn. (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn. Each instance of battle cry triggers separately.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste",
+     "Landfall"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "133",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Landfall — Whenever a land you control enters, this creature gains battle cry until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "battle cry"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bc78993c-ca67-43b3-a64d-ce0c3bc415bc",
+    "oracleId": "cfbcd70b-d3a9-47e9-a8b3-b8134d00dff8",
+    "name": "Ruthless Ripper",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Creature — Human Assassin",
+    "oracleText": "Deathtouch\nMorph—Reveal a black card in your hand. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, target player loses 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Morph",
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "a25",
+    "collectorNumber": "107",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature is turned face up, target player loses 2 life.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "life",
+          "who": {
+           "target": 0
+          },
+          "amount": -2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ed2b97d1-3e69-4305-b1df-947ff64c5043",
+    "oracleId": "b4ed24b2-ba4f-492d-8b8d-44a5b21e4b33",
+    "name": "Sinuous Striker",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Snake Warrior",
+    "oracleText": "{U}: This creature gets +1/-1 until end of turn.\nEternalize—{3}{U}{U}, Discard a card. ({3}{U}{U}, Discard a card, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Snake Warrior with no mana cost. Eternalize only as a sorcery.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Eternalize"
+    ],
+    "commanderLegality": "legal",
+    "set": "hou",
+    "collectorNumber": "45",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}: This creature gets +1/-1 until end of turn.",
+       "costText": "{U}",
+       "cost": {
+        "mana": "{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": -1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{3}{U}{U}, Discard a card, Exile this card from your graveyard: Create a token that's a copy of this card, except it's a 4/4 black Zombie with no mana cost. Activate only as a sorcery.",
+       "costText": "{3}{U}{U}, Discard a card, Exile ~ from your graveyard",
+       "cost": {
+        "mana": "{3}{U}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardCards": 1,
+        "exileSelf": true,
+        "fromGraveyard": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySelf",
+          "except": {
+           "power": "4",
+           "toughness": "4",
+           "setColors": [
+            "B"
+           ],
+           "subtypes": [
+            "Zombie"
+           ],
+           "noManaCost": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8cdfb7e3-e077-400a-868d-3f3811e7a35c",
+    "oracleId": "cbcf6924-3e97-4940-867a-3cedd4052c9f",
+    "name": "Skirk Volcanist",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Goblin",
+    "oracleText": "Morph—Sacrifice two Mountains. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, it deals 3 damage divided as you choose among one, two, or three target creatures.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "scg",
+    "collectorNumber": "104",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature is turned face up, it deals 3 damage divided as you choose among one, two, or three target creatures.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damageDivided",
+          "from": 0,
+          "amount": 3
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "89d87407-7f92-47d6-bd89-69f39e0e0820",
+    "oracleId": "aaf6d66b-67b1-43f1-a8bf-db83644f7d04",
+    "name": "Skystreamer",
+    "manaCost": "{4}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Griffin",
+    "oracleText": "Assist (Another player can pay up to {4} of this spell's cost.)\nFlying\nWhen this creature enters, target player gains 4 life.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Assist"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "31",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, target player gains 4 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "life",
+          "who": {
+           "target": 0
+          },
+          "amount": 4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "87ba22f6-5299-46c3-bd01-9140634e60ea",
+    "oracleId": "1fd4204f-f627-4919-9d48-79b172f4560e",
+    "name": "Spellweaver Duo",
+    "manaCost": "{6}{U}",
+    "manaValue": 7,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "Assist (Another player can pay up to {6} of this spell's cost.)\nWhen this creature enters, you may return target tapped creature to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Assist"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "42",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may return target tapped creature to its owner's hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature engagé(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "tapped"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "bounce",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f0bb41cc-6edb-4a31-92cb-b17850b49432",
+    "oracleId": "f5e9c69f-b949-4e9a-91d8-e0d52f8d8d3e",
+    "name": "Sunscourge Champion",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "When this creature enters, you gain life equal to its power.\nEternalize—{2}{W}{W}, Discard a card. ({2}{W}{W}, Discard a card, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Human Wizard with no mana cost. Eternalize only as a sorcery.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Eternalize"
+    ],
+    "commanderLegality": "legal",
+    "set": "hou",
+    "collectorNumber": "26",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you gain life equal to its power.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{2}{W}{W}, Discard a card, Exile this card from your graveyard: Create a token that's a copy of this card, except it's a 4/4 black Zombie with no mana cost. Activate only as a sorcery.",
+       "costText": "{2}{W}{W}, Discard a card, Exile ~ from your graveyard",
+       "cost": {
+        "mana": "{2}{W}{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardCards": 1,
+        "exileSelf": true,
+        "fromGraveyard": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySelf",
+          "except": {
+           "power": "4",
+           "toughness": "4",
+           "setColors": [
+            "B"
+           ],
+           "subtypes": [
+            "Zombie"
+           ],
+           "noManaCost": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f77258fc-8683-4656-84a3-4df4ea2a8435",
+    "oracleId": "a0665c10-e652-4608-920b-66206c0e5905",
+    "name": "Temur Charger",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Horse",
+    "oracleText": "Morph—Reveal a green card in your hand. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, target creature gains trample until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "ktk",
+    "collectorNumber": "153",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature is turned face up, target creature gains trample until end of turn.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "trample"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "325f2243-54fd-484b-a742-166cea7ec179",
+    "oracleId": "3ceaeb1b-8b25-453d-ac09-e466cfdd9c77",
+    "name": "Undying Evil",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gains undying until end of turn. (When it dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dka",
+    "collectorNumber": "77",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "undying"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d26a4969-410c-4402-889e-d3623e1cb57c",
+    "oracleId": "993bc179-4e24-4161-866f-5e146cbdd2f5",
+    "name": "Vampire Charmseeker",
+    "manaCost": "{6}{U}{B}",
+    "manaValue": 8,
+    "typeLine": "Creature — Vampire Wizard",
+    "oracleText": "Assist (Another player can pay up to {6} of this spell's cost.)\nFlying\nWhen this creature enters, return target instant, sorcery, or creature card from a graveyard to its owner's hand.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Assist"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "78",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, return target instant, sorcery, or creature card from a graveyard to its owner's hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de éphémère ou rituel ou créature d'un cimetière",
+          "graveyard": {
+           "types": [
+            "instant",
+            "sorcery",
+            "creature"
+           ],
+           "whose": "any"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a8684039-e4d9-4e48-9a41-7ccf4a795507",
+    "oracleId": "92cf18ab-dd7b-4bc8-8b85-a81b8cb5192c",
+    "name": "Watcher of the Roost",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Bird Soldier",
+    "oracleText": "Flying\nMorph—Reveal a white card in your hand. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, you gain 2 life.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "ktk",
+    "collectorNumber": "30",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature is turned face up, you gain 2 life.",
+       "condition": {
+        "on": "turnedFaceUp",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fe491cba-6ec7-4c44-ad1e-832d936986a0",
+    "oracleId": "a0b6aa7d-a8cd-4af7-8fb2-d2fa0861e123",
+    "name": "Zombie Cutthroat",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Zombie",
+    "oracleText": "Morph—Pay 5 life. (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Morph"
+    ],
+    "commanderLegality": "legal",
+    "set": "scg",
+    "collectorNumber": "81",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}
