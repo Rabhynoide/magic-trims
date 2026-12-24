@@ -22,7 +22,7 @@ export type EffectPart7 =
   | { type: "counterSelfEvent" }
   /** Boreal Outrider : « that creature enters with an additional +1/+1 counter on it » (le sort de l'événement, 614.1c). */
   | { type: "eventSpellEntersCounter"; kind: string; count: number }
-  | { type: "returnSelfAttached" }
+  | { type: "returnSelfAttached"; /** La capacité fonctionne depuis le cimetière (Auras Dragon). */ fromGraveyard?: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }
   /** Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ». */
