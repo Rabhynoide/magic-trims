@@ -2,7 +2,7 @@
 
 Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`.
 
-Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle jusqu'à stabilité (704.3). Chaque passage repère toutes les actions d'état applicables sur le même état, dans une seule portée des couches (`scanStateBasedActions`), puis les fait ensemble, avec un seul lot de départs simultanés (603.10a) ; le choix de la règle des légendes fait partie du passage (rien ne part avant que chaque joueur ait choisi, `legendKept`). PR 416.
+Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle jusqu'à stabilité (704.3) ; jamais au milieu d'une résolution interrompue par un choix (`enResolution`), sauf quand un joueur abandonne (104.3a). Chaque passage repère toutes les actions d'état applicables sur le même état, dans une seule portée des couches (`scanStateBasedActions`), puis les fait ensemble, avec un seul lot de départs simultanés (603.10a) ; le choix de la règle des légendes fait partie du passage (rien ne part avant que chaque joueur ait choisi, `legendKept`). PR 416.
 
 | Règle | St. | Écart | Issue |
 |---|---|---|---|

@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctifs de règles : créatures « détruites de cette façon » même exilées, cartes vraiment piochées, jetons d'Encore et de Myriade doublés ou remplacés (et obligés d'attaquer pour l'Encore), ordre des défausses avec Library of Leng (PR 929).
 - Une créature peut maintenant se cibler elle-même avec sa propre capacité activée (Mother of Runes, Shapesharer). (PR 928)
 - Règles : les capacités « si… » (Damia, Desert Warfare, Emeria) ne se déclenchent que si leur condition est remplie ; Doubling Season double les marqueurs d'arrivée des créatures et des sagas, mais plus les coûts de loyauté ; 8 cartes de plus gérées (Volrath, T'Pring, Ghired's Belligerence, Reincarnation…). (PR 928)
 - **Correctif : plusieurs cibles puis une autre** : Waste Management, Cease // Desist, Fiery Justice et Filigree Vector acceptent zéro, une ou plusieurs cibles dans leur premier groupe avant de demander la suivante. Des blessures ou marqueurs répartis ne proposent plus que le nombre de cibles possible (cinq au plus pour 5 blessures). Moteur 209 (PR 926).

@@ -4,7 +4,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
-| 603.2 / 603.3 mise sur la pile à la prochaine priorité | R | `red.flushTriggers` | Aucune perdue : simple garde-fou mémoire à 2 000 par lot (`MAX_TRIGGERS_PER_ACTION`, 50 avant #619) | |
+| 603.2 / 603.3 mise sur la pile à la prochaine priorité | R | `red.flushTriggers` | Pendant une résolution interrompue par un choix, elles attendent sa fin (`enResolution`, `GameState.declencheursEnAttente`). Aucune perdue : simple garde-fou mémoire à 2 000 par lot (`MAX_TRIGGERS_PER_ACTION`, 50 avant #619) | |
 | 603.6a / 310.12 capacité d'arrivée d'un Siège (« When this Siege enters, … », Invasion of …) | R | `selfToTilde` (`text.ts`) lit « this Siege » / « this battle » comme « ~ » | avant le moteur 155 la ligne n'était jamais lue (22 cartes comptées « full » à tort, trouvé par le test aller-retour #845) ; corps encore non lus : Regatha, Tarkir, Kaldheim, Gobakhan, Arcavios, Lorwyn (cartes « partial » depuis le moteur 156) | #845 |
 | 603.3b ordre APNAP entre contrôleurs | R | `flushTriggers` (tri par `priorityUnits`) | | |
 | 603.3b ordre choisi par un même contrôleur | R | `flushTriggers`, `GameState.triggerOrder`, action `orderTriggers` | le contrôleur ordonne ses déclencheurs simultanés ; bot et chrono gardent l'ordre actuel | |

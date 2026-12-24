@@ -219,7 +219,8 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       const victim = victimId ? g.players[victimId] : undefined;
       // 608.2c : la main est révélée avant le choix (« reveals their hand. You may cast … from among them ») : le lanceur
       // voit les cartes parmi lesquelles il choisit (interface, bot évalué). L'effet `revealHand` ne la révèle pas une 2e fois.
-      if (victim && !card.revealedHandFirst && !effect.fromChosen) {
+      const dejaRevelee = !!card.pause && c.effects.slice(0, index).some((e) => e.type === "revealHand");
+      if (victim && !card.revealedHandFirst && !dejaRevelee && !effect.fromChosen) {
         if (effect.lookOnly) {
           // 701.20 : regarder n'est pas révéler : seul le lanceur voit la main.
           for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, [controller.id]);
@@ -260,9 +261,10 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       card.cardChoice = { index, options, min: 0, max: 1, label: "Tu peux choisir un sort avec la suspension de ta main à lancer en payant son coût de suspension" };
       return true;
     }
+    // Power Without Equal : les sorts sont choisis l'un après l'autre pendant les lancers (608.2g), dans la file de `pendingCast`.
     if ((effect.count ?? 1) > 1) {
-      card.cardChoice = { index, options, min: 0, max: Math.min(effect.count!, options.length), label: `Tu peux choisir jusqu'à ${effect.count} sorts de ta main à lancer sans payer leur coût de mana, l'un après l'autre` };
-      return true;
+      card.choices = { ...(card.choices ?? {}), [index]: options };
+      return false;
     }
     card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort${effect.types ? ` (${effect.types.map((ty) => TYPE_FR[ty] ?? ty).join(" ou ")})` : ""}${effect.subtype ? ` ${effect.subtype}` : ""}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""} de ta main à lancer sans payer son coût de mana` };
     return true;
