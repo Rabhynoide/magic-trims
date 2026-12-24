@@ -488,14 +488,17 @@ export const genreCarte = (f: PermanentFilter | undefined): string => (!f ? "tou
 /** Clé des événements simultanés qui ne déclenchent la capacité qu'une fois (603.2c) ; `undefined` : une fois par événement. */
 export function cleDuLot(c: TriggerCondition, event: TriggerEvent): string | undefined {
   if (c.on === "tapped" && c.batched) return "engages";
+  if (c.on === "countersPut" && c.kind === "*" && event.type === "countersPut") return `marqueurs|${event.cardId}|${event.lot ?? 0}`;
   if (c.on !== "evenement") return undefined;
   const q = c.quoi;
   if (q.ev === "blessures" && event.type === "damageDealt") {
-    if (q.lot === "tout") return "tout";
-    return q.lot === "source" ? event.cardId : `${event.cardId}>${event.playerId ?? event.targetId}`;
+    const lot = event.lot ?? 0;
+    if (q.lot === "tout") return `tout|${lot}`;
+    return q.lot === "source" ? `${event.cardId}|${lot}` : `${event.cardId}>${event.playerId ?? event.targetId}|${lot}`;
   }
   if (q.ev === "attaques" || q.ev === "sacrifie" || (q.ev === "engage" && q.lot)) return q.ev;
-  if (q.ev === "marqueurs" && q.lot) return "marqueurs";
+  // « one or more counters on … » : toutes les sortes mises en même temps, une seule fois par permanent (ou pour tous, « on one or more … »).
+  if (q.ev === "marqueurs" && event.type === "countersPut" && (q.lot || (q.genre === "*" && !q.parMarqueur))) return `marqueurs|${q.lot ? "" : event.cardId}|${event.lot ?? 0}`;
   if (q.ev === "face" && q.lot) return "face";
   if ((q.ev === "defausse" || q.ev === "cimetiere") && q.lot && "playerId" in event) return q.ev === "defausse" ? `joueur:${event.playerId}` : "cartes";
   return undefined;

@@ -1,7 +1,7 @@
 {
  "lot": "archenemy-8",
  "titre": "Archenemy, lot 8 (« if you control no … », sacrifice au choix)",
- "moteur": 182,
+ "moteur": 207,
  "cartes": [
   {
    "carte": {
@@ -111,7 +111,8 @@
         },
         "atLeast": 1,
         "not": true
-       }
+       },
+       "suite": true
       }
      ],
      "unknown": []

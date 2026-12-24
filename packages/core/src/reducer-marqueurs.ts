@@ -115,15 +115,56 @@ export function checkStateBasedActionsInner(g: GameState): void {
 }
 
 
+/** Exécute `run` avec `actor` comme joueur qui met les marqueurs (122.6 ; Vorinclex, Captain Marvel). `horsEffet` : coût ou action de tour, que « if an effect would put » (Doubling Season) ne regarde pas. */
+export function avecPoseur<T>(actor: PlayerId | undefined, run: () => T, horsEffet = false): T {
+  const previous = V.countersActor;
+  const avant = V.horsEffet;
+  if (actor) V.countersActor = actor;
+  V.horsEffet = horsEffet;
+  try {
+    return run();
+  } finally {
+    V.countersActor = previous;
+    V.horsEffet = avant;
+  }
+}
+
+/** Les marqueurs avec lesquels `card` arrive : mis par son contrôleur (122.6a) ; ses propres effets de remplacement généraux ne valent pas pour lui (614.12). */
+export function marqueursArrivee(g: GameState, card: CardInstance, kind: string, n: number): number {
+  const previous = V.arrivee;
+  V.arrivee = card.instanceId;
+  try {
+    return avecPoseur(card.controllerId, () => addCounters(g, card, kind, n));
+  } finally {
+    V.arrivee = previous;
+  }
+}
+
+/** Émet la pose des marqueurs avec lesquels `card` vient d'arriver (122.6 : « put on » vaut aussi pour eux). */
+export function emettreMarqueursArrivee(g: GameState, card: CardInstance): void {
+  if (!card.marqueursArrives) return;
+  const poses = card.marqueursArrives;
+  delete card.marqueursArrives;
+  if (card.zone !== "battlefield") return;
+  poses.forEach(({ kind, amount, before }, i) => {
+    const first = i === 0 && card.countersPutTurn !== g.turn.number;
+    card.countersPutTurn = g.turn.number;
+    emit(g, { type: "countersPut", cardId: card.instanceId, kind, amount, before, ...(first ? { first } : {}), by: card.controllerId });
+  });
+}
+
 /** Met des marqueurs sur un permanent (rien si Solemnity l'interdit) ; rend le nombre de marqueurs mis. */
 export function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
   card = liveCard(g, card);
   if (!(n > 0) || !Number.isFinite(n) || countersForbiddenOn(g, card)) return 0;
-  if (card.zone === "battlefield") n = counterCount(g, card, kind, n);
+  // Un permanent qui arrive n'est pas encore sur le champ de bataille : les remplacements valent déjà pour lui (614.12), l'événement part une fois arrivé.
+  const arrive = V.arrivee === card.instanceId && card.zone !== "battlefield";
+  if (arrive || card.zone === "battlefield") n = counterCount(g, card, kind, n);
   card = editCardOf(g, card);
   const before = card.counters[kind] ?? 0;
   card.counters[kind] = before + n;
-  if (card.zone === "battlefield") {
+  if (arrive) (card.marqueursArrives ??= []).push({ kind, amount: n, before });
+  else if (card.zone === "battlefield") {
     const first = card.countersPutTurn !== g.turn.number;
     card.countersPutTurn = g.turn.number;
     emit(g, { type: "countersPut", cardId: card.instanceId, kind, amount: n, before, ...(first ? { first } : {}), ...(V.countersActor ? { by: V.countersActor } : {}) });
@@ -158,10 +199,12 @@ export function counterCount(g: GameState, card: CardInstance, kind: string, n: 
   if (!owner) return n;
   const effects: Replacement<{ n: number }>[] = [];
   for (const id of owner.zones.battlefield) {
+    if (id === V.arrivee && id === card.instanceId) continue;
     const source = g.cards[id]!;
     staticsOf(g, source).forEach((s, i) => {
       if (s.kind !== "counterModify" || (s.counter && s.counter !== kind) || (s.creature && !isCreature(g, card))) return;
       if (s.other && id === card.instanceId) return;
+      if (s.effectOnly && V.horsEffet) return;
       if (s.anyTypes && !s.anyTypes.some((t) => (t === "creature" ? isCreature(g, card) : currentTypeLine(g, card).toLowerCase().includes(t)))) return;
       effects.push({
         id: `counterModify:${id}:${i}`,

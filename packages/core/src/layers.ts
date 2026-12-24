@@ -1087,6 +1087,18 @@ export function endTurnEffects(g: GameState): void {
 export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
   // Wrenn and Realmbreaker : les animations « until your next turn » (champ `animated`) prennent fin aussi.
   for (const card of Object.values(g.cards)) if (card.animated?.untilTurnOf === playerId && !card.animated.forever) delete editCardOf(g, card).animated;
+  // Volrath, the Shapestealer : les copies « until your next turn » de ce joueur ; celle posée par-dessus jusqu'à la fin du tour continue.
+  for (const c of Object.values(g.cards)) {
+    if (c.copyUntilTurnOf?.playerId !== playerId) continue;
+    const card = editCardOf(g, c);
+    const { revert } = card.copyUntilTurnOf!;
+    delete card.copyUntilTurnOf;
+    if (card.tempCopyRevert) card.tempCopyRevert = revert;
+    else {
+      card.cardId = revert;
+      if (card.copyBaseId === card.cardId) delete card.copyBaseId;
+    }
+  }
   // Dovin, Hand of Control : les préventions « until your next turn » de ce joueur.
   if (g.damageModifiers?.some((d) => d.untilTurnOf === playerId)) {
     g.damageModifiers = g.damageModifiers.filter((d) => d.untilTurnOf !== playerId);

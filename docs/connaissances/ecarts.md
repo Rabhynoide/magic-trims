@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **76 entrées ouvertes** (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **78 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -11,7 +11,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 9 | d | L | 3 |
-| 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 13 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 11 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 6 | d | S | 4 |
@@ -50,7 +50,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - Ugin, the Spirit Dragon −10 : les sept cartes sont piochées au moment du choix des permanents, juste avant le gain de 7 PV au lieu de juste après ; même résultat sauf effet qui dépend du total de PV pendant la pioche (PR 762).
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, L)
-Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`). Comblés (moteur 210) : mots-clés déclenchés donnés par un effet (persist, undying, prowess, exalted, flanking, melee, battle cry, toxic N, afterlife N…), coûts de mue (renvoyer, sacrifier, défausser une carte d'un type, révéler), révélation des cartes face cachée en fin de partie, rachat sans mana, éternisation avec défausse, aide, imminence, selle, rétrospective donnée en plus de l'imprimée.
+Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`). Comblés (moteur 211) : mots-clés déclenchés donnés par un effet (persist, undying, prowess, exalted, flanking, melee, battle cry, toxic N, afterlife N…), coûts de mue (renvoyer, sacrifier, défausser une carte d'un type, révéler), révélation des cartes face cachée en fin de partie, rachat sans mana, éternisation avec défausse, aide, imminence, selle, rétrospective donnée en plus de l'imprimée.
 - 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem) : le paiement ne sait pas imposer des couleurs différentes pour X.
 - 702.34 rétrospective donnée : l'appli ne propose qu'un des deux coûts quand ils sont identiques (même résultat).
 - 702.37 morph : « turn face down » et les hausses de coût de mue (Exiled Doomsayer, Backslide) non lus.
@@ -63,27 +63,18 @@ Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lir
 
 ## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
 Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).
-- 603.7 déclencheurs retardés : « your next upkeep » lu (pactes et corps autonomes, PR 598 ; retour différé d'un objet exilé, Vanish into Memory, PR 659 ; « you may return it … at the beginning of your next upkeep » d'une créature qui meurt, Breathkeeper Seraph, PR 660) ; reste : objets hors jetons / exil (cartes remises en jeu depuis le cimetière). « Dies this turn » : la créature ciblée ou choisie (« When target creature dies this turn », « Choose another target … ») et « Whenever a creature dies this turn » lus (PR 657) ; restent les objets désignés par l'effet précédent (Ghired's Belligerence « dealt damage this way », T'Pring « that fought this way ») et Reincarnation (« a creature card from its owner's graveyard »). « Until your next turn » : statiques d'un emblème temporaire (PR 655), objets ciblés ou incités (PR 657) ; restent copies (Volrath, Shapesharer, Crystalline Resonance), déclencheurs liés à des objets (Tamiyo, Vraska, Kang Dynasty), coût réduit d'un joueur ciblé (Will Kenrith −2), Kardur, Eon Frolicker, Perch Protection, Innocuous Researcher, Kros (déclencheur non lu).
-- 208.2 « a creature spell with power 4 or greater » (Monstrous Vortex) : la force lue est celle imprimée ; une force « * » ne compte jamais (PR 919).
-- 603.2c « that much damage » / « one or more … dealt damage » (`triggers-evenements.ts`) : deux blessures infligées l'une après l'autre dans une même résolution par la même source comptent comme un seul événement, avec le total (PR 919).
-- 603.4 Damia, Sage of Stone / Kozilek : « if you have fewer than seven cards in hand, draw cards equal to the difference » est lu comme une pioche de « 7 − main » ; la capacité se déclenche aussi avec sept cartes ou plus (elle pioche 0) (PR 871).
-- 122.6 marqueur posé juste après l'arrivée, pas comme remplacement d'arrivée (PR 236). 122.6 Captain Marvel, Apex Avenger : « you put » = contrôleur de l'effet en résolution ; marqueurs d'un coût ou posés à l'arrivée ne déclenchent pas (PR 284). 122.6 / 603 « when the tenth +1/+1 counter is put on ».
-- 701.27 Ripples of Potential : choix des permanents mis hors phase avant la prolifération ; permanent sans marqueur possible reste proposé (PR 284).
+Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this way », « that fought this way »), Reincarnation, copies « until your next turn », « si » en tête du corps vérifié au déclenchement et à la résolution, dernière information connue, marqueurs d'arrivée et de coût, blessures ou marqueurs successifs d'une même résolution, force « * » d'un sort.
+- 603.7 objets hors jetons / exil : cartes remises en jeu depuis le cimetière par l'effet précédent ; « until your next turn » sur des déclencheurs liés à des objets autres que ciblés ou incités (Kardur).
+- 509.1b Rikku, Asura Seer : « can't be blocked by creatures your opponents control » lu « ne peut pas être bloquée » (même résultat tant que seuls des adversaires bloquent ; différent seulement avec un coéquipier attaqué) (PR 787).
 - Amped Raptor : « if you cast it from your hand » lu dans l'historique du tour (cas quasi impossible) (PR 372).
 - « {E} you've paid or lost this turn » : seule l'énergie payée comptée (aucun effet du moteur n'en fait perdre) (PR 372).
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
 - 701.19 Opposition Agent : seules les recherches des effets « search » et `topSearch` (PR 917) sont détournées, pas les recherches particulières de `spell-exec/bibliotheque.ts` (PR 215).
-- 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
 - 608.2c « draw a card and proliferate » (Tidus) : le choix de prolifération est demandé avant que la pioche ait lieu (vu avec l'issue #882, PR 925).
-- 603.4 / 608.2h Hulkling et « if » sur l'objet de l'événement (`triggers-si.ts`) : si cet objet a quitté le champ de bataille avant la résolution, la condition vérifiée au déclenchement est gardée → la comparer avec sa dernière information connue et l'état actuel de la source (PR 918).
-- 603.4 Norn's Decree (deck Atraxa, Praetors' Voice) : « if one or more players being attacked are poisoned » n'est vérifié qu'au déclenchement, pas de nouveau à la résolution (un marqueur poison perdu entre-temps ne l'annule pas).
-- 603.4 Desert Warfare : « if you control five or more Deserts » au début du combat est lu comme une condition de l'effet (vérifiée à la résolution seulement) : la capacité va sur la pile même avec moins de cinq Déserts et ne fait rien (PR 826).
-- 603.10a Scrap Trawler : un artefact jeton parti au cimetière a cessé d'exister ; sa valeur de mana n'est plus connue et le déclencheur n'a pas de cible (une copie-jeton de valeur de mana non nulle ne rend rien ; un Trésor, valeur 0, ne rendrait rien de toute façon) (PR 828).
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).
 
-- Rikku, Asura Seer : « can't be blocked by creatures your opponents control » lu « ne peut pas être bloquée » (la précision est ignorée) ; « one or more counters » se déclenche une fois par sorte de marqueur posée (PR 787).
 - 603.4 / 608.2 « sacrifice it unless {G} was spent to cast it » (Plaxmanta, famille des Gustcloak) : la condition de mana dépensé est testée au déclenchement, non à la résolution (même résultat, la mana dépensée ne change pas) (PR 920).
 - 701.20 / 603.7 « put up to X +1/+1 counters on ~ » (Clockwork Steed, famille des Horloges) : choix réel du joueur (`askReplacementChoice`), le bot prend le maximum ; la limite « can't cause the total number of counters to be greater than N » est lue (PR 920).
 - 603.7 « its controller » en corps de déclencheur lu comme le joueur de l'événement (Poisonbelly Ogre, Corrupted Roots) ; « look at target opponent's hand » n'est visible que du lanceur, affichage non vérifié à l'écran (PR 920).

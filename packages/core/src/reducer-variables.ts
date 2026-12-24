@@ -1,11 +1,17 @@
 import type { ManaSource } from "./actions.js";
-import type { GameState, PlayerId } from "./types.js";
+import type { CardInstanceId, GameState, PlayerId } from "./types.js";
 import type { MoveRecord } from "./spell-exec/context.js";
 
 /** État partagé du réducteur (variables de module d'origine) : réunies ici car modifiées depuis plusieurs modules. */
 export const V: {
   dryState: GameState | null;
   countersActor: PlayerId | undefined;
+  /** Les marqueurs sont mis par un coût ou une action de tour, pas par un effet (`avecPoseur`). */
+  horsEffet: boolean;
+  /** Le permanent qui arrive avec des marqueurs (`marqueursArrivee`). */
+  arrivee: CardInstanceId | undefined;
+  /** Numéro de l'événement en cours parmi ceux qu'une même résolution produit l'un après l'autre (`Effect.suite`) : regroupement 603.2c. */
+  lot: number;
   moveJournal: MoveRecord[] | null;
   /** Blessures en excès (120.4a) infligées à des permanents par la résolution en cours (« excess damage dealt this way »). */
   excessDamage: number;
@@ -15,6 +21,9 @@ export const V: {
 } = {
   dryState: null,
   countersActor: undefined,
+  horsEffet: false,
+  arrivee: undefined,
+  lot: 0,
   moveJournal: null,
   excessDamage: 0,
   paymentRecorder: null,

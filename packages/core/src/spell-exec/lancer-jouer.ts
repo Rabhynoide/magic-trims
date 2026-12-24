@@ -510,9 +510,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const t = effect.target !== undefined ? targets[effect.target] : undefined;
       if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
       // Tamiyo, Field Researcher : plusieurs créatures visées ; seules celles encore légales comptent (608.2b).
-      if (effect.targets || effect.targetsFrom !== undefined) {
-        const indices = effect.targets ?? rangsDepuis(targets, effect.targetsFrom!);
-        const ids = indices.flatMap((i) => (targets[i]?.kind === "card" && legal[i] ? [(targets[i] as { id: string }).id] : []));
+      if (effect.targets || effect.targetsFrom !== undefined || effect.objets) {
+        const indices = effect.targets ?? rangsDepuis(targets, effect.targetsFrom ?? 0);
+        const touches = effect.objets === "battus" ? (state.battus ?? []) : (g.events ?? []).flatMap((e) => (e.type === "damageDealt" && e.targetId && e.cardId === (ability?.sourceId ?? source.instanceId) ? [e.targetId] : []));
+        const ids = effect.objets ? [...new Set(touches)] : indices.flatMap((i) => (targets[i]?.kind === "card" && legal[i] ? [(targets[i] as { id: string }).id] : []));
         if (ids.length === 0) break;
         (g.delayedTriggers ??= []).push({
           text: effect.text,
@@ -547,6 +548,22 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         ...(t ? { onlyCard: true } : {}),
         ...(effect.once ? {} : { repeat: true }),
       });
+      break;
+    }
+    case "reanimerDuProprietaire": {
+      // 603.10a : la créature morte est regardée telle qu'elle était ; un jeton appartient au joueur qui l'a créé.
+      const mort = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const owner = g.players[mort?.ownerId ?? ability?.eventControllerId ?? ability?.eventPlayerId ?? ""];
+      if (!owner || owner.hasConceded) break;
+      const pool = owner.zones.graveyard.filter((id) => effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
+      if (pool.length === 0) {
+        log(g, null, `${sourceName} : aucune carte à faire revenir du cimetière de ${owner.name}.`);
+        break;
+      }
+      const best = mort && pool.includes(mort.instanceId) ? mort.instanceId : pool[0]!;
+      const pick = pool.length === 1 ? pool[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte faire revenir du cimetière de ${owner.name} ?`, pool.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), best);
+      const back = moveCardTo(g, pick, "battlefield", "top", { controllerId: owner.id });
+      log(g, null, `${cardName(g, back)} revient sur le champ de bataille sous le contrôle de ${owner.name} (${sourceName}).`);
       break;
     }
     case "restartGame": {
