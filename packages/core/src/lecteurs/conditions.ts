@@ -363,22 +363,6 @@ export function lireConditions(c: Lecture): boolean {
     }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
-  // Vines of Vastwood : « If ~ was kicked, that creature gets +4/+4 until end of turn. »
-  // Plusieurs kickers (702.33b) : « If ~ was kicked with its {2}{R} kicker, … » (Illuminate) ; « … kicked twice, … ».
-  if ((m = /^if (?:~|this spell|it) was kicked(?: with its ((?:\{[^}]+\})+) kicker| (twice))?, (.+)$/i.exec(s))) {
-    c.pendingKicked = result.effects.length;
-    c.pendingKickedWith = { ...(m[1] ? { with: m[1].toUpperCase() } : {}), ...(m[2] ? { times: 2 } : {}) };
-    s = c.s = m[3]!;
-    // « … instead » (702.33, 608.2e) : la phrase précédente n'a lieu que sans kicker (Primal Growth).
-    const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
-    if (instead) {
-      s = c.s = instead[1]!;
-      // « …, then shuffle. » forme sa propre phrase : remonter à la phrase d'avant (Grow from the Ashes).
-      const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;
-      for (const e of result.effects.slice(from, c.sentenceStart)) e.ifKicked = false;
-    }
-    s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
-  }
   // Grow from the Ashes : « search your library for two basic land cards, put them onto the battlefield » : 701.23b, rien n'oblige à trouver
   // une carte dans une zone cachée : « two » se lit comme « up to two ».
   if ((m = /^search your library for (two|three) (basic land cards, put them onto the battlefield(?: tapped)?)$/i.exec(s))) s = c.s = `Search your library for up to ${m[1]!.toLowerCase()} ${m[2]!}`;

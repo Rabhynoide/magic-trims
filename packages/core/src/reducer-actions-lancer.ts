@@ -180,7 +180,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const withCommander = controlsCommander(g, actor.id);
     const spec = parsedEffects?.modes;
     const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || (modesAtCast(parsedEffects) && modes !== undefined));
-    const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue) : undefined;
+    const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue, kickState.kicked) : undefined;
     const effects = parsedEffects && earlyModes ? kickerEffects(flattenModes(parsedEffects, earlyModes), kickState) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
     // Flawless Maneuver, Fierce Guardianship : gratuit si l'on contrôle un commandant.

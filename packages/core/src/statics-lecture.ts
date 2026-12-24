@@ -467,11 +467,18 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const extra = m[4] ? enteringWith(m[4]) : {};
     if (extra) return { kind: "entersWithCounters", counter: m[3]!, count: words[w] ?? parseInt(w, 10), condition: "kicked", kickedWith: m[1]!.toUpperCase(), ...extra };
   }
-  // Untamed Kavu : « If ~ was kicked, it enters with three +1/+1 counters on it. »
-  if ((m = /^if ~ was kicked, it enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1|-1\/-1) counters? on it$/i.exec(l))) {
+  // Untamed Kavu : « If ~ was kicked, it enters with three +1/+1 counters on it. » ; Kavu Titan, Duskwalker : « … and with trample » ;
+  // Ravaging Riftwurm : « three additional time counters » (disparition : en plus de ceux de la capacité).
+  if ((m = /^if ~ was kicked, it enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1|-1\/-1|additional time) counters? on it(?: and with (.+))?$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
     const w = m[1]!.toLowerCase();
-    return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "kicked" };
+    const extra = m[3] ? enteringWith(m[3]) : {};
+    if (extra) return { kind: "entersWithCounters", counter: m[2]!.replace(/^additional /i, "").toLowerCase(), count: words[w] ?? parseInt(w, 10), condition: "kicked", ...extra };
+  }
+  // Myriad Construct : « If ~ was kicked, it enters with a +1/+1 counter on it for each nonbasic land your opponents control. »
+  if ((m = /^if ~ was kicked, it enters with an? (\+1\/\+1) counter on it for each (.+)$/i.exec(l))) {
+    const spec = parseCount(m[2]!);
+    if (spec) return { kind: "entersWithCounters", counter: m[1]!, count: 1, per: spec, condition: "kicked" };
   }
   // Soif de sang (702.54) : « If an opponent was dealt damage this turn, ~ enters with N +1/+1 counters on it. »
   if ((m = /^if an opponent was dealt damage this turn, ~ enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1) counters? on it$/i.exec(l))) {

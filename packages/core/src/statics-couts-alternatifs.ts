@@ -35,6 +35,14 @@ function buybackCosts(text: string): AdditionalCost[] | null {
       const filter = parsePermanentFilter(m[2]!.replace(/s$/, ""));
       if (!filter) return null;
       out.push({ kind: "sacrificeMany", count: NUMBER_WORDS[m[1]!.toLowerCase()]!, filter });
+    } else if ((m = /^sacrifice an? (.+)$/i.exec(part))) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (!filter) return null;
+      out.push({ kind: "sacrificeMany", count: 1, filter: { ...filter, controller: "you" } });
+    } else if ((m = /^return an? (.+?) you control to its owner's hand$/i.exec(part))) {
+      const filter = parsePermanentFilter(m[1]!);
+      if (!filter) return null;
+      out.push({ kind: "bounce", filter: { ...filter, controller: "you" } });
     } else return null;
   }
   return out;
@@ -59,6 +67,14 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker ((?:\{[^}]+\})+)(\. X can't be 0\.)?(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, ...(m[2] && /\{X\}/.test(m[1]!) ? { minX: 1 } : {}) };
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
+  // Kicker à coût composé ou autre (« Kicker—{2}{R}, Sacrifice a land. », « Sacrifice two lands », « Pay 3 life », « Return a land you control
+  // to its owner's hand ») : le mana et les coûts supplémentaires lus comme ceux de « As an additional cost to cast this spell » (702.33a, 601.2b).
+  if ((m = /^Kicker\s*[—–-]\s*([^\n(]+?)\.?(?:\s*\(|$)/m.exec(text))) {
+    const parts = m[1]!.split(/,\s*/);
+    const mana = parts.filter((part) => /^(?:\{[^}]+\})+$/.test(part)).join("");
+    const extra = buybackCosts(parts.filter((part) => !/^(?:\{[^}]+\})+$/.test(part)).join(", "));
+    return extra ? { ...(mana ? { mana } : {}), extra } : null;
+  }
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
   // Constant Mists : « Buyback—Sacrifice a land. » (702.27a : un coût supplémentaire qui n'est pas du mana).
   if ((m = /^Buyback\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]!, buyback: true };

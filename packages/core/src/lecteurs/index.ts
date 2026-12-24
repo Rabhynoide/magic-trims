@@ -29,11 +29,13 @@ import { lireCombatControle } from "./combat-controle.js";
 import { lireDegats } from "./degats.js";
 import { lireJetonsMarqueurs } from "./jetons-marqueurs.js";
 import { lirePermissionExil } from "./permission-exil.js";
+import { lireKicker } from "./kicker.js";
 import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireCiblesEnNombre } from "./cibles-en-nombre.js";
 import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
 
 export const LECTEURS: Lecteur[] = [
+  lireKicker,
   lireDessus,
   lireTete,
   lireEarthbend,

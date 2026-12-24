@@ -4,6 +4,8 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : réécritures de la phrase (Jolrael, Lisette), choix du méchant, pile ou face, clash, votes, lignes de table de dé et phrases de suite attendues.
  * Effets produits : `token`, `discardChoose`, `copySelfOrLandType`, `villainousChoice`, `exileTop`, `takeControlChosen`, `shuffleOwnCreature`, `faceDownBattlefield`, `turnFaceDown`, `exileGraveyard`, `mill`, `goadChosenName`, `chaosEnsues`, `preventDamage`, `counterTarget`, `reflectPrevented`, `damage`.
  */
+import { kickerInfo } from "../statics.js";
+import type { CardData } from "../types.js";
 import { amount, escapeRe, HARMLESS, NUM, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
@@ -373,6 +375,8 @@ export function lireTete(c: Lecture): boolean {
   // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée du cimetière (702.29d), lue à part : pas un effet du sort.
   if (/^when you cycle (?:this card|~)(?=[ ,])/i.test(s)) return true;
   if (HARMLESS.some((re) => re.test(sentence))) return true;
+  // Kicker à coût composé (Bog Down, Dwarven Landslide) : payé par `castSpell`, rien à exécuter.
+  if (/^kicker\s*[—–-]/i.test(sentence) && kickerInfo({ oracleText: sentence } as CardData)) return true;
   // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
   {
     const k = parseStaticLine(sentence)?.kind;

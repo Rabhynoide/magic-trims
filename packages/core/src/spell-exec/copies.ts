@@ -109,7 +109,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
       const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
-      for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, effect.count ?? 1, copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
         instance.faceIndex = sub ? 0 : copyId === c.cardId ? c.faceIndex : 0;
         instance.isToken = true;

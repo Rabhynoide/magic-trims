@@ -574,7 +574,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "phaseOutAll": {
-      const list = allMatching(effect.filter);
+      const ofPlayer = effect.ofTarget !== undefined ? player(effect.ofTarget) : undefined;
+      if (effect.ofTarget !== undefined && !ofPlayer) break;
+      const list = allMatching(effect.filter).filter((c) => !ofPlayer || c.controllerId === ofPlayer.id);
       const holder = ability ? g.cards[ability.sourceId] : undefined;
       phaseOut(g, list);
       const gone = list.filter((c) => c.zone === "phasedOut");
