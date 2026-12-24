@@ -817,6 +817,8 @@ export interface StackAbility {
   reprise?: { moves: MoveRecord[]; dieRoll?: number; amassed?: CardInstanceId };
   /** Dream Eater : « When you do, you may return target… » : la capacité réflexe est facultative (oui ou non à la résolution, comme un déclencheur « you may »). */
   reflexiveOptional?: boolean;
+  /** « Do this only once each turn » : cette capacité a déjà pris l'unique fois du tour (elle reprend après un choix fait à la résolution). */
+  onceClaimed?: boolean;
   /** Capacité activée (et non déclenchée) : `index` désigne alors une capacité activée de la source. */
   activated?: boolean;
   /** Capacité facultative (« you may ») : le contrôleur doit dire oui ou non avant qu'elle se résolve. */

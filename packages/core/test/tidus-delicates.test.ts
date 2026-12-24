@@ -122,3 +122,38 @@ describe("Incubation Druid (605.3b)", () => {
     expect(g.players.p1!.manaPool.G).toBe(4);
   });
 });
+
+describe("Tidus, Yuna's Guardian (issue #882)", () => {
+  const tidus = () => fakeCard("Tidus, Yuna's Guardian", {
+    typeLine: "Legendary Creature — Human Warrior",
+    oracleText: "At the beginning of combat on your turn, you may move a counter from target creature you control onto a second target creature you control.\nCheer — Whenever one or more creatures you control with counters on them deal combat damage to a player, you may draw a card and proliferate. Do this only once each turn.",
+    manaCost: "{G}{W}{U}",
+    power: "3",
+    toughness: "3",
+  });
+
+  it("« draw a card and proliferate » : la pioche et la prolifération ont lieu après le choix (« Do this only once each turn »)", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, source: string;
+    [g, source] = put(g, "p1", tidus());
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    g.cards[bear]!.counters["+1/+1"] = 1;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    // Capacité de début de combat : rien à déplacer depuis Tidus, on la décline.
+    g = act(g, "p1", { type: "chooseTargets", cardId: g.stack.at(-1)!, targets: [{ kind: "card", id: source }, { kind: "card", id: bear }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "decideOptional", cardId: g.stack.at(-1)!, accept: false });
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2" }] });
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    const ability = g.stack.at(-1)!;
+    g = act(g, "p1", { type: "decideOptional", cardId: ability, accept: true });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending(g)!, cardIds: [bear] });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+    expect(g.cards[bear]!.counters["+1/+1"]).toBe(2);
+  });
+});
