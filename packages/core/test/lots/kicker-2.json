@@ -1,7 +1,7 @@
 {
  "lot": "kicker-2",
  "titre": "Kicker, lot 2 (#231)",
- "moteur": 215,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -324,6 +324,134 @@
   },
   {
    "carte": {
+    "id": "8752a605-38f8-4d75-b122-063a788dff6e",
+    "oracleId": "8574f57a-768d-42a0-ac8c-cc0a1de181e0",
+    "name": "Bog Down",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker—Sacrifice two lands. (You may sacrifice two lands in addition to any other costs as you cast this spell.)\nTarget player discards two cards. If this spell was kicked, that player discards three cards instead.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "39",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 2,
+       "ifKicked": false
+      },
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 3,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ff8c8be0-8223-499c-8704-cb68e0a42ce2",
+    "oracleId": "aa00c18b-8719-4095-940a-8e35a57b46c2",
+    "name": "Chocobo Kick",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker—Return a land you control to its owner's hand. (You may return a land you control to its owner's hand in addition to any other costs as you cast this spell.)\nTarget creature you control deals damage equal to its power to target creature an opponent controls. If this spell was kicked, the creature you control deals twice that much damage instead.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "178",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature d'un adversaire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "notYou"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bite",
+       "a": 0,
+       "b": 1,
+       "ifKicked": false
+      },
+      {
+       "type": "bite",
+       "a": 0,
+       "b": 1,
+       "ifKicked": true,
+       "times": 2,
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
     "id": "a16a6555-2e3a-4587-aacd-0307d696b26c",
     "oracleId": "e921839f-9d91-41a9-bc89-016af3c757aa",
     "name": "Consult the Star Charts",
@@ -578,6 +706,71 @@
    ],
    "fumee": {
     "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "48ab243e-d08d-4ece-9725-4bb5f67b1c92",
+    "oracleId": "5231a7d6-b6cf-4fa8-8da8-f0ecf023e054",
+    "name": "Dwarven Landslide",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker—{2}{R}, Sacrifice a land. (You may pay {2}{R} and sacrifice a land in addition to any other costs as you cast this spell.)\nDestroy target land. If this spell was kicked, destroy another target land.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "apc",
+    "collectorNumber": "60",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       },
+       "another": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "destroy",
+       "target": 1,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
     "activee": false
    }
   },
@@ -1449,6 +1642,80 @@
    ],
    "fumee": {
     "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d9752bc3-0bdf-4657-8750-73c8cbc8e83f",
+    "oracleId": "f5af6d60-decd-4e04-8841-da2d3000a405",
+    "name": "Magma Burst",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Kicker—Sacrifice two lands. (You may sacrifice two lands in addition to any other costs as you cast this spell.)\nMagma Burst deals 3 damage to any target. If this spell was kicked, it deals 3 damage to another target.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "66",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       },
+       "another": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "damage",
+       "target": 1,
+       "amount": 3,
+       "ifKicked": true,
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
     "activee": false
    }
   },
