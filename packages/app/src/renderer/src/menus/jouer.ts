@@ -42,7 +42,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (!id || !data) return [];
   const state = stateFromView(view);
   const name = cardName(view, card);
-  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize", face: number, n = 0) => async () => {
+  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize", face: number, n = 0, grantedCost = false) => async () => {
     const faceData = data.faces?.[face] ?? data;
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, faceData.name ?? data.name) : null;
     let targets: Target[] | undefined;
@@ -71,7 +71,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
       if (!chosen) return;
       discardCost = chosen[0]!.id;
     }
-    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}), ...(tapCost ? { tapCost } : {}) };
+    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(grantedCost ? { grantedCost } : {}), ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}), ...(tapCost ? { tapCost } : {}) };
     const payWith = await chooseManaSources(view, `Payer ${name}`, action, id);
     if (payWith === null) return;
     void act(payWith ? { ...action, payWith } : action);
@@ -79,11 +79,9 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const items: MenuItem[] = [];
   const flashback = flashbackCost(data, 0);
   if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
-  // Snapcaster Mage, Past in Flames, Lier : rétrospective donnée, au coût de mana de la carte.
-  else {
-    const granted = card.hidden ? null : grantedFlashbackCost(state, state.cards[id] ?? card);
-    if (granted) items.push({ label: `Lancer ${name} en rétrospective ${granted}`, onClick: cast("flashback", 0) });
-  }
+  // Snapcaster Mage, Past in Flames, Lier : rétrospective donnée, au coût de mana de la carte, en plus de l'imprimée s'il y en a une.
+  const granted = card.hidden ? null : grantedFlashbackCost(state, state.cards[id] ?? card);
+  if (granted && granted !== flashback) items.push({ label: `Lancer ${name} en rétrospective ${granted}`, onClick: cast("flashback", 0, 0, !!flashback) });
   const after = aftermathFace(data);
   if (after !== null) items.push({ label: `Lancer ${data.faces![after]!.name} depuis le cimetière (après-coup) ${data.faces![after]!.manaCost ?? ""}`, onClick: cast("aftermath", after) });
   const harmony = harmonizeCost(data, 0);
@@ -320,7 +318,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           // Coûts supplémentaires (Makeshift Mauler, Deprive, Spark Harvest…) : les cartes à choisir pour chacun, ou « or pay {N} » à la place.
           const extraCosts: { cards?: string[]; mana?: boolean }[] = [];
           // Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a).
-          const additionalCosts = effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? [];
+          const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : [])];
           if (additionalCosts.some((c) => c.kind === "sacrificeMany" && c.count === "X") && x === undefined) {
             const value = await ui.ask("Valeur de X (créatures à sacrifier)", "1", "number");
             if (value === null) return;
@@ -574,7 +572,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       else if (kicker?.offspring) items.push({ label: `Lancer ${f.name} avec rejeton ${kicker.mana} (un jeton copie 1/1)`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.squad) items.push({ label: `Lancer ${f.name} avec escouade ${[kicker.mana, kicker.discard ? `défausser ${kicker.discard} carte(s)` : "", kicker.exileGraveyard ? `exiler ${kicker.exileGraveyard} cartes de ton cimetière` : ""].filter(Boolean).join(", ")} (un jeton copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
-      else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana ?? `(sacrifier un(e) ${kicker.sacrifice})`}`, onClick: cast(false, undefined, undefined, true) });
+      else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana ?? (kicker.extra ? `(${kicker.extra.map((c) => extraCostLabel(c)).join(", ")})` : `(sacrifier un(e) ${kicker.sacrifice})`)}`, onClick: cast(false, undefined, undefined, true) });
       // Plusieurs kickers (702.33b) : l'un, l'autre ou les deux.
       else if (kicker?.options) {
         kicker.options.forEach((cost, i) => items.push({ label: `Lancer ${f.name} avec kicker ${cost}`, onClick: cast(false, undefined, undefined, [i]) }));

@@ -20,7 +20,12 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher"].map((k) => k.toLowerCase()));
+/** Un mot-clé qu'un effet peut donner : ceux de `KEYWORD_HELP`, et ceux à nombre (« toxic 1 », « afterlife 1 »). */
+export function knownKeyword(k: string): boolean {
+  return !!KEYWORD_HELP[k] || /^(?:toxic|afterlife|annihilator|bushido) \d+$/.test(k);
+}
+
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher", "Assist"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -288,6 +293,19 @@ export interface AbilityReportItem {
 
 /** Noms français des mots-clés gérés, avec ce que fait le moteur. */
 export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
+  assist: { name: "Aide", help: "Un autre joueur peut payer une partie du coût générique." },
+  persist: { name: "Persistance", help: "Quand elle meurt sans marqueur -1/-1, elle revient avec un marqueur -1/-1." },
+  undying: { name: "Éternel", help: "Quand elle meurt sans marqueur +1/+1, elle revient avec un marqueur +1/+1." },
+  prowess: { name: "Prouesse", help: "+1/+1 jusqu'à la fin du tour à chaque sort non-créature que tu lances." },
+  exalted: { name: "Exaltation", help: "Une de tes créatures qui attaque seule gagne +1/+1 jusqu'à la fin du tour." },
+  flanking: { name: "Débordement", help: "Une créature sans débordement qui la bloque gagne -1/-1 jusqu'à la fin du tour." },
+  "battle cry": { name: "Cri de guerre", help: "Quand elle attaque, les autres créatures attaquantes gagnent +1/+0." },
+  melee: { name: "Mêlée", help: "Quand elle attaque, +1/+1 pour chaque adversaire attaqué." },
+  mentor: { name: "Mentor", help: "Quand elle attaque, un marqueur +1/+1 sur une attaquante de force inférieure." },
+  evolve: { name: "Évolution", help: "Gagne un marqueur +1/+1 quand une créature plus forte ou plus endurante arrive sous ton contrôle." },
+  extort: { name: "Extorsion", help: "Quand tu lances un sort, tu peux payer {W/B} pour drainer 1 PV à chaque adversaire." },
+  dethrone: { name: "Détrônement", help: "Un marqueur +1/+1 quand elle attaque le joueur qui a le plus de points de vie." },
+  training: { name: "Entraînement", help: "Un marqueur +1/+1 quand elle attaque avec une créature plus forte." },
   flying: { name: "Vol", help: "Ne peut être bloquée que par des créatures avec le vol ou la portée." },
   soulbond: { name: "Âme liée", help: "Peut s'apparier à une autre créature non appariée que tu contrôles quand l'une des deux arrive ; elles le restent tant que tu les contrôles toutes les deux." },
   reach: { name: "Portée", help: "Peut bloquer les créatures avec le vol." },

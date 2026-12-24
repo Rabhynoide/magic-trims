@@ -5,7 +5,7 @@
  * Effets produits : `namedRevealUntil`, `exileUntilKeepOrPair`, `mana`, `manaPer`, `manaRider`, `untapAll`, `untapTarget`, `untapSelf`, `pumpTarget`, `pumpBatch`, `counterBatch`, `vote`, `voteCreatureOutcome`, `voteDamage`, `draw`, `reflexive`.
  */
 import { amount, COUNTER_KIND_WORDS, escapeRe, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
-import { KEYWORD_HELP } from "../effects-support.js";
+import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
 import type { Amount, Effect } from "../effects-types.js";
 import { countOf, negate, quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
@@ -156,7 +156,7 @@ export function lireManaSuites(c: Lecture): boolean {
     return true;
   }
   // Najeela, Karlach, Hellkite Charger : « Untap all attacking creatures. They gain first strike until end of turn. » : les mêmes créatures (le filtre de l'effet précédent).
-  if ((m = /^(?:they|those creatures) gain (.+?) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "untapAll" && keywordList(m[1]!).length > 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+  if ((m = /^(?:they|those creatures) gain (.+?) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "untapAll" && keywordList(m[1]!).length > 0 && keywordList(m[1]!).every(knownKeyword)) {
     result.effects.push({ type: "grantAll", filter: (result.effects.at(-1) as Extract<Effect, { type: "untapAll" }>).filter, keywords: keywordList(m[1]!) });
     return true;
   }
@@ -225,7 +225,7 @@ export function lireManaSuites(c: Lecture): boolean {
     return true;
   }
   // Frontier Warmonger : « those creatures gain menace until end of turn » en tête de l'effet : les créatures de l'événement (déclencheur « one or more creatures attack … »).
-  if ((m = /^those creatures gain ([a-z ,]+?) until end of turn$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+  if ((m = /^those creatures gain ([a-z ,]+?) until end of turn$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && keywordList(m[1]!).every(knownKeyword)) {
     result.effects.push({ type: "pumpBatch", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
     return true;
   }
@@ -265,11 +265,11 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
     // Run the Play : « Put a +1/+1 counter on each of up to X target creatures. Those creatures gain flying until end of turn. » (les mêmes cibles).
-    if (last?.type === "counterTarget" && last.each && plural && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k])) {
+    if (last?.type === "counterTarget" && last.each && plural && kws.length > 0 && kws.every(knownKeyword)) {
       result.effects.push({ type: "pumpTarget", target: last.target, power: 0, toughness: 0, keywords: kws, each: true });
       return true;
     }
-    if (last && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) && ((plural && last.type === "grantAll" && last.duration !== "untilYourNextTurn") || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
+    if (last && kws.length > 0 && kws.every(knownKeyword) && ((plural && last.type === "grantAll" && last.duration !== "untilYourNextTurn") || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
       last.keywords = [...(last.keywords ?? []), ...kws];
       return true;
     }
@@ -325,13 +325,13 @@ export function lireManaSuites(c: Lecture): boolean {
   // The One Ring : « you gain protection from everything until your next turn » (même effet que la forme « Until your next turn, … »).
   if ((m = /^(you gain protection from everything) until your next turn$/i.exec(s))) s = c.s = `Until your next turn, ${m[1]!}`;
   // Gideon, Battle-Forged : « Until your next turn, target creature gains indestructible. » : l'ordre habituel.
-  if ((m = /^until (end of turn|your next turn), ((?:another |up to one )?target [a-z ]+?) gains ([a-z ]+?)$/i.exec(s)) && keywordList(m[3]!).every((k) => KEYWORD_HELP[k])) s = c.s = `${m[2]!} gains ${m[3]!} until ${m[1]!}`;
+  if ((m = /^until (end of turn|your next turn), ((?:another |up to one )?target [a-z ]+?) gains ([a-z ]+?)$/i.exec(s)) && keywordList(m[3]!).every(knownKeyword)) s = c.s = `${m[2]!} gains ${m[3]!} until ${m[1]!}`;
   // Storm : « until end of turn, another target attacking creature gains flying and gets +X/+0 » : l'ordre habituel.
   if ((m = /^until end of turn, ((?:another |up to one )?target .+?) gains ([a-z ]+?) and gets ([+-]\w+\/[+-]\w+)(, where X is .+)?$/i.exec(s))) {
     s = c.s = `${m[1]!} gets ${m[3]!} and gains ${m[2]!} until end of turn${m[4] ?? ""}`;
   }
   // Berserk : « Target creature gains trample and gets +X/+0 until end of turn, where X is its power. » (X lu à la résolution).
-  if ((m = /^target (.+?) gains ([a-z ]+?) and gets \+X\/\+(0|X) until end of turn, where X is its power$/i.exec(s)) && parsePermanentFilter(m[1]!) && keywordList(m[2]!).every((k) => KEYWORD_HELP[k])) {
+  if ((m = /^target (.+?) gains ([a-z ]+?) and gets \+X\/\+(0|X) until end of turn, where X is its power$/i.exec(s)) && parsePermanentFilter(m[1]!) && keywordList(m[2]!).every(knownKeyword)) {
     const filter = parsePermanentFilter(m[1]!)!;
     const t = target({ label: permanentLabel(filter), permanent: filter });
     result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[2]!), x: { amount: { q: { stat: "power", of: t } }, power: true, toughness: m[3] === "X" } });

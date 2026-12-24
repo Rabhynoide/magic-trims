@@ -1004,9 +1004,16 @@ export function computePT(g: GameState, card: CardInstance, printed: { power: nu
   return { power: st.power, toughness: st.toughness };
 }
 
-/** Les lignes qui jouent comme capacités « données » : la zone de texte changée (couche 3), puis les capacités gagnées (couche 6). */
-export function layeredAbilityLines(st: Pick<CardState, "noPrinted" | "abilities" | "textBox">): string[] {
-  return [...(st.textBox && !st.noPrinted ? st.textBox : []), ...st.abilities];
+/** Mots-clés qui sont des capacités déclenchées (702) : donnés par un effet, ils se déclenchent comme imprimés. */
+const TRIGGERED_KEYWORD_RE = /^(?:persist|undying|prowess|exalted|flanking|battle cry|melee|mentor|evolve|extort|dethrone|training|myriad|(?:annihilator|afterlife|bushido) \d+)$/;
+
+/**
+ * Les lignes qui jouent comme capacités « données » : la zone de texte changée (couche 3), les capacités gagnées (couche 6),
+ * puis les mots-clés déclenchés gagnés (« gains persist »). `keywords` ne porte que les mots-clés donnés, jamais les imprimés.
+ */
+export function layeredAbilityLines(st: Pick<CardState, "noPrinted" | "abilities" | "textBox"> & { keywords?: string[] }): string[] {
+  const keywords = (st.keywords ?? []).filter((k) => TRIGGERED_KEYWORD_RE.test(k)).map((k) => k.charAt(0).toUpperCase() + k.slice(1));
+  return [...(st.textBox && !st.noPrinted ? st.textBox : []), ...st.abilities, ...keywords];
 }
 
 /** Les capacités « données » (texte) : « When this creature dies, … », et la zone de texte changée. */

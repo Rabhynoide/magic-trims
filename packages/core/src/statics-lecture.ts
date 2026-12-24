@@ -1565,7 +1565,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (filter) return { kind: "grantCrew", filter, crew: parseInt(m[2]!, 10) };
   }
   // Jeton Pilote : « This token crews Vehicles as though its power were 2 greater. »
-  if ((m = /^(?:~|this token) crews vehicles as though its power were (\d+) greater$/i.exec(l))) return { kind: "crewBonus", amount: parseInt(m[1]!, 10) };
+  if ((m = /^(?:~|this token) (saddles mounts and )?crews vehicles as though its power were (\d+) greater$/i.exec(l))) return { kind: "crewBonus", amount: parseInt(m[2]!, 10), ...(m[1] ? { saddle: true } : {}) };
   return parseAnthem(l, opts.noQuoted);
 }
 

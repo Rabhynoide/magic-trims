@@ -6,7 +6,7 @@ import { parseGraveyardReturn } from "./effects-graveyard.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { quantityOf } from "./effects-variable.js";
-import { KEYWORD_HELP } from "./effects-support.js";
+import { knownKeyword } from "./effects-support.js";
 import { type Amount, type Effect, type ExchangeRelation, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 /** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
 let triggerTextReadable: ((text: string) => boolean) | undefined;
@@ -200,7 +200,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Gogo, Mysterious Mime : « … and attacks this turn if able » (508.1d : obligation d'attaquer jusqu'à la fin du tour).
   if ((m = /^(?:it|that creature) (?:gets ([+-]\d+)\/([+-]\d+) and gains (.+?)|gains (.+?)|gets ([+-]\d+)\/([+-]\d+)) until end of turn( and attacks this turn if able)?$/i.exec(s)) && lastTarget() >= 0) {
     const keywords = keywordList(m[3] ?? m[4] ?? "");
-    if (keywords.every((k) => KEYWORD_HELP[k])) {
+    if (keywords.every(knownKeyword)) {
       const pw = m[1] ?? m[5];
       const th = m[2] ?? m[6];
       return [{ type: "pumpTarget", target: lastTarget(), power: pw ? parseInt(pw, 10) : 0, toughness: th ? parseInt(th, 10) : 0, keywords: m[7] ? [...keywords, ATTACKS_EACH_COMBAT] : keywords }];
@@ -819,7 +819,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // « That creature gains haste » seul reste aux effets qui le complètent (Incandescent Soulstoke).
   if ((m = /^(~|it|that creature|that [A-Z][a-z]+) (?:gets ([+-]\d+)\/([+-]\d+) and gains (.+?)|gains (.+?)) until end of turn$/i.exec(s)) && (m[1] === "~" || (lastTarget() < 0 && m[2] !== undefined))) {
     const keywords = keywordList(m[4] ?? m[5] ?? "");
-    if (keywords.length > 0 && keywords.every((k) => KEYWORD_HELP[k])) {
+    if (keywords.length > 0 && keywords.every(knownKeyword)) {
       return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: m[2] ? parseInt(m[2], 10) : 0, toughness: m[3] ? parseInt(m[3], 10) : 0, keywords }];
     }
   }
@@ -853,7 +853,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const filter = parsePermanentFilter(`${m[2]!} you control`);
     const keywords = keywordList(m[5] ?? m[6] ?? "");
     const pt = (v: string): number | "X" | "-X" => (/x$/i.test(v) ? (v.startsWith("-") ? "-X" : "X") : parseInt(v, 10));
-    if (filter && keywords.every((k) => KEYWORD_HELP[k]) && (!m[3] || filter.types.includes("creature"))) {
+    if (filter && keywords.every(knownKeyword) && (!m[3] || filter.types.includes("creature"))) {
       return [
         {
           type: "grantAll",

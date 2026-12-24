@@ -243,7 +243,7 @@ export function activateAbility(
       }
       if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
     }
-    const power = crew.reduce((n, c) => n + crewPower(g, c, creatureStats(g, c).power), 0);
+    const power = crew.reduce((n, c) => n + crewPower(g, c, creatureStats(g, c).power, /^Saddle\b/i.test(ability.text)), 0);
     const needed = crewCost(g, card, cost.crew);
     if (power < needed) throw new ActionError(`Équipage ${needed} : il faut engager des créatures de force totale ${needed} ou plus (ici ${power}).`);
   }
