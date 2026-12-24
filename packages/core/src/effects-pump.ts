@@ -85,7 +85,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   if (choix) {
     const options = choix[3]!.toLowerCase().split(/,? or |, /).map((k) => k.trim()).filter(Boolean);
     const durAvant = /^until end of turn, /i.test(choix[1]!);
-    if (options.length < 2 || !options.every((k) => KEYWORD_HELP[k]) || (!choix[4] && !durAvant)) return null;
+    if (options.length < 2 || !options.every((k) => knownKeyword(k)) || (!choix[4] && !durAvant)) return null;
     const read = parsePumpSentence(`${choix[1]!} gets +0/+0${durAvant ? "" : " until end of turn"}`, target, lastTarget);
     // Un seul objet ou un groupe (le même choix pour tous) ; plusieurs cibles choisiraient chacune à leur tour : non lu.
     const e = read?.length === 1 ? read[0]! : null;
