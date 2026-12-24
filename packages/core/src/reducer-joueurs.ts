@@ -272,12 +272,19 @@ export function runPreventionFollowUps(g: GameState): void {
   const queue = g.preventionFollowUps;
   if (!queue?.length) return;
   delete g.preventionFollowUps;
-  for (const { followUp, amount, sourcePlayerId, sourceCardId } of queue) {
+  // 615.13 : « When damage is prevented this way » se déclenche une fois par événement, pour le total des blessures prévenues en même temps.
+  const items: typeof queue = [];
+  for (const q of queue) {
+    const same = q.followUp.effects.every((e) => e.type === "reflexive") && items.find((o) => o.followUp.source.instanceId === q.followUp.source.instanceId && JSON.stringify(o.followUp.effects) === JSON.stringify(q.followUp.effects) && (o.sourcePlayerId === q.sourcePlayerId || !JSON.stringify(q.followUp.effects).includes('"target":"event"')));
+    if (same) same.amount += q.amount;
+    else items.push({ ...q });
+  }
+  for (const { followUp, amount, sourcePlayerId, sourceCardId, replaced } of items) {
     const base = followUp.source;
     const ability = base.ability ?? { sourceId: base.instanceId, sourceName: cardName(g, base), text: "", index: -1, faceIndex: 0 };
     const src: CardInstance = { ...base, ability: { ...ability, eventAmount: amount, eventPlayerId: sourcePlayerId, ...(sourceCardId ? { eventCardId: sourceCardId } : {}) } };
     const legal = followUp.targets.map((t, i) => followUp.legal[i] === true && (t.kind === "player" ? !!g.players[t.id] && !g.players[t.id]!.hasConceded : g.cards[t.id]?.zone === "battlefield" || g.cards[t.id]?.zone === "stack"));
-    log(g, null, `${ability.sourceName} : ${amount} blessure${amount > 1 ? "s" : ""} prévenue${amount > 1 ? "s" : ""}.`);
+    if (!replaced) log(g, null, `${ability.sourceName} : ${amount} blessure${amount > 1 ? "s" : ""} prévenue${amount > 1 ? "s" : ""}.`);
     applySpellEffects(g, src, followUp.effects, followUp.targets, legal);
   }
 }

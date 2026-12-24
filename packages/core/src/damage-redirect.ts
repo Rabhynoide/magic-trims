@@ -33,6 +33,8 @@ export interface RedirectBy {
   filter?: PermanentFilter;
   /** « an instant or sorcery spell » : un sort de l'un de ces types. */
   spellTypes?: string[];
+  /** Harsh Judgment : « of the chosen color » : la couleur choisie par le permanent qui porte l'effet. */
+  chosenColor?: boolean;
 }
 
 /** Où vont les blessures. */
@@ -71,6 +73,9 @@ const SELF = "(?:~|this creature|it)";
 
 /** 609.7 : « a source of your choice », « a red source of your choice », « a black or red source… », « an artifact source… », « a creature of your choice ». */
 export function chosenSourceOf(text: string): ChosenSource | null {
+  // Story Circle, Prismatic Circle : « a source of your choice of the chosen color » ; Circle of Solace : « a creature of the chosen type ».
+  if (/^a source of your choice of the chosen color$/i.test(text)) return { chosen: "color" };
+  if (/^a creature of the chosen type$/i.test(text)) return { types: ["Creature"], chosen: "type" };
   const mm = /^an? (?:((?:white|blue|black|red|green|artifact|land)(?: or (?:white|blue|black|red|green|artifact|land))?) )?(source|creature) of your choice$/i.exec(text);
   if (!mm) return null;
   const words = mm[1] ? mm[1].toLowerCase().split(" or ") : [];
@@ -197,6 +202,10 @@ export function parseDamageRedirect(sentence: string, deps: RedirectDeps): { spe
     const dText = m[4] ?? m[5]!;
     const d = /^itself$/i.test(dText) && m[5] ? { source: true } : dest(dText, { by, ...(to ? { to } : {}) });
     return d ? { spec: { once: true, ...(m[2] ? { combat: true } : {}), by, ...(to ? { to } : {}), dest: d }, turn: true, targets } : null;
+  }
+  // E. Harsh Judgment : « If an instant or sorcery spell of the chosen color would deal damage to you, it deals that damage to its controller instead. »
+  if (/^if an instant or sorcery spell of the chosen color would deal damage to you, it deals that damage to its controller instead$/i.test(s)) {
+    return { spec: { to: { you: true }, by: { spellTypes: ["Instant", "Sorcery"], chosenColor: true }, dest: { sourceController: true } }, turn: false, targets };
   }
   // D. Glarecaster, Mirrorwood Treefolk : « The next time damage would be dealt to V this turn, that damage is dealt to D instead. »
   if ((m = /^the next time damage would be dealt to (.+?) this turn, that damage is dealt to (.+?) instead$/i.exec(s))) {

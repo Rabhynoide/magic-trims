@@ -141,20 +141,20 @@ describe("Blessures redirigées (614.9)", () => {
     let [g, bear] = setup(3);
     const before = life(g);
     expect(g.replacementChoice?.playerId).toBe("p2");
-    expect(g.replacementChoice!.options.map((o) => o.label).join(" | ")).toMatch(/Pariah.*autres effets/);
+    expect(g.replacementChoice!.options.map((o) => o.label).join(" | ")).toMatch(/Pariah.*Healing Salve/);
     g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /Pariah/.test(o.label))!.id });
     expect(g.cards[bear]!.damage).toBe(2);
     expect(life(g)).toBe(before);
     expect(g.damagePreventions?.[0]?.remaining).toBe(3);
     // La prévention d'abord : tout est prévenu, l'Ours ne reçoit rien.
     [g, bear] = setup(3);
-    g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /autres effets/.test(o.label))!.id });
+    g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /Healing Salve/.test(o.label))!.id });
     expect(g.cards[bear]!.damage ?? 0).toBe(0);
     expect(life(g)).toBe(before);
     expect(g.damagePreventions?.[0]?.remaining).toBe(1);
     // La prévention d'abord, mais elle ne prévient qu'une blessure : le reste est encore redirigé (616.1f), sans être prévenu deux fois (614.5).
     [g, bear] = setup(1);
-    g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /autres effets/.test(o.label))!.id });
+    g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /Healing Salve/.test(o.label))!.id });
     expect(g.replacementChoice).toBeUndefined();
     expect(g.cards[bear]!.damage).toBe(1);
     expect(life(g)).toBe(before);
