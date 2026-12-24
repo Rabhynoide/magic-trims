@@ -1,3 +1,4 @@
+import { secondDamageStepNext } from "./reducer-combat.js";
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { emptyPool, type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
@@ -567,14 +568,16 @@ export function priorityStopsOf(p: Pick<PlayerState, "priorityStops">): Priority
  * de ses réglages, jamais de sa main.
  */
 export function wantsToRespond(g: GameState, playerId: PlayerId, step: TurnStep = g.turn.step): boolean {
-  if (!RESPONSE_STEPS.has(step)) return false;
+  // 510.4 : entre les blessures de l'initiative et les blessures normales, l'arrêt « Bloqueurs » (la réponse aux blocages) vaut aussi.
+  const between = step === "combatDamage" && secondDamageStepNext(g);
+  if (!between && !RESPONSE_STEPS.has(step)) return false;
   const p = g.players[playerId];
   if (!p || p.hasConceded) return false;
   // Passage automatique (touches 6 et 0) : les arrêts sont ignorés ; 0 s'arrête à l'étape de fin même sans arrêt.
   const auto = currentAutoPass(g, p);
   if (auto?.mode === "turn") return false;
   if (auto?.mode === "endStep") return step === "end";
-  return priorityStopsOf(p).includes(step);
+  return priorityStopsOf(p).includes(between ? "declareBlockers" : step);
 }
 
 

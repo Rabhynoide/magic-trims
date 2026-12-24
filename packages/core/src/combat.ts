@@ -36,15 +36,26 @@ export interface CombatState {
   damagePending?: CardInstanceId[];
   /** Attaquants dont la répartition est faite pour le passage en cours. */
   damageConfirmed?: CardInstanceId[];
-  /** Passages de blessures qui restent (initiative, puis normal). */
+  /**
+   * Étapes de blessures qui restent (510.4 : initiative, puis normale), celle en cours comprise tant que ses blessures ne sont pas infligées.
+   * Une fois l'étape de l'initiative faite, il reste `["regular"]` : une seconde étape des blessures suit (`secondDamageStepNext`).
+   */
   damagePasses?: ("first" | "regular")[];
-  damagePassTotal?: number;
+  /** Attaquants et bloqueurs qui avaient l'initiative ou la double initiative au début de la première étape des blessures (510.4). */
+  firstStrikers?: CardInstanceId[];
   /** Bloqueur → attaquant bloqué. */
   blockers: Record<CardInstanceId, CardInstanceId>;
   /** Attaquants bloqués au moment de la déclaration (restent bloqués même si le bloqueur disparaît). */
   blocked: CardInstanceId[];
   /** Joueurs attaqués qui ont déclaré leurs bloqueurs (même aucun). */
   blocksDeclared: PlayerId[];
+}
+
+/** Avec l'initiative, laquelle des deux étapes des blessures de combat est en cours (510.4) ; `null` s'il n'y en a qu'une. */
+export function combatDamageStep(g: Pick<GameState, "turn" | "combat">): 1 | 2 | null {
+  if (g.turn.step !== "combatDamage" || !g.combat?.firstStrikers) return null;
+  const { damagePasses, damagePending } = g.combat;
+  return damagePasses?.[0] === "first" || (damagePasses?.length === 1 && !damagePending?.length) ? 1 : 2;
 }
 
 /** Mots-clés gérés par le moteur (noms anglais de Scryfall). */

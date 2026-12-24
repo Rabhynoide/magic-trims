@@ -3,7 +3,7 @@ import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, poisonSharers, turnDriverId } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, cibleAuRang, rangCible, rangerCibles, rangsValides, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
+import { isLegalTarget, targetSetError, specAt, cibleAuRang, rangCible, rangerCibles, rangsValides, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
 import { stackTrigger } from "./triggers.js";
 import { mayStayTapped, isCreatureSubtype } from "./statics.js";
 import { nextTimestamp } from "./layers.js";
@@ -15,12 +15,11 @@ const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"]
 import { ActionError, type Handler } from "./reducer-types.js";
 import { annoncerDes, cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
-import { addRevealed, announceReveal, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
+import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
 import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
-import { advanceTurn, extraPhaseNext, followingStep, passTurn } from "./reducer-tour.js";
+import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
 import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, resolveAbility, targetName } from "./reducer-cibles.js";
-import { opponentsOf } from "./reducer-degats.js";
 import { activateAbility } from "./reducer-activation.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
 import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-effets.js";
@@ -74,10 +73,10 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     assertHandSizeRespected(g);
     if (to === undefined && g.turn.step === "cleanup") return advanceTurn(g, actor, { type: "passTurn" });
     if (to !== undefined && !isTurnStep(to)) throw new ActionError("Étape inconnue.");
-    // Phases supplémentaires (500.8) : la suite peut être une étape plus « tôt » dans la liste (second combat).
+    // La suite peut être une étape plus « tôt » dans la liste (phases supplémentaires, 500.8) ou la même (seconde étape des blessures, 510.4).
     const following = followingStep(g);
-    const target = to ?? (stepIndex(following) < stepIndex(g.turn.step) ? following : TURN_STEPS[stepIndex(g.turn.step) + 1]!);
-    if (stepIndex(target) <= stepIndex(g.turn.step) && !(target === following && extraPhaseNext(g))) {
+    const target = to ?? (stepIndex(following) <= stepIndex(g.turn.step) ? following : TURN_STEPS[stepIndex(g.turn.step) + 1]!);
+    if (stepIndex(target) <= stepIndex(g.turn.step) && target !== following) {
       throw new ActionError("On ne revient pas en arrière dans le tour.");
     }
     advanceTurn(g, actor, { type: "nextStep", to: target });

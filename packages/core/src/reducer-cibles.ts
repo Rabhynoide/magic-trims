@@ -11,7 +11,6 @@ import { blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { areTeammates, comptesDeJoueurs } from "./modes.js";
 import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
-import { opponentsOf } from "./reducer-degats.js";
 import { TRIGGER_KEY, anyNumberSlots, emit } from "./reducer-instances.js";
 import { exchangeRelationHolds, requiredTargets } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
