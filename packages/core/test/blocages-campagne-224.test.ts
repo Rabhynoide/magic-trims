@@ -2,8 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 import { act, place, real, resolveAll, toMain } from "./mister-fantastic-helpers.js";
+import { act as actPrep } from "./argentum-helpers.js";
 import deckLarceny from "./grand-larceny-delicates-oracle.json" with { type: "json" };
 
+/** Met une carte au cimetière de son propriétaire (préparation de test). */
+function auCimetiere(g: GameState, player: string, card: ReturnType<typeof bear>): [GameState, string] {
+  let id: string;
+  [g, id] = place(g, card, "hand", player, 0);
+  return [actPrep(g, player, { type: "moveCard", cardId: id, to: "graveyard", force: true }), id];
+}
 /** Une carte du fichier Oracle du deck Grand Larceny (texte exact). */
 function realLarceny(name: string) {
   const c = (deckLarceny as { name: string; typeLine: string; oracleText: string; manaCost?: string; power?: string; toughness?: string }[]).find((d) => d.name === name)!;
@@ -46,9 +53,9 @@ describe("Blocages de la campagne 224", () => {
   it("un choix de remplacement posé à un joueur parti prend l'option recommandée au lieu de bloquer la partie", () => {
     let g = toMain(newTestGame(3));
     let big: string, small: string, mimeo: string;
-    [g, big] = place(g, bear("Géant"), "graveyard", "p2", 0);
-    [g, small] = place(g, bear("Lutin"), "graveyard", "p1", 0);
-    [g, mimeo] = place(g, realLarceny("The Mimeoplasm"), "graveyard", "p3", 0);
+    [g, big] = auCimetiere(g, "p2", bear("Géant"));
+    [g, small] = auCimetiere(g, "p1", bear("Lutin"));
+    [g, mimeo] = auCimetiere(g, "p3", realLarceny("The Mimeoplasm"));
     g = { ...g, players: { ...g.players, p3: { ...g.players.p3!, hasConceded: true } } };
     // Un effet fait revenir la carte d'un joueur parti : personne ne peut répondre à sa question, la recommandation est prise.
     [g] = place(g, fakeCard("Réanimation", { typeLine: "Sorcery", manaCost: "", oracleText: "Return target creature card from a graveyard to the battlefield." }), "hand", "p1", 0);
