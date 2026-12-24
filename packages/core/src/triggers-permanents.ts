@@ -369,7 +369,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Vampiric Embrace : « a creature dealt damage by enchanted creature this turn dies, put a +1/+1 counter on that creature » : la créature enchantée, pas la morte.
       // Bloodfeather Phoenix : « return this card from your graveyard to the battlefield. It gains haste » : la carte revenue, pas l'objet de l'événement.
       let body = (condition?.blesseePar === "attached" ? m[3]!.replace(/^(put an? \S+ counter on) that creature\b/i, "$1 enchanted creature") : m[3]!)
-        .replace(/(return ~ from your graveyard to the battlefield(?: tapped)?\. )It gains\b/i, "$1~ gains");
+        .replace(/(return ~ from your graveyard to the battlefield(?: tapped)?\. )It gains\b/i, "$1~ gains")
+        // Sword of the Meek : « , then attach it to that creature » = revenir attachée à elle.
+        .replace(/(return (?:~|this card) from your graveyard to the battlefield), then attach it to that creature\b/i, "$1 attached to that creature");
       let oncePerTurn = false;
       if (/\s*This ability triggers only once each turn\.?$/i.test(body)) {
         oncePerTurn = true;
@@ -458,7 +460,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (inGraveyardOrBattlefield) body = inGraveyardOrBattlefield[1]!;
       const inGraveyard = /^if ~ is in your graveyard, (.+)$/i.exec(body);
       // Infesting Radroach : « if this creature is in your graveyard, you may return it to your hand » : « it » est la source, et la capacité fonctionne depuis le cimetière.
-      if (inGraveyard) body = inGraveyard[1]!.replace(/^(you may )?return it to your hand(\.?)$/i, "$1return ~ from your graveyard to your hand$2");
+      if (inGraveyard) body = inGraveyard[1]!.replace(/^(you may )?return it to your hand(\.?)$/i, "$1return ~ from your graveyard to your hand$2")
+        // Gigapede, Pyrewild Shaman : « you may pay {3}. If you do, return this card to your hand » : même zone, coût d'abord.
+        .replace(/\breturn (?:this card|~) to your hand(\.?)$/i, "return ~ from your graveyard to your hand$1");
       const fromGraveyardBody = !!inGraveyard && /return ~ from your graveyard to your hand\.?$/i.test(body);
       // Aerial Surveyor : « if defending player controls more lands than you ».
       const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
@@ -833,7 +837,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
-        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone)) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody || parsed.effects.effects.some((e) => e.type === "mayPayCost" && e.cost.exileSelfFromGraveyard) ? { fromGraveyard: true } : {}),
+        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone) || (e.type === "returnSelfAttached" && e.fromGraveyard)) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody || parsed.effects.effects.some((e) => e.type === "mayPayCost" && e.cost.exileSelfFromGraveyard) ? { fromGraveyard: true } : {}),
         ...(inGraveyardOrBattlefield ? { fromGraveyard: true, alsoOnBattlefield: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
