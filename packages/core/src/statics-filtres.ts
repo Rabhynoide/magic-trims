@@ -23,7 +23,10 @@ export function capitalize(w: string): string {
 export function singularSubtype(word: string): string {
   const low = word.toLowerCase();
   if (IRREGULAR_PLURALS[low]) return IRREGULAR_PLURALS[low]!;
-  if (/(x|ch|sh)es$/.test(low)) return capitalize(low.slice(0, -2));
+  if (/(x|ch|sh|us)es$/.test(low)) return capitalize(low.slice(0, -2));
+  // « Harpies » → « Harpy », mais « Zombies », « Faeries » ; « Plains », « Pegasus », « Cyclops » sont déjà au singulier.
+  if (/ies$/.test(low) && !/^(?:zombies|faeries)$/.test(low)) return capitalize(`${low.slice(0, -3)}y`);
+  if (/us$|^(?:plains|cyclops|astartes|thalakos)$/.test(low)) return capitalize(low);
   if (/s$/.test(low) && !/ss$/.test(low)) return capitalize(low.slice(0, -1));
   return capitalize(low);
 }

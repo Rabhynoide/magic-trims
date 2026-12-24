@@ -2850,7 +2850,25 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "count",
+          "count": {
+           "kind": "permanents",
+           "filter": {
+            "types": [
+             "artifact"
+            ],
+            "whose": "you"
+           }
+          },
+          "min": 4
+         }
+        }
+       ]
       }
      ],
      "activated": [],

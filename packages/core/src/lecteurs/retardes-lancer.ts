@@ -104,6 +104,20 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Ghired's Belligerence, Skeletonize : « Whenever a creature dealt damage this way dies this turn, … » ; T'Pring : « a creature that fought this way » (603.7c : les objets touchés plus tôt dans la résolution).
+  if ((m = /^(When|Whenever) (a creature(?: you control)?) (dealt damage|that fought) this way dies this turn, (.+)$/i.exec(s))) {
+    const text = `Whenever ${m[2]!} dies, ${m[4]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
+      result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when", objets: /^dealt/i.test(m[3]!) ? "blesses" : "battus" });
+      return true;
+    }
+  }
+  // Reincarnation : « return a creature card from its owner's graveyard to the battlefield under the control of that creature's owner » (corps de la capacité retardée ; carte choisie à la résolution).
+  if (/^return a creature card from its owner's graveyard to the battlefield under the control of that creature's owner$/i.test(s)) {
+    result.effects.push({ type: "reanimerDuProprietaire", types: ["creature"] });
+    return true;
+  }
   // Great Train Heist : « Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token. »
   if (/^choose target opponent$/i.test(s)) {
     const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").trim();

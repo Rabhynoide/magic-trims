@@ -7,7 +7,7 @@ import { sagaChapters } from "./triggers.js";
 import { type GraveyardReplace, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature, objectInfo } from "./combat.js";
+import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, objectInfo } from "./combat.js";
 import { type StaticAbility } from "./statics-types.js";
 import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
@@ -18,7 +18,7 @@ import { descriptionFait, emit, emitEnters, emitUnattached, entryEffects, entryR
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
-import { addCounters, copiable, copyDataWith, counterCount, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
+import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
@@ -258,15 +258,7 @@ function graveyardPairEntry(g: GameState, card: CardInstance): string | undefine
   if (pool.length < 2) return undefined;
   const label = (cid: string) => `${cardName(g, g.cards[cid]!)} (cimetière de ${g.players[g.cards[cid]!.ownerId]!.name})`;
   // 604.3 : une force « * » se lit avec la caractéristique définie de la carte, dans le cimetière.
-  const powerOf = (cid: string) => {
-    const c = g.cards[cid]!;
-    const d = g.cardData[c.cardId];
-    const printed = d?.faces?.[0]?.power ?? d?.power ?? "";
-    if (/^\d+$/.test(printed)) return Number(printed);
-    const cda = staticsOfData(d, 0).find((x) => x.kind === "ptEquals");
-    if (cda && cda.kind === "ptEquals" && cda.only !== "toughness") return Math.max(0, countValue(g, cda.count, c));
-    return Math.max(0, creatureStats(g, c).power);
-  };
+  const powerOf = (cid: string) => Math.max(0, forceHorsJeu(g, g.cards[cid]!));
   if (askReplacementChoice(controllerId, `${name} : exiler deux cartes de créature des cimetières pour arriver en copie de l'une d'elles ?`, [{ id: "yes", label: "Exiler deux cartes" }, { id: "no", label: "Arriver sans copier" }], "yes") !== "yes") return undefined;
   const best = [...pool].sort((a, b) => (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0))[0]!;
   const copiedId = askReplacementChoice(controllerId, `${name} : quelle carte copier ?`, pool.map((cid) => ({ id: cid, cardId: cid, label: label(cid) })), best);
@@ -575,7 +567,7 @@ export function moveCardTo(
   const grantedTexts = from === "battlefield" ? grantedAbilityTexts(g, card) : [];
   // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
   if (from === "battlefield" && to !== "battlefield" && !card.ability) {
-    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}) };
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card) } : {}) };
   }
   if (from !== to && !card.ability) card.moves = (card.moves ?? 0) + 1;
   // Une copie (Clone, Sakashima) redevient elle-même hors du champ de bataille.
@@ -702,20 +694,17 @@ export function moveCardTo(
     delete card.startingLoyalty;
     if (!card.faceDown && Number.isFinite(loyalty) && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
       // 122.6 / 614.1c : les marqueurs de l'arrivée sont mis par son contrôleur (Doubling Season, Vorinclex, Monstrous Raider).
-      const actor = V.countersActor;
-      V.countersActor = card.controllerId;
-      try {
-        card.counters["loyalty"] = loyalty > 0 && !countersForbiddenOn(g, card) ? counterCount(g, card, "loyalty", loyalty) : loyalty;
-      } finally {
-        V.countersActor = actor;
-      }
+      if (loyalty > 0 && !countersForbiddenOn(g, card)) {
+        delete card.counters["loyalty"];
+        marqueursArrivee(g, card, "loyalty", loyalty);
+      } else card.counters["loyalty"] = loyalty;
       card.hasLoyalty = true;
     }
     // 614.1c : marqueurs en plus à l'arrivée, donnés par l'effet qui fait arriver la carte (Semester's End, Spark Double) ou par un statique (Oath of Gideon).
     const extra = [...(card.enterExtraCounters ?? []).filter((e) => !e.ifType || new RegExp(`\\b${e.ifType}\\b`, "i").test(currentTypeLine(g, card))).map((e) => ({ counter: e.kind, count: e.n })), ...extraEnterCounters(g, card)];
     for (const e of extra) {
       if (e.counter === "loyalty" && !card.hasLoyalty) continue;
-      addCounters(g, card, e.counter, e.count);
+      marqueursArrivee(g, card, e.counter, e.count);
     }
     delete card.enterExtraCounters;
     // Displaced Dinosaurs (614.12) : le permanent arrive déjà créature 7/7 Dinosaure, en plus de ses autres types, sans fin d'effet.
@@ -732,7 +721,7 @@ export function moveCardTo(
     // Une bataille arrive avec ses marqueurs de défense ; son contrôleur lui donne pour protecteur l'adversaire suivant dans l'ordre du tour.
     const defense = parseInt(data?.faces?.[card.faceIndex]?.defense ?? data?.defense ?? "", 10);
     if (!card.faceDown && Number.isFinite(defense) && /\bBattle\b/.test(currentTypeLine(g, card))) {
-      card.counters["défense"] = defense;
+      marqueursArrivee(g, card, "défense", defense);
       card.hasDefense = true;
       // Le protecteur choisi en lançant la bataille ; sans choix (posée par un effet), l'adversaire suivant dans l'ordre du tour.
       const first = Math.max(0, g.turnOrder.indexOf(card.controllerId));
@@ -746,8 +735,9 @@ export function moveCardTo(
     // Une saga arrive avec un marqueur de savoir (ou au chapitre choisi avec la lecture anticipée).
     if (!card.faceDown && sagaChapters(data, card.faceIndex) > 0) {
       const start = card.chapter ?? 1;
-      if (!countersForbiddenOn(g, card)) card.counters["lore"] = start;
-      emit(g, { type: "lore", cardId: card.instanceId, from: start - 1, to: start });
+      const mis = marqueursArrivee(g, card, "lore", start);
+      // 714.2b : chaque chapitre franchi se déclenche ; 702.155b : avec la lecture anticipée, seul celui du nombre exact de marqueurs.
+      if (mis > 0) emit(g, { type: "lore", cardId: card.instanceId, from: card.chapter ? mis - 1 : 0, to: mis });
     }
     delete card.chapter;
     // Une Classe arrive au niveau 1 : seules les capacités de ce niveau comptent.
@@ -785,7 +775,7 @@ export function moveCardTo(
         for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
         // 614.1c : le décompte est lu avant que le permanent n'arrive, il ne se compte donc pas lui-même.
         if (per) n *= Math.max(0, countValue(g, sansLaSource(per), card));
-        if (n > 0) addCounters(g, card, counter, n);
+        if (n > 0) marqueursArrivee(g, card, counter, n);
       }
     }
     // Suspension : une créature lancée ainsi a la célérité tant que son contrôleur la contrôle (702.62a).
@@ -863,6 +853,7 @@ export function moveCardTo(
     delete card.saddled;
     delete card.saddledBy;
     delete card.tempCopyRevert;
+    delete card.copyUntilTurnOf;
     delete card.copyWhileTapped;
     delete card.animated;
     delete card.usedAbilities;
@@ -1098,7 +1089,7 @@ export function moveCardTo(
     if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
-      addCounters(g, entered, counterKey(entered.chosenType), 1);
+      marqueursArrivee(g, entered, counterKey(entered.chosenType), 1);
     }
     // Sower of Discord : « As ~ enters, choose two players » (614.12 : fait avant l'arrivée, sans pile).
     const nPlayers = !entered.faceDown ? choosePlayersOf(g.cardData[entered.cardId], entered.faceIndex) : 0;
@@ -1136,6 +1127,7 @@ export function moveCardTo(
     }
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
     if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
+    emettreMarqueursArrivee(g, entered);
     emitEnters(g, entered, from === "stack", spellX, true, from, castFromHand);
   }
   if (exileLinkTo && g.cards[id]?.zone === "exile" && !g.cards[id]!.isToken) editCard(g, id).exiledWith = exileLinkTo;

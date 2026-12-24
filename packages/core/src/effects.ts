@@ -163,6 +163,8 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     result.effects.push(...lu.effects.slice(result.effects.length));
   };
   let morceau: typeof c.current = null;
+  /** Où commencent les effets de chaque phrase. */
+  const debuts: number[] = [];
   for (let index = 0; ; index++) {
     // Felothar : « Draw cards equal to …, then discard cards equal to its power » : un morceau du découpage, relu à la suite des précédents.
     if (c.group && morceau && result.unknown.length > morceau.unknown && result.unknown.at(-1) === morceau.sentence) {
@@ -233,6 +235,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       c.beforePreviousStart = c.previousStart;
       c.previousStart = c.sentenceStart;
       c.sentenceStart = result.effects.length;
+      debuts.push(c.sentenceStart);
       c.current = snapshot(index, sentence);
     } else morceau = snapshot(index, sentence);
     // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
@@ -243,6 +246,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     bindThatPlayer(c.s, result, effectsBefore, targetsBefore);
   }
   flushIf();
+  if (!options.relecture) marquerSuites(result.effects, debuts);
   // Une surveillance au milieu des effets (ni la première, ni la dernière) : le moteur ne sait pas interrompre la résolution à cet endroit.
   for (let i = result.effects.length - 2; i >= 0; i--) {
     const e = result.effects[i]!;
@@ -274,6 +278,21 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     if (first?.upTo && second?.upTo && first.label === second.label) delete first.upTo;
   }
   return result;
+}
+
+const FAMILLES_SUCCESSIVES = [/^(?:damage(?!Modify|Unprev)|bite|fight)/, /^(?:counter(?!$|All$|AllSpells|Ability)|counterAll$|proliferate$|bolster$|support$)/];
+
+/** 608.2c : les blessures (ou les marqueurs) d'une phrase viennent après celles d'une phrase d'avant : `suite` sur le premier effet de chacune. */
+function marquerSuites(effects: Effect[], debuts: number[]): void {
+  for (const famille of FAMILLES_SUCCESSIVES) {
+    const premiers = effects.flatMap((e, i) => (famille.test(e.type) ? [i] : []));
+    let phrase = -1;
+    for (const i of premiers) {
+      const debut = Math.max(0, ...debuts.filter((d) => d <= i));
+      if (phrase >= 0 && debut !== phrase) effects[i]!.suite = true;
+      phrase = debut;
+    }
+  }
 }
 
 /**

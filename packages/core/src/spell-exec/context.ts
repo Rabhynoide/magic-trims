@@ -20,6 +20,10 @@ interface EffectState {
   mostLifeOpponent?: PlayerId;
   /** Chandra, Roaring Flame : les joueurs qui ont reçu des blessures pendant cette résolution (« each player dealt damage this way »). */
   playersDealt?: PlayerId[];
+  /** Les créatures qui se sont battues (« a creature that fought this way »). */
+  battus?: CardInstanceId[];
+  /** Les permanents qui ont reçu un marqueur par prolifération. */
+  proliferes?: CardInstanceId[];
   /** Spectacular Showdown, Agitator Ant : les permanents qui ont reçu des marqueurs pendant cette résolution (« that had counters put on it this way »), par genre. */
   counteredThisWay?: { id: CardInstanceId; kind: string; by?: PlayerId }[];
   /** The Second Doctor : les joueurs qui ont pioché avec « each player may draw a card ». */

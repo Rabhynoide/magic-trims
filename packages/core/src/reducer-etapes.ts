@@ -15,7 +15,7 @@ import { phaseIn, sacrificePermanent, untap, untapHeld } from "./reducer-permane
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
-import { addCounters } from "./reducer-marqueurs.js";
+import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { setSchemeInMotion } from "./reducer-machinations.js";
 import { replaceDestruction } from "./reducer-degats.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
@@ -262,9 +262,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
         const card = g.cards[id]!;
         if (card.faceDown || sagaChapters(g.cardData[card.cardId], card.faceIndex) === 0) continue;
         const from = card.counters["lore"] ?? 0;
-        if (addCounters(g, card, "lore", 1) === 0) continue;
-        log(g, null, `${cardName(g, liveCard(g, card))} reçoit un marqueur de savoir (${from + 1}).`);
-        emit(g, { type: "lore", cardId: id, from, to: from + 1 });
+        const mis = avecPoseur(p.id, () => addCounters(g, card, "lore", 1), true);
+        if (mis === 0) continue;
+        log(g, null, `${cardName(g, liveCard(g, card))} reçoit ${mis > 1 ? `${mis} marqueurs` : "un marqueur"} de savoir (${from + mis}).`);
+        emit(g, { type: "lore", cardId: id, from, to: from + mis });
       }
     }
   }

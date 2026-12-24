@@ -379,7 +379,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     return !spec.opponent || (p.id !== casterId && !areTeammates(g, p.id, casterId));
   }
   const card = g.cards[target.id];
-  if (!card || card.instanceId === sourceId) return false;
+  // 115.5 : un sort ou une capacité ne se cible pas lui-même, mais une capacité activée peut cibler le permanent qui la porte (Shapesharer, Mother of Runes).
+  if (!card || (card.instanceId === sourceId && card.zone !== "battlefield")) return false;
   if (spec.another && sourceId) {
     const src = g.cards[sourceId];
     if ((src?.ability ? src.ability.sourceId : sourceId) === card.instanceId) return false;
@@ -518,9 +519,10 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.manaValueX && (data?.manaValue ?? 0) !== (xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
     if (f.lesserThanEvent) {
       // Scrap Trawler : l'objet de l'événement (l'artefact parti au cimetière ; un jeton a cessé d'exister, sa valeur reste connue par ses données).
-      const ev = sourceId ? g.cards[sourceId]?.ability?.eventCardId : undefined;
-      const evCard = ev ? g.cards[ev] : undefined;
-      if (!evCard || (data?.manaValue ?? 0) >= (g.cardData[evCard.cardId]?.manaValue ?? 0)) return false;
+      // 603.10a / 608.2h : ses données au moment où il est parti (`eventDataId`), copie ou jeton compris.
+      const ab = sourceId ? g.cards[sourceId]?.ability : undefined;
+      const parti = ab?.eventDataId ?? (ab?.eventCardId ? g.cards[ab.eventCardId]?.cardId : undefined);
+      if (!parti || (data?.manaValue ?? 0) >= (g.cardData[parti]?.manaValue ?? 0)) return false;
     }
     if (f.maxManaValueSelfPower) {
       const src = sourceId ? g.cards[sourceId] : undefined;
@@ -669,7 +671,8 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
     if (!mode) continue;
     const offset = targets.length;
     targets.push(...(mode.targets ?? []).map((t) => (t.ofPlayer !== undefined ? { ...t, ofPlayer: t.ofPlayer + offset } : t)));
-    list.push(...mode.effects.map((e) => offsetTargets(e, offset)));
+    // Les modes se suivent dans l'ordre imprimé (700.2) : leurs blessures ou leurs marqueurs sont des événements distincts.
+    list.push(...mode.effects.map((e, k) => ({ ...offsetTargets(e, offset), ...(k === 0 && list.length > 0 ? { suite: true as const } : {}) })));
   }
   return { ...effects, targets, effects: list };
 }

@@ -1,9 +1,10 @@
 import { colorsOf } from "./combat.js";
+import { V } from "./reducer-variables.js";
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { cleDuLot, montantDe, noterCartesVues, objetDuLot, referentsEvenement, repetitions } from "./triggers-evenements.js";
-import { siTient } from "./triggers-si.js";
+import { siTient, statsConnues } from "./triggers-si.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, repeatedTeamStep, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
@@ -27,8 +28,12 @@ function delayedSource(g: GameState, d: NonNullable<GameState["delayedTriggers"]
 }
 
 
+/** L'événement parmi ceux qu'une même résolution produit l'un après l'autre (`V.lot`). */
+const lotDe = (e: TriggerEvent): number => ("lot" in e && e.lot) || 0;
+
 export function flushTriggers(g: GameState): boolean {
   const events = g.events ?? [];
+  V.lot = 0;
   delete g.events;
   if (events.length === 0) return false;
   noterCartesVues(g, events);
@@ -51,6 +56,8 @@ export function flushTriggers(g: GameState): boolean {
     delayedZone?: Zone;
     /** Quantité additionnée d'un lot (`cleDuLot`). */
     montant?: number;
+    /** Marqueurs de plusieurs sortes mis en même temps (« one or more counters ») : le nombre de chacune. */
+    sortes?: Record<string, number>;
     /** Blessures simultanées regroupées (603.2c) : la clé du regroupement. */
     damageKey?: string;
   };
@@ -309,7 +316,7 @@ export function flushTriggers(g: GameState): boolean {
             const perController = trigger.condition.perController;
             const oncePerBatch = trigger.condition.oncePerBatch;
             // « to a player » : une capacité par joueur blessé ; « the damage dealt » : le total des blessures de ce lot (Primo, the Unbounded).
-            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && (p.event.type === "combatDamage" || p.event.type === "playerDamage") && (perController ? p.event.controllerId === event.controllerId : oncePerBatch || p.event.playerId === event.playerId));
+            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && (p.event.type === "combatDamage" || p.event.type === "playerDamage") && lotDe(p.event) === lotDe(event) && (perController ? p.event.controllerId === event.controllerId : oncePerBatch || p.event.playerId === event.playerId));
             if (already.length > 0) {
               for (const p of already) {
                 if (!p.batch!.includes(event.cardId)) p.batch!.push(event.cardId);
@@ -331,6 +338,10 @@ export function flushTriggers(g: GameState): boolean {
               for (const p of deja) {
                 if (objet && !p.batch!.includes(objet)) p.batch!.push(objet);
                 p.montant = p.montant! + montantDe(event);
+                if (event.type === "countersPut" && p.event.type === "countersPut") {
+                  const sortes = p.sortes ?? { [p.event.kind]: p.event.amount };
+                  p.sortes = { ...sortes, [event.kind]: (sortes[event.kind] ?? 0) + event.amount };
+                }
               }
               return;
             }
@@ -546,13 +557,19 @@ export function flushTriggers(g: GameState): boolean {
     if (ev.type === "dies" && ev.auraControllers) instance.ability.eventAuraControllers = [...ev.auraControllers];
     if (ev.type === "dies" && ev.attachedIds) instance.ability.eventAttachedIds = [...ev.attachedIds];
     if (ev.type === "countersPut") {
-      instance.ability.eventCounters = { [ev.kind]: ev.amount };
+      instance.ability.eventCounters = p.sortes ?? { [ev.kind]: ev.amount };
+      if (p.montant !== undefined) instance.ability.eventAmount = p.montant;
       instance.ability.eventCardId = ev.cardId;
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
     if (trigger.condition.on === "evenement") referentsEvenement(g, trigger.condition, ev, instance.ability, p.montant);
     // 608.2h : l'objet de l'événement tel qu'il est maintenant, pour reconnaître à la résolution s'il a changé de zone (Andúril).
-    if (instance.ability.eventCardId && trigger.effects.effects.some((e) => e.ifEventLegendary)) instance.ability.eventCardMoves = g.cards[instance.ability.eventCardId]?.moves ?? 0;
+    const compare = !!trigger.ifState?.evolve || !!trigger.si?.some((s) => s.de === "plusFort");
+    if (instance.ability.eventCardId && compare) {
+      const stats = statsConnues(g, g.cards[instance.ability.eventCardId]);
+      if (stats) instance.ability.statsAuDeclenchement = stats;
+    }
+    if (instance.ability.eventCardId && (compare || trigger.effects.effects.some((e) => e.ifEventLegendary))) instance.ability.eventCardMoves = g.cards[instance.ability.eventCardId]?.moves ?? 0;
     // 700.2b : les modes d'une capacité déclenchée se choisissent en la mettant sur la pile (Titan of Industry : puis ses cibles).
     if (modalAtStack(g, instance, trigger.effects)) {
       instance.modes = { atStack: true };

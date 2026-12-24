@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-2",
  "titre": "Déclencheurs, lot 2 : événements",
- "moteur": 200,
+ "moteur": 207,
  "cartes": [
   {
    "carte": {
@@ -6505,7 +6505,17 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "selfCounters",
+          "counter": "growth",
+          "min": 20
+         }
+        }
+       ]
       }
      ],
      "activated": [

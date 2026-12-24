@@ -9,6 +9,7 @@ import { duringHolds, piecesMatch } from "./trigger-pieces.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState, LastKnown, PlayerId } from "./types.js";
 import { type TriggerCondition, type TriggerEvent, type Whose } from "./triggers-types.js";
 import { whose } from "./triggers-lecture-conditions.js";
+import { statsConnues, type ContexteSi } from "./triggers-si.js";
 import { type TriggeredAbility, castExtrasMatch, castFilterMatches } from "./triggers-lancer.js";
 
 export function whoseMatches(g: GameState, w: Whose, controllerId: PlayerId, playerId: PlayerId): boolean {
@@ -289,7 +290,6 @@ export function conditionMatches(
       }
       if (c.yourPlaneswalkers && !Object.keys(event.attackers).some((id) => { const pw = g.combat?.attackTargets?.[id]; return !!pw && g.cards[pw]?.controllerId === source.controllerId && /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[pw]!)); })) return false;
       if (c.attackersWith && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
-      if (c.defendersPoisoned && !Object.values(event.attackers).some((d) => (g.players[d]?.poison ?? 0) > 0)) return false;
       if (c.perOpponentDefender && !Object.values(event.attackers).some((d) => whoseMatches(g, "opponent", source.controllerId, d))) return false;
       const attackers = Object.entries(event.attackers).filter(([id]) => !c.playerOnly || !g.combat?.attackTargets?.[id]).map(([, d]) => d).filter((d) => c.defender === "initiative" ? !!g.initiative && d === g.initiative : c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
@@ -667,8 +667,10 @@ export function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 
 
 /** Les conditions d'état (`ifState`) d'une capacité sont-elles remplies ? */
-export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId, lastKnown?: LastKnown): boolean {
+export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId, lastKnown?: LastKnown, moment?: Pick<ContexteSi, "eventCardMoves" | "eventStats">): boolean {
   if (!ifState) return true;
+  // Norn's Decree : les joueurs attaqués par ce combat, y compris par une créature qui l'a quitté depuis.
+  if (ifState.attackedPoisoned && !Object.values({ ...g.combat?.formerAttackers, ...g.combat?.attackers }).some((d) => (g.players[d]?.poison ?? 0) > 0)) return false;
   if (ifState.maxSpeed && (g.players[controllerId]?.speed ?? 0) < 4) return false;
   if (ifState.selfOnBattlefield && g.cards[sourceId]?.zone !== "battlefield") return false;
   if (ifState.condition) {
@@ -694,10 +696,10 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     if (!record || !src || src.zone !== "battlefield" || (record.manaSpent ?? 0) <= creatureStats(g, src).power) return false;
   }
   if (ifState.evolve) {
+    // 608.2h : la créature arrivée puis partie est lue sur sa dernière information connue ; `eventStats` : un jeton qui a cessé d'exister.
     const src = g.cards[sourceId];
-    const other = eventCardId ? g.cards[eventCardId] : undefined;
-    if (!src || !other || src.zone !== "battlefield" || other.zone !== "battlefield") return false;
-    const a = creatureStats(g, other);
+    const a = statsConnues(g, eventCardId ? g.cards[eventCardId] : undefined, moment?.eventCardMoves) ?? moment?.eventStats;
+    if (!src || !a || src.zone !== "battlefield") return false;
     const b = creatureStats(g, src);
     if (!(a.power > b.power || a.toughness > b.toughness)) return false;
   }
