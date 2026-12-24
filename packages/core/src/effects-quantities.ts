@@ -333,7 +333,8 @@ export function parseFactoredSentence(sentence: string, inner: InnerParse): { ef
   // Great Unclean One : « for each opponent who has less life than you, create … » ; Eumidian Hatchery : « for each hatchling counter on it, create … » :
   // tout décompte lu, tant que l'effet ne renvoie pas à l'objet ou au joueur compté (« a token that's a copy of it », « attached to that Rat »).
   const eachKnown = each && !eachCreate && /^(?:you )?create\b/i.test(each[2]!) && !/^(?:opponents?|players?)$/i.test(each[1]!) && !/\b(?:that|those|it|its|them|they|their)\b/i.test(each[2]!.replace(/"[^"]*"/g, "")) && !!countOf(each[1]!);
-  if (each && (eachCreate || eachKnown || thisWayOf(each[1]!) || /^(?:coin )?flip you win$/i.test(each[1]!))) return parseFactoredQuantity(`${each[2]!} for each ${each[1]!}`, inner);
+  // Refurbished Familiar : « each opponent discards a card. For each opponent who can't, you draw a card. »
+  if (each && (/^opponents? who can't$/i.test(each[1]!) || eachCreate || eachKnown || thisWayOf(each[1]!) || /^(?:coin )?flip you win$/i.test(each[1]!))) return parseFactoredQuantity(`${each[2]!} for each ${each[1]!}`, inner);
   if (/^(?:if|when|whenever|otherwise|as long as|unless|for each|each time)\b/i.test(s)) return null;
   return parseFactoredQuantity(s, inner);
 }

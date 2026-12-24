@@ -231,6 +231,7 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const filter = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature"));
     const count = amount(m[1]!);
     if (filter && typeof count === "number") return [{ type: "sacrificeMany", who: who(), count, filter: { ...filter, controller: "you" } }];
+    if (filter && count === "X") return [{ type: "sacrificeMany", who: who(), count: 0, countX: true, filter: { ...filter, controller: "you" } }];
   }
   return null;
 }

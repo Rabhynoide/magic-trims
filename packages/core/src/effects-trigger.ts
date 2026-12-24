@@ -7,7 +7,7 @@ import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { quantityOf } from "./effects-variable.js";
 import { knownKeyword } from "./effects-support.js";
-import { type Amount, type Effect, type ExchangeRelation, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { type Amount, type Effect, type ExchangeRelation, type PermanentFilter, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 /** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
 let triggerTextReadable: ((text: string) => boolean) | undefined;
 export function installTriggerTextCheck(check: (text: string) => boolean, statics?: (text: string) => boolean): void {
@@ -24,6 +24,24 @@ import { RE_JUSQU_A_TON_PROCHAIN_TOUR, RE_DEFAUSSER_SA_MAIN, RE_EXILER_DESSUS_BI
  * (« they lose 2 life », « you gain that much life »…). `null` si la phrase
  * n'en est pas une.
  */
+/** Qui explore ou connive : la source, la créature de l'événement (ou la cible de la phrase d'avant), une cible, ou chaque permanent d'un filtre ; `null` si le sujet n'est pas lu. */
+function quiAgit(sujet: string, target: (spec: TargetSpec) => number, lastTarget: () => number): "self" | "event" | { target: number } | { all: PermanentFilter } | null {
+  const w = sujet.trim();
+  if (/^~$/.test(w)) return "self";
+  if (/^(?:it|he|she|they|that creature)$/i.test(w)) return lastTarget() >= 0 ? { target: lastTarget() } : "event";
+  let m: RegExpExecArray | null;
+  if ((m = /^(up to one )?(another )?target (.+?)( that crewed it this turn)?$/i.exec(w))) {
+    const filter = parsePermanentFilter(m[3]!);
+    if (!filter) return null;
+    return { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}), ...(m[2] ? { another: true } : {}), ...(m[4] ? { crewedIt: true } : {}) }) };
+  }
+  if ((m = /^each (.+ you control)$/i.exec(w))) {
+    const filter = parsePermanentFilter(m[1]!);
+    return filter ? { all: filter } : null;
+  }
+  return null;
+}
+
 export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => number, lastTarget: () => number): Effect[] | null {
   const much = (text: string): Amount => (/that much/i.test(text) ? "event" : amount(text));
   const AMT = `(${NUM.slice(1, -1)}|that much)`;
@@ -64,14 +82,24 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (typeof count === "number" && Number.isNaN(count)) return null;
     return [{ type: "investigate", count, ...(who ? { who } : {}) }];
   }
-  if (/^(?:, )?(?:then )?(?:it|~) explores again$/i.test(s)) return [{ type: "explore", on: "event" }];
+  if (/^(?:, )?(?:then )?(?:it|~) explores again$/i.test(s)) return [{ type: "explore", on: lastTarget() >= 0 ? { target: lastTarget() } : "event" }];
   // Explorer (701.44) : « it explores », « ~ explores », « target creature you control explores », « it explores, then it explores again », « it explores two times ».
-  if ((m = /^(?:then )?(~|it|he|she|they|target creature you control) explores?(?:, then it explores again| (twice|two times|three times))?$/i.exec(s))) {
-    const who = m[1]!.toLowerCase();
-    const on: "self" | "event" | { target: number } =
-      who === "~" ? "self" : who === "target creature you control" ? { target: target({ label: "créature que tu contrôles", permanent: { types: ["creature"], notTypes: [], controller: "you" } }) } : "event";
-    const times = /again|twice|two/i.test(s) ? 2 : /three/i.test(m[2] ?? "") ? 3 : 1;
-    return Array.from({ length: times }, () => ({ type: "explore" as const, on }));
+  // Mask of the Schemer, Raffine : « connives X, where X is … » (701.50d) ; Jadelight Spelunker : « explores X times » ; Hakbal : « each Merfolk creature you control explores ».
+  if ((m = /^(?:then )?(.+?) (explore|connive)s?(?:, then it explores (again)| (twice|(?:two|three|X) times)| (\d+|X))?(?:, where X is (.+))?$/i.exec(s))) {
+    const explore = m[2]!.toLowerCase() === "explore";
+    const nombre: Amount | null = m[6] ? (/^the amount of damage it dealt to that player$/i.test(m[6]) ? "event" : quantityOf(m[6], -1)) : "X";
+    const on = quiAgit(m[1]!, target, lastTarget);
+    if (on && nombre !== null && (explore ? !m[5] : !m[3] && !m[4]) && (!m[6] || /x/i.test(m[5] ?? m[4] ?? ""))) {
+      if (!explore) return [{ type: "connive", on, ...(m[5] ? { n: /^x$/i.test(m[5]) ? nombre : parseInt(m[5], 10) } : {}) }];
+      if (/^x/i.test(m[4] ?? "")) return [{ type: "explore", on, times: nombre }];
+      const times = m[3] || /^tw/i.test(m[4] ?? "") ? 2 : /^three/i.test(m[4] ?? "") ? 3 : 1;
+      return Array.from({ length: times }, () => ({ type: "explore" as const, on }));
+    }
+  }
+  // Baron Strucker : « you may have it connive ».
+  if ((m = /^have (.+?) (explore|connive)$/i.exec(s))) {
+    const on = quiAgit(m[1]!, target, lastTarget);
+    if (on) return [m[2]!.toLowerCase() === "explore" ? { type: "explore", on } : { type: "connive", on }];
   }
   if (/^ascend$/i.test(s)) return [{ type: "ascend" }];
   // Détenir (701.35) : « detain target creature an opponent controls », « detain up to two target nonland permanents your opponents control ».
@@ -92,13 +120,6 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return that spell to its owner's hand$/i.test(s)) return [{ type: "spellToZone", event: true, to: "hand" }];
   // Lethal Scheme : « Each creature that convoked ~ connives » (701.50c).
   if (/^each creature that convoked ~ connives$/i.test(s)) return [{ type: "connive", on: "convokers" }];
-  // Conniver (701.50) : « it connives », « ~ connives », « target creature (you control) connives ».
-  if ((m = /^(?:then )?(~|it|he|she|they|target creature(?: you control)?|up to one target creature you control) connives$/i.exec(s))) {
-    const w = m[1]!.toLowerCase();
-    const on: "self" | "event" | { target: number } =
-      w === "~" ? "self" : w.includes("target") ? { target: target({ label: w.includes("you control") ? "créature que tu contrôles" : "créature", permanent: { types: ["creature"], notTypes: [], ...(w.includes("you control") ? { controller: "you" as const } : {}) }, ...(w.startsWith("up to") ? { upTo: true } : {}) }) } : "event";
-    return [{ type: "connive", on }];
-  }
   // Découvrir N (701.57) : « discover 4 », « that player discovers 3 ».
   if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && (typeof amount(m[2]!) === "number" || /^x$/i.test(m[2]!))) {
     const w = m[1]?.toLowerCase();

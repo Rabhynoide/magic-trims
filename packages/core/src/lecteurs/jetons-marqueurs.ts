@@ -88,6 +88,13 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { another: true } : {}), ...(m[2] ? { upTo: true } : {}) }), ...(except ? { except } : {}), ...(m[1] && /attacking/i.test(m[1]) ? { attacking: true } : m[1] ? { tapped: true } : {}) });
     return true;
   }
+  // For the Common Good : « Create X tokens that are copies of target token you control. »
+  if ((m = new RegExp(`^create (X|two|three|four|five) (tapped )?tokens that are copies of (another )?target (.+?)(?:, except (.+))?$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && (!m[5] || parseCopyExcept(m[5]) !== null)) {
+    const filter = parsePermanentFilter(m[4]!)!;
+    const except = m[5] ? parseCopyExcept(m[5]) : undefined;
+    result.effects.push({ type: "copyTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { another: true } : {}) }), count: /^x$/i.test(m[1]!) ? "X" : (amount(m[1]!) as number), ...(except ? { except } : {}), ...(m[2] ? { tapped: true } : {}) });
+    return true;
+  }
   if (/^put a shield counter on a creature you control$/i.test(s)) {
     result.effects.push({ type: "shieldCounter" });
     return true;
@@ -267,7 +274,7 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     return true;
   }
   // Adeline, Resplendent Cathar : « for each opponent, create a 1/1 … token that's tapped and attacking that player or a planeswalker they control ».
-  if ((m = new RegExp(`^for each opponent, (?:you )?create ${NUM} (.+?) that(?:'s| are) tapped and attacking that player( or a planeswalker they control)?$`, "i").exec(s))) {
+  if ((m = new RegExp(`^for each opponent, (?:you )?create ${NUM} (.+?) that(?:'s| are) tapped and attacking that (?:player|opponent)( or a planeswalker they control)?$`, "i").exec(s))) {
     const token = parseToken(m[2]!);
     if (!token) return false;
     result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: true, attacking: true, attackingEachOpponent: m[3] ? { orPlaneswalker: true } : {} });

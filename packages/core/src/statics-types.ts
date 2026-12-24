@@ -3,6 +3,7 @@ import { type DamageRedirectSpec } from "./damage-redirect.js";
 import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import type { CopyExcept, Effect, PermanentFilter } from "./effects-types.js";
+import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { CardInstance, FaitDuTour, GameState, PlayerId, Zone } from "./types.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { type SpellClass } from "./statics-filtres.js";
@@ -14,7 +15,7 @@ export const CANT_ATTACK_YOU_ANY = 1_000_000;
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
  */
-export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
+export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
 
 export function installFilterHooks(hooks: typeof filterHooks): void {
   Object.assign(filterHooks, hooks);

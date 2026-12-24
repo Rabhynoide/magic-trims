@@ -32,6 +32,8 @@ export interface EffectState {
   sacrificedCount?: number;
   /** Plaguecrafter : les joueurs qui n'avaient aucun permanent à sacrifier pour le dernier `sacrificeMany` (« each player who can't »). */
   sacrificeUnable?: PlayerId[];
+  /** Combien de joueurs n'avaient aucune carte à défausser pour le dernier `discardPlayers` (« for each opponent who can't »). */
+  discardUnable?: number;
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Rakdos, the Showstopper : les permanents dont la pièce est tombée sur face (« tails ») pour `flipCoinEach`. */
@@ -306,6 +308,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const info = (c: CardInstance) => ({ typeLine: cardTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" });
           return Object.keys(g.combat.attackers).filter((id) => id !== me.instanceId && g.cards[id]?.zone === "battlefield" && sharesCreatureType(info(g.cards[id]!), info(me))).length;
         }
+        if ("cantDiscard" in q) return state.discardUnable ?? 0;
         if ("mostDiscarded" in q) {
           // Windfall : le plus grand nombre de cartes défaussées « this way » par un même joueur (le dernier effet qui a défaussé).
           for (let i = state.current; i >= 0; i--) {

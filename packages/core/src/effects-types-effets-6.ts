@@ -112,7 +112,7 @@ export type EffectPart6 =
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
   /** `position` numérique : Teferi, Hero of Dominaria −3, « third from the top » (index 2 depuis le dessus). */
-  | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" | number }
+  | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" | number; /** Riptide Gearhulk : « for each opponent, put up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean }
   /** Aetherspouts : « For each attacking creature, its owner puts it on their choice of the top or bottom of their library » (401.4 : le propriétaire choisit aussi l'ordre de ses cartes). */
   | { type: "groupToLibraryChoice"; filter: PermanentFilter }
   /**

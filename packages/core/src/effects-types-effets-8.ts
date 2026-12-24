@@ -56,7 +56,7 @@ export type EffectPart8 =
   /** Your Own Face Mocks You : un jeton copie de chaque cible à partir de `first`, puis assez de jetons `fill` pour que `total` jetons aient été créés. */
   | { type: "copyTargetsFill"; first: number; total: number; fill: Effect }
   /** The Dead Shall Serve : les cartes de cimetière ciblées arrivent sous le contrôle du lanceur ; `attackOwner` : elles attaquent leur propriétaire à chaque combat si possible (508.1d). */
-  | { type: "reanimateTargets"; first: number; attackOwner?: boolean }
+  | { type: "reanimateTargets"; first: number; /** Sepulchral Primordial : « for each opponent, you may put … » : le joueur choisit pour chaque carte, à la résolution. */ may?: true; attackOwner?: boolean }
   /** My Laughter Echoes : « set that scheme in motion again » (la machination de l'événement, encore face visible). */
   | { type: "setSchemeAgain" }
   /** Plots That Span Centuries : « the next time you would set a scheme in motion, set three schemes in motion instead ». */
@@ -113,7 +113,7 @@ export type EffectPart8 =
   | { type: "handToBottomDraw"; plus: number }
   /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
   | { type: "copyEach"; filter: PermanentFilter; /** Clone Legion : « each creature target player controls » : le n° de la cible joueur. */ of?: number }
-  | { type: "copyTarget"; target: number; except?: CopyExcept; /** Rite of Replication kické : « five of those tokens ». */ count?: number; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
+  | { type: "copyTarget"; target: number; /** « That token gains haste until end of turn ». */ gainsHaste?: boolean; /** Elminster's Simulacrum : « for each opponent, … a copy of up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean; except?: CopyExcept; /** Rite of Replication kické : « five of those tokens » ; « create X tokens that are copies of target … » : X. */ count?: number | "X"; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */

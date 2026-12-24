@@ -294,6 +294,19 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
   const withMana = <T extends AdditionalCost>(c: T): T => (orMana ? { ...c, orMana } : c);
   const count = (w: string): number | null => (/^(a|an|one)$/i.test(w) ? 1 : typeof amount(w) === "number" ? (amount(w) as number) : null);
   const singular = (t: string) => t.replace(/s$/i, "");
+  // Skeletal Scrying, Haunting Misery, Flash of Insight : « exile X [creature / blue] cards from your graveyard ».
+  if ((mm = /^exile X (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) |(white|blue|black|red|green) )?cards from your graveyard$/i.exec(body))) {
+    return withMana({ kind: "exileGraveyard", count: "X", ...(mm[1] ? { types: [mm[1].toLowerCase()] } : {}), ...(mm[2] ? { color: COLORS[mm[2].toLowerCase()]! } : {}) });
+  }
+  // Firestorm, Devastating Dreams, Scorched Earth, Aether Tide : « discard X [land / creature] cards [at random] ».
+  if ((mm = /^discard X (?:(land|creature|artifact|enchantment|instant|sorcery) )?cards( at random)?$/i.exec(body))) {
+    return withMana({ kind: "discard", count: "X", ...(mm[2] ? { random: true } : {}), ...(mm[1] ? (/^land$/i.test(mm[1]) ? { land: true } : { cardType: mm[1].toLowerCase() }) : {}) });
+  }
+  // Infernal Harvest : « return X Swamps you control to their owner's hand ».
+  if ((mm = /^return X (.+?) you control to their owner's hand$/i.exec(body))) {
+    const filter = parsePermanentFilter(mm[1]!) ?? parsePermanentFilter(singular(mm[1]!));
+    if (filter) return withMana({ kind: "bounce", count: "X", filter: { ...filter, controller: "you" } });
+  }
   if ((mm = /^exile (a|an|one|two|three|four|five|six|seven|eight|\d+) (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from your graveyard$/i.exec(body)) && count(mm[1]!)) {
     return withMana({ kind: "exileGraveyard", count: count(mm[1]!)!, ...(mm[2] ? { types: [mm[2].toLowerCase()] } : {}) });
   }
@@ -325,4 +338,9 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
   // Champion of the Path : « behold an Elemental and exile it » (701.4a : un permanent que tu contrôles ou une carte de ta main).
   if ((mm = /^behold an? ([A-Z][A-Za-z]+) and exile it$/.exec(body))) return withMana({ kind: "beholdExile", subtype: mm[1]! });
   return null;
+}
+
+/** Le X d'un sort est-il annoncé pour un coût supplémentaire (« discard X cards ») et non pour du mana (107.3a) ? */
+export function coutSupplementaireEnX(costs: AdditionalCost[] | undefined): boolean {
+  return !!costs?.some((c) => "count" in c && c.count === "X");
 }

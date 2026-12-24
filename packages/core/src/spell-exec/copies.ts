@@ -6,7 +6,7 @@ import type { Effect } from "../effects.js";
 import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, copyTokenReplacement, copyTokenKind, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
-import { rangCible, remplacerCible, specAt, type Target } from "../effects-types.js";
+import { rangCible, rangsDepuis, remplacerCible, specAt, type Target } from "../effects-types.js";
 import type { CardInstance, GameState, PlayerId } from "../types.js";
 import { selfToTilde } from "../text.js";
 
@@ -106,23 +106,25 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "copyTarget": {
       // Ashling's Command : un jeton copie d'un permanent ciblé.
-      const c = card(effect.target);
-      if (!c || c.zone !== "battlefield") break;
-      const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
-      for (let k = 0, made = tokenCount(g, caster.id, effect.count ?? 1, copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
-        const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
-        instance.faceIndex = sub ? 0 : copyId === c.cardId ? c.faceIndex : 0;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        if (effect.except?.haste) grantKeywords(g, instance, ["haste"]);
-        if (effect.attacking || effect.tapped) instance.tapped = true;
-        caster.zones.battlefield.push(instance.instanceId);
-        // 508.4 : « tapped and attacking » : il attaque le joueur ou planeswalker de la source (sans déclencheur « attacks »).
-        const defender = effect.attacking ? attackDefender(g, ability?.sourceId ?? self?.instanceId, caster.id, cardName(g, instance)) : undefined;
-        if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
-        noteObject(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}${effect.attacking && g.combat ? ", engagé et attaquant" : ""}.`);
+      for (const i of effect.each ? rangsDepuis(targets, effect.target) : [effect.target]) {
+        const c = card(i);
+        if (!c || c.zone !== "battlefield") continue;
+        const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
+        for (let k = 0, made = tokenCount(g, caster.id, effect.count === undefined ? 1 : amountOf(effect.count), copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
+          const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
+          instance.faceIndex = sub ? 0 : copyId === c.cardId ? c.faceIndex : 0;
+          instance.isToken = true;
+          instance.summoningSick = true;
+          if (effect.except?.haste || effect.gainsHaste) grantKeywords(g, instance, ["haste"]);
+          if (effect.attacking || effect.tapped) instance.tapped = true;
+          caster.zones.battlefield.push(instance.instanceId);
+          // 508.4 : « tapped and attacking » : il attaque le joueur ou planeswalker de la source (sans déclencheur « attacks »).
+          const defender = effect.attacking ? attackDefender(g, ability?.sourceId ?? self?.instanceId, caster.id, cardName(g, instance)) : undefined;
+          if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
+          noteObject(instance.instanceId);
+          emitEnters(g, instance);
+          log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, c)}${effect.attacking && g.combat ? ", engagé et attaquant" : ""}.`);
+        }
       }
       break;
     }

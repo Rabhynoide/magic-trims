@@ -213,6 +213,7 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
         const x = card(i);
         if (!x || x.zone !== "graveyard") continue;
         const name = cardName(g, x);
+        if (effect.may && askReplacementChoice(caster.id, `${sourceName} : mettre ${name} sur le champ de bataille sous ton contrôle ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], "oui") !== "oui") continue;
         const put = moveCardTo(g, x.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (put.zone !== "battlefield") continue;
         noteObject(put.instanceId);

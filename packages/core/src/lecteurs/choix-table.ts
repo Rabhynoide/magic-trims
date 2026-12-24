@@ -138,11 +138,11 @@ export function lireChoixTable(c: Lecture): boolean {
   }
   // The Dead Shall Serve : « for each opponent, put up to one target creature card from that player's graveyard onto the battlefield under your control.
   // Each of those creatures attacks its owner each combat if able. »
-  if ((m = /^for each opponent, put up to one target (.+? card) from that player's graveyard onto the battlefield under your control$/i.exec(s))) {
-    const filter = parseGraveyardTarget(`target ${m[1]!} from an opponent's graveyard`);
+  if ((m = /^for each opponent, (you may )?put up to one target (.+? card) from that player's graveyard onto the battlefield under your control$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[2]!} from an opponent's graveyard`);
     if (!filter) return false;
     const attackOwner = /^each of those creatures attacks its owner each combat if able$/i.test(next(1));
-    result.effects.push({ type: "reanimateTargets", first: c.target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perOpponent: true }), ...(attackOwner ? { attackOwner } : {}) });
+    result.effects.push({ type: "reanimateTargets", first: c.target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perOpponent: true }), ...(m[1] ? { may: true as const } : {}), ...(attackOwner ? { attackOwner } : {}) });
     if (attackOwner) followUps.push(/^each of those creatures attacks its owner each combat if able$/i);
     return true;
   }

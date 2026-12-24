@@ -84,6 +84,16 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     const first = target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, distinct: true, ...(m[1] ? { max: COUNT[m[1].toLowerCase()]! } : {}), ...borne });
     return [{ type: "graveyardCards", first, to: /hand$/i.test(m[6]!) ? "hand" : "battlefield" }];
   }
+  // Deadeye Tracker : « Exile two target cards from an opponent's graveyard » ; Rats' Feast, Martyr of Bones : « Exile (up to) X target cards from a single graveyard ».
+  if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single|an opponent's) graveyard$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent/i.test(m[4]!))) {
+    const filter = parseGraveyardTarget(`target ${m[3]!.replace(/cards\b/i, "card")} from ${/opponent/i.test(m[4]!) ? "an opponent's" : "a"} graveyard`);
+    if (!filter) return null;
+    const commun = { label: graveyardLabel(filter), graveyard: filter, distinct: true, singleGraveyard: true };
+    if (/^x$/i.test(m[2]!)) return [{ type: "graveyardCards", first: target({ ...commun, anyNumber: true, maxX: true, ...(m[1] ? {} : { exactX: true }) }), to: "exile" }];
+    const n = COUNT[m[2]!.toLowerCase()]!;
+    if (m[1]) return [{ type: "graveyardCards", first: target({ ...commun, anyNumber: true, max: n }), to: "exile" }];
+    return Array.from({ length: n }, () => ({ type: "exileGraveyardCard" as const, target: target(commun) }));
+  }
   m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
   if (!m) return null;
   const verb = m[2]!.toLowerCase();

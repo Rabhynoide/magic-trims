@@ -32,7 +32,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
         const top = Math.max(...p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map(power));
         options = options.filter((id) => power(id) === top);
       }
-      const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.count;
+      const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countX ? (card.xValue ?? 0) : effect.count;
       if (options.length <= count) {
         card.choices = { ...(card.choices ?? {}), [key]: options };
         continue;

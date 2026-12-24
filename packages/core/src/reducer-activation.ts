@@ -3,7 +3,7 @@ import { type ManaSource } from "./actions.js";
 import { counterLabel } from "./counters.js";
 import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
 import { shuffleInPlace } from "./rng.js";
-import { reduceGenericCost, subtractManaCost } from "./activated.js";
+import { coutEnX, reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
@@ -41,8 +41,9 @@ export function activateAbility(
   discardIds: CardInstanceId[] = [],
   tapIds: CardInstanceId[] = [],
   payWith?: ManaSource[],
-  xPaid = 0,
+  xDonne?: number,
   counterPicks: { id: CardInstanceId; kind: string }[] = [],
+  revealIds: CardInstanceId[] = [],
 ): void {
   let card = getCard(g, cardId);
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
@@ -92,6 +93,14 @@ export function activateAbility(
     }
   }
   const { cost } = ability;
+  // « Sacrifice X Squirrels », « Tap X untapped Knights you control » : X est annoncé en activant (107.3a, 602.2b) ; sans annonce ni {X} dans le coût de mana, c'est le nombre d'objets choisis.
+  const objetsX = cost.sacrificeX ? (sacrificeId ? 1 : 0) + moreSacrificeIds.length
+    : cost.tapOthers?.countX ? tapIds.length
+    : cost.exileFromGraveyard?.countX ? exileIds.length
+    : cost.removeCountersAmong?.countX ? counterPicks.length
+    : cost.revealCards ? revealIds.length
+    : cost.discardX ? discardIds.length : 0;
+  let xPaid = xDonne ?? (/\{X\}/.test(cost.mana) ? 0 : objetsX);
   const loyaltyAbility = cost.loyalty !== undefined;
   const usedKey = loyaltyAbility ? -1 : index;
   const used = card.usedAbilities?.turn === g.turn.number ? card.usedAbilities.indices : [];
@@ -119,15 +128,15 @@ export function activateAbility(
     throw new ActionError(`${name} n'a pas assez de loyauté.`);
   }
   // War Room : autant de PV que de couleurs dans l'identité de couleur de ses commandants.
-  const lifeCost = cost.lifeCommanderColors ? commanderColorCount(g, actor.id) : cost.life;
+  const lifeCost = cost.lifeCommanderColors ? commanderColorCount(g, actor.id) : cost.lifeX ? xPaid : cost.life;
   if (lifeCost > 0 && actor.life < lifeCost) throw new ActionError(`Tu n'as pas assez de points de vie.`);
   const energyCost = cost.energyX ? xPaid : (cost.energy ?? 0);
   if (energyCost && (actor.counters.energy ?? 0) < energyCost) throw new ActionError(`Tu n'as pas assez de marqueurs d'énergie (${energyCost} requis).`);
   let sacrificed: CardInstance | undefined;
   let alsoSacrificed: CardInstance[] = [];
-  if (cost.sacrifice) {
+  if (cost.sacrifice && !(cost.sacrificeX && xPaid === 0 && !sacrificeId && moreSacrificeIds.length === 0)) {
     // Radiant Lotus : « one or more » : autant que le joueur en choisit (au moins un).
-    const count = cost.sacrificeAny ? 1 + moreSacrificeIds.length : cost.sacrificeCount ?? 1;
+    const count = cost.sacrificeAny ? 1 + moreSacrificeIds.length : cost.sacrificeX ? xPaid : cost.sacrificeCount ?? 1;
     const label = permanentLabel(cost.sacrifice);
     if (!sacrificeId) throw new ActionError(count > 1 ? `Choisis ${count} permanents (${label}) à sacrifier.` : `Choisis un(e) ${label} à sacrifier.`);
     // Metalwork Colossus : plusieurs permanents, tous différents.
@@ -136,7 +145,7 @@ export function activateAbility(
     const chosen = ids.map((id) => getCard(g, id));
     // 118 / 602.2 : sauf « another » ou « other », la source peut être l'un des permanents sacrifiés (Bolas's Citadel, Phyrexian Ghoul).
     for (const c of chosen) {
-      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)) || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf || cost.returnSelf)) || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
         throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
       }
     }
@@ -219,10 +228,22 @@ export function activateAbility(
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
   }
+  if (cost.discardX && toDiscard.length !== xPaid) throw new ActionError(`Choisis ${plural(xPaid, "carte")} de ta main à défausser (X = ${xPaid}).`);
+  // Martyr of Frost : « Reveal X blue cards from your hand » (701.20a : montrées à tous, elles restent en main).
+  let aReveler: CardInstance[] = [];
+  if (cost.revealCards) {
+    const ids = [...new Set(revealIds)];
+    if (ids.length !== xPaid || ids.length !== revealIds.length) throw new ActionError(`Choisis ${plural(xPaid, "carte")} de ta main à révéler (X = ${xPaid}).`);
+    aReveler = ids.map((id) => getCard(g, id));
+    if (aReveler.some((c) => c.zone !== "hand" || c.ownerId !== actor.id || !matchesCardInHand(g, c, cost.revealCards!.filter, actor.id))) {
+      throw new ActionError(`Il faut révéler des cartes de ta main (${permanentLabel(cost.revealCards.filter)}).`);
+    }
+  }
   // Nullmage Shepherd, Voice of the Woods : des permanents dégagés qu'on contrôle, engagés pour le coût.
   let tapped: CardInstance[] = [];
   if (cost.tapOthers) {
-    const { count, filter } = cost.tapOthers;
+    const { filter } = cost.tapOthers;
+    const count = cost.tapOthers.countX ? xPaid : cost.tapOthers.count;
     const label = permanentLabel(filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "").replace(/ dégagé\(e\)$/, "");
     const ids = [...new Set(tapIds)];
     if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} dégagé(e)s différents à engager.`);
@@ -255,12 +276,13 @@ export function activateAbility(
   // Tekuthal, O'aka : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » : un choix par marqueur retiré.
   const removedAmong = new Map<CardInstanceId, Map<string, number>>();
   if (cost.removeCountersAmong) {
-    const need = cost.removeCountersAmong;
+    const need = cost.removeCountersAmong.countX ? { ...cost.removeCountersAmong, count: xPaid } : cost.removeCountersAmong;
     const label = permanentLabel(need.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
     const available = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === actor.id && !(need.other && c.instanceId === card.instanceId) && matchesPermanent(g, c, need.filter, actor.id))
       .reduce((n, c) => n + Object.entries(c.counters).filter(([k, v]) => v > 0 && (!need.kind || k === need.kind)).reduce((t, [, v]) => t + v, 0), 0);
     if (available < need.count) throw new ActionError(`Pas assez de marqueurs à retirer pour activer ${name} (${available} sur ${need.count}).`);
     if (counterPicks.length !== need.count) throw new ActionError(`Choisis ${plural(need.count, "marqueur")} à retirer (${label}${need.other ? ", autre que la source" : ""}).`);
+    if (need.single && new Set(counterPicks.map((p) => p.id)).size > 1) throw new ActionError("Les marqueurs doivent être retirés d'un seul permanent.");
     for (const { id, kind } of counterPicks) {
       const c = getCard(g, id);
       if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, need.filter, actor.id) || (need.other && c.instanceId === card.instanceId)) {
@@ -368,6 +390,7 @@ export function activateAbility(
   if (cost.putCounter) avecPoseur(actor.id, () => addCounters(g, card, cost.putCounter!.kind, cost.putCounter!.count), true);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust || ability.onlyOnce) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
+  if (aReveler.length > 0) log(g, actor.id, `${actor.name} révèle ${aReveler.map((c) => cardName(g, c)).join(", ")} de sa main.`);
   if (cost.revealSecretPlayer && card.secretPlayer) {
     card.secretRevealed = true;
     log(g, actor.id, `${actor.name} révèle le joueur choisi en secret pour ${cardName(g, card)} : ${g.players[card.secretPlayer]!.name}.`);
@@ -442,14 +465,36 @@ export function activateAbility(
     costParts.push(`en dégageant ${name}`);
   }
   if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
+  // Les cartes défaussées ou exilées du cimetière pour le coût, qu'il s'agisse ou non d'une capacité de mana (Skirge Familiar : « Discard a card: Add {B}. »).
+  const costExiledIds: CardInstanceId[] = [];
+  const payerCartes = (): void => {
+    if (toDiscard.length > 0) {
+      const names = toDiscard.map((c) => cardName(g, c));
+      for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
+      costParts.push(`en défaussant ${names.join(" et ")}`);
+    }
+    if (toExile.length > 0) {
+      const names = toExile.map((c) => cardName(g, c));
+      for (const c of toExile) {
+        const moved = moveCardTo(g, c.instanceId, "exile", "top");
+        if (moved.zone === "exile") costExiledIds.push(moved.instanceId);
+        // Ludevic : les cartes exilées par le coût sont « exiled with » la source (607.2a), pour sa capacité de transformation.
+        if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
+      }
+      costParts.push(`en exilant ${names.join(" et ")} de son cimetière`);
+    }
+  };
+  if (ability.mana) payerCartes();
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
   if (ability.mana) {
     // Capacité de mana : pas de pile.
     log(g, actor.id, `${actor.name} active ${name}${how}.`);
-    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(cost.removeCounter?.any || hasX ? { xValue: xPaid } : {}) } as CardInstance;
+    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX ? { xValue: xPaid } : {}) } as CardInstance;
     if (cost.sacrificeSelf) sacrificePermanent(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
     if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
+    // Grinning Ignus : « {R}, Return this creature to its owner's hand: Add {C}{C}{R}. »
+    if (cost.returnSelf) moveCardTo(g, card.instanceId, "hand", "top");
     applySpellEffects(g, source, ability.effects.effects, [], []);
     return;
   }
@@ -461,28 +506,17 @@ export function activateAbility(
     moveCardTo(g, card.instanceId, "library", "bottom");
     costParts.push("en la mettant sous sa bibliothèque");
   }
+  if (cost.returnSelf) {
+    moveCardTo(g, card.instanceId, "hand", "top");
+    costParts.push("en le renvoyant dans la main de son propriétaire");
+  }
   if (cost.discardSelf) {
     discardCard(g, card.instanceId, { cost: true });
     costParts.push("en le défaussant");
     // Recyclage (702.29a) : défausser la carte est le coût ; « when you cycle this card » se déclenche (702.29d).
     if (/^(?:Basic land|[A-Za-z]+)?cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
   }
-  if (toDiscard.length > 0) {
-    const names = toDiscard.map((c) => cardName(g, c));
-    for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
-    costParts.push(`en défaussant ${names.join(" et ")}`);
-  }
-  const costExiledIds: CardInstanceId[] = [];
-  if (toExile.length > 0) {
-    const names = toExile.map((c) => cardName(g, c));
-    for (const c of toExile) {
-      const moved = moveCardTo(g, c.instanceId, "exile", "top");
-      if (moved.zone === "exile") costExiledIds.push(moved.instanceId);
-      // Ludevic : les cartes exilées par le coût sont « exiled with » la source (607.2a), pour sa capacité de transformation.
-      if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
-    }
-    costParts.push(`en exilant ${names.join(" et ")} de son cimetière`);
-  }
+  payerCartes();
   if (toGraveyard) {
     const name = cardName(g, toGraveyard);
     moveCardTo(g, toGraveyard.instanceId, "graveyard", "top");
@@ -505,9 +539,8 @@ export function activateAbility(
   // Story Circle : la couleur ou le type choisi par la source reste connu si elle quitte le champ de bataille avant la résolution (113.7a).
   const chosenBySource = g.cards[card.instanceId]?.chosenType;
   if (chosenBySource) instance.chosenType = chosenBySource;
-  if (cost.discardX) instance.xValue = toDiscard.length;
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
-  if (hasX || cost.sacrifice?.manaValueX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
+  if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;
   // un mode sans cible légale ne peut pas être choisi (sans assez de modes possibles, l'activation est refusée).
