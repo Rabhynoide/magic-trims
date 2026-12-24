@@ -23,7 +23,7 @@ import { actions_lancer } from "./reducer-actions-lancer.js";
 import { actions_divers } from "./reducer-actions-divers.js";
 import { AUTO_PASS_LIMIT, nextAutoStep, progressKey } from "./auto-passage.js";
 export { type ActionResult, ActionError } from "./reducer-types.js";
-export { getPlayer, getCard, zoneList, canSee, FINALITY, discardCard, moveCardTo, millTop } from "./reducer-zones.js";
+export { getPlayer, getCard, zoneList, canSee, FINALITY, discardCard, discardCards, moveCardTo, millTop } from "./reducer-zones.js";
 export { shuffleLibrary, shuffleZone, newInstance, addRevealed, announceReveal, emitUnattached, emitAttache, emit, emitMilled, emitEnters, entryReplacement } from "./reducer-instances.js";
 export { retargetSlotsToSelf, legalTargets, legalModes, abilityEffects, stackTargetSpecs, splitSecondSpell, assignAbilityTargets, targetName, requiredBlocks, PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 export { dealDamage, creatureDamage, lifelinkGain, givePoison, replaceDestruction, changeLife, opponentsOf, createLandTokens, createNamedTokens, createIncubators, createRoleTokens } from "./reducer-degats.js";

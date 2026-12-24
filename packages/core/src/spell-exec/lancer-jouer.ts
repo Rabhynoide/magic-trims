@@ -5,7 +5,7 @@ import { depuis, rangsDepuis, type Effect, graveyardLabel, isLegalTarget, matche
 import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
 import { counterLabel } from "../counters.js";
-import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
+import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
@@ -231,15 +231,20 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     case "encore": {
       const dataId = source.cardId;
       for (const opponent of opponentsOf(g, caster.id)) {
-        const instance = newInstance(g, dataId, caster.id, "battlefield");
-        instance.faceIndex = source.faceIndex;
-        instance.isToken = true;
-        instance.summoningSick = true;
-        grantKeywords(g, instance, ["haste"]);
-        grantAbilityText(g, instance, "At the beginning of your end step, sacrifice this permanent.");
-        caster.zones.battlefield.push(instance.instanceId);
-        emitEnters(g, instance);
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)} qui doit attaquer ${opponent.name} ce tour-ci.`);
+        // 111.1 / 614.1a : les jetons copie passent par les remplacements (doublement, substitution).
+        for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, dataId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, dataId) : undefined; k < made; k++) {
+          const instance = newInstance(g, sub ?? dataId, caster.id, "battlefield");
+          instance.faceIndex = sub ? 0 : source.faceIndex;
+          instance.isToken = true;
+          instance.summoningSick = true;
+          grantKeywords(g, instance, ["haste"]);
+          grantAbilityText(g, instance, "At the beginning of your end step, sacrifice this permanent.");
+          caster.zones.battlefield.push(instance.instanceId);
+          // 702.141a : « attacks that opponent this turn if able ».
+          (g.forcedPlayerAttacks ??= []).push({ creatureId: instance.instanceId, defender: opponent.id, turn: g.turn.number });
+          emitEnters(g, instance);
+          log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)} qui doit attaquer ${opponent.name} ce tour-ci.`);
+        }
       }
       break;
     }

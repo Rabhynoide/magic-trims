@@ -12,7 +12,7 @@ import { type StaticAbility } from "./statics-types.js";
 import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
-import { cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
+import { askOrderByChoice, cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
 import { noteFait } from "./statics-conditions-tour.js";
 import { descriptionFait, emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -132,7 +132,7 @@ export const FINALITY = "finality";
  * Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis.
  * `cost` : défausse payée en coût (ou imposée par la taille maximale de main), qui n'est pas « causée par un effet » (Library of Leng).
  */
-export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?: boolean } = {}): void {
+export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?: boolean } = {}): CardInstanceId | undefined {
   const c = getCard(g, cardId);
   const playerId = c.ownerId;
   const madness = c.zone === "hand" && !!madnessCost(g.cardData[c.cardId], c.faceIndex);
@@ -165,7 +165,7 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
     if (moved.zone === "library") {
       log(g, null, `${name} est défaussée sur le dessus de la bibliothèque de ${g.players[playerId]!.name}.`);
       emit(g, { type: "discarded", playerId, cardId, ...cause });
-      return;
+      return moved.instanceId;
     }
   }
   const moved = moveCardTo(g, cardId, "graveyard", "top");
@@ -173,6 +173,21 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
     editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "discard" };
     emit(g, { type: "discarded", playerId, cardId, ...cause });
   }
+}
+
+
+/**
+ * Défausse plusieurs cartes d'un même joueur par un effet. Celles mises sur la bibliothèque à la place (Library of Leng) y vont
+ * ensemble : leur propriétaire choisit leur ordre (401.4).
+ */
+export function discardCards(g: GameState, cardIds: CardInstanceId[]): void {
+  const onTop = cardIds.map((id) => discardCard(g, id)).filter((id) => id !== undefined);
+  if (onTop.length < 2) return;
+  const owner = g.players[g.cards[onTop[0]!]!.ownerId]!;
+  const library = owner.zones.library;
+  const order = askOrderByChoice(g, owner.id, onTop.filter((id) => library.includes(id)), "Cartes défaussées sur ta bibliothèque");
+  for (const id of order) library.splice(library.indexOf(id), 1);
+  library.unshift(...order);
 }
 
 

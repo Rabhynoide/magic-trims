@@ -264,8 +264,11 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     const prev = result.effects[i - 1]!;
     if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls) {
       e.drawFirst = prev.count;
-      // Ancient Excavation : « discard a card for each card drawn this way » : autant que la pioche, comptée avant elle.
-      if (typeof e.countAmount === "object" && "q" in e.countAmount && "thisWay" in e.countAmount.q) e.countAmount = prev.count;
+      // Ancient Excavation : « discard a card for each card drawn this way » : les cartes vraiment piochées (608.2c).
+      if (typeof e.countAmount === "object" && "q" in e.countAmount && "thisWay" in e.countAmount.q) {
+        e.countDrawn = true;
+        delete e.countAmount;
+      }
       result.effects.splice(i - 1, 1);
     }
   }

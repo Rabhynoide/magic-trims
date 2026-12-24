@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-2",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (2)",
- "moteur": 196,
+ "moteur": 209,
  "cartes": [
   {
    "carte": {
@@ -525,7 +525,7 @@
         "perPlayer": {
          "thisWay": {
           "from": "battlefield",
-          "to": "graveyard",
+          "destroyed": true,
           "types": [
            "Creature"
           ],
@@ -2315,7 +2315,7 @@
         "perPlayer": {
          "thisWay": {
           "from": "battlefield",
-          "to": "graveyard",
+          "destroyed": true,
           "controlled": true
          }
         }
