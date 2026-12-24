@@ -433,7 +433,7 @@ export function enteringWith(text: string): { keywords?: string[]; abilities?: s
   const quoted = /^"(.+)"$/.exec(text.trim());
   if (quoted) return { abilities: [quoted[1]!.replace(/~/g, "this creature")] };
   const kw = text.trim().toLowerCase();
-  return /^(?:flying|first strike|trample|haste|vigilance|lifelink|deathtouch|reach|menace)$/.test(kw) ? { keywords: [kw] } : null;
+  return /^(?:flying|first strike|trample|haste|vigilance|lifelink|deathtouch|reach|menace|fear)$/.test(kw) ? { keywords: [kw] } : null;
 }
 
 

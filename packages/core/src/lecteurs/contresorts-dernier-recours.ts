@@ -100,6 +100,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: target({ label: "sort qui cible un permanent que vous contrôlez", spell: { types: [], notTypes: [] }, targetsYourPermanent: true }) });
     return true;
   }
+  // Highly Illogical : « counter target spell with mana value 2 or less » (202.3e : X compris sur la pile).
+  if ((m = /^counter target spell with mana value (\d+) or less$/i.exec(s))) {
+    result.effects.push({ type: "counter", target: target({ label: `sort de valeur de mana ${m[1]!} ou moins`, spell: { types: [], notTypes: [], maxManaValue: parseInt(m[1]!, 10) } }) });
+    return true;
+  }
   if ((m = /^counter target (?:(.+) )?spell(?: unless its controller pays (?:((?:\{[^}]+\})+)(?: plus an additional \{(\d+)\} for each (.+))?|\{(\d+)\} for each (.+?)|\{X\}, where X is (.+?)))?$/i.exec(s))) {
     const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
     if (!spec) {

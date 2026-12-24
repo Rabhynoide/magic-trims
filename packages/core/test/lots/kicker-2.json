@@ -1,0 +1,3155 @@
+{
+ "lot": "kicker-2",
+ "titre": "Kicker, lot 2 (#231)",
+ "moteur": 215,
+ "cartes": [
+  {
+   "carte": {
+    "id": "5e51f727-5a9b-4bc7-83a9-dbcf1c933e15",
+    "oracleId": "ddf461b9-a205-4dc7-a9c3-c047b1ff709f",
+    "name": "Aang's Journey",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Sorcery — Lesson",
+    "oracleText": "Kicker {2} (You may pay an additional {2} as you cast this spell.)\nSearch your library for a basic land card. If this spell was kicked, instead search your library for a basic land card and a Shrine card. Reveal those cards, put them into your hand, then shuffle.\nYou gain 2 life.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "1",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "basic",
+            "land"
+           ]
+          }
+         ],
+         "max": 1
+        }
+       ],
+       "ifKicked": false,
+       "reveal": true
+      },
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "basic",
+            "land"
+           ]
+          }
+         ],
+         "max": 1
+        },
+        {
+         "filtre": [
+          {
+           "mots": [
+            "Shrine"
+           ]
+          }
+         ],
+         "max": 1
+        }
+       ],
+       "ifKicked": true,
+       "reveal": true
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "hand"
+      },
+      {
+       "type": "topShuffle"
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ac809fca-664a-4e7d-a39f-2bc1dea0fbd8",
+    "oracleId": "a47ff11e-dbcf-45b1-a13d-fff677ea42c9",
+    "name": "Aggressive Sabotage",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {R} (You may pay an additional {R} as you cast this spell.)\nTarget player discards two cards. If this spell was kicked, it deals 3 damage to that player.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "78",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 2
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b7621aab-4839-45ef-bfa2-9aa2417bbec0",
+    "oracleId": "41681a1f-0777-4b96-8c7e-d6a5d1b1c8fc",
+    "name": "Agonizing Demise",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{R} (You may pay an additional {1}{R} as you cast this spell.)\nDestroy target nonblack creature. It can't be regenerated. If this spell was kicked, Agonizing Demise deals damage equal to that creature's power to the creature's controller.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "ddh",
+    "collectorNumber": "66",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature non-noire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "notColors": [
+         "B"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0,
+       "noRegen": true
+      },
+      {
+       "type": "damageGroup",
+       "amount": {
+        "q": {
+         "objet": {
+          "ref": 0,
+          "value": "power"
+         }
+        }
+       },
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "86369fe5-d86d-4f4c-8f3d-dedc174f2032",
+    "oracleId": "c56671e1-28a6-40c3-bad5-b5e617ddb7da",
+    "name": "Arctic Merfolk",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Merfolk",
+    "oracleText": "Kicker—Return a creature you control to its owner's hand. (You may return a creature you control to its owner's hand in addition to any other costs as you cast this spell.)\nIf this creature was kicked, it enters with a +1/+1 counter on it.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "21",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "condition": "kicked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8453b08f-34cb-491d-be7d-dc4022f7c131",
+    "oracleId": "b5adbd37-8d98-4c65-b42d-cd9db94e7222",
+    "name": "Benalish Lancer",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Kicker {2}{W} (You may pay an additional {2}{W} as you cast this spell.)\nIf this creature was kicked, it enters with two +1/+1 counters on it and with first strike.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "ddg",
+    "collectorNumber": "12",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 2,
+       "condition": "kicked",
+       "keywords": [
+        "first strike"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a16a6555-2e3a-4587-aacd-0307d696b26c",
+    "oracleId": "e921839f-9d91-41a9-bc89-016af3c757aa",
+    "name": "Consult the Star Charts",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)\nLook at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "51",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": {
+        "perPermanent": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "max": 1,
+       "to": "hand",
+       "ifKicked": false
+      },
+      {
+       "type": "topTake",
+       "max": 2,
+       "to": "hand",
+       "ifKicked": true
+      },
+      {
+       "type": "topRest",
+       "to": "bottom",
+       "random": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2af81d36-6479-4ba1-9dab-43574070cfdb",
+    "oracleId": "dc665ddc-4326-4860-94ba-c40ced8b0af6",
+    "name": "Dauntless Unity",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{W} (You may pay an additional {1}{W} as you cast this spell.)\nCreatures you control get +1/+1 until end of turn. If this spell was kicked, those creatures get +2/+1 until end of turn instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "183",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 1,
+       "toughness": 1,
+       "ifKicked": false
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 2,
+       "toughness": 1,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f3a08245-a535-4d24-b8c0-78759bb9c4b0",
+    "oracleId": "4f6e2e47-34df-4bf3-a546-e06b42840167",
+    "name": "Divine Resilience",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {2}{W} (You may pay an additional {2}{W} as you cast this spell.)\nTarget creature you control gains indestructible until end of turn. If this spell was kicked, instead any number of target creatures you control gain indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy them.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "10",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "indestructible"
+       ],
+       "ifKicked": false
+      },
+      {
+       "type": "pumpTarget",
+       "target": 1,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "indestructible"
+       ],
+       "each": true,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "39a4a026-f44e-40e1-9942-a3d8448aca70",
+    "oracleId": "689f8696-dd13-4e1e-bdbc-3794c524f423",
+    "name": "Duskwalker",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Creature — Human Minion",
+    "oracleText": "Kicker {3}{B} (You may pay an additional {3}{B} as you cast this spell.)\nIf this creature was kicked, it enters with two +1/+1 counters on it and with fear. (It can't be blocked except by artifact creatures and/or black creatures.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "104",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 2,
+       "condition": "kicked",
+       "keywords": [
+        "fear"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4c707c81-dbbd-43be-a79a-7bc92a584839",
+    "oracleId": "109f7a7d-dc08-4c8f-8065-93c620a9194e",
+    "name": "Faerie Squadron",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Creature — Faerie",
+    "oracleText": "Kicker {3}{U} (You may pay an additional {3}{U} as you cast this spell.)\nIf this creature was kicked, it enters with two +1/+1 counters on it and with flying.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "58",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 2,
+       "condition": "kicked",
+       "keywords": [
+        "flying"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6e54c84d-ccc9-4c52-b02c-e0392e8fe447",
+    "oracleId": "4ea19457-97ef-4ac8-b67c-41be1109ca73",
+    "name": "Falling Timber",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Kicker—Sacrifice a land. (You may sacrifice a land in addition to any other costs as you cast this spell.)\nPrevent all combat damage target creature would deal this turn. If this spell was kicked, prevent all combat damage another target creature would deal this turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "79",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "another": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "combat": true,
+       "by": {
+        "target": 0
+       }
+      },
+      {
+       "type": "preventDamage",
+       "combat": true,
+       "by": {
+        "target": 1
+       },
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2d1c66a7-a39e-4869-80c7-1cec89777e0d",
+    "oracleId": "e46d0b57-5eec-4ab6-b9a7-a5c5cc01cc34",
+    "name": "Galadriel's Dismissal",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {2}{W} (You may pay an additional {2}{W} as you cast this spell.)\nTarget creature phases out. If this spell was kicked, each creature target player controls phases out instead. (Treat phased-out creatures and anything attached to them as though they don't exist until their controller's next turn.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "500",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "phaseOut",
+       "target": 0,
+       "ifKicked": false
+      },
+      {
+       "type": "phaseOutAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "ofTarget": 1,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4849db5d-cd41-49f6-acd5-697cdc8263f6",
+    "oracleId": "0071723e-388d-4ae7-bc99-c143dd356c63",
+    "name": "Goblin Barrage",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker—Sacrifice an artifact or Goblin. (You may sacrifice an artifact or Goblin in addition to any other costs as you cast this spell.)\nGoblin Barrage deals 4 damage to target creature. If this spell was kicked, it also deals 4 damage to target player or planeswalker.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dom",
+    "collectorNumber": "128",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "joueur ou planeswalker",
+       "player": true,
+       "permanent": {
+        "types": [
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      },
+      {
+       "type": "damage",
+       "target": 1,
+       "amount": 4,
+       "ifKicked": true,
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4aab611c-64e0-4b38-97b9-b29a1c6a79b7",
+    "oracleId": "862511a3-672f-44fe-8121-a9afe1d1404f",
+    "name": "Heroic Charge",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{R} (You may pay an additional {1}{R} as you cast this spell.)\nCreatures you control get +2/+1 until end of turn. If this spell was kicked, those creatures also gain trample until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "20",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 2,
+       "toughness": 1
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [
+        "trample"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "11c94c5f-abf4-429e-8703-c5db9abd79bf",
+    "oracleId": "38c43f30-0e01-4dcd-88fc-f1de318a5e29",
+    "name": "Highly Illogical",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)\nCounter target spell with mana value 2 or less. If this spell was kicked, instead counter target spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "62",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort de valeur de mana 2 ou moins",
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "maxManaValue": 2
+       }
+      },
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "ifKicked": false
+      },
+      {
+       "type": "counter",
+       "target": 1,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7acbd812-b994-4e68-8f95-04222796e994",
+    "oracleId": "1f9efad1-9f51-47aa-a5a7-9c8103435a01",
+    "name": "Hypnotic Sprite // Mesmeric Glare",
+    "manaCost": "{U}{U} // {2}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Faerie // Instant — Adventure",
+    "oracleText": "Flying\n//\nCounter target spell with mana value 3 or less. (Then exile this card. You may cast the creature later from exile.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "49",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1",
+    "faces": [
+     {
+      "name": "Hypnotic Sprite",
+      "manaCost": "{U}{U}",
+      "typeLine": "Creature — Faerie",
+      "oracleText": "Flying",
+      "power": "2",
+      "toughness": "1",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656",
+       "normal": "https://cards.scryfall.io/normal/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656",
+       "large": "https://cards.scryfall.io/large/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656"
+      }
+     },
+     {
+      "name": "Mesmeric Glare",
+      "manaCost": "{2}{U}",
+      "typeLine": "Instant — Adventure",
+      "oracleText": "Counter target spell with mana value 3 or less. (Then exile this card. You may cast the creature later from exile.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656",
+       "normal": "https://cards.scryfall.io/normal/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656",
+       "large": "https://cards.scryfall.io/large/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/a/7acbd812-b994-4e68-8f95-04222796e994.jpg?1783932656"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "sort de valeur de mana 3 ou moins",
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "maxManaValue": 3
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d0429a79-af7a-4de1-be3a-773498cfdc22",
+    "oracleId": "a5e28749-18ea-4a2b-b7d9-905cf2913d4e",
+    "name": "Inscription of Abundance",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {2}{G}\nChoose one. If this spell was kicked, choose any number instead.\n• Put two +1/+1 counters on target creature.\n• Target player gains X life, where X is the greatest power among creatures they control.\n• Target creature you control fights target creature you don't control.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight",
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsc",
+    "collectorNumber": "186",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Put two +1/+1 counters on target creature.",
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 2
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Target player gains X life, where X is the greatest power among creatures they control.",
+        "effects": [
+         {
+          "type": "life",
+          "who": {
+           "target": 0
+          },
+          "amount": {
+           "perPlayer": {
+            "count": {
+             "kind": "power",
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "whose": "you"
+             },
+             "total": false
+            }
+           }
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ]
+       },
+       {
+        "label": "Target creature you control fights target creature you don't control.",
+        "effects": [
+         {
+          "type": "fight",
+          "a": 0,
+          "b": 1
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          }
+         }
+        ]
+       }
+      ],
+      "maxIfKicked": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "93612079-0b8d-489d-9ae1-3593414a8cee",
+    "oracleId": "760e8561-4ec6-4594-ba5d-f79cb9f25fd0",
+    "name": "Inscription of Ruin",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {2}{B}{B}\nChoose one. If this spell was kicked, choose any number instead.\n• Target opponent discards two cards.\n• Return target creature card with mana value 2 or less from your graveyard to the battlefield.\n• Destroy target creature with mana value 3 or less.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "108",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Target opponent discards two cards.",
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": {
+           "target": 0
+          },
+          "count": 2
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ]
+       },
+       {
+        "label": "Return target creature card with mana value 2 or less from your graveyard to the battlefield.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature (valeur de mana 2 ou moins) de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "maxManaValue": 2,
+           "whose": "you"
+          }
+         }
+        ]
+       },
+       {
+        "label": "Destroy target creature with mana value 3 or less.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature de valeur de mana 3 ou moins",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "maxManaValue": 3
+          }
+         }
+        ]
+       }
+      ],
+      "maxIfKicked": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b17e8bdb-4b91-4a9d-bfe1-8a55f0bd040b",
+    "oracleId": "5cca85e0-43e8-4b97-a43b-1b8f23f541d1",
+    "name": "Jet's Brainwashing",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {3} (You may pay an additional {3} as you cast this spell.)\nTarget creature can't block this turn. If this spell was kicked, gain control of that creature until end of turn, untap it, and it gains haste until end of turn.\nCreate a Clue token. (It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "143",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "can't block"
+       ]
+      },
+      {
+       "type": "takeControl",
+       "target": 0,
+       "untap": true,
+       "ifKicked": true
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "haste"
+       ],
+       "ifKicked": true
+      },
+      {
+       "type": "namedToken",
+       "name": "Clue",
+       "count": 1,
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2c5fb86d-1d9a-4da2-bb5b-4266faa20197",
+    "oracleId": "df166d0e-f944-404d-83b9-8cf53e220774",
+    "name": "Kavu Titan",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Kavu",
+    "oracleText": "Kicker {2}{G} (You may pay an additional {2}{G} as you cast this spell.)\nIf this creature was kicked, it enters with three +1/+1 counters on it and with trample.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "194",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 3,
+       "condition": "kicked",
+       "keywords": [
+        "trample"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "12fadf25-0995-440d-a3e6-7964ed86cff6",
+    "oracleId": "dc9ae094-139f-4f28-9d4e-4d6def765744",
+    "name": "Liquify",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell with mana value 3 or less. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "41",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort de valeur de mana 3 ou moins",
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "maxManaValue": 3
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "instead": "exile"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9861ea61-d635-4f1c-b5eb-d608e12713ec",
+    "oracleId": "d2bd182c-532f-4c77-adb8-754f2c2fcd82",
+    "name": "Marsh Casualties",
+    "manaCost": "{B}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {3} (You may pay an additional {3} as you cast this spell.)\nCreatures target player controls get -1/-1 until end of turn. If this spell was kicked, those creatures get -2/-2 until end of turn instead.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "ddp",
+    "collectorNumber": "54",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [],
+       "power": -1,
+       "toughness": -1,
+       "ofTarget": 0,
+       "ifKicked": false
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [],
+       "power": -2,
+       "toughness": -2,
+       "ofTarget": 0,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "360ca37b-5bbd-4923-a493-7674786a36af",
+    "oracleId": "d91b3c6f-f8a1-4859-90ca-22cd79517552",
+    "name": "Minor Misstep",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell with mana value 1 or less.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "64",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort de valeur de mana 1 ou moins",
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "maxManaValue": 1
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a0570ba0-2877-46f6-acea-6913f8915d6d",
+    "oracleId": "c7b088d6-031b-4e50-aa07-69f4fd26df79",
+    "name": "Myojin of Cleansing Fire",
+    "manaCost": "{5}{W}{W}{W}",
+    "manaValue": 8,
+    "typeLine": "Legendary Creature — Spirit",
+    "oracleText": "Myojin of Cleansing Fire enters with a divinity counter on it if you cast it from your hand.\nMyojin of Cleansing Fire has indestructible as long as it has a divinity counter on it.\nRemove a divinity counter from Myojin of Cleansing Fire: Destroy all other creatures.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "35",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Remove a divinity counter from Myojin of Cleansing Fire: Destroy all other creatures.",
+       "costText": "Remove a divinity counter from ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "removeCounter": {
+         "kind": "divinity",
+         "count": 1
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "destroyAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "exceptSelf": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "divinity",
+       "count": 1,
+       "condition": "castFromHand"
+      },
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "selfCounters",
+        "counter": "divinity",
+        "min": 1
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "indestructible"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "fe102126-9aee-4b50-8bc6-1e979132eb3e",
+    "oracleId": "f54111c8-9c20-4a73-a7c4-24d216e7de07",
+    "name": "Myriad Construct",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "Kicker {3}\nIf this creature was kicked, it enters with a +1/+1 counter on it for each nonbasic land your opponents control.\nWhen this creature becomes the target of a spell, sacrifice it and create a number of 1/1 colorless Construct artifact creature tokens equal to its power.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "963",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature becomes the target of a spell, sacrifice it and create a number of 1/1 colorless Construct artifact creature tokens equal to its power.",
+       "condition": {
+        "on": "targeted",
+        "by": "any",
+        "spellOnly": true,
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         },
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [],
+           "subtypes": [
+            "Construct"
+           ],
+           "keywords": [],
+           "artifact": true
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "per": {
+        "kind": "permanents",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "whose": "opponents",
+         "nonbasic": true
+        }
+       },
+       "condition": "kicked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "64733f34-2eb4-4df5-8656-57bdb8b3a983",
+    "oracleId": "c3aa2554-1cea-45e7-8fc7-1c09bd82fadb",
+    "name": "Novablast Wurm",
+    "manaCost": "{3}{G}{G}{W}{W}",
+    "manaValue": 7,
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Whenever this creature attacks, destroy all other creatures.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "119",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, destroy all other creatures.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "destroyAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "exceptSelf": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "559f551e-7891-4c6d-8798-a25c0255fa3b",
+    "oracleId": "cc22c210-efd0-494c-8560-448b038b3c5f",
+    "name": "Orim's Touch",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1} (You may pay an additional {1} as you cast this spell.)\nPrevent the next 2 damage that would be dealt to any target this turn. If this spell was kicked, prevent the next 4 damage that would be dealt to that permanent or player this turn instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "23",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "next": 2,
+       "to": {
+        "target": 0
+       },
+       "ifKicked": false
+      },
+      {
+       "type": "preventDamage",
+       "next": 4,
+       "to": {
+        "target": 0
+       },
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5b5b3b5c-121a-406e-a31a-537991309399",
+    "oracleId": "af2845cf-8770-4efa-8a83-bf9eb4122b78",
+    "name": "Phyrexian Scuta",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Phyrexian Zombie",
+    "oracleText": "Kicker—Pay 3 life. (You may pay 3 life in addition to any other costs as you cast this spell.)\nIf this creature was kicked, it enters with two +1/+1 counters on it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "100",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 2,
+       "condition": "kicked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7e6e2e49-7bde-43c1-8caf-43d237dfc052",
+    "oracleId": "5f9a968d-cc23-46d3-b28f-3779dd89c531",
+    "name": "Pouncing Kavu",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Kavu",
+    "oracleText": "Kicker {2}{R} (You may pay an additional {2}{R} as you cast this spell.)\nFirst strike\nIf this creature was kicked, it enters with two +1/+1 counters on it and with haste.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "First strike",
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "158",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 2,
+       "condition": "kicked",
+       "keywords": [
+        "haste"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8e48a2f3-9c30-4187-868e-33dbf5e279fc",
+    "oracleId": "3e299484-32e9-4646-9032-062d08a70bb9",
+    "name": "Pouncing Wurm",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Kicker {2}{G} (You may pay an additional {2}{G} as you cast this spell.)\nIf this creature was kicked, it enters with three +1/+1 counters on it and with haste.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "plc",
+    "collectorNumber": "136",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 3,
+       "condition": "kicked",
+       "keywords": [
+        "haste"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "449c4800-8718-4593-a61e-03ad7f348c6d",
+    "oracleId": "8531b38a-8cc9-452b-8373-3febc733a95b",
+    "name": "Prison Barricade",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Wall",
+    "oracleText": "Defender (This creature can't attack.)\nKicker {1}{W} (You may pay an additional {1}{W} as you cast this spell.)\nIf this creature was kicked, it enters with a +1/+1 counter on it and with \"This creature can attack as though it didn't have defender.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Defender",
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "25",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "condition": "kicked",
+       "abilities": [
+        "this creature can attack as though it didn't have defender."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5e09949e-c8cd-4bb4-9ed4-699abbc7ad3c",
+    "oracleId": "a71448ce-8d57-418e-b862-bd526726074d",
+    "name": "Ravaging Riftwurm",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Wurm",
+    "oracleText": "Kicker {4} (You may pay an additional {4} as you cast this spell.)\nVanishing 2 (This creature enters with two time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nIf this creature was kicked, it enters with three additional time counters on it.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Vanishing",
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "fut",
+    "collectorNumber": "135",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, if this permanent has a time counter on it, remove a time counter from it.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "suspendTick"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "selfCounters": {
+         "kind": "time",
+         "atLeast": 1
+        }
+       }
+      },
+      {
+       "text": "When the last time counter is removed from this permanent, sacrifice this permanent.",
+       "condition": {
+        "on": "timeCounter"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "time",
+       "count": 2
+      },
+      {
+       "kind": "entersWithCounters",
+       "counter": "time",
+       "count": 3,
+       "condition": "kicked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "805faf2e-97dc-4b77-bc02-a4cae980f041",
+    "oracleId": "ce6f3c67-8806-416d-9156-6f5bb63d5f4c",
+    "name": "Reclaim the Wastes",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {3} (You may pay an additional {3} as you cast this spell.)\nSearch your library for a basic land card, reveal it, put it into your hand, then shuffle. If this spell was kicked, search your library for two basic land cards instead of one.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "200",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [
+        "land"
+       ],
+       "to": "hand",
+       "reveal": true,
+       "basic": true,
+       "ifKicked": false
+      },
+      {
+       "type": "shuffle",
+       "ifKicked": false
+      },
+      {
+       "type": "search",
+       "types": [
+        "land"
+       ],
+       "to": "hand",
+       "reveal": true,
+       "basic": true,
+       "ifKicked": true,
+       "count": 2
+      },
+      {
+       "type": "shuffle",
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5032d71d-d9f8-498c-97d1-271c2e9c1c47",
+    "oracleId": "fb60739e-1dc3-481d-a056-ad72e665c680",
+    "name": "Rite of Replication",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {5} (You may pay an additional {5} as you cast this spell.)\nCreate a token that's a copy of target creature. If this spell was kicked, create five of those tokens instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "202",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "copyTarget",
+       "target": 0,
+       "ifKicked": false
+      },
+      {
+       "type": "copyTarget",
+       "target": 0,
+       "ifKicked": true,
+       "count": 5
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bdf96533-f28a-4465-893b-0c9394d5b8d7",
+    "oracleId": "21989fad-9672-46d4-b7d5-101906e7aed2",
+    "name": "Rona's Vortex",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {2}{B} (You may pay an additional {2}{B} as you cast this spell.)\nReturn target creature or planeswalker you don't control to its owner's hand. If this spell was kicked, put that permanent on the bottom of its owner's library instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "63",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker d'un adversaire",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": [],
+        "controller": "notYou"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0,
+       "ifKicked": false
+      },
+      {
+       "type": "permanentToLibrary",
+       "target": 0,
+       "position": "bottom",
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae",
+    "oracleId": "af7db15c-93af-4c7e-a028-42181d91a923",
+    "name": "Runescale Stormbrood // Chilling Screech",
+    "manaCost": "{3}{R} // {1}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Dragon // Instant — Omen",
+    "oracleText": "Flying\nWhenever you cast a noncreature spell or a Dragon spell, this creature gets +2/+0 until end of turn.\n//\nCounter target spell with mana value 2 or less. (Then shuffle this card into its owner's library.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "221",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4",
+    "faces": [
+     {
+      "name": "Runescale Stormbrood",
+      "manaCost": "{3}{R}",
+      "typeLine": "Creature — Dragon",
+      "oracleText": "Flying\nWhenever you cast a noncreature spell or a Dragon spell, this creature gets +2/+0 until end of turn.",
+      "power": "2",
+      "toughness": "4",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299",
+       "normal": "https://cards.scryfall.io/normal/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299",
+       "large": "https://cards.scryfall.io/large/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299"
+      }
+     },
+     {
+      "name": "Chilling Screech",
+      "manaCost": "{1}{U}",
+      "typeLine": "Instant — Omen",
+      "oracleText": "Counter target spell with mana value 2 or less. (Then shuffle this card into its owner's library.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299",
+       "normal": "https://cards.scryfall.io/normal/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299",
+       "large": "https://cards.scryfall.io/large/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/3/1/317744d1-ed78-4b53-a4d8-8c7ecfd9c4ae.jpg?1783907299"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a noncreature spell or a Dragon spell, this creature gets +2/+0 until end of turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "anyOf": [
+         {
+          "types": [],
+          "notTypes": [
+           "creature"
+          ]
+         },
+         {
+          "types": [],
+          "notTypes": [],
+          "subtypes": [
+           "Dragon"
+          ]
+         }
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 2,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "sort de valeur de mana 2 ou moins",
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "maxManaValue": 2
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "356744f3-e444-4f4e-bf00-80bb6b2ef76f",
+    "oracleId": "b5944ca8-d54e-4830-9f66-be8fe97d101d",
+    "name": "Savage Offensive",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {G} (You may pay an additional {G} as you cast this spell.)\nCreatures you control gain first strike until end of turn. If this spell was kicked, they get +1/+1 until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "162",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [
+        "first strike"
+       ]
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 1,
+       "toughness": 1,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2a85437f-052e-494c-a9ee-265c4624a409",
+    "oracleId": "e42fb51e-254a-43ac-ad02-9f0fad0f4c8a",
+    "name": "Scorching Lava",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {R} (You may pay an additional {R} as you cast this spell.)\nScorching Lava deals 2 damage to any target. If this spell was kicked, that creature can't be regenerated this turn and if it would die this turn, exile it instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "164",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "can't be regenerated"
+       ],
+       "ifKicked": true
+      },
+      {
+       "type": "exileIfDies",
+       "target": 0,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3daede39-8eef-4272-a483-312dbd2dd30f",
+    "oracleId": "73535033-2875-4a82-98d5-84548e349f13",
+    "name": "Shell Shield",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1} (You may pay an additional {1} as you cast this spell.)\nTarget creature you control gets +0/+3 until end of turn. If this spell was kicked, that creature also gains hexproof until end of turn. (It can't be the target of spells or abilities your opponents control.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "79",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 3,
+       "keywords": []
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "hexproof"
+       ],
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d97b61b6-bf80-4326-a646-a1985e0b50d7",
+    "oracleId": "25597913-aa17-4e3b-a4e9-371ce1459160",
+    "name": "Sphinx of Lost Truths",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Sphinx",
+    "oracleText": "Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)\nFlying\nWhen this creature enters, draw three cards. Then if it wasn't kicked, discard three cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker",
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "69",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, draw three cards. Then if it wasn't kicked, discard three cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 3
+         },
+         {
+          "type": "discardChoose",
+          "count": 3,
+          "ifKicked": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f346defa-ee4a-404e-8154-0e33ebe9102c",
+    "oracleId": "09a400bd-83f1-4fac-a218-64c9f041874f",
+    "name": "Stall for Time",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)\nTap up to two target creatures. If this spell was kicked, put a stun counter on each of those creatures. (If a permanent with a stun counter would become untapped, remove one from it instead.)\nDraw a card.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "34",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "tap",
+       "target": 1
+      },
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "stun",
+       "count": 1,
+       "ifKicked": true
+      },
+      {
+       "type": "counterTarget",
+       "target": 1,
+       "kind": "stun",
+       "count": 1,
+       "ifKicked": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "87aab031-4e44-44cd-89a7-6cffc7288cd1",
+    "oracleId": "0045cf16-86dd-4417-ae36-88ca63b30c26",
+    "name": "Strength of Night",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {B} (You may pay an additional {B} as you cast this spell.)\nCreatures you control get +1/+1 until end of turn. If this spell was kicked, Zombie creatures you control get an additional +2/+2 until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "apc",
+    "collectorNumber": "86",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Zombie"
+       },
+       "keywords": [],
+       "power": 2,
+       "toughness": 2,
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7919cf41-67bb-4dc4-90de-cf3fa2096c2e",
+    "oracleId": "f31bb2b4-061c-4ba6-9f91-374f40fe6b05",
+    "name": "Thoughtbind",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell with mana value 4 or less.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "96",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort de valeur de mana 4 ou moins",
+       "spell": {
+        "types": [],
+        "notTypes": [],
+        "maxManaValue": 4
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "017a3c6b-9a1e-403a-9c20-2360090d39ee",
+    "oracleId": "d64feb23-8259-4445-9b40-efc8b4466679",
+    "name": "Timely Interference",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{R} (You may pay an additional {1}{R} as you cast this spell.)\nTarget creature gets -1/-0 until end of turn. If this spell was kicked, that creature blocks this turn if able.\nDraw a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "70",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": -1,
+       "toughness": 0,
+       "keywords": []
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "blocks each combat if able"
+       ],
+       "ifKicked": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "31274707-3e16-4f46-8450-6927d936064b",
+    "oracleId": "8355d44d-cf03-4b19-b2dc-0ca3450dbf5c",
+    "name": "Tribute to Urborg",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {1}{U} (You may pay an additional {1}{U} as you cast this spell.)\nTarget creature gets -2/-2 until end of turn. If this spell was kicked, that creature gets an additional -1/-1 until end of turn for each instant and sorcery card in your graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "113",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": -2,
+       "toughness": -2,
+       "keywords": []
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "x": {
+        "amount": {
+         "q": {
+          "count": {
+           "kind": "graveyard",
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "you",
+           "anyOf": true
+          }
+         },
+         "negative": true
+        },
+        "power": true,
+        "toughness": true
+       },
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5c91e364-c157-494e-bb1b-f2cef004900f",
+    "oracleId": "363f8c66-fe0c-44b9-987d-1d160e3f9c54",
+    "name": "Urza's Rage",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Kicker {8}{R} (You may pay an additional {8}{R} as you cast this spell.)\nThis spell can't be countered.\nUrza's Rage deals 3 damage to any target. If this spell was kicked, instead it deals 10 damage to that permanent or player and the damage can't be prevented.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh1",
+    "collectorNumber": "151",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifKicked": false
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 10,
+       "ifKicked": true,
+       "unpreventable": true,
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -167,6 +167,8 @@ export function lireFouille(s0: string, c: Lecture): boolean {
     const prise = revele!.who === "you" ? lirePrise(suite[1]!, { une, x: "X", regard: true, choisies: false, toutes: false, cible: (t) => cibleHote(t, c) }) : null;
     if (!prise) return false;
     revele!.reveal = true;
+    // « … instead search …. Reveal those cards » : vaut aussi pour la fouille remplacée.
+    if (revele!.ifKicked) for (const e of result.effects) if (e.type === "topSearch" && e.ifKicked === false) e.reveal = true;
     result.effects.push(...prise);
     return true;
   }

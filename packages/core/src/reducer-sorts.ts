@@ -19,7 +19,7 @@ import { emitTargeted } from "./reducer-cibles.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /** Les modes choisis, triés, s'ils respectent « Choose two — » et compagnie. */
-export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0): number[] {
+export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0, kicked = false): number[] {
   // Planewide Celebration : le même mode peut être choisi plusieurs fois (700.2d), et le nombre de modes est exact.
   const chosen = (spec.repeat ? [...modes] : [...new Set(modes)]).sort((a, b) => a - b);
   // Doomsday Confluence : « Choose X » : exactement X modes.
@@ -27,7 +27,7 @@ export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: numb
     if (chosen.length !== x || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) throw new ActionError(`Choisis ${plural(x, "mode")} (X = ${x}).`);
     return chosen;
   }
-  const max = modesMax(spec, withCommander);
+  const max = modesMax(spec, withCommander, kicked);
   // Intrication (702.42a) : un seul mode, ou tous (en payant le coût d'intrication).
   // Kaya's Guile : « Choose two — … Entwine {3} » : le nombre habituel de modes, ou tous.
   if (spec.entwine && chosen.length > spec.max && chosen.length !== spec.list.length) throw new ActionError(spec.max === 1 ? "Intrication : choisis un seul mode, ou tous les modes." : `Intrication : choisis ${plural(spec.max, "mode")}, ou tous les modes.`);

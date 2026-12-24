@@ -44,7 +44,7 @@ interface EtatLecture {
   pendingCond: { from: number; cond: NonNullable<Effect["ifCond"]> } | null;
   pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null;
   pendingKicked: number | null;
-  pendingKickedWith: { with?: string; times?: number };
+  pendingKickedWith: { with?: string; times?: number; /** « if it wasn't kicked ». */ not?: boolean };
   pendingGift: { from: number; not: boolean } | null;
   pendingPaid: number | null;
   pendingFromHand: number | null;
@@ -387,7 +387,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingDesignation = null;
     if (c.pendingKicked !== null)
       for (const e of result.effects.slice(c.pendingKicked)) {
-        e.ifKicked = true;
+        e.ifKicked = !c.pendingKickedWith.not;
         if (c.pendingKickedWith.with) e.ifKickedWith = c.pendingKickedWith.with;
         if (c.pendingKickedWith.times) e.ifKickedTimes = c.pendingKickedWith.times;
       }

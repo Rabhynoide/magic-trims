@@ -250,6 +250,23 @@ export function lireManaSuites(c: Lecture): boolean {
     for (const t of untapped) result.effects.push({ type: "pumpTarget", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), keywords: [] });
     return true;
   }
+  // Savage Offensive, Dauntless Unity : « … They / Those creatures get +1/+1 until end of turn. » : les mêmes créatures que l'effet précédent.
+  if ((m = /^(?:they|those creatures) get ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
+    const last = result.effects.at(-1);
+    if (last?.type === "grantAll" && last.duration !== "untilYourNextTurn") {
+      result.effects.push({ ...last, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), keywords: [] });
+      return true;
+    }
+  }
+  // Tribute to Urborg : « That creature gets an additional -1/-1 until end of turn for each instant and sorcery card in your graveyard. » : la cible, pas la source.
+  if ((m = /^that creature gets ([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[1] === m[2] && result.targets.at(-1)?.permanent) {
+    const q = quantityOf(`the number of ${m[3]!}`, result.targets.length - 1);
+    const signed = q !== null && typeof q !== "number" ? (m[1] === "-" ? negate(q) : q) : null;
+    if (signed !== null) {
+      result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [], x: { amount: signed, power: true, toughness: true } });
+      return true;
+    }
+  }
   // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).
   if ((m = /^(they|those creatures|it|that creature) (?:also )?gains? ([a-z ,]+?) until end of turn$/i.exec(s))) {
     const last = result.effects.at(-1);
@@ -261,7 +278,9 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
     if (last && kws.length > 0 && kws.every(knownKeyword) && ((plural && last.type === "grantAll" && last.duration !== "untilYourNextTurn") || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
-      last.keywords = [...(last.keywords ?? []), ...kws];
+      // Sous kicker, la suite est un effet à part : fondue dans le précédent, elle aurait lieu même sans kicker (702.33d).
+      if (c.pendingKicked !== null && (last.type === "grantAll" || last.type === "pumpTarget")) result.effects.push({ ...last, power: 0, toughness: 0, ...("x" in last ? { x: undefined } : {}), keywords: kws });
+      else last.keywords = [...(last.keywords ?? []), ...kws];
       return true;
     }
   }

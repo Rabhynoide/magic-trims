@@ -46,7 +46,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const limit = creatureStats(g, tc).power;
         filter = { ...filter, minPower: limit + 1 };
       }
-      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c, effect.noRegen)) destroyed++;
+      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptSelf && c.instanceId === holder?.instanceId) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c, effect.noRegen)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }
@@ -560,7 +560,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "phaseOutAll": {
-      const list = allMatching(effect.filter);
+      const ofPlayer = effect.ofTarget !== undefined ? player(effect.ofTarget) : undefined;
+      if (effect.ofTarget !== undefined && !ofPlayer) break;
+      const list = allMatching(effect.filter).filter((c) => !ofPlayer || c.controllerId === ofPlayer.id);
       const holder = ability ? g.cards[ability.sourceId] : undefined;
       phaseOut(g, list);
       const gone = list.filter((c) => c.zone === "phasedOut");

@@ -689,7 +689,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
       const modeLists: (number[] | undefined)[] = [undefined];
       if (spec && modesAtCast(effects)) {
         modeLists.length = 0;
-        const max = modesMax(spec, controlsCommander(g, playerId));
+        const max = modesMax(spec, controlsCommander(g, playerId), kick.kicked);
         modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx).filter((l) => !spec.entwine || l.length <= spec.max || l.length === spec.list.length));
       }
       for (const modes of modeLists) {
@@ -758,8 +758,10 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
     for (const discardCost of g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId)) offer(ctx, { ...action, discardCost });
     return;
   }
-  const additional = effects?.additionalCosts ?? printed?.additional;
-  if (additional?.length) {
+  // Kicker à coût composé : ses coûts s'ajoutent à ceux du texte.
+  const kickerExtra = action.kicked ? kickerInfo(g.cardData[card.cardId], action.face ?? 0)?.extra : undefined;
+  const additional = [...(effects?.additionalCosts ?? printed?.additional ?? []), ...(kickerExtra ?? [])];
+  if (additional.length) {
     // Coûts supplémentaires (défausse, exil, sacrifice de plusieurs permanents, renvoi en main…) : les cartes à choisir
     // pour chaque coût (la variante « payer le mana à la place » quand elle existe, puis quelques choix de cartes).
     ctx.complete = false;

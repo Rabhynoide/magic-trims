@@ -1,6 +1,7 @@
 import { NUMBER_WORDS } from "./text.js";
 import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import { parseAdditionalCost } from "./effects-helpers.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { type StaticAbility, parsePermanentFilter } from "./statics-types.js";
@@ -59,6 +60,18 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker ((?:\{[^}]+\})+)(\. X can't be 0\.)?(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, ...(m[2] && /\{X\}/.test(m[1]!) ? { minX: 1 } : {}) };
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
+  // Kicker à coût composé ou autre (« Kicker—{2}{R}, Sacrifice a land. », « Sacrifice two lands », « Pay 3 life », « Return a land you control
+  // to its owner's hand ») : le mana et les coûts supplémentaires lus comme ceux de « As an additional cost to cast this spell » (702.33a, 601.2b).
+  if ((m = /^Kicker\s*[—–-]\s*([^\n(]+?)\.?(?:\s*\(|$)/m.exec(text))) {
+    const info: KickerInfo = {};
+    for (const part of m[1]!.split(/,\s*/)) {
+      const cost = /^(?:\{[^}]+\})+$/.test(part) ? null : parseAdditionalCost(part);
+      if (/^(?:\{[^}]+\})+$/.test(part)) info.mana = (info.mana ?? "") + part;
+      else if (cost && !cost.orMana) (info.extra ??= []).push(cost);
+      else return null;
+    }
+    return info;
+  }
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
   // Constant Mists : « Buyback—Sacrifice a land. » (702.27a : un coût supplémentaire qui n'est pas du mana).
   if ((m = /^Buyback\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]!, buyback: true };

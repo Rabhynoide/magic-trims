@@ -51,7 +51,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
           const ex = g.cards[id];
           if (!ex || ex.zone !== "exile" || !g.cardData[ex.cardId]) continue;
           const copyId = effect.except ? copyDataWith(g, ex.cardId, 0, effect.except) : ex.cardId;
-          for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
+          for (let k = 0, made = tokenCount(g, caster.id, effect.count ?? 1, copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
             const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
             instance.faceIndex = sub ? 0 : 0;
             instance.isToken = true;
