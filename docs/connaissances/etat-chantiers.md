@@ -8,7 +8,7 @@ Dernière mise à jour : 2026-12-24. **@@ cartes Commander « full »** (moteur 
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 24/12 | Écarts §2 (Opus, PR @N) : résolution interrompue à chaque choix (`CardInstance.pause`), déclencheurs et actions d'état après elle, regard au milieu d'un texte, 608.2i (Calamity) | 211 | 22 868 → @@ | 5 écarts mineurs (`ecarts.md`) |
+| 24/12 | Écarts §2 (Opus, PR 930) : résolution interrompue à chaque choix (`CardInstance.pause`), déclencheurs et actions d'état après elle, regard au milieu d'un texte, 608.2i (Calamity) | 211 | 22 868 → @@ | 5 écarts mineurs (`ecarts.md`) |
 | 24/12 | Écarts §4 (Opus, PR 928) : « si » en tête du corps, dernière info connue, marqueurs d'arrivée et de coût, événements successifs, retardés « this way », copies « until your next turn », une capacité cible son propre permanent | 210 | 22 860 → 22 868 | 13 écarts mineurs (`ecarts.md`) |
 | 24/12 | Écarts aux règles (Opus, PR 926) : « any number of target » suivi d'une autre cible (`TargetSpec.mot`), hausses de coût sur un sort gratuit (118.9d) | 209 | inchangé (22 860) | aucun des deux |
 | 24/12 | Prévention et redirection (Opus, PR 927) : statique `damagePrevent` avec suite, « of the chosen color », suites déclenchées, redirection et autres effets choisis un par un (616.1f) | 208 | 22 805 → 22 860 | `ecarts.md` famille 1 (Pollen Remedy, « prevent X of that damage ») |
