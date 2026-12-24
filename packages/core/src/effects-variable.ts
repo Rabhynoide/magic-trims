@@ -533,7 +533,7 @@ export function thisWayOf(text: string): ThisWay | null {
   const zone = m[4]?.toLowerCase() as ThisWay["from"] | undefined;
   const way: ThisWay =
     verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
-    : verb === "discarded" ? { from: "hand", to: "graveyard" }
+    : verb === "discarded" ? { from: "hand", discarded: true } // 701.9 : même envoyée ailleurs qu'au cimetière.
     : verb === "milled" ? { from: "library", to: "graveyard" }
     : verb === "returned" ? { from: "battlefield", to: "hand" } // Arid Archway : « returned this way » (renvoyé du champ de bataille dans la main).
     : /^put into (?:a|your) graveyard$/.test(verb) ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.

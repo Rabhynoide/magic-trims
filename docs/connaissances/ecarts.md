@@ -8,15 +8,15 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
-| 1 | Remplacements, prévention, redirections, dernière information | 5 | G | L | 1 |
+| 1 | Remplacements, prévention, redirections, dernière information | 4 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 11 | d (G pour kicker, morph) | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 13 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 11 | d | M | 4 |
-| 7 | Mana, coûts, réserve | 6 | d | S | 4 |
+| 7 | Mana, coûts, réserve | 8 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 12 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 19 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -28,7 +28,6 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - 615.7 bouclier « the next N damage » touché par plusieurs sources en même temps : il s'applique dans l'ordre où le moteur inflige les blessures → le joueur devrait choisir quelles blessures il prévient. d, M.
 - 614.6 / 603.10 remplacement porté par une créature qui quitte le champ de bataille en même temps que l'objet remplacé (Valgavoth, Terror Eater et The Darkness Crystal sous une destruction de masse) : les départs sont traités l'un après l'autre, le remplacement ne s'applique pas toujours aux autres créatures détruites en même temps (attendu : il s'applique à tout l'événement) (PR 801).
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
-- 701.9 « discarded this way » : une carte défaussée ailleurs qu'au cimetière (folie, Library of Leng) n'est pas comptée par les « this way » → elle a bien été défaussée. d, S.
 
 ## 2. Choix et cibles faits au mauvais moment (G/d, M)
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
@@ -108,31 +107,24 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
-- 122.1 Solemnity : ajustements manuels de marqueurs refusés en partie (jeu manuel retiré) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
 - 118 coûts « pay {E} » : voir famille 2.
-- 508.1h / 509.1d taxes d'attaque et de blocage (Qal Sisma Behemoth, Phyrexian Marauder, Brainwash, Cowed by Wisdom, Elephant Grass, Collective Restraint, Archangel of Tithes, Nils, Sivitri, Heat Wave) : payées d'office à la déclaration (mana du joueur, ou PV), sans choisir quelles créatures paient : une taxe impayable refuse toute la déclaration ; les bots n'attaquent ni ne bloquent jamais avec une créature taxée (jamais obligatoire, 508.1d) (cette PR).
 - Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot. Biophagus / Nexos : le mana porteur n'est pas choisi par le joueur (fil Tyranid Swarm, simples).
 - Carpet of Flowers (« if you haven't added mana with this ability this turn ») : la mémoire est par carte (`manaAddedTurn`), pas par capacité ; sans effet pour cette carte, qui n'a qu'une capacité (fil Azusa, cartes simples).
-- Draugr Necromancer (PR 771) : le mana de source neige paie un symbole coloré manquant, mais pas un symbole hybride ; avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
+- Draugr Necromancer (PR 771) : avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
 
 ## 8. Interface et face cachée (d, S)
-- 708 face cachée : pas de zoom au survol d'une créature adverse face cachée ; morph sans parade garde le dos de carte mais affiche 2/2 (PR 230).
-- 708 face cachée : Yedora annonce au journal le nom de la carte remise face cachée (elle était déjà publique au cimetière) ; « can't attack you or planeswalkers you control » (Sandwurm Convergence) ne protège pas les batailles (PR 423).
+- 708 face cachée : pas de zoom au survol d'une créature adverse face cachée (PR 230).
+- 708 face cachée : Yedora annonce au journal le nom de la carte remise face cachée (elle était déjà publique au cimetière) (PR 423).
 - 510.2 Khârn : changement de contrôle aux actions d'état suivant les blessures, pas à la prévention (PR 225).
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
 - 603.2c Ob Nixilis, Captive Kingpin : « one or more opponents each lose exactly 1 life » ne déclenche qu'une fois par passage de déclencheurs ; deux pertes de 1 PV du même adversaire dans des passages distincts déclenchent deux fois, et des pertes simultanées de plusieurs adversaires une seule fois (PR du deck Nekusar, cartes simples).
 - 701.66b Terrapliage : l'événement « whenever a player earthbends » n'est pas émis (aucune carte du deck Toph ne le lit) ; la capacité retardée de retour de 701.66a est lue (PR du deck Toph, cartes simples).
-- 702.95e âme liée : les dons « as long as ~ is paired … » (filtre `PermFilter.paired`) ne revérifient pas, pendant les couches, que les deux permanents sont encore des créatures ; actuel : le don reste si l'une cesse d'être une créature en restant appariée ; attendu : l'appariement prend fin (PR 660).
-- Initiative (702.7) : entre le passage de blessures de l'initiative et le passage normal, seules les créatures mortellement blessées sont traitées (`destroyLethal`) ; les autres actions d'état (défaite d'un joueur, planeswalker sans loyauté…) attendent la fin des blessures de combat, au lieu d'avoir lieu avant le second passage (510.4) (PR 416, écart existant relevé).
-- Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
-- Shaile, Dean of Radiance : « entered the battlefield under your control this turn » lu « arrivée ce tour et contrôlée par toi » (une créature arrivée chez un autre puis volée compte à tort) (PR 400).
+- Initiative (510.4) : aucune priorité entre les deux passages de blessures de combat (les actions d'état ont lieu, les capacités déclenchées attendent la fin des blessures) (PR 416).
 - Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; « l'attaque la plus obligée » est contrôlée seulement avec « une seule créature peut attaquer » (#570), pas quand Gideon et une provocation se disputent la même créature sans cette limite (PR 375).
 - 701.23i recherches de chaque joueur (`topSearch`, « each player may search ») : posées l'une après l'autre dans l'ordre APNAP, chacun choisit avant que le suivant regarde → les bibliothèques se regardent en même temps, puis chacun choisit dans l'ordre (PR 917).
-- 701.23d ancien effet `search` (« Search your library for a card » : Demonic Tutor) : le joueur peut ne rien prendre → une simple quantité de cartes doit être trouvée si possible (conforme avec la brique `topSearch`) (relevé PR 917).
-- 701.23 Boseiju : recherche de l'adversaire facultative, peut ne rien prendre (conforme au « may », à vérifier avec l'équilibrage) (PR 244).
 - Les autres cas isolés sont rattachés à leur famille ci-dessus. Les mots-clés non lus (prowess, flashback…) relèvent des issues `effet`, pas de ce fichier.
 - Deck Hail, Caesar (PR 480) : V.A.T.S., l'endurance égale des cibles n'est vérifiée qu'au choix des cibles  ; Mr. House, seul le mana des Trésors engagés pendant le paiement de l'activation compte (pas un mana de Trésor déjà en réserve).
 - Deck Child of Alara (PR 462) : Animate Dead / Necromancy, « loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with this Aura" » est un lien vers la créature ramenée (`CardInstance.reanimated`), pas un vrai changement du texte de l'Aura (303.4, 613.1c).
@@ -141,10 +133,9 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - Fins de familles (PR 529) : Watcher of Hours, « Whenever you remove a time counter from this card while it's exiled » se déclenche pour tout marqueur de temps retiré en exil, même par l'effet d'un adversaire (en pratique, seul son propriétaire en retire, 702.62a) ; Enhanced Surveillance, les deux cartes en plus sont toujours regardées (le « may » n'est pas proposé ; on peut les remettre dessus dans le même ordre, sans effet sur la partie).
 
 - Ashling, the Limitless (moteur 60) : « if {X}{X} was spent to cast it » n'est vérifié qu'à la mise sur la pile du déclencheur (603.4 demande aussi la vérification à la résolution) ; Muldrotha : le type consommé est choisi au moment de jouer la carte (601.2) ; interface « behold » non testée dans l'appli.
-- Pantlaza, cartes simples (moteur 62) : Belligerent Yearling lit la force du Dinosaure arrivé à la résolution (sans dernière information s'il est parti) ; Regal Behemoth pose la question de la couleur à chaque engagement, y compris pendant un paiement automatique ; Descendants' Path met dessous toute carte non lancée, même si la condition (créature partageant un type) n'est pas remplie (lecture littérale de « If you don't cast it »).
+- Pantlaza, cartes simples (moteur 62) : Belligerent Yearling lit la force du Dinosaure arrivé à la résolution (sans dernière information s'il est parti) .
 - Mutant Menace, cartes simples (moteur 81) : Strong, le remplacement ne couvre que la perte de PV de la radiation (pas de choix d'ordre 616.1 avec un autre remplacement de PV) ; Jason Bright compare à la force imprimée (une force `*` n'est pas comparée) ; Harold and Bob, la restriction « enchant Forest you control » n'est vérifiée qu'à l'arrivée ; Mariposa Military Base, le choix « engagé + radiation » passe par le bouton de `playLand` (`untap: true`) ; Young Deathclaws, le menu de l'appli ne liste pas encore la récupération gagnée d'une carte du cimetière ; Raul ne joue pas les terrains meulés (« cast a spell »).
 - Grand Larceny, cartes simples (moteur 84) : chiffrement (Arcane Heist, 702.99), un déclencheur par créature porteuse et non un par carte encodée ; Void Attendant ne propose que les cartes exilées face visible ; `whoOf("owner")` lit désormais le propriétaire de la carte de l'événement avant celui de la source.
-- 701.17 / 701.8 All Is Dust, « Each player sacrifices all X they control » (`sacrificeAll`, PR 759) : le moteur sacrifie les cartes une par une (la liste est figée au départ) au lieu de toutes ensemble ; seuls les déclencheurs « dies » voient un ordre différent.
 - 608.2d Selective Obliteration, « each player chooses a color » (`chooseColorExileOthers`, PR 759) : les choix de couleur se font dans l'ordre du tour au lieu d'être simultanés et secrets les uns pour les autres ; l'exil est ensuite séquentiel.
 - Deck Baldin, cartes délicates (moteur 135) : Continue? et Marshal's Anthem (`graveyardCards` vers le champ de bataille), les cartes reviennent l'une après l'autre au lieu de simultanément (603.6a : une capacité « whenever another creature enters » de la première voit les suivantes, pas l'inverse).
 - Deck Rograkh & Ardenn, cartes simples (moteur 112, PR 789) : Sunforger, la carte trouvée reste dans la bibliothèque et se lance après le mélange (si elle n'est pas lancée, elle y reste, déjà mélangée) ; Akiri / Brass Squire, une Aura « Enchant player » n'est attachée à un joueur que par Ardenn (pas de ciblage d'Aura par joueur ailleurs).

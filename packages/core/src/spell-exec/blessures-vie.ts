@@ -1,3 +1,4 @@
+import { withDamageEvent } from "../reducer-effets.js";
 import { editCard } from "../etat-copie.js";
 import { V } from "../reducer-variables.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -931,21 +932,26 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "eachDealsDamage": {
       if (effect.to === "eventCreature") {
         const victimCard = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
-          if (!victimCard || victimCard.zone !== "battlefield") break;
-          const done = creatureDamage(g, a, { kind: "card", id: victimCard.instanceId }, effect.amount);
-          lifelinkGain(g, a, done);
-          state.dealt += done;
-        }
+        // Les blessures de toutes les sources sont infligées en même temps (un seul événement).
+        withDamageEvent(g, () => {
+          for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
+            if (!victimCard || victimCard.zone !== "battlefield") break;
+            const done = creatureDamage(g, a, { kind: "card", id: victimCard.instanceId }, effect.amount);
+            lifelinkGain(g, a, done);
+            state.dealt += done;
+          }
+        });
         break;
       }
       const victim = effect.to === "event" ? eventPlayer : player(effect.to);
       if (!victim || victim.hasConceded) break;
-      for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
-        const done = creatureDamage(g, a, { kind: "player", id: victim.id }, effect.amount);
-        lifelinkGain(g, a, done);
-        state.dealt += done;
-      }
+      withDamageEvent(g, () => {
+        for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
+          const done = creatureDamage(g, a, { kind: "player", id: victim.id }, effect.amount);
+          lifelinkGain(g, a, done);
+          state.dealt += done;
+        }
+      });
       break;
     }
     case "reflectPrevented": {

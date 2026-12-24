@@ -1,3 +1,4 @@
+import { withZoneBatch } from "../reducer-effets.js";
 import { emitAttache } from "../reducer-instances.js";
 import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.js";
@@ -832,19 +833,24 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           if (matchesPermanent(g, c, effect.filter, p.id)) doomed.push({ p, c });
         }
       }
-      for (const { p, c } of doomed) {
-        if (c.zone !== "battlefield") continue;
-        const name = cardName(g, c);
-        sacrificePermanent(g, c);
-        log(g, null, `${p.name} sacrifie ${name}.`);
-      }
+      // Un même lot de départs : chaque permanent voit partir les autres (603.10a).
+      withZoneBatch(g, () => {
+        for (const { p, c } of doomed) {
+          if (c.zone !== "battlefield") continue;
+          const name = cardName(g, c);
+          sacrificePermanent(g, c);
+          log(g, null, `${p.name} sacrifie ${name}.`);
+        }
+      });
       break;
     }
     case "sacrificeKeep": {
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
         const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
-        for (const c of doomed) sacrificePermanent(g, c);
+        withZoneBatch(g, () => {
+          for (const c of doomed) sacrificePermanent(g, c);
+        });
         if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, liveCard(g, c))).join(", ")}.`);
       }
       break;

@@ -58,6 +58,7 @@ export function newInstance(g: GameState, cardId: string, ownerId: PlayerId, zon
   if (zone === "battlefield") {
     instance.summoningSick = true;
     instance.enteredTurn = g.turn.number;
+    instance.enteredUnder = instance.controllerId;
     // 306.5b : un planeswalker (jeton copie compris, Jace, Mirror Mage) arrive avec autant de marqueurs de loyauté que sa loyauté imprimée.
     const data = g.cardData[cardId];
     const loyalty = parseInt(data?.faces?.[0]?.loyalty ?? data?.loyalty ?? "", 10);

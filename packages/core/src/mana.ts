@@ -371,7 +371,12 @@ export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGene
   for (const s of cost) {
     if (s.kind === "hybrid") {
       const best = [...s.options].sort((a, b) => left[b] - left[a])[0]!;
-      if (left[best] < 1) return { ok: false, need: { kind: "color", options: s.options } };
+      if (left[best] < 1) {
+        const other = snowAnyColor ? MANA_TYPES.find((t) => snowLeft[t] > 0) : undefined;
+        if (!other) return { ok: false, need: { kind: "color", options: s.options } };
+        take(other);
+        continue;
+      }
       take(best);
     } else if (s.kind === "phyrexian") {
       if (left[s.mana] > 0) take(s.mana);

@@ -150,6 +150,8 @@ export interface MoveRecord {
   token?: boolean;
   /** Détruit (701.8), même si un remplacement l'a envoyé ailleurs qu'au cimetière (614). */
   destroyed?: boolean;
+  /** Défaussée (701.9), même envoyée ailleurs qu'au cimetière (folie, Library of Leng). */
+  discarded?: boolean;
   /** Ses valeurs juste avant (608.2h). */
   info: ObjectInfo;
 }
@@ -739,6 +741,7 @@ const fitsThisWay =
     !(w.controlled && m.controllerId !== playerId) &&
     !(w.nontoken && m.token) &&
     (!w.destroyed || !!m.destroyed) &&
+    (!w.discarded || !!m.discarded) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&

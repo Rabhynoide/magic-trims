@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-1",
  "titre": "Déclencheurs, lot 1 : « si », « tant que », deux événements",
- "moteur": 207,
+ "moteur": 211,
  "cartes": [
   {
    "carte": {
@@ -3964,7 +3964,7 @@
           "type": "untapSelf",
           "ifThisWay": {
            "from": "hand",
-           "to": "graveyard",
+           "discarded": true,
            "types": [
             "Creature"
            ]

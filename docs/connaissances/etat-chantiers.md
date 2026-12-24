@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-24. **22 868 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 24/12 | Écarts §7 à §9 et « discarded this way » : quantité simple à trouver (701.23d), appariement rompu, actions d'état entre les deux passages de blessures, sacrifices et Sarkhan simultanés, Shaile, mana neige hybride | 212 | inchangé (22 868) | `ecarts.md` §7-9 |
 | 24/12 | Écarts §1, petits cas : « destroyed / drawn this way » avec remplacement, « the exiled card » au pluriel (607.3), jetons de l'Encore et de la Myriade doublés ou substitués, ordre des défausses avec Library of Leng | 211 | inchangé (22 868) | « discarded this way » hors cimetière |
 | 24/12 | Écarts §4 (Opus, PR 928) : « si » en tête du corps, dernière info connue, marqueurs d'arrivée et de coût, événements successifs, retardés « this way », copies « until your next turn », une capacité cible son propre permanent | 210 | 22 860 → 22 868 | 13 écarts mineurs (`ecarts.md`) |
 | 24/12 | Écarts aux règles (Opus, PR 926) : « any number of target » suivi d'une autre cible (`TargetSpec.mot`), hausses de coût sur un sort gratuit (118.9d) | 209 | inchangé (22 860) | aucun des deux |

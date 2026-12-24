@@ -12,6 +12,7 @@ import { grantedTo } from "./statics.js";
 import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
+import { checkStateBasedActions } from "./reducer-joueurs.js";
 import { isReplacedDamage, noteDamagedPlayer, routeDamage } from "./reducer-degats.js";
 import { addCounters, addPoison, avecPoseur } from "./reducer-marqueurs.js";
 import { lifeLocked, pairedPartner } from "./reducer-permanents.js";
@@ -236,6 +237,8 @@ export function continueCombatDamage(g: GameState): void {
       return;
     }
     runDamagePass(g, pass, total);
+    // La partie peut s'arrêter ou le combat disparaître entre les deux passages (joueur actif éliminé).
+    if (g.combat !== combat || !combat.damagePasses) return;
     combat.damagePasses.shift();
     delete combat.damageConfirmed;
   }
@@ -294,7 +297,9 @@ function runDamagePass(g: GameState, pass: "first" | "regular", total: number): 
       for (const hit of hits) applyCombatHit(g, hit);
     });
     monarchAtDamage = undefined;
-    destroyLethal(g);
+    // 510.4 : avant le second passage (initiative), toutes les actions d'état ont lieu, pas seulement les destructions.
+    if (combat.damagePasses!.length > 1) checkStateBasedActions(g);
+    else destroyLethal(g);
   }
 }
 
