@@ -108,14 +108,16 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     return;
   }
   const trigger = stackTrigger(g.cardData[card.cardId], ability);
+  // 603.4 : les conditions se revérifient au début de la résolution, pas quand elle reprend après un choix.
+  const reprise = card.pause;
   // Bloodchief Ascension : condition d'état revérifiée à la résolution (603.4).
   // Écho : la condition a été vérifiée avant la réponse du joueur (le drapeau est retiré à sa réponse).
-  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId, sourceLastKnown(g, card))) {
+  if (!reprise && trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId, sourceLastKnown(g, card))) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
-  if (trigger?.si) {
+  if (!reprise && trigger?.si) {
     const lastKnown = sourceLastKnown(g, card);
     if (!siTient(g, trigger.si, { sourceId: ability.sourceId ?? card.instanceId, controllerId: card.controllerId, eventCardId: ability.eventCardId, eventPlayerId: ability.eventPlayerId, ...(lastKnown ? { lastKnown } : {}) })) {
       log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
@@ -124,7 +126,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     }
   }
   // « if an opponent controls more lands than you » : revérifié à la résolution (règle 603.4).
-  if (trigger?.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, ability.eventCardId, ability.eventPlayerId)) {
+  if (!reprise && trigger?.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, ability.eventCardId, ability.eventPlayerId)) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
@@ -175,8 +177,10 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     editCardOf(g, onceSource).usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
     ability.onceClaimed = true;
   }
-  const { targets, legal } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
-  if (targets.length > 0 && legal.every((ok) => !ok) && !effects.resolvesIfTargetIllegal) {
+  const { targets, legal: legales } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
+  // 608.2b : la légalité des cibles se vérifie une fois, au début ; une résolution qui reprend après un choix garde ce résultat.
+  const legal = reprise?.legal ?? legales;
+  if (!reprise && targets.length > 0 && legal.every((ok) => !ok) && !effects.resolvesIfTargetIllegal) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
   } else {
     // 608.2 : la résolution est annoncée avant ce qu'elle fait (pioche d'Eureka Moment, regard de Ponder, surveillance), une seule fois.
@@ -186,7 +190,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     }
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
     delete card.resolveAnnounced;
-    applySpellEffects(g, card, withModes(effects, card), targets, legal);
+    applySpellEffects(g, card, withModes(effects, card), targets, legal, {});
     if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);
     if (lateSurveilPending(g.cards[card.instanceId])) return;
   }

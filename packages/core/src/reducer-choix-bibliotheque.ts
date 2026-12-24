@@ -1,8 +1,8 @@
 import { matchesPermanent, permanentLabel, type Effect, typeLineMatches } from "./effects.js";
 import { typeLineHasCreatureType } from "./statics.js";
 import { creatureStats, isCreature } from "./combat.js";
-import { type CardInstanceId } from "./types.js";
-import { applySpellEffects, askBottomOrder, digPickKey, digPickLabel, digPicksCount, digSeenKey, digTake, keepKey, noncreatureSpellTypes, restWhere, typeFr, viewLabel } from "./reducer-effets.js";
+import { type CardInstance, type CardInstanceId, type Zone } from "./types.js";
+import { askBottomOrder, digPickKey, digPickLabel, digPicksCount, digSeenKey, digTake, keepKey, noncreatureSpellTypes, restWhere, typeFr, viewLabel } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { cardName, plural } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
@@ -11,6 +11,9 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
 /** Cartes regardées en nombre lu sur la créature sacrifiée par le coût facultatif juste avant (« If you do »). */
 const sacrificeAvant = (effect: Extract<Effect, { type: "digPicks" }>, effects: Effect[], index: number): boolean =>
   !!effect.ifPaid && typeof effect.countAmount === "object" && "q" in effect.countAmount && "sacrificed" in effect.countAmount.q && effects.slice(0, index).some((e) => e.type === "mayPayCost");
+
+/** Les cartes que l'effet `i` de cette résolution, déjà appliqué, a mises dans la zone `to` (« from among the milled cards »). */
+const deplacees = (card: CardInstance, i: number, to: Zone): CardInstanceId[] => (card.pause?.etat.moves[i] ?? []).filter((m) => m.to === to).map((m) => m.cardId);
 
 /**
  * Étape de `startCardChoice` (reducer-choix-cartes.ts) : regarder le dessus de la bibliothèque, piocher parmi les cartes vues, peupler, renforcer, endurer, amasser, cacher.
@@ -155,10 +158,6 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
   // Brudiclad : « you may choose a token you control » : choisi à la résolution, après les effets qui précèdent (le jeton créé juste avant compte).
   if (effect.type === "othersBecomeCopy" && effect.chosen) {
     if (card.choices?.[index]) return false;
-    if ((card.appliedBefore ?? 0) < index) {
-      applySpellEffects(g, card, effects.slice(0, index), targets, legal);
-      card.appliedBefore = index;
-    }
     const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.chosen!, controller.id));
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
@@ -170,17 +169,9 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
   // Ingenious Smith, Wakanda Forever! : chaque prise est un choix facultatif d'une carte parmi celles du dessus.
   if (effect.type === "digPicks") {
     // Wilfred Mott : « put a time counter on ~. Then look at the top X cards … » : le marqueur est posé avant de regarder.
-    if (effect.countersOnSelf && (card.appliedBefore ?? 0) < index) {
-      applySpellEffects(g, card, effects.slice(0, index), targets, legal);
-      card.appliedBefore = index;
-    }
     // Industrial Advancement : « you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana value » : le sacrifice
     // d'abord (608.2c), puis les cartes regardées ; rien si aucun sacrifice.
     if (sacrificeAvant(effect, effects, index)) {
-      if ((card.appliedBefore ?? 0) < index) {
-        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
-        card.appliedBefore = index;
-      }
       if (!card.ability?.sacrificedStats) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         return false;
@@ -214,11 +205,9 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     if (askBottomOrder(g, card, effect, index, controller)) return true;
     return false;
   }
-  // Roots of Wisdom : une carte du cimetière (ou des cartes qui vont être meulées) d'un des types demandés.
+  // Roots of Wisdom : une carte du cimetière d'un des types demandés.
   if (effect.type === "returnChoose") {
-    const before = effects[index - 1];
-    const n = before?.type === "mill" && before.who === "you" && typeof before.count === "number" ? before.count : 0;
-    const options = [...controller.zones.graveyard, ...controller.zones.library.slice(0, n)].filter((id) => {
+    const options = controller.zones.graveyard.filter((id) => {
       const data = g.cardData[g.cards[id]!.cardId];
       const line = data?.typeLine ?? "";
       if (effect.maxMv !== undefined && (data?.manaValue ?? 0) > effect.maxMv) return false;
@@ -232,34 +221,26 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `${effect.optional ? "Tu peux choisir" : "Choisis"} la carte (${effect.kinds.map((k) => (k.type ? typeFr(k.type) : k.subtype)).join(" ou ")}${effect.maxMv !== undefined ? `, valeur de mana ${effect.maxMv} ou moins` : ""}) à ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "reprendre en main"}` };
     return true;
   }
-  // T'Chaka : les cartes qui vont être meulées par l'effet précédent ; une du bon type peut revenir en main.
-  // Aminatou's Augury : un terrain parmi les cartes que l'effet précédent exile du dessus de la bibliothèque.
+  // T'Chaka : les cartes meulées par l'effet précédent ; une du bon type peut revenir en main.
+  // Aminatou's Augury : un terrain parmi les cartes que l'effet précédent a exilées du dessus de la bibliothèque.
   if (effect.type === "putExiledLand") {
-    const exile = effects[index - 1];
     // Oblivion Sower : les cartes exilées de la bibliothèque du joueur visé (« that player owns »).
-    const owner = effect.any && exile?.type === "exileTop" && typeof exile.who === "object" && "target" in exile.who && legal[exile.who.target] && targets[exile.who.target]?.kind === "player" ? g.players[targets[exile.who.target]!.id] : controller;
-    const n = exile?.type === "exileTop" && (exile.who === "you" || effect.any) && typeof exile.count === "number" ? exile.count : 0;
-    const top = (owner ?? controller).zones.library.slice(0, n);
-    for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+    const top = deplacees(card, index - 1, "exile").filter((id) => g.cards[id]?.zone === "exile");
     const options = top.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }
-    card.cardChoice = { index, options, min: 0, max: effect.any ? options.length : 1, shown: top, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront exilées, à mettre sur le champ de bataille` };
+    card.cardChoice = { index, options, min: 0, max: effect.any ? options.length : 1, shown: top, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles exilées, à mettre sur le champ de bataille` };
     return true;
   }
-  // King Narfi's Betrayal : après « Each player mills four cards », au plus une carte du type demandé par cimetière (les cartes qui seront meulées comprises, révélées).
+  // King Narfi's Betrayal : après « Each player mills four cards », au plus une carte du type demandé par cimetière (une fois les cartes meulées).
   if (effect.type === "exileFromEachGraveyardChoose") {
-    const mill = effects[index - 1];
-    const n = mill?.type === "mill" && mill.who === "all" && typeof mill.count === "number" ? mill.count : 0;
     const options: CardInstanceId[] = [];
     for (const pid of g.turnOrder) {
       const p = g.players[pid]!;
       if (p.hasConceded) continue;
-      const milled = p.zones.library.slice(0, n);
-      for (const id of milled) addRevealed(g, g.cards[id]!, g.turnOrder);
-      options.push(...[...p.zones.graveyard, ...milled].filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types)));
+      options.push(...p.zones.graveyard.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types)));
     }
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
@@ -269,30 +250,18 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     card.cardChoice = { index, options, min: 0, max: owners.size, perPlayer: true, label: `Tu peux exiler une carte (${effect.types.map(typeFr).join(" ou ")}) de chaque cimetière (cartes meulées comprises)` };
     return true;
   }
-  // Shadow Kin : après « Each player mills three cards », au plus une carte du type demandé parmi les cartes qui seront meulées (révélées : elles vont au cimetière).
+  // Shadow Kin : après « Each player mills three cards », au plus une carte du type demandé parmi les cartes meulées.
   if (effect.type === "exileMilledBecomeCopy") {
-    const mill = effects[index - 1];
-    const n = mill?.type === "mill" && typeof mill.count === "number" ? mill.count : 0;
-    const who = mill?.type === "mill" ? mill.who : undefined;
-    const players = who === "all" ? g.turnOrder.filter((pid) => !g.players[pid]!.hasConceded) : who === "you" ? [controller.id] : [];
-    const options: CardInstanceId[] = [];
-    for (const pid of players) {
-      const milled = g.players[pid]!.zones.library.slice(0, n);
-      for (const id of milled) addRevealed(g, g.cards[id]!, g.turnOrder);
-      options.push(...milled.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types)));
-    }
+    const options = deplacees(card, index - 1, "graveyard").filter((id) => g.cards[id]?.zone === "graveyard" && typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }
-    card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux exiler une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront meulées : ta créature en deviendra une copie` };
+    card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux exiler une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées : ta créature en deviendra une copie` };
     return true;
   }
   if (effect.type === "takeMilled") {
-    const mill = effects[index - 1];
-    const n = mill?.type === "mill" && (mill.who === "you" || (effect.fromAll && mill.who === "all")) && typeof mill.count === "number" ? mill.count : 0;
-    const milled = effect.fromAll ? g.turnOrder.filter((id) => !g.players[id]!.hasConceded).flatMap((id) => g.players[id]!.zones.library.slice(0, n)) : controller.zones.library.slice(0, n);
-    for (const id of milled) addRevealed(g, g.cards[id]!, g.turnOrder);
+    const milled = deplacees(card, index - 1, "graveyard").filter((id) => g.cards[id]?.zone === "graveyard" && (effect.fromAll || g.cards[id]!.ownerId === controller.id));
     const options = milled.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
@@ -300,7 +269,7 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     }
     const max = Math.min(options.length, effect.max ?? 1);
     if (effect.fromAll) {
-      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront meulées, à mettre sur le champ de bataille sous ton contrôle` };
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées, à mettre sur le champ de bataille sous ton contrôle` };
       return true;
     }
     card.cardChoice = { index, options, min: 0, max, label: `Tu peux choisir ${max > 1 ? `jusqu'à ${max} cartes` : "une carte"} (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "remettre dans ta main"}` };

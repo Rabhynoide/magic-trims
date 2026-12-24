@@ -6,7 +6,7 @@ import type { Effect } from "../effects.js";
 import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, copyTokenReplacement, copyTokenKind, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
-import { remplacerCible, type Target } from "../effects-types.js";
+import { rangCible, remplacerCible, specAt, type Target } from "../effects-types.js";
 import type { CardInstance, GameState, PlayerId } from "../types.js";
 
 /** 707.10 : une copie d'une capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »), contrôlée par `controllerId`. */
@@ -290,17 +290,19 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // Radiant Performer (707.10) : une copie par autre permanent ou joueur que l'original pourrait cibler (vu par son contrôleur),
       // chacune ciblant l'un d'eux ; les copies sont mises sur la pile en même temps, contrôlées par le contrôleur de l'effet.
       const original = legal[effect.target] ? card(effect.target) : undefined;
-      const only = original?.zone === "stack" && original.targets?.length === 1 ? original.targets[0]! : undefined;
+      // 707.10d : plusieurs cibles sont permises si c'est le même objet ; chaque copie vise alors un seul objet partout, légal pour chaque « target ».
+      const only = original?.zone === "stack" ? original.targets?.[0] : undefined;
       if (!original || !only) break;
-      const spec = stackTargetSpecs(g, original)[0];
-      if (!spec) break;
+      const specs = original.targets!.map((_, i) => specAt(stackTargetSpecs(g, original), rangCible(original.targets!, i)));
+      if (specs.some((s) => !s)) break;
       const candidates: Target[] = [
         ...g.turnOrder.filter((id) => !g.players[id]!.hasConceded).map((id) => ({ kind: "player" as const, id })),
         ...g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield.map((id) => ({ kind: "card" as const, id }))),
-      ].filter((t) => !(t.kind === only.kind && t.id === only.id) && isLegalTarget(g, spec, t, original.controllerId, original.instanceId));
+      ].filter((t) => !(t.kind === only.kind && t.id === only.id) && specs.every((spec) => isLegalTarget(g, spec!, t, original.controllerId, original.instanceId)));
       for (const t of candidates) {
-        if (original.ability) copyAbilityOnStack(g, original, caster.id, false, [t]);
-        else copySpellOnStack(g, original, caster.id, false, undefined, [t]);
+        const viser = original.targets!.map((o) => ({ ...o, ...t }));
+        if (original.ability) copyAbilityOnStack(g, original, caster.id, false, viser);
+        else copySpellOnStack(g, original, caster.id, false, undefined, viser);
       }
       const name = original.ability ? `la capacité de ${original.ability.sourceName}` : cardName(g, original);
       log(g, null, candidates.length === 0 ? `${caster.name} ne peut copier ${name} pour aucune autre cible.` : `${caster.name} copie ${name} ${plural(candidates.length, "fois", "fois")} (${candidates.map((t) => targetName(g, t)).join(", ")}).`);
@@ -311,14 +313,18 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // un jeton copie engagé et attaquant (508.4), sacrifié au début de la prochaine étape de fin (603.7). « Repeat this process once. »
       const mount = ability ? g.cards[ability.sourceId] : self;
       for (let round = 0; round < effect.times; round++) {
-        const options = (mount?.saddledBy ?? []).map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield" && isCreature(g, x) && !/\bLegendary\b/.test(currentTypeLine(g, x)));
+        // 608.2i : une créature partie depuis peut être choisie, telle qu'elle était sur le champ de bataille.
+        const options = [
+          ...(mount?.saddledBy ?? []).map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield").map((x) => ({ id: x.instanceId, ...copiable(g, x), name: cardName(g, x), typeLine: currentTypeLine(g, x) })),
+          ...(mount?.saddledGone ?? []),
+        ].filter((x) => /\bCreature\b/.test(x.typeLine) && !/\bLegendary\b/.test(x.typeLine));
         if (options.length === 0) {
           log(g, null, `${sourceName} : aucune créature non légendaire ne l'a sellée ce tour.`);
           break;
         }
-        const pick = options.length === 1 ? options[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : quelle créature copier${effect.times > 1 ? ` (${round + 1} sur ${effect.times})` : ""} ?`, options.map((x) => ({ id: x.instanceId, label: cardName(g, x) })), options[0]!.instanceId);
-        const chosen = g.cards[pick]!;
-        const values = copiable(g, chosen);
+        const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(caster.id, `${sourceName} : quelle créature copier${effect.times > 1 ? ` (${round + 1} sur ${effect.times})` : ""} ?`, options.map((x) => ({ id: x.id, label: x.name })), options[0]!.id);
+        const chosen = options.find((x) => x.id === pick)!;
+        const values = { dataId: chosen.dataId, faceIndex: chosen.faceIndex };
         const made: CardInstance[] = [];
         for (let k = 0, n = tokenCount(g, caster.id, 1, copyTokenKind(g, values.dataId)), sub = n > 0 ? copyTokenReplacement(g, caster.id, values.dataId) : undefined; k < n; k++) {
           const instance = newInstance(g, sub ?? values.dataId, caster.id, "battlefield");
@@ -333,7 +339,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
           emitEnters(g, instance);
           made.push(instance);
         }
-        log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, chosen)}${g.combat ? ", engagé et attaquant" : ""}.`);
+        log(g, null, `${caster.name} crée un jeton copie de ${chosen.name}${g.combat ? ", engagé et attaquant" : ""}.`);
         addDelayedAction(g, { action: "sacrifice", cardIds: made.map((x) => x.instanceId), controllerId: caster.id, player: "any", ...(mount ? { sourceId: mount.instanceId } : {}) });
       }
       break;

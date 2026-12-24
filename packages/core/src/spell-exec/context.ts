@@ -14,7 +14,7 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zo
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
-interface EffectState {
+export interface EffectState {
   dealt: number;
   /** The Mighty Will Fall : l'adversaire au plus de points de vie, choisi une fois pour toute la résolution (égalité départagée par le contrôleur). */
   mostLifeOpponent?: PlayerId;
@@ -99,6 +99,8 @@ interface EffectState {
   optionalDone?: boolean;
   /** Zimone : « the first time this ability has resolved this turn » (calculé une fois par résolution). */
   resolutionNumber?: number;
+  /** Vexing Radgull : « … if they don't have any rad counters. Otherwise, … » (condition lue une fois, avant les marqueurs donnés). */
+  eventPlayerRad?: boolean;
   /** Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, … » (condition vérifiée une fois). */
   selfCountersHeld?: boolean;
   /** Brique « dessus de la bibliothèque » : les cartes regardées, révélées, meulées ou exilées (`spell-exec/dessus.ts`). */
@@ -148,7 +150,45 @@ export interface MoveRecord {
   info: ObjectInfo;
 }
 
-export function makeEffectContext(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]) {
+/** Ce qu'étaient les cibles au début de la résolution (dernières informations connues, 608.2h), dans l'ordre des cibles. */
+export interface DebutCibles {
+  /** Toutes leurs valeurs (« that card's power » après l'avoir renvoyée en main). */
+  infos: (ObjectInfo | undefined)[];
+  /** Valeur de mana (Aura Mutation : « that enchantment's mana value » après l'avoir détruit). */
+  valeurs: (number | undefined)[];
+  /** Ligne de type (Counterlash : « a spell that shares a card type with it »). */
+  lignes: (string | undefined)[];
+  /** Force et endurance (« Exile target creature. Its controller gains life equal to its power. »). */
+  stats: (ReturnType<typeof creatureStats> | undefined)[];
+  /** Contrôleur (« its controller » après « destroy target creature ») et propriétaire. */
+  controleurs: (PlayerId | undefined)[];
+  proprietaires: (PlayerId | undefined)[];
+}
+
+export function debutDesCibles(g: GameState, targets: Target[], legal: boolean[]): DebutCibles {
+  const legales = targets.map((t, i) => (legal[i] && t.kind === "card" ? g.cards[t.id] : undefined));
+  return {
+    infos: legales.map((c) => (c ? objectInfo(g, c) : undefined)),
+    valeurs: legales.map((c) => {
+      // Jolted Awake : « that card's mana value » (une carte du cimetière ciblée).
+      if (c && c.zone === "stack" && !c.ability) {
+        // Mana Drain : « that spell's mana value » (sur la pile, le X choisi compte, 202.3e).
+        const data = g.cardData[c.cardId];
+        return (data?.manaValue ?? 0) + (c.xValue ?? 0) * ((data?.manaCost ?? "").match(/\{X\}/g)?.length ?? 0);
+      }
+      return c && (c.zone === "battlefield" || c.zone === "graveyard") ? (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : undefined;
+    }),
+    lignes: legales.map((c) => {
+      const d = c ? g.cardData[c.cardId] : undefined;
+      return d ? (d.faces?.[c!.faceIndex]?.typeLine ?? d.typeLine) : undefined;
+    }),
+    stats: legales.map((c) => (c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined)),
+    controleurs: targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined)),
+    proprietaires: targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.ownerId : undefined)),
+  };
+}
+
+export function makeEffectContext(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[], repris?: EffectState) {
   const caster = g.players[source.controllerId]!;
   const x = source.xValue ?? 0;
   const ability = source.ability;
@@ -185,6 +225,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     lastObjectsEffect: -1,
     paid: false,
     current: -1,
+    // Résolution interrompue par un choix : ce qu'elle avait retenu.
+    ...(repris ? structuredClone(repris) : {}),
   };
   const given = () =>
     Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.ownerId === caster.id && opponentsOf(g, caster.id).some((p) => p.id === c.controllerId)).length;
@@ -435,33 +477,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
       },
     });
-  // Force et endurance des cibles au début de la résolution (« Exile target creature. Its controller gains life equal to its power. »).
-  // Toutes les valeurs des cibles au début de la résolution (« that card's power » après l'avoir renvoyée en main, 608.2h).
-  const infosAtStart = targets.map((t, i) => (legal[i] && t.kind === "card" && g.cards[t.id] ? objectInfo(g, g.cards[t.id]!) : undefined));
-  // Valeur de mana des cibles au début de la résolution (Aura Mutation : « that enchantment's mana value » après l'avoir détruit).
-  const manaValueAtStart = targets.map((t, i) => {
-    const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
-    // Jolted Awake : « that card's mana value » (une carte du cimetière ciblée).
-    if (c && c.zone === "stack" && !c.ability) {
-      // Mana Drain : « that spell's mana value » (sur la pile, le X choisi compte, 202.3e).
-      const data = g.cardData[c.cardId];
-      return (data?.manaValue ?? 0) + (c.xValue ?? 0) * ((data?.manaCost ?? "").match(/\{X\}/g)?.length ?? 0);
-    }
-    return c && (c.zone === "battlefield" || c.zone === "graveyard") ? (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : undefined;
-  });
-  // Counterlash : « a spell that shares a card type with it » : la ligne de type de la cible au début de la résolution (elle a pu changer de zone depuis).
-  const typeLinesAtStart = targets.map((t, i) => {
-    const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
-    const d = c ? g.cardData[c.cardId] : undefined;
-    return d ? (d.faces?.[c!.faceIndex]?.typeLine ?? d.typeLine) : undefined;
-  });
-  const statsAtStart = targets.map((t, i) => {
-    const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
-    return c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined;
-  });
+  // 608.2h : les valeurs des cibles au début de la résolution, gardées si elle est interrompue par un choix.
+  const debut = source.pause && repris ? source.pause.debut : debutDesCibles(g, targets, legal);
+  const { infos: infosAtStart, valeurs: manaValueAtStart, lignes: typeLinesAtStart, stats: statsAtStart, controleurs: controllers } = debut;
   const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, caster.id)).map((c) => editCard(g, c.instanceId));
-  // Contrôleurs des cibles au début de la résolution (« its controller » après « destroy target creature »).
-  const controllers = targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined));
   // La source de la capacité (« ~ ») : modifiable d'emblée (copie à l'écriture), la résolution y écrit souvent (marqueurs, monstruosité…).
   const self = ability && g.cards[ability.sourceId] ? editCard(g, ability.sourceId) : undefined;
   // 101.4 : plusieurs joueurs concernés par un même effet sont pris dans l'ordre APNAP (joueur actif d'abord, puis sens du tour).
@@ -680,7 +699,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name} ${power}/${toughness}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
     }
   };
-  return { g, source, effects, targets, legal, caster, x, ability, sourceName, typeLinesAtStart, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
+  return {
+    /** La résolution même du sort ou de la capacité (faux : effets imbriqués). */
+    principal: false, g, source, effects, targets, legal, caster, x, ability, sourceName, debut, typeLinesAtStart, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
 }
 
 export type EffectContext = ReturnType<typeof makeEffectContext>;

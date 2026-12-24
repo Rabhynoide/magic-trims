@@ -778,7 +778,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // En premier effet : déjà fait avant la résolution (voir startScry).
       // Surveillance en dernier (Price of Fame), ou mode choisi après un autre : la résolution s'arrête à la fin en attendant le choix du joueur.
       // The Scarab God : « … and you scry X, where X is the number of Zombies you control » (X compté à la résolution).
-      if ((effect.surveil || effect.after) && !source.scry) startLateSurveil(g, source, caster, effect.countOf !== undefined ? Math.max(0, amountOf(effect.countOf)) : effect.count, !!effect.surveil);
+      // Au milieu ou à la fin d'une résolution : déjà fait à son tour (`lancerRegard`). Reste un effet imbriqué, fait à la fin.
+      if (!(c.principal && source.pause) && (effect.surveil || effect.after) && !source.scry) startLateSurveil(g, source, caster, effect.countOf !== undefined ? Math.max(0, amountOf(effect.countOf)) : effect.count, !!effect.surveil);
       break;
     case "search": {
       // The Five Doctors : sorte kickée → champ de bataille au lieu de la main.
@@ -1649,7 +1650,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile" || /\bLand\b/.test(currentTypeLine(g, c))) continue;
-        c.castPermission = { free: true, turn: g.turn.number, reason: sourceName, typeQuota: group, caster: caster.id };
+        editCard(g, id).castPermission = { free: true, turn: g.turn.number, reason: sourceName, typeQuota: group, caster: caster.id };
         n++;
       }
       log(g, null, `${caster.name} peut lancer gratuitement ce tour, parmi ${plural(n, "carte exilée", "cartes exilées")}, un sort de chaque type de carte non-terrain (${sourceName}).`);

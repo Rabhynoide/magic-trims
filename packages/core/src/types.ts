@@ -13,7 +13,8 @@ import type { GraveyardReplace, SpellClass, StaticCondition } from "./statics.js
 import type { DamageModify } from "./damage-modify.js";
 import type { ManaPool, ManaTapEffect, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
-import type { MoveRecord } from "./spell-exec/context.js";
+import type { DebutCibles, EffectState, MoveRecord } from "./spell-exec/context.js";
+import type { DeclencheurEnAttente } from "./reducer-declencheurs.js";
 
 /** Données d'une carte, issues de Scryfall (sous-ensemble utile au jeu). */
 export interface CardData {
@@ -337,6 +338,8 @@ export interface CardInstance {
   /** Seller (702.171a) : sellé jusqu'à la fin du tour, et les créatures qui l'ont sellé ce tour. */
   saddled?: boolean;
   saddledBy?: CardInstanceId[];
+  /** Celles d'entre elles qui ont quitté le champ de bataille depuis, telles qu'elles y étaient (608.2i : Calamity peut encore les choisir). */
+  saddledGone?: { id: CardInstanceId; dataId: string; faceIndex: number; name: string; typeLine: string }[];
   /** Devenu une copie « until end of turn » (Mirage Mirror) : les données à retrouver au nettoyage. */
   tempCopyRevert?: string;
   /** Zygon Infiltrator : copie de `of` tant que ce permanent reste engagé ; `revert` : les données d'avant. */
@@ -624,8 +627,12 @@ export interface CardInstance {
   revealedHandFirst?: boolean;
   /** Scarlet Witch : les cartes du dessus ont déjà été exilées avant le choix du sort à lancer. */
   exiledFirst?: boolean;
-  /** Les effets d'index inférieur ont déjà été appliqués pendant les choix (Research the Deep : la pioche avant l'affrontement). */
-  appliedBefore?: number;
+  /**
+   * 608.2c : résolution interrompue par un choix au milieu du texte. Les effets d'index inférieur à `avant` ont déjà eu lieu ;
+   * `legal` : les cibles encore légales, vérifiées une seule fois au début de la résolution (608.2b) ; `etat` : ce que la
+   * résolution a retenu jusque-là (« this way », « if you do »…, `EffectState`) ; `debut` : les cibles telles qu'elles étaient au début (608.2h) ; `exces` : les blessures en excès (`V.excessDamage`).
+   */
+  pause?: { avant: number; legal: boolean[]; etat: EffectState; debut: DebutCibles; exces: number };
   /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
   imprinted?: CardInstanceId;
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
@@ -690,7 +697,7 @@ export interface CardInstance {
   /** Sort ou capacité sur la pile qui commence par un regard : `done` une fois les cartes rangées. */
   /** `topOnly` / `mayShuffle` : Ponder (tout remettre au-dessus dans l'ordre voulu, puis mélanger si on veut). */
   /** `surveil` : surveillance (701.25), les cartes écartées vont au cimetière ; `after` : faite à la fin de la résolution, les autres effets déjà appliqués. */
-  scry?: { count: number; done?: boolean; topOnly?: boolean; mayShuffle?: boolean; surveil?: boolean; after?: boolean; /** Thassa's Oracle : une carte au plus reste au-dessus, les autres vont dessous dans un ordre aléatoire. */ keepOne?: boolean };
+  scry?: { count: number; done?: boolean; topOnly?: boolean; mayShuffle?: boolean; surveil?: boolean; after?: boolean; /** Regard au milieu d'un texte : l'index de l'effet. */ index?: number; /** Thassa's Oracle : une carte au plus reste au-dessus, les autres vont dessous dans un ordre aléatoire. */ keepOne?: boolean };
   /**
    * Sort lancé par le moteur (et non posé à la main sur la pile) : ses cibles,
    * dans l'ordre des cibles du texte. Ses effets s'appliquent à la résolution.
@@ -1341,6 +1348,8 @@ export interface GameState {
    * de la capacité. Tant que le joueur n'a ni lancé la carte (`castSpell`) ni renoncé (`declineCast`), personne d'autre
    * n'agit : aucun joueur ne reçoit la priorité entre la résolution et le lancer. `declined` : où va la carte s'il renonce.
    */
+  /** 603.2 / 603.3 : capacités déclenchées pendant une résolution interrompue par un choix : elles vont sur la pile à la fin de celle-ci (`enResolution`). */
+  declencheursEnAttente?: DeclencheurEnAttente[];
   pendingCast?: {
     cardId: CardInstanceId;
     playerId: PlayerId;

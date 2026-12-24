@@ -124,24 +124,21 @@ export function lireRegardMelange(c: Lecture): boolean {
     }
   }
   // Oath of Jace : « Scry X, where X is the number of planeswalkers you control. »
-  if ((m = /^scry X, where X is (.+)$/i.exec(s)) && result.effects.length === 0 && quantityOf(m[1]!, -1)) {
-    result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)! });
+  if ((m = /^scry X, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) {
+    result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)!, ...(result.effects.length > 0 ? { after: true } : {}) });
     return true;
   }
   // Cerebral Download : « Surveil X, where X is the number of artifacts you control. »
-  if ((m = /^surveil X, where X is (.+)$/i.exec(s)) && result.effects.length === 0 && quantityOf(m[1]!, -1)) {
-    result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)!, surveil: true });
+  if ((m = /^surveil X, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) {
+    result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)!, surveil: true, ...(result.effects.length > 0 ? { after: true } : {}) });
     return true;
   }
   if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
-    // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
     const n = amount(m[1]!);
-    // En dernier (ou dans une table de dé dont toutes les lignes suivent) : la résolution s'arrête à la fin pour le regard.
-    const rest = sentences.slice(sentences.indexOf(sentence) + 1);
-    const atEnd = rest.length === 0 || (c.rollRow !== null && rest.every((x) => /^\d+(?:\s*[—–-]\s*\d+|\+)? \| /.test(x)));
+    // Un regard se fait à son tour, où qu'il soit dans le texte (`lancerRegard`).
     if (result.effects.length === 0 && typeof n === "number") result.effects.push({ type: "scry", count: n });
-    else if (atEnd && typeof n === "number") result.effects.push({ type: "scry", count: n, after: true });
     else if (result.effects.length === 1 && result.effects[0]!.type === "shuffleEventCard" && typeof n === "number") result.effects = [{ type: "scry", count: n, shuffleEventFirst: true }];
+    else if (typeof n === "number") result.effects.push({ type: "scry", count: n, after: true });
     else result.unknown.push(sentence);
     return true;
   }

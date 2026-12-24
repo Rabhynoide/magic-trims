@@ -243,12 +243,11 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     bindThatPlayer(c.s, result, effectsBefore, targetsBefore);
   }
   flushIf();
-  // Une surveillance au milieu des effets (ni la première, ni la dernière) : le moteur ne sait pas interrompre la résolution à cet endroit.
-  for (let i = result.effects.length - 2; i >= 0; i--) {
-    const e = result.effects[i]!;
-    // Table de dé : les lignes suivantes s'excluent, le regard reste le dernier effet réellement appliqué.
-    const exclusiveAfter = !!e.ifRoll && result.effects.slice(i + 1).every((f) => f.ifRoll && (f.ifRoll.min > e.ifRoll!.max || f.ifRoll.max < e.ifRoll!.min));
-    if (e.type === "scry" && e.after && !exclusiveAfter) {
+  // Un regard au milieu d'une résolution qui revient en arrière (relancer un dé, « repeat this process ») : elle ne se découpe pas, il ne peut pas être posé à son tour.
+  if (result.effects.some((e) => e.type === "rollAgain" || e.type === "repeatProcess")) {
+    for (let i = result.effects.length - 2; i >= 0; i--) {
+      const e = result.effects[i]!;
+      if (e.type !== "scry" || !e.after) continue;
       result.effects.splice(i, 1);
       result.unknown.push(`${e.surveil ? "Surveil" : "Scry"} ${e.count}.`);
     }

@@ -87,12 +87,12 @@ describe("Surveillance : lecture", () => {
     }
   });
 
-  it("surveillance en premier ou en dernier effet ; au milieu, elle reste à faire à la main", () => {
+  it("surveillance en premier, au milieu ou en dernier effet", () => {
     expect(parseSpellEffects(cards["Consider"]!.o!, "Consider").effects[0]).toEqual({ type: "scry", count: 1, surveil: true });
     expect(parseSpellEffects(cards["Price of Fame"]!.o!, "Price of Fame").effects.at(-1)).toEqual({ type: "scry", count: 2, surveil: true, after: true });
     const middle = parseSpellEffects("Destroy target creature. Surveil 2. Draw a card.", "Test");
-    expect(middle.unknown).toEqual(["Surveil 2."]);
-    expect(middle.effects.some((e) => e.type === "scry")).toBe(false);
+    expect(middle.unknown).toEqual([]);
+    expect(middle.effects.map((e) => e.type)).toEqual(["destroy", "scry", "draw"]);
   });
 
   it("« Whenever you surveil », et « for the first time each turn »", () => {
@@ -144,7 +144,7 @@ describe("Surveillance : résolution", () => {
     g = resolveAll(g);
     expect(g.cards[victim]!.zone).toBe("graveyard");
     expect(g.cards[fame]!.zone).toBe("stack");
-    expect(g.cards[fame]!.scry).toEqual({ count: 2, surveil: true, after: true });
+    expect(g.cards[fame]!.scry).toEqual({ count: 2, surveil: true, index: 1 });
     expect(refuse(g, g.priority!.playerId, { type: "passPriority" })).toMatch(/regard/);
     g = act(g, "p1", { type: "scry", cardId: fame, top: [b!], bottom: [a!] });
     expect(g.cards[a!]!.zone).toBe("graveyard");
