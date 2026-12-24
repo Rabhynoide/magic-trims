@@ -275,6 +275,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(as long as you're the monarch, )?damage doesn't cause you to lose life$/i.exec(l))) return { kind: "damageNoLifeLoss", ...(m[1] ? { monarch: true } : {}) };
   if (/^if an opponent would face a villainous choice, they face that choice an additional time$/i.test(l)) return { kind: "villainExtra" };
   if (/^while voting, you may vote an additional time$/i.test(l)) return { kind: "extraVote" };
+  if (/^while voting, you get an additional vote$/i.test(l)) return { kind: "extraVote", oblige: true };
   const handWord = (w: string): number | undefined => NUMBER_WORDS[w.toLowerCase()] ?? ({ eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 } as Record<string, number>)[w.toLowerCase()];
   // Taille maximale de main (402.2) : « Your maximum hand size is increased by one », « Each opponent's maximum hand size is reduced by seven », « Your maximum hand size is eight ».
   if ((m = /^(your|each opponent's) maximum hand size is (increased|reduced) by (\w+)$/i.exec(l)) && handWord(m[3]!) !== undefined) {

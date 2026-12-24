@@ -1,3 +1,4 @@
+import { withZoneBatch } from "../reducer-effets.js";
 import { emitAttache } from "../reducer-instances.js";
 import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.js";
@@ -35,6 +36,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const holder = ability ? g.cards[ability.sourceId] : self;
       let filter = effect.maxMvCounters ? { ...effect.filter, maxManaValue: holder?.counters[effect.maxMvCounters] ?? 0 } : effect.filter;
       if (effect.manaValueX) filter = { ...filter, minManaValue: x, maxManaValue: x };
+      if (effect.forceMin !== undefined) filter = { ...filter, minPower: amountOf(effect.forceMin) };
       const hurt = holder?.damagedPlayers?.turn === g.turn.number ? (effect.controllerDamagedBySelf === "combat" ? holder.damagedPlayers.combat : holder.damagedPlayers.players) : [];
       const victim = effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       if (effect.player !== undefined && !victim) break;
@@ -46,7 +48,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const limit = creatureStats(g, tc).power;
         filter = { ...filter, minPower: limit + 1 };
       }
-      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c, effect.noRegen)) destroyed++;
+      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && !(effect.exceptSelf && c.instanceId === self?.instanceId) && destroy(c, effect.noRegen)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }
@@ -832,19 +834,24 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           if (matchesPermanent(g, c, effect.filter, p.id)) doomed.push({ p, c });
         }
       }
-      for (const { p, c } of doomed) {
-        if (c.zone !== "battlefield") continue;
-        const name = cardName(g, c);
-        sacrificePermanent(g, c);
-        log(g, null, `${p.name} sacrifie ${name}.`);
-      }
+      // Un même lot de départs : chaque permanent voit partir les autres (603.10a).
+      withZoneBatch(g, () => {
+        for (const { p, c } of doomed) {
+          if (c.zone !== "battlefield") continue;
+          const name = cardName(g, c);
+          sacrificePermanent(g, c);
+          log(g, null, `${p.name} sacrifie ${name}.`);
+        }
+      });
       break;
     }
     case "sacrificeKeep": {
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
         const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
-        for (const c of doomed) sacrificePermanent(g, c);
+        withZoneBatch(g, () => {
+          for (const c of doomed) sacrificePermanent(g, c);
+        });
         if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, liveCard(g, c))).join(", ")}.`);
       }
       break;

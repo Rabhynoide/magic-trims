@@ -162,7 +162,7 @@ export type EffectPart7 =
   | { type: "discardHand"; who: Who }
   /** Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one » : chacun défausse, puis chacun pioche autant moins `minus`. */
   /** `optional` : Forgotten Creation, « You may discard all the cards in your hand. If you do, draw that many cards » (le joueur peut refuser). */
-  | { type: "discardHandDraw"; who: Who; minus: number; optional?: boolean; /** Your Plans Mean Nothing : le contrôleur, s'il a défaussé une carte, en pioche autant après les autres joueurs. */ selfDraw?: number }
+  | { type: "discardHandDraw"; who: Who; minus: number; /** Sail into the West : « … and draw seven cards » (nombre fixe). */ pioche?: number; optional?: boolean; /** Your Plans Mean Nothing : le contrôleur, s'il a défaussé une carte, en pioche autant après les autres joueurs. */ selfDraw?: number }
   /**
    * Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.
    * You may repeat this process any number of times. » Se joue pendant la résolution, avec une question « répéter ? » à chaque tour.

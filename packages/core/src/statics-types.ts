@@ -143,7 +143,7 @@ export type StaticAbility =
   /** The Valeyard : « If an opponent would face a villainous choice, they face that choice an additional time » (701.55c). */
   | { kind: "villainExtra" }
   /** The Valeyard, Brago's Representative : « While voting, you may vote an additional time » (701.38d). */
-  | { kind: "extraVote" }
+  | { kind: "extraVote"; /** Brago's Representative : « you get an additional vote » (obligatoire). */ oblige?: true }
   /** Thought Nibbler : « Your maximum hand size is reduced by two », Locust Miser : « Each opponent's … », Null Profusion : « Your maximum hand size is two ». */
   | { kind: "maxHandSize"; who: "you" | "opponents"; delta?: number; set?: number }
   /** « Your opponents can't gain life. » */
@@ -757,6 +757,8 @@ export interface PermFilter {
   attackedThisTurn?: boolean;
   /** Deathleaper : « creatures you control that entered this turn » (arrivées ce tour sur le champ de bataille). */
   enteredThisTurn?: boolean;
+  /** Comme dans les filtres d'effets : pas volé depuis son arrivée. */
+  enteredUnder?: boolean;
   /** Saryth : « Other tapped creatures you control » / « Other untapped creatures you control ». */
   tapped?: boolean;
   untapped?: boolean;
@@ -931,6 +933,8 @@ export type CountSpec =
   | { kind: "ownCounters"; counter: string }
   /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
   | { kind: "party" }
+  /** Misty Salon : « the number of unlocked doors among Rooms you control » ; `noms` : « different names among unlocked doors of Rooms you control » (Promising Stairs). */
+  | { kind: "portesOuvertes"; noms?: true }
   /** Hot Pursuit : « two or more players have lost the game ». */
   | { kind: "playersLost" }
   /** Marqueurs d'un joueur : « experience counter you have » (Kelsien), « poison counter your opponents have » (Vishgraz). */

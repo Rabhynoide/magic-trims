@@ -96,7 +96,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.controller === "you" && facts.controllerId !== casterId) return false;
   if (filter.controller === "notYou" && facts.controllerId === casterId) return false;
   if (filter.owner === "you" && facts.ownerId !== casterId) return false;
-  if (filter.owner === "notYou" && facts.ownerId === casterId) return false;
+  if ((filter.owner === "notYou" || filter.owner === "opponent") && facts.ownerId === casterId) return false;
   if (filter.state === "tapped" && !facts.tapped) return false;
   if (filter.state === "untapped" && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
@@ -150,6 +150,7 @@ export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>)
 }
 function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
+  if (filter.owner === "opponent" && areTeammates(g, card.ownerId, casterId)) return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
     return anyOf.some((f) => matchesPermanent(g, card, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));
@@ -178,6 +179,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.commander && !card.isCommander) return false;
   if (filter.commander === false && card.isCommander) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
+  if (filter.enteredUnder && card.enteredUnder !== undefined && card.enteredUnder !== card.controllerId) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;

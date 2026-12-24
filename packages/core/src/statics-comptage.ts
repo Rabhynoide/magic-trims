@@ -133,6 +133,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
+  if (filter.enteredUnder && card.enteredUnder !== undefined && card.enteredUnder !== card.controllerId) return false;
   if (filter.tapped && !card.tapped) return false;
   if (filter.untapped && card.tapped) return false;
   // Butch DeLoria : « Rogue and/or Snake » : l'un ou l'autre sous-type.

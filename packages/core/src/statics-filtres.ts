@@ -145,7 +145,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   const enteredThisTurn = / that entered(?: the battlefield)?(?: under your control)? this turn$/i.exec(t);
   if (enteredThisTurn) {
     const base = parsePermanentSubject(t.slice(0, enteredThisTurn.index));
-    return base && !base.enteredThisTurn ? { ...base, enteredThisTurn: true } : null;
+    return base && !base.enteredThisTurn ? { ...base, enteredThisTurn: true, ...(/under your control this turn$/i.test(t) ? { enteredUnder: true } : {}) } : null;
   }
   // « creatures you control with a +1/+1 counter on it ».
   const anyCounter = / with (an? counter|one or more counters|no counters|counters) on (?:it|them)$/i.exec(t);

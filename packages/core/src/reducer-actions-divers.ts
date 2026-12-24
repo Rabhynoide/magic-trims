@@ -13,7 +13,7 @@ import { askReplacementChoice } from "./replacement.js";
 
 const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"];
 import { ActionError, type Handler } from "./reducer-types.js";
-import { cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
+import { annoncerDes, cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { addRevealed, announceReveal, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
 import { missingPerPlayerTarget, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
@@ -609,7 +609,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     // Dé planaire : une face planeswalk, une face chaos, quatre faces vierges.
     const face = Math.floor(r.value * 6);
     // 706.7 : « whenever a player rolls one or more dice » se déclenche aussi (les effets qui lisent un nombre, comme « ignore the lowest roll », l'ignorent).
-    emit(g, { type: "diceRolled", playerId: actor.id });
+    annoncerDes(g, actor, [undefined]);
     const costText = cost > 0 ? ` (coût : {${cost}})` : "";
     if (face === 0) {
       log(g, actor.id, `${actor.name} lance le dé planaire${costText} : planeswalk !`);

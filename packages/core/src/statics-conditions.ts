@@ -67,6 +67,9 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Hazoret, Godseeker : « you have max speed » (702.179f : vitesse 4).
   if (/^you have max speed$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
   // Ketramose, the New Dawn : « there are seven or more cards in exile » (tous les joueurs).
+  if ((m = /^there are (\w+) or more (unlocked doors among Rooms you control|different names among unlocked doors of Rooms you control)$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    return { kind: "count", count: { kind: "portesOuvertes", ...(/^different/i.test(m[2]!) ? { noms: true as const } : {}) }, min: numberOf(m[1]!)! };
+  }
   if ((m = /^there are (\w+) or more cards in exile$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
     const count = parseCount("cards in exile");
     if (count) return { kind: "count", count, min: numberOf(m[1]!)! };

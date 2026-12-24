@@ -71,6 +71,7 @@ const PUBLIC_FIELDS = [
   "damage",
   "summoningSick",
   "enteredTurn",
+  "enteredUnder",
   "timestamp",
   "phasedOutIndirectly",
   "foretold",

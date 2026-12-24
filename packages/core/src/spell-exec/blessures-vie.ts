@@ -1,10 +1,11 @@
+import { withDamageEvent } from "../reducer-effets.js";
 import { editCard } from "../etat-copie.js";
 import { V } from "../reducer-variables.js";
 import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers, teamOf } from "../modes.js";
-import { addCounters, emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { addCounters, emitMilled, WORD_OPTION, NO_CREATURE_VOTE, annoncerDes, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
@@ -614,20 +615,24 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "vote": {
-      if (effect.forCreature) {
-        // Vault 11 : décompte par créature (identifiant) ; une option en mots = pas de vote.
+      if (effect.objets) {
+        // Vote pour des objets (701.38b) : décompte par identifiant ; une option en mots = pas de vote.
         const votes: Record<string, number> = {};
-        log(g, null, "Les votes secrets sont révélés.");
-        for (const [seat, p] of voteParticipants(g, caster.id, effect).entries()) {
+        const voteBy: Record<string, string[]> = {};
+        if (effect.secret) log(g, null, "Les votes secrets sont révélés.");
+        for (const [seat, { joueur: p }] of voteParticipants(g, caster.id, effect).entries()) {
           const said = source.choices?.[voteKey(state.current, seat)]?.[0];
           if (!said || said.startsWith(WORD_OPTION) || !g.cards[said]) {
-            if (said) log(g, null, `${p.name} ne vote pour aucune créature.`);
+            if (said === `${WORD_OPTION}${NO_CREATURE_VOTE}`) log(g, null, `${p.name} ne vote pour aucune créature.`);
             continue;
           }
           votes[said] = (votes[said] ?? 0) + 1;
+          (voteBy[p.id] ??= []).push(said);
           log(g, null, `${p.name} vote pour ${cardName(g, g.cards[said]!)}.`);
         }
         state.votes = votes;
+        state.voteBy = voteBy;
+        emit(g, { type: "voteFini", voteBy });
         break;
       }
       // Vote pour un joueur : le décompte est tenu par identifiant de joueur (le nom n'est que l'option affichée).
@@ -635,7 +640,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const votes: Record<string, number> = effect.forPlayer ? Object.fromEntries(g.turnOrder.map((id) => [id, 0])) : Object.fromEntries(effect.options.map((o) => [o, 0]));
       const voteBy: Record<string, string[]> = {};
       if (effect.secret) log(g, null, effect.voters === "opponents" ? "Les choix secrets sont révélés." : "Les votes secrets sont révélés.");
-      for (const [seat, p] of voteParticipants(g, caster.id, effect).entries()) {
+      for (const [seat, { joueur: p }] of voteParticipants(g, caster.id, effect).entries()) {
         const said = source.choices?.[voteKey(state.current, seat)]?.[0]?.slice(WORD_OPTION.length);
         const choice = said === undefined ? undefined : idOf(said);
         if (!choice || !(choice in votes)) continue;
@@ -645,6 +650,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       state.votes = votes;
       state.voteBy = voteBy;
+      if (!effect.voters) emit(g, { type: "voteFini", voteBy });
       if (!effect.voters) log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${effect.forPlayer ? g.players[o]!.name : o} ${n}`).join(", ")}.`);
       break;
     }
@@ -776,41 +782,40 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "rollDie": {
-      // 614.1a (Wyll, Barbarian Class) : un dé de plus par effet, le plus faible ignoré à chaque fois (706.6 : un dé ignoré n'a jamais été lancé).
-      const extra = extraDiceFor(g, caster.id);
-      if (effect.count !== undefined || effect.plusTreasureMana) {
-        // Luck Bobblehead, Mr. House : plusieurs dés ; chacun est un lancer (706.2) et déclenche « whenever you roll ».
-        const n = (effect.count !== undefined ? amountOf(effect.count) : 1) + (effect.plusTreasureMana ? (ability?.treasureMana ?? 0) : 0);
-        const results: number[] = [];
-        for (let d = 0; d < n; d++) {
-          let best = 0;
-          for (let i = 0; i <= extra; i++) {
-            const r = nextRandom(g.rngState);
-            g.rngState = r.state;
-            best = Math.max(best, 1 + Math.floor(r.value * effect.sides));
-          }
-          results.push(best);
-        }
-        state.diceResults = results;
-        if (results.length > 0) state.dieRoll = results[results.length - 1];
-        log(g, null, n === 0 ? `${caster.name} ne lance aucun dé.` : `${caster.name} lance ${plural(n, `d${effect.sides}`, `d${effect.sides}`)} : ${results.join(", ")}.`);
-        for (const r of results) emit(g, { type: "diceRolled", playerId: caster.id, amount: r });
-        break;
-      }
+      // 706.1 : tous les dés de l'instruction sont lancés ensemble. 614.1a (Wyll, Barbarian Class) : un dé de plus par effet pour tout le lancer,
+      // le plus faible ignoré à chaque fois (706.6 : un dé ignoré n'a jamais été lancé).
+      const plusieurs = effect.count !== undefined || !!effect.plusTreasureMana;
+      const n = (effect.count !== undefined ? amountOf(effect.count) : 1) + (effect.plusTreasureMana ? (ability?.treasureMana ?? 0) : 0);
+      const extra = n > 0 ? extraDiceFor(g, caster.id) : 0;
       const rolls: number[] = [];
-      for (let i = 0; i <= extra; i++) {
+      for (let i = 0; i < n + extra; i++) {
         const r = nextRandom(g.rngState);
         g.rngState = r.state;
         rolls.push(1 + Math.floor(r.value * effect.sides));
       }
-      const natural = Math.max(...rolls);
-      // 706.2 : le modificateur s'ajoute au résultat naturel.
-      const bonus = effect.add !== undefined ? amountOf(effect.add) : 0;
-      state.dieRoll = natural + bonus;
+      const gardes = [...rolls];
+      for (let i = 0; i < extra; i++) gardes.splice(gardes.indexOf(Math.min(...gardes)), 1);
       const kept = extra > 0 ? ` (${rolls.join(", ")} : ${plural(extra, "plus faible ignoré", "plus faibles ignorés")})` : "";
-      log(g, null, `${caster.name} lance un d${effect.sides} : ${natural}${kept}${bonus ? ` + ${bonus} = ${state.dieRoll}` : ""}.`);
-      state.diceResults = [state.dieRoll];
-      emit(g, { type: "diceRolled", playerId: caster.id, amount: state.dieRoll });
+      if (plusieurs) {
+        state.diceResults = gardes;
+        if (gardes.length > 0) state.dieRoll = gardes[gardes.length - 1];
+        log(g, null, n === 0 ? `${caster.name} ne lance aucun dé.` : `${caster.name} lance ${plural(n, `d${effect.sides}`, `d${effect.sides}`)} : ${gardes.join(", ")}${kept}.`);
+        if (effect.choisir && gardes.length > 0) {
+          const best = String(gardes.indexOf(Math.max(...gardes)));
+          const pris = new Set(gardes).size === 1 ? best : askReplacementChoice(caster.id, `${sourceName} : quel résultat choisir ? (l'autre sert à la suite)`, gardes.map((r, i) => ({ id: String(i), label: String(r) })), best);
+          state.dieRoll = gardes[Number(pris)]!;
+          state.otherDie = gardes.find((_, i) => i !== Number(pris)) ?? 0;
+          log(g, null, `${caster.name} choisit ${state.dieRoll}.`);
+        }
+      } else {
+        // 706.2 : le modificateur s'ajoute au résultat naturel.
+        const natural = gardes[0]!;
+        const bonus = effect.add !== undefined ? amountOf(effect.add) : 0;
+        state.dieRoll = natural + bonus;
+        log(g, null, `${caster.name} lance un d${effect.sides} : ${natural}${kept}${bonus ? ` + ${bonus} = ${state.dieRoll}` : ""}.`);
+        state.diceResults = [state.dieRoll];
+      }
+      annoncerDes(g, caster, state.diceResults!);
       break;
     }
     case "coinFlipDamage": {
@@ -934,21 +939,26 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "eachDealsDamage": {
       if (effect.to === "eventCreature") {
         const victimCard = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-        for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
-          if (!victimCard || victimCard.zone !== "battlefield") break;
-          const done = creatureDamage(g, a, { kind: "card", id: victimCard.instanceId }, effect.amount);
-          lifelinkGain(g, a, done);
-          state.dealt += done;
-        }
+        // Les blessures de toutes les sources sont infligées en même temps (un seul événement).
+        withDamageEvent(g, () => {
+          for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
+            if (!victimCard || victimCard.zone !== "battlefield") break;
+            const done = creatureDamage(g, a, { kind: "card", id: victimCard.instanceId }, effect.amount);
+            lifelinkGain(g, a, done);
+            state.dealt += done;
+          }
+        });
         break;
       }
       const victim = effect.to === "event" ? eventPlayer : player(effect.to);
       if (!victim || victim.hasConceded) break;
-      for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
-        const done = creatureDamage(g, a, { kind: "player", id: victim.id }, effect.amount);
-        lifelinkGain(g, a, done);
-        state.dealt += done;
-      }
+      withDamageEvent(g, () => {
+        for (const a of caster.zones.battlefield.map((id) => g.cards[id]!).filter((p) => matchesPermanent(g, p, { ...effect.filter, controller: "you" }, caster.id))) {
+          const done = creatureDamage(g, a, { kind: "player", id: victim.id }, effect.amount);
+          lifelinkGain(g, a, done);
+          state.dealt += done;
+        }
+      });
       break;
     }
     case "reflectPrevented": {

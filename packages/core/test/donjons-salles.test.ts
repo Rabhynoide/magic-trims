@@ -45,12 +45,14 @@ describe("Salles de donjon (309)", () => {
     expect(g.cards[card]!.zone).toBe("hand");
     const life = g.players.p2!.life;
     g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: pending(g)!, cardIds: [card] }));
-    expect(g.cards[card]!.zone).toBe("graveyard");
+    // 101.4 : rien n'a lieu avant le choix de tous.
+    expect(g.cards[card]!.zone).toBe("hand");
     // p2 choisit la capacité : il perd les PV.
     const second = pending(g)!;
     expect(g.cards[second]!.cardChoice!.playerId).toBe("p2");
     g = resolveAll(act(g, "p2", { type: "chooseCards", cardId: second, cardIds: [second] }));
     expect(g.players.p2!.life).toBe(life - 2);
+    expect(g.cards[card]!.zone).toBe("graveyard");
   });
 
   it("Oubliette : défausser une carte, puis sacrifier une créature, un artefact et un terrain", () => {
@@ -63,12 +65,24 @@ describe("Salles de donjon (309)", () => {
     });
     const hand = g.players.p1!.zones.hand.length;
     g = goTo(g, "Oubliette");
-    for (let i = 0; i < 4 && pending(g); i++) {
-      const id = pending(g)!;
-      g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: id, cardIds: [g.cards[id]!.cardChoice!.options[0]!] }));
-    }
+    expect(g.replacementChoice!.options).toHaveLength(hand);
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: g.replacementChoice!.options[0]!.id }));
     for (const id of [beast, rock, land]) expect(g.cards[id]!.zone).toBe("graveyard");
     expect(g.players.p1!.zones.hand.length).toBe(hand - 1);
+  });
+
+  it("Oubliette : une créature-artefact ne sert de créature que si un autre artefact reste à sacrifier (101.3)", () => {
+    let golem = "", beast = "";
+    let { g } = venturePast("Tomb of Annihilation", "Trapped Entry", (g) => {
+      [g, golem] = put(g, "p1", creature("Golem", 2, 2, { typeLine: "Artifact Creature — Golem" }), 1);
+      [g, beast] = put(g, "p1", creature("Bête", 2, 2), 1);
+      return g;
+    });
+    g = goTo(g, "Oubliette");
+    // Seul le choix de la carte à défausser est posé : la Bête est la créature, le Golem l'artefact.
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: g.replacementChoice!.options[0]!.id }));
+    expect(g.replacementChoice).toBeFalsy();
+    for (const id of [golem, beast]) expect(g.cards[id]!.zone).toBe("graveyard");
   });
 
   it("Runestone Caverns : les deux cartes exilées restent jouables", () => {

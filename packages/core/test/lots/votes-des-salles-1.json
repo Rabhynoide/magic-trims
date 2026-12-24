@@ -1,0 +1,4042 @@
+{
+ "lot": "votes-des-salles-1",
+ "titre": "Votes d'objets et de joueurs, plusieurs dés, portes de Salle",
+ "moteur": 215,
+ "cartes": [
+  {
+   "carte": {
+    "id": "e86328b6-ded2-41df-8b6e-4a770e7b171e",
+    "oracleId": "dd9a6f6b-f9b7-4292-bc80-b7da326de032",
+    "name": "Aerith Gainsborough",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Cleric",
+    "oracleText": "Lifelink\nWhenever you gain life, put a +1/+1 counter on Aerith Gainsborough.\nWhen Aerith Gainsborough dies, put X +1/+1 counters on each legendary creature you control, where X is the number of +1/+1 counters on Aerith Gainsborough.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Lifelink"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "4",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you gain life, put a +1/+1 counter on Aerith Gainsborough.",
+       "condition": {
+        "on": "lifeGain",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Aerith Gainsborough dies, put X +1/+1 counters on each legendary creature you control, where X is the number of +1/+1 counters on Aerith Gainsborough.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "legendary": true
+          },
+          "kind": "+1/+1",
+          "count": {
+           "q": {
+            "counters": "+1/+1"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7886d4e9-003c-4978-a48d-4743fbc38985",
+    "oracleId": "901ee0e3-1011-40e1-815a-09246112e8dc",
+    "name": "Arcane Endeavor",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Roll two d8 and choose one result. Draw cards equal to that result. Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "14",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 8,
+       "count": 2,
+       "choisir": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": {
+        "q": {
+         "dieRoll": true
+        }
+       }
+      },
+      {
+       "type": "castFree",
+       "from": "hand",
+       "filter": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "mv": {
+         "cmp": "le",
+         "amount": {
+          "q": {
+           "otherDie": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "eefcc37a-d3d6-472e-86a5-7197c69c7217",
+    "oracleId": "8b1fc306-0d8f-4edb-b197-2e99f10c599e",
+    "name": "Boing!",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Return target creature to its owner's hand, then roll a six-sided die. If the result is 3 or less, scry a number of cards equal to the result.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "unf",
+    "collectorNumber": "40",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "rollDie",
+       "sides": 6
+      },
+      {
+       "type": "scry",
+       "count": 0,
+       "countOf": {
+        "q": {
+         "dieRoll": true
+        }
+       },
+       "after": true,
+       "ifRoll": {
+        "min": -9007199254740991,
+        "max": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bfa2b59c-eaeb-4946-80e0-f937a206aa0c",
+    "oracleId": "8877b896-8458-4828-9ff6-9e0ecc180cf7",
+    "name": "Brago's Representative",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Advisor",
+    "oracleText": "While voting, you get an additional vote. (The votes can be for different choices or for the same choice.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "14",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "extraVote",
+       "oblige": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "051830bb-1baa-4c11-9177-efcd908fbcaf",
+    "oracleId": "c2902f4f-b40e-49f7-8ab0-5b6a70021482",
+    "name": "Capital Punishment",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for death or taxes. Each opponent sacrifices a creature of their choice for each death vote and discards a card for each taxes vote.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Council's dilemma"
+    ],
+    "commanderLegality": "legal",
+    "set": "cn2",
+    "collectorNumber": "40",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [
+        "death",
+        "taxes"
+       ]
+      },
+      {
+       "type": "sacrificeNombre",
+       "who": "opponents",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "count": {
+        "q": {
+         "votes": "death"
+        }
+       }
+      },
+      {
+       "type": "defausseNombre",
+       "who": "opponents",
+       "count": {
+        "q": {
+         "votes": "taxes"
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f21045d6-638e-4267-b353-c2c11db8d965",
+    "oracleId": "14421f6a-2cd6-4438-9ac9-dc06d2c7befb",
+    "name": "Circuits Act",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Roll three six-sided dice. For each different result, create a 1/1 white Clown Robot artifact creature token.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "unf",
+    "collectorNumber": "103",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 6,
+       "count": 3
+      },
+      {
+       "type": "token",
+       "count": {
+        "q": {
+         "differentDice": true
+        }
+       },
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Clown",
+         "Robot"
+        ],
+        "keywords": [],
+        "artifact": true
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c4f23d68-d0de-4b57-b0f9-9c0ca770c3c1",
+    "oracleId": "063e05b0-554f-4b55-9feb-e11f3927f3a6",
+    "name": "Círdan the Shipwright",
+    "manaCost": "{3}{G}{U}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Elf Noble",
+    "oracleText": "Vigilance\nSecret council — Whenever Círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received. Each player who received no votes may put a permanent card from their hand onto the battlefield.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Vigilance",
+     "Secret council"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "50",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Secret council — Whenever Círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received. Each player who received no votes may put a permanent card from their hand onto the battlefield.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [],
+          "secret": true,
+          "forPlayer": "any"
+         },
+         {
+          "type": "piocheParVoteRecu"
+         },
+         {
+          "type": "poserPermanents",
+          "who": {
+           "sansVote": true
+          },
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Secret council — Whenever Círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received. Each player who received no votes may put a permanent card from their hand onto the battlefield.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [],
+          "secret": true,
+          "forPlayer": "any"
+         },
+         {
+          "type": "piocheParVoteRecu"
+         },
+         {
+          "type": "poserPermanents",
+          "who": {
+           "sansVote": true
+          },
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c6667e4f-f0f6-4416-940a-d03bed75f5a7",
+    "oracleId": "e0a6947f-3d52-45e0-8fd7-0bc07cc8c784",
+    "name": "Clown Car",
+    "manaCost": "{X}",
+    "manaValue": 0,
+    "typeLine": "Artifact — Vehicle",
+    "oracleText": "When this Vehicle enters, roll X six-sided dice. For each odd result, create a 1/1 white Clown Robot artifact creature token. For each even result, put a +1/+1 counter on this Vehicle.\nCrew 2",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Crew"
+    ],
+    "commanderLegality": "legal",
+    "set": "unf",
+    "collectorNumber": "186",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Vehicle enters, roll X six-sided dice. For each odd result, create a 1/1 white Clown Robot artifact creature token. For each even result, put a +1/+1 counter on this Vehicle.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "rollDie",
+          "sides": 6,
+          "count": "X"
+         },
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "oddDice": true
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Clown",
+            "Robot"
+           ],
+           "keywords": [],
+           "artifact": true
+          },
+          "tapped": false
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": {
+           "q": {
+            "evenDice": true
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Crew 2",
+       "costText": "Crew 2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "crew": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "crewed"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3394ecc3-3b37-4e4a-880b-3aa62b288900",
+    "oracleId": "4f212675-e34d-4387-a125-e17b25757083",
+    "name": "Council Guardian",
+    "manaCost": "{5}{W}",
+    "manaValue": 6,
+    "typeLine": "Creature — Giant Soldier",
+    "oracleText": "Will of the council — When this creature enters, starting with you, each player votes for blue, black, red, or green. This creature gains protection from each color with the most votes or tied for most votes.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Will of the council"
+    ],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "15",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Will of the council — When this creature enters, starting with you, each player votes for blue, black, red, or green. This creature gains protection from each color with the most votes or tied for most votes.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [
+           "blue",
+           "black",
+           "red",
+           "green"
+          ]
+         },
+         {
+          "type": "protectionVotee"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4005e82f-0b30-4165-87e2-51250c00adb0",
+    "oracleId": "acf4d685-a718-42f7-9a7a-dee069ae8db2",
+    "name": "Council's Judgment",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Will of the council — Starting with you, each player votes for a nonland permanent you don't control. Exile each permanent with the most votes or tied for most votes.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Will of the council"
+    ],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "79",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [],
+       "objets": {
+        "filter": {
+         "types": [],
+         "notTypes": [
+          "land"
+         ],
+         "controller": "notYou"
+        },
+        "label": "permanent non-terrain d'un adversaire"
+       }
+      },
+      {
+       "type": "objetsVotes",
+       "quoi": "max",
+       "action": "exile"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1771d71b-18b1-44dd-b413-4319519b0778",
+    "oracleId": "07c7193e-f591-4aee-a3cc-3a2c52a38f9b",
+    "name": "Custodi Squire",
+    "manaCost": "{4}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Spirit Cleric",
+    "oracleText": "Flying\nWill of the council — When this creature enters, starting with you, each player votes for an artifact, creature, or enchantment card in your graveyard. Return each card with the most votes or tied for most votes to your hand.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Will of the council"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "19",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Will of the council — When this creature enters, starting with you, each player votes for an artifact, creature, or enchantment card in your graveyard. Return each card with the most votes or tied for most votes to your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [],
+          "objets": {
+           "cimetiere": [
+            "artifact",
+            "creature",
+            "enchantment"
+           ],
+           "label": "une carte du cimetière"
+          }
+         },
+         {
+          "type": "objetsVotes",
+          "quoi": "max",
+          "action": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ef5df2dd-0a16-4f3c-9352-91bd87b955b4",
+    "oracleId": "15cea1c7-2c11-4e33-9b71-9ed94091bcac",
+    "name": "Dissatisfied Customer",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Vampire Guest",
+    "oracleText": "Flying, haste\nWhen this creature enters, roll a six-sided die. If the result is 3 or less, you lose that much life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "unf",
+    "collectorNumber": "72",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, roll a six-sided die. If the result is 3 or less, you lose that much life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "rollDie",
+          "sides": 6
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "q": {
+            "dieRoll": true
+           },
+           "negative": true
+          },
+          "ifRoll": {
+           "min": -9007199254740991,
+           "max": 3
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "323e9430-b87c-4b02-9ade-c4c65343147b",
+    "oracleId": "c43e7fa5-ff93-42d9-af79-ee417a8e41a7",
+    "name": "Emissary Green",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Advisor",
+    "oracleText": "Whenever Emissary Green attacks, starting with you, each player votes for profit or security. You create a number of Treasure tokens equal to twice the number of profit votes. Put a number of +1/+1 counters on each creature you control equal to the number of security votes.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "clu",
+    "collectorNumber": "5",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Emissary Green attacks, starting with you, each player votes for profit or security. You create a number of Treasure tokens equal to twice the number of profit votes. Put a number of +1/+1 counters on each creature you control equal to the number of security votes.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [
+           "profit",
+           "security"
+          ]
+         },
+         {
+          "type": "namedToken",
+          "name": "Treasure",
+          "count": {
+           "q": {
+            "votes": "profit"
+           },
+           "times": 2
+          },
+          "tapped": false
+         },
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": {
+           "q": {
+            "votes": "security"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "de17d520-cb32-4fb1-830b-8494ea118e9b",
+    "oracleId": "b65e1dff-9423-4840-a6af-78cb3e6f4f31",
+    "name": "Erestor of the Council",
+    "manaCost": "{1}{G}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Elf Noble",
+    "oracleText": "Whenever players finish voting, each opponent who voted for a choice you voted for creates a Treasure token. You scry X, where X is the number of opponents who voted for a choice you didn't vote for. Draw a card.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Treasure",
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "53",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever players finish voting, each opponent who voted for a choice you voted for creates a Treasure token. You scry X, where X is the number of opponents who voted for a choice you didn't vote for. Draw a card.",
+       "condition": {
+        "on": "voteFini"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Treasure",
+          "count": 1,
+          "tapped": false,
+          "who": {
+           "votants": "memes"
+          }
+         },
+         {
+          "type": "scry",
+          "count": 0,
+          "countOf": {
+           "q": {
+            "votants": "autres"
+           }
+          },
+          "after": true
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9c8a2a5a-cb9b-4582-a453-085da78584f9",
+    "oracleId": "a69265b2-0e37-4d86-866e-e4a923233b4d",
+    "name": "Expropriate",
+    "manaCost": "{7}{U}{U}",
+    "manaValue": 9,
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for time or money. For each time vote, take an extra turn after this one. For each money vote, choose a permanent owned by the voter and gain control of it. Exile Expropriate.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Council's dilemma"
+    ],
+    "commanderLegality": "legal",
+    "set": "cn2",
+    "collectorNumber": "30",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [
+        "time",
+        "money"
+       ]
+      },
+      {
+       "type": "extraTurn",
+       "who": "you",
+       "count": {
+        "q": {
+         "votes": "time"
+        }
+       }
+      },
+      {
+       "type": "prendreAuxVotants",
+       "option": "money"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8fa46d54-563d-4b5c-9c69-5ab37dd529b3",
+    "oracleId": "b97a11c2-7119-4399-9565-bf69520d3988",
+    "name": "Galadriel, Elven-Queen",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Elf Noble",
+    "oracleText": "Will of the council — At the beginning of combat on your turn, if another Elf entered the battlefield under your control this turn, starting with you, each player votes for dominion or guidance. If dominion gets more votes, the Ring tempts you, then you put a +1/+1 counter on your Ring-bearer. If guidance gets more votes or the vote is tied, draw a card.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Will of the council"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "3",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Will of the council — At the beginning of combat on your turn, if another Elf entered the battlefield under your control this turn, starting with you, each player votes for dominion or guidance. If dominion gets more votes, the Ring tempts you, then you put a +1/+1 counter on your Ring-bearer. If guidance gets more votes or the vote is tied, draw a card.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [
+           "dominion",
+           "guidance"
+          ]
+         },
+         {
+          "type": "ringTempts",
+          "ifVote": {
+           "option": "dominion"
+          }
+         },
+         {
+          "type": "marqueurPorteur",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifVote": {
+           "option": "dominion"
+          }
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifVote": {
+           "option": "guidance",
+           "tie": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "journal",
+          "fait": "arrive",
+          "min": 1,
+          "autre": true,
+          "filtre": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "subtype": "Elf"
+          },
+          "qui": "you"
+         }
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ab38adb5-8f16-4a4a-8dbc-f6ec14ca6c9f",
+    "oracleId": "c53d958a-f660-4d2e-87cd-87702f973b3a",
+    "name": "Ghostly Dancers",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "Flying\nWhen this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control.\nEerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 3/1 white Spirit creature token with flying.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Eerie"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "13",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "villainousChoice",
+          "facing": "you",
+          "labels": [
+           "Return an enchantment card from your graveyard to your hand",
+           "unlock a locked door of a Room you control"
+          ],
+          "notVillainous": true
+         },
+         {
+          "type": "returnChoose",
+          "kinds": [
+           {
+            "type": "enchantment"
+           }
+          ],
+          "villain": {
+           "index": 0,
+           "option": 0
+          }
+         },
+         {
+          "type": "porteDeSalle",
+          "villain": {
+           "index": 0,
+           "option": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 3/1 white Spirit creature token with flying.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "types": [
+         "enchantment"
+        ],
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "3",
+           "toughness": "1",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Spirit"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 3/1 white Spirit creature token with flying.",
+       "condition": {
+        "on": "fullyUnlocked",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "3",
+           "toughness": "1",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Spirit"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "11d04a98-6997-4653-9719-e6b215567599",
+    "oracleId": "ec86a45f-046c-4aab-9b82-422c6f39142e",
+    "name": "Ghostly Keybearer",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "Flying\nWhenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "61",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "Room que tu contrôles",
+          "permanent": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "subtype": "Room"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "porteDeSalle",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fe32f667-8d9f-4414-913e-256cbc2fbc45",
+    "oracleId": "4122720b-cad9-4ebb-b458-be71411c21e3",
+    "name": "Glassworks // Shattered Yard",
+    "manaCost": "{2}{R} // {4}{R}",
+    "manaValue": 8,
+    "typeLine": "Enchantment — Room // Enchantment — Room",
+    "oracleText": "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nAt the beginning of your end step, this Room deals 1 damage to each opponent.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "137",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Glassworks",
+      "manaCost": "{2}{R}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469",
+       "normal": "https://cards.scryfall.io/normal/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469",
+       "large": "https://cards.scryfall.io/large/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469"
+      }
+     },
+     {
+      "name": "Shattered Yard",
+      "manaCost": "{4}{R}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "At the beginning of your end step, this Room deals 1 damage to each opponent.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469",
+       "normal": "https://cards.scryfall.io/normal/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469",
+       "large": "https://cards.scryfall.io/large/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/f/e/fe32f667-8d9f-4414-913e-256cbc2fbc45.jpg?1783909469"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.",
+       "condition": {
+        "on": "unlockDoor"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, this Room deals 1 damage to each opponent.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 1,
+          "permanents": [],
+          "players": "opponents"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1ef4b0fb-d4a5-43ce-a079-10d346e194d5",
+    "oracleId": "917dc5a0-071d-4658-ab58-29ac841260f7",
+    "name": "Grave Endeavor",
+    "manaCost": "{5}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Instant",
+    "oracleText": "Roll two d10 and choose one result. Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result. Then each opponent loses X life and you gain X life, where X is the other result.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "24",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 10,
+       "count": 2,
+       "choisir": true
+      },
+      {
+       "type": "reanimerAvecMarqueurs",
+       "mot": "creature",
+       "kind": "+1/+1",
+       "count": {
+        "q": {
+         "dieRoll": true
+        }
+       }
+      },
+      {
+       "type": "life",
+       "who": "opponents",
+       "amount": {
+        "q": {
+         "otherDie": true
+        },
+        "negative": true
+       }
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": {
+        "q": {
+         "otherDie": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cf00b8d3-30bb-44b8-8531-4bfd018acc0c",
+    "oracleId": "ffbf8459-fda2-4c1d-9841-c001c37d2141",
+    "name": "Grudge Keeper",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Zombie Wizard",
+    "oracleText": "Whenever players finish voting, each opponent who voted for a choice you didn't vote for loses 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "28",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever players finish voting, each opponent who voted for a choice you didn't vote for loses 2 life.",
+       "condition": {
+        "on": "voteFini"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": {
+           "votants": "autres"
+          },
+          "amount": -2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8c11a413-7f33-4b63-bdd9-e143e529f56d",
+    "oracleId": "62320290-ac8e-4f92-bb06-3368f66ae0a9",
+    "name": "Keys to the House",
+    "manaCost": "{1}",
+    "manaValue": 1,
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}, Sacrifice this artifact: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\n{3}, {T}, Sacrifice this artifact: Lock or unlock a door of target Room you control. Activate only as a sorcery.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "251",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}, Sacrifice this artifact: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.",
+       "costText": "{1}, {T}, Sacrifice ~",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "search",
+          "types": [
+           "land"
+          ],
+          "to": "hand",
+          "reveal": true,
+          "basic": true
+         },
+         {
+          "type": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{3}, {T}, Sacrifice this artifact: Lock or unlock a door of target Room you control. Activate only as a sorcery.",
+       "costText": "{3}, {T}, Sacrifice ~",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "Room que tu contrôles",
+          "permanent": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "subtype": "Room"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "porteDeSalle",
+          "target": 0,
+          "verrouiller": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "71bf4f19-802d-466a-85f1-2062ae3656a1",
+    "oracleId": "80745dea-2335-43fc-9915-f62e0436e73b",
+    "name": "Lieutenants of the Guard",
+    "manaCost": "{4}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "Council's dilemma — When this creature enters, starting with you, each player votes for strength or numbers. Put a +1/+1 counter on this creature for each strength vote and create a 1/1 white Soldier creature token for each numbers vote.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Council's dilemma"
+    ],
+    "commanderLegality": "legal",
+    "set": "cn2",
+    "collectorNumber": "16",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Council's dilemma — When this creature enters, starting with you, each player votes for strength or numbers. Put a +1/+1 counter on this creature for each strength vote and create a 1/1 white Soldier creature token for each numbers vote.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [
+           "strength",
+           "numbers"
+          ]
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": {
+           "q": {
+            "votes": "strength"
+           }
+          }
+         },
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "votes": "numbers"
+           },
+           "times": 1
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Soldier"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e32b7d4b-60ac-4970-9af0-8c50623f6d64",
+    "oracleId": "0429d146-332f-4fb0-8273-c73679ca6d47",
+    "name": "Magister of Worth",
+    "manaCost": "{4}{W}{B}",
+    "manaValue": 6,
+    "typeLine": "Creature — Angel",
+    "oracleText": "Flying\nWill of the council — When this creature enters, starting with you, each player votes for grace or condemnation. If grace gets more votes, each player returns each creature card from their graveyard to the battlefield. If condemnation gets more votes or the vote is tied, destroy all creatures other than this creature.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Will of the council"
+    ],
+    "commanderLegality": "legal",
+    "set": "c21",
+    "collectorNumber": "223",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Will of the council — When this creature enters, starting with you, each player votes for grace or condemnation. If grace gets more votes, each player returns each creature card from their graveyard to the battlefield. If condemnation gets more votes or the vote is tied, destroy all creatures other than this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [
+           "grace",
+           "condemnation"
+          ]
+         },
+         {
+          "type": "graveyardAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "whose": "any"
+          },
+          "to": "battlefield",
+          "ifVote": {
+           "option": "grace"
+          }
+         },
+         {
+          "type": "destroyAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "exceptSelf": true,
+          "ifVote": {
+           "option": "condemnation",
+           "tie": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6428cddc-2fb6-41af-a643-e83c81dc04f5",
+    "oracleId": "5aafc6c3-14f2-45b1-bd5b-c27760d791dd",
+    "name": "Marina Vendrell",
+    "manaCost": "{W}{U}{B}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Warlock",
+    "oracleText": "When Marina Vendrell enters, reveal the top seven cards of your library. Put all enchantment cards from among them into your hand and the rest on the bottom of your library in a random order.\n{T}: Lock or unlock a door of target Room you control. Activate only as a sorcery.",
+    "colors": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "221",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Marina Vendrell enters, reveal the top seven cards of your library. Put all enchantment cards from among them into your hand and the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "digPicks",
+          "count": 7,
+          "reveal": true,
+          "picks": [
+           {
+            "types": [
+             "enchantment"
+            ],
+            "to": "hand",
+            "all": true
+           }
+          ],
+          "rest": "bottom",
+          "randomOrder": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{T}: Lock or unlock a door of target Room you control. Activate only as a sorcery.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "Room que tu contrôles",
+          "permanent": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "subtype": "Room"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "porteDeSalle",
+          "target": 0,
+          "verrouiller": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1fe7a4f0-d677-4ae2-883c-eb46d0999584",
+    "oracleId": "dfeb1d36-d1d9-43dd-a79f-a98560676bb3",
+    "name": "Messenger Jays",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nCouncil's dilemma — When this creature enters, starting with you, each player votes for feather or quill. Put a +1/+1 counter on this creature for each feather vote and draw a card for each quill vote. For each card drawn this way, discard a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Council's dilemma"
+    ],
+    "commanderLegality": "legal",
+    "set": "cn2",
+    "collectorNumber": "35",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Council's dilemma — When this creature enters, starting with you, each player votes for feather or quill. Put a +1/+1 counter on this creature for each feather vote and draw a card for each quill vote. For each card drawn this way, discard a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "vote",
+          "options": [
+           "feather",
+           "quill"
+          ]
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": {
+           "q": {
+            "votes": "feather"
+           }
+          }
+         },
+         {
+          "type": "discardChoose",
+          "count": 1,
+          "drawFirst": {
+           "q": {
+            "votes": "quill"
+           },
+           "times": 1
+          },
+          "countDrawn": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0d804d47-1f7b-47bd-9eac-aa539eda9af7",
+    "oracleId": "d7b69fd7-e575-4009-8549-f576249ba641",
+    "name": "Model of Unity",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "Whenever players finish voting, you and each opponent who voted for a choice you voted for may scry 2.\n{T}: Add one mana of any color.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "78",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever players finish voting, you and each opponent who voted for a choice you voted for may scry 2.",
+       "condition": {
+        "on": "voteFini"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regardDeChacun",
+          "who": {
+           "votants": "memes",
+           "toi": true
+          },
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cbc051b2-9119-4a12-a8eb-8369954442be",
+    "oracleId": "d4f3d013-d9e3-47bc-a615-b25f2c932b7c",
+    "name": "Non-Human Cannonball",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Artifact Creature — Clown Robot",
+    "oracleText": "When this creature dies, roll a six-sided die. If the result is 4 or less, this creature deals that much damage to you.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "unf",
+    "collectorNumber": "115",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, roll a six-sided die. If the result is 4 or less, this creature deals that much damage to you.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "rollDie",
+          "sides": 6
+         },
+         {
+          "type": "damage",
+          "target": "you",
+          "amount": {
+           "q": {
+            "dieRoll": true
+           }
+          },
+          "ifRoll": {
+           "min": -9007199254740991,
+           "max": 4
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "209c591a-4ab2-4e89-9523-a7b766cf4e51",
+    "oracleId": "50d6fd91-23d3-4d32-804f-6233e4386904",
+    "name": "Ouroboroid",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Plant Wurm",
+    "oracleText": "At the beginning of combat on your turn, put X +1/+1 counters on each creature you control, where X is this creature's power.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "201",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, put X +1/+1 counters on each creature you control, where X is this creature's power.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "567665f3-4227-4f3c-bfbe-4e9576f32b50",
+    "oracleId": "6562ab6b-6f18-42fd-9365-f058a71465cc",
+    "name": "Pair o' Dice Lost",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Roll two six-sided dice. Return any number of cards with total mana value X or less from your graveyard to your hand, where X is the total of those results. Exile Pair o' Dice Lost.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "unf",
+    "collectorNumber": "149",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 6,
+       "count": 2
+      },
+      {
+       "type": "reprendreCartes",
+       "who": "you",
+       "count": "any",
+       "mvTotale": {
+        "q": {
+         "totalDice": true
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "daf5fe01-6f27-4a78-bff0-0bfbb1bbd49f",
+    "oracleId": "85ccae95-92c4-41ff-96fd-dcb515dc568e",
+    "name": "Path of the Animist",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.\nWill of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If chaos gets more votes or the vote is tied, chaos ensues.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Will of the Planeswalkers"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "38",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [
+        "land"
+       ],
+       "to": "battlefield",
+       "reveal": false,
+       "tapped": true,
+       "basic": true,
+       "count": 2
+      },
+      {
+       "type": "shuffle"
+      },
+      {
+       "type": "vote",
+       "options": [
+        "planeswalk",
+        "chaos"
+       ]
+      },
+      {
+       "type": "changerDePlan",
+       "ifVote": {
+        "option": "planeswalk"
+       }
+      },
+      {
+       "type": "chaosEnsues",
+       "ifVote": {
+        "option": "chaos",
+        "tie": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0873cc1c-1285-4c39-936b-78fd8f93f3ad",
+    "oracleId": "602f3203-91ae-423c-8a19-c6c1a5034f27",
+    "name": "Path of the Enigma",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Target player draws four cards.\nWill of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If chaos gets more votes or the vote is tied, chaos ensues.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Will of the Planeswalkers"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "23",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "draw",
+       "who": {
+        "target": 0
+       },
+       "count": 4
+      },
+      {
+       "type": "vote",
+       "options": [
+        "planeswalk",
+        "chaos"
+       ]
+      },
+      {
+       "type": "changerDePlan",
+       "ifVote": {
+        "option": "planeswalk"
+       }
+      },
+      {
+       "type": "chaosEnsues",
+       "ifVote": {
+        "option": "chaos",
+        "tie": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0a33b3de-a666-4ae0-9c82-c12d7887d7a1",
+    "oracleId": "b79c3ae8-ac25-4a16-a981-a41721040fad",
+    "name": "Path of the Ghosthunter",
+    "manaCost": "{X}{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Create X 1/1 white Spirit creature tokens with flying.\nWill of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If chaos gets more votes or the vote is tied, chaos ensues.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Will of the Planeswalkers"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "18",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": "X",
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Spirit"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "vote",
+       "options": [
+        "planeswalk",
+        "chaos"
+       ]
+      },
+      {
+       "type": "changerDePlan",
+       "ifVote": {
+        "option": "planeswalk"
+       }
+      },
+      {
+       "type": "chaosEnsues",
+       "ifVote": {
+        "option": "chaos",
+        "tie": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f0740a86-84eb-4720-b4d7-c5f5e561ddc7",
+    "oracleId": "524e5098-9c6d-43ad-80cb-52fd6d14ef53",
+    "name": "Priest of the Crossing",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Zombie Bird Cleric",
+    "oracleText": "Flying\nAt the beginning of each end step, put X +1/+1 counters on each creature you control, where X is the number of creatures that died under your control this turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "drc",
+    "collectorNumber": "6",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of each end step, put X +1/+1 counters on each creature you control, where X is the number of creatures that died under your control this turn.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "diedThisTurn",
+             "whose": "you"
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "569c914b-95af-428f-a142-6f20e418bc59",
+    "oracleId": "f6d8e6cb-0878-4f2c-9a89-ce84cb4f5bbc",
+    "name": "Rampaging Soulrager",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "This creature gets +3/+0 as long as there are two or more unlocked doors among Rooms you control.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "151",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "portesOuvertes"
+        },
+        "min": 2
+       },
+       "power": 3,
+       "toughness": 0,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ba98a4bd-e217-4dba-aee9-315b4f843cdf",
+    "oracleId": "928bf0d9-89be-462d-aeb7-74a65e95535c",
+    "name": "Reckless Endeavor",
+    "manaCost": "{5}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Roll two d12 and choose one result. Reckless Endeavor deals damage equal to that result to each creature. Then create a number of Treasure tokens equal to the other result.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "33",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 12,
+       "count": 2,
+       "choisir": true
+      },
+      {
+       "type": "damageGroup",
+       "amount": {
+        "q": {
+         "dieRoll": true
+        }
+       },
+       "permanents": [
+        {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       ]
+      },
+      {
+       "type": "namedToken",
+       "name": "Treasure",
+       "count": {
+        "q": {
+         "otherDie": true
+        }
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8b95cc18-128e-45ca-9255-49b15307f271",
+    "oracleId": "9b0607d6-1f24-441f-b310-aa2c148726a7",
+    "name": "Resolute Veggiesaur",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Dinosaur Employee",
+    "oracleText": "Trample\nWhenever you roll your third die each turn, put a +1/+1 counter on this creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "unf",
+    "collectorNumber": "153",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you roll your third die each turn, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "diceRolled",
+        "whose": "you",
+        "rangDuTour": 3
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "94352ffb-d716-484d-b018-4e1c033ef2f3",
+    "oracleId": "d5f31713-d380-42ba-8052-4b8d9beb3958",
+    "name": "Roaring Furnace // Steaming Sauna",
+    "manaCost": "{1}{R} // {3}{U}{U}",
+    "manaValue": 7,
+    "typeLine": "Enchantment — Room // Enchantment — Room",
+    "oracleText": "When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an opponent controls.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nYou have no maximum hand size.\nAt the beginning of your end step, draw a card.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "230",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Roaring Furnace",
+      "manaCost": "{1}{R}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an opponent controls.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438",
+       "normal": "https://cards.scryfall.io/normal/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438",
+       "large": "https://cards.scryfall.io/large/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438"
+      }
+     },
+     {
+      "name": "Steaming Sauna",
+      "manaCost": "{3}{U}{U}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "You have no maximum hand size.\nAt the beginning of your end step, draw a card.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438",
+       "normal": "https://cards.scryfall.io/normal/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438",
+       "large": "https://cards.scryfall.io/large/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/9/4/94352ffb-d716-484d-b018-4e1c033ef2f3.jpg?1783909438"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you unlock this door, this Room deals damage equal to the number of cards in your hand to target creature an opponent controls.",
+       "condition": {
+        "on": "unlockDoor"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, draw a card.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "noMaxHandSize"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b293d4cb-0920-46ef-bf4e-fc6a796df290",
+    "oracleId": "0a8956d0-bd37-4305-8443-4df043796f6e",
+    "name": "Sail into the West",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Will of the council — Starting with you, each player votes for return or embark. If return gets more votes, each player returns up to two cards from their graveyard to their hand, then you exile Sail into the West. If embark gets more votes or the vote is tied, each player may discard their hand and draw seven cards.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Will of the council"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "68",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [
+        "return",
+        "embark"
+       ]
+      },
+      {
+       "type": "reprendreCartes",
+       "who": "all",
+       "count": 2,
+       "auPlus": true,
+       "ifVote": {
+        "option": "return"
+       }
+      },
+      {
+       "type": "exilerCeSort",
+       "ifVote": {
+        "option": "return"
+       }
+      },
+      {
+       "type": "discardHandDraw",
+       "who": "all",
+       "minus": 0,
+       "optional": true,
+       "pioche": 7,
+       "ifVote": {
+        "option": "embark",
+        "tie": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b84e46c2-f3ea-49ff-8f8b-58aa6a1175a4",
+    "oracleId": "9d2aea05-f55c-4355-950f-bfdc4e985e80",
+    "name": "Selvala's Stampede",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for wild or free. Reveal cards from the top of your library until you reveal a creature card for each wild vote. Put those creature cards onto the battlefield, then shuffle the rest into your library. You may put a permanent card from your hand onto the battlefield for each free vote.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Council's dilemma"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "269",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [
+        "wild",
+        "free"
+       ]
+      },
+      {
+       "type": "revelerJusquaNombre",
+       "mot": "creature",
+       "count": {
+        "q": {
+         "votes": "wild"
+        }
+       }
+      },
+      {
+       "type": "poserPermanents",
+       "who": "you",
+       "count": {
+        "q": {
+         "votes": "free"
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5c172f9b-2184-4736-9f90-74ce08596292",
+    "oracleId": "987c1144-69f6-4441-b0a4-d23f931df81f",
+    "name": "Southern Air Temple",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Enchantment — Shrine",
+    "oracleText": "When Southern Air Temple enters, put X +1/+1 counters on each creature you control, where X is the number of Shrines you control.\nWhenever another Shrine you control enters, put a +1/+1 counter on each creature you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "36",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Southern Air Temple enters, put X +1/+1 counters on each creature you control, where X is the number of Shrines you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": {
+           "perPermanent": {
+            "types": [
+             "enchantment"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Shrine"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever another Shrine you control enters, put a +1/+1 counter on each creature you control.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "subtype": "Shrine",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "83ed7ebe-48be-4e6e-a293-b81484f85142",
+    "oracleId": "5f725d51-e133-488c-9ca9-1c7b0523b5bd",
+    "name": "Split Decision",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Will of the council — Choose target instant or sorcery spell. Starting with you, each player votes for denial or duplication. If denial gets more votes, counter the spell. If duplication gets more votes or the vote is tied, copy the spell. You may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Will of the council"
+    ],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "25",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort d'éphémère ou de rituel",
+       "spell": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [
+        "denial",
+        "duplication"
+       ]
+      },
+      {
+       "type": "counter",
+       "target": 0,
+       "ifVote": {
+        "option": "denial"
+       }
+      },
+      {
+       "type": "copyStackSpell",
+       "target": 0,
+       "times": 1,
+       "newTargets": true,
+       "ifVote": {
+        "option": "duplication",
+        "tie": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "20bb8c55-4b0b-425f-8201-b54fa2fdde86",
+    "oracleId": "89a6e876-0b00-4671-9652-766fd7ef9bf2",
+    "name": "The Theorist, Jace Beleren",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Planeswalker — Jace",
+    "oracleText": "At the beginning of each opponent's draw step, you draw a card.\n+1: Create a 1/1 blue Illusion creature token.\n−2: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.\n−6: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "43",
+    "duelLegality": "legal",
+    "loyalty": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of each opponent's draw step, you draw a card.",
+       "condition": {
+        "on": "step",
+        "step": "draw",
+        "whose": "opponent"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "+1: Create a 1/1 blue Illusion creature token.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "U"
+           ],
+           "subtypes": [
+            "Illusion"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−2: For each opponent, return up to one target artifact or creature that player controls to its owner's hand.",
+       "costText": "−2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -2
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact ou créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "artifact",
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          },
+          "upTo": true,
+          "perOpponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "bounce",
+          "target": 0,
+          "fromIndex": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−6: Draw three cards. Then put X +1/+1 counters on each creature you control, where X is the number of cards in your hand.",
+       "costText": "−6",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -6
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 3
+         },
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "a077a046-300b-41d2-b891-c57ebe983ba2",
+    "oracleId": "ef72af33-37fc-48ed-90d8-547c90e1609d",
+    "name": "Trap the Trespassers",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Secret council — Each player secretly votes for a creature you don't control, then those votes are revealed. For each creature with one or more votes, put that many stun counters on it, then tap it. (If a permanent with a stun counter would become untapped, remove one from it instead.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Secret council"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "25",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [],
+       "secret": true,
+       "objets": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "notYou"
+        },
+        "label": "créature d'un adversaire"
+       }
+      },
+      {
+       "type": "objetsVotes",
+       "quoi": "tous",
+       "action": "stunTap"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "955058b2-9758-4797-8ffc-c5fbee619309",
+    "oracleId": "2d47a98b-5700-4096-b080-32df4d79910c",
+    "name": "Travel Through Caradhras",
+    "manaCost": "{5}{G}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Council's dilemma — Starting with you, each player votes for Redhorn Pass or Mines of Moria. For each Redhorn Pass vote, search your library for a basic land card and put it onto the battlefield tapped. If you search your library this way, shuffle. For each Mines of Moria vote, return a card from your graveyard to your hand.\nExile Travel Through Caradhras.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Council's dilemma"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "44",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [
+        "redhorn pass",
+        "mines of moria"
+       ]
+      },
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "basic",
+            "land"
+           ]
+          }
+         ],
+         "max": {
+          "q": {
+           "votes": "redhorn pass"
+          }
+         }
+        }
+       ],
+       "ifVote": {
+        "option": "redhorn pass",
+        "min": 1
+       }
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "battlefield",
+       "tapped": true,
+       "ifVote": {
+        "option": "redhorn pass",
+        "min": 1
+       }
+      },
+      {
+       "type": "topShuffle",
+       "ifVote": {
+        "option": "redhorn pass",
+        "min": 1
+       }
+      },
+      {
+       "type": "reprendreCartes",
+       "who": "you",
+       "count": {
+        "q": {
+         "votes": "mines of moria"
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ce8771cc-1042-47b1-b4fa-459c3eeece04",
+    "oracleId": "58d944fb-d1ba-4141-baaf-37dd10978656",
+    "name": "Truth or Consequences",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Secret council — Each player secretly votes for truth or consequences, then those votes are revealed. You draw cards equal to the number of truth votes. Then choose an opponent at random. Truth or Consequences deals 3 damage to that player for each consequences vote.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Secret council"
+    ],
+    "commanderLegality": "legal",
+    "set": "who",
+    "collectorNumber": "163",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "vote",
+       "options": [
+        "truth",
+        "consequences"
+       ],
+       "secret": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": {
+        "q": {
+         "votes": "truth"
+        }
+       }
+      },
+      {
+       "type": "adversaireAuHasard"
+      },
+      {
+       "type": "damage",
+       "target": "event",
+       "amount": {
+        "q": {
+         "votes": "consequences"
+        },
+        "times": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0445def0-8921-4579-912f-035d9fbce3c0",
+    "oracleId": "4ba1f2c5-6456-4809-a563-fd5bd311869a",
+    "name": "Valiant Endeavor",
+    "manaCost": "{4}{W}{W}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Roll two d6 and choose one result. Destroy each creature with power greater than or equal to that result. Then create a number of 2/2 white Knight creature tokens with vigilance equal to the other result.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "13",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 6,
+       "count": 2,
+       "choisir": true
+      },
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "forceMin": {
+        "q": {
+         "dieRoll": true
+        }
+       }
+      },
+      {
+       "type": "token",
+       "count": {
+        "q": {
+         "otherDie": true
+        }
+       },
+       "token": {
+        "power": "2",
+        "toughness": "2",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Knight"
+        ],
+        "keywords": [
+         "Vigilance"
+        ],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bfa1bd2f-25bd-4fbd-877b-cef00ab7f92f",
+    "oracleId": "d94ff0b8-5499-4eeb-80f0-20c7fbf07499",
+    "name": "Voja, Jaws of the Conclave",
+    "manaCost": "{2}{R}{G}{W}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Wolf",
+    "oracleText": "Vigilance, trample, ward {3}\nWhenever Voja attacks, put X +1/+1 counters on each creature you control, where X is the number of Elves you control. Draw a card for each Wolf you control.",
+    "colors": [
+     "G",
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Vigilance",
+     "Trample",
+     "Ward"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "432",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Ward {3}",
+       "condition": {
+        "on": "targeted"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "mana": "{3}"
+       }
+      },
+      {
+       "text": "Whenever Voja attacks, put X +1/+1 counters on each creature you control, where X is the number of Elves you control. Draw a card for each Wolf you control.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": {
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Elf"
+           }
+          }
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": {
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Wolf"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "349d0255-52b9-4998-ad4b-909a593c3071",
+    "oracleId": "2c4ee0df-e720-475b-aa04-e6394f3d708f",
+    "name": "Wild Endeavor",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Roll two d4 and choose one result. Create a number of 3/3 green Beast creature tokens equal to that result. Then search your library for a number of basic land cards equal to the other result, put them onto the battlefield tapped, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "43",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "rollDie",
+       "sides": 4,
+       "count": 2,
+       "choisir": true
+      },
+      {
+       "type": "token",
+       "count": {
+        "q": {
+         "dieRoll": true
+        }
+       },
+       "token": {
+        "power": "3",
+        "toughness": "3",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Beast"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "basic",
+            "land"
+           ]
+          }
+         ],
+         "max": {
+          "q": {
+           "otherDie": true
+          }
+         }
+        }
+       ]
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "battlefield",
+       "tapped": true
+      },
+      {
+       "type": "topShuffle"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

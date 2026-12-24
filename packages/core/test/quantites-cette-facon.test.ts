@@ -37,12 +37,12 @@ describe("« this way » : lecture", () => {
   }
   it("vocabulaire", () => {
     expect(thisWayOf("creature destroyed this way")).toEqual({ from: "battlefield", destroyed: true, types: ["Creature"] });
-    expect(thisWayOf("land card discarded this way")).toEqual({ from: "hand", to: "graveyard", types: ["Land"] });
+    expect(thisWayOf("land card discarded this way")).toEqual({ from: "hand", discarded: true, types: ["Land"] });
     expect(thisWayOf("nonland card exiled from their hand this way")).toEqual({ to: "exile", from: "hand", notTypes: ["Land"] });
     expect(thisWayOf("card revealed this way")).toBeNull();
   });
   it("condition « If a land card is discarded this way » et « For each … this way, » en tête", () => {
-    expect(parseSpellEffects(CARDS["Psychic Miasma"]!.oracleText, "Psychic Miasma").effects[1]).toMatchObject({ type: "returnSelf", ifThisWay: { from: "hand", to: "graveyard", types: ["Land"] } });
+    expect(parseSpellEffects(CARDS["Psychic Miasma"]!.oracleText, "Psychic Miasma").effects[1]).toMatchObject({ type: "returnSelf", ifThisWay: { from: "hand", discarded: true, types: ["Land"] } });
     expect(parseSpellEffects("Mill three cards. For each creature card milled this way, create a 2/2 black Zombie creature token.", "Exemple").effects[1]).toMatchObject({
       type: "token",
       count: { q: { thisWay: { from: "library", to: "graveyard", types: ["Creature"] } } },

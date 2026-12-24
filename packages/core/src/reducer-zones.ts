@@ -21,7 +21,7 @@ import { V } from "./reducer-variables.js";
 import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
-import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
+import { controlsCommander, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
@@ -129,6 +129,18 @@ export const FINALITY = "finality";
 
 
 /**
+ * Note la défausse dans le journal de la résolution en cours (« discarded this way »). Partie vers une zone cachée sans être
+ * révélée, la carte n'a plus de caractéristiques (701.9c).
+ */
+function noteDiscarded(cardId: CardInstanceId, hidden = false): void {
+  const move = [...(V.moveJournal ?? [])].reverse().find((m) => m.cardId === cardId && m.from === "hand");
+  if (!move) return;
+  move.discarded = true;
+  if (hidden) move.typeLine = "";
+}
+
+
+/**
  * Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis.
  * `cost` : défausse payée en coût (ou imposée par la taille maximale de main), qui n'est pas « causée par un effet » (Library of Leng).
  */
@@ -153,6 +165,7 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
   if (where === "madness") {
     const exiled = moveCardTo(g, cardId, "exile", "top");
     if (exiled.zone === "exile") {
+      noteDiscarded(cardId);
       log(g, null, `${cardName(g, exiled)} est défaussée en exil (folie).`);
       emit(g, { type: "discarded", playerId, cardId, ...cause });
       emit(g, { type: "madnessExiled", cardId });
@@ -163,12 +176,14 @@ export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?:
     const name = cardName(g, c);
     const moved = moveCardTo(g, cardId, "library", "top");
     if (moved.zone === "library") {
+      noteDiscarded(cardId, true);
       log(g, null, `${name} est défaussée sur le dessus de la bibliothèque de ${g.players[playerId]!.name}.`);
       emit(g, { type: "discarded", playerId, cardId, ...cause });
       return moved.instanceId;
     }
   }
   const moved = moveCardTo(g, cardId, "graveyard", "top");
+  noteDiscarded(cardId);
   if (moved.zone === "graveyard") {
     editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "discard" };
     emit(g, { type: "discarded", playerId, cardId, ...cause });
@@ -405,7 +420,6 @@ export function moveCardTo(
     card.cardId = card.originalCardId;
     delete card.originalCardId;
     delete card.bestowed;
-    delete card.unlocked;
   }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
   // The Eighth Doctor : « If this permanent would leave the battlefield… » ne vaut que pour le permanent que devient le sort.
@@ -585,6 +599,12 @@ export function moveCardTo(
     card.cardId = card.copyBaseId;
     delete card.copyBaseId;
   }
+  // 709.5c : hors du champ de bataille, une Salle retrouve ses deux moitiés et perd ses désignations.
+  if (to !== "battlefield") {
+    const salle = g.cardData[card.cardId]?.salle;
+    if (salle) card.cardId = salle;
+    delete card.unlocked;
+  }
   const wasPublic = isVisibleToAll(card);
   removeFromZone(g, card);
   if (from === "exile") {
@@ -680,6 +700,7 @@ export function moveCardTo(
     }
     card.summoningSick = true;
     card.enteredTurn = g.turn.number;
+    card.enteredUnder = card.controllerId;
     const enteringData = g.cardData[card.cardId];
     const enteringPlayer = g.players[card.controllerId];
     if (enteringPlayer && !card.faceDown && /\bLand\b/.test(enteringData?.typeLine ?? "")) {
@@ -1017,8 +1038,9 @@ export function moveCardTo(
   if (card.faceDown && options.faceDownAs) card.faceDownAs = options.faceDownAs;
   else delete card.faceDownAs;
   // Salles (709.5d) : la moitié lancée arrive déverrouillée ; sinon aucune porte ne l'est.
-  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && isRoomData(g.cardData[card.originalCardId ?? card.cardId])) {
-    const cast = from === "stack" && !card.ability ? card.faceIndex : -1;
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && roomBase(g, card)) {
+    // Arrivée en copie d'une Salle (Copy Enchantment) : ce n'est pas une moitié de Salle qui a été lancée.
+    const cast = from === "stack" && !card.ability && !card.copyBaseId ? card.faceIndex : -1;
     setRoomDoors(g, card, [cast === 0, cast === 1]);
     // 709.5h : la porte donnée en arrivant déclenche aussi « When you unlock this door ».
     if (cast === 0 || cast === 1) emit(g, { type: "doorUnlocked", playerId: card.controllerId, cardId: card.instanceId, door: cast, full: false });

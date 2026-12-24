@@ -1,0 +1,509 @@
+[
+ {
+  "name": "Council's Judgment",
+  "typeLine": "Sorcery",
+  "oracleText": "Will of the council — Starting with you, each player votes for a nonland permanent you don't control. Exile each permanent with the most votes or tied for most votes.",
+  "manaCost": "{1}{W}{W}",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Custodi Squire",
+  "typeLine": "Creature — Spirit Cleric",
+  "oracleText": "Flying\nWill of the council — When this creature enters, starting with you, each player votes for an artifact, creature, or enchantment card in your graveyard. Return each card with the most votes or tied for most votes to your hand.",
+  "manaCost": "{4}{W}",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Trap the Trespassers",
+  "typeLine": "Instant",
+  "oracleText": "Secret council — Each player secretly votes for a creature you don't control, then those votes are revealed. For each creature with one or more votes, put that many stun counters on it, then tap it. (If a permanent with a stun counter would become untapped, remove one from it instead.)",
+  "manaCost": "{2}{U}",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Círdan the Shipwright",
+  "typeLine": "Legendary Creature — Elf Noble",
+  "oracleText": "Vigilance\nSecret council — Whenever Círdan enters or attacks, each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received. Each player who received no votes may put a permanent card from their hand onto the battlefield.",
+  "manaCost": "{3}{G}{U}",
+  "power": "3",
+  "toughness": "4",
+  "colors": [
+   "G",
+   "U"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Council Guardian",
+  "typeLine": "Creature — Giant Soldier",
+  "oracleText": "Will of the council — When this creature enters, starting with you, each player votes for blue, black, red, or green. This creature gains protection from each color with the most votes or tied for most votes.",
+  "manaCost": "{5}{W}",
+  "power": "5",
+  "toughness": "5",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 6
+ },
+ {
+  "name": "Brago's Representative",
+  "typeLine": "Creature — Human Advisor",
+  "oracleText": "While voting, you get an additional vote. (The votes can be for different choices or for the same choice.)",
+  "manaCost": "{2}{W}",
+  "power": "1",
+  "toughness": "4",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Magister of Worth",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nWill of the council — When this creature enters, starting with you, each player votes for grace or condemnation. If grace gets more votes, each player returns each creature card from their graveyard to the battlefield. If condemnation gets more votes or the vote is tied, destroy all creatures other than this creature.",
+  "manaCost": "{4}{W}{B}",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "B",
+   "W"
+  ],
+  "manaValue": 6
+ },
+ {
+  "name": "Sail into the West",
+  "typeLine": "Instant",
+  "oracleText": "Will of the council — Starting with you, each player votes for return or embark. If return gets more votes, each player returns up to two cards from their graveyard to their hand, then you exile Sail into the West. If embark gets more votes or the vote is tied, each player may discard their hand and draw seven cards.",
+  "manaCost": "{2}{G}{U}",
+  "colors": [
+   "G",
+   "U"
+  ],
+  "manaValue": 4
+ },
+ {
+  "name": "Travel Through Caradhras",
+  "typeLine": "Sorcery",
+  "oracleText": "Council's dilemma — Starting with you, each player votes for Redhorn Pass or Mines of Moria. For each Redhorn Pass vote, search your library for a basic land card and put it onto the battlefield tapped. If you search your library this way, shuffle. For each Mines of Moria vote, return a card from your graveyard to your hand.\nExile Travel Through Caradhras.",
+  "manaCost": "{5}{G}",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 6
+ },
+ {
+  "name": "Truth or Consequences",
+  "typeLine": "Sorcery",
+  "oracleText": "Secret council — Each player secretly votes for truth or consequences, then those votes are revealed. You draw cards equal to the number of truth votes. Then choose an opponent at random. Truth or Consequences deals 3 damage to that player for each consequences vote.",
+  "manaCost": "{2}{U}{R}",
+  "colors": [
+   "R",
+   "U"
+  ],
+  "manaValue": 4
+ },
+ {
+  "name": "Split Decision",
+  "typeLine": "Instant",
+  "oracleText": "Will of the council — Choose target instant or sorcery spell. Starting with you, each player votes for denial or duplication. If denial gets more votes, counter the spell. If duplication gets more votes or the vote is tied, copy the spell. You may choose new targets for the copy.",
+  "manaCost": "{1}{U}",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Selvala's Stampede",
+  "typeLine": "Sorcery",
+  "oracleText": "Council's dilemma — Starting with you, each player votes for wild or free. Reveal cards from the top of your library until you reveal a creature card for each wild vote. Put those creature cards onto the battlefield, then shuffle the rest into your library. You may put a permanent card from your hand onto the battlefield for each free vote.",
+  "manaCost": "{4}{G}{G}",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 6
+ },
+ {
+  "name": "Expropriate",
+  "typeLine": "Sorcery",
+  "oracleText": "Council's dilemma — Starting with you, each player votes for time or money. For each time vote, take an extra turn after this one. For each money vote, choose a permanent owned by the voter and gain control of it. Exile Expropriate.",
+  "manaCost": "{7}{U}{U}",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 9
+ },
+ {
+  "name": "Capital Punishment",
+  "typeLine": "Sorcery",
+  "oracleText": "Council's dilemma — Starting with you, each player votes for death or taxes. Each opponent sacrifices a creature of their choice for each death vote and discards a card for each taxes vote.",
+  "manaCost": "{4}{B}{B}",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 6
+ },
+ {
+  "name": "Grudge Keeper",
+  "typeLine": "Creature — Zombie Wizard",
+  "oracleText": "Whenever players finish voting, each opponent who voted for a choice you didn't vote for loses 2 life.",
+  "manaCost": "{1}{B}",
+  "power": "2",
+  "toughness": "1",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Erestor of the Council",
+  "typeLine": "Legendary Creature — Elf Noble",
+  "oracleText": "Whenever players finish voting, each opponent who voted for a choice you voted for creates a Treasure token. You scry X, where X is the number of opponents who voted for a choice you didn't vote for. Draw a card.",
+  "manaCost": "{1}{G}{U}",
+  "power": "2",
+  "toughness": "4",
+  "colors": [
+   "G",
+   "U"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Model of Unity",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever players finish voting, you and each opponent who voted for a choice you voted for may scry 2.\n{T}: Add one mana of any color.",
+  "manaCost": "{3}",
+  "colors": [],
+  "manaValue": 3
+ },
+ {
+  "name": "Galadriel, Elven-Queen",
+  "typeLine": "Legendary Creature — Elf Noble",
+  "oracleText": "Will of the council — At the beginning of combat on your turn, if another Elf entered the battlefield under your control this turn, starting with you, each player votes for dominion or guidance. If dominion gets more votes, the Ring tempts you, then you put a +1/+1 counter on your Ring-bearer. If guidance gets more votes or the vote is tied, draw a card.",
+  "manaCost": "{2}{G}{U}",
+  "power": "4",
+  "toughness": "5",
+  "colors": [
+   "G",
+   "U"
+  ],
+  "manaValue": 4
+ },
+ {
+  "name": "Fateful Tempest",
+  "typeLine": "Sorcery",
+  "oracleText": "Council's dilemma — Starting with you, each player votes for past or present. You mill a card for each past vote, then Fateful Tempest deals damage to each opponent equal to the total mana value of cards milled this way. Exile the top card of your library for each present vote. Until the end of your next turn, you may play the exiled cards.",
+  "manaCost": "{2}{R}",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Tyrant's Choice",
+  "typeLine": "Sorcery",
+  "oracleText": "Will of the council — Starting with you, each player votes for death or torture. If death gets more votes, each opponent sacrifices a creature of their choice. If torture gets more votes or the vote is tied, each opponent loses 4 life.",
+  "manaCost": "{1}{B}",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Arcane Endeavor",
+  "typeLine": "Sorcery",
+  "oracleText": "Roll two d8 and choose one result. Draw cards equal to that result. Then you may cast an instant or sorcery spell with mana value less than or equal to the other result from your hand without paying its mana cost.",
+  "manaCost": "{5}{U}{U}",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 7
+ },
+ {
+  "name": "Valiant Endeavor",
+  "typeLine": "Sorcery",
+  "oracleText": "Roll two d6 and choose one result. Destroy each creature with power greater than or equal to that result. Then create a number of 2/2 white Knight creature tokens with vigilance equal to the other result.",
+  "manaCost": "{4}{W}{W}",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 6
+ },
+ {
+  "name": "Wild Endeavor",
+  "typeLine": "Sorcery",
+  "oracleText": "Roll two d4 and choose one result. Create a number of 3/3 green Beast creature tokens equal to that result. Then search your library for a number of basic land cards equal to the other result, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{4}{G}{G}",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 6
+ },
+ {
+  "name": "Grave Endeavor",
+  "typeLine": "Instant",
+  "oracleText": "Roll two d10 and choose one result. Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result. Then each opponent loses X life and you gain X life, where X is the other result.",
+  "manaCost": "{5}{B}{B}",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 7
+ },
+ {
+  "name": "Reckless Endeavor",
+  "typeLine": "Sorcery",
+  "oracleText": "Roll two d12 and choose one result. Reckless Endeavor deals damage equal to that result to each creature. Then create a number of Treasure tokens equal to the other result.",
+  "manaCost": "{5}{R}{R}",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 7
+ },
+ {
+  "name": "Pair o' Dice Lost",
+  "typeLine": "Instant",
+  "oracleText": "Roll two six-sided dice. Return any number of cards with total mana value X or less from your graveyard to your hand, where X is the total of those results. Exile Pair o' Dice Lost.",
+  "manaCost": "{3}{G}{G}",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Circuits Act",
+  "typeLine": "Sorcery",
+  "oracleText": "Roll three six-sided dice. For each different result, create a 1/1 white Clown Robot artifact creature token.",
+  "manaCost": "{2}{R}",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Clown Car",
+  "typeLine": "Artifact — Vehicle",
+  "oracleText": "When this Vehicle enters, roll X six-sided dice. For each odd result, create a 1/1 white Clown Robot artifact creature token. For each even result, put a +1/+1 counter on this Vehicle.\nCrew 2",
+  "manaCost": "{X}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [],
+  "manaValue": 0
+ },
+ {
+  "name": "Wyll, Blade of Frontiers",
+  "typeLine": "Legendary Creature — Human Warlock",
+  "oracleText": "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.\nWhenever you roll one or more dice, put a +1/+1 counter on Wyll.\nChoose a Background (You can have a Background as a second commander.)",
+  "manaCost": "{1}{R}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Brazen Dwarf",
+  "typeLine": "Creature — Dwarf Shaman",
+  "oracleText": "Whenever you roll one or more dice, this creature deals 1 damage to each opponent.",
+  "manaCost": "{1}{R}",
+  "power": "1",
+  "toughness": "3",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Resolute Veggiesaur",
+  "typeLine": "Creature — Dinosaur Employee",
+  "oracleText": "Trample\nWhenever you roll your third die each turn, put a +1/+1 counter on this creature.",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Dissatisfied Customer",
+  "typeLine": "Creature — Vampire Guest",
+  "oracleText": "Flying, haste\nWhen this creature enters, roll a six-sided die. If the result is 3 or less, you lose that much life.",
+  "manaCost": "{2}{B}",
+  "power": "2",
+  "toughness": "1",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Boing!",
+  "typeLine": "Instant",
+  "oracleText": "Return target creature to its owner's hand, then roll a six-sided die. If the result is 3 or less, scry a number of cards equal to the result.",
+  "manaCost": "{1}{U}",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Marina Vendrell",
+  "typeLine": "Legendary Creature — Human Warlock",
+  "oracleText": "When Marina Vendrell enters, reveal the top seven cards of your library. Put all enchantment cards from among them into your hand and the rest on the bottom of your library in a random order.\n{T}: Lock or unlock a door of target Room you control. Activate only as a sorcery.",
+  "manaCost": "{W}{U}{B}{R}{G}",
+  "power": "3",
+  "toughness": "5",
+  "colors": [
+   "B",
+   "G",
+   "R",
+   "U",
+   "W"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Keys to the House",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}, Sacrifice this artifact: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\n{3}, {T}, Sacrifice this artifact: Lock or unlock a door of target Room you control. Activate only as a sorcery.",
+  "manaCost": "{1}",
+  "colors": [],
+  "manaValue": 1
+ },
+ {
+  "name": "Ghostly Keybearer",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control.",
+  "manaCost": "{3}{U}",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 4
+ },
+ {
+  "name": "Messenger Jays",
+  "typeLine": "Creature — Bird",
+  "oracleText": "Flying\nCouncil's dilemma — When this creature enters, starting with you, each player votes for feather or quill. Put a +1/+1 counter on this creature for each feather vote and draw a card for each quill vote. For each card drawn this way, discard a card.",
+  "manaCost": "{4}{U}",
+  "power": "2",
+  "toughness": "1",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Rampaging Soulrager",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "This creature gets +3/+0 as long as there are two or more unlocked doors among Rooms you control.",
+  "manaCost": "{2}{R}",
+  "power": "1",
+  "toughness": "4",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Smoky Lounge // Misty Salon",
+  "typeLine": "Enchantment — Room // Enchantment — Room",
+  "oracleText": "",
+  "manaCost": "{2}{R} // {3}{U}",
+  "colors": [
+   "R",
+   "U"
+  ],
+  "manaValue": 7,
+  "faces": [
+   {
+    "name": "Smoky Lounge",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "At the beginning of your first main phase, add {R}{R}. Spend this mana only to cast Room spells and unlock doors.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{2}{R}",
+    "colors": []
+   },
+   {
+    "name": "Misty Salon",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "When you unlock this door, create an X/X blue Spirit creature token with flying, where X is the number of unlocked doors among Rooms you control.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{3}{U}",
+    "colors": []
+   }
+  ]
+ },
+ {
+  "name": "Glassworks // Shattered Yard",
+  "typeLine": "Enchantment — Room // Enchantment — Room",
+  "oracleText": "",
+  "manaCost": "{2}{R} // {4}{R}",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 8,
+  "faces": [
+   {
+    "name": "Glassworks",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "When you unlock this door, this Room deals 4 damage to target creature an opponent controls.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{2}{R}",
+    "colors": []
+   },
+   {
+    "name": "Shattered Yard",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "At the beginning of your end step, this Room deals 1 damage to each opponent.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{4}{R}",
+    "colors": []
+   }
+  ]
+ },
+ {
+  "name": "Dazzling Theater // Prop Room",
+  "typeLine": "Enchantment — Room // Enchantment — Room",
+  "oracleText": "",
+  "manaCost": "{3}{W} // {2}{W}",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 7,
+  "faces": [
+   {
+    "name": "Dazzling Theater",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "Creature spells you cast have convoke. (Your creatures can help cast those spells. Each creature you tap while casting a creature spell pays for {1} or one mana of that creature's color.)\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{3}{W}",
+    "colors": []
+   },
+   {
+    "name": "Prop Room",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "Untap each creature you control during each other player's untap step.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{2}{W}",
+    "colors": []
+   }
+  ]
+ },
+ {
+  "name": "Pili-Pala",
+  "typeLine": "Artifact Creature — Scarecrow",
+  "oracleText": "Flying\n{2}, {Q}: Add one mana of any color. ({Q} is the untap symbol.)",
+  "manaCost": "{2}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [],
+  "manaValue": 2
+ }
+]

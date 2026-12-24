@@ -2,7 +2,7 @@ import { areTeammates } from "./modes.js";
 import { matchesPermanent, permanentLabel, type Effect, type Target } from "./effects.js";
 import { isCreature } from "./combat.js";
 import { type PlayerState } from "./types.js";
-import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
+import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, objetsDuVote, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
 import { atBottomRoom, cardName, log, names, plural, ventureOptions } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
@@ -251,27 +251,28 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   if (effect.type === "vote") {
     if (card.choices?.[index]) return false;
     const voters = voteParticipants(g, controller.id, effect);
-    for (const [seat, p] of voters.entries()) {
+    for (const [seat, { joueur: p, extra, facultatif }] of voters.entries()) {
       const key = voteKey(index, seat);
       if (card.choices?.[key]) continue;
       // Les votes déjà exprimés sont publics (701.38) : l'interface en montre le décompte ; un vote secret ne montre rien avant la révélation.
       const votes = effect.secret
         ? []
-        : voters.flatMap((v, s) => {
-            const said = card.choices?.[voteKey(index, s)]?.[0]?.slice(WORD_OPTION.length);
-            return said ? [{ name: v.name, option: said }] : [];
+        : voters.flatMap(({ joueur: v }, s) => {
+            const said = card.choices?.[voteKey(index, s)]?.[0];
+            return said ? [{ name: v.name, option: said.startsWith(WORD_OPTION) ? said.slice(WORD_OPTION.length) : said }] : [];
           });
-      const extra = seat > 0 && voters[seat - 1]?.id === p.id;
       if (effect.secret) card.secretVotes = true;
-      if (effect.forCreature) {
-        // Vault 11 : une créature sur le champ de bataille, ou aucune (« up to one creature »).
-        const creatures = Object.values(g.cards).filter((c) => c.zone === "battlefield" && isCreature(g, c)).map((c) => c.instanceId);
-        card.cardChoice = { index: key, options: [...creatures, `${WORD_OPTION}${extra ? NO_EXTRA_VOTE : NO_CREATURE_VOTE}`], min: 1, max: 1, label: `${p.name}, ${extra ? "vote secret supplémentaire" : "vote secret"} : une créature (ou aucune)`, playerId: p.id, kind: "vote", votes };
+      const vote = `vote${effect.secret ? " secret" : ""}${extra ? " supplémentaire" : ""}`;
+      if (effect.objets) {
+        const ids = objetsDuVote(g, effect.objets, controller.id);
+        const rien = facultatif ? NO_EXTRA_VOTE : effect.objets.facultatif ? NO_CREATURE_VOTE : null;
+        // 101.3 : aucun objet possible, pas de vote.
+        if (ids.length === 0 && !effect.objets.facultatif) break;
+        card.cardChoice = { index: key, options: [...ids, ...(rien ? [`${WORD_OPTION}${rien}`] : [])], min: 1, max: 1, label: `${p.name}, ${vote} : ${effect.objets.label}${effect.objets.facultatif ? " (ou aucune)" : ""}`, playerId: p.id, kind: "vote", votes };
         return true;
       }
       const options = voteOptionsFor(g, effect, p);
-      const what = effect.voters === "opponents" ? "choix secret" : effect.secret ? (extra ? "vote secret supplémentaire" : "vote secret") : extra ? "vote supplémentaire" : "vote";
-      card.cardChoice = { index: key, options: [...options, ...(extra ? [NO_EXTRA_VOTE] : [])].map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: `${p.name}, ${what} : ${options.join(" ou ")}`, playerId: p.id, kind: "vote", votes };
+      card.cardChoice = { index: key, options: [...options, ...(facultatif ? [NO_EXTRA_VOTE] : [])].map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: `${p.name}, ${effect.voters === "opponents" ? "choix secret" : vote} : ${options.join(" ou ")}`, playerId: p.id, kind: "vote", votes };
       return true;
     }
     card.choices = { ...(card.choices ?? {}), [index]: [] };

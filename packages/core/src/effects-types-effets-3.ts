@@ -1,3 +1,4 @@
+import type { ObjetsVote } from "./effects-types-effets-10.js";
 import { amount } from "./effects-filters.js";
 import { type Effect, type Unless } from "./effects-types-condition.js";
 import { type Amount, type FaceDownAs, type VillainFacing, type Who } from "./effects-types-quantites.js";
@@ -109,12 +110,12 @@ export type EffectPart3 =
       options: string[];
       /** Conseil secret (Mob Verdict), Prisoner's Dilemma : les votes sont exprimés en secret, puis révélés ensemble. */
       secret?: boolean;
-      /** « votes for another player » : les options sont les autres joueurs. */
-      forPlayer?: boolean;
+      /** « votes for another player » : les options sont les autres joueurs ; `any` : « votes for a player » (soi-même compris). */
+      forPlayer?: boolean | "any";
       /** Prisoner's Dilemma : « each opponent secretly chooses » (un choix, pas un vote : pas de vote supplémentaire, 701.38d). */
       voters?: "opponents";
-      /** Vault 11 : « votes for up to one creature » (les options sont les créatures sur le champ de bataille, ou aucune). */
-      forCreature?: boolean;
+      /** Vault 11 : « votes for up to one creature », Council's Judgment : « votes for a nonland permanent you don't control » (options relevées avant le premier vote). */
+      objets?: ObjetsVote;
     }
   /** Vault 11 : « If no creature got votes, each player draws a card. Otherwise, destroy each creature with the most votes or tied for most votes. » */
   | { type: "voteCreatureOutcome" }
@@ -157,7 +158,7 @@ export type EffectPart3 =
   | { type: "exileCounterToHand"; counter: string }
   | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
-  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
+  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Les cinq « Endeavor » : « Roll two d6 and choose one result » : le résultat choisi, puis « the other result ». */ choisir?: true; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
   /** Delina : « You may roll again » (706.3c) : relancer le même dé, avec les mêmes modificateurs, et relire la table. */
   | { type: "rollAgain"; optional?: boolean }
   /** Tevesh Szat, Doom of Fools −10 : « Put all commanders from the command zone onto the battlefield under your control. » (903.3). */

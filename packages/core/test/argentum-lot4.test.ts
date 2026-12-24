@@ -94,9 +94,9 @@ describe("Donjons et initiative (lot 4 argentum)", () => {
     [g, fodder] = put(g, "p1", creature("Sacrifiée", 1, 1));
     g = ventureOnce(g, spell, "Oubliette");
     expect(g.players.p1!.dungeon!.room).toBe("Oubliette");
-    for (let id = pending(g); id; id = pending(g)) {
-      const options = g.cards[id]!.cardChoice!.options;
-      g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: id, cardIds: [options.includes(fodder) ? fodder : options[0]!] }));
+    while (g.replacementChoice) {
+      const { options } = g.replacementChoice;
+      g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: options.some((o) => o.id === fodder) ? fodder : options[0]!.id }));
     }
     expect(g.cards[fodder]!.zone).toBe("graveyard");
     expect(hasKeyword(g, g.cards[stalker]!, "Double strike")).toBe(false);

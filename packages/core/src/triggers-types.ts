@@ -45,7 +45,9 @@ export type TriggerEvent =
   /** Pile ou face gagné ou perdu (705.2) : Tavern Scoundrel, Chance Encounter (« whenever you win a coin flip »). */
   | { type: "coinFlip"; playerId: PlayerId; won: boolean }
   /** Dés lancés (706) : « whenever you roll one or more dice » ; aussi le dé planaire (706.7). Un seul événement par instruction de lancer. */
-  | { type: "diceRolled"; playerId: PlayerId; /** Résultat du dé (706.2), pour « whenever you roll a 4 or higher ». */ amount?: number }
+  | { type: "diceRolled"; playerId: PlayerId; /** Résultat du dé (706.2), pour « whenever you roll a 4 or higher ». */ amount?: number; /** Rang du dé dans l'instruction (« one or more dice » : le premier seulement) et dans le tour (« your third die each turn »), et tous les résultats. */ rang?: number; duTour?: number; resultats?: number[] }
+  /** 701.38 : tous les votes d'un effet sont exprimés (« whenever players finish voting »). */
+  | { type: "voteFini"; voteBy: Record<PlayerId, string[]> }
   /** L'Anneau tente un joueur (701.54) ; `bearer` : la créature choisie comme porteur, s'il y en a une. */
   | { type: "ringTempted"; playerId: PlayerId; bearer?: CardInstanceId }
   /** Le marqueur d'aventure entre dans une salle de donjon (309.4c) : `cardId` est le donjon dans la zone de commandement. */
@@ -301,7 +303,8 @@ type TriggerConditionBase =
   | { on: "blockersDeclared" }
   /** « Whenever you win a coin flip » (`won`) / « Whenever you lose a coin flip » (`won: false`) / « Whenever a player flips a coin ». */
   | { on: "coinFlip"; whose: Whose; won?: boolean }
-  | { on: "diceRolled"; whose: Whose; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number; /** Atomwheel Acrobats : « you roll a 1 or 2 ». */ max?: number }
+  | { on: "voteFini" }
+  | { on: "diceRolled"; whose: Whose; /** « one or more dice » : une fois par instruction de lancer. */ groupe?: true; /** « your third die each turn ». */ rangDuTour?: number; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number; /** Atomwheel Acrobats : « you roll a 1 or 2 ». */ max?: number }
   /** « Whenever the Ring tempts you » ; `chosen` : « Whenever you choose a creature as your Ring-bearer ». */
   | { on: "ringTempted"; whose: Whose; chosen?: boolean }
   /** Capacité de salle de donjon : « When you venture into this room ». */
