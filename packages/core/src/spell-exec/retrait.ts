@@ -537,7 +537,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "phaseOutProliferated": {
-      const list = (source.choices?.[effects.indexOf(effect)] ?? []).flatMap((id) => (g.cards[id]?.zone === "battlefield" ? [g.cards[id]!] : []));
+      // « that had a counter put on them this way » : pas ceux dont le marqueur a été empêché ou remplacé par rien (Solemnity, Vorinclex).
+      const list = (source.choices?.[effects.indexOf(effect)] ?? []).flatMap((id) => (state.proliferes?.includes(id) && g.cards[id]?.zone === "battlefield" ? [g.cards[id]!] : []));
       if (list.length > 0) phaseOut(g, list);
       break;
     }

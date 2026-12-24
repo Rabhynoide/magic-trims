@@ -4,7 +4,7 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -259,6 +259,15 @@ export function creatureStats(g: GameState, card: CardInstance): { power: number
   // Face cachée : 2/2 de base (708.2) ; ensuite les effets passent par les couches 7a à 7d (règle 613.4).
   const printed = card.faceDown ? { power: 2, toughness: 2 } : { power: toNumber(faceOf(g, card).power), toughness: toNumber(faceOf(g, card).toughness) };
   return computePT(g, card, printed);
+}
+
+/** La force d'une carte ou d'un sort hors du champ de bataille : une force « * » se lit avec la capacité de définition de la carte, active dans toutes les zones (208.2a, 604.3). */
+export function forceHorsJeu(g: GameState, card: CardInstance): number {
+  if (card.faceDown) return 2;
+  const imprimee = faceOf(g, card).power ?? "";
+  if (/^-?\d+$/.test(imprimee)) return Number(imprimee);
+  const cda = staticsOfData(g.cardData[card.cardId], card.faceIndex).find((s) => s.kind === "ptEquals");
+  return cda?.kind === "ptEquals" && cda.only !== "toughness" ? countValue(g, cda.count, card) : creatureStats(g, card).power;
 }
 
 /** L'endurance imprimée est-elle un nombre (et non « * » ou absente) ? */

@@ -25,7 +25,7 @@ import { targetName } from "./reducer-cibles.js";
 import { cardName, createReplacedTokens, drawCards, log, names, plural, registerTokenData } from "./reducer-divers.js";
 import { NAMED_TOKENS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
-import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
+import { addCounters, addPoison, avecPoseur, marqueursArrivee, tokenCount } from "./reducer-marqueurs.js";
 import { V } from "./reducer-variables.js";
 import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
 import { millTop, moveCardTo } from "./reducer-zones.js";
@@ -111,18 +111,6 @@ export function noteDamagedPlayer(g: GameState, source: CardInstance, playerId: 
 }
 
 
-/** Exécute `run` avec `actor` comme joueur qui met les marqueurs (Vorinclex, Monstrous Raider). */
-function withCountersActor<T>(actor: PlayerId | undefined, run: () => T): T {
-  const previous = V.countersActor;
-  if (actor) V.countersActor = actor;
-  try {
-    return run();
-  } finally {
-    V.countersActor = previous;
-  }
-}
-
-
 export function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
   return routeDamage(g, sourceName, from, t, raw).reduce((n, piece) => n + dealRoutedDamage(g, sourceName, piece.t, piece.amount, from, piece.skip), 0);
@@ -171,7 +159,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   if (t.kind === "player") {
     if (infect) {
       const sharers = poisonSharers(g, t.id).filter((p) => !p.hasConceded);
-      withCountersActor(dealer?.controllerId, () => addPoison(g, sharers, amount));
+      avecPoseur(dealer?.controllerId, () => addPoison(g, sharers, amount));
       if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
       log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
       if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
@@ -220,7 +208,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) {
     // 120.3d / 120.3e : les marqueurs -1/-1 de l'infection et de la flétrissure sont mis par le contrôleur de la source (Vorinclex, Monstrous Raider).
-    if (wither) withCountersActor(dealer?.controllerId, () => addCounters(g, card, "-1/-1", amount));
+    if (wither) avecPoseur(dealer?.controllerId, () => addCounters(g, card, "-1/-1", amount));
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
   }
@@ -473,7 +461,7 @@ export function createIncubators(g: GameState, owner: PlayerState, counters: num
     const instance = newInstance(g, id, owner.id, "battlefield");
     instance.isToken = true;
     owner.zones.battlefield.push(instance.instanceId);
-    if (counters > 0) addCounters(g, instance, "+1/+1", counters);
+    if (counters > 0) marqueursArrivee(g, instance, "+1/+1", counters);
     emitEnters(g, instance);
   }
   log(g, null, `${owner.name} incube ${counters} : ${n > 1 ? `${n} jetons Incubateur` : "un jeton Incubateur"}.`);

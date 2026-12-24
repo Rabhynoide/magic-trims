@@ -308,16 +308,26 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
   // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
   // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
   // Aurora Shifter : « this creature becomes a copy of another target creature you control, except it has this ability and "…" ».
-  if ((m = /^(until end of turn, )?~ becomes a copy of (another )?target (.+?)( that crewed it this turn)?( until end of turn)?(?:, except (.+))?$/i.exec(s))) {
+  // Volrath, the Shapestealer, Crystalline Resonance : « until your next turn » (611.2b).
+  if ((m = /^(until end of turn, |until your next turn, )?~ becomes? a copy of (another )?target (.+?)( that crewed it this turn)?( until end of turn| until your next turn)?(?:, except (.+))?$/i.exec(s))) {
+    const prochain = /next/i.test(`${m[1] ?? ""}${m[5] ?? ""}`);
     const filter = parsePermanentFilter(m[3]!);
     const except = m[6] ? parseCopyExcept(m[6]) : undefined;
     if (filter && except !== null) {
       const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[4] ? { crewedIt: true } : {}), ...(m[2] ? { another: true } : {}) });
-      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[5] ? { duration: "forever" as const } : {}) });
+      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[5] ? { duration: "forever" as const } : prochain ? { duration: "untilYourNextTurn" as const } : {}) });
       return true;
     }
   }
   // Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except … »
+  // Shapesharer : « Target Shapeshifter becomes a copy of target creature until your next turn. »
+  if ((m = /^target (.+?) becomes a copy of target (.+?) until your next turn$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+    const a = parsePermanentFilter(m[1]!)!;
+    const b = parsePermanentFilter(m[2]!)!;
+    const who = target({ label: permanentLabel(a), permanent: a });
+    result.effects.push({ type: "becomeCopy", target: target({ label: permanentLabel(b), permanent: b }), who, duration: "untilYourNextTurn" });
+    return true;
+  }
   if ((m = /^target (.+?) becomes a copy of another target (.+?) until end of turn(?:, except (.+))?$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
     const except = m[3] ? parseCopyExcept(m[3]) : undefined;
     if (except !== null) {

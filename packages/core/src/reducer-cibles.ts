@@ -16,7 +16,7 @@ import { TRIGGER_KEY, anyNumberSlots, emit } from "./reducer-instances.js";
 import { exchangeRelationHolds, requiredTargets } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { cardName, log } from "./reducer-divers.js";
-import { addCounters } from "./reducer-marqueurs.js";
+import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
 import { startCardChoice } from "./reducer-choix-cartes.js";
 import { ActionError } from "./reducer-types.js";
@@ -111,14 +111,15 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
   const trigger = stackTrigger(g.cardData[card.cardId], ability);
   // Bloodchief Ascension : condition d'état revérifiée à la résolution (603.4).
   // Écho : la condition a été vérifiée avant la réponse du joueur (le drapeau est retiré à sa réponse).
-  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId, sourceLastKnown(g, card))) {
+  const moment = { ...(ability.eventCardMoves !== undefined ? { eventCardMoves: ability.eventCardMoves } : {}), ...(ability.statsAuDeclenchement ? { eventStats: ability.statsAuDeclenchement } : {}) };
+  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId, sourceLastKnown(g, card), moment)) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
   if (trigger?.si) {
     const lastKnown = sourceLastKnown(g, card);
-    if (!siTient(g, trigger.si, { sourceId: ability.sourceId ?? card.instanceId, controllerId: card.controllerId, eventCardId: ability.eventCardId, eventPlayerId: ability.eventPlayerId, ...(lastKnown ? { lastKnown } : {}) })) {
+    if (!siTient(g, trigger.si, { sourceId: ability.sourceId ?? card.instanceId, controllerId: card.controllerId, eventCardId: ability.eventCardId, eventPlayerId: ability.eventPlayerId, ...(lastKnown ? { lastKnown } : {}), ...moment, ...(ability.sourceMoves !== undefined ? { sourceMoves: ability.sourceMoves } : {}) })) {
       log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
       moveCardTo(g, card.instanceId, "graveyard", "top");
       return;
@@ -134,7 +135,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
   if (trigger?.unless && ability.unlessPaid === undefined) {
     const source = g.cards[ability.sourceId];
     if (trigger.unless.perAge && !ability.aged && source?.zone === "battlefield") {
-      addCounters(g, source, "age", 1);
+      avecPoseur(card.controllerId, () => addCounters(g, source, "age", 1));
       ability.aged = true;
     }
     const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : trigger.unless.payer === "eventController" ? (ability.eventCardId ? g.cards[ability.eventCardId]?.controllerId : undefined) : card.controllerId;

@@ -8,7 +8,7 @@ import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lance
 import { V } from "./triggers-variables.js";
 import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
 import { corpsMalCompris } from "./triggers-evenements.js";
-import { relireDeclencheur } from "./triggers-si.js";
+import { relireDeclencheur, siDeTete } from "./triggers-si.js";
 import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
 import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
@@ -492,15 +492,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         condition = { ...condition, notTheirTurn: true };
         body = notTheirTurn[1]!;
       }
-      // Norn's Decree : « Whenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card. » (603.4 : vérifié au déclenchement, parmi les joueurs attaqués).
+      // Norn's Decree : « Whenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card. » (603.4 : au déclenchement et à la résolution, parmi les joueurs attaqués).
+      let joueursAttaquesEmpoisonnes = false;
       const poisonedDefenders = /^if one or more players being attacked are poisoned, (.+)$/i.exec(body);
       if (poisonedDefenders && condition?.on === "attack") {
-        condition = { ...condition, defendersPoisoned: true };
-        conditions = [condition, ...(conditions?.slice(1) ?? [])];
+        joueursAttaquesEmpoisonnes = true;
         body = poisonedDefenders[1]!;
       }
       // Bloodchief Ascension : conditions « intervening if » sur la vie perdue ou les marqueurs de la source.
-      let ifState: TriggeredAbility["ifState"];
+      let ifState: TriggeredAbility["ifState"] = joueursAttaquesEmpoisonnes ? { attackedPoisoned: true } : undefined;
       const lostLife = /^if an opponent lost (\w+) or more life this turn, (.+)$/i.exec(body);
       if (lostLife && NUMBER_WORDS_AND_DIGITS(lostLife[1]!) !== undefined) {
         ifState = { opponentLostLife: NUMBER_WORDS_AND_DIGITS(lostLife[1]!)! };
@@ -812,6 +812,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (condition.on === "combat" && (condition.attached || (condition.filter && condition.subject !== "self" && conditions!.length === 1)) && /\bit gets\b/i.test(body)) {
         parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "pumpSelf" ? { ...e, type: "pumpEvent" as const } : e)) as typeof parsed.effects.effects;
       }
+      // 603.4 : « At …, if Y, Z » dont le corps garde la condition (« if you control five or more Deserts », « if you have fewer than seven cards in hand ») :
+      // sans Y, la capacité ne se déclenche pas ; les effets la revérifient aussi à la résolution.
+      const siDuCorps = ifControls ? undefined : /^if ([^,."]+), /i.exec(body)?.[1];
       for (const each of conditions!) result.triggers.push({
         text: line,
         condition: each,
@@ -833,6 +836,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(inGraveyardOrBattlefield ? { fromGraveyard: true, alsoOnBattlefield: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
+        ...siDeTete(siDuCorps, m[2]!, each),
         ...(ifNoCounters ? { ifNoCounters } : {}),
         ...(ifDiedNotSubtype ? { ifDiedNotSubtype } : {}),
         ...(ifPowerChanged ? { ifPowerChanged } : {}),

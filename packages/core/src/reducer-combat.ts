@@ -13,7 +13,7 @@ import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
 import { noteDamagedPlayer, routeDamage } from "./reducer-degats.js";
-import { addCounters, addPoison } from "./reducer-marqueurs.js";
+import { addCounters, addPoison, avecPoseur } from "./reducer-marqueurs.js";
 import { lifeLocked, pairedPartner } from "./reducer-permanents.js";
 import { subtypesOf } from "./reducer-sorts.js";
 
@@ -343,7 +343,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
     if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {
       if (infect || hasKeyword(g, source, "Wither")) {
-        addCounters(g, target, "-1/-1", hit.amount);
+        avecPoseur(source.controllerId, () => addCounters(g, g.cards[hit.card!]!, "-1/-1", hit.amount));
       } else {
         target.damage = (target.damage ?? 0) + hit.amount;
       }

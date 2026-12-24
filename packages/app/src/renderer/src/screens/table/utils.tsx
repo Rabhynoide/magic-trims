@@ -111,7 +111,8 @@ export function tapOrProduce(e: React.MouseEvent, view: GameView, card: CardView
 /** La carte peut-elle être choisie comme cible ? (le moteur revérifie au lancement) */
 export function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceId: string): boolean {
   const id = card.instanceId;
-  if (!id || (id === sourceId && !spec.allowSource)) return false;
+  // 115.5 : une capacité peut cibler le permanent qui la porte ; un choix de coût, lui, l'exclut sauf mention contraire.
+  if (!id || (id === sourceId && !spec.allowSource && (spec.choice || card.zone !== "battlefield"))) return false;
   const data = card.hidden ? undefined : cardData(view, card);
   const typeLine =
     card.hidden || card.faceDown ? "Creature" : ((card as VisibleCardView).layered?.typeLine ?? data?.faces?.[(card as VisibleCardView).faceIndex]?.typeLine ?? data?.typeLine ?? "");

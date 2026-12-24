@@ -116,7 +116,7 @@ export type EffectPart8 =
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
-  | { type: "fight"; a: number; b: number }
+  | { type: "fight"; a: number; b: number; /** T'Pring : « you may have the chosen creatures fight each other » (choix à la résolution). */ may?: true }
   /** Ezuri's Predation : « Each of those tokens fights a different one of those creatures » : chaque jeton créé par l'effet précédent affronte une créature différente du groupe `filter` (choisie par le lanceur à la résolution). */
   | { type: "tokensFightDifferent"; filter: PermanentFilter }
   /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */

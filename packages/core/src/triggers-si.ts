@@ -37,7 +37,7 @@ export type SiDeclencheur = (
 
 type Lire = (text: string) => PermanentAbilities;
 
-const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 /** Relit la ligne `tilde` ; `null` si elle reste non lue. */
 export function relireDeclencheur(tilde: string, lire: Lire): TriggeredAbility[] | null {
@@ -184,6 +184,13 @@ const enVous = (t: string): string =>
     .replace(/^(?:that player|they|defending player) /i, "you ")
     .replace(/\btheir (hand|graveyard|library)\b/gi, "your $1");
 
+/** La condition que le corps d'un déclencheur garde en tête, à vérifier aussi au déclenchement (603.4) ; rien si elle n'est pas lue. */
+export function siDeTete(si: string | undefined, evenement: string, c: TriggerCondition): { si?: SiDeclencheur[] } {
+  if (!si) return {};
+  const lues = lireSi(si, evenement, c);
+  return lues ? { si: lues } : {};
+}
+
 /** Lit Y dans « if Y » / « while Y » pour cet événement ; plusieurs conditions = toutes. */
 export function lireSi(texte: string, evenement: string, c: TriggerCondition): SiDeclencheur[] | null {
   const t = texte.trim();
@@ -236,6 +243,12 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
     if (c.on === "cast" && /^that spell was kicked$/i.test(t)) return [{ de: "lance", kicke: true }];
   }
   // --- L'état de la partie ---
+  // Damia, Kozilek : « if you have fewer than seven cards in hand ».
+  if ((m = /^you have fewer than (\w+) cards in hand$/i.exec(t))) {
+    const n = NOMBRES[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+    const cond = Number.isFinite(n) ? parseStaticCondition(`you have ${n - 1} or fewer cards in hand`) : null;
+    return cond ? [{ de: "etat", cond }] : null;
+  }
   // « it » : la source quand l'événement parle d'elle ; sinon l'objet de l'événement, pas lu ici.
   let etat = t;
   if (/^(?:it|its|it's|that|he|she|he's|she's|his|her)\b/i.test(t) && !/^it(?:'s| is) (?:your|an opponent's|day|night|the first)\b/i.test(t)) {
@@ -272,6 +285,18 @@ export interface ContexteSi {
   /** L'événement, au déclenchement ; absent à la résolution (la dernière information connue n'a pas changé depuis). */
   event?: TriggerEvent;
   lastKnown?: LastKnown;
+  /** À la résolution : le numéro de déplacement de la source et de l'objet de l'événement au déclenchement (un autre = un nouvel objet, 400.7). */
+  sourceMoves?: number;
+  eventCardMoves?: number;
+  /** Force et endurance de l'objet de l'événement au déclenchement : un jeton parti a cessé d'exister. */
+  eventStats?: { power: number; toughness: number };
+}
+
+/** Force et endurance d'un objet : actuelles s'il est toujours là, sinon sa dernière information connue (608.2h). */
+export function statsConnues(g: GameState, card: CardInstance | undefined, moves?: number): { power: number; toughness: number } | undefined {
+  if (!card) return undefined;
+  if (card.zone === "battlefield" && (moves === undefined || (card.moves ?? 0) === moves)) return creatureStats(g, card);
+  return moves === undefined || card.lastKnown?.moves === moves ? card.lastKnown?.stats : undefined;
 }
 
 /** Les conditions sont-elles remplies ? Au déclenchement (`event`), puis à la résolution (603.4). */
@@ -309,10 +334,10 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       return s.marqueur ? (n[s.marqueur] ?? 0) <= 0 : !Object.values(n).some((x) => x > 0);
     }
     case "plusFort": {
-      // 603.4 : revérifiée à la résolution ; un objet parti garde ses dernières valeurs connues, déjà comparées.
-      if (!objet || !ici || objet.zone !== "battlefield" || ici.zone !== "battlefield") return !ctx.event;
-      const a = creatureStats(g, objet);
-      const b = creatureStats(g, ici);
+      // 603.4 : revérifiée à la résolution ; un objet parti est lu sur sa dernière information connue (608.2h), l'autre tel qu'il est.
+      const a = statsConnues(g, objet, ctx.eventCardMoves) ?? ctx.eventStats;
+      const b = statsConnues(g, ici, ctx.sourceMoves);
+      if (!a || !b) return !ctx.event;
       return a.power > b.power || (!!s.endurance && a.toughness > b.toughness);
     }
     case "lance": {

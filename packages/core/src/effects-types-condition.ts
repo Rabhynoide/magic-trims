@@ -60,6 +60,8 @@ export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | 
  * (`ifControls`, `ifGraveyard`, `ifDesignation`, `ifEventHasCounter`, `ifEventLegendary`, `ifCastAlt`).
  */
 export type Effect = EffectBase & {
+  /** Blessures ou marqueurs d'une nouvelle phrase, après d'autres du même texte : un événement distinct, infligé ou mis ensuite (608.2c, 603.2c). */
+  suite?: true;
   duration?: Duration;
   /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
   ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };

@@ -167,6 +167,15 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}) }) });
     return true;
   }
+  // T'Pring : « Choose another target creature you control and target creature an opponent controls. You may have the chosen creatures fight each other. »
+  if ((m = /^choose (another )?target ([^,]+? you control) and target (creature .+)$/i.exec(s)) && /^you may have the chosen creatures fight each other\.?$/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1]?.trim() ?? "") && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[3]!)) {
+    const fa = parsePermanentFilter(m[2]!)!;
+    const fb = parsePermanentFilter(m[3]!)!;
+    const a = target({ label: permanentLabel(fa), permanent: fa, ...(m[1] ? { another: true } : {}) });
+    result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb }), may: true });
+    c.followUps.push(/^you may have the chosen creatures fight each other$/i);
+    return true;
+  }
   if ((m = /^target (.+?) fights another target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)?.types.includes("creature")) {
     // The Curse of Fenric : « Target Mutant fights another target creature named Fenric. » (deux objets différents, 115.3).
     const fa = parsePermanentFilter(m[1]!)!;
