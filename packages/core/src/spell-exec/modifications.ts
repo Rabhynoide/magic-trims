@@ -425,7 +425,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const dPower = effect.power + (effect.x?.power ? xv : 0);
       const dToughness = effect.toughness + (effect.x?.toughness ? xv : 0);
       addPtBoost(g, pumped, dPower, dToughness);
-      const keywords = effect.type === "pumpEvent" && effect.chooseKeyword
+      const keywords = effect.chooseKeyword
         ? [askReplacementChoice(caster.id, `${sourceName} : choisis une capacité`, effect.chooseKeyword.map((k) => ({ id: k, label: KEYWORD_HELP[k]?.name ?? k })), effect.chooseKeyword[0]!)]
         : effect.keywords;
       if (keywords?.length) grantKeywords(g, pumped, keywords);
@@ -471,9 +471,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const pumped = effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)];
       // Bast, Storm : « +X/+X, where X is … », lu maintenant (une seule fois pour toutes les cibles).
       const x = effect.x ? amountOf(effect.x.amount) : 0;
+      const choisis = effect.chooseKeyword && pumped.some((c) => c?.zone === "battlefield")
+        ? [askReplacementChoice(caster.id, `${sourceName} : choisis une capacité`, effect.chooseKeyword.map((k) => ({ id: k, label: KEYWORD_HELP[k]?.name ?? k })), effect.chooseKeyword[0]!)]
+        : [];
       for (const c of pumped) {
         if (!c || c.zone !== "battlefield") continue;
-        const power = effect.power + (effect.x?.power ? x : 0);
+        const power = effect.doubler ? creatureStats(g, c).power : effect.power + (effect.x?.power ? x : 0);
         const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
         if (power || toughness) {
           addPtBoost(g, c, power, toughness);
@@ -487,12 +490,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           continue;
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
-        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.duration === "untilYourNextTurn" ? caster.id : undefined, effect.duration === "whileControlSource" && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined);
+        grantKeywords(g, c, [...effect.keywords, ...choisis].map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.duration === "untilYourNextTurn" ? caster.id : undefined, effect.duration === "whileControlSource" && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined);
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [
           ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
-          ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
+          ...[...effect.keywords, ...choisis].map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
         ];
         const lost = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
         log(g, null, `${cardName(g, c)} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);

@@ -73,6 +73,12 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
 }
 
 
+/** Une Aura (303.4) ou un Équipement (301.5) est attaché à ce permanent. */
+function aUnAttache(g: GameState, card: CardInstance, sorte: "Aura" | "Equipment"): boolean {
+  return Object.values(g.cards).some((c) => c.attachedTo === card.instanceId && c.zone === "battlefield" && wordRe(sorte).test(g.cardData[c.cardId]?.typeLine ?? ""));
+}
+
+
 const wordRes = new Map<string, RegExp>();
 
 /** `\\bmot\\b`, insensible à la casse, compilé une seule fois (appelé pour chaque permanent compté). */
@@ -116,6 +122,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
     const host = card.attachedTo ? g.cards[card.attachedTo] : undefined;
     if (!host || host.zone !== "battlefield" || !stateTypeLine(characteristicsBeforePT(g, host)).includes("Creature")) return false;
   }
+  if (filter.anySubtype && !filter.anySubtype.some((t) => stateHasCreatureType(st, t))) return false;
+  if ((filter.enchanted || filter.equipped) && !aUnAttache(g, card, filter.enchanted ? "Aura" : "Equipment")) return false;
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
