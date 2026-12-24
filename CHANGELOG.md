@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Règles : les mots-clés donnés par un effet (persistance, prouesse, exaltation…) se déclenchent ; coûts de mue et de rachat sans mana joués ; 33 cartes Commander de plus gérées (PR 932).
 - Les six salles de donjon restantes se jouent ; en tour d’équipe, « pendant ton tour » vaut aussi pour ton coéquipier ; corrections de Tide of War et Desecration Demon ; 22 877 cartes Commander gérées (PR 931).
 - Règles : un choix écrit au milieu d'une carte se fait maintenant à sa place, après les effets qui le précèdent (Field of Ruin, Ugin, Magma Jet, surveillance au milieu d'un texte) ; les capacités déclenchées et les morts attendent la fin de la résolution. (PR 930)
 - Power Without Equal, Calamity, Radiant Performer et Vexing Radgull suivent mieux les règles. (PR 930)
