@@ -14,7 +14,7 @@ describe("lancer un sort dont le nom est traduit", () => {
     const view = {
       viewerId: "me", turn: { number: 3 }, stack: [], planarDeck: [], plane: [], cardData: { fling: data },
       players: { me: { id: "me", zones: { hand: [card], battlefield: [], graveyard: [], exile: [], library: [], command: [] } }, foe: { id: "foe", zones: { hand: [], battlefield: [], graveyard: [], exile: [], library: [], command: [] } } },
-      turnOrder: ["me", "foe"],
+      turnOrder: ["me", "foe"], teams: [],
     } as never;
     const specs: string[][] = [];
     vi.spyOn(ui, "chooseTargets").mockImplementation(async (_s, _i, sp) => {

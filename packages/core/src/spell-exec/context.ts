@@ -346,7 +346,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return seen?.turn === g.turn.number ? seen.count : 0;
         }
         if ("playerCounterTotal" in q) return Object.values(g.players).reduce((n, p) => n + (p.hasConceded ? 0 : (p.counters[q.playerCounterTotal] ?? 0)), 0);
-        if ("playersMoreLands" in q) return playersWithMoreLands(g, caster.id);
+        if ("playersMoreLands" in q) return playersWithMoreLands(g, caster.id, q.playersMoreLands === "opponents");
         if ("revealedDrawnMv" in q) {
           const d = state.drawnRevealed ? g.cards[state.drawnRevealed] : undefined;
           return d ? (g.cardData[d.cardId]?.manaValue ?? 0) : 0;

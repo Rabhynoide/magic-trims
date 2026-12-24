@@ -279,7 +279,7 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     const prev = result.effects.at(-1);
     const floor = /^if (?:they|your opponents) control fewer than (\w+) (.+?), create (\w+) ([A-Z][a-z]+) tokens instead$/.exec(s.charAt(0).toLowerCase() + s.slice(1));
     const n = floor ? amount(floor[1]!) : NaN;
-    if (floor && prev?.type === "namedToken" && typeof n === "number" && amount(floor[3]!) === n && prev.name === floor[4] && typeof prev.count === "object" && "perPermanent" in prev.count && prev.count.perPermanent.controller === "notYou" && !prev.count.all) {
+    if (floor && prev?.type === "namedToken" && typeof n === "number" && amount(floor[3]!) === n && prev.name === floor[4] && typeof prev.count === "object" && "perPermanent" in prev.count && prev.count.perPermanent.controller === "opponent" && !prev.count.all) {
       const counted = parsePermanentFilter(`${floor[2]!} your opponents control`);
       if (counted && JSON.stringify(counted) === JSON.stringify(prev.count.perPermanent)) {
         prev.atLeast = n;

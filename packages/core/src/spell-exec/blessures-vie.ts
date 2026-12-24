@@ -1,3 +1,4 @@
+import { donnerEmblemeAnneau } from "../anneau.js";
 import { withDamageEvent } from "../reducer-effets.js";
 import { editCard } from "../etat-copie.js";
 import { V } from "../reducer-variables.js";
@@ -716,6 +717,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const [chosen] = (source.choices?.[index] ?? []).filter((id) => g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === caster.id);
       const ring = (caster.ring ??= { tempted: 0 });
       ring.tempted++;
+      donnerEmblemeAnneau(g, caster);
       if (chosen) ring.bearer = chosen;
       else delete ring.bearer;
       log(g, null, `L'Anneau tente ${caster.name} (${ring.tempted} fois)${chosen ? ` : ${cardName(g, g.cards[chosen]!)} devient son porteur de l'Anneau` : ""}.`);
@@ -761,14 +763,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "takeInitiative":
       for (const p of whoOf(effect.who)) takeInitiative(g, p.id);
       break;
-    case "sacrificeEventAtEndOfCombat": {
-      const id = c.ability?.eventCardId;
-      if (id && g.cards[id]?.zone === "battlefield") (g.endOfCombatSacrifice ??= []).push(id);
-      break;
-    }
+    // Capacités retardées (603.7) : elles se déclenchent au début de l'étape de fin de combat et passent par la pile.
+    case "sacrificeEventAtEndOfCombat":
     case "sacrificeSelfAtEndOfCombat": {
-      const id = c.ability?.sourceId;
-      if (id && g.cards[id]?.zone === "battlefield") (g.endOfCombatSacrifice ??= []).push(id);
+      const soi = effect.type === "sacrificeSelfAtEndOfCombat";
+      const id = soi ? c.ability?.sourceId : c.ability?.eventCardId;
+      if (!id || g.cards[id]?.zone !== "battlefield") break;
+      const text = soi ? "At end of combat, sacrifice ~." : "At end of combat, the controller of that creature sacrifices it.";
+      (g.delayedTriggers ??= []).push({ text, sourceId: soi ? id : (c.ability?.sourceId ?? id), controllerId: caster.id, cardId: id, step: "endCombat", playerId: g.turn.activePlayerId, zone: "battlefield" });
       break;
     }
     case "clash": {

@@ -71,14 +71,12 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 805.9 tour partagé : « the active player » d'une capacité d'étape déclenchée une seule fois = le premier joueur de l'équipe active encore en jeu ; attendu : au choix du contrôleur de la capacité (PR 904).
-- 102.3 équipes : « … an opponent controls » d'un filtre de permanent (`controller: "notYou"`) compte encore les permanents d'un coéquipier ; attendu : adversaires seulement (constaté dans la PR 934).
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
 - 800.4 / 801 portée d'influence : voir `regles.md`.
 
 - 704.6e / 904.8 Archenemy (PR 892) : une machination non « Ongoing » attend seulement son « When you set this scheme in motion » avant de retourner sous la pioche (pas un déclencheur en attente d'une autre machination) ; seules certaines sortes de statiques jouent depuis la zone de commandement (les autres laissent la machination « partielle »).
 
 ## 6. Mécaniques à moitié lues (d, M)
-- 701.54 l'Anneau : niveaux 2 à 4 donnés au porteur, pas portés par un emblème.
 - 400.11 / 903.11 Karn, the Great Creator −2 : seulement la carte d'artefact en exil, rien hors de la partie (pas de réserve) (PR 725).
 - 727 Karn Liberated −14 (relance de partie) : instances recréées, PV/main/mulligan refaits ; non traités : sous-parties (725), initiative, plan de jeu (PR en cours, fil Prismatic Bridge simples).
 - 701.48 apprendre : aucune Leçon hors de la partie. 701.23 affrontement : seuls pioche et meule écrits avant sont appliqués avant la révélation.

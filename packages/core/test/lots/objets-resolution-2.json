@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-2",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (2)",
- "moteur": 209,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -4388,7 +4388,7 @@
           "creature"
          ],
          "notTypes": [],
-         "controller": "notYou"
+         "controller": "opponent"
         }
        ]
       }
@@ -4687,7 +4687,7 @@
        }
       },
       {
-       "label": "créature d'un adversaire",
+       "label": "créature que tu ne contrôles pas",
        "permanent": {
         "types": [
          "creature"

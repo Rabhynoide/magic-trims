@@ -3,7 +3,7 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
+import { isLegalTarget, targetSetError, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
@@ -13,15 +13,15 @@ import { noteFait } from "./statics-conditions-tour.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
-import { emitTargeted, splitSecondSpell, targetName } from "./reducer-cibles.js";
+import { emitTargeted, emplacementsCibles, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { bestowData, checkModes, controlsCommander, exilePermissionHolds, fusedData, prototypeData, splicedData, subtypesOf } from "./reducer-sorts.js";
 import { convokeCards, counterCostReduction, exileCostReduction, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters } from "./reducer-marqueurs.js";
 import { applyCommanderManaRiders, cardName, consumeOneOf, log, usePlayPermission } from "./reducer-divers.js";
 import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reducer-mana.js";
 import { TYPE_FR } from "./reducer-effets.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
-import { anyNumberSlots, emit, samePriorityUnit } from "./reducer-instances.js";
-import { checkChosenType, lifeLocked, missingPerPlayerTarget, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
+import { emit, samePriorityUnit } from "./reducer-instances.js";
+import { checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
@@ -206,16 +206,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (effects && effects.targets.length > 0) {
       // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer ; « any number of target » : de zéro à autant que d'objets légaux (601.2c).
       // Guff Rewrites History : « for each player » : une cible par joueur au plus (autant d'emplacements que de joueurs).
-      const capacity = expandTargetSpecs(effects.targets, effects.targets.some((s) => s.perPlayer) ? opponentsOf(g, actor.id).length : 1, anyNumberSlots(g)).length;
+      const capacity = emplacementsCibles(g, effects.targets, actor.id).length;
       if (!(rangsValides(effects.targets, capacity, chosen) ?? (chosen.length <= capacity && chosen.length >= requiredTargets(effects.targets)))) {
         throw new ActionError(`Choisis ${effects.targets.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
       }
-      if (effects.targets.some((s) => s.perPlayer)) {
-        const owners = chosen.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
-        if (new Set(owners).size !== owners.length) throw new ActionError("Une seule cible par joueur.");
-        const missing = missingPerPlayerTarget(g, effects.targets, chosen, actor.id, card.instanceId);
-        if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
-      }
+      const parJoueur = erreurCibleParJoueur(g, effects.targets, chosen, actor.id, card.instanceId);
+      if (parJoueur) throw new ActionError(parJoueur);
       // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
       const xSpec = effects.targets.findIndex((s) => s.maxX);
       const forX = chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, xSpec)).length;
@@ -838,7 +834,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (chosenOne) cast.chosenType = chosenOne;
     // Bataille : son contrôleur choisit l'adversaire qui la protège (règle 310.4).
     if (/\bBattle\b/.test(typeLine)) {
-      const foes = g.turnOrder.filter((id) => id !== actor.id && !g.players[id]!.hasConceded);
+      const foes = opponentsOf(g, actor.id).map((p) => p.id);
       if (protector !== undefined && !foes.includes(protector)) throw new ActionError("Le protecteur d'une bataille est un de tes adversaires.");
       if (protector !== undefined) cast.protectorId = protector;
     }

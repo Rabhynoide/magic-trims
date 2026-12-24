@@ -99,6 +99,8 @@ function parseSubjectBase(text: string): Subject | null {
   if (/^~$/.test(text.trim())) return { filter: { types: [], notTypes: [] }, kind: "self", ...none };
   const att = /^(equipped creature|enchanted (creature|permanent|land|artifact|enchantment|planeswalker))$/i.exec(text.trim());
   if (att) return { filter: { types: att[2] && att[2] !== "permanent" ? [att[2].toLowerCase()] : [], notTypes: [] }, kind: "attached", ...none };
+  // L'emblème de l'Anneau (701.54c) : « your Ring-bearer ».
+  if (/^your ring-bearer$/i.test(text.trim())) return { filter: { types: [], notTypes: [], controller: "you", ringBearer: true }, ...none };
   const m = /^(~ or another|another|one or more other|one or more|an?) (.+)$/i.exec(text.trim());
   if (!m) return null;
   // Hateful Eidolon : « an enchanted creature » (un sujet qui porte une Aura : pas l'objet enchanté par la source).
@@ -126,7 +128,7 @@ function jetonNomme(text: string): PermanentFilter | null {
 /** `parti` : l'événement porte en plus ce que l'objet était en partant (marqueurs, mots-clés, modifiée, et pour une mort attaquante ou bloqueuse). */
 export function needsBattlefield(f: PermanentFilter, lastKnownCounters = false, mort = false): boolean {
   if (f.anyOf?.some((x) => needsBattlefield(x, lastKnownCounters, mort))) return true;
-  if (f.damagedThisTurn || f.status || (!mort && (f.equipped !== undefined || f.enchanted !== undefined)) || f.enteredThisTurn || f.attackedThisTurn || f.quietThisTurn || f.attackingYou || f.named || f.faceDown !== undefined || f.rapportForce === "plusQueBase" || f.basePower !== undefined) return true;
+  if (f.damagedThisTurn || f.ringBearer || f.status || (!mort && (f.equipped !== undefined || f.enchanted !== undefined)) || f.enteredThisTurn || f.attackedThisTurn || f.quietThisTurn || f.attackingYou || f.named || f.faceDown !== undefined || f.rapportForce === "plusQueBase" || f.basePower !== undefined) return true;
   return !!((!lastKnownCounters && (f.withKeyword || f.withoutKeyword || f.withAnyKeyword || f.withAllKeywords || f.modified)) || (f.state && !(mort && (f.state === "attacking" || f.state === "blocking"))) || (!lastKnownCounters && (f.counters || f.withoutCounter)) || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
 }
 
@@ -318,7 +320,6 @@ export function lastKnownMatches(
     const { anyOf, types: _t, ...reste } = filter;
     return anyOf.some((f) => lastKnownMatches(g, info, { ...reste, ...f, ...((f.controller ?? reste.controller) ? { controller: f.controller ?? reste.controller } : {}) }, controllerId));
   }
-  if (filter.owner === "opponent" && card && areTeammates(g, card.ownerId, controllerId)) return false;
   const mots = info.keywords ?? [];
   if (filter.withKeyword && !mots.includes(filter.withKeyword)) return false;
   if (filter.withoutKeyword && mots.includes(filter.withoutKeyword)) return false;
@@ -333,7 +334,9 @@ export function lastKnownMatches(
     {
       typeLine: connu?.typeLine ?? face?.typeLine ?? data?.typeLine ?? "",
       controllerId: info.controllerId,
+      controllerAlly: areTeammates(g, info.controllerId, controllerId),
       ownerId: card?.ownerId,
+      ownerAlly: !!card && areTeammates(g, card.ownerId, controllerId),
       tapped: false,
       attacking: !!info.attacking,
       blocking: !!info.blocking,

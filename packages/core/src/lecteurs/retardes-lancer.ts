@@ -34,7 +34,7 @@ export function lireRetardesLancer(c: Lecture): boolean {
   // Kang Dynasty : « For each opponent, tap up to one target creature that player controls. Goad those creatures. Until your next turn, whenever any of those
   // creatures deals combat damage to a player, draw a card. » (une cible par adversaire, 601.2c ; les mêmes créatures pour la provocation et la capacité retardée, 603.7c).
   if ((m = /^for each opponent, tap up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-    const filter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" as const };
+    const filter = { ...parsePermanentFilter(m[1]!)!, controller: "opponent" as const };
     const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true });
     result.effects.push({ type: "tap", target: first, each: true });
     const i = sentences.indexOf(sentence);

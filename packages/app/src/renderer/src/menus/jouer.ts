@@ -1,10 +1,10 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { areTeammates, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
 import { act, CARD_TYPE_FR, chooseSacrifice, extraCostLabel, extraCostSpec, giftLabel } from "./commun";
-import { targetSlots } from "./carte";
+import { emplacementsVue } from "./carte";
 
 /**
  * Règles 601.2g-h : propose au joueur de choisir les sources de mana qu'il engage (proposition automatique
@@ -47,7 +47,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, faceData.name ?? data.name) : null;
     let targets: Target[] | undefined;
     if (parsed && parsed.targets.length > 0) {
-      const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(parsed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
+      const chosen = await ui.chooseTargets(name, id, emplacementsVue(view, parsed.targets));
       if (!chosen) return;
       targets = chosen;
     }
@@ -243,7 +243,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           // Cadeau (702.174) : l'adversaire à qui il est promis ; les cibles de « If the gift was promised » ne se choisissent que dans ce cas.
           let gift: string | undefined;
           if (promise) {
-            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            const foes = Object.values(view.players).filter((p) => !areTeammates(view, p.id, view.viewerId) && !p.hasConceded);
             if (foes.length === 1) gift = foes[0]!.id;
             else if (foes.length > 1) {
               const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "adversaire à qui promettre le cadeau", player: true, opponent: true, choice: true }]);
@@ -362,7 +362,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire";
           const aimed = effects ? kickerEffects(effects, { kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
           if (aimed && aimed.targets.length > 0) {
-            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(aimed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
+            const chosen = await ui.chooseTargets(cardName(view, card), id, emplacementsVue(view, aimed.targets));
             if (!chosen) return;
             targets = chosen;
           }
@@ -376,7 +376,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           // Invigorate : l'adversaire qui gagne les PV du coût alternatif.
           let lifeOpponent: string | undefined;
           if (alternative && effects?.alternativeOpponentLife) {
-            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            const foes = Object.values(view.players).filter((p) => !areTeammates(view, p.id, view.viewerId) && !p.hasConceded);
             if (foes.length > 1) {
               const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `adversaire qui gagne ${effects.alternativeOpponentLife} PV`, player: true, opponent: true, choice: true }]);
               if (!chosen) return;
@@ -388,7 +388,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           // Bataille : son contrôleur choisit l'adversaire qui la protège.
           let protector: string | undefined;
           if (/\bBattle\b/.test(f.typeLine)) {
-            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            const foes = Object.values(view.players).filter((p) => !areTeammates(view, p.id, view.viewerId) && !p.hasConceded);
             if (foes.length === 1) protector = foes[0]!.id;
             else if (foes.length > 1) {
               const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "adversaire qui protège la bataille", player: true, opponent: true, choice: true }]);

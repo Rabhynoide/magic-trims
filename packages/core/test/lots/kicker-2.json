@@ -1,7 +1,7 @@
 {
  "lot": "kicker-2",
  "titre": "Kicker, lot 2 (#231)",
- "moteur": 217,
+ "moteur": 221,
  "cartes": [
   {
    "carte": {
@@ -422,7 +422,7 @@
          "creature"
         ],
         "notTypes": [],
-        "controller": "notYou"
+        "controller": "opponent"
        }
       }
      ],
@@ -1347,7 +1347,7 @@
           }
          },
          {
-          "label": "créature d'un adversaire",
+          "label": "créature que tu ne contrôles pas",
           "permanent": {
            "types": [
             "creature"
@@ -2588,7 +2588,7 @@
     {
      "targets": [
       {
-       "label": "créature ou planeswalker d'un adversaire",
+       "label": "créature ou planeswalker que tu ne contrôles pas",
        "permanent": {
         "types": [
          "creature",

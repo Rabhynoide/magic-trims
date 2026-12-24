@@ -6,7 +6,8 @@ import { currentTypeLine } from "../src/reducer.js";
 import { hasKeyword } from "../src/combat.js";
 import type { GameState } from "../src/types.js";
 import { blockRestriction } from "../src/combat.js";
-import { grantedAbilityTexts, RING_LEVELS } from "../src/layers.js";
+import { grantedAbilityTexts } from "../src/layers.js";
+import { RING_LEVELS } from "../src/anneau.js";
 
 describe("Désignations et états de partie (lot 4 argentum)", () => {
   it("Radiation : marqueurs reçus, puis meule et perte de vie à la phase principale précombat (Feral Ghoul)", () => {
@@ -49,14 +50,16 @@ describe("L'Anneau te tente (lot 4 argentum)", () => {
     expect(currentTypeLine(g, g.cards[hobbit]!)).toMatch(/^Legendary /);
     expect(blockRestriction(g, g.cards[big]!, g.cards[hobbit]!)).toMatch(/Anneau/);
     expect(blockRestriction(g, g.cards[big]!, g.cards[other]!)).toBeNull();
-    // Deuxième tentation : le niveau 2 (« attacks, draw then discard ») s'ajoute au porteur.
-    expect(grantedAbilityTexts(g, g.cards[hobbit]!)).toEqual([]);
+    // L'emblème (701.54c) porte les capacités, pas le porteur ; la deuxième tentation lui ajoute « attacks, draw then discard ».
+    const embleme = () => g.players.p1!.zones.command.map((id) => g.cardData[g.cards[id]!.cardId]!).filter((d) => d.typeLine === "Emblem");
+    expect(embleme().map((d) => d.oracleText)).toEqual([RING_LEVELS[0]]);
     g = act(g, "p1", { type: "moveCard", cardId: escape, to: "hand", force: true });
     g = mana(g, "p1", "U");
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: escape }));
     g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: pending(g)!, cardIds: [hobbit] }));
     expect(g.players.p1!.ring!.tempted).toBe(2);
-    expect(grantedAbilityTexts(g, g.cards[hobbit]!)).toEqual([RING_LEVELS[0]]);
+    expect(grantedAbilityTexts(g, g.cards[hobbit]!)).toEqual([]);
+    expect(embleme().map((d) => d.oracleText)).toEqual([RING_LEVELS.slice(0, 2).join("\n")]);
   });
 
   it("Gollum : « When Gollum leaves the battlefield, the Ring tempts you » sans créature : tenté quand même", () => {

@@ -1,7 +1,7 @@
 {
  "lot": "bonus-conferes-1",
  "titre": "Bonus temporaires, capacités conférées, seigneurs, lot 1 (#55 #56 #60)",
- "moteur": 213,
+ "moteur": 219,
  "cartes": [
   {
    "carte": {
@@ -4470,7 +4470,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],

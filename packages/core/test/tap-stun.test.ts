@@ -24,8 +24,8 @@ const effectsOf = (text: string) => parseSpellEffects(text, "Carte test");
 describe("Engager / dégager en groupe, marqueurs d'étourdissement", () => {
   it.each([
     ["Tap all creatures.", "tapAll", { types: ["creature"], notTypes: [] }],
-    ["Tap all creatures your opponents control.", "tapAll", { types: ["creature"], notTypes: [], controller: "notYou" }],
-    ["Tap each creature an opponent controls.", "tapAll", { types: ["creature"], notTypes: [], controller: "notYou" }],
+    ["Tap all creatures your opponents control.", "tapAll", { types: ["creature"], notTypes: [], controller: "opponent" }],
+    ["Tap each creature an opponent controls.", "tapAll", { types: ["creature"], notTypes: [], controller: "opponent" }],
     ["Untap all lands you control.", "untapAll", { types: ["land"], notTypes: [], controller: "you" }],
     ["Untap all creatures you control.", "untapAll", { types: ["creature"], notTypes: [], controller: "you" }],
   ])("« %s »", (text, type, filter) => {

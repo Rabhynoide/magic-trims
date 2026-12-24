@@ -136,15 +136,16 @@ describe("Filtres « your opponents control » et bonus de groupe", () => {
   ])("« %s »", (text, type) => {
     const r = effectsOf(text);
     expect(r.unknown).toEqual([]);
-    expect(r.effects).toMatchObject([{ type, filter: { types: ["creature"], controller: "notYou" } }]);
+    expect(r.effects).toMatchObject([{ type, filter: { types: ["creature"], controller: "opponent" } }]);
   });
 
-  it("« an opponent controls », « your opponents control » et « you don't control » donnent le même filtre", () => {
+  it("« an opponent controls », « your opponents control » donnent le même filtre, « you don't control » compte aussi un coéquipier (102.3)", () => {
     const filters = ["Destroy all creatures an opponent controls.", "Destroy all creatures your opponents control.", "Destroy all creatures you don't control."].map(
       (t) => (effectsOf(t).effects[0] as { filter: unknown }).filter,
     );
     expect(filters[1]).toEqual(filters[0]);
-    expect(filters[2]).toEqual(filters[0]);
+    expect(filters[0]).toMatchObject({ controller: "opponent" });
+    expect(filters[2]).toMatchObject({ controller: "notYou" });
   });
 
   it("« creatures get », « each creature gets », « all creatures get » : un seul effet de groupe", () => {
@@ -155,7 +156,7 @@ describe("Filtres « your opponents control » et bonus de groupe", () => {
       expect(r.effects, text).toEqual([base]);
     }
     expect(effectsOf("Each creature gets +1/+1 until end of turn.").effects).toEqual([{ type: "grantAll", filter: { types: ["creature"], notTypes: [] }, keywords: [], power: 1, toughness: 1 }]);
-    expect(effectsOf("Creatures your opponents control get -1/-1 until end of turn.").effects).toMatchObject([{ type: "grantAll", filter: { controller: "notYou" }, power: -1, toughness: -1 }]);
+    expect(effectsOf("Creatures your opponents control get -1/-1 until end of turn.").effects).toMatchObject([{ type: "grantAll", filter: { controller: "opponent" }, power: -1, toughness: -1 }]);
     expect(effectsOf("Each creature you control gains trample until end of turn.").effects).toMatchObject([{ type: "grantAll", keywords: ["trample"] }]);
   });
 

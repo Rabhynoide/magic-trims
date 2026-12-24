@@ -58,7 +58,7 @@ describe("Blessures de zone : support", () => {
   it("lit les listes de victimes", () => {
     const eff = (t: string) => parseSpellEffects(t, "Test").effects[0];
     expect(eff("Test deals 2 damage to each creature and each player.")).toMatchObject({ type: "damageGroup", players: "all" });
-    expect(eff("Test deals 1 damage to each creature your opponents control.")).toMatchObject({ type: "damageGroup", permanents: [{ types: ["creature"], controller: "notYou" }] });
+    expect(eff("Test deals 1 damage to each creature your opponents control.")).toMatchObject({ type: "damageGroup", permanents: [{ types: ["creature"], controller: "opponent" }] });
     expect(eff("Test deals 3 damage to each opponent and you gain 3 life.")).toMatchObject({ type: "damageGroup", players: "opponents" });
     expect(parseSpellEffects("Test deals 3 damage to each opponent and you gain 3 life.", "Test").effects[1]).toMatchObject({ type: "life", who: "you" });
     // Une cible ou un joueur désigné par ailleurs n'est pas une blessure de zone.

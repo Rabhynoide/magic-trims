@@ -18,7 +18,7 @@ export function parseDamageGroup(text: string): { permanents: PermanentFilter[];
   let controller: PermanentFilter["controller"];
   const suffix = / (they control|your opponents control|an opponent controls|you don't control|you control)$/i.exec(t);
   if (suffix) {
-    controller = /^you control$/i.test(suffix[1]!) ? "you" : "notYou";
+    controller = /^you control$/i.test(suffix[1]!) ? "you" : /^you don't/i.test(suffix[1]!) ? "notYou" : "opponent";
     t = t.slice(0, suffix.index);
   }
   let other = false;

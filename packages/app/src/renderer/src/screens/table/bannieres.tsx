@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, apresSaut, choisiesPourMot, rangCible, specAt, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, apresSaut, choisiesPourMot, rangCible, specAt, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
-import { playItems, targetSlots } from "../../menus";
+import { playItems, emplacementsVue } from "../../menus";
 import { ui, useUi } from "../../ui-store";
 import { session, useSession } from "../../session";
 import { act, opponents, hasPriority } from "./utils";
@@ -23,8 +23,7 @@ export function useTriggerTargets(view: GameView): { waitingName: string | null;
     // Une copie de capacité activée (Lithoform Engine, Rings of Brighthearth) attend aussi ses cibles.
     const triggerEffects = stackAbilityEffects(view.cardData[waiting.cardId], ability);
     // Modes ciblés (Titan of Industry) : les cibles des modes choisis s'ajoutent.
-    const opponents = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length;
-    const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents, targetSlots(view)) : [];
+    const specs = triggerEffects ? emplacementsVue(view, flattenModes(triggerEffects, waiting.modes?.chosen).targets, waiting.controllerId) : [];
     if (specs.length === 0) return;
     asking.current = waiting.instanceId;
     const id = waiting.instanceId;

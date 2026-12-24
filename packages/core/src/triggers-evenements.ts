@@ -15,7 +15,7 @@ import { parsePermanentFilter } from "./effects-filters.js";
 import { matchesCardInHand, matchesPermanent, permanentMatches } from "./effects-match.js";
 import type { Effect, PermanentFilter } from "./effects-types.js";
 import { areTeammates } from "./modes.js";
-import { cardTypeLine, parseStaticCondition } from "./statics.js";
+import { cardTypeLine, isRingBearer, parseStaticCondition } from "./statics.js";
 import { needsBattlefield, parseSubject, precisionsTiennent, type ConditionPieces } from "./trigger-pieces.js";
 import type { TriggerCondition, TriggerEvent, Whose } from "./triggers-types.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, StackAbility, Zone } from "./types.js";
@@ -55,7 +55,7 @@ export type Evenement =
   /** Manabarbs : « a player taps a land for mana » (106.12a). */
   | { ev: "mana"; par: Whose; objet: Objet }
   /** Cockatrice : « ~ blocks or becomes blocked by a non-Wall creature » : `autre` est la créature d'en face ; `lot` : « by one or more … ». */
-  | { ev: "face"; attache?: true; bloque?: true; bloquee?: true; autre: Objet; lot?: true }
+  | { ev: "face"; attache?: true; /** L'Anneau : « your Ring-bearer becomes blocked by a creature ». */ porteur?: true; bloque?: true; bloquee?: true; autre: Objet; lot?: true }
   /** Marauding Mako : « you discard one or more cards » (une fois par action) ; Metrognome : « a spell or ability an opponent controls causes you to discard this card » (`soi`, `cause`). */
   | { ev: "defausse"; par: Whose; carte?: PermanentFilter; lot?: true; soi?: true; cause?: "opponent"; premier?: true }
   /** Compost, Sidisi : des cartes sont mises dans un cimetière (`de` : d'où). `quitte` : « leaves an opponent's graveyard ». */
@@ -159,12 +159,12 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
 }
 
 function lireFace(t: string): TriggerCondition | null {
-  const m = /^(~|equipped creature) (blocks or becomes blocked by|blocks|becomes blocked by) (.+)$/i.exec(t);
+  const m = /^(~|equipped creature|your ring-bearer) (blocks or becomes blocked by|blocks|becomes blocked by) (.+)$/i.exec(t);
   if (!m) return null;
   const o = objet(m[3]!);
   if (!o || o.subject || o.another) return null;
   const quoi = m[2]!.toLowerCase();
-  return evt({ ev: "face", ...(m[1] === "~" ? {} : { attache: true }), ...(quoi.startsWith("blocks") ? { bloque: true } : {}), ...(quoi.includes("becomes") ? { bloquee: true } : {}), autre: sansPluriel(o), ...(o.pluriel ? { lot: true } : {}) });
+  return evt({ ev: "face", ...(m[1] === "~" ? {} : /^your/i.test(m[1]!) ? { porteur: true } : { attache: true }), ...(quoi.startsWith("blocks") ? { bloque: true } : {}), ...(quoi.includes("becomes") ? { bloquee: true } : {}), autre: sansPluriel(o), ...(o.pluriel ? { lot: true } : {}) });
 }
 
 function lireMarqueurs(t: string): TriggerCondition | null {
@@ -366,7 +366,8 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
     case "mana":
       return event.type === "tapped" && !!event.forMana && joueurOk(g, q.par, moi, event.controllerId) && objetOk(g, q.objet, event.cardId, source);
     case "face": {
-      const moiMeme = q.attache ? g.cards[source.instanceId]?.attachedTo : source.instanceId;
+      const porteur = q.porteur ? g.cards[g.players[moi]?.ring?.bearer ?? ""] : undefined;
+      const moiMeme = q.porteur ? (porteur && porteur.controllerId === moi && isRingBearer(g, porteur) ? porteur.instanceId : undefined) : q.attache ? g.cards[source.instanceId]?.attachedTo : source.instanceId;
       if (!moiMeme) return false;
       if (event.type === "blocks") return !!q.bloque && event.cardId === moiMeme && objetOk(g, q.autre, g.combat?.blockers[event.cardId], source);
       return event.type === "blockedBy" && !!q.bloquee && event.cardId === moiMeme && objetOk(g, q.autre, event.blockerId, source);

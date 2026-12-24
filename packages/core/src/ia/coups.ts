@@ -25,7 +25,7 @@ import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type Ta
 import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
-import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
+import { comptesDeJoueurs, isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
 import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction, tryActionThrough } from "../reducer.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { typeLineHasCreatureType, crewCost, crewPower, kickerInfo, mutateTarget } from "../statics.js";
@@ -268,14 +268,11 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
   return out;
 }
 
-function opponentsCount(g: GameState, playerId: PlayerId): number {
-  return g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded).length;
-}
-
 /** Les emplacements d'une liste de spécifications « pour chaque adversaire / any number » (bornés pour l'énumération). */
 function expand(g: GameState, specs: TargetSpec[], playerId: PlayerId): TargetSpec[] {
+  const { adversaires, joueurs } = comptesDeJoueurs(g, playerId);
   const slots = Math.min(6, Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack").length + g.turnOrder.length);
-  return expandTargetSpecs(specs, specs.some((s) => s.perPlayer) ? opponentsCount(g, playerId) : opponentsCount(g, playerId), slots);
+  return expandTargetSpecs(specs, adversaires, slots, joueurs);
 }
 
 // --- Décisions en attente ------------------------------------------------------------------------

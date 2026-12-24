@@ -100,7 +100,7 @@ describe("Lecture des effets", () => {
       },
     ]);
     expect(parse("Destroy target creature or enchantment an opponent controls. You lose life equal to that permanent's mana value.")).toMatchObject({
-      targets: [{ permanent: { types: ["creature", "enchantment"], controller: "notYou" } }],
+      targets: [{ permanent: { types: ["creature", "enchantment"], controller: "opponent" } }],
       effects: [{ type: "destroy", target: 0 }, { type: "loseLifeManaValue", target: 0 }],
       unknown: [],
     });

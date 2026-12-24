@@ -170,7 +170,10 @@ export interface PermanentFilter {
   notTypes: string[];
   /** Tous ces types en plus (« artifact creature » : types [artifact], alsoTypes [creature]). */
   alsoTypes?: string[];
-  controller?: "you" | "notYou";
+  /** `notYou` : « you don't control » (coéquipiers compris) ; `opponent` : « an opponent controls » (pas un coéquipier, 102.3). */
+  controller?: "you" | "notYou" | "opponent";
+  /** « your Ring-bearer » : le porteur de l'Anneau de son contrôleur (701.54e). */
+  ringBearer?: true;
   /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
   owner?: "you" | "notYou" | /** « an opponent owns », « an opponent's graveyard » : pas un coéquipier (102.3). */ "opponent";
   /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */

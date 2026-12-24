@@ -1,7 +1,7 @@
 {
  "lot": "votes-des-salles-1",
  "titre": "Votes d'objets et de joueurs, plusieurs dés, portes de Salle",
- "moteur": 215,
+ "moteur": 217,
  "cartes": [
   {
    "carte": {
@@ -729,7 +729,7 @@
          ],
          "controller": "notYou"
         },
-        "label": "permanent non-terrain d'un adversaire"
+        "label": "permanent non-terrain que tu ne contrôles pas"
        }
       },
       {
@@ -1526,7 +1526,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],
@@ -2982,7 +2982,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           }
          }
         ],
@@ -3456,7 +3456,7 @@
             "creature"
            ],
            "notTypes": [],
-           "controller": "notYou"
+           "controller": "opponent"
           },
           "upTo": true,
           "perOpponent": true
@@ -3565,7 +3565,7 @@
          "notTypes": [],
          "controller": "notYou"
         },
-        "label": "créature d'un adversaire"
+        "label": "créature que tu ne contrôles pas"
        }
       },
       {
