@@ -67,7 +67,7 @@ export type EffectPart3 =
   /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
   | { type: "otherChosenLoses" }
   /** Amass (701.47) : « amass Orcs 1 » (Orcish Bowmasters) : une Armée reçoit N marqueurs +1/+1 et devient du sous-type donné. */
-  | { type: "amass"; subtype: string; count: number }
+  | { type: "amass"; subtype: string; /** Shagrat : « amass Orcs X, where X is … ». */ count: Amount }
   /** Enquêter (701.16) : créer un jeton Indice, autant de fois que `count` (Tireless Tracker, « investigate twice ») ; `who` : le joueur qui enquête (« its controller investigates »). */
   | { type: "investigate"; count: Amount; who?: Who }
   /** Incuber N (701.53a) : un jeton Incubateur avec N marqueurs +1/+1 ; `times` : « incubate X twice » (une action par fois). */

@@ -17,7 +17,7 @@ import type { Effect, SpellEffects, TargetSpec } from "./effects-types.js";
 import { nouvelleLecture } from "./lecteurs/contexte.js";
 import { LECTEURS } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
-import { joinModes, selfToTilde, stripAbilityWord } from "./text.js";
+import { RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
 import { lireRetardesObjet } from "./lecteurs/retardes-objet.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
@@ -49,6 +49,7 @@ type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la biblio
 function lireTexte(oracleText: string, cardName: string, options: { alternative?: boolean; dessus?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
   // « you get {E}{E} (two energy counters). » : le rappel s'en va avec l'espace qui le précède (sinon « {E}{E} . »).
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
+  if (/^A deck can have /im.test(oracleText)) oracleText = oracleText.split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).join("\n");
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
   if (escalateLine) {
@@ -273,6 +274,8 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       result.effects.splice(i - 1, 1);
     }
   }
+  // Icy Blast : « Tap X target creatures. … those creatures don't untap … » : toutes les cibles de l'emplacement, pas la première seule.
+  for (const e of result.effects) if (e.type === "noUntap" && typeof e.on === "object" && "target" in e.on && result.targets[e.on.target]?.anyNumber) e.on = { ...e.on, each: true };
   for (const i of oneOrTwo) {
     const first = result.targets[i];
     const second = result.targets[i + 1];

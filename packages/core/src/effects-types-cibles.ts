@@ -1,4 +1,5 @@
 import type { PlayerId } from "./types.js";
+import type { Amount } from "./effects-types-quantites.js";
 import { type GraveyardFilter, type PermanentFilter, type SpellFilter } from "./effects-types-filtres.js";
 
 /** Une cible choisie au lancement : une carte (champ de bataille ou pile) ou un joueur. */
@@ -89,7 +90,9 @@ export interface TargetSpec {
   max?: number;
   /** Avec `anyNumber` : au plus X cibles, X choisi au lancement (Silkguard : « each of up to X target creatures you control »). */
   maxX?: boolean;
-  /** Avec `maxX` : exactement X cibles (Curse of the Swine : « Exile X target creatures », 601.2c). */
+  /** Rot Hulk, Reap : « up to X target …, where X is Q » : au plus cette quantité, évaluée quand on choisit les cibles (601.2c, 603.3d) ; les `Amount` de `quantiteDeSeuil`. */
+  maxOf?: Amount;
+  /** Avec `maxX` ou `maxOf` : exactement X cibles (Curse of the Swine : « Exile X target creatures », 601.2c). */
   exactX?: boolean;
   /** Avec `anyNumber` : au plus autant de cibles que le nombre de l'événement, fixé en mettant la capacité réflexe sur la pile (Nyssa of Traken : « tap up to that many target creatures »). */
   maxEvent?: boolean;

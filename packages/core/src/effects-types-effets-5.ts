@@ -129,7 +129,7 @@ export type EffectPart5 =
    * ou `filter` tous les permanents du filtre (« Lands you control don't untap during your next untap step »).
    * `steps` : « next two untap steps » (Telekinesis). `hold` : « for as long as you control ~ » (Icefall Regent) ou « …~ remains tapped » (Amber Prison).
    */
-  | { type: "noUntap"; on: { target: number } | "self" | "event" | { filter: PermanentFilter; /** Icebreaker Kraken : « artifacts and creatures target opponent controls don't untap … » (n° de la cible joueur : seulement les permanents de ce joueur). */ player?: number }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
+  | { type: "noUntap"; on: { target: number; /** Icy Blast : toutes les cibles à partir de `target` (« those creatures » après « X target creatures »). */ each?: boolean } | "self" | "event" | { filter: PermanentFilter; /** Icebreaker Kraken : « artifacts and creatures target opponent controls don't untap … » (n° de la cible joueur : seulement les permanents de ce joueur). */ player?: number }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
   /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
   | { type: "untapAttached" }
   /** Waterknot : « tap enchanted creature » (le permanent auquel la source est attachée). */

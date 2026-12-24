@@ -154,7 +154,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           if (moved.zone === "exile") state.exiledThisWay.push(moved.instanceId);
           log(g, null, `${caster.name} exile ${name} du cimetière de ${owner.name} (${sourceName}).`);
         } else if (effect.to === "battlefield") {
-          moveCardTo(g, t.instanceId, "battlefield", "top", { controllerId: caster.id });
+          moveCardTo(g, t.instanceId, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
           log(g, null, `${name} revient du cimetière sur le champ de bataille sous le contrôle de ${caster.name}.`);
         } else if (effect.to === "hand") {
           moveCardTo(g, t.instanceId, "hand", "top");
@@ -402,6 +402,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "discardPlayers": {
       const index = effects.indexOf(effect);
+      const nombre = effect.countAmount !== undefined ? Math.max(0, amountOf(effect.countAmount)) : effect.count;
       if (effect.downTo !== undefined) state.discardedThisWay = [];
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
       for (const p of whoOf(effect.who)) {
@@ -410,12 +411,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (effect.random) {
           const hand = [...p.zones.hand];
           chosen = [];
-          while (chosen.length < effect.count && hand.length > 0) {
+          while (chosen.length < nombre && hand.length > 0) {
             const r = nextRandom(g.rngState);
             g.rngState = r.state;
             chosen.push(hand.splice(Math.floor(r.value * hand.length), 1)[0]!);
           }
-        } else if (chosen.length === 0 && effect.downTo === undefined && p.zones.hand.length <= effect.count && !effect.orPermanent) chosen = [...p.zones.hand];
+        } else if (chosen.length === 0 && effect.downTo === undefined && p.zones.hand.length <= nombre && !effect.orPermanent) chosen = [...p.zones.hand];
         if (chosen.length === 0) continue;
         const names = chosen.map((id) => cardName(g, g.cards[id]!));
         if (effect.exile) {

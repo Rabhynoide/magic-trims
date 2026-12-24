@@ -16,6 +16,7 @@ import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 import { parseChezJoueur } from "./statics-decomptes.js";
 import type { CountSpec } from "./statics.js";
+import { NUMBER_WORDS } from "./text.js";
 
 /** Lecture d'une phrase sans sa quantité (même carte, contexte neuf) : ses effets et ses cibles, ou `null`. */
 type InnerParse = ((sentence: string, shiftTargets?: boolean) => { effects: Effect[]; targets: TargetSpec[] } | null) & { /** Le nombre de cibles des phrases d'avant (Biomantic Mastery : la cible ajoutée vient après). */ base?: () => number };
@@ -37,6 +38,7 @@ const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
   investigate: "count",
   discover: "count",
   bolster: "count",
+  amass: "count",
   endure: "count",
   exileTop: "count",
   mill: "count",
@@ -155,12 +157,35 @@ export const hasSpellX = (effects: Effect[]) =>
 /** Pronoms et possessifs d'un autre joueur : le décompte serait celui du lanceur, à tort. */
 const OTHER_PLAYER = /\b(they|their|them|that player|its controller|its owner|each player|each opponent)\b/i;
 
+/** « twice X », « five times X », « X plus 3 », « half X …, rounded up » : la phrase avec X seul, et la quantité à mettre à sa place. */
+function calculSurX(s: string): { phrase: string; valeur: Amount } | null {
+  let m: RegExpExecArray | null;
+  if ((m = /\b(?:(twice)|(\w+) times) X\b/i.exec(s))) {
+    const n = m[1] ? 2 : NUMBER_WORDS[m[2]!.toLowerCase()];
+    return n ? { phrase: s.replace(m[0], "X"), valeur: { q: { xPaid: true }, times: n } } : null;
+  }
+  if ((m = /\bX plus (\w+)\b/i.exec(s))) {
+    const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? Number(m[1]);
+    return Number.isInteger(n) ? { phrase: s.replace(m[0], "X"), valeur: { q: { xPaid: true }, plus: n } } : null;
+  }
+  if ((m = /\bhalf X\b(.*?),? rounded (up|down)\b/i.exec(s))) return { phrase: s.replace(m[0], `X${m[1]!}`), valeur: { q: { xPaid: true }, half: m[2]!.toLowerCase() as "up" | "down" } };
+  return null;
+}
+
 /**
  * « S for each T » et « S, where X is Q » : la phrase S lue sans la quantité, puis la quantité mise à la place de son
  * nombre (ou de ses X). `lastTargetOffset` : nombre de cibles déjà lues dans la carte (les cibles de S viennent après).
  */
 export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: Effect[]; targets: TargetSpec[] } | null {
   let m: RegExpExecArray | null;
+  // Sanguine Sacrament : « You gain twice X life » ; Vitalizing Cascade : « X plus 3 life » ; Banshee : « half X damage, rounded down » (107.1a) :
+  // la phrase lue avec X, puis X remplacé par ce calcul sur le X payé.
+  const calcul = !/\bwhere X\b/i.test(s) && (s.match(/\bX\b/g) ?? []).length === 1 ? calculSurX(s) : null;
+  if (calcul) {
+    const read = inner(calcul.phrase);
+    const xs = read && !/"amount":"X"|"maxX"|"manaValueX"/.test(JSON.stringify(read.targets)) ? read.effects.flatMap(slots).filter((slot) => slot.value === "X") : [];
+    return read && xs.length === 1 && xs[0]!.set(calcul.valeur) && !hasSpellX(read.effects) ? read : null;
+  }
   // « … equal to Q » : la même phrase avec X, puis « where X is Q » (« gain life equal to its power » = « gain X life, where X is its power »).
   if (/\bequal to\b/i.test(s) && !/\bX\b/.test(s)) {
     const x = equalToAsX(s);
@@ -168,7 +193,8 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
   }
   if ((m = /^(.+?),? where X is (.+)$/i.exec(s)) && /\bX\b/.test(m[1]!) && !/\bX\b/.test(m[2]!)) {
     const read = inner(m[1]!);
-    if (!read) return null;
+    // Une cible « with power X or less » ou « X target … » garderait le X payé au lieu de la quantité.
+    if (!read || /"amount":"X"|"maxX"|"manaValueX"/.test(JSON.stringify(read.targets))) return null;
     // « counters on it », « its power », « that creature's power » : avec une cible dans la phrase, le pronom serait lu comme la cible
     // alors qu'il désigne souvent la source ou la créature de l'événement : pas lu.
     if (/\b(?:it|its|that creature's|their|his|her)\b/i.test(m[2]!) && read.targets.length > 0) return null;

@@ -800,11 +800,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const army = picked ?? options[0];
       if (!army) break;
       state.amassed = army.instanceId;
-      addCounters(g, army, "+1/+1", effect.count);
+      const nombre = Math.max(0, amountOf(effect.count));
+      addCounters(g, army, "+1/+1", nombre);
       if (!new RegExp(`\\b${effect.subtype}\\b`).test(currentTypeLine(g, army))) {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [army.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.subtype] } });
       }
-      log(g, null, `${caster.name} amasse ${effect.subtype} ${effect.count} : ${cardName(g, army)} reçoit ${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      log(g, null, `${caster.name} amasse ${effect.subtype} ${nombre} : ${cardName(g, army)} reçoit ${plural(nombre, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       break;
     }
     case "fabricate": {

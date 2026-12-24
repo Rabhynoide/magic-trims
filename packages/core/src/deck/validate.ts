@@ -1,3 +1,4 @@
+import { NUMBER_WORDS } from "../text.js";
 import type { CardData, GameModeType } from "../types.js";
 import type { ResolvedDeck } from "./resolve.js";
 
@@ -59,7 +60,7 @@ export function validateCommanderDeck(deck: ResolvedDeck, format: DeckFormat = "
     copies.set(card.oracleId, entry);
   }
   for (const { card, count } of copies.values()) {
-    if (count > 1 && !allowsMultipleCopies(card)) {
+    if (count > maxCopies(card)) {
       issues.push({ level: "warning", message: `${card.name} est présent en ${count} exemplaires (singleton).` });
     }
   }
@@ -191,8 +192,11 @@ function pairingProblem(a: CardData, b: CardData): string | null {
   return "Deux commandants nécessitent « Partenaire », « Choisissez un historique » ou une capacité similaire.";
 }
 
-function allowsMultipleCopies(card: CardData): boolean {
-  return /\bbasic\b/i.test(card.typeLine) || /a deck can have (any number|up to)/i.test(card.oracleText);
+/** Le nombre d'exemplaires permis (903.5b : un seul, sauf terrain de base et « A deck can have any number of / up to nine cards named … »). */
+export function maxCopies(card: CardData): number {
+  if (/\bbasic\b/i.test(card.typeLine) || /a deck can have any number of/i.test(card.oracleText)) return Infinity;
+  const m = /a deck can have up to (\w+) cards named/i.exec(card.oracleText);
+  return m ? (NUMBER_WORDS[m[1]!.toLowerCase()] ?? (parseInt(m[1]!, 10) || 1)) : 1;
 }
 
 /** Légalité d'un deck pour chacun des modes de jeu proposés. */

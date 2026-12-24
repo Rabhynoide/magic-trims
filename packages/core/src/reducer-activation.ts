@@ -6,7 +6,7 @@ import { shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
-import { isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
+import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
@@ -141,6 +141,13 @@ export function activateAbility(
       }
     }
     [sacrificed, ...alsoSacrificed] = chosen;
+    // « Sacrifice an artifact with mana value X » : sans {X} dans le coût de mana, X est la valeur de mana de l'objet sacrifié (Scrap Welder) ;
+    // avec {X} (Bosh, Iron Golem Avatar), l'objet doit avoir cette valeur (107.3).
+    if (cost.sacrifice.manaValueX === "eq") {
+      const mv = g.cardData[sacrificed!.cardId]?.manaValue ?? 0;
+      if (/\{X\}/.test(cost.mana) && mv !== xPaid) throw new ActionError(`Il faut sacrifier un permanent de valeur de mana ${xPaid} (X = ${xPaid}).`);
+      xPaid = mv;
+    }
   }
   // Kethis : les cartes du cimetière à exiler, toutes différentes et autres que la source.
   let toExile: CardInstance[] = [];
@@ -285,10 +292,11 @@ export function activateAbility(
   const duplicate = targetSetError(g, specs, targets, xPaid);
   if (duplicate) throw new ActionError(duplicate);
   // Candelabra of Tawnos, Orcish Settlers : « X target … » / « up to X target … » : le nombre de cibles dépend du X choisi à l'activation (602.2b, 601.2b-c).
-  const xSpec = ability.effects.targets.findIndex((s) => s.maxX);
+  const xSpec = ability.effects.targets.findIndex((s) => s.maxX || s.maxOf !== undefined);
+  const xCibles = ability.effects.targets[xSpec]?.maxOf !== undefined ? Math.max(0, thresholdValue(g, ability.effects.targets[xSpec]!.maxOf!, actor.id, card.instanceId, xPaid)) : xPaid;
   const forX = targets.filter((_, i) => cibleDuMot(ability.effects.targets, targets, i, xSpec)).length;
-  if (xSpec >= 0 && forX > xPaid) throw new ActionError(`Au plus ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
-  if (xSpec >= 0 && ability.effects.targets[xSpec]!.exactX && forX !== xPaid) throw new ActionError(`Choisis exactement ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
+  if (xSpec >= 0 && forX > xCibles) throw new ActionError(`Au plus ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
+  if (xSpec >= 0 && ability.effects.targets[xSpec]!.exactX && forX !== xCibles) throw new ActionError(`Choisis exactement ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
   const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
   if (anyColor && (!color || !isManaType(color) || color === "C")) throw new ActionError("Choisis la couleur du mana.");
   // Opal Palace : une couleur de l'identité des commandants (903.4) ; aucune s'il n'y en a pas (903.4f).
@@ -499,7 +507,7 @@ export function activateAbility(
   if (chosenBySource) instance.chosenType = chosenBySource;
   if (cost.discardX) instance.xValue = toDiscard.length;
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
-  if (hasX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
+  if (hasX || cost.sacrifice?.manaValueX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;
   // un mode sans cible légale ne peut pas être choisi (sans assez de modes possibles, l'activation est refusée).

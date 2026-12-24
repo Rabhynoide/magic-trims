@@ -233,15 +233,29 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
  * Valeur d'un seuil variable (`PermanentFilter.threshold`) pour la source `sourceId` (sort, capacité sur la pile ou permanent) :
  * les quantités acceptées à la lecture (`thresholdAmountSupported`) se calculent sans l'état de la résolution.
  */
-export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId, sourceId?: string): number {
+export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId, sourceId?: string, /** Le X choisi en activant une capacité. */ xValue?: number, /** La quantité de l'événement déclencheur. */ eventAmount = 0): number {
   if (typeof amount === "number") return amount;
   const caster = g.players[casterId];
+  // Killing Glare : « with power X or less » : le X du sort ou de la capacité (107.3).
+  if (amount === "X") return xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0;
+  if (amount === "event") return eventAmount;
   if (amount === "hand") return caster?.zones.hand.length ?? 0;
+  // Beguiler of Wills : « the number of creatures you control » (`all` : sur tout le champ de bataille).
+  const permanents = (filter: PermanentFilter, all?: boolean) =>
+    g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => g.cards[id]!).filter((c) => (all || filter.controller || c.controllerId === casterId) && matchesPermanent(g, c, filter, casterId));
+  if (typeof amount === "object" && "perPermanent" in amount) return permanents(amount.perPermanent, amount.all).length * (amount.times ?? 1);
   if (typeof amount !== "object" || !("q" in amount)) return 0;
   const src = sourceId ? g.cards[sourceId] : undefined;
+  const porteur = src?.ability ? g.cards[src.ability.sourceId] : src;
   const q = amount.q;
   let v = 0;
-  if ("count" in q) {
+  if ("eventAmount" in q) v = eventAmount;
+  else if ("colorsSpent" in q) v = porteur?.colorsSpent ?? 0;
+  // Legacy's Allure : les marqueurs de la source, tels qu'ils étaient si elle a été sacrifiée pour le coût (608.2h).
+  else if ("counters" in q) v = (porteur?.zone !== "battlefield" && src?.ability?.sourceCounters ? src.ability.sourceCounters : porteur?.counters)?.[q.counters] ?? 0;
+  else if ("stat" in q) v = porteur?.zone === "battlefield" ? Math.max(0, creatureStats(g, porteur)[q.stat]) : Math.max(0, src?.ability?.sourceStats?.[q.stat] ?? 0);
+  else if ("greatest" in q) v = Math.max(0, ...permanents(q.filter, true).map((c) => (q.greatest === "manaValue" ? (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : stateOf(g, c).types.includes("Creature") ? creatureStats(g, c)[q.greatest] : 0)));
+  else if ("count" in q) {
     const perm = src?.ability ? (g.cards[src.ability.sourceId] ?? src) : src;
     v = perm ? countValue(g, q.count, { ...perm, controllerId: casterId }) : 0;
   } else if ("eventSpell" in q) {
@@ -249,6 +263,11 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
     v = (id ? caster?.castHistory?.spells.find((r) => r.cardId === id)?.manaValue : undefined) ?? 0;
   }
   return v * (amount.times ?? 1) + (amount.plus ?? 0);
+}
+
+/** « less than or equal to » et les autres comparaisons d'un seuil. */
+function respecteSeuil(valeur: number, cmp: FilterThreshold["cmp"], seuil: number): boolean {
+  return cmp === "le" ? valeur <= seuil : cmp === "lt" ? valeur < seuil : cmp === "ge" ? valeur >= seuil : cmp === "gt" ? valeur > seuil : valeur === seuil;
 }
 
 /** Le filtre avec son seuil variable ramené aux bornes fixes (`min…` / `max…`) pour la valeur `value`. */
@@ -269,7 +288,8 @@ export function withThresholdBounds(filter: PermanentFilter, value: number): Per
 }
 
 /** Une carte hors du champ de bataille (main…) correspond-elle au filtre (type, sous-type, valeur de mana, couleur) ? Elvish Pioneer : « a basic land card from your hand ». */
-export function matchesCardInHand(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
+export function matchesCardInHand(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId, /** Aether Vial : la source, pour un seuil variable (« equal to the number of charge counters on ~ »). */ sourceId?: string): boolean {
+  if (filter.threshold) return sourceId !== undefined && matchesCardInHand(g, card, withThresholdBounds(filter, thresholdValue(g, filter.threshold.amount, casterId, sourceId)), casterId);
   const d = g.cardData[card.cardId];
   if (!d) return false;
   const face = d.faces?.[card.faceIndex] ?? d.faces?.[0];
@@ -398,7 +418,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId)) : spec.permanent, casterId)) return false;
+    if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId, xValue)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
@@ -476,6 +496,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const xs = (face.data?.manaCost?.match(/\{X\}/g) ?? []).length;
       if ((g.cardData[card.cardId]?.manaValue ?? 0) + xs * (card.xValue ?? 0) > spec.spell.maxManaValue) return false;
     }
+    // Spell Blast, Spellstutter Sprite : valeur de mana du sort sur la pile (202.3e) comparée au X ou à une quantité.
+    if (spec.spell.threshold) {
+      const xs = (faceData(g, card).data?.manaCost?.match(/\{X\}/g) ?? []).length;
+      const mv = (g.cardData[card.cardId]?.manaValue ?? 0) + xs * (card.xValue ?? 0);
+      if (!respecteSeuil(mv, spec.spell.threshold.cmp, thresholdValue(g, spec.spell.threshold.amount, casterId, sourceId, xValue))) return false;
+    }
     return spellMatches(faceData(g, card).typeLine, spec.spell);
   }
   // Clockspinning : une carte suspendue en exil (702.62b).
@@ -528,6 +554,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.fromBattlefieldThisTurn && (card.graveyardCause?.kind !== "battlefield" || card.graveyardCause.turn !== g.turn.number)) return false;
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
     if (f.milledThisTurn && (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number)) return false;
+    if (f.threshold) {
+      // Stir the Grave, Dune Drifter : valeur de mana, force ou endurance imprimée de la carte (« * » vaut ce que dit sa capacité : pas calculé, refusé).
+      const face = data?.faces?.[0];
+      const lu = f.threshold.stat === "manaValue" ? (data?.manaValue ?? 0) : /^-?\d+$/.test((face?.[f.threshold.stat] ?? data?.[f.threshold.stat]) ?? "") ? parseInt((face?.[f.threshold.stat] ?? data?.[f.threshold.stat])!, 10) : undefined;
+      if (lu === undefined || !respecteSeuil(lu, f.threshold.cmp, thresholdValue(g, f.threshold.amount, casterId, sourceId, xValue))) return false;
+    }
     if (f.manaValueX && (data?.manaValue ?? 0) !== (xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
     if (f.lesserThanEvent) {
       // Scrap Trawler : l'objet de l'événement (l'artefact parti au cimetière ; un jeton a cessé d'exister, sa valeur reste connue par ses données).

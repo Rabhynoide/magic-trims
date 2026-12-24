@@ -799,6 +799,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         result.unknown.push(line);
         continue;
       }
+      // Relentless Dead : « you may pay {X}. If you do, return target … with mana value X » : la cible est choisie avant que X soit payé (603.3d) ;
+      // la légalité dépendrait d'un X encore inconnu : non géré plutôt que faux.
+      if ((condition.on === "cycled" || /\{X\}/.test(parsed.payMana ?? "")) && parsed.effects.targets.some((t) => t.permanent?.threshold?.amount === "X" || t.graveyard?.threshold?.amount === "X" || t.spell?.threshold?.amount === "X" || t.maxX)) {
+        result.unknown.push(line);
+        continue;
+      }
+      // Puca's Covenant : « a creature … dies, … with mana value less than or equal to the number of counters on that creature » : les marqueurs
+      // de l'objet de l'événement, pas ceux de la source : non géré plutôt que faux.
+      if (/\bon that (?:creature|permanent)\b/i.test(line) && conditions!.some((c) => "self" in c && !c.self) && parsed.effects.targets.some((t) => /"selfCounters"/.test(JSON.stringify(t.graveyard?.threshold ?? t.permanent?.threshold ?? "")))) {
+        result.unknown.push(line);
+        continue;
+      }
       // Effets dont l'objet désigné n'est pas celui que la phrase nomme avec ces événements, ou capacité de mana déclenchée (605.1b) : non géré plutôt que faux.
       if (conditions!.some((c) => corpsMalCompris(c, parsed.effects.effects))) {
         result.unknown.push(line);

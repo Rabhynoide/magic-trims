@@ -2,7 +2,7 @@ import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
-import { auraTarget, isLegalTarget, matchesPermanent, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
@@ -310,8 +310,24 @@ export function splitSecondSpell(g: GameState): string | undefined {
 }
 
 
+/** Emplacements dont le nombre de cibles est fixé quand la capacité déclenchée va sur la pile (`kickedTargetSpecs`). */
+export const nombreFixeSurLaPile = (s: TargetSpec): boolean => !!(s.maxKicks || s.maxEventAmount || s.maxX || s.maxOf !== undefined);
+
 /** Marshal's Anthem : les cibles « up to X, where X is the number of times ~ was kicked » (aucune quand X = 0). */
-export function kickedTargetSpecs(g: GameState, sourceId: CardInstanceId, specs: TargetSpec[], eventAmount = 0): TargetSpec[] {
+export function kickedTargetSpecs(g: GameState, sourceId: CardInstanceId, specs: TargetSpec[], eventAmount = 0, instance?: CardInstance): TargetSpec[] {
+  // Capacité déclenchée, « up to X target …, where X is Q » (Rot Hulk) ou X du sort (Lost in the Maze, 107.3m) : le nombre est fixé en la mettant
+  // sur la pile (603.3d) ; « X target … » (exactement X) : autant d'emplacements obligatoires, la capacité est retirée s'il manque des cibles.
+  if (instance && specs.some((s) => s.maxX || s.maxOf !== undefined)) {
+    specs = specs.flatMap((s) => {
+      if (!s.maxX && s.maxOf === undefined) return [s];
+      const n = Math.max(0, thresholdValue(g, s.maxOf ?? "X", instance.controllerId, instance.instanceId, instance.xValue, eventAmount));
+      const { maxX: _x, maxOf: _o, exactX, ...spec } = s;
+      if (n === 0) return [];
+      if (!exactX) return [{ ...spec, max: n }];
+      const { anyNumber: _a, ...une } = spec;
+      return Array.from({ length: n }, () => ({ ...une, distinct: true }));
+    });
+  }
   if (specs.some((s) => s.maxEventAmount)) specs = eventAmount > 0 ? specs.map((s) => (s.maxEventAmount ? { ...s, max: eventAmount } : s)) : specs.filter((s) => !s.maxEventAmount);
   if (!specs.some((s) => s.maxKicks)) return specs;
   const src = g.cards[sourceId];
@@ -327,8 +343,8 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
     return true;
   }
   // Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked » (X fixé maintenant ; 0 : aucune cible).
-  if (specs.some((s) => s.maxKicks || s.maxEventAmount)) {
-    specs = kickedTargetSpecs(g, ability.sourceId, specs, ability.eventAmount ?? 0);
+  if (specs.some(nombreFixeSurLaPile)) {
+    specs = kickedTargetSpecs(g, ability.sourceId, specs, ability.eventAmount ?? 0, instance);
     if (specs.length === 0) {
       instance.targets = [];
       return true;

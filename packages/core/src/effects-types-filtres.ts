@@ -1,3 +1,4 @@
+import { thresholdOf } from "./effects-filters.js";
 
 
 export interface GraveyardFilter {
@@ -31,6 +32,8 @@ export interface GraveyardFilter {
   lesserThanEvent?: boolean;
   /** Liliana, Defiant Necromancer : « with mana value X » (le X payé pour la capacité, 107.3m). */
   manaValueX?: boolean;
+  /** Stir the Grave : « with mana value X or less » ; Fiendish Panda : « less than or equal to ~'s power » (évalué au ciblage et à la résolution). */
+  threshold?: FilterThreshold;
   /** Night Nurse : « that was put there from anywhere this turn » (arrivée dans le cimetière ce tour-ci). */
   putThisTurn?: boolean;
   /** Moira, Urborg Haunt : « that was put there from the battlefield this turn » (la carte est morte ou a été sacrifiée ce tour-ci). */
@@ -64,11 +67,16 @@ export interface GraveyardFilter {
 }
 
 
+/** « force ≤ X », « valeur de mana ≤ une quantité ». */
+export function libelleSeuil(t: FilterThreshold): string {
+  return `${{ manaValue: "valeur de mana", power: "force", toughness: "endurance" }[t.stat]} ${{ le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" }[t.cmp]} ${t.amount === "X" ? "X" : "une quantité"}`;
+}
+
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
 export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
-  const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : f.lesserThanEvent ? " (valeur de mana inférieure)" : "";
+  const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : f.lesserThanEvent ? " (valeur de mana inférieure)" : f.threshold ? ` (${libelleSeuil(f.threshold)})` : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
   return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${f.basic ? " de base" : ""}${type}${f.colors ? ` ${f.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ")}` : ""}${f.withKeyword ? ` avec ${f.withKeyword}` : ""}${f.noAbilities ? " sans capacité" : ""}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : f.whose === "defending" ? "du cimetière du joueur défenseur" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
@@ -99,6 +107,14 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     if (!inner || inner.withKeyword || inner.noAbilities) return null;
     const kw = m[2]!.toLowerCase();
     return kw === "no abilities" ? { ...inner, noAbilities: true } : { ...inner, withKeyword: kw === "a cycling ability" ? "cycling" : kw };
+  }
+  // Stir the Grave : « with mana value X or less » ; Fiendish Panda : « with mana value less than or equal to ~'s power » : seuil variable.
+  if ((m = /^(.+? card) (with (mana value|power|toughness) (?:X( or less| or greater)?|(?:less|greater) than .+?|equal to .+?))( (?:from|in) (?:your|a|an opponent's|defending player's) graveyard)$/i.exec(text.trim())) && !parseGraveyardTargetBase(text)) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[5]!}`);
+    const threshold = /^with (?:mana value|power|toughness) X\b/i.test(m[2]!)
+      ? { stat: m[3]!.toLowerCase() === "mana value" ? ("manaValue" as const) : (m[3]!.toLowerCase() as "power" | "toughness"), cmp: !m[4] ? ("eq" as const) : /less/i.test(m[4]) ? ("le" as const) : ("ge" as const), amount: "X" as const }
+      : thresholdOf(m[2]!, m[2]!.toLowerCase());
+    return inner && !inner.threshold && threshold ? { ...inner, threshold } : null;
   }
   // Elena, Turk Recruit : « target non-Assassin historic card from your graveyard » (700.6 ; sous-type exclu).
   const hist = /^(another )?target (?:non-([A-Z][a-z]+) )?historic card ((?:from|in) (?:your|a) graveyard)$/.exec(text.trim());
@@ -305,6 +321,8 @@ export interface SpellFilter {
   notTypes: string[];
   /** Spell Queller : « spell with mana value 4 or less » (valeur de mana sur la pile, X compris, 202.3e). */
   maxManaValue?: number;
+  /** Spell Blast : « target spell with mana value X » ; Spellstutter Sprite : « X or less, where X is … ». */
+  threshold?: FilterThreshold;
   /** Tale's End : « legendary spell ». */
   legendary?: boolean;
   /** Consign to Memory : « colorless spell ». */

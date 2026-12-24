@@ -12,6 +12,7 @@ import { NUM, amount, neg, parsePermanentFilter, playerTarget } from "./effects-
 import { NAMED_TOKEN_RE, parseToken } from "./effects-helpers.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 import { parseChezJoueur } from "./statics-decomptes.js";
+import { lisibleAvantEffets } from "./effects-quantities.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 
 /** Le jeton se lit en entier : « with flying », « with trample and "…" » (mots-clés simples et capacités entre guillemets, rien d'autre). */
@@ -153,6 +154,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // Défausser (701.9) : « discards a card », « discards two cards at random » (nombre fixe), « discards their hand ».
   if ((m = new RegExp(`^discards? ${NUM} cards?( at random)?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardPlayers", who: who(), count: amount(m[1]!) as number, ...(m[2] ? { random: true } : {}) }];
+  }
+  // Mind Shatter : « discards X cards at random » ; Mind Sludge : « discards a card for each Swamp you control » ; Tormented Thoughts : « a number of cards equal to … ».
+  if ((m = /^discards? (?:X cards?(?:, where X is (.+))?|(a) card for each (.+)|(?:a number of )?cards equal to (.+?))$/i.exec(rest.replace(/ at random(?=$|, where)/i, ""))) && !PER_PLAYER.test(m[0])) {
+    const n: Amount | null = m[3] ? countOf(m[3]) : (m[1] ?? m[4]) ? quantityOf((m[1] ?? m[4])!, lastTarget()) : "X";
+    if (n !== null && lisibleAvantEffets(n)) return [{ type: "discardPlayers", who: who(), count: 1, countAmount: n, ...(/ at random(?=$|, where)/i.test(rest) ? { random: true } : {}) }];
   }
   // Exiler de sa main (Karn Liberated +4 : « Target player exiles a card from their hand. »), ou un permanent au choix (Nicol Bolas, Dragon-God +1 :
   // « Each opponent exiles a card from their hand or a permanent they control. ») : le joueur choisit, ce n'est pas une défausse.

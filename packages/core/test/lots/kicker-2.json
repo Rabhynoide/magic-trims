@@ -1,7 +1,7 @@
 {
  "lot": "kicker-2",
  "titre": "Kicker, lot 2 (#231)",
- "moteur": 222,
+ "moteur": 223,
  "cartes": [
   {
    "carte": {
@@ -1120,11 +1120,15 @@
     {
      "targets": [
       {
-       "label": "sort de valeur de mana 2 ou moins",
+       "label": "sort (valeur de mana ≤ une quantité)",
        "spell": {
         "types": [],
         "notTypes": [],
-        "maxManaValue": 2
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": 2
+        }
        }
       },
       {
@@ -1218,11 +1222,15 @@
     {
      "targets": [
       {
-       "label": "sort de valeur de mana 3 ou moins",
+       "label": "sort (valeur de mana ≤ une quantité)",
        "spell": {
         "types": [],
         "notTypes": [],
-        "maxManaValue": 3
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": 3
+        }
        }
       }
      ],
@@ -1622,11 +1630,15 @@
     {
      "targets": [
       {
-       "label": "sort de valeur de mana 3 ou moins",
+       "label": "sort (valeur de mana ≤ une quantité)",
        "spell": {
         "types": [],
         "notTypes": [],
-        "maxManaValue": 3
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": 3
+        }
        }
       }
      ],
@@ -1813,11 +1825,15 @@
     {
      "targets": [
       {
-       "label": "sort de valeur de mana 1 ou moins",
+       "label": "sort (valeur de mana ≤ une quantité)",
        "spell": {
         "types": [],
         "notTypes": [],
-        "maxManaValue": 1
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": 1
+        }
        }
       }
      ],
@@ -2722,11 +2738,15 @@
     {
      "targets": [
       {
-       "label": "sort de valeur de mana 2 ou moins",
+       "label": "sort (valeur de mana ≤ une quantité)",
        "spell": {
         "types": [],
         "notTypes": [],
-        "maxManaValue": 2
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": 2
+        }
        }
       }
      ],
@@ -3184,11 +3204,15 @@
     {
      "targets": [
       {
-       "label": "sort de valeur de mana 4 ou moins",
+       "label": "sort (valeur de mana ≤ une quantité)",
        "spell": {
         "types": [],
         "notTypes": [],
-        "maxManaValue": 4
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "le",
+         "amount": 4
+        }
        }
       }
      ],

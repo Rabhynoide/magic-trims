@@ -131,6 +131,8 @@ export type EffectPart8 =
   | { type: "eachDealsDamage"; filter: PermanentFilter; amount: number; to: "event" | "eventCreature" | number }
   /** Garruk Relentless : « That creature deals damage equal to its power to him. » (la cible `a` blesse la source). */
   | { type: "biteSelf"; a: number }
+  /** Backlash : la créature ciblée (`a`) inflige des blessures égales à sa force à son contrôleur. */
+  | { type: "biteController"; a: number }
   /** Special Move : « Then sacrifice it. » après une morsure : la créature ciblée, si on la contrôle encore (701.21a). */
   | { type: "sacrificeTarget"; target: number }
   | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number }
