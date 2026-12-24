@@ -1216,8 +1216,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const doomed = p.zones.battlefield
           .map((id) => g.cards[id]!)
           .filter((c) => (effect.allNonland ? !/\bLand\b/.test(currentTypeLine(g, c)) : isCreature(g, c)) && !kept.has(c.instanceId));
-        for (const c of doomed) sacrificePermanent(g, c);
-        if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, liveCard(g, c))).join(", ")}.`);
+        // Le sacrifice est simultané (701.21) : un permanent parti avec un autre (jeton d'Aura dont l'hôte vient d'être sacrifié, 704.5m) n'est plus là pour l'être.
+        const sacrifies: string[] = [];
+        for (const c of doomed) {
+          const live = g.cards[c.instanceId];
+          if (live?.zone !== "battlefield") continue;
+          sacrifies.push(cardName(g, live));
+          sacrificePermanent(g, live);
+        }
+        if (sacrifies.length > 0) log(g, null, `${p.name} sacrifie ${sacrifies.join(", ")}.`);
       }
       break;
     }
