@@ -3,7 +3,7 @@ import { matchesPermanent, permanentLabel, type Effect, type Target } from "./ef
 import { isCreature } from "./combat.js";
 import { type PlayerState } from "./types.js";
 import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, objetsDuVote, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
-import { atBottomRoom, cardName, log, names, plural, ventureOptions } from "./reducer-divers.js";
+import { atBottomRoom, cardName, drawFirstCount, log, names, plural, ventureOptions } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { opponentsOf } from "./reducer-degats.js";
@@ -50,6 +50,8 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
       : w === "all" ? g.turnOrder.map((id) => g.players[id]!)
       : w === "event" ? (card.ability?.eventPlayerId ? [g.players[card.ability.eventPlayerId]!] : [])
       : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? [g.players[targets[w.target]!.id]!]
+      // Cabal Conditioning : « any number of target players each discard … ».
+      : typeof w === "object" && "targetsFrom" in w ? sacrificeOrder(g, w, controller, undefined, targets, legal).map(({ player }) => player)
       // Archenemy : « each of your other opponents » (sauf le joueur ciblé).
       : typeof w === "object" && "opponentsExcept" in w ? opponentsOf(g, controller.id).filter((p) => !(targets[w.opponentsExcept]?.kind === "player" && p.id === targets[w.opponentsExcept]!.id))
       : [];
@@ -59,7 +61,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
     let waiting = false;
     for (const [seat, p] of asked.entries()) {
       const key = discardPlayerKey(index, seat);
-      const count = effect.downTo === undefined ? effect.count : Math.max(0, p.zones.hand.length - effect.downTo);
+      const count = effect.downTo === undefined ? (effect.countAmount !== undefined ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card)) : effect.count) : Math.max(0, p.zones.hand.length - effect.downTo);
       if (card.choices?.[key]) continue;
       if (count === 0) {
         card.choices = { ...(card.choices ?? {}), [key]: [] };

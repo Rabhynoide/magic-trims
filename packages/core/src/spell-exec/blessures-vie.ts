@@ -927,6 +927,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       lifelinkGain(g, a, dealtTotal);
       break;
     }
+    case "biteController": {
+      const a = legal[effect.a] ? card(effect.a) : undefined;
+      if (!a || a.zone !== "battlefield" || !isCreature(g, a) || g.players[a.controllerId]?.hasConceded) break;
+      lifelinkGain(g, a, creatureDamage(g, a, { kind: "player", id: a.controllerId }, Math.max(0, creatureStats(g, a).power)));
+      break;
+    }
     case "biteSelf": {
       const a = legal[effect.a] ? card(effect.a) : undefined;
       const victim = ability ? g.cards[ability.sourceId] : self;

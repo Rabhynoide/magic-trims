@@ -3,7 +3,7 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
+import { thresholdValue, isLegalTarget, targetSetError, expandTargetSpecs, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
@@ -217,10 +217,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
       }
       // Silkguard : « each of up to X target … » : au plus X cibles pour cette spécification ; Entrancing Melody : « with mana value X » (vérifié avec ce X).
-      const xSpec = effects.targets.findIndex((s) => s.maxX);
+      // Reap : « up to X target …, where X is … » : la quantité est fixée en choisissant les cibles (601.2c).
+      const xSpec = effects.targets.findIndex((s) => s.maxX || s.maxOf !== undefined);
+      const xCibles = effects.targets[xSpec]?.maxOf !== undefined ? Math.max(0, thresholdValue(g, effects.targets[xSpec]!.maxOf!, actor.id, card.instanceId, xValue)) : xValue;
       const forX = chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, xSpec)).length;
-      if (xSpec >= 0 && forX > xValue) throw new ActionError(`Au plus ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
-      if (xSpec >= 0 && effects.targets[xSpec]!.exactX && forX !== xValue) throw new ActionError(`Choisis exactement ${xValue} cible${xValue > 1 ? "s" : ""} (X = ${xValue}).`);
+      if (xSpec >= 0 && forX > xCibles) throw new ActionError(`Au plus ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
+      if (xSpec >= 0 && effects.targets[xSpec]!.exactX && forX !== xCibles) throw new ActionError(`Choisis exactement ${xCibles} cible${xCibles > 1 ? "s" : ""} (X = ${xCibles}).`);
       const distinctSpec = effects.targets.findIndex((s) => s.maxDistinct !== undefined);
       if (distinctSpec >= 0 && new Set(chosen.filter((_, i) => cibleDuMot(effects.targets, chosen, i, distinctSpec)).map((t) => `${t.kind}:${t.id}`)).size > effects.targets[distinctSpec]!.maxDistinct!) {
         throw new ActionError(`Au plus ${effects.targets[distinctSpec]!.maxDistinct} cibles différentes.`);

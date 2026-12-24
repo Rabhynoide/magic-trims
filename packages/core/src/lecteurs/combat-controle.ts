@@ -121,6 +121,20 @@ export function lireCombatControle(c: Lecture): boolean {
   const { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Band Together : « Up to two target creatures you control each deal damage equal to their power to another target creature. » : une morsure par créature
+  // (« one or two » est lu « up to two », la première obligatoire). Une seule victime : l'une après l'autre ou ensemble, le résultat est le même.
+  if ((m = /^(up to )?(two|three) target (creatures you control) each deal damage equal to their power to (another )?(target .+)$/i.exec(s)) && damageTarget(m[5]!)) {
+    const fa = parsePermanentFilter("creature you control")!;
+    const mordantes = Array.from({ length: /two/i.test(m[2]!) ? 2 : 3 }, () => target({ label: permanentLabel(fa), permanent: fa, distinct: true, ...(m![1] ? { upTo: true } : {}) }));
+    const b = target({ ...damageTarget(m[5]!)!, ...(m[4] ? { distinct: true, otherThanPrevious: true } : {}) });
+    result.effects.push(...mordantes.map((a) => ({ type: "bite" as const, a, b })));
+    return true;
+  }
+  // Backlash : « Tap target untapped creature. That creature deals damage equal to its power to its controller. » (la créature est encore là : pas lu après une destruction ou un exil).
+  if (/^(?:it|that creature) deals damage equal to its power to its controller$/i.test(s) && lastFightable() >= 0 && result.effects.every((e) => ["tap", "counterTarget", "pumpTarget", "untapTarget"].includes(e.type))) {
+    result.effects.push({ type: "biteController", a: lastFightable() });
+    return true;
+  }
   if ((m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any (?:other )?target)$/i.exec(s)) &&
     (m[1]!.toLowerCase() === "it" || parsePermanentFilter(m[2]!)) &&
     damageTarget(m[5]!) &&

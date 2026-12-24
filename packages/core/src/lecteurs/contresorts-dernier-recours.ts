@@ -4,14 +4,14 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : changer la cible d'un sort, « counter target spell / ability », puis le dernier recours : sujet joueur normalisé et quantité en facteur, sinon phrase non reconnue.
  * Effets produits : `changeTargets`, `counter`.
  */
-import { COLORS, amount } from "../effects-filters.js";
+import { COLORS, amount, thresholdOf } from "../effects-filters.js";
 import { parseGroupSentence } from "../effects-group.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import { parseFactoredQuantity } from "../effects-quantities.js";
 import { parseElidedVerb, parsePlayerSentence } from "../effects-subject.js";
-import type { Amount } from "../effects-types.js";
+import { type Amount, libelleSeuil } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import type { Lecture } from "./contexte.js";
 import { payPer } from "./outils.js";
@@ -99,6 +99,18 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
   if (/^counter target spell that targets a permanent you control$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "sort qui cible un permanent que vous contrôlez", spell: { types: [], notTypes: [] }, targetsYourPermanent: true }) });
     return true;
+  }
+  // Spell Blast : « Counter target spell with mana value X » ; Spellstutter Sprite : « … X or less, where X is … » (récrit en « less than or equal to »).
+  if ((m = /^counter target (?:(.+) )?spell with mana value (?:(\w+)( or less| or greater)?|((?:less|greater) than .+|equal to .+))$/i.exec(s))) {
+    const base = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+    const n = m[2] ? amount(m[2]) : undefined;
+    const threshold = m[4]
+      ? thresholdOf(`with mana value ${m[4]}`, `with mana value ${m[4]}`.toLowerCase())
+      : n === "X" || (typeof n === "number" && !Number.isNaN(n)) ? { stat: "manaValue" as const, cmp: !m[3] ? ("eq" as const) : /less/i.test(m[3]) ? ("le" as const) : ("ge" as const), amount: n } : null;
+    if (base && threshold) {
+      result.effects.push({ type: "counter", target: target({ label: `${spellLabel(base)} (${libelleSeuil(threshold)})`, spell: { ...base, threshold } }) });
+      return true;
+    }
   }
   if ((m = /^counter target (?:(.+) )?spell(?: unless its controller pays (?:((?:\{[^}]+\})+)(?: plus an additional \{(\d+)\} for each (.+))?|\{(\d+)\} for each (.+?)|\{X\}, where X is (.+?)))?$/i.exec(s))) {
     const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };

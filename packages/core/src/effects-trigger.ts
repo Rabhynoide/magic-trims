@@ -149,7 +149,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Peupler (701.30) : Rootborn Defenses.
   if (/^(?:then )?populate$/i.test(s)) return [{ type: "populate" }];
   // Renforcer N (701.39) : Cached Defenses.
-  if ((m = new RegExp(`^(?:then )?bolster ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "bolster", count: amount(m[1]!) }];
+  if ((m = new RegExp(`^(?:then )?bolster ${NUM}$`, "i").exec(s)) && (typeof amount(m[1]!) === "number" || amount(m[1]!) === "X")) return [{ type: "bolster", count: amount(m[1]!) }];
   // Soutenir N (701.40) : « Put a +1/+1 counter on each of up to N other target creatures » (Expedition Raptor) ; pour un sort, « other » ne change rien (la source est sur la pile).
   if ((m = new RegExp(`^support ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     const n = amount(m[1]!) as number;
@@ -902,8 +902,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^put the exiled card into your hand if it wasn't cast this way$/i.test(s)) return [{ type: "exiledToHandUnlessCast" }];
   if (/^the other chosen player also loses that much life$/i.test(s)) return [{ type: "otherChosenLoses" }];
-  if ((m = /^(?:then )?amass (\w+?)s? (\d+)$/i.exec(s))) {
-    return [{ type: "amass", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), count: parseInt(m[2]!, 10) }];
+  if ((m = /^(?:then )?amass (\w+?)s? (\d+|X)$/i.exec(s))) {
+    return [{ type: "amass", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), count: /^x$/i.test(m[2]!) ? "X" : parseInt(m[2]!, 10) }];
   }
   if ((m = /^~ deals damage to you equal to the number of (\w+) counters on it$/i.exec(s))) {
     return [{ type: "selfCounterDamage", kind: counterKind(m[1]!) }];
