@@ -1,6 +1,6 @@
 import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { areTeammates, teamOf, turnDriverId } from "./modes.js";
-import { cantLoseGame, cantWinGame, staticsOf, staticsOfData } from "./statics.js";
+import { aStatiqueImprime, cantLoseGame, cantWinGame, staticsOf, staticsOfData } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
 import { exilePermissionHolds } from "./reducer-sorts.js";
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -325,6 +325,7 @@ export function emblemExilePermissions(g: GameState): void {
  */
 export function exileCounterPermissions(g: GameState): void {
   for (const src of battlefield(g)) {
+    if (!aStatiqueImprime(g, src, "playExiledLinked", "castExiledCounter")) continue;
     for (const st of staticsOf(g, src)) {
       // Valgavoth, Terror Eater : les cartes exilées avec ce permanent (607.2a) se jouent pendant le tour de son contrôleur, en PV pour un sort.
       if (st.kind === "playExiledLinked") {

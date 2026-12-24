@@ -1,4 +1,4 @@
-import { basePT, characteristics, characteristicsBeforePT, parseTypeLine, offBattlefieldTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
+import { auMoinsPermanents, basePT, characteristics, characteristicsBeforePT, compterPermanents, parseTypeLine, offBattlefieldTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
@@ -198,6 +198,8 @@ function permanentsMatching(g: GameState, filter: PermFilter, source: CardInstan
 export function countAtLeast(g: GameState, spec: CountSpec, source: CardInstance, min: number): boolean {
   if (spec.kind !== "permanents" || !g.players[source.controllerId]) return countValue(g, spec, source) >= min;
   if (min <= 0) return true;
+  const known = auMoinsPermanents(g, spec.filter, source, min, () => battlefield(g));
+  if (known !== undefined) return known;
   let n = 0;
   for (const c of battlefield(g)) if (matchesFilter(g, c, spec.filter, source) && ++n >= min) return true;
   return false;
@@ -248,7 +250,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":
-      return permanentsMatching(g, spec.filter, source).length;
+      return compterPermanents(g, spec.filter, source, () => battlefield(g)) ?? permanentsMatching(g, spec.filter, source).length;
     case "colors":
       return colorsAmongPermanents(g, source.controllerId, spec.filter, source).length;
     case "power": {

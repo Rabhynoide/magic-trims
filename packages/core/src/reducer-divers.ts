@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { areTeammates, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
-import { staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
+import { aStatiqueImprime, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -618,6 +618,7 @@ export function tokenReplacement(g: GameState, playerId: PlayerId, original: Tok
   const isCreatureToken = (e: TokenEvent) => (e.token ? !e.token.notCreature : original.creature);
   const effects: Replacement<TokenEvent>[] = [];
   for (const id of g.players[playerId]!.zones.battlefield) {
+    if (!aStatiqueImprime(g, g.cards[id]!, "tokenReplace", "tokenSubstitute")) continue;
     staticsOf(g, g.cards[id]!).forEach((s, i) => {
       if (s.kind === "tokenReplace") {
         const t = parseToken(s.token);

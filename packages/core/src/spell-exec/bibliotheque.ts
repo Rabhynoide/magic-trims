@@ -1,5 +1,5 @@
 import { editCardOf, editCard, liveCard } from "../etat-copie.js";
-import { addContinuousEffect, nextTimestamp } from "../layers.js";
+import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
@@ -1880,11 +1880,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const entered = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!entered || entered.zone !== "battlefield" || !isCreature(g, entered)) break;
       const power = creatureStats(g, entered).power;
-      const others = g.turnOrder
-        .flatMap((id) => g.players[id]!.zones.battlefield)
-        .map((id) => g.cards[id]!)
-        .filter((c) => c.instanceId !== entered.instanceId && isCreature(g, c));
-      if (others.every((c) => creatureStats(g, c).power < power)) drawCards(g, g.players[entered.controllerId]!, 1);
+      // Une seule lecture du champ de bataille (mille créatures : #848).
+      const greatest = withReadOnlyLayers(g, () =>
+        g.turnOrder
+          .flatMap((id) => g.players[id]!.zones.battlefield)
+          .map((id) => g.cards[id]!)
+          .filter((c) => c.instanceId !== entered.instanceId && isCreature(g, c))
+          .every((c) => creatureStats(g, c).power < power),
+      );
+      if (greatest) drawCards(g, g.players[entered.controllerId]!, 1);
       else log(g, null, `${cardName(g, entered)} n'a pas la plus grande force : pas de pioche.`);
       break;
     }

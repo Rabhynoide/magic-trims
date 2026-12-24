@@ -5,7 +5,7 @@ import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText, renameSelf } from "./text.js";
 import { parseToken, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
+import { aStatiqueImprime, graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
@@ -276,6 +276,7 @@ export function tokenCount(g: GameState, playerId: PlayerId, n: number, kind?: T
   const extraIs = (x: ExtraTokens, of: string) => (of === "artifact" ? (x.named ? x.token !== "Shard" : !!parseToken(x.token)?.artifact) : !!x.named && x.token === of);
   const originalIs = (of: string) => (of === "artifact" ? !!kind?.artifact : kind?.name === of);
   for (const id of player.zones.battlefield) {
+    if (!aStatiqueImprime(g, g.cards[id]!, "tokenDouble", "tokenExtra")) continue;
     staticsOf(g, g.cards[id]!).forEach((s, i) => {
       if (s.kind === "tokenDouble") effects.push({ id: `tokenDouble:${id}:${i}`, label: `${cardName(g, g.cards[id]!)} : deux fois plus de jetons`, applies: () => true, apply: (e) => ({ n: e.n * 2, extras: e.extras.map((x) => ({ ...x, n: x.n * 2 })) }) });
       else if (s.kind === "tokenExtra") {
