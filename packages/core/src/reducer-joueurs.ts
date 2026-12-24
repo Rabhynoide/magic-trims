@@ -190,7 +190,9 @@ export function settleLeftChoices(g: GameState): void {
       if (!c) return id.includes(":");
       return !g.players[c.ownerId]?.hasConceded;
     });
-    if (pending.kind === "vote" || live.length === 0) {
+    // « Perdre 2 PV (la capacité elle-même) ou défausser une carte » : le choix ne portait que sur les objets et les points de vie du joueur parti.
+    const lesSiens = pending.options.length > 1 && live.length === 1 && live[0] === card.instanceId;
+    if (pending.kind === "vote" || live.length === 0 || lesSiens) {
       // L'effet reprend sans lui (les joueurs encore en lice sont recomptés) ; si la même question lui revient, elle reste sans réponse.
       const key = `${card.instanceId}:${pending.index}`;
       if (!retried.has(key)) log(g, null, `${gone.name} a quitté la partie : son choix pour ${cardName(g, card)} n'a plus d'objet (800.4a).`);

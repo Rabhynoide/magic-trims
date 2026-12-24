@@ -423,6 +423,7 @@ describe("Grand Larceny : cartes simples", () => {
     let griff: string;
     [g, griff] = put(g, "p1", real("Bladegriff Prototype", { power: "3", toughness: "3" }));
     [g] = put(g, "p3", bear("Petit"));
+    [g] = put(g, "p4", bear("Autre"));
     g = attackAndHit(g, griff, () => null);
     g = act(g, "p2", { type: "concede" });
     expect(g.replacementChoice).toMatchObject({ playerId: "p1" });

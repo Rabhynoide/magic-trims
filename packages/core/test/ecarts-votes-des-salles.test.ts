@@ -336,7 +336,7 @@ describe("cas isolés des familles §5 et §6", () => {
     let pili: string;
     [g, pili] = put(g, "p1", real("Pili-Pala"));
     g = mana(g, "p1", "CC");
-    const activer = (x: GameState) => act(x, "p1", { type: "activateAbility", cardId: pili, index: 0 } as Parameters<typeof act>[2]);
+    const activer = (x: GameState) => act(x, "p1", { type: "activateAbility", cardId: pili, index: 0, color: "G" } as Parameters<typeof act>[2]);
     expect(() => activer(g)).toThrow(/pas engagé/);
     g = act(g, "p1", { type: "setTapped", cardIds: [pili], tapped: true });
     g = activer(g);

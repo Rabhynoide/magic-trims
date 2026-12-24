@@ -249,7 +249,8 @@ export function applyVotesDesSallesEffect(c: EffectContext, effect: Effect): boo
     case "marqueurPorteur": {
       const x = caster.ring?.bearer ? g.cards[caster.ring.bearer] : undefined;
       if (!x || x.zone !== "battlefield" || x.controllerId !== caster.id) break;
-      if (addCounters(g, x, effect.kind, effect.count) > 0) log(g, null, `${cardName(g, x)} reçoit ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
+      const nom = cardName(g, x);
+      if (addCounters(g, x, effect.kind, effect.count) > 0) log(g, null, `${nom} reçoit ${plural(effect.count, `marqueur ${effect.kind}`, `marqueurs ${effect.kind}`)}.`);
       break;
     }
     case "exilerCeSort":
