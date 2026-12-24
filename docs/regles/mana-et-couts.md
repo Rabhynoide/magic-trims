@@ -4,6 +4,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 
 | Règle | St. | Où | Écart |
 |---|---|---|---|
+| 601.2h / 602.2b choix du mana dépensé quand la réserve dépasse le coût : couleur, neige, mana porteur d'un effet (Opal Palace, Arena of Glory, Biophagus) ; question posée seulement si les réponses diffèrent | P | `depenserMana` (`choix-mana.ts`), appelé par `payMana` ; `askReplacementChoice` | {W/P} et {2/W} automatiques ; plus de 1 000 répartitions : automatique | |
 | 106 mana, types, réserve | R | `mana.ts` | |
 | 107.4 hybride, phyrexien | R | `parseManaCost`, `payFromPool` | |
 | 107.4h / 106 {S} : mana d'une source neige (Frost Augur, Graven Lore) ; « the amount of {S} spent to cast ~ » | R | symbole `CostSymbol.snow`, `PlayerState.snowMana` (mana neige de la réserve, par couleur, noté par `tapForMana` pour une source de supertype neige), `payFromPool(…, snow)` (le mana non neige part d'abord), `findManaSource` (besoin `snow`), quantité `snowSpent` (`CardInstance.snowSpentCast`) | le mana neige produit par un effet de sort ou une capacité non engagée (jeton Trésor, « add {C} ») n'est pas marqué neige ; pour un sort qui compte son mana neige, le paiement choisit le mana non neige d'abord (approximation) | |

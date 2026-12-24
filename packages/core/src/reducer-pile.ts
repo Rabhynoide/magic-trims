@@ -1,7 +1,8 @@
 import { cloneState, editCard, editCardOf } from "./etat-copie.js";
 import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
-import { MANA_TYPES, parseManaCost, payFromPool, type ManaType } from "./mana.js";
+import { depenserMana } from "./choix-mana.js";
+import { parseManaCost, payFromPool, type ManaType } from "./mana.js";
 import { cardSupport, ciblesParRang, isLegalTarget, rangCible, specAt, spellEffectsOf, auraTarget } from "./effects.js";
 import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
 import { isCreature } from "./combat.js";
@@ -262,46 +263,13 @@ export function payMana(
     tapForMana(g, actor, source.card, source.choice);
     payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana, !!spell?.snowAnyColor);
   }
-  // Le mana réservé est dépensé en premier.
-  const reserved = usable();
-  const before = poolWith();
-  const newPool = { ...actor.manaPool };
-  const riders: NonNullable<PlayerState["manaRiders"]> = [];
-  for (const m of MANA_TYPES) {
-    const used = before[m] - payment.pool[m];
-    const fromReserved = Math.min(used, reserved.filter((r) => r.mana === m).length);
-    newPool[m] -= used - fromReserved;
-    // Opal Palace, Study Hall : pour le commandant, le mana qui porte un effet sert d'abord ; pour un autre coût,
-    // le joueur garde ce mana-là tant qu'il en a d'autre de la même couleur.
-    if (actor.manaRiders?.some((r) => r.mana === m)) {
-      const mine = actor.manaRiders.filter((r) => r.mana === m);
-      const creatureSpell = !!spell && !spell.ability && /\bCreature\b/.test(spell.typeLine);
-      const spentRiders = spell?.commander ? Math.min(used - fromReserved, mine.length) : Math.max(0, mine.length - newPool[m]);
-      const gone = mine.slice(0, spentRiders);
-      if (spell?.commander) riders.push(...gone.filter((r) => r.rider !== "creatureHaste" && r.rider !== "creatureCounter"));
-      // Arena of Glory : le mana qui donne la célérité sert d'abord pour un sort de créature (approximation : le joueur ne choisit pas quel mana il dépense).
-      const hasty = creatureSpell ? mine.filter((r) => r.rider === "creatureHaste" || r.rider === "creatureCounter").slice(0, Math.max(0, used - fromReserved)) : [];
-      if (hasty.length > 0) {
-        riders.push(...hasty);
-        actor.manaRiders = actor.manaRiders.filter((r) => !hasty.includes(r));
-      }
-      actor.manaRiders = actor.manaRiders.filter((r) => !gone.includes(r));
-    }
-    let left = fromReserved;
-    actor.restrictedMana = (actor.restrictedMana ?? []).filter((r) => {
-      if (left > 0 && r.mana === m && reserved.includes(r)) {
-        left--;
-        return false;
-      }
-      return true;
-    });
-  }
-  actor.manaPool = newPool;
-  // Le mana neige dépensé sort de la réserve (au plus ce qu'il reste par couleur).
-  if (actor.snowMana) for (const m of MANA_TYPES) actor.snowMana[m] = Math.min(Math.max(0, actor.snowMana[m] - payment.snowSpent.filter((t) => t === m).length), newPool[m]);
-  if (actor.manaRiders?.length === 0) delete actor.manaRiders;
-  if (payment.life > 0) payLife(g, actor, payment.life);
-  return { spent: payment.spent, life: payment.life, snowSpent: payment.snowSpent, riders };
+  // 601.2h : le joueur choisit quel mana de sa réserve il dépense, quand il en reste et que ce reste peut différer.
+  const creatureSpell = !!spell && !spell.ability && /\bCreature\b/.test(spell.typeLine);
+  const useful = (r: NonNullable<PlayerState["manaRiders"]>[number]) =>
+    r.rider === "creatureHaste" || r.rider === "creatureCounter" ? creatureSpell : !!spell?.commander;
+  const paid = depenserMana(actor, usable(), { cost, x, extraGeneric, snowAnyColor: !!spell?.snowAnyColor }, payment, what, useful, /\{S\}/.test(spell?.oracleText ?? ""), g === V.dryState || !!actor.autoMana);
+  if (paid.life > 0) payLife(g, actor, paid.life);
+  return paid;
 }
 
 

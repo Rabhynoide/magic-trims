@@ -80,10 +80,12 @@ describe("Mirrodin Besieged", () => {
     let ench: string, art: string;
     [g, ench] = inHand(g, "p1", BESIEGED());
     [g, art] = inHand(g, "p1", rock("Bibelot", 1), 1);
-    g = mana(g, "p1", "UUUCC");
+    // Réserve exacte : pas de question sur le mana à dépenser (601.2h) avant le refus.
+    g = mana(g, "p1", "UCC");
     expect(fails(g, "p1", { type: "castSpell", cardId: ench, chosenType: "Dragon" })).toMatch(/Mirran ou Phyrexian/);
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: ench, chosenType: "mirran" }));
     expect(g.cards[ench]!.chosenType).toBe("Mirran");
+    g = mana(g, "p1", "C");
     g = resolveAll(act(g, "p1", { type: "castSpell", cardId: art }));
     const myr = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken);
     expect(myr).toHaveLength(1);
