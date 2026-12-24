@@ -155,7 +155,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
   // « Do this only once each turn » (Terrasymbiosis) : déjà fait ce tour, la capacité ne fait rien.
   const onceSource = trigger?.onceIfDone ? g.cards[ability.sourceId] : undefined;
   const onceUsed = onceSource?.usedAbilities?.turn === g.turn.number ? onceSource.usedAbilities.indices : [];
-  if (trigger?.onceIfDone && onceUsed.includes(TRIGGER_KEY + ability.index)) {
+  if (trigger?.onceIfDone && !ability.onceClaimed && onceUsed.includes(TRIGGER_KEY + ability.index)) {
     log(g, null, `La capacité de ${ability.sourceName} ne fait rien : son effet a déjà eu lieu ce tour.`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
@@ -170,7 +170,11 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
-  if (onceSource) editCardOf(g, onceSource).usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
+  // La résolution s'interrompt pour les choix (prolifération, carte…) puis revient ici : ne compter l'unique fois qu'une fois.
+  if (onceSource && !ability.onceClaimed) {
+    editCardOf(g, onceSource).usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
+    ability.onceClaimed = true;
+  }
   const { targets, legal } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
   if (targets.length > 0 && legal.every((ok) => !ok) && !effects.resolvesIfTargetIllegal) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);

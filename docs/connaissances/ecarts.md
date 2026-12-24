@@ -77,6 +77,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
 - 701.19 Opposition Agent : seules les recherches des effets « search » et `topSearch` (PR 917) sont détournées, pas les recherches particulières de `spell-exec/bibliotheque.ts` (PR 215).
 - 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
+- 608.2c « draw a card and proliferate » (Tidus) : le choix de prolifération est demandé avant que la pioche ait lieu (vu avec l'issue #882, PR 925).
 - 603.4 / 608.2h Hulkling et « if » sur l'objet de l'événement (`triggers-si.ts`) : si cet objet a quitté le champ de bataille avant la résolution, la condition vérifiée au déclenchement est gardée → la comparer avec sa dernière information connue et l'état actuel de la source (PR 918).
 - 603.4 Norn's Decree (deck Atraxa, Praetors' Voice) : « if one or more players being attacked are poisoned » n'est vérifié qu'au déclenchement, pas de nouveau à la résolution (un marqueur poison perdu entre-temps ne l'annule pas).
 - 603.4 Desert Warfare : « if you control five or more Deserts » au début du combat est lu comme une condition de l'effet (vérifiée à la résolution seulement) : la capacité va sur la pile même avec moins de cinq Déserts et ne fait rien (PR 826).
