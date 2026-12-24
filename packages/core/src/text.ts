@@ -272,7 +272,8 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^embalm ((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[1]!}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's white, it has no mana cost, and it's a Zombie in addition to its other types. Activate only as a sorcery.`];
   }
-  if ((m = /^eternalize ((?:\{[^}]+\})+)$/i.exec(l))) {
+  // « Eternalize—{3}{U}{U}, Discard a card. » (Sinuous Striker) : un coût qui n'est pas seulement du mana.
+  if ((m = /^eternalize (?:\s*[—–-]\s*)?((?:\{[^}]+\})+(?:, Discard a card)?)\.?$/i.exec(l)) || (m = /^eternalize\s*[—–-]\s*((?:\{[^}]+\})+, Discard a card)\.?$/i.exec(l))) {
     return [`${m[1]!}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's a 4/4 black Zombie with no mana cost. Activate only as a sorcery.`];
   }
   // Vitesse maximale (702.179f) : un statique se lit « … as long as your speed is 4 », un déclencheur « …, if your speed is 4, … »

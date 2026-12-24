@@ -4,7 +4,10 @@ import { formatMana } from "./mana.js";
 import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions, applyColoredReductions } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
-import { checkChosenType, payLife, untap } from "./reducer-permanents.js";
+import { checkChosenType, payLife, sacrificePermanent, untap } from "./reducer-permanents.js";
+import { askReplacementChoice } from "./replacement.js";
+import { matchesPermanent } from "./effects-match.js";
+import { parsePermanentFilter } from "./effects-filters.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { exilePermissionHolds } from "./reducer-sorts.js";
 import { assertSorceryTiming, faceTypeLine } from "./reducer-mana.js";
@@ -176,6 +179,18 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
       chosen = choice ? g.cards[choice] : undefined;
       if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError(info.discard ? "Choisis une carte de ta main à défausser." : "Choisis une carte de ta main à révéler.");
       if (info.reveal && !g.cardData[chosen.cardId]?.colors.includes(info.reveal)) throw new ActionError("La carte révélée n'a pas la bonne couleur.");
+      if (info.discardType && !new RegExp(`—.*\\b${info.discardType}\\b`).test(g.cardData[chosen.cardId]?.typeLine ?? "")) throw new ActionError(`La carte à défausser doit être de type ${info.discardType}.`);
+    }
+    // Permanents à renvoyer ou à sacrifier : choisis un à un, tous avant de rien payer.
+    const given: CardInstance[] = [];
+    if (info.give) {
+      const filter = parsePermanentFilter(info.give.filter)!;
+      for (let i = 0; i < info.give.count; i++) {
+        const options = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !given.includes(c) && c.controllerId === actor.id && matchesPermanent(g, c, filter, actor.id));
+        if (options.length < info.give.count - i) throw new ActionError("Tu n'as pas assez de permanents pour payer ce coût.");
+        const pick = options.length === info.give.count - i ? options[0]!.instanceId : askReplacementChoice(actor.id, `Retourner face visible : choisis un permanent à ${info.give.action === "return" ? "renvoyer en main" : "sacrifier"}`, options.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), options[0]!.instanceId);
+        given.push(g.cards[pick]!);
+      }
     }
     if (info.life > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${info.life} à payer).`);
     if (info.mana) payMana(g, actor, info.mana, 0, 0, card.instanceId, "retourner face visible", undefined, payWith);
@@ -187,6 +202,11 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     } else if (chosen) {
       addRevealed(g, chosen, g.turnOrder);
       log(g, actor.id, `${actor.name} révèle ${cardName(g, chosen)}.`);
+    }
+    for (const c of given) {
+      log(g, actor.id, `${actor.name} ${info.give!.action === "return" ? "renvoie en main" : "sacrifie"} ${cardName(g, c)}.`);
+      if (info.give!.action === "return") moveCardTo(g, c.instanceId, "hand", "top");
+      else sacrificePermanent(g, g.cards[c.instanceId]!);
     }
     card = editCardOf(g, card);
     card.faceDown = false;

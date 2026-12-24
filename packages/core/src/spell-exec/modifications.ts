@@ -1,7 +1,7 @@
 import { editCardOf, liveCard, editCard } from "../etat-copie.js";
 import { type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
-import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, auraTarget, matchesPermanent } from "../effects.js";
+import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, knownKeyword, auraTarget, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
 import { emitAttache, emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
@@ -264,7 +264,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const line of lines.slice(at + 1)) {
         if (/^backup \w+$/i.test(line)) continue;
         const parts = line.split(/,\s*/).map((p) => p.trim().toLowerCase());
-        if (parts.every((p) => KEYWORD_HELP[p])) keywords.push(...parts);
+        if (parts.every(knownKeyword)) keywords.push(...parts);
         else grantAbilityText(g, c, line);
       }
       grantKeywords(g, c, keywords);

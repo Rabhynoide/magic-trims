@@ -122,6 +122,8 @@ export type GameAction =
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
       graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize";
+      /** Rétrospective : prendre le coût donné par un effet (Snapcaster Mage) plutôt que le coût imprimé (702.34a). */
+      grantedCost?: boolean;
       /** Raccord (splice onto Arcane, 702.47) : les cartes de la main dont le texte s'ajoute au sort Arcane (elles restent en main). */
       splice?: CardInstanceId[];
       /** Fusion (702.102) : lancer les deux moitiés d'une carte scindée avec « Fuse », depuis la main. */

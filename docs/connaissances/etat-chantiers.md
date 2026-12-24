@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-24. **22 877 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 24/12 | Écarts famille 3, mots-clés et coûts partiels : mots-clés déclenchés donnés, coûts de mue et de rachat sans mana, éternisation, aide, imminence, selle | 214 | +33 (22 877 → 22 910) | `ecarts.md` famille 3 (Emblazoned Golem, aide, miracle) ; ~70 cartes à kicker dont l'effet « if ~ was kicked » n'est pas lu |
 | 24/12 | Écarts §5-§6 (Sonnet) : six salles de donjon lues, « ton tour » en tour d'équipe, Tide of War une seule fois, Desecration Demon un seul marqueur | 213 | 22 875 → 22 877 | vote d'objets et de joueurs, plusieurs dés, verrouiller une porte (`ecarts.md` §5-§6) |
 | 24/12 | Écarts §2 (Opus, PR 930) : résolution interrompue à chaque choix (`CardInstance.pause`), déclencheurs et actions d'état après elle, regard au milieu d'un texte, 608.2i (Calamity) | 212 | 22 868 → 22 875 | 5 écarts mineurs (`ecarts.md`) |
 | 24/12 | Écarts §1, petits cas : « destroyed / drawn this way » avec remplacement, « the exiled card » au pluriel (607.3), jetons de l'Encore et de la Myriade doublés ou substitués, ordre des défausses avec Library of Leng | 211 | inchangé (22 868) | « discarded this way » hors cimetière |

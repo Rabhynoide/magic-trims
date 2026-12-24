@@ -1,8 +1,9 @@
 import { NUMBER_WORDS } from "./text.js";
+import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
-import { type StaticAbility } from "./statics-types.js";
+import { type StaticAbility, parsePermanentFilter } from "./statics-types.js";
 import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
 import { areTeammates } from "./modes.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -22,6 +23,22 @@ export function kickConditionHolds(card: Pick<CardInstance, "kicked" | "kickCoun
   return true;
 }
 
+
+/** Les coûts d'un rachat qui n'est pas du mana (702.27a), ou `null` si l'un d'eux n'est pas lu. */
+function buybackCosts(text: string): AdditionalCost[] | null {
+  const out: AdditionalCost[] = [];
+  for (const part of text.split(/,\s*/)) {
+    let m: RegExpExecArray | null;
+    if ((m = /^discard (a|two|three) cards?( at random)?$/i.exec(part))) out.push({ kind: "discard", count: NUMBER_WORDS[m[1]!.toLowerCase()]!, ...(m[2] ? { random: true } : {}) });
+    else if ((m = /^pay (\d+) life$/i.exec(part))) out.push({ kind: "payLife", amount: parseInt(m[1]!, 10) });
+    else if ((m = /^sacrifice (two|three|four) (.+)$/i.exec(part))) {
+      const filter = parsePermanentFilter(m[2]!.replace(/s$/, ""));
+      if (!filter) return null;
+      out.push({ kind: "sacrificeMany", count: NUMBER_WORDS[m[1]!.toLowerCase()]!, filter });
+    } else return null;
+  }
+  return out;
+}
 
 /** « if {B}{B} was spent to cast it » : le mana dépensé contient au moins ces symboles (601.2h). */
 export function manaSpentHolds(spent: string | undefined, needed: string): boolean {
@@ -45,6 +62,11 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
   // Constant Mists : « Buyback—Sacrifice a land. » (702.27a : un coût supplémentaire qui n'est pas du mana).
   if ((m = /^Buyback\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]!, buyback: true };
+  // Forbid, Slaughter, Walk the Aeons, Flowstone Flood : « Buyback—Discard two cards. », « Pay 4 life », « Sacrifice three Islands ».
+  if ((m = /^Buyback\s*[—–-]\s*([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) {
+    const extra = buybackCosts(m[1]!);
+    if (extra) return { buyback: true, extra, extraText: m[1]! };
+  }
   if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
   const squad = squadCost(text);
   if (squad) return squad;

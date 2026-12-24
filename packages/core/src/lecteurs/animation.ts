@@ -7,7 +7,7 @@
 import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
-import { KEYWORD_HELP } from "../effects-support.js";
+import { knownKeyword } from "../effects-support.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, NUMBER_WORDS, keywordList } from "../text.js";
@@ -139,7 +139,7 @@ export function lireAnimation(c: Lecture): boolean {
   // Coercive Recruiter : « Gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains haste and becomes a Pirate in addition to its other types. »
   if ((m = /^until end of turn, (?:it|that creature) gains ([a-z, ]+?) and becomes an? ([A-Z][a-z]+) in addition to its other (?:creature )?types$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && result.targets.at(-1)?.permanent?.types.includes("creature")) {
     const kws = keywordList(m[1]!);
-    if (kws.length > 0 && kws.every((k) => KEYWORD_HELP[k])) {
+    if (kws.length > 0 && kws.every(knownKeyword)) {
       result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: kws, subtypes: [m[2]!] });
       return true;
     }
@@ -180,7 +180,7 @@ export function lireAnimation(c: Lecture): boolean {
   // « Until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying » (Katsumasa).
   if (
     (m = /^(?:until end of turn, )?((?:up to one other |up to one |another )?)target (.+?) becomes an? (artifact creature|creature)( until end of turn)?(?: and gains (.+?))?(?: until end of turn)?$/i.exec(s)) &&
-    keywordList(m[5] ?? "").every((k) => KEYWORD_HELP[k])
+    keywordList(m[5] ?? "").every(knownKeyword)
   ) {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) {
@@ -224,7 +224,7 @@ export function lireAnimation(c: Lecture): boolean {
   const sl = s.replace(/ that's still a land$/, "");
   if (
     (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|It|(?:[Uu]p to one |[Aa]nother )?[Tt]arget (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn| until your next turn)?$/.exec(sl)) &&
-    keywordList(m[8] ?? "").every((k) => KEYWORD_HELP[k]) &&
+    keywordList(m[8] ?? "").every(knownKeyword) &&
     (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X")) &&
     (sl === s || m[1] !== "~")
   ) {
@@ -278,7 +278,7 @@ export function lireAnimation(c: Lecture): boolean {
       const abilities = [...t.matchAll(/"([^"]+)"/g)].map((q) => q[1]!.replace(/~/g, "this creature"));
       const rest = t.replace(/,? (?:and )?"[^"]+"/g, "").replace(/,?\s*and\s*$/, "").trim();
       const keywords = rest ? keywordList(rest) : [];
-      if (rest && (keywords.length === 0 || !keywords.every((k) => KEYWORD_HELP[k]))) return null;
+      if (rest && (keywords.length === 0 || !keywords.every(knownKeyword))) return null;
       return { keywords, abilities };
     };
     const withPart = am ? split(am[11]) : null;
