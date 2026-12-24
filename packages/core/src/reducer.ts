@@ -29,6 +29,7 @@ export { retargetSlotsToSelf, legalTargets, legalModes, abilityEffects, stackTar
 export { dealDamage, creatureDamage, lifelinkGain, givePoison, replaceDestruction, changeLife, opponentsOf, createLandTokens, createNamedTokens, createIncubators, createRoleTokens } from "./reducer-degats.js";
 export { applySpellEffects, startLateSurveil, confirmKey, counterTweakOptions, timeTravelRemoveKey, eachCounterKey, timeTravelObjects, digPicksCount, distributeKey, actingPermanent, clashResultKey, voteKey, discardPlayerKey, WORD_OPTION, villainFacingKey, villainKey, VILLAIN_OPTIONS, villainChoosers, votersFrom, copyPerCreatureOptions, voteParticipants, voteOptionsFor, NO_EXTRA_VOTE, NO_CREATURE_VOTE, noncreatureSpellTypes, keepKey, sacrificeKey, eachSearchKey, keepSeatKey, searchZoneKey, searchZones, orderKey, inChosenOrder, graveyardBottomRun, sacrificeOrder, CREATURE_TYPE_OPTION, digPickKey } from "./reducer-effets.js";
 import { applySpellEffects, enResolution } from "./reducer-effets.js";
+import { finishRestart } from "./reducer-restart.js";
 export { commanderColorCount, commanderColors, controlsCommander, noteAbilityResolution, turnFaceUpByEffect, grantKeywords, loseKeywordsUntil, grantAbilityText, addDelayedAction, modalAtStack, exilePermissionHolds, copySpellOnStack, isRoomData, roomData, roomBase, changeDoor, unlockCost, meldInto } from "./reducer-sorts.js";
 export { suggestPayment, giveControl } from "./reducer-pile.js";
 export { payLife, energyToPay, gainEnergy, playerCounterCount, spendEnergy, energySpentThisTurn, secretNumberKey, sacrificePermanent, unlessX, tapCard, untap, pairedPartner, phaseOut, noteAttached, releasePhased, COMBAT_STEPS, exchangeRelationHolds } from "./reducer-permanents.js";
@@ -337,6 +338,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
       if (draft.triggerOrder.length === 0) delete draft.triggerOrder;
     }
     if (choosingHands && playersChoosingOpeningHand(draft).length === 0) {
+      finishRestart(draft);
       log(draft, null, "Tout le monde a gardé sa main : la partie commence.");
       log(draft, null, `Tour ${draft.turn.number} : c'est à ${activeNames(draft)}.`);
     }

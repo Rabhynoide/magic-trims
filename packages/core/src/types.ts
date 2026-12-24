@@ -1423,6 +1423,8 @@ export interface GameState {
   openingHandActionsDone?: boolean;
   /** 727 : la partie sera recommencée dès que la capacité qui la recommence aura fini de se résoudre (`reducer-restart.ts`) ; `keep` : cartes laissées en exil, `putOnBattlefield` : puis sur le champ de bataille sous le contrôle de `controllerId`. */
   restartPending?: { controllerId: PlayerId; keep: CardInstanceId[]; putOnBattlefield: boolean };
+  /** 727.4 : cartes laissées en exil par le redémarrage, qui arrivent sous le contrôle de ce joueur une fois les mains de départ gardées. */
+  restartReturn?: { controllerId: PlayerId; cardIds: CardInstanceId[] };
   combat: CombatState | null;
   planarDeck: CardInstanceId[];
   plane: CardInstanceId[];

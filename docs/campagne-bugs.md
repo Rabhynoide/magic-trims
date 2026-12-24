@@ -14,7 +14,7 @@ Elle tourne mieux sur le PC du user : une partie par cœur en parallèle (≈ 75
 | Gel | Une partie ne répond plus pendant 60 s (boucle sans fin) | 1 |
 | État impossible | Invariants de `packages/core/src/invariants.ts` : carte dans deux zones, carte fantôme ou hors de toute zone, marqueur ou poison négatif, vie non finie, attachement orphelin, **cartes du deck perdues ou créées** | 2 |
 | Blocage | Personne ne peut agir et la partie n'est pas finie | 2 |
-| Partie sans fin | 60 tours ou 20 000 actions sans vainqueur | 3 |
+| Partie sans fin | 100 tours (tous joueurs confondus, soit 25 chacun à quatre) ou 20 000 actions sans vainqueur | 3 |
 | Action refusée | Le bot a tenté un coup que le moteur refuse (souvent un défaut du bot, parfois du moteur) | 4 |
 | Effet laissé à la main | Le journal dit « à appliquer à la main » : effet non géré rencontré en vrai | 5 |
 
