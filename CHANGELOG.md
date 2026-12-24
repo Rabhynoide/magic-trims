@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Corrige deux blocages de la campagne du moteur 224 : un choix de remplacement n'est plus posé à un joueur parti, et Tragic Arrogance ne plante plus sur un jeton d'Aura déjà parti avec son hôte (PR 943)
+- Retours depuis le cimetière (lot 2) : retours à plusieurs cibles, avec total de valeur de mana, au hasard, attachés, et capacités depuis le cimetière ; 60 cartes de plus sont gérées (PR 942).
 - Règles : les effets « si le sort a été kické » sont bien mieux lus, les kickers qui demandent un sacrifice ou des PV sont payables ; 41 cartes Commander de plus gérées. Moteur 223 (PR 937).
 - **Retour depuis le cimetière** : les Auras Dragon, Smoke Shroud et Sword of the Meek reviennent attachées à la créature qui arrive, et Gigapede, Pyrewild Shaman, Auntie's Snitch et Blood Operative reviennent en main (+11 cartes, 23 072). Moteur 221 (PR 941).
 - 120 cartes de plus entièrement gérées (23 192) : sorts et capacités à X cibles (Distorting Wake, Crackle with Power, Return to the Ranks…), cibles limitées par X ou par des marqueurs (Killing Glare, Spell Blast, Legacy's Allure, Aether Vial), défausses de X cartes (Mind Twist). Les cartes « A deck can have any number of… » comme Persistent Petitioners et Seven Dwarves sont acceptées en plusieurs exemplaires. (PR 940)
