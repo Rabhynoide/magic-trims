@@ -5,6 +5,7 @@
  * Effets produits : `roleToken`, `copyTarget`, `shieldCounter`, `namedToken`, `token`, `damage`, `counterTarget`, `counterAll`, `returnLinkedExile`.
  */
 import { amount, COLORS, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { lireJetonsCopies } from "./jetons-copies.js";
 import { counterKind, damageTarget, NAMED_TOKEN_RE, parseCopyExcept, parseToken, tokenGrant } from "../effects-helpers.js";
 import type { Effect } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
@@ -305,6 +306,7 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     const token = parseToken(m[3]!);
     const blocking = / blocking that creature$/i.test(m[4] ?? "");
     if (!token) {
+      if (lireJetonsCopies(c)) return true;
       result.unknown.push(sentence);
       return true;
     }

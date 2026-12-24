@@ -185,6 +185,8 @@ export interface DigPick {
 export interface CopyExcept {
   /** Altered Ego : « except it enters with X additional +1/+1 counters on it » (sorte du marqueur ; X du sort). */
   extraX?: string;
+  /** Littjara Mirrorlake : « except it enters with an additional +1/+1 counter on it » (sorte du marqueur ; jetons copies). */
+  marqueurPlus?: string;
   nonLegendary?: boolean;
   power?: string;
   toughness?: string;

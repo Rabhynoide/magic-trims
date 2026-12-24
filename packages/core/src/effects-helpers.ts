@@ -1,6 +1,8 @@
 /** Petits lecteurs partagés : jetons, copies, surcharge, escalade. */
 import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
+import { knownKeyword } from "./effects-support.js";
+import { parsePermanentAbilities } from "./triggers.js";
 import { COLORS, amount, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import type { AdditionalCost, CopyExcept, PermanentFilter, SpellEffects, TargetSpec, TokenSpec } from "./effects-types.js";
 
@@ -132,11 +134,117 @@ export function parseToken(text: string): TokenSpec | null {
 export const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
 export function parseCopyExcept(text: string): CopyExcept | null {
+  const lu = parseCopyExceptions(text) ?? parseCopyExceptions(exceptionAuSingulier(text)) ?? parseExceptionsCopie(text);
+  // « This token gets … » : la capacité du jeton parle de lui-même (201.5).
+  if (lu?.abilities) lu.abilities = lu.abilities.map((l) => (/\bthis token\b/i.test(l) && !capacitesLisibles([l]) ? l.replace(/\bthis token\b/gi, (w) => (/^T/.test(w) ? "This permanent" : "this permanent")) : l));
+  return lu;
+}
+
+/** « the token has … », « they're … and they aren't legendary » : la forme « it has … », « it's … », hors des guillemets. */
+function exceptionAuSingulier(text: string): string {
+  return text
+    .split(/("[^"]*")/)
+    .map((part) =>
+      part.startsWith('"')
+        ? part
+        : part
+            .replace(/\bthe tokens? (?:is|are)(n't| not)? /gi, (_, non: string) => (non ? "it isn't " : "it's "))
+            .replace(/\bthe tokens? (?:has|have) /gi, "it has ")
+            .replace(/\bthey(?:'re not| aren't) /gi, "it isn't ")
+            .replace(/\bthey're /gi, "it's ")
+            .replace(/\bthey have /gi, "it has ")
+            .replace(/\btheir other /gi, "its other "),
+    )
+    .join("");
+}
+
+/** Les capacités données à une copie sont-elles toutes lues par le moteur ? */
+export function capacitesLisibles(lignes: string[]): boolean {
+  const lu = parsePermanentAbilities(lignes.join("\n"), "~", "Creature");
+  return lu.unknown.length === 0 && [...lu.triggers, ...lu.activated].every((a) => (a.effects?.unknown.length ?? 0) === 0) && lu.triggers.length + lu.activated.length + lu.statics.length >= lignes.length;
+}
+
+const TYPES_DE_CARTE = /^(?:artifact|creature|enchantment|land)s?$/i;
+const COULEURS_EXCEPTION = "white|blue|black|red|green|colorless";
+
+/**
+ * Exceptions d'une copie (707.9), lecture générale quand les motifs précis de `parseCopyExceptions` ne suffisent pas : chaque exception est
+ * « it isn't legendary », « it has [mots-clés, capacités entre guillemets] » ou « it's [a] [N/N] [légendaire] [couleurs] [types] [with mots-clés]
+ * [in addition to its other types] ». Sans « in addition », couleurs et types sont remplacés (205.1a) ; une couleur sans « other colors » l'est aussi (105.3).
+ */
+function parseExceptionsCopie(text: string): CopyExcept | null {
+  const textes: string[] = [];
+  const masque = exceptionAuSingulier(text).replace(/"([^"]*)"/g, (_, t: string) => `§${textes.push(t) - 1}`);
+  const out: CopyExcept = {};
+  const capacite = (i: string): string => textes[Number(i)]!.replace(/~|\bthis token\b/gi, (w) => (/^T/.test(w) ? "This permanent" : "this permanent")).replace(/[.,]?$/, ".");
+  const donner = (liste: string): boolean => {
+    for (const mot of liste.split(/, and |, | and /).map((k) => k.trim()).filter(Boolean)) {
+      const texte = /^§(\d+)$/.exec(mot);
+      if (texte) {
+        const ligne = capacite(texte[1]!);
+        if (!capacitesLisibles([ligne])) return false;
+        (out.abilities ??= []).push(ligne);
+      }
+      else if (/^this ability$/i.test(mot)) out.thisAbility = true;
+      else if (/^toxic \d+$/i.test(mot)) (out.abilities ??= []).push(mot.charAt(0).toUpperCase() + mot.slice(1));
+      else if (knownKeyword(mot.toLowerCase())) (out.keywords ??= []).push(mot.toLowerCase());
+      else return false;
+    }
+    return true;
+  };
+  const phrase = masque.replace(/[,.]\s*$/, "").replace(/,(?: and)? (is|has) /gi, (_, v: string) => (/is/i.test(v) ? " and it's " : " and it has ")).replace(/ and (is|has) /gi, (_, v: string) => (/is/i.test(v) ? " and it's " : " and it has "));
+  const AJOUT = / in addition to its other (colors and |creature )?types$/i;
+  for (const brut of phrase.split(/,? and (?=it(?:'s| isn't| has| gains| enters) )|, (?=it(?:'s| isn't| has| gains| enters) )/i)) {
+    const ajout = AJOUT.exec(brut.trim());
+    const part = brut.trim().replace(AJOUT, "");
+    let m: RegExpExecArray | null;
+    if (/^it(?:'s not| isn't) legendary$/i.test(part)) out.nonLegendary = true;
+    else if ((m = /^it enters with an additional ([^ ]+) counter on it$/i.exec(part))) out.marqueurPlus = m[1]!;
+    else if (/^it's legendary$/i.test(part)) out.legendary = true;
+    else if ((m = /^it (?:has|gains) (.+)$/i.exec(part))) {
+      if (!donner(m[1]!)) return null;
+    } else if ((m = /^it's an? ([A-Z][a-z]+) artifact with (§\d+),? and it loses all other card types$/.exec(part))) {
+      // Shelob : le jeton n'est plus qu'un artefact ; les sous-types d'artefact restent (205.1a).
+      out.setTypes = ["Artifact"];
+      out.setCreatureTypes = [m[1]!];
+      if (!donner(m[2]!)) return null;
+    } else if ((m = new RegExp(`^it's (?:an? )?(?:(\\d+)/(\\d+) ?)?(legendary )?((?:(?:${COULEURS_EXCEPTION})(?:,? and |, | |$))*)((?:(?!with )[A-Za-z]+(?: |$))*)(?:with (.+))?$`).exec(part))) {
+      const ajoute = !!ajout;
+      if (m[1]) [out.power, out.toughness] = [m[1], m[2]!];
+      if (m[3]) out.legendary = true;
+      const couleurs = m[4]!.split(/,? and |, | /).filter(Boolean);
+      if (couleurs.length > 0) {
+        const lues = couleurs.filter((x) => x !== "colorless").map((x) => COPY_COLORS[x]!);
+        if (/colors/i.test(ajout?.[1] ?? "")) out.colors = lues;
+        else out.setColors = lues;
+      }
+      const types: string[] = [];
+      const sous: string[] = [];
+      for (const w of m[5]!.trim().split(" ").filter(Boolean)) {
+        if (TYPES_DE_CARTE.test(w)) types.push(w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/s$/, ""));
+        else if (/^[A-Z][a-z]+$/.test(w)) sous.push(w);
+        else return null;
+      }
+      if (ajoute) {
+        if (types.length > 0) out.types = types;
+        if (sous.length > 0) out.subtypes = sous;
+      } else {
+        if (types.length > 0) out.setTypes = types;
+        if (sous.length > 0) out.setCreatureTypes = sous;
+      }
+      if (m[6] && !donner(m[6])) return null;
+      if (!m[1] && !m[3] && couleurs.length + types.length + sous.length === 0) return null;
+    } else return null;
+  }
+  return out;
+}
+
+function parseCopyExceptions(text: string): CopyExcept | null {
   // Moritte of the Frost : « … and, if it's a creature, it enters with two additional +1/+1 counters on it and has changeling » (707.9b : seulement si la copie est une créature).
   const ifCreature = /^(.+?),? and, if it's a creature, it enters with (\w+) additional \+1\/\+1 counters? on it and has ([a-z]+(?: and [a-z]+)*)$/i.exec(text);
   if (ifCreature) {
     const n = NUMBER_WORDS[ifCreature[2]!.toLowerCase()] ?? parseInt(ifCreature[2]!, 10);
-    const rest = parseCopyExcept(ifCreature[1]!);
+    const rest = parseCopyExceptions(ifCreature[1]!);
     if (!rest || !Number.isFinite(n) || rest.ifCreature) return null;
     return { ...rest, ifCreature: { counters: n, keywords: ifCreature[3]!.toLowerCase().split(" and ") } };
   }

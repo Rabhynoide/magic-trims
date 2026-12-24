@@ -1,5 +1,6 @@
 import type { PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, Who } from "./effects-types-quantites.js";
+import type { CopyExcept } from "./effects-types-sorts.js";
 
 /** Effets des votes (701.38), des lancers de dés (706) et des portes de Salle (709.5) : exécution dans `spell-exec/votes-des-salles.ts`. */
 export type EffectPart10 =
@@ -35,6 +36,14 @@ export type EffectPart10 =
   | { type: "marqueurPorteur"; kind: string; count: number }
   /** Sail into the West : « If return gets more votes, …, then you exile ~ » : le sort va en exil au lieu du cimetière, si la condition est remplie. */
   | { type: "exilerCeSort" }
+  /**
+   * Brique « jetons copies » (111.10, 707.2) : « [qui] create(s) N [tapped [and attacking]] tokens that are copies of [de], except … » (lecture : `lecteurs/jetons-copies.ts`,
+   * exécution : `spell-exec/jetons-copies.ts`). `de` : la carte de l'événement, la source, le permanent qu'elle enchante ou équipe, la carte exilée (par le coût, par la
+   * résolution, sinon liée à la source, 607.2a), l'objet de l'effet précédent, la cible `target`, chaque permanent d'un filtre, un permanent choisi à la résolution.
+   * `player` : le joueur ciblé dont on copie les permanents (`each`). `qui` : qui crée les jetons (`"controleur"` : le contrôleur de chaque permanent copié).
+   * `attaque` : engagé et attaquant (508.4) ; `joueurs` : un jeton par joueur désigné, qui l'attaque. `haste` : « It gains haste », pour la durée `duration`.
+   */
+  | { type: "jetonsCopies"; de: OrigineCopie; target?: number; player?: number; qui?: Who | "controleur"; nombre?: Amount; except?: CopyExcept; tapped?: true; attaque?: true | { joueurs: Who }; haste?: boolean; /** « exile … . If you do, create … » : seulement si une carte vient d'être exilée. */ siExile?: true; /** « a card exiled with ~ » : une seule des cartes exilées, au choix. */ une?: true }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
   | { type: "changerDePlan" };
 
@@ -45,3 +54,6 @@ export interface ObjetsVote {
   facultatif?: true;
   label: string;
 }
+
+/** Ce que copient les jetons de `jetonsCopies`. */
+export type OrigineCopie = "event" | "self" | "attached" | "exiled" | "last" | "cible" | { each: PermanentFilter } | { choix: PermanentFilter; another?: true };

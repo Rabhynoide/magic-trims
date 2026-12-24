@@ -234,6 +234,8 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   // --- L'objet qui arrive, ou le sort lancé ---
   if (c.on === "enters" || c.on === "cast") {
     if (c.on === "enters") {
+      // Gruff Triplets : « When ~ enters, if it isn't a token, … ».
+      if (/^(?:it|he|she|they)(?: isn't|'s not|'re not| is not| aren't) a token$/i.test(t)) return [{ de: "objet", filtre: { types: [], notTypes: [], token: true }, non: true }];
       if (/^it wasn't cast$/i.test(t)) return [{ de: "lance", pasLance: true }];
       if (/^you cast it from your hand$/i.test(t)) return [{ de: "lance", deLaMain: true }];
       if (/^you cast it from anywhere other than your hand$/i.test(t)) return [{ de: "lance", deLaMain: false }];

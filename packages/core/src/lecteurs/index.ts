@@ -28,6 +28,7 @@ import { lireCimetiereBibliotheque } from "./cimetiere-bibliotheque.js";
 import { lireCombatControle } from "./combat-controle.js";
 import { lireDegats } from "./degats.js";
 import { lireJetonsMarqueurs } from "./jetons-marqueurs.js";
+import { lireJetonsCopies } from "./jetons-copies.js";
 import { lirePermissionExil } from "./permission-exil.js";
 import { lireKicker } from "./kicker.js";
 import { lireLancerGratuit } from "./lancer-gratuit.js";
@@ -59,6 +60,7 @@ export const LECTEURS: Lecteur[] = [
   lireCombatControle,
   lireDegats,
   lireJetonsMarqueurs,
+  lireJetonsCopies,
   lirePermissionExil,
   lireLancerGratuit,
   lirePlafondMarqueurs,

@@ -262,12 +262,12 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
   // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
   // Vanish into Memory : « At the beginning of your next upkeep, return that card to the battlefield under its owner's control. » (durée en tête).
-  if ((m = /^(?:(at the beginning of (?:the next end step|your next upkeep)), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand| to your hand)?(?: (at the beginning of (?:the next end step|your next upkeep)))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
+  if ((m = /^(?:(at the beginning of (?:the next end step|your next upkeep)), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|the tokens?|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand| to your hand)?(?: (at the beginning of (?:the next end step|your next upkeep)))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
     const atUpkeep = /upkeep/i.test(m[6] ?? m[1] ?? "");
     const verb = m[2]!.toLowerCase();
     const destination = m[4]?.toLowerCase() ?? "";
     const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (?:(?:its|their) owner's|your) hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
-    const from = verb === "return" ? ["exile", "exileTargets"] : ["token", "copyTarget", "copyEventCard", "returnSelfToBattlefield", "fromGraveyard"];
+    const from = verb === "return" ? ["exile", "exileTargets"] : ["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard"];
     // Nahiri, the Harbinger : « Return it to your hand at the beginning of the next end step » (la carte cherchée, mise sur le champ de bataille).
     const found = result.effects.filter((e) => e.type !== "shuffle").at(-1);
     if (action === "returnHand" && found?.type === "search" && found.to === "battlefield") {

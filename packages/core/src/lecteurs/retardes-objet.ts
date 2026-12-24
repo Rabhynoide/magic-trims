@@ -11,9 +11,9 @@ import type { Effect } from "../effects-types.js";
 import { parsePermanentAbilities } from "../triggers.js";
 
 /** Désigne l'objet : la source (« ~ », « this creature »), la carte de l'événement ou l'objet de l'effet précédent (« it », « that token »), plusieurs (« those tokens »). */
-const REFERENT = /(?<!\w)(~|this (?:creature|artifact|permanent|enchantment|land|aura|equipment|vehicle|card)|it|that (?:token|creature|card|permanent)|those (?:tokens|creatures|cards|permanents|lands)|the tokens|them|each of them)(?!\w)/i;
+const REFERENT = /(?<!\w)(~|this (?:creature|artifact|permanent|enchantment|land|aura|equipment|vehicle|card)|it|that (?:token|creature|card|permanent)|the token|those (?:tokens|creatures|cards|permanents|lands)|the tokens|them|each of them)(?!\w)/i;
 /** Effets dont l'objet est noté pour l'effet suivant (jeton créé, carte revenue, copie) : « it » les désigne. */
-const NOTE = new Set(["token", "copyTarget", "copyEventCard", "returnSelfToBattlefield", "fromGraveyard", "returnEventCard", "populate", "returnCards"]);
+const NOTE = new Set(["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard", "returnEventCard", "populate", "returnCards"]);
 const QUAND = "at the beginning of (?:the|your) next end step|at end of combat";
 
 /** L'effet de la phrase `s` (sans le point final), ou `null` : `prev` est l'effet qui la précède (l'objet qu'il note est celui que « it » désigne), `targetCount` le nombre de cibles déjà lues (« it » ne peut être l'objet de l'événement que sans cible : sinon il peut désigner une cible que `prev` ne porte pas). */

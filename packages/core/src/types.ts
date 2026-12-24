@@ -765,6 +765,8 @@ export interface LastKnown {
   controllerId: PlayerId;
   tapped: boolean;
   attachedTo?: CardInstanceId;
+  /** Ses valeurs copiables, si elles différaient de celles de la carte (copie, autre face) : « a copy of that creature » après son départ (Supplant Form, 707.2). */
+  copie?: { dataId: string; faceIndex: number };
   /** Sa force et son endurance, si c'était une créature. */
   stats?: { power: number; toughness: number };
 }
@@ -830,6 +832,8 @@ export interface StackAbility {
   eventAuraControllers?: PlayerId[];
   /** Cass, Hand of Vengeance : les objets attachés à la créature morte de l'événement (dernière information connue). */
   eventAttachedIds?: CardInstanceId[];
+  /** Vesuvan Duplimancy : la seule cible du sort de l'événement (« a spell that targets only a single creature …, that creature »). */
+  eventCibleId?: CardInstanceId;
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
   eventStats?: { power: number; toughness: number };
   /** Le contrôleur doit encore choisir les cibles. */
