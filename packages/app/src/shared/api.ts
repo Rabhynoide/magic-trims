@@ -5,6 +5,8 @@ import type {
   GameState,
   PlayerId,
   CardData,
+  CardSearchPage,
+  CardSearchRequest,
   CentralConnection,
   CentralDiscordAuth,
   CentralDiscordGroup,
@@ -43,6 +45,8 @@ export interface DeckImportResult {
   name?: string;
   /** Lien du deck sur le site (Archidekt, deckstats) : gardé pour la synchronisation. */
   sourceUrl?: string;
+  /** Liste lue sur le site (import par lien), avec les catégories du joueur. */
+  text?: string;
 }
 
 export type CardToLocalize = Pick<CardData, "id" | "oracleId" | "set" | "collectorNumber">;
@@ -175,6 +179,10 @@ export interface MagicApi {
   importDeck(text: string): Promise<DeckImportResult>;
   /** Cherche des cartes par nom (jetons, plans, machinations…). */
   searchCards(query: string): Promise<CardData[]>;
+  /** Une page de la recherche de l'éditeur de deck (nom cherché aussi dans la langue du joueur). */
+  searchCardsPage(request: CardSearchRequest): Promise<CardSearchPage>;
+  /** Toutes les éditions d'une carte, les plus récentes d'abord. */
+  cardPrints(oracleId: string): Promise<CardData[]>;
   /** Cherche les cartes imprimées dans une langue (`null` : on garde l'anglais). */
   localizeCards(cards: CardToLocalize[], lang: string): Promise<Record<string, LocalizedCard | null>>;
   /** Garde dans le cache des traductions celles reçues des autres joueurs (au plus 50 cartes par appel). */

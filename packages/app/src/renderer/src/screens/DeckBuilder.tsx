@@ -1,0 +1,420 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  addCard,
+  allCategories,
+  bracketTitle,
+  builderText,
+  canBeCommander,
+  CARD_ROLES,
+  cleanCategory,
+  deckBracket,
+  deckCount,
+  EMPTY_BUILDER,
+  entryKey,
+  entryProblems,
+  maybeLine,
+  moveCategory,
+  moveEntry,
+  openBuilder,
+  renameCategory,
+  roleCounts,
+  setQuantity,
+  toggleCategory,
+  toResolvedDeck,
+  validateCommanderDeck,
+  withMaybe,
+  type BuilderDeck,
+  type BuilderEntry,
+  type BuilderGroup,
+  type BuilderZone,
+  type CardData,
+} from "@magic-trims/core";
+import { Overlays } from "../components/Overlays";
+import { Modal } from "../components/Modal";
+import { ManaText } from "../components/ManaText";
+import { DeckStatsPanel, TestHandPanel } from "../components/DeckStatsPanel";
+import { shownName, useLocalized, useSupports, type Dragged } from "../components/builder/common";
+import { SearchPane } from "../components/builder/SearchPane";
+import { DeckPane } from "../components/builder/DeckPane";
+import { ExportModal, readDeckText, TextModal } from "../components/builder/TextModal";
+import { session } from "../session";
+import { storage, type BuilderDraft, type BuilderPrefs, type SavedDeck } from "../storage";
+import { ui, type MenuItem } from "../ui-store";
+
+/** Nombre de modifications gardées pour « Annuler ». */
+const HISTORY = 200;
+
+interface History {
+  past: BuilderDeck[];
+  present: BuilderDeck;
+  future: BuilderDeck[];
+}
+
+function useHistory(initial: BuilderDeck) {
+  const [h, setH] = useState<History>({ past: [], present: initial, future: [] });
+  const change = useCallback((f: (d: BuilderDeck) => BuilderDeck) => {
+    setH((s) => {
+      const next = f(s.present);
+      return next === s.present ? s : { past: [...s.past, s.present].slice(-HISTORY), present: next, future: [] };
+    });
+  }, []);
+  /** Nom et notes : frappe continue, hors de l'historique des cartes. */
+  const type = useCallback((patch: Pick<Partial<BuilderDeck>, "name" | "notes">) => setH((s) => ({ ...s, present: { ...s.present, ...patch } })), []);
+  const undo = useCallback(() => setH((s) => (s.past.length === 0 ? s : { past: s.past.slice(0, -1), present: keepTyped(s.past.at(-1)!, s.present), future: [s.present, ...s.future] })), []);
+  const redo = useCallback(() => setH((s) => (s.future.length === 0 ? s : { past: [...s.past, s.present], present: keepTyped(s.future[0]!, s.present), future: s.future.slice(1) })), []);
+  /** Charge un deck sans rien laisser à annuler. */
+  const reset = useCallback((deck: BuilderDeck) => setH({ past: [], present: deck, future: [] }), []);
+  return { deck: h.present, change, type, undo, redo, reset, canUndo: h.past.length > 0, canRedo: h.future.length > 0 };
+}
+const keepTyped = (deck: BuilderDeck, now: BuilderDeck): BuilderDeck => ({ ...deck, name: now.name, notes: now.notes });
+
+const contentOf = (deck: BuilderDeck) => `${deck.name}\n${builderText(deck)}`;
+
+type Tab = "deck" | "stats" | "hand" | "check" | "notes";
+
+/** Éditeur de deck : créer un deck ou modifier un des siens. */
+export function DeckBuilder(props: {
+  /** Deck à modifier ; absent : nouveau deck. */
+  initial?: SavedDeck | undefined;
+  /** Modifications non enregistrées à reprendre. */
+  draft?: BuilderDraft | undefined;
+  onClose: () => void;
+  onSaved: (deck: SavedDeck) => void;
+}) {
+  useLocalized();
+  const [saved, setSaved] = useState<SavedDeck | null>(props.initial ?? null);
+  const start = useMemo(() => (props.initial ? openBuilder(props.initial.name, props.initial.deck, props.initial.text) : { deck: EMPTY_BUILDER, maybe: [] }), [props.initial]);
+  const { deck, change, type, undo, redo, reset, canUndo, canRedo } = useHistory(start.deck);
+  const [savedContent, setSavedContent] = useState(() => contentOf(start.deck));
+  const [loading, setLoading] = useState(start.maybe.length > 0 || Boolean(props.draft));
+  const [tab, setTab] = useState<Tab>("deck");
+  const [dialog, setDialog] = useState<"text" | "export" | "leave" | null>(null);
+  const [prefs, setPrefs] = useState<BuilderPrefs>(storage.getBuilderPrefs);
+  const [synced, setSynced] = useState(!props.initial?.edited);
+  const patchPrefs = (patch: Partial<BuilderPrefs>) => {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    storage.setBuilderPrefs(next);
+  };
+
+  // La réserve et un brouillon ne contiennent que des noms : leurs cartes viennent du cache du PC, sinon de Scryfall.
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    if (!loading) return;
+    void (async () => {
+      let base = start.deck;
+      if (start.maybe.length > 0) {
+        const cards = await window.magic?.resolveCards(start.maybe.map(maybeLine)).catch(() => null);
+        base = withMaybe(start.deck, start.maybe, cards ?? start.maybe.map(() => null));
+      }
+      setSavedContent(contentOf(base));
+      reset(base);
+      if (props.draft) {
+        try {
+          const r = await readDeckText(props.draft.name, props.draft.text);
+          reset({ ...r.deck, name: props.draft.name });
+          for (const w of r.warnings) session.toast(w);
+        } catch (err) {
+          session.toast(`Reprise impossible : ${err instanceof Error ? err.message : String(err)}`);
+          props.onClose();
+          return;
+        }
+      }
+      setLoading(false);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const content = useMemo(() => contentOf(deck), [deck]);
+  const dirty = !loading && content !== savedContent;
+
+  // Brouillon : gardé pendant l'édition, effacé une fois le deck enregistré ou abandonné.
+  useEffect(() => {
+    if (loading) return;
+    const timer = setTimeout(() => storage.setBuilderDraft(dirty ? { deckId: saved?.id ?? null, name: deck.name, text: builderText(deck) } : null), 400);
+    return () => clearTimeout(timer);
+  }, [content, dirty, loading, saved, deck]);
+
+  const resolved = useMemo(() => toResolvedDeck(deck), [deck]);
+  const issues = useMemo(() => validateCommanderDeck(resolved), [resolved]);
+  const problems = useMemo(() => entryProblems(deck), [deck]);
+  const bracket = useMemo(() => deckBracket(resolved), [resolved]);
+  const played = useMemo(() => deck.entries.filter((e) => e.zone !== "maybe"), [deck.entries]);
+  const allCards = useMemo(() => deck.entries.map((e) => e.card), [deck.entries]);
+  const supportFor = useSupports(allCards);
+  const notFull = played.filter((e) => (supportFor(e.card)?.level ?? "full") !== "full");
+  const commanders = deck.entries.filter((e) => e.zone === "commander").map((e) => e.card);
+  const identity = useMemo(() => (commanders.length > 0 ? ["W", "U", "B", "R", "G"].filter((c) => commanders.some((k) => k.colorIdentity.includes(c))) : null), [commanders.map((c) => c.id).join()]);
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of deck.entries) m.set(e.card.oracleId, (m.get(e.card.oracleId) ?? 0) + e.quantity);
+    return m;
+  }, [deck.entries]);
+  const total = deckCount(deck);
+
+  const save = (): boolean => {
+    const name = deck.name.trim() || commanders.map(shownName).join(" & ") || "Deck sans nom";
+    const named = { ...deck, name };
+    const next: SavedDeck = {
+      ...(saved ?? { id: crypto.randomUUID(), importedAt: Date.now() }),
+      name,
+      text: builderText(named),
+      deck: resolved,
+      edited: !synced,
+    };
+    // Le deck a pu être modifié ou supprimé ailleurs entre-temps (synchronisation) : seul le nôtre est remplacé.
+    const all = storage.getDecks();
+    const ok = storage.setDecks(all.some((d) => d.id === next.id) ? all.map((d) => (d.id === next.id ? next : d)) : [...all, next]);
+    if (!ok) {
+      session.toast("Enregistrement impossible : l'espace de l'appli est plein. Supprime un deck dont tu ne te sers plus, puis réessaie.");
+      return false;
+    }
+    type({ name });
+    setSaved(next);
+    setSavedContent(contentOf(named));
+    storage.setBuilderDraft(null);
+    props.onSaved(next);
+    session.toast(`« ${name} » est enregistré.`, "info");
+    return true;
+  };
+  const leave = () => (dirty ? setDialog("leave") : props.onClose());
+
+  const edit = (f: (d: BuilderDeck) => BuilderDeck) => {
+    setSynced(false);
+    change(f);
+  };
+
+  const keys = useRef({ save, undo, redo, dirty });
+  keys.current = { save, undo, redo, dirty };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "s") {
+        e.preventDefault();
+        if (keys.current.dirty) keys.current.save();
+      }
+      const el = e.target as HTMLElement | null;
+      if (el && ["INPUT", "TEXTAREA"].includes(el.tagName) && (el as HTMLInputElement).type !== "checkbox") return;
+      if (key === "z" && !e.shiftKey) keys.current.undo();
+      else if (key === "y" || (key === "z" && e.shiftKey)) keys.current.redo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const onDrop = (d: Dragged, zone: BuilderZone, category?: string | null) => {
+    if (d.from === "search") return edit((x) => addCard(x, d.card, zone, 1, category ? [category] : []));
+    const entry = deck.entries.find((e) => entryKey(e) === d.key);
+    if (!entry) return;
+    if (entry.zone !== zone) return edit((x) => moveEntry(x, d.key, zone));
+    if (zone === "main" && category !== undefined && category !== d.category) edit((x) => moveCategory(x, d.key, d.category, category));
+  };
+
+  const newCategory = async (apply: (name: string) => void) => {
+    const name = cleanCategory((await ui.ask("Nom de la catégorie", "")) ?? "");
+    if (name) apply(name);
+  };
+
+  const onMenu = (entry: BuilderEntry, x: number, y: number) => {
+    const key = entryKey(entry);
+    const items: MenuItem[] = [];
+    if (entry.zone !== "commander") {
+      items.push({
+        label: "Nombre d'exemplaires…",
+        onClick: () => void ui.askNumber(`Nombre d'exemplaires de ${shownName(entry.card)}`, entry.quantity, 0).then((n) => n !== null && edit((d) => setQuantity(d, key, n))),
+      });
+      if (canBeCommander(entry.card)) items.push({ label: "Choisir comme commandant", onClick: () => edit((d) => moveEntry(d, key, "commander")) });
+    }
+    if (entry.zone !== "main") items.push({ label: "Mettre dans le deck", onClick: () => edit((d) => moveEntry(d, key, "main")) });
+    if (entry.zone !== "maybe") items.push({ label: "Mettre dans la réserve", onClick: () => edit((d) => moveEntry(d, key, "maybe")) });
+    items.push({ label: "Retirer", onClick: () => edit((d) => setQuantity(d, key, 0)) }, { label: "", separator: true });
+    for (const c of allCategories(deck)) items.push({ label: `${entry.categories.includes(c) ? "✓" : "\u2003"} ${c}`, onClick: () => edit((d) => toggleCategory(d, key, c)) });
+    items.push({ label: "Nouvelle catégorie…", onClick: () => void newCategory((name) => edit((d) => toggleCategory(d, key, name))) });
+    ui.openMenu(x, y, items);
+  };
+
+  const onGroupMenu = (group: BuilderGroup, x: number, y: number) => {
+    const every = (f: (d: BuilderDeck, e: BuilderEntry) => BuilderDeck) => edit((d) => group.entries.reduce(f, d));
+    const items: MenuItem[] = [];
+    if (group.category) {
+      const category = group.category;
+      items.push(
+        { label: "Renommer la catégorie…", onClick: () => void ui.ask("Nouveau nom de la catégorie", category).then((n) => n?.trim() && edit((d) => renameCategory(d, category, n))) },
+        { label: "Supprimer la catégorie (garde les cartes)", onClick: () => edit((d) => renameCategory(d, category, "")) },
+      );
+    }
+    items.push(
+      { label: "Ajouter ces cartes à une catégorie…", onClick: () => void newCategory((name) => every((d, e) => (e.categories.includes(name) ? d : toggleCategory(d, entryKey(e), name)))) },
+      { label: "Mettre ces cartes dans la réserve", onClick: () => every((d, e) => moveEntry(d, entryKey(e), "maybe")) },
+      { label: "Retirer ces cartes", onClick: () => every((d, e) => setQuantity(d, entryKey(e), 0)) },
+    );
+    ui.openMenu(x, y, items);
+  };
+
+  const statEntries = (list: BuilderEntry[]) => list.map((e) => ({ support: e.card, quantity: e.quantity, data: e.card as CardData }));
+  const mains = useMemo(() => statEntries(deck.entries.filter((e) => e.zone === "main")), [deck.entries]);
+  const leaders = useMemo(() => statEntries(deck.entries.filter((e) => e.zone === "commander")), [deck.entries]);
+  const alerts = issues.length + notFull.length;
+  const tabs: [Tab, string][] = [
+    ["deck", "Cartes"],
+    ["stats", "Statistiques"],
+    ["hand", "Mains d'essai"],
+    ["check", alerts > 0 ? `À corriger (${alerts})` : "Prêt à jouer ✓"],
+    ["notes", "Notes"],
+  ];
+
+  return (
+    <div className="builder" data-testid="editeur-deck">
+      <header className="builder-header">
+        <button data-testid="quitter-editeur" onClick={leave}>
+          ← Mes decks
+        </button>
+        <input className="builder-name" data-testid="nom-deck" value={deck.name} maxLength={60} placeholder={commanders.map(shownName).join(" & ") || "Nom du deck"} onChange={(e) => type({ name: e.target.value })} />
+        <span className={`builder-count ${total === 100 ? "ok" : ""}`} data-testid="nombre-cartes" title="Cartes du deck, commandant compris">
+          {total} / 100
+        </span>
+        {identity && <ManaText text={identity.length > 0 ? identity.map((c) => `{${c}}`).join("") : "{C}"} />}
+        {total > 0 && (
+          <span className={`support-mark bracket b${bracket.bracket}`} title={bracketTitle(bracket)}>
+            Tranche {bracket.bracket}
+          </span>
+        )}
+        <span className="builder-spacer" />
+        <button title="Annuler (Ctrl+Z)" aria-label="Annuler" data-testid="annuler" disabled={!canUndo} onClick={undo}>
+          ↶
+        </button>
+        <button title="Rétablir (Ctrl+Y)" aria-label="Rétablir" data-testid="retablir" disabled={!canRedo} onClick={redo}>
+          ↷
+        </button>
+        <button data-testid="modifier-liste" onClick={() => setDialog("text")}>
+          Coller ou modifier la liste
+        </button>
+        <button data-testid="exporter-deck" disabled={total === 0} onClick={() => setDialog("export")}>
+          Exporter
+        </button>
+        <button className="primary" data-testid="enregistrer-deck" disabled={!dirty} title="Ctrl+S" onClick={save}>
+          {dirty || !saved ? "Enregistrer" : "Enregistré"}
+        </button>
+      </header>
+
+      {loading ? (
+        <p className="hint builder-loading">Chargement des cartes…</p>
+      ) : (
+        <div className="builder-body">
+          <SearchPane identity={identity} counts={counts} onlyFull={prefs.onlyFull} onOnlyFull={(onlyFull) => patchPrefs({ onlyFull })} onAdd={(card, zone) => edit((d) => addCard(d, card, zone))} />
+          <main className="builder-main">
+            <div className="deck-tabs" role="tablist">
+              {tabs.map(([id, label]) => (
+                <button key={id} role="tab" aria-selected={tab === id} data-testid={`editeur-${id}`} className={`deck-tab ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="builder-tab">
+              {tab === "deck" && (
+                <DeckPane
+                  entries={deck.entries}
+                  problems={problems}
+                  supportFor={supportFor}
+                  prefs={prefs}
+                  onPrefs={patchPrefs}
+                  actions={{ onMenu, onGroupMenu, onDrop, onQuantity: (e, n) => edit((d) => setQuantity(d, entryKey(e), n)) }}
+                />
+              )}
+              {tab === "stats" && (
+                <>
+                  <DeckStatsPanel commanders={leaders} cards={mains} />
+                  <RolePanel entries={played} />
+                </>
+              )}
+              {tab === "hand" && <TestHandPanel cards={mains} />}
+              {tab === "check" && (
+                <div data-testid="liste-problemes">
+                  {alerts === 0 && <div className="issue issue-ok">Deck légal et entièrement géré : il est prêt à jouer.</div>}
+                  {issues.map((i) => (
+                    <div key={i.message} className={`issue issue-${i.level}`}>
+                      {i.message}
+                    </div>
+                  ))}
+                  {notFull.length > 0 && (
+                    <div className="issue issue-warning">
+                      Pas encore gérées à 100 % par le moteur (le deck ne pourra pas être joué) :
+                      <ul>
+                        {notFull.map((e) => (
+                          <li key={entryKey(e)}>{shownName(e.card)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+              {tab === "notes" && (
+                <textarea className="builder-notes" data-testid="notes-deck" value={deck.notes} maxLength={20_000} placeholder="Plan de jeu, idées, cartes à tester… Tes notes suivent le deck, y compris si tu le partages avec ton groupe." onChange={(e) => type({ notes: e.target.value })} />
+              )}
+            </div>
+          </main>
+        </div>
+      )}
+
+      {dialog === "text" && (
+        <TextModal
+          deck={deck}
+          sourceUrl={saved?.sourceUrl}
+          onClose={() => setDialog(null)}
+          onApply={(next, fromSite) => {
+            change(() => ({ ...next, name: deck.name || next.name }));
+            setSynced(fromSite);
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "export" && <ExportModal deck={deck} onClose={() => setDialog(null)} />}
+      {dialog === "leave" && (
+        <Modal title="Enregistrer les modifications ?" onClose={() => setDialog(null)}>
+          <div className="row">
+            <button className="primary" data-testid="quitter-enregistrer" onClick={() => save() && props.onClose()}>
+              Enregistrer
+            </button>
+            <button
+              className="danger"
+              data-testid="quitter-abandonner"
+              onClick={() => {
+                storage.setBuilderDraft(null);
+                props.onClose();
+              }}
+            >
+              Ne pas enregistrer
+            </button>
+            <button onClick={() => setDialog(null)}>Continuer l'édition</button>
+          </div>
+        </Modal>
+      )}
+      <Overlays />
+    </div>
+  );
+}
+
+/** Cartes par rôle, avec les repères habituels d'un deck Commander. */
+function RolePanel(props: { entries: BuilderEntry[] }) {
+  const counts = useMemo(() => roleCounts(props.entries), [props.entries]);
+  return (
+    <div className="deck-stats">
+      <h3>Rôles</h3>
+      <table className="deck-colors-table" data-testid="stats-roles">
+        <tbody>
+          {CARD_ROLES.filter((r) => counts[r.id] > 0 || r.range).map((r) => (
+            <tr key={r.id} data-testid={`role-${r.id}`} data-count={counts[r.id]}>
+              <td>{r.label}</td>
+              <td>{counts[r.id]}</td>
+              <td className="hint">{r.range ? `repère : ${r.range[0]} à ${r.range[1]}` : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="hint">Estimation d'après le texte des cartes ; une carte peut avoir plusieurs rôles. Les repères sont des habitudes, pas des règles.</p>
+    </div>
+  );
+}
