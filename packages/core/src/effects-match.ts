@@ -1,3 +1,4 @@
+import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, withReadOnlyLayers } from "./layers.js";
@@ -295,6 +296,11 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
   let v = 0;
   if ("eventAmount" in q) v = eventAmount;
   else if ("colorsSpent" in q) v = porteur?.colorsSpent ?? 0;
+  // Astelli Reclaimer, Blood on the Snow : le mana dépensé pour lancer la source (107.4), lu sur la carte.
+  else if ("manaSpentOnSource" in q) v = porteur?.manaSpentCast?.length ?? 0;
+  else if ("snowSpent" in q) v = porteur?.snowSpentCast?.length ?? 0;
+  else if ("symbolsSpent" in q) v = symbolesDepenses(porteur?.manaSpentCast, q.symbolsSpent);
+  else if ("originSpent" in q) v = porteur?.originSpentCast?.[q.originSpent] ?? 0;
   // Legacy's Allure : les marqueurs de la source, tels qu'ils étaient si elle a été sacrifiée pour le coût (608.2h).
   else if ("counters" in q) v = (porteur?.zone !== "battlefield" && src?.ability?.sourceCounters ? src.ability.sourceCounters : porteur?.counters)?.[q.counters] ?? 0;
   else if ("stat" in q) v = porteur?.zone === "battlefield" ? Math.max(0, creatureStats(g, porteur)[q.stat]) : Math.max(0, src?.ability?.sourceStats?.[q.stat] ?? 0);

@@ -234,6 +234,9 @@ function parseCountDeBase(text: string): CountSpec | null {
     if (c?.kind === "graveyard") return { ...c, other: true };
   }
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
+  // Verazol : « for each mana spent to cast it » ; Clay Champion : « for each {G}{G} spent to cast it » (107.4).
+  if (/^mana spent to cast (?:it|~|this creature)$/i.test(t)) return { kind: "manaSpentOnSelf" };
+  if ((m = /^((?:\{[WUBRG]\})+) spent to cast (?:it|~|this creature)$/i.exec(t))) return { kind: "manaSpentOnSelf", symbols: [...m[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("") };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
   if (/^(?:the )?greatest mana value among cards in exile$/i.test(t)) return { kind: "greatestExileMv" };
   // Jirina Kudro : « time you've cast a commander from the command zone this game ».

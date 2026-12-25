@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSpellEffects } from "../src/effects.js";
 import { manaSpentCondHolds } from "../src/statics.js";
+import { symbolesDepenses } from "../src/mana.js";
 import { conditionManaDepense } from "../src/lecteurs/mana-depense.js";
 
 describe("mana dépensé pour lancer le sort (601.2h)", () => {
@@ -33,5 +34,22 @@ describe("mana dépensé pour lancer le sort (601.2h)", () => {
     expect(d[0]!.ifManaSpent).toMatchObject({ color: "R", min: 3, not: true });
     expect(d[1]!.ifManaSpent).toMatchObject({ color: "R", min: 3 });
     expect(r.targets).toHaveLength(1);
+  });
+  it("Steel Exemplar : deux couleurs ou plus (le mana incolore ne compte pas), condition niée", () => {
+    const c = conditionManaDepense("two or more colors of mana were spent to cast ~")!;
+    expect(manaSpentCondHolds("WUC", "", c)).toBe(true);
+    expect(manaSpentCondHolds("WWC", "", c)).toBe(false);
+    expect(manaSpentCondHolds("WWC", "", { ...c, not: true })).toBe(true);
+  });
+  it("Wumpus Aberration : {C} n'a pas été dépensé", () => {
+    const c = conditionManaDepense("{C} wasn't spent to cast ~")!;
+    expect(manaSpentCondHolds("WUB", "", c)).toBe(true);
+    expect(manaSpentCondHolds("WC", "", c)).toBe(false);
+  });
+  it("« for each {G}{G} spent » : chaque paire de mana vert compte une fois", () => {
+    expect(symbolesDepenses("GGGGG", "GG")).toBe(2);
+    expect(symbolesDepenses("GGWW", "GG")).toBe(1);
+    expect(symbolesDepenses("GWUB", "GG")).toBe(0);
+    expect(symbolesDepenses(undefined, "UU")).toBe(0);
   });
 });

@@ -1,3 +1,4 @@
+import { symbolesDepenses } from "./mana.js";
 /**
  * Décomptes lus sur l'état de la partie, partagés par les statiques et les effets : `parseCount` et `parseXValue` s'y replient quand
  * leurs propres motifs ne lisent pas la quantité. Cartes de plusieurs zones, calculs (« plus », « minus », « half »), joueurs comparés,
@@ -73,7 +74,9 @@ export function parseValeur(text: string): CountSpec | null {
   if ((m = /^the total life lost by (all players|your opponents) this turn$/i.exec(t))) return { kind: "lifeLostBy", whose: /^all/i.test(m[1]!) ? "all" : "opponents" };
   if (/^the (?:amount of )?damage dealt to you this turn$/i.test(t)) return { kind: "turnCount", what: "damageTaken" };
   // Kurbis : « the amount of mana spent to cast it » (107.4 ; 0 si le permanent n'a pas été lancé).
-  if (/^the amount of mana spent to cast (?:it|~|this creature|this spell)$/i.test(t)) return { kind: "manaSpentOnSelf" };
+  if (/^(?:the amount of )?mana spent to cast (?:it|~|this creature|this spell)$/i.test(t)) return { kind: "manaSpentOnSelf" };
+  // Clay Champion : « for each {G}{G} spent to cast it ».
+  if ((m = /^((?:\{[WUBRG]\})+) spent to cast (?:it|~|this creature|this spell)$/i.exec(t))) return { kind: "manaSpentOnSelf", symbols: [...m[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("") };
   // Stinging Study, Cloudkill : « a commander you own on the battlefield or in the command zone » (le joueur choisit s'il en a deux : `context.ts`).
   if ((m = /^the (greatest )?mana value of a commander you own on the battlefield or in the command zone$/i.exec(t))) return { kind: "commanderManaValue", visible: true, ...(m[1] ? {} : { choose: true }) };
   // Call Forth the Tempest : « the total mana value of other spells you've cast this turn ».
@@ -439,7 +442,7 @@ export function valeurDecompte(g: GameState, spec: Decompte, source: CardInstanc
       return spec.all ? g.turnOrder.reduce((n, id) => n + de(g.players[id]!), 0) : de(me);
     }
     case "manaSpentOnSelf":
-      return source.manaSpentCast?.length ?? 0;
+      return spec.symbols ? symbolesDepenses(source.manaSpentCast, spec.symbols) : (source.manaSpentCast?.length ?? 0);
     case "spellsCast": {
       const players = spec.whose === "you" ? [me] : spec.whose === "opponents" ? adversaires : g.turnOrder.map((id) => g.players[id]!);
       const spells = players

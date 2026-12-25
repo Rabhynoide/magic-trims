@@ -297,7 +297,7 @@ export function lisibleAvantEffets(a: Amount): boolean {
   if ("perPermanent" in a) return a.ofPlayer === undefined;
   if (!("q" in a)) return false;
   if ("stat" in a.q) return typeof a.q.of !== "number";
-  return /^(?:count|playersMoreLands|party|snowSpent|originSpent|colorsSpent|manaSpentOnSource|sacrificed|counters|greatest)$/.test(Object.keys(a.q)[0]!);
+  return /^(?:count|playersMoreLands|party|snowSpent|symbolsSpent|originSpent|colorsSpent|manaSpentOnSource|sacrificed|counters|greatest)$/.test(Object.keys(a.q)[0]!);
 }
 
 /** « … target player controls », « … in target opponent's hand » : le joueur ciblé et le décompte (écrit pour « you ») à évaluer chez lui. */
@@ -350,7 +350,7 @@ export function equalToAsX(s: string): string | null {
     // « draw cards equal to … », « target player mills cards equal to … ».
     [/^(.*?\b(?:draw|draws|mill|mills|discard|discards)) cards equal to (.+)$/i, (m) => `${m[1]} X cards, where X is ${m[2]}`],
     // « create a number of 1/1 white Soldier creature tokens equal to … ».
-    [/^(.*?\b(?:create|creates)) a number of (.+? tokens?(?: with [a-z, ]+?)?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]}, where X is ${m[3]}`],
+    [/^(.*?\b(?:create|creates)) a number of (.+? tokens?(?: named [A-Z][\w' -]*?)?(?: with [a-z, ]+?)?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]}, where X is ${m[3]}`],
     // First Responder : « put a number of +1/+1 counters equal to that creature's power on this creature ».
     [/^(.*?\b(?:put|puts)) a number of (\S+ counters) equal to (.+?) on (~|target .+)$/i, (m) => `${m[1]} X ${m[2]} on ${m[4]}, where X is ${m[3]}`],
     // « put a number of +1/+1 counters on it equal to … ».

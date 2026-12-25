@@ -177,6 +177,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   // Ezuri's Predation : « For each creature your opponents control, create a 4/4 … token. » = « Create a 4/4 … token for each creature your opponents control. »
   { id: "pour-chaque-permanent-creer", example: "For each creature your opponents control, create a 4/4 green Phyrexian Beast creature token.", from: /^For each ((?:[a-z-]+ )*(?:creature|permanent|land|artifact|enchantment)s? (?:your opponents|an opponent|you) controls?), (?:you )?create (.+?)(\.?)$/i, to: "create $2 for each $1$3" },
   { id: "pour-chaque-creer", example: "For each nontoken creature destroyed this way, you create a tapped Treasure token.", from: /^For each ((?:[a-z-]+ )*(?:creature|permanent|card)s? \w+ this way), (?:you )?create (.+?)(\.?)$/i, to: "create $2 for each $1$3" },
+  // Bladecoil Serpent : « for each {U}{U} spent to cast it, draw a card » = « draw a card for each {U}{U} spent to cast it » (mana dépensé : 107.4).
+  { id: "pour-chaque-mana-depense", example: "for each {U}{U} spent to cast it, draw a card.", from: /^for each ((?:\{[WUBRG]\})+|\{S\}|colors? of mana|mana) spent to cast (it|~|this (?:spell|creature)), (.+?)(\.?)$/i, to: "$3 for each $1 spent to cast $2$4" },
   // Distant Melody : « Choose a creature type. Draw a card for each permanent you control of that type. » : le type choisi en lançant le sort.
   { id: "de-ce-type-choisi", example: "Draw a card for each permanent you control of that type.", from: /\b(you control|you own) of that type\b/gi, to: "$1 of the chosen type" },
   // Sly Instigator : « Until your next turn, target creature an opponent controls can't be blocked. » : la durée en tête, sur des objets ciblés (611.2a).

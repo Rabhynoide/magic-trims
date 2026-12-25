@@ -362,6 +362,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (/^you may discard up to \w+ cards?\. If you do, draw that many cards\.?$/i.test(text)) return { effects: parseSpellEffects(text, "~"), optional: false };
   // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
+  // Uncover the Moon-Letters : « you may draw X cards, where X is …. If you do, discard two cards. » (accepter = piocher, puis défausser).
+  const mayDrawDiscard = /^you may draw (.+?)\. If you do, discard (two|three|four|\d+) cards\.?$/i.exec(text);
+  if (mayDrawDiscard && /^(?:X cards, where X is |(?:a|two|three) cards?(?: for each .+)?$)/i.test(mayDrawDiscard[1]!)) {
+    const parsed = parseSpellEffects(`Draw ${mayDrawDiscard[1]!}. Discard ${mayDrawDiscard[2]!} cards.`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
   // Sunfrill Imitator : « you may have it become a copy of another target Dinosaur you control, except … » (accepter = la copie a lieu).
   // Gogo, Mysterious Mime : « … become a copy of another target creature you control until end of turn, except its name is ~. If you do, … »

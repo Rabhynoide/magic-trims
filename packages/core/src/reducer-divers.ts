@@ -17,6 +17,7 @@ import { applySpellEffects, TYPE_FR } from "./reducer-effets.js";
 import { gameLosers, leaveGame } from "./reducer-joueurs.js";
 import { ActionError } from "./reducer-types.js";
 import { currentTypeLine } from "./reducer-mana.js";
+import { symbolesDepenses } from "./mana.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /**
@@ -740,6 +741,7 @@ export function drawFirstCount(g: GameState, controller: PlayerState, count: Amo
       if ("playersMoreLands" in q) return playersWithMoreLands(g, controller.id, q.playersMoreLands === "opponents");
       if ("party" in q) return partySize(g, controller.id);
       if ("snowSpent" in q) return (card.snowSpentCast ?? "").length;
+      if ("symbolsSpent" in q) return symbolesDepenses(card.manaSpentCast, q.symbolsSpent);
       if ("originSpent" in q) return card.originSpentCast?.[q.originSpent] ?? 0;
       if ("colorsSpent" in q) return (ability ? self : card)?.colorsSpent ?? 0;
       if ("manaSpentOnSource" in q) return ((ability ? self : undefined) ?? card).manaSpentCast?.length ?? 0;

@@ -1,0 +1,466 @@
+{
+ "lot": "mana-depense-decomptes-1",
+ "titre": "Mana dépensé, décomptes et seuils, lot 2",
+ "moteur": 236,
+ "cartes": [
+  {
+   "carte": {
+    "id": "28e11b59-c677-4235-a377-18921c5131f0",
+    "oracleId": "e05efd01-0202-4bd6-bac6-c6210819d463",
+    "name": "Abby, Merciless Soldier",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Survivor",
+    "oracleText": "When you cast this spell, create a number of 1/1 black Fungus Zombie creature tokens named Cordyceps Infected equal to the amount of mana spent to cast it.\nAbby enters under the control of an opponent of your choice.\nPartner—Survivors (You can have two commanders if both have this ability.)",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Partner"
+    ],
+    "commanderLegality": "legal",
+    "set": "sld",
+    "collectorNumber": "2202",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you cast this spell, create a number of 1/1 black Fungus Zombie creature tokens named Cordyceps Infected equal to the amount of mana spent to cast it.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "manaSpentOnSource": true
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Fungus",
+            "Zombie"
+           ],
+           "keywords": [],
+           "artifact": false,
+           "name": "Cordyceps Infected"
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersUnderOpponent"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4fb36405-cd28-432f-b0a4-e74ff8be928d",
+    "oracleId": "bb956492-e3ed-483a-9169-5b795a8e619e",
+    "name": "Astelli Reclaimer",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Angel Warrior",
+    "oracleText": "Flying\nWhen this creature enters, return target noncreature, nonland permanent card with mana value X or less from your graveyard to the battlefield, where X is the amount of mana spent to cast this creature.\nWarp {2}{W}",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Warp"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "4",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, return target noncreature, nonland permanent card with mana value X or less from your graveyard to the battlefield, where X is the amount of mana spent to cast this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de permanent non-terrain non-créature (valeur de mana ≤ une quantité) de ton cimetière",
+          "graveyard": {
+           "types": [
+            "artifact",
+            "creature",
+            "enchantment",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": [
+            "creature"
+           ],
+           "whose": "you",
+           "permanent": "nonland",
+           "threshold": {
+            "stat": "manaValue",
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "manaSpentOnSource": true
+             }
+            }
+           }
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7a1d3c1d-1373-4ac4-bb26-9780976efc4f",
+    "oracleId": "db19a27a-ee22-4931-ae3c-0ce21f456ea6",
+    "name": "Drowner of Truth // Drowned Jungle",
+    "manaCost": "{5}{G/U}{G/U}",
+    "manaValue": 7,
+    "typeLine": "Creature — Eldrazi // Land",
+    "oracleText": "Devoid (This card has no color.)\nWhen you cast this spell, if {C} was spent to cast it, create two 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {C}.\"\n//\nThis land enters tapped.\n{T}: Add {G} or {U}.",
+    "colors": [],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Devoid"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "253",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Drowner of Truth",
+      "manaCost": "{5}{G/U}{G/U}",
+      "typeLine": "Creature — Eldrazi",
+      "oracleText": "Devoid (This card has no color.)\nWhen you cast this spell, if {C} was spent to cast it, create two 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {C}.\"",
+      "power": "7",
+      "toughness": "6",
+      "colors": [],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227",
+       "normal": "https://cards.scryfall.io/normal/front/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227",
+       "large": "https://cards.scryfall.io/large/front/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227"
+      }
+     },
+     {
+      "name": "Drowned Jungle",
+      "manaCost": "",
+      "typeLine": "Land",
+      "oracleText": "This land enters tapped.\n{T}: Add {G} or {U}.",
+      "colors": [],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227",
+       "normal": "https://cards.scryfall.io/normal/back/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227",
+       "large": "https://cards.scryfall.io/large/back/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/7/a/7a1d3c1d-1373-4ac4-bb26-9780976efc4f.jpg?1783911227"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you cast this spell, if {C} was spent to cast it, create two 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {C}.\"",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 2,
+          "token": {
+           "power": "0",
+           "toughness": "1",
+           "colors": [],
+           "subtypes": [
+            "Eldrazi",
+            "Spawn"
+           ],
+           "keywords": [],
+           "abilities": [
+            "Sacrifice this token: Add {C}."
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifManaSpentCond": {
+        "symbols": "C"
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "386c139a-13fc-49ca-923d-45faca4f9a2f",
+    "oracleId": "ab3b72e3-9a49-4c95-8016-22fa02ad7663",
+    "name": "Steel Exemplar",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact Creature — Wizard",
+    "oracleText": "Trample\nThis creature enters with two +1/+1 counters on it unless two or more colors of mana were spent to cast it.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "246",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 2,
+       "manaSpent": {
+        "colors": 2,
+        "not": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b251aa7c-d011-4b52-ab92-415d536c0182",
+    "oracleId": "52befc89-e895-4dd5-95e4-8f6d03e627aa",
+    "name": "Tundra Fumarole",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Snow Sorcery",
+    "oracleText": "Tundra Fumarole deals 4 damage to target creature or planeswalker. Add {C} for each {S} spent to cast this spell. Until end of turn, you don't lose this mana as steps and phases end. ({S} is mana from a snow source.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "156",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      },
+      {
+       "type": "manaPer",
+       "mana": "C",
+       "amount": {
+        "q": {
+         "snowSpent": true
+        }
+       },
+       "persist": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "79edf5f6-f6b6-4271-bd2a-14a980f30616",
+    "oracleId": "4c67359d-5590-4eb0-827e-b411967ee238",
+    "name": "Uncover the Moon-Letters",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever you cast a noncreature spell, you may draw X cards, where X is the amount of mana spent to cast that spell. If you do, discard two cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "hob",
+    "collectorNumber": "57",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a noncreature spell, you may draw X cards, where X is the amount of mana spent to cast that spell. If you do, discard two cards.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 2,
+          "drawFirst": {
+           "q": {
+            "eventSpell": "manaSpent"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

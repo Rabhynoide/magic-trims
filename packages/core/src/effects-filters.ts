@@ -820,7 +820,7 @@ function thresholdAmountSupported(a: Amount): boolean {
   if ("perPermanent" in a) return a.ofPlayer === undefined;
   if (!("q" in a)) return false;
   if ("stat" in a.q) return a.q.of === "self";
-  return "count" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
+  return "count" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || "manaSpentOnSource" in a.q || "snowSpent" in a.q || "symbolsSpent" in a.q || "originSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
 }
 
 /** La même liste, plus la quantité de l'événement (« the number of cards looked at while scrying this way ») : `TargetSpec.maxOf`. */

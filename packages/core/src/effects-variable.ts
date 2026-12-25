@@ -43,6 +43,10 @@ export function countOf(text: string): Amount | null {
   if (/^of that spell's colors$/i.test(t)) return { q: { eventSpell: "colors" } };
   // Marut, Cataclysmic Prospecting, Bat Colony, Spoils of the Hunt : « for each mana from a Treasure / a Desert spent to cast it ».
   if ((mc = /^mana from (?:an? )?(treasure|artifact source|artifact|desert|cave)s? (?:that was |that were )?spent to cast (?:it|~|this spell|them)$/i.exec(t))) return { q: { originSpent: mc[1]!.toLowerCase().startsWith("artifact") ? "artifact" : (mc[1]!.toLowerCase() as "treasure" | "desert" | "cave") } };
+  // Search for Glory, Tundra Fumarole : « for each {S} spent to cast ~ » ; Clay Champion : « for each {G}{G} spent to cast it » ; Verazol : « for each mana spent to cast it ».
+  if (/^\{S\} spent to cast (?:it|~|this (?:spell|creature))$/i.test(t)) return { q: { snowSpent: true } };
+  if ((mc = /^((?:\{[WUBRG]\})+) spent to cast (?:it|~|this (?:spell|creature))$/i.exec(t))) return { q: { symbolsSpent: [...mc[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("") } };
+  if (/^mana spent to cast (?:it|~|this (?:spell|creature))$/i.test(t)) return { q: { manaSpentOnSource: true } };
   // Unified Front (converge) : « for each color of mana spent to cast ~ ».
   if (/^colors? of mana spent to cast (?:it|~|this spell)$/i.test(t)) return { q: { colorsSpent: true } };
   // Hateful Eidolon : « for each Aura you controlled that was attached to it » (la créature morte, dernière information connue).
