@@ -5,6 +5,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     isolate: false,
+    // Marge pour les serveurs de CI lents (un test de fumée a déjà dépassé 5 s).
+    testTimeout: 20000,
     setupFiles: ["./test/partage-cartes.setup.ts"],
   },
 });
