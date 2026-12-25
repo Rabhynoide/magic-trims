@@ -468,6 +468,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const manaSpent = conditionManaDepense(m[1]!);
     if (manaSpent && !manaSpent.of) return { kind: "entersWithCounters", counter: counterKey(m[3]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!, manaSpent };
   }
+  // Steel Exemplar : « ~ enters with two +1/+1 counters on it unless two or more colors of mana were spent to cast it » (la condition niée).
+  if ((m = /^~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it unless (.+)$/i.exec(l))) {
+    const manaSpent = conditionManaDepense(m[3]!.replace(/ it$/, " ~"));
+    if (manaSpent && !manaSpent.of && !manaSpent.not) return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, manaSpent: { ...manaSpent, not: true } };
+  }
   // Raid (Cruel Administrator) : « ~ enters with a +1/+1 counter on it if you attacked this turn. » ; autres conditions d'état lues de même.
   if ((m = /^~ enters with (a|an|one|two|three|four|five|\d+) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it if (.+)$/i.exec(l)) && !/^you cast it from your hand$/i.test(m[3]!)) {
     const when = parseStaticCondition(m[3]!);

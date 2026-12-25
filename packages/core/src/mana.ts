@@ -420,3 +420,12 @@ export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGene
 export function hasX(cost: string): boolean {
   return /\{X\}/i.test(cost);
 }
+
+/** « for each {G}{G} spent to cast ~ » : combien de fois ces symboles sont couverts par le mana dépensé (107.4 ; chaque mana ne compte qu'une fois). */
+export function symbolesDepenses(depense: string | undefined, symboles: string): number {
+  const besoin: Record<string, number> = {};
+  for (const s of symboles) besoin[s] = (besoin[s] ?? 0) + 1;
+  const a: Record<string, number> = {};
+  for (const s of depense ?? "") a[s] = (a[s] ?? 0) + 1;
+  return Math.min(...Object.entries(besoin).map(([s, n]) => Math.floor((a[s] ?? 0) / n)));
+}

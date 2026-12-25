@@ -1,3 +1,4 @@
+import { symbolesDepenses } from "../mana.js";
 import { addContinuousEffect } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
@@ -334,6 +335,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("energyPaid" in q) return state.energyPaid ?? 0;
         if ("manaSpentOnSource" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).manaSpentCast?.length ?? 0;
         if ("snowSpent" in q) return (source.snowSpentCast ?? "").length;
+        if ("symbolsSpent" in q) return symbolesDepenses(((ability ? g.cards[ability.sourceId] : undefined) ?? source).manaSpentCast, q.symbolsSpent);
         if ("originSpent" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).originSpentCast?.[q.originSpent] ?? 0;
         if ("countersRemoved" in q) return state.countersRemoved ?? 0;
         if ("eventManaValue" in q) {

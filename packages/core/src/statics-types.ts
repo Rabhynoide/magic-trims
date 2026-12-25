@@ -874,7 +874,7 @@ export type CountSpec =
   /** Historique du tour du contrôleur (`all` : de tous les joueurs) : cartes défaussées, permanents sacrifiés, créatures non-jetons arrivées, attaquants déclarés, blessures reçues. */
   | { kind: "turnCount"; what: "discarded" | "sacrificed" | "sacrificedTypes" | "nontokenCreaturesEntered" | "handOrLibraryToGraveyard" | "attackedWith" | "damageTaken"; all?: boolean }
   /** Kurbis : « the amount of mana spent to cast it ». */
-  | { kind: "manaSpentOnSelf" }
+  | { kind: "manaSpentOnSelf"; /** Clay Champion : « for each {G}{G} spent to cast it » (combien de fois ces symboles sont couverts). */ symbols?: string }
   /** Sorts lancés ce tour, filtrés (« other instant and sorcery spell you've cast this turn », « spell your opponents have cast this turn ») ; `others` : sauf la source. */
   | { kind: "spellsCast"; whose: "you" | "opponents" | "all"; others?: boolean; types?: string[]; notTypes?: string[]; notFromHand?: boolean; totalMv?: boolean }
   /** Lunar Insight : « different mana value among nonland permanents you control ». */
