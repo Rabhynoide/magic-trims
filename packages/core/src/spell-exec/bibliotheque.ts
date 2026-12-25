@@ -950,6 +950,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const c = g.cards[id];
         if (!c || (c.zone !== "hand" && !(effect.orGraveyard && c.zone === "graveyard"))) continue;
         const name = cardName(g, c);
+        const depuisCimetiere = c.zone === "graveyard";
         if (effect.exile) {
           const moved = moveCardTo(g, id, "exile", "top");
           if (moved.zone === "exile") {
@@ -960,7 +961,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             }
             state.exiledThisWay.push(moved.instanceId);
           }
-          log(g, null, `${name} est exilé(e) ${c.zone === "graveyard" ? "du cimetière" : "de la main"} de ${g.players[c.ownerId]!.name} (${sourceName}).`);
+          log(g, null, `${name} est exilé(e) ${depuisCimetiere ? "du cimetière" : "de la main"} de ${g.players[c.ownerId]!.name} (${sourceName}).`);
           continue;
         }
         discardCard(g, id);
