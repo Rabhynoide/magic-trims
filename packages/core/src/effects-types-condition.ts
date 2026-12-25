@@ -129,6 +129,8 @@ export type Effect = EffectBase & {
   ifCastFromHand?: boolean;
   /** Delayed Blast Fireball : « If this spell was cast from exile, … » (le sort, ou le permanent source, a été lancé depuis l'exil) ; `false` : la phrase remplacée par « … instead ». */
   ifCastFromExile?: boolean;
+  /** Moment of Glory, Ruthless Negotiation, Esper Origins : « If ~ was cast from a graveyard, … » (le sort, ou le permanent source, a été lancé depuis le cimetière). */
+  ifCastFromGraveyard?: boolean;
   /** « If {W}{U} was spent to cast ~ », Adamant, Opus (601.2h, 107.4) : le mana dépensé pour lancer le sort source (ou, `of: "event"`, le sort de l'événement) ; `not` : « unless » ou la phrase remplacée par « … instead ». */
   ifManaSpent?: ManaSpentCond;
   /** Évasion (702.138c) : la source s'est échappée (« if it escaped ») ; `false` : Uro, « sacrifice it unless it escaped ». */

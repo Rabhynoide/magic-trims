@@ -5,7 +5,7 @@ import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
-import { type GraveyardReplace, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
+import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, objectInfo } from "./combat.js";
@@ -389,6 +389,11 @@ export function moveCardTo(
       log(g, null, `${cardName(g, card)} n'est pas une carte de permanent : elle reste dans sa zone (400.4a).`);
       return card;
     }
+  }
+  // Grafdigger's Cage, Weathered Runestone, Soulless Jailer : la carte reste dans son cimetière ou sa bibliothèque.
+  if (to === "battlefield" && (from === "graveyard" || from === "library") && !card.isToken && cantEnterFrom(g, card, from)) {
+    log(g, null, `${cardName(g, card)} ne peut pas arriver sur le champ de bataille depuis ${from === "graveyard" ? "le cimetière" : "la bibliothèque"} : elle reste où elle est.`);
+    return card;
   }
   // The Mimeoplasm (614.1c, 614.12) : « As ~ enters, you may exile two creature cards from graveyards… », quelle que soit la façon dont il arrive.
   if (to === "battlefield" && from !== "battlefield" && !card.faceDown && !options.faceDown && !options.copyDataId) {

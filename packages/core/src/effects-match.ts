@@ -610,6 +610,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const defender = attacked && g.players[attacked] ? attacked : attacked ? g.cards[attacked]?.controllerId : undefined;
       if (!defender || card.ownerId !== defender) return false;
     }
+    // Skullsnatcher, Ink-Eyes : « from that player's graveyard » (filtre `event`) : le cimetière du joueur de l'événement.
+    if (f.whose === "event" && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     // Wrexial, Deluxe Dragster : « target … card from that player's graveyard » : le cimetière du joueur de l'événement (le joueur blessé).
     if (spec.eventPlayer && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     // « another » : pas la carte dont vient la capacité.

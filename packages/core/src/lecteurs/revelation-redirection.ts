@@ -121,6 +121,15 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       return true;
     }
   }
+  // Memory Leak, Never Happened : « You choose a nonland card from that player's graveyard or hand and exile it. » ; Agonizing Remorse : « You choose a nonland card from it or a card from their graveyard. » (puis « Exile that card. »).
+  if ((m = /^you choose an? (.+?) card from (?:that player's graveyard or hand and exile it|it or a card from their graveyard)$/i.exec(s)) && specChoix(m[1]!) && result.effects.some((e) => e.type === "revealHand")) {
+    const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
+    if (reveal && reveal.type === "revealHand") {
+      const memeFiltre = /graveyard or hand/i.test(s);
+      result.effects.push({ type: "chooseDiscard", who: reveal.who, ...specChoix(m[1]!)!, orGraveyard: memeFiltre ? "same" : "any", ...(memeFiltre ? { exile: true } : {}) });
+      return true;
+    }
+  }
   if (/^(?:that player discards that card|those players discard those cards)$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") return true;
   // Night Terrors, Cruelclaw's Heist : « You choose a nonland card from it. Exile that card. » : exilée depuis la main, pas défaussée.
   if ((m = /^(?:if you do, )?exile that card( until ~ leaves the battlefield)?$/i.exec(s)) && result.effects.at(-1)?.type === "chooseDiscard") {

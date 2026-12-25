@@ -516,6 +516,10 @@ export type StaticAbility =
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
+  /** Grafdigger's Cage, Weathered Runestone, Soulless Jailer : « Creature cards in graveyards and libraries can't enter the battlefield. » (`types` vide : toute carte de permanent ; `notTypes` : « nonland »). */
+  | { kind: "noEnterFrom"; zones: ("graveyard" | "library")[]; types: string[]; notTypes: string[] }
+  /** Grafdigger's Cage : « Players can't cast spells from graveyards or libraries. » ; Soulless Jailer : « Players can't cast noncreature spells from graveyards or exile. » */
+  | { kind: "noCastFrom"; zones: ("graveyard" | "library" | "exile")[]; types: string[]; notTypes: string[] }
   /** Enhanced Surveillance : « You may look at an additional two cards each time you surveil. » */
   | { kind: "surveilExtra"; count: number }
   /** Conduit of Worlds : « You may play lands from your graveyard. » */

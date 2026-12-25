@@ -1,9 +1,18 @@
-import type { PermanentFilter } from "./effects-types-filtres.js";
+import type { GraveyardFilter, PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, Who } from "./effects-types-quantites.js";
 import type { CopyExcept } from "./effects-types-sorts.js";
 
 /** Effets des votes (701.38), des lancers de dés (706) et des portes de Salle (709.5) : exécution dans `spell-exec/votes-des-salles.ts`. */
 export type EffectPart10 =
+  /** Ulamog's Reclaimer, Ruin Processor : « put a card an opponent owns from exile into that player's graveyard » (le contrôleur choisit `count` cartes exilées d'adversaires). */
+  | { type: "exileToGraveyard"; count: number }
+  /**
+   * Choix d'une carte dans un cimetière à la résolution, sans cible (608.2d) : « put a creature card from a graveyard onto the battlefield under your control »,
+   * « each player returns two land cards from their graveyard to the battlefield », « exile all creature cards from all graveyards ».
+   * `who` : les joueurs qui choisissent (absent : le contrôleur) ; `own` : chacun dans son cimetière, sinon dans n'importe lequel ; `all` : toutes les cartes qui conviennent ;
+   * `upTo` : « up to » ou « may » (aucune obligation). Les cartes reviennent sous le contrôle de leur propriétaire sauf `yourControl`.
+   */
+  | { type: "graveyardPick"; filter: GraveyardFilter; who?: Who; /** Grasping Tentacles : « from that player's graveyard » : seuls les cimetières de ces joueurs (le contrôleur choisit). */ from?: Who; own: boolean; count: number; all?: boolean; upTo?: boolean; to: "battlefield" | "hand" | "exile"; tapped?: boolean; yourControl?: boolean; counters?: { kind: string; n: number } }
   /** 709.5f-g : « Unlock a locked door of … », « Lock or unlock a door of target Room you control » (`verrouiller`) ; sans cible, une Salle du contrôleur. */
   | { type: "porteDeSalle"; target?: number; verrouiller?: true }
   /** Objets pour lesquels on a voté : ceux qui ont le plus de votes, à égalité compris (`max`), ou chacun de ceux qui en ont reçu (`tous`). */

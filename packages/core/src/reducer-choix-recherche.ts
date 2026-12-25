@@ -165,6 +165,10 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     for (const id of victim?.zones.hand ?? []) addRevealed(g, g.cards[id]!, g.turnOrder);
     if (victim) announceReveal(g, victim.id, victim.zones.hand, g.turnOrder, `Main de ${victim.name}`);
     options = victim ? victim.zones.hand.filter((id) => (effect.filter ? matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id) : typeOk(id, effect.types))) : [];
+    // Memory Leak, Never Happened, Agonizing Remorse : la carte choisie peut aussi être dans le cimetière du joueur (elle est alors exilée).
+    if (victim && effect.type === "chooseDiscard" && effect.orGraveyard) {
+      options = [...options, ...victim.zones.graveyard.filter((id) => effect.orGraveyard === "any" || (effect.filter ? matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id) : typeOk(id, effect.types)))];
+    }
     label = `Choisis la carte que ${victim?.name ?? "le joueur"} défausse`;
     min = options.length > 0 && !(effect.type === "chooseDiscard" && effect.optional) ? 1 : 0;
   }

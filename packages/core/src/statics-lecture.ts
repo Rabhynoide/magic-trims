@@ -727,6 +727,16 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^your opponents can't cast spells during your turn$/i.test(l)) return { kind: "opponentsCantCastOnYourTurn" };
   // Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. »
   if (/^each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells$/i.test(l)) return { kind: "oneNonartifactSpellPerTurn" };
+  // Grafdigger's Cage, Weathered Runestone, Soulless Jailer, Kunoros : « (Creature | Permanent | Nonland permanent) cards in graveyards (and libraries) can't enter the battlefield. »
+  if ((m = /^(creature|permanent|nonland permanent) cards in graveyards(?: and libraries)? can't enter the battlefield$/i.exec(l))) {
+    const t = m[1]!.toLowerCase();
+    return { kind: "noEnterFrom", zones: /and libraries/i.test(l) ? ["graveyard", "library"] : ["graveyard"], types: t === "creature" ? ["creature"] : [], notTypes: t === "nonland permanent" ? ["land"] : [] };
+  }
+  // Grafdigger's Cage, Kunoros, Soulless Jailer : « Players can't cast (noncreature) spells from graveyards (or libraries | or exile). »
+  if ((m = /^players can't cast (noncreature )?spells from graveyards(?: or (libraries|exile))?$/i.exec(l))) {
+    return { kind: "noCastFrom", zones: m[2] ? ["graveyard", m[2].toLowerCase() === "libraries" ? "library" : "exile"] : ["graveyard"], types: [], notTypes: m[1] ? ["creature"] : [] };
+  }
+  // Weathered Runestone : « Players can't cast spells from graveyards or libraries. » (déjà couvert) ; Ashes of the Abhorrent : voir l'activation.
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
   // Ghostly Prison, Propaganda, Elephant Grass, Collective Restraint, Archangel of Tithes, Nils, Sivitri : « (Nonblack) creatures can't attack you unless their controller pays {2} for each … » (508.1h).
   {

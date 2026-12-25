@@ -90,6 +90,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "castFree") return { effects: parsed, optional: false };
   }
   // You Live Only Because I Will It : le joueur peut garder les totaux tels quels, choix fait à la résolution par `redistributeLife`.
+  // Enslaved Horror : « each other player may return a creature card from their graveyard to the battlefield » : le choix est celui de chaque joueur (`graveyardPick`, `upTo`), pas du contrôleur.
+  if (/^each (?:other player|opponent|player) may (?:return|put) .+ from their graveyard\b/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   if (/^you may redistribute any number of life totals\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Springheart Nantuko : « you may pay {1}{G} if ~ is attached to … . If you do, … » : paiement pendant la résolution (`mayPayMana`), avec une suite si l'on ne paie pas.
   if (/^you may pay (?:\{(?:\d+|[WUBRGC])\})+ if (?:~|this (?:permanent|creature|enchantment|aura)) is attached to /i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };

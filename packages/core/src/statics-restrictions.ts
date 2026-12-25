@@ -1,5 +1,6 @@
 import { areTeammates, setCannotLoseHook, isActivePlayer } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
+import type { StaticAbility } from "./statics-types.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -107,6 +108,32 @@ export function castRestriction(g: GameState, playerId: PlayerId, typeLine: stri
       if (s.kind === "oneSpellPerTurn" && !s.opponents && spellsThisTurn >= 1) return `${name} : un seul sort par tour.`;
     }
   }
+  return null;
+}
+
+
+/** Les statiques `kind` de tous les permanents (Grafdigger's Cage, Soulless Jailer : elles valent pour tous les joueurs). */
+function staticsOfBattlefield<K extends "noEnterFrom" | "noCastFrom">(g: GameState, kind: K): Extract<StaticAbility, { kind: K }>[] {
+  const out: Extract<StaticAbility, { kind: K }>[] = [];
+  for (const owner of g.turnOrder) for (const id of g.players[owner]!.zones.battlefield) for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === kind) out.push(s as Extract<StaticAbility, { kind: K }>);
+  return out;
+}
+
+const typeMatches = (type: string, types: string[], notTypes: string[]) => (types.length === 0 || types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(type))) && !notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(type));
+
+/** Grafdigger's Cage, Weathered Runestone, Soulless Jailer : cette carte ne peut pas arriver sur le champ de bataille depuis ce cimetière / cette bibliothèque (le sort lancé ne passe pas par là : il vient de la pile). */
+export function cantEnterFrom(g: GameState, card: CardInstance, from: string): boolean {
+  if (from !== "graveyard" && from !== "library") return false;
+  const statics = staticsOfBattlefield(g, "noEnterFrom");
+  if (statics.length === 0) return false;
+  const type = cardTypeLine(g, card);
+  return statics.some((s) => s.zones.includes(from) && typeMatches(type, s.types.length === 0 ? ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"] : s.types, s.notTypes));
+}
+
+/** « Players can't cast spells from graveyards or libraries » : raison pour laquelle ce sort ne peut pas être lancé depuis cette zone, ou `null`. */
+export function castZoneRestriction(g: GameState, zone: string, typeLine: string): string | null {
+  if (zone !== "graveyard" && zone !== "library" && zone !== "exile") return null;
+  for (const s of staticsOfBattlefield(g, "noCastFrom")) if (s.zones.includes(zone) && typeMatches(typeLine, s.types, s.notTypes)) return "Un permanent empêche de lancer des sorts depuis cette zone.";
   return null;
 }
 
