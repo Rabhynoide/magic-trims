@@ -32,6 +32,8 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 - **Piège** : un `@keyframes` mal fermé dans `styles.css` fait taire silencieusement tout le CSS qui suit (vu en PR 823 : ~150 lignes perdues). Si un style « ne s'applique pas », vérifier avec `toHaveCSS` / `getComputedStyle`.
 - Table « deck aléatoire pour tous » (`menus.spec.ts`) : hors ligne, le test lit les préconstruits possibles (`data-candidats` de `decks-possibles`) et range pour chacun une petite copie dans « Mes decks » (`preconId`) avant de tirer, pour ne pas passer par Scryfall.
 
+- Éditeur de deck : `editeur-deck.spec.ts`. Scryfall est remplacé côté processus principal (`app.evaluate` retire puis repose les canaux `cards:*`), avec les requêtes reçues ; repères `resultat`, `carte-deck` (`data-zone`, `data-quantity`), `groupe-<id>`.
+
 ## Économie de tokens
 
 Vérifier par script (texte des entrées, badges). Ne regarder une capture que pour une nouvelle entrée de menu ou un bug signalé (une ou deux par PR au plus) ; `page.screenshot({ path: "e2e-captures/x.png" })`.

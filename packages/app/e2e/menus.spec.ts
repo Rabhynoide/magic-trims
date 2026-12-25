@@ -589,10 +589,13 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
   });
   const { page } = appli;
   await page.getByRole("row", { name: /Deck libre/ }).getByRole("button", { name: "Modifier" }).click();
-  await expect(page.getByRole("heading", { name: "Importer un deck" })).toBeVisible();
+  await page.getByTestId("modifier-liste").click();
+  await expect(page.getByTestId("liste-texte")).toHaveValue(/Libre Commander/);
   await expect(page.getByTestId("synchroniser-deck")).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await page.getByTestId("quitter-editeur").click();
   await page.getByRole("row", { name: /Deck lié/ }).getByRole("button", { name: "Modifier" }).click();
+  await page.getByTestId("modifier-liste").click();
   await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
 });
 

@@ -25,6 +25,8 @@ export interface DeckEntry {
   name: string;
   set?: string;
   collectorNumber?: string;
+  /** Catégories du joueur (« [Ramp,Pierres] », format d'Archidekt), sans « Commander » ni « Maybeboard ». */
+  categories?: string[];
   /** Numéro de ligne dans le texte d'origine (pour les messages d'erreur). */
   line: number;
 }
@@ -78,6 +80,8 @@ export function parseDeckList(text: string): ParsedDeck {
       }
       return;
     }
+    // Notes de l'éditeur de deck : jamais des cartes ni des sections.
+    if (line.startsWith("#note:")) return;
     const isComment = line.startsWith("//") || line.startsWith("#");
 
     // « SIDEBOARD: », « Commander » ou « //Main » seul sur la ligne.
@@ -125,6 +129,7 @@ export function parseDeckList(text: string): ParsedDeck {
     // Catégories Archidekt en fin de ligne : « [Commander{top}] », « [Maybeboard{noDeck}{noPrice},Ramp] ».
     // Les étiquettes « ^Have,#37d67a^ » sont ignorées.
     body = body.replace(/\s*\^[^^]*\^\s*$/, "");
+    let tags: string[] = [];
     const categories = /\s\[([^\]]*)\]\s*$/.exec(body);
     if (categories && !DECKSTATS_RE.test(body)) {
       const list = categories[1]!.split(",").map((c) => c.trim());
@@ -132,6 +137,7 @@ export function parseDeckList(text: string): ParsedDeck {
       else if (list.some((c) => /\{noDeck\}/i.test(c) || /^(maybeboard|sideboard|considering)\b/i.test(c))) {
         forced = "other";
       }
+      tags = list.map((c) => c.replace(/\{[^}]*\}/g, "").trim()).filter((c) => c && !/^(commanders?|maybeboard|sideboard|considering)$/i.test(c));
       body = body.slice(0, categories.index).trim();
     }
 
@@ -147,6 +153,7 @@ export function parseDeckList(text: string): ParsedDeck {
     };
     if (m.groups.set) entry.set = m.groups.set.toLowerCase();
     if (m.groups.num) entry.collectorNumber = m.groups.num;
+    if (tags.length > 0) entry.categories = [...new Set(tags)];
     if (entry.quantity < 1) {
       result.errors.push({ line: lineNo, text: raw });
       return;

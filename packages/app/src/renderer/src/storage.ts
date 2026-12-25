@@ -1,4 +1,4 @@
-import type { CentralGroup, CentralMember, ResolvedDeck } from "@magic-trims/core";
+import type { CentralGroup, CentralMember, Grouping, ResolvedDeck, Sorting } from "@magic-trims/core";
 
 /** Petites préférences gardées sur ce PC (nom, decks importés, dernière partie). */
 
@@ -15,6 +15,24 @@ export interface SavedDeck {
   preconId?: string;
   /** Lien du deck sur un site (Archidekt, deckstats) : le deck peut être resynchronisé. */
   sourceUrl?: string;
+  /** Modifié dans l'éditeur depuis la dernière lecture du site : ses différences avec le site sont voulues. */
+  edited?: boolean;
+}
+
+/** Deck en cours d'édition, pas encore enregistré (retrouvé si l'appli se ferme) : la liste texte suffit. */
+export interface BuilderDraft {
+  deckId: string | null;
+  name: string;
+  text: string;
+}
+
+/** Affichage choisi dans l'éditeur de deck. */
+export interface BuilderPrefs {
+  view: "images" | "stacks" | "list";
+  group: Grouping;
+  sort: Sorting;
+  /** Dans la recherche : seulement les cartes gérées à 100 % par le moteur. */
+  onlyFull: boolean;
 }
 
 export interface LastSession {
@@ -49,7 +67,7 @@ async function sceller(token: string): Promise<string> {
 let centralMemoire: CentralSettings | null | undefined;
 
 function ecrireCentral(central: CentralSettings | null): void {
-  if (!central) return write(KEYS.central, null);
+  if (!central) return void write(KEYS.central, null);
   void sceller(central.token).then((token) => {
     // Une autre écriture a pu passer entre-temps : on n'écrase pas avec un état périmé.
     if (centralMemoire === central) write(KEYS.central, { ...central, token });
@@ -67,6 +85,8 @@ const KEYS = {
   logOpen: "magic-trims.logOpen",
   logWidth: "magic-trims.logWidth",
   deletedDecks: "magic-trims.deletedDecks",
+  builderDraft: "magic-trims.builderDraft",
+  builderPrefs: "magic-trims.builderPrefs",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -78,12 +98,15 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-function write(key: string, value: unknown): void {
+/** Faux si l'écriture a échoué (stockage plein). */
+function write(key: string, value: unknown): boolean {
   try {
     if (value === null || value === undefined) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // Stockage plein ou indisponible : on continue sans mémoriser.
+    return false;
   }
 }
 
@@ -125,14 +148,15 @@ if (typeof window !== "undefined") window.addEventListener("load", mirrorForCamp
 
 export const storage = {
   getName: () => read<string>(KEYS.name, ""),
-  setName: (name: string) => write(KEYS.name, name),
+  setName: (name: string) => void write(KEYS.name, name),
   getDecks: () => read<SavedDeck[]>(KEYS.decks, []),
   /**
    * Enregistre les decks. Les decks nouveaux ou modifiés reçoivent la date du
    * moment, ceux qui disparaissent laissent une trace de suppression : la
    * synchronisation entre PC s'en sert sans que les écrans aient à s'en soucier.
+   * Faux si l'enregistrement a échoué (stockage plein) : rien n'a changé.
    */
-  setDecks: (decks: SavedDeck[]) => {
+  setDecks: (decks: SavedDeck[]): boolean => {
     const now = Date.now();
     const previous = new Map(read<SavedDeck[]>(KEYS.decks, []).map((d) => [d.id, d]));
     const next = decks.map((d) => {
@@ -142,11 +166,16 @@ export const storage = {
     const kept = new Set(next.map((d) => d.id));
     const deletions = read<DeckDeletion[]>(KEYS.deletedDecks, []).filter((x) => !kept.has(x.id));
     for (const id of previous.keys()) if (!kept.has(id) && !deletions.some((x) => x.id === id)) deletions.push({ id, deletedAt: now });
-    write(KEYS.decks, next);
+    if (!write(KEYS.decks, next)) return false;
     write(KEYS.deletedDecks, deletions.slice(-500));
     window.dispatchEvent(new Event(DECKS_CHANGED));
     mirrorForCampaign();
+    return true;
   },
+  getBuilderDraft: () => read<BuilderDraft | null>(KEYS.builderDraft, null),
+  setBuilderDraft: (draft: BuilderDraft | null) => void write(KEYS.builderDraft, draft),
+  getBuilderPrefs: (): BuilderPrefs => ({ view: "images", group: "type", sort: "name", onlyFull: true, ...read<Partial<BuilderPrefs>>(KEYS.builderPrefs, {}) }),
+  setBuilderPrefs: (prefs: BuilderPrefs) => void write(KEYS.builderPrefs, prefs),
   getDeckDeletions: () => read<DeckDeletion[]>(KEYS.deletedDecks, []),
   /** Écriture venue de la synchronisation : garde les dates reçues et ne crée pas de suppression. */
   applySyncedDecks: (decks: SavedDeck[], settledDeletions: string[]) => {
@@ -157,21 +186,21 @@ export const storage = {
     mirrorForCampaign();
   },
   getSession: () => read<LastSession | null>(KEYS.session, null),
-  setSession: (session: LastSession | null) => write(KEYS.session, session),
+  setSession: (session: LastSession | null) => void write(KEYS.session, session),
   getSelectedDeck: () => read<string | null>(KEYS.selectedDeck, null),
-  setSelectedDeck: (id: string | null) => write(KEYS.selectedDeck, id),
+  setSelectedDeck: (id: string | null) => void write(KEYS.selectedDeck, id),
   /** Langue des cartes (code Scryfall), le français par défaut. */
   getCardLang: () => read<string>(KEYS.cardLang, "fr"),
-  setCardLang: (lang: string) => write(KEYS.cardLang, lang),
+  setCardLang: (lang: string) => void write(KEYS.cardLang, lang),
   /** Choisir soi-même les sources de mana en lançant un sort (activé par défaut). */
   getManualMana: () => read<boolean>(KEYS.manualMana, true),
-  setManualMana: (on: boolean) => write(KEYS.manualMana, on),
+  setManualMana: (on: boolean) => void write(KEYS.manualMana, on),
   /** Colonne du journal ouverte ou fermée à droite de la table. */
   getLogOpen: () => read<boolean>(KEYS.logOpen, true),
-  setLogOpen: (on: boolean) => write(KEYS.logOpen, on),
+  setLogOpen: (on: boolean) => void write(KEYS.logOpen, on),
   /** Largeur de la colonne du journal choisie à la souris (px), ou null : largeur relative par défaut. */
   getLogWidth: () => read<number | null>(KEYS.logWidth, null),
-  setLogWidth: (px: number | null) => write(KEYS.logWidth, px),
+  setLogWidth: (px: number | null) => void write(KEYS.logWidth, px),
   /**
    * Charge le jeton du groupe (déchiffrement asynchrone) : à attendre une fois au démarrage, avant d'afficher l'interface.
    * Un jeton illisible (autre session Windows, clé perdue) donne « pas de groupe » : l'utilisateur se reconnecte.

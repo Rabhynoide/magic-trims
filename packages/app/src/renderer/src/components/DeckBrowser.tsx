@@ -56,7 +56,7 @@ const CATEGORIES: { id: DeckCategory; label: string; empty: string; available: b
   {
     id: "imported",
     label: "Mes decks importés",
-    empty: "Aucun deck pour l'instant. Importe une liste depuis Moxfield, Archidekt ou deckstats.net.",
+    empty: "Aucun deck pour l'instant. Crée un deck, ou importe une liste depuis Moxfield, Archidekt ou deckstats.net.",
     available: true,
   },
   {
@@ -272,8 +272,8 @@ export function DeckBrowser(props: Props) {
                   subtitle={r.subtitle}
                   actions={r.actions}
                   hasActions={hasActions}
-                  onSelect={props.playableOnly && !deckFullySupported(r.deck.deck) ? undefined : r.onSelect}
-                  locked={Boolean(props.playableOnly) && !deckFullySupported(r.deck.deck)}
+                  onSelect={props.playableOnly && !isPlayable(r.deck.deck) ? undefined : r.onSelect}
+                  locked={Boolean(props.playableOnly) && !isPlayable(r.deck.deck)}
                   onView={() => setViewing({ deck: r.deck, ...(r.onSelect ? { onSelect: r.onSelect } : {}) })}
                   currentMode={props.currentMode}
                   selected={category === "imported" && r.deck.id === props.selectedId}
@@ -307,6 +307,9 @@ export function DeckBrowser(props: Props) {
   );
 }
 
+/** Un deck en construction peut être enregistré sans commandant : il ne se joue pas encore. */
+const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckFullySupported(deck);
+
 function DeckRow(props: {
   deck: DeckLike;
   subtitle?: string | undefined;
@@ -332,7 +335,7 @@ function DeckRow(props: {
   return (
     <tr
       className={`${props.selected ? "selected" : ""} ${onSelect ? "selectable" : ""} ${props.locked ? "locked" : ""}`}
-      title={props.locked ? "Deck non géré à 100 % par le moteur : il ne peut pas être joué" : undefined}
+      title={!props.locked ? undefined : deck.deck.commanders.length === 0 ? "Deck sans commandant : il ne peut pas être joué" : "Deck non géré à 100 % par le moteur : il ne peut pas être joué"}
       onClick={onSelect}
     >
       <td

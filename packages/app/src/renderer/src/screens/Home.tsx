@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { diffDecks, formatAppVersion, isDiffEmpty, type SharedDeck } from "@magic-trims/core";
 import { session, useSession } from "../session";
-import { DECKS_SYNCED, storage, type SavedDeck } from "../storage";
+import { DECKS_SYNCED, storage, type BuilderDraft, type SavedDeck } from "../storage";
 import { useDeckSync } from "../deckSync";
 import { CardLanguageSelect, DeckTranslationsButton } from "../components/CardLanguage";
+import { DeckBuilder } from "./DeckBuilder";
 import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { OnlineMembers } from "../components/OnlineMembers";
@@ -19,7 +20,10 @@ export function Home() {
   const s = useSession();
   const [name, setName] = useState(storage.getName());
   const [decks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
-  const [importing, setImporting] = useState<SavedDeck | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
+  /** Éditeur ouvert : deck modifié (absent : nouveau deck), et modifications à reprendre. */
+  const [building, setBuilding] = useState<{ initial?: SavedDeck; draft?: BuilderDraft } | null>(null);
+  const [draft, setDraft] = useState(storage.getBuilderDraft);
   const [hasSave, setHasSave] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [tab, setTab] = useState<"play" | "history">("play");
@@ -40,11 +44,11 @@ export function Home() {
     if (!api) return;
     let annule = false;
     void (async () => {
-      for (const d of storage.getDecks().filter((x) => x.sourceUrl)) {
+      for (const d of storage.getDecks().filter((x) => x.sourceUrl && !x.edited)) {
         try {
           const r = await api.importDeck(d.sourceUrl!);
           if (!annule && !isDiffEmpty(diffDecks(d.deck, r.deck))) {
-            session.toast(`« ${d.name} » a changé sur le site : ouvre « Modifier » puis « Synchroniser ».`, "info");
+            session.toast(`« ${d.name} » a changé sur le site : ouvre « Modifier », puis « Coller ou modifier la liste » et « Synchroniser ».`, "info");
           }
         } catch {
           // Site injoignable ou deck devenu privé : on ne dérange pas au lancement.
@@ -191,8 +195,33 @@ export function Home() {
                 {deckSync.status === "syncing" ? "Synchronisation…" : deckSync.status === "ok" ? "Synchronisés entre tes PC" : "Synchro impossible (copie locale conservée)"}
               </span>
             )}
-            <button onClick={() => setImporting("new")}>Importer un deck</button>
+            <button className="primary" data-testid="creer-deck" onClick={() => setBuilding({})}>
+              Créer un deck
+            </button>
+            <button onClick={() => setImporting(true)}>Importer un deck</button>
           </div>
+          {draft && (
+            <div className="issue issue-warning builder-draft" data-testid="brouillon-deck">
+              <span>Modifications non enregistrées : « {draft.name || "Deck sans nom"} ».</span>
+              <button
+                onClick={() => {
+                  const initial = decks.find((d) => d.id === draft.deckId);
+                  setBuilding({ draft, ...(initial ? { initial } : {}) });
+                }}
+              >
+                Reprendre
+              </button>
+              <button
+                className="link danger"
+                onClick={() => {
+                  storage.setBuilderDraft(null);
+                  setDraft(null);
+                }}
+              >
+                Oublier
+              </button>
+            </div>
+          )}
           <DeckBrowser
             decks={decks}
             onPrecon={(deck) => {
@@ -215,7 +244,7 @@ export function Home() {
             }}
             actions={(d) => (
               <>
-                <button className="link" onClick={() => setImporting(d)}>
+                <button className="link" onClick={() => setBuilding({ initial: d })}>
                   Modifier
                 </button>
                 {community.status === "ok" &&
@@ -244,11 +273,22 @@ export function Home() {
 
       {importing && (
         <DeckImport
-          {...(importing !== "new" ? { initial: importing } : {})}
-          onClose={() => setImporting(null)}
+          onClose={() => setImporting(false)}
+          onSaved={() => {
+            setDecks(storage.getDecks());
+            setImporting(false);
+          }}
+        />
+      )}
+      {building && (
+        <DeckBuilder
+          {...building}
+          onClose={() => {
+            setBuilding(null);
+            setDraft(storage.getBuilderDraft());
+          }}
           onSaved={(saved) => {
             setDecks(storage.getDecks());
-            setImporting(null);
             // Un deck déjà partagé est mis à jour pour le groupe.
             if (community.isSharedByMe(saved.id)) void community.share(saved);
           }}

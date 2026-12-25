@@ -91,7 +91,7 @@ export function validateCommanderDeck(deck: ResolvedDeck, format: DeckFormat = "
   return issues;
 }
 
-function canBeCommander(card: CardData): boolean {
+export function canBeCommander(card: CardData): boolean {
   const type = card.faces?.[0]?.typeLine ?? card.typeLine;
   if (/legendary/i.test(type) && /creature/i.test(type)) return true;
   // Depuis Edge of Eternities (2025) : Véhicules et Vaisseaux légendaires avec force/endurance.
@@ -190,6 +190,11 @@ function pairingProblem(a: CardData, b: CardData): string | null {
     return `${missing.name} n'a pas « Partenaire » : les deux commandants doivent l'avoir.`;
   }
   return "Deux commandants nécessitent « Partenaire », « Choisissez un historique » ou une capacité similaire.";
+}
+
+/** Ces deux cartes peuvent-elles être commandants ensemble (« Partner », « Choose a Background »…) ? */
+export function canPairCommanders(a: CardData, b: CardData): boolean {
+  return canBeCommander(a) && canBeCommander(b) && pairingProblem(a, b) === null;
 }
 
 /** Le nombre d'exemplaires permis (903.5b : un seul, sauf terrain de base et « A deck can have any number of / up to nine cards named … »). */
