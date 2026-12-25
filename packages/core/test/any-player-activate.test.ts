@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advanceUntil, fakeCard, newTestGame } from "./helpers.js";
 import { act, mana, put, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+import { cardSupport } from "../src/effects.js";
 import { creatureStats } from "../src/combat.js";
 import { abilitiesOfCard } from "../src/triggers-acces.js";
 
@@ -84,5 +85,12 @@ describe("« Destroy this creature at the beginning of the next end step » rest
     g = resolveAll(g);
     g = advanceUntil(g, (x) => x.cards[id]!.zone === "graveyard", 30);
     expect(g.cards[id]!.zone).toBe("graveyard");
+  });
+});
+
+describe("The Tabernacle at Pendrell Vale (« destroy this creature unless you pay {1} » donné)", () => {
+  it("est lue « full » (la source de la capacité donnée est détruite)", () => {
+    const tab = fakeCard("The Tabernacle at Pendrell Vale", { typeLine: "Legendary Land", oracleText: 'All creatures have "At the beginning of your upkeep, destroy this creature unless you pay {1}."' });
+    expect(cardSupport(tab).level).toBe("full");
   });
 });
