@@ -217,6 +217,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const picked = parseGraveyardPick(rest, who);
     if (picked) return picked;
   }
+  // Mudhole-like : « Target player exiles their graveyard » / « exiles all cards from their graveyard » (toute la zone, sans choix).
+  if (!/^you$/i.test(subject) && /^exiles? (?:their graveyard|all cards from their graveyard)$/i.test(rest)) return [{ type: "exileGraveyard", who: who() }];
   // Legate Lanius (Décimer) : « sacrifices a tenth of the creatures they control of their choice, rounded up » (nombre propre à chaque joueur).
   if ((m = /^sacrifices? (?:a|one) (half|third|quarter|tenth) of the (.+?) they control(?: of their choice)?, rounded up$/i.exec(rest)) && /^(?:each player|each opponent|target player|target opponent|that player)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[2]!.replace(/s$/i, ""));

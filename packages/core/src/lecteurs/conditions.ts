@@ -465,6 +465,12 @@ export function lireConditions(c: Lecture): boolean {
     s = c.s = s.replace(/^it\b/i, "~");
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
+  // Ruthless Negotiation, Moment of Glory, Esper Origins : « If ~ was cast from a graveyard, (also) … » : seulement si le sort a été lancé depuis le cimetière (flashback, escape…).
+  if ((m = /^(?:then )?if (?:~|this spell|it) was cast from a graveyard, (?:also )?(.+)$/i.exec(s)) && !/\bcopy ~/i.test(m[1]!)) {
+    c.pendingFromGraveyard = result.effects.length;
+    s = c.s = m[1]!.replace(/^it\b/i, "~");
+    s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
+  }
   // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).
   if ((m = /^(?:addendum — )?if you cast ~ during your main phase, (.+)$/i.exec(s))) {
     c.pendingMainPhase = result.effects.length;
