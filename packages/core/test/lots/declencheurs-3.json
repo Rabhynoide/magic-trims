@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 217,
+ "moteur": 229,
  "cartes": [
   {
    "carte": {
@@ -10462,10 +10462,8 @@
           "type": "copySelf"
          },
          {
-          "type": "delayedObject",
-          "text": "Exile ~",
-          "step": "end",
-          "of": "event"
+          "type": "delayedAtEnd",
+          "action": "exile"
          }
         ],
         "unknown": []
@@ -10776,10 +10774,8 @@
           "type": "copySelf"
          },
          {
-          "type": "delayedObject",
-          "text": "Sacrifice ~",
-          "step": "end",
-          "of": "event"
+          "type": "delayedAtEnd",
+          "action": "sacrifice"
          }
         ],
         "unknown": []
