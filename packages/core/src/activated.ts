@@ -11,7 +11,7 @@ import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
 import { parseCount, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
-import type { ResolutionCost } from "./effects-types.js";
+import { parseGraveyardTarget, type ResolutionCost } from "./effects-types.js";
 import { COLORS } from "./effects-filters.js";
 import { RE_DEFAUSSER_SA_MAIN } from "./motifs-phrases.js";
 
@@ -287,6 +287,11 @@ function parseActivationCost(text: string): ActivationCost | null {
       const count = m[1] ? (words[m[1].toLowerCase()] ?? parseInt(m[1], 10)) : 1;
       const filter: GraveyardFilter = { types: m[3] ? m[3].trim().toLowerCase().split(" or ") : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
+    }
+    // « Exile an Elf card from your graveyard » (Scarred Vinebreeder), « exile two creature cards from your graveyard » (Skywarp Skaab) : tout filtre de carte de cimetière lu par `parseGraveyardTarget`.
+    else if ((m = /^exile (a|an|one|two|three|four|five|six|seven|eight|\d+|another) (?:other )?(.+?) cards? from your graveyard$/i.exec(part)) && parseGraveyardTarget(`target ${m[2]!.replace(/^(?:a|an) /i, "")} card from your graveyard`)) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+      cost.exileFromGraveyard = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: parseGraveyardTarget(`target ${m[2]!} card from your graveyard`)! };
     }
     // Barrenton Medic : « Put a -1/-1 counter on ~ » en coût.
     else if ((m = /^put (a|an|one|two|three) ([\w+/-]+) counters? on ~$/i.exec(part))) {

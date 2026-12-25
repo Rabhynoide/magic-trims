@@ -172,6 +172,14 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const lu = parseSpellEffects(cap(bare), "~");
     if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
   }
+  // Masked Vandal, Aegis Sculptor, Skywarp Skaab, Forgotten Harvest : « you may exile (two) creature card(s) from your graveyard. If you do, … » (la suite ne reprend pas les cartes exilées).
+  {
+    const mg = /^you may exile (?:an?|one|two|three|four|five|six|seven|eight|\d+) [^.]*?cards? from your graveyard\. If you do, ([^]*)$/i.exec(bare);
+    if (mg && !/\b(?:that card|those cards|the exiled cards?|them|it|its)\b/i.test(mg[1]!)) {
+      const lu = parseSpellEffects(cap(bare), "~");
+      if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+    }
+  }
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessCtrl && !/\bmay\b/i.test(unlessCtrl[1]!)) return { effects: parseSpellEffects(cap(unlessCtrl[1]!), "~"), optional: false, unless: { payer: "eventController", mana: unlessCtrl[2]! } };

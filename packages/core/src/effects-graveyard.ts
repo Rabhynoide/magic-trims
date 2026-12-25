@@ -145,14 +145,17 @@ function parseSeveralTargets(s: string, target: (spec: TargetSpec) => number): E
  */
 export function parseGraveyardPick(s: string, who?: () => Who, lastTarget?: () => number): Effect[] | null {
   const NB = "(up to (?:one|two|three|four|five|six)|one|two|three|four|five|six|a|an|each|all)";
-  const m = new RegExp(`^(you may |may |you )?(return|put|exile)s? ${NB} ((?:[a-z-]+,? (?:(?:and|or|and/or) )?)*?)cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? (?:from|in) (a graveyard|graveyards|all graveyards|their graveyard|their graveyards|that player's graveyard)(?: ((?:to|onto) .+))?$`, "i").exec(s);
+  const m = new RegExp(`^(you may |may |you )?(return|put|exile)s? ${NB} ((?:[a-z-]+,? (?:(?:and|or|and/or) )?)*?)cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? (?:from|in) (a graveyard|graveyards|all graveyards|your graveyard|their graveyard|their graveyards|that player's graveyard)(?: ((?:to|onto) .+))?$`, "i").exec(s);
   if (!m) return null;
-  const own = /^their/i.test(m[6]!);
+  // Zombie Mob, Mordor on the March, Bond of Insight : « exile a creature card from your graveyard » : le contrôleur choisit dans son cimetière, sans cible (608.2d).
+  const yours = /^your/i.test(m[6]!);
+  if (yours && who) return null;
+  const own = yours || /^their/i.test(m[6]!);
   // Grasping Tentacles : « You may put an artifact card from that player's graveyard onto the battlefield under your control » : le joueur visé juste avant (sinon celui de l'événement) ; le contrôleur choisit.
   const delJoueur = /^that player/i.test(m[6]!);
   if (delJoueur && (who || !lastTarget)) return null;
   // Sans sujet : « a graveyard » / « all graveyards » ; avec sujet : « their graveyard ».
-  if (!delJoueur && own === !who) return null;
+  if (!delJoueur && !yours && own === !who) return null;
   const verbe = m[2]!.toLowerCase();
   const nb = m[3]!.toLowerCase();
   const all = nb === "each" || nb === "all";
