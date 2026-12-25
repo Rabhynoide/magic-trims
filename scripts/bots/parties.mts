@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { REPLAY_FORMAT, replayGame, type BotKind, type SimAction, type SimDeck, type SimResult } from "../../packages/core/src/index.ts";
+import { REPLAY_FORMAT, playBotGame, replayGame, type BotKind, type SimAction, type SimDeck, type SimResult } from "../../packages/core/src/index.ts";
 import { engineCommit, engineVersion, loadDecks, newSlot, runGame as runGameIn, specFromArg, type GameLine, type Header, type Slot } from "./commun.mts";
 
 const args = process.argv.slice(2);
@@ -40,6 +40,12 @@ if (replayFile) {
   if (header.moteur !== engineVersion()) console.warn(`Attention : replay enregistré avec la version du moteur ${header.moteur}, version actuelle ${engineVersion()} : il peut ne pas se rejouer à l'identique.`);
   else if (header.commit && header.commit !== engineCommit()) console.warn(`Note : même version du moteur (${header.moteur}) mais code différent (replay ${header.commit}, actuel ${engineCommit()}) : si la partie diverge, la version du moteur aurait dû être augmentée.`);
   const decks = game.ordre.map((i) => header.decks[i]!);
+  if (game.cas) {
+    // Partie gelée : pas d'actions enregistrées, on la rejoue depuis la graine (peut être longue : c'est le but).
+    const { result } = playBotGame({ decks, seed: game.seed, maxActions: game.cas.maxActions, maxTurns: game.cas.maxTours, bots: decks.map(() => game.cas!.ia), checkInvariants: true, collectStats: true });
+    console.log(`Partie ${n} rejouée depuis la graine ${game.seed} : fin ${result.end}${result.detail ? ` — ${result.detail}` : ""}, ${result.actions} actions, tour ${result.turns}.`);
+    process.exit(0);
+  }
   const g = replayGame(decks, game.seed, game.actions.map(([actorId, action]) => ({ actorId, action })));
   console.log(`Partie ${n} rejouée (graine ${game.seed}, ${game.actions.length} actions, tour ${g.turn.number}). Fin du journal :`);
   for (const e of g.log.slice(-Number(opt("lignes") ?? 25))) console.log(`  ${e.message}`);

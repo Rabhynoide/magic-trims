@@ -20,6 +20,11 @@ export interface Enregistrement {
   secondes: number;
 }
 
+/** Parties finies mais lentes (secondes) : même seuil que `--seuil-lente` de campagne.mts. */
+const SEUIL_LENTE = 60;
+/** Objets du jeu qui ne sont pas des cartes de deck (donjons, Anneau, Initiative, emblèmes et effets de planeswalkers) : jamais « lancés », donc pas des cartes à signaler. */
+const PSEUDO_CARTE = /^(Lost Mine of Phandelver|Undercity|Tomb of Annihilation|Dungeon of the Mad Mage|Tales of the Initiative|L'Anneau|The Ring|The Initiative|Emblème de |Effet de |Emblem |Effect of )/;
+
 interface Groupe { famille: string; gravite: number; signature: string; parties: number; occurrences: number; decks: Set<string>; exemples: Enregistrement[] }
 
 const norm = (s: string): string => s.replace(/\(c[a-z0-9]{6,}\)/g, "(id)").replace(/\d+/g, "N").replace(/\s+/g, " ").trim();
@@ -92,7 +97,8 @@ export function construireRapport(recs: Enregistrement[], moteur?: { version: st
       cartes.set(n, c);
     }
   }
-  const jamais = [...cartes.entries()].filter(([, c]) => c.vue >= 10 && c.jouee === 0).sort((a, b) => b[1].vue - a[1].vue);
+  const pseudo = [...cartes.keys()].filter((n) => PSEUDO_CARTE.test(n)).length;
+  const jamais = [...cartes.entries()].filter(([n, c]) => !PSEUDO_CARTE.test(n) && c.vue >= 10 && c.jouee === 0).sort((a, b) => b[1].vue - a[1].vue);
 
   const csv = (rows: (string | number)[][]) => "﻿" + rows.map((r) => r.map((v) => (typeof v === "number" ? String(v).replace(".", ",") : `"${v.replace(/"/g, '""')}"`)).join(";")).join("\r\n") + "\r\n";
   const problemesCsv = csv([
@@ -124,10 +130,19 @@ export function construireRapport(recs: Enregistrement[], moteur?: { version: st
     if (gs.length > max) L.push(`- … ${gs.length - max} autres dans problemes.csv`);
     L.push("");
   }
+  const lentes = recs.filter((r) => r.fin !== "gel" && r.secondes >= SEUIL_LENTE).sort((a, b) => b.secondes - a.secondes);
+  L.push(`## Parties lentes (finies, mais plus de ${SEUIL_LENTE} s)`, "");
+  if (!lentes.length) L.push("Aucune.", "");
+  else {
+    L.push(`${lentes.length} partie(s) : une action trop lente est le même défaut qu'un gel (#848), mais sous la limite de durée. Rejouer avec \`--refaire "<clé>"\` ou le replay.`, "");
+    for (const r of lentes.slice(0, 15)) L.push(`- \`${r.cle}\` : ${Math.round(r.secondes)} s, ${r.actions} actions, tour ${r.tours} (fin : ${r.fin})${r.replay ? ` (${r.replay})` : ""}`);
+    if (lentes.length > 15) L.push(`- … ${lentes.length - 15} autres (colonne « secondes » de campagne.jsonl)`);
+    L.push("");
+  }
   L.push("## Cartes jamais jouées malgré plusieurs apparitions", "");
   L.push("Une carte sortie de la bibliothèque au moins 10 parties sans jamais être lancée, posée ou activée : le bot ne sait pas la jouer, ou le moteur la refuse. Voir `cartes.csv` pour toutes les cartes.", "");
-  const nonJouees = [...cartes.values()].filter((c) => c.jouee === 0).length;
-  L.push(`${cartes.size} cartes différentes sorties, dont ${nonJouees} jamais jouées (${jamais.length} avec au moins 10 apparitions). Avec le bot « test » (\`--ia test\`, défaut) les éphémères, rituels et capacités activées sont lancés au hasard ; une carte qui reste ici est donc refusée par le moteur ou sans coup légal (voir les actions refusées plus haut).`, "");
+  const nonJouees = [...cartes.entries()].filter(([n, c]) => !PSEUDO_CARTE.test(n) && c.jouee === 0).length;
+  L.push(`${cartes.size - pseudo} cartes différentes sorties (${pseudo} donjons, Anneau, Initiative et emblèmes écartés, toujours visibles dans cartes.csv), dont ${nonJouees} jamais jouées (${jamais.length} avec au moins 10 apparitions). Avec le bot « test » (\`--ia test\`, défaut) les éphémères, rituels et capacités activées sont lancés au hasard ; une carte qui reste ici est donc refusée par le moteur ou sans coup légal (voir les actions refusées plus haut).`, "");
   L.push(jamais.length ? jamais.slice(0, 60).map(([n, c]) => `${n} (${c.vue})`).join(", ") + (jamais.length > 60 ? `… (+${jamais.length - 60})` : "") : "Aucune.", "");
   L.push("## Decks", "", "| Deck | Parties | Victoires | Tours | Plantages | Gels | Blocages | Incohérences | Sans fin |", "|---|---|---|---|---|---|---|---|---|");
   for (const d of decksLignes) L.push(`| ${d.deck} | ${d.parties} | ${d.victoires} | ${d.tours.toFixed(1)} | ${d.plantages} | ${d.gels} | ${d.blocages} | ${d.incoherences} | ${d.sansFin} |`);
