@@ -16,6 +16,9 @@ import type { Lecture } from "./contexte.js";
 import { isCreatureSubtype } from "../statics-couts.js";
 import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
 
+const COPIE_DE_JETON = /^create [^"]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of [^"]*$/i;
+const SUITE_DU_JETON = /^(?:(?:it|they|(?:that|the|those) tokens?) gains? haste\b[^.]*|(?:sacrifice|exile) (?:it|them|(?:that|the|those) tokens?) at (?:the beginning of the next end step|end of combat))\.?$/i;
+
 /** Marqueurs, capacités réflexes et conditions sur la cible : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ». */
 export function lireCompteursReflexes(c: Lecture): boolean {
   const { cardName, result, target, sentences, followUps } = c;
@@ -168,11 +171,24 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // God-Pharaoh's Gift : « You may exile a creature card from your graveyard. If you do, create a token that's a copy of that card, … » (jetons copies, `jetons-copies.ts`).
+  if ((m = /^you may (exile an? [^.]+ card from your graveyard)$/i.exec(s)) && /^if you do, create .*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of\b/i.test(afterSac)) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost?.exileFromGraveyard) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
   // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
   // Obscura Interceptor : « it connives. When it connives this way, return up to one target spell to its owner's hand. »
   const parConnive = /^(?:connive|explore)$/.test(result.effects.at(-1)?.type ?? "") ? /^when (?:it|~) (?:connives|explores) this way, (.+)$/i.exec(s) : null;
   if ((m = parConnive ?? /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
     // Dream Eater : « When you do, you may return target … » : les cibles sont choisies à la mise sur la pile, le « you may » à la résolution.
+    // Saheeli, Radiant Creator : « … create a token that's a copy of …. Sacrifice it at the beginning of the next end step. » : la suite parle du jeton de la capacité réflexe.
+    if (COPIE_DE_JETON.test(m[1]!)) {
+      const i = sentences.indexOf(sentence);
+      while (SUITE_DU_JETON.test(sentences[i + 1]?.trim() ?? "")) m[1] += `. ${sentences.splice(i + 1, 1)[0]!.trim().replace(/\.$/, "")}`;
+    }
     const may = /^you may (.+)$/i.exec(m[1]!);
     const mayBody = may ? parseSpellEffects(may[1]!.charAt(0).toUpperCase() + may[1]!.slice(1), "~") : undefined;
     const optional = !!mayBody && mayBody.unknown.length === 0 && mayBody.effects.length > 0;

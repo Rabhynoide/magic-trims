@@ -574,6 +574,11 @@ export function flushTriggers(g: GameState): boolean {
     if (ev.type === "step" && trigger.condition.on === "step" && trigger.condition.attachedController && g.cards[p.source.instanceId]?.attachedTo) instance.ability.eventCardId = g.cards[p.source.instanceId]!.attachedTo;
     // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.
     if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.targets?.any) instance.ability.eventAmount = g.cards[ev.cardId]?.targets?.length ?? 0;
+    // Vesuvan Duplimancy : « that artifact or creature » : la cible du sort.
+    if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.singleTarget) {
+      const cible = g.cards[ev.cardId]?.targets?.[0];
+      if (cible?.kind === "card") instance.ability.eventCibleId = cible.id;
+    }
     // Imminent Doom : « a spell with mana value equal to the number of doom counters …, deals that much damage » : la valeur de mana du sort.
     if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.manaValueCounters) {
       const lanceur = g.players[ev.playerId]?.castHistory;

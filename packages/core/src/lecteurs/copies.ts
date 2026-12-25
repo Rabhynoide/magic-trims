@@ -10,6 +10,7 @@ import { knownKeyword } from "../effects-support.js";
 import { keywordList } from "../text.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
+import { lireSuiteJetonsCopies } from "./jetons-copies.js";
 import { rangExil } from "./permission-exil.js";
 import { stackObjectSpec } from "./outils.js";
 import { RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN } from "../motifs-phrases.js";
@@ -29,6 +30,7 @@ export function lireCopies(c: Lecture): boolean {
   const { s } = c;
   const { sentence, prev } = c;
   let m: RegExpExecArray | null;
+  if (lireSuiteJetonsCopies(c)) return true;
   // Coveted Jewel : « … gains control of ~. Untap it. »
   // Westvale Abbey : « Transform this land, then untap it. » (le même objet, 712.18).
   if (/^untap (?:it|~)$/i.test(s) && ((prev?.type === "gainControl" && prev.permanent === "self") || prev?.type === "transformSelf")) {
@@ -243,7 +245,8 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // Ratadrabik : « create a token that's a copy of that creature, except it's not legendary and it's a 2/2 black Zombie… ».
-  if ((m = /^create a token that's a copy of (?:it|that creature|that card)(?:, except (.+))?$/i.exec(s))) {
+  // (God-Pharaoh's Gift : « that card » exilée par « you may exile … from your graveyard. If you do » : lu par `jetons-copies.ts`.)
+  if (!(prev?.type === "mayPayCost" && prev.cost.exileFromGraveyard) && (m = /^create a token that's a copy of (?:it|that creature|that card)(?:, except (.+))?$/i.exec(s))) {
     const except = m[1] ? parseCopyExcept(m[1]) : {};
     if (except) {
       result.effects.push({ type: "copyEventCard", ...(m[1] ? { except } : {}), ...(exiled !== undefined ? { target: exiled } : {}) });
@@ -302,11 +305,6 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // Sokenzan : « Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. »
-  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "copyTarget") {
-    // Devastating Onslaught : « Create X tokens that are copies of target artifact or creature you control. Those tokens gain haste until end of turn. »
-    prev.gainsHaste = true;
-    return true;
-  }
   if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "token" && !prev.gainsHaste) {
     prev.gainsHaste = {};
     return true;
@@ -316,21 +314,9 @@ export function lireCopies(c: Lecture): boolean {
     prev.gainsHaste = { duration: "forever" };
     return true;
   }
-  if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEquipped") {
-    prev.haste = true;
-    return true;
-  }
   // Mirror March : « For each flip you won, create a token that's a copy of that creature. »
   if (/^for each flip you won, create a token that's a copy of (?:it|that creature)$/i.test(s) && prev?.type === "flipUntilLose") {
     result.effects.push({ type: "copyEventCard", perFlipWon: true });
-    return true;
-  }
-  if (/^(?:(?:the|that) token gains|those tokens gain) haste$/i.test(s) && prev?.type === "copyEventCard" && prev.perFlipWon) {
-    prev.haste = true;
-    return true;
-  }
-  if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEventCard") {
-    prev.haste = true;
     return true;
   }
   if ((m = /^at the beginning of your next end step, sacrifice it unless you pay ((?:\{[^}]+\})+)$/i.exec(s)) && prev?.type === "copyEventCard") {

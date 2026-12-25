@@ -163,6 +163,11 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const lu = parseSpellEffects(cap(bare), "~");
     if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
   }
+  // God-Pharaoh's Gift : « you may exile a creature card from your graveyard. If you do, create a token that's a copy of that card, … » (même principe).
+  if (/^you may exile an? [^.]+ card from your graveyard\. If you do, create [^."]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of\b/i.test(bare)) {
+    const lu = parseSpellEffects(cap(bare), "~");
+    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessCtrl && !/\bmay\b/i.test(unlessCtrl[1]!)) return { effects: parseSpellEffects(cap(unlessCtrl[1]!), "~"), optional: false, unless: { payer: "eventController", mana: unlessCtrl[2]! } };

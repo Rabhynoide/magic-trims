@@ -133,8 +133,8 @@ export function lireRetardesLancer(c: Lecture): boolean {
       }
     }
   }
-  // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace).
-  if ((m = /^(When|Whenever) ((?:an?|one or more) [^,]+?) this turn, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its)\b/i.test(m[2]!)) {
+  // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace) ; « Whenever you cast a noncreature spell this turn, … » (Good King Mog XII).
+  if ((m = /^(When|Whenever) ((?:an?|one or more|you cast an? (?!(?:creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn)) ?[^,]+?) this turn, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its)\b/i.test(m[2]!)) {
     const text = `${m[1]!} ${m[2]!}, ${m[3]!}.`;
     const ability = parsePermanentAbilities(text, cardName);
     if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
