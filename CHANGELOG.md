@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- 24 cartes de plus sont gérées (23 658 jouables en Commander) : on peut maintenant doubler la force ou l'endurance d'une créature (la sienne, celle qui attaque, une cible, un groupe), les points de vie, les marqueurs sur plusieurs cibles, le mana non dépensé (Doubling Cube), et doubler les blessures infligées par un groupe de sources (Absorbing Man and Titania, Raphael, Collective Inferno, Obosh). Moteur 232 (PR 950).
+- **Correctif : « Put a +1/+1 counter on target creature, then double the number of +1/+1 counters on it »** (Growth Curve, Visions of Dominance, Study the Classics) double bien les marqueurs de la créature ciblée. Moteur 232 (PR 950).
 - 76 cartes de plus sont gérées (23 634 jouables en Commander), surtout la prévention des blessures : Penance, Hidden Retreat, Rock Hydra, Armament of Nyx, Bone Mask (PR 949).
 - **Correctif : Auras et équipements qui renforcent la créature jusqu'à la fin du tour** (Firebreathing, Dragon Breath, Shiv's Embrace, Demonspine Whip…) : leur capacité n'avait aucun effet, environ 40 cartes corrigées. Moteur 231 (PR 949).
 - 100 cartes de plus sont gérées (23 558 jouables en Commander) : le type de créature choisi, gagné ou perdu, et les créatures qui partagent un type (Coat of Arms, Radiant Destiny, Belbe's Portal, Riptide Shapeshifter, Mistform Ultimus, Synchronized Eviction) (PR 948).
