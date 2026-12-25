@@ -180,6 +180,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Masked Vandal, Aegis Sculptor, Skywarp Skaab : « You may exile (two) creature card(s) from your graveyard. If you do, … » (la suite ne reprend pas les cartes exilées).
+  if ((m = /^you may (exile (?:an?|one|two|three|four|five|six|seven|eight|\d+) [^.]*?cards? from your graveyard)$/i.exec(s)) && /^if you do, /i.test(afterSac) && !/\b(?:that card|those cards|the exiled cards?|them|it|its)\b/i.test(afterSac)) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost?.exileFromGraveyard && !cost.tapSelf && !cost.tapOthers && !cost.life && !cost.energy && !cost.discard && !cost.sacrifice) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
   // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
   // Obscura Interceptor : « it connives. When it connives this way, return up to one target spell to its owner's hand. »
   const parConnive = /^(?:connive|explore)$/.test(result.effects.at(-1)?.type ?? "") ? /^when (?:it|~) (?:connives|explores) this way, (.+)$/i.exec(s) : null;

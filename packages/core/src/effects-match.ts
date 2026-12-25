@@ -5,7 +5,7 @@ import { basePT, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
-import { type Amount, type FilterThreshold, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
+import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
@@ -627,6 +627,9 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     const data = g.cardData[card.cardId];
     const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
     if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
+    if (f.alsoTypes?.some((t) => !new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
+    // « Dragon creature card or Ugin planeswalker card », « Plant, Treefolk, or land card » : l'une des descriptions.
+    if (f.anyOf && !f.anyOf.some((a) => graveyardKindOk(a, data, typeLine))) return false;
     if (f.notTypes?.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
     // Elena, Turk Recruit : « historic » (700.6 : artefact, légendaire ou Saga), « non-Assassin » (sous-type absent).
@@ -690,6 +693,19 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     return true;
   }
   return false;
+}
+
+/** Une description de carte d'un cimetière (types, sous-type, légendaire, exclusions) : un des choix de `GraveyardFilter.anyOf`. */
+function graveyardKindOk(a: GraveyardFilter, data: CardData | undefined, typeLine: string): boolean {
+  const has = (t: string) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine);
+  const full = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  if (a.types.length > 0 && !a.types.some(has)) return false;
+  if (a.alsoTypes?.some((t) => !has(t))) return false;
+  if (a.notSubtypes?.some(has)) return false;
+  if (a.legendary && !/\bLegendary\b/.test(full)) return false;
+  if (a.notLegendary && /\bLegendary\b/.test(full)) return false;
+  if (a.subtype && !typeLineHasCreatureType(full, data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", a.subtype)) return false;
+  return true;
 }
 
 /** Les modes ont-ils des cibles (et se choisissent donc en lançant le sort ou en mettant la capacité sur la pile) ? */
