@@ -182,7 +182,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   }
   if (effect.ifThisWay) {
     c.state.current = effects.indexOf(effect);
-    if ((countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId) === 0) !== !!effect.ifThisWay.aucune) return false;
+    if ((countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId, caster.id) === 0) !== !!effect.ifThisWay.aucune) return false;
   }
   if (effect.ifTop && !conditionDessus(c, effect, effect.ifTop, at)) return false;
   if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) return false;

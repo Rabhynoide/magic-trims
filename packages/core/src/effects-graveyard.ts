@@ -85,8 +85,9 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     return [{ type: "graveyardCards", first, to: /hand$/i.test(m[6]!) ? "hand" : "battlefield" }];
   }
   // Deadeye Tracker : « Exile two target cards from an opponent's graveyard » ; Rats' Feast, Martyr of Bones : « Exile (up to) X target cards from a single graveyard ».
-  if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single|an opponent's|that player's|defending player's) graveyard$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent|player's/i.test(m[4]!))) {
-    const filter = parseGraveyardTarget(`target ${m[3]!.replace(/cards\b/i, "card")} from ${/opponent/i.test(m[4]!) ? "an opponent's" : /that player/i.test(m[4]!) ? "that player's" : /defending/i.test(m[4]!) ? "defending player's" : "a"} graveyard`);
+  if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single|an opponent's|that player's|defending player's|their) graveyard$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent|player's|their/i.test(m[4]!)) && (!/^their$/i.test(m[4]!) || m[1])) {
+    // Rysorian Badger, Froghemoth : « exile up to two target creature cards from their graveyard » : le joueur de l'événement (blessé).
+    const filter = parseGraveyardTarget(`target ${m[3]!.replace(/cards\b/i, "card")} from ${/opponent/i.test(m[4]!) ? "an opponent's" : /that player|their/i.test(m[4]!) ? "that player's" : /defending/i.test(m[4]!) ? "defending player's" : "a"} graveyard`);
     if (!filter) return null;
     const commun = { label: graveyardLabel(filter), graveyard: filter, distinct: true, singleGraveyard: true };
     if (/^x$/i.test(m[2]!)) return [{ type: "graveyardCards", first: target({ ...commun, anyNumber: true, maxX: true, ...(m[1] ? {} : { exactX: true }) }), to: "exile" }];
@@ -144,7 +145,7 @@ function parseSeveralTargets(s: string, target: (spec: TargetSpec) => number): E
  * « Exile all creature cards from all graveyards ». `who` absent : le contrôleur choisit parmi tous les cimetières ; `who` donné (sujet de la phrase) : chacun choisit dans son cimetière.
  */
 export function parseGraveyardPick(s: string, who?: () => Who, lastTarget?: () => number): Effect[] | null {
-  const NB = "(up to (?:one|two|three|four|five|six)|one|two|three|four|five|six|a|an|each|all)";
+  const NB = "(up to (?:one|two|three|four|five|six)|any number of|one or more|one|two|three|four|five|six|a|an|each|all)";
   const m = new RegExp(`^(you may |may |you )?(return|put|exile)s? ${NB} ((?:[a-z-]+,? (?:(?:and|or|and/or) )?)*?)cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? (?:from|in) (a graveyard|graveyards|all graveyards|your graveyard|their graveyard|their graveyards|that player's graveyard)(?: ((?:to|onto) .+))?$`, "i").exec(s);
   if (!m) return null;
   // Zombie Mob, Mordor on the March, Bond of Insight : « exile a creature card from your graveyard » : le contrôleur choisit dans son cimetière, sans cible (608.2d).
@@ -159,7 +160,9 @@ export function parseGraveyardPick(s: string, who?: () => Who, lastTarget?: () =
   const verbe = m[2]!.toLowerCase();
   const nb = m[3]!.toLowerCase();
   const all = nb === "each" || nb === "all";
-  const nombre = all ? 0 : COUNT[nb.replace(/^up to /, "")] ?? 1;
+  // Specter of Mortality : « you may exile one or more creature cards from your graveyard » (au plus tout le cimetière ; « one or more » est lu comme « any number » : 0 carte aussi).
+  const nombreLibre = nb === "any number of" || nb === "one or more";
+  const nombre = all ? 0 : nombreLibre ? 99 : COUNT[nb.replace(/^up to /, "")] ?? 1;
   const types = m[4]!.trim().replace(/,$/, "");
   if (/\b(?:target|named|that|other|this)\b/i.test(types)) return null;
   const filter = parseGraveyardTarget(`target ${types ? `${listeEnOr(types)} ` : ""}card${m[5] ?? ""} from a graveyard`);
@@ -179,7 +182,7 @@ export function parseGraveyardPick(s: string, who?: () => Who, lastTarget?: () =
   else return null;
   return [{
     type: "graveyardPick", filter, ...(who ? { who: who() } : {}), ...(delJoueur ? { from: lastTarget!() >= 0 ? { target: lastTarget!() } : ("event" as const) } : {}), own, count: nombre,
-    ...(all ? { all: true } : {}), ...(nb.startsWith("up to") || m[1] ? { upTo: true } : {}), to,
+    ...(all ? { all: true } : {}), ...(nb.startsWith("up to") || nombreLibre || m[1] ? { upTo: true } : {}), to,
     ...(tail.tapped ? { tapped: true } : {}), ...(tail.yourControl ? { yourControl: true } : {}), ...(tail.counters ? { counters: tail.counters } : {}),
   }];
 }

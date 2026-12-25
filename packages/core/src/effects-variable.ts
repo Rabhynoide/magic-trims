@@ -578,11 +578,18 @@ export function thisWayOf(text: string): ThisWay | null {
     return rest ? { ...rest, from: "battlefield", controlled: true } : null;
   }
   if (net !== text.trim()) return thisWayOf(net);
-  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|revealed|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token|white|blue|black|red|green) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|revealed|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];
   const notTypes: string[] = [];
-  for (const w of m[1]!.trim().toLowerCase().split(/\s+/).filter(Boolean)) (w.startsWith("non") ? notTypes : types).push(w.replace(/^non/, ""));
+  const colors: string[] = [];
+  const COULEURS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  for (const w of m[1]!.trim().toLowerCase().split(/\s+/).filter(Boolean)) {
+    // Culmination of Studies : « for each blue card exiled this way » : la couleur de la carte (un seul adjectif de couleur).
+    if (COULEURS[w]) colors.push(COULEURS[w]!);
+    else (w.startsWith("non") ? notTypes : types).push(w.replace(/^non/, ""));
+  }
+  if (colors.length > 1) return null;
   const noun = m[2]!.toLowerCase().replace(/s$/, "");
   if (noun !== "card" && noun !== "permanent") types.push(noun);
   const verb = m[3]!.toLowerCase();
@@ -599,7 +606,7 @@ export function thisWayOf(text: string): ThisWay | null {
   // « the number of cards revealed this way » sans type : lu ailleurs (`revealedCount`, Seers, Madcap Experiment) ; avec type (« nonland card revealed this way »), le journal des cartes révélées.
   if (verb === "revealed" && types.length === 0 && notTypes.length === 0) return null;
   if (verb === "died" && !types.includes("creature")) types.push("creature");
-  return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };
+  return { ...way, ...(colors.length ? { colors } : {}), ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };
 }
 
 setThresholdQuantityParser((text) => quantityOf(text, -1));

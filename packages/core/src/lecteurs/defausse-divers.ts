@@ -7,6 +7,7 @@
 import { amount, escapeRe, NUM, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import type { Amount, Effect, PermanentFilter } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
+import { countOf } from "../effects-variable.js";
 import { parseChezJoueur } from "../statics-decomptes.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
@@ -21,6 +22,15 @@ export function lireDefausseDivers(c: Lecture): boolean {
   const { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Malfegor : « Each opponent sacrifices a creature of their choice for each card discarded this way. » : autant de permanents que de cartes déplacées par l'effet précédent.
+  if ((m = /^(each opponent|each player) sacrifices an? (.+?)(?: of (?:their|his or her) choice)? for each (.+? this way)$/i.exec(s)) && result.effects.length > 0) {
+    const filter = parsePermanentFilter(m[2]!);
+    const count = countOf(m[3]!);
+    if (filter && count && typeof count === "object" && "q" in count && "thisWay" in count.q) {
+      result.effects.push({ type: "sacrificeNombre", who: /opponent/i.test(m[1]!) ? "opponents" : "all", filter, count });
+      return true;
+    }
+  }
   // Artist's Talent : « You may discard a card. If you do, draw a card. » (la pioche n'a lieu que si une carte a été défaussée).
   if ((m = /^if you do, (?:you )?draw (a|one|two|three) cards?$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
     (result.effects.at(-1) as { thenDraw?: number }).thenDraw = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
@@ -46,6 +56,11 @@ export function lireDefausseDivers(c: Lecture): boolean {
     const draws = /^(?:then )?draw that many cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
     result.effects.push({ type: "discardChoose", count: 99, optional: true, anyNumber: true, ...(draws ? { thenDrawThatMany: true } : {}) });
     if (draws) followUps.push(/^(?:then )?draw that many cards\.?$/i);
+    return true;
+  }
+  // Mind Maggots, Indominus Rex : « Discard any number of creature cards. » (seules les cartes de ce type peuvent être choisies).
+  if ((m = /^discard any number of (artifact|creature|land|enchantment|instant|sorcery|planeswalker|nonland) cards$/i.exec(s))) {
+    result.effects.push({ type: "discardChoose", count: 99, optional: true, anyNumber: true, onlyType: m[1]!.toLowerCase() });
     return true;
   }
   // Jaya Ballard : « Discard up to three cards, then draw that many cards. » (autant de cartes que défaussées, jusqu'à N).

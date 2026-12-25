@@ -75,7 +75,11 @@ export function lireConditions(c: Lecture): boolean {
     return true;
   }
   // Vohar : « If you discarded an instant or sorcery card this way, … » se lit comme « If an instant or sorcery card was discarded this way, … ».
-  s = c.s = s.replace(/^if you (discarded|exiled|sacrificed|milled) (?:an?|one or more) (.+? cards?) this way, /i, "If a $2 was $1 this way, ");
+  // Fanatic of the Harrowing : « If you discarded a card this way, … » : une carte défaussée par le joueur lui-même (`controlled`), pas par un autre joueur de la même phrase.
+  const siMoi = /^if you (discarded|exiled|sacrificed|milled) (?:(?:an?|one or more) )?(?!another\b)(.+?) this way, /i.exec(s);
+  // Ardyn, the Usurper : « If you exiled a card this way, create a token that's a copy of that card » reste lu par `copies.ts`.
+  if (siMoi && !(/^(?:exiled|milled)$/i.test(siMoi[1]!) && /^cards?$/i.test(siMoi[2]!))) s = c.s = s.replace(siMoi[0], `If a ${siMoi[2]!} was ${siMoi[1]!} this way, `);
+  const lePropre = !!siMoi && s.startsWith("If a ") && /^(?:discarded|sacrificed)$/i.test(siMoi[1]!);
   // Demonic Covenant : « If two cards that share all their card types were milled this way, … ».
   if ((m = /^if two cards that share all their card types were (milled) this way, (.+)$/i.exec(s))) {
     c.pendingThisWay = { from: result.effects.length, way: { to: "graveyard", from: "library", sharedTypes: true } };
@@ -88,6 +92,7 @@ export function lireConditions(c: Lecture): boolean {
     const way = thisWayOf(`${noun} ${m[3]!}${m[4] ?? ""} this way`);
     if (way) {
       if (/^another$/i.test(m[1]!)) way.other = true;
+      if (lePropre) way.controlled = true;
       c.pendingThisWay = { from: result.effects.length, way };
       s = c.s = m[5]!.charAt(0).toUpperCase() + m[5]!.slice(1);
       // Grist, the Hunger Tide : « If an Insect card was milled this way, put a loyalty counter on ~ and repeat this process. » (toute la capacité, sans cible).
