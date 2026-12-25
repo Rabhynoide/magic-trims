@@ -29,6 +29,10 @@ const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ 
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
+  // Littjara Kinseekers, Synchronized Eviction : « you control at least two creatures that share a creature type ».
+  if ((m = /^you control (?:at least (\w+)|(\w+) or more) creatures that share a creature type$/i.exec(t)) && numberOf((m[1] ?? m[2])!) !== undefined) {
+    return { kind: "count", count: { kind: "memeType", filter: { types: ["creature"], whose: "you" } }, min: numberOf((m[1] ?? m[2])!)! };
+  }
   // White Glove Gourmand : « another Human died under your control this turn » (la source, sur le champ de bataille, n'est pas morte ce tour : tout Human mort compte).
   if ((m = /^(?:another|an?) ([A-Z][a-z]+|creature) died under (your|an opponent's) control this turn$/.exec(t))) {
     const sub = m[1] === "creature" ? undefined : m[1]!;

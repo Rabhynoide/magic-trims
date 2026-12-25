@@ -1,5 +1,5 @@
 import { counterLabel } from "./counters.js";
-import { matchesPermanent, matchesCardInHand, permanentLabel, type Effect, typeLineMatches } from "./effects.js";
+import { matchesPermanent, matchesCardInHand, resoudreTypes, permanentLabel, type Effect, typeLineMatches } from "./effects.js";
 import { manaValueOfCost } from "./triggers.js";
 import { fouillable, staticConditionHolds, suspendInfo, typeLineHasCreatureType, sharesCreatureType } from "./statics.js";
 import { creatureStats, isCreature } from "./combat.js";
@@ -291,7 +291,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
       if (effect.maxMvSelfPower && (d?.manaValue ?? 0) > (source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0)) return false;
       // « permanent card » : un éphémère ou un rituel n'est jamais une carte de permanent (110.1, 400.4a).
-      if (effect.filter) return !/^(?:Instant|Sorcery)\b/.test(t.replace(/^(?:Tribal |Kindred )/, "")) && matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id, card.instanceId);
+      if (effect.filter) return !/^(?:Instant|Sorcery)\b/.test(t.replace(/^(?:Tribal |Kindred )/, "")) && matchesCardInHand(g, g.cards[id]!, resoudreTypes(g, effect.filter, card), controller.id, card.instanceId);
       if (effect.land) return /\bLand\b/.test(t);
       if (effect.lesserPower && !((parseInt(d?.faces?.[0]?.power ?? d?.power ?? "0", 10) || 0) < maxPower)) return false;
       return /\bCreature\b/.test(t) && (!effect.subtype || typeLineHasCreatureType(t, d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", effect.subtype));

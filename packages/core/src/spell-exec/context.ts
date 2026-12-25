@@ -4,7 +4,7 @@ import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature, objectInfo, type ObjectInfo } from "../combat.js";
 import { V } from "../reducer-variables.js";
-import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches, withThresholdBounds } from "../effects.js";
+import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
@@ -35,7 +35,7 @@ export interface EffectState {
   /** Combien de joueurs n'avaient aucune carte à défausser pour le dernier `discardPlayers` (« for each opponent who can't »). */
   discardUnable?: number;
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
-  sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[] };
   /** Rakdos, the Showstopper : les permanents dont la pièce est tombée sur face (« tails ») pour `flipCoinEach`. */
   coinTails?: CardInstanceId[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
@@ -499,7 +499,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   // 608.2h : les valeurs des cibles au début de la résolution, gardées si elle est interrompue par un choix.
   const debut = source.pause && repris ? source.pause.debut : debutDesCibles(g, targets, legal);
   const { infos: infosAtStart, valeurs: manaValueAtStart, lignes: typeLinesAtStart, stats: statsAtStart, controleurs: controllers } = debut;
-  const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, caster.id)).map((c) => editCard(g, c.instanceId));
+  const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, resoudreTypes(g, { ...filter, controller: "you" }, source, targets), caster.id)).map((c) => editCard(g, c.instanceId));
   // La source de la capacité (« ~ ») : modifiable d'emblée (copie à l'écriture), la résolution y écrit souvent (marqueurs, monstruosité…).
   const self = ability && g.cards[ability.sourceId] ? editCard(g, ability.sourceId) : undefined;
   // 101.4 : plusieurs joueurs concernés par un même effet sont pris dans l'ordre APNAP (joueur actif d'abord, puis sens du tour).
@@ -641,14 +641,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       .flatMap((id) => g.players[id]!.zones.battlefield)
       .map((id) => g.cards[id]!)
       // Ugin, the Spirit Dragon −X : « each permanent with mana value X or less » : le X de la capacité (107.3m).
-      .filter((c) => matchesPermanent(g, c, withX(selfNamed(filter)), caster.id))
-      // Raise the Palisade : le type choisi en lançant le sort (« that aren't of the chosen type »).
-      .filter((c) => {
-        if (!filter.chosenType) return true;
-        const chosen = source.chosenType ?? (ability ? g.cards[ability.sourceId]?.chosenType : undefined);
-        const has = !!chosen && hasCreatureType(g, c, chosen);
-        return filter.chosenType === "is" ? has : !has;
-      })
+      .filter((c) => matchesPermanent(g, c, resoudreTypes(g, withX(selfNamed(filter)), source, targets), caster.id))
       .map((c) => editCard(g, c.instanceId));
 
   const created = new Set<CardInstanceId>();

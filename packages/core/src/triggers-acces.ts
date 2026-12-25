@@ -1,5 +1,5 @@
 import { manaOptionsDetailed } from "./mana.js";
-import { type SpellEffects } from "./effects.js";
+import { resoudreTypes, type SpellEffects } from "./effects.js";
 import { handGrantedAbilities, graveyardGrantedAbilities } from "./statics.js";
 import { characteristicsBeforePT, layeredAbilityLines } from "./layers.js";
 import type { CardData, CardInstance, GameState, StackAbility } from "./types.js";
@@ -88,6 +88,13 @@ export function abilitiesWithLayers(data: CardData | undefined, faceIndex = 0, l
 }
 
 
+/** Doom Cannon : « Sacrifice a creature of the chosen type » : le coût lu avec le type choisi par ce permanent. */
+function coutsDuTypeChoisi(g: GameState, card: CardInstance, abilities: PermanentAbilities): PermanentAbilities {
+  if (!abilities.activated.some((a) => a.cost.sacrifice?.chosenType)) return abilities;
+  return { ...abilities, activated: abilities.activated.map((a) => (a.cost.sacrifice?.chosenType ? { ...a, cost: { ...a.cost, sacrifice: resoudreTypes(g, a.cost.sacrifice, card) } } : a)) };
+}
+
+
 /** Les capacités d'un permanent après les couches (voir `abilitiesWithLayers`). */
 export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbilities {
   // Jo Grant : une carte en main peut gagner une capacité (recyclage) d'un permanent de son propriétaire.
@@ -100,7 +107,7 @@ export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbil
     if (given.length > 0) return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, { noPrinted: false, abilities: given });
   }
   const st = card.zone === "battlefield" && !card.faceDown ? characteristicsBeforePT(g, card) : undefined;
-  return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, st && { noPrinted: st.noPrinted, abilities: st.abilities, ...(st.textBox ? { textBox: st.textBox } : {}) });
+  return coutsDuTypeChoisi(g, card, abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, st && { noPrinted: st.noPrinted, abilities: st.abilities, ...(st.textBox ? { textBox: st.textBox } : {}) }));
 }
 
 

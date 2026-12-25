@@ -154,7 +154,8 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     return true;
   }
   if (/^choose a creature type$/i.test(s) && result.effects.length === 0) {
-    // Haunting Voyage : le type est choisi en lançant le sort (`chosenType`).
+    // Haunting Voyage : le type est choisi en lançant le sort (`chosenType`). Dans une capacité (Selfless Safewright), il l'est à la résolution.
+    if (c.cardName === "~") result.effects.push({ type: "choixType" });
     return true;
   }
   // Ghouls' Night Out : « For each player, choose a creature card in that player's graveyard. Put those cards onto the battlefield under your control.

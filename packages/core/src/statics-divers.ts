@@ -5,7 +5,7 @@ import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { controls, grantedTo, playerKeywords } from "./statics-mots-cles.js";
 import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { COLOR_WORDS } from "./statics-filtres.js";
-import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
+import { hasCreatureType, typeLineHasCreatureType, isCreatureSubtype } from "./statics-couts.js";
 import { type PermFilter } from "./statics-types.js";
 import { matchesFilter } from "./statics-comptage.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
@@ -230,9 +230,25 @@ export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: str
  */
 export function everyCreatureTypeSpells(g: GameState, playerId: PlayerId): boolean {
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
-    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.everyCreatureType) return true;
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.everyCreatureType && !s.filters.some((f) => f.self)) return true;
   }
   return false;
+}
+
+
+/** Arcane Adaptation, Conspiracy : « The same is true for creature spells you control » : la ligne de type du sort de créature avec le type choisi. */
+export function typesDonnesAuxSorts(g: GameState, playerId: PlayerId, typeLine: string): string {
+  let ligne = typeLine;
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const source = g.cards[id]!;
+    for (const s of staticsOf(g, source)) {
+      if (s.kind !== "layered" || !s.sortsAussi || !source.chosenType) continue;
+      const [types, sous = ""] = ligne.split(/\s*—\s*/);
+      const gardes = sous.split(/\s+/).filter((t) => t && !(s.remplaceTypesCreature && isCreatureSubtype(t)));
+      ligne = `${types} — ${[...gardes, source.chosenType].join(" ")}`;
+    }
+  }
+  return ligne;
 }
 
 

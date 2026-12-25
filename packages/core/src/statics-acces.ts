@@ -71,8 +71,8 @@ export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] 
 function maybeStripped(g: GameState, card: CardInstance): boolean {
   // Hunted by The Family : « … and loses all abilities » par un effet ponctuel (champ `animated`).
   if (card.animated?.loseAbilities) return true;
-  // Warkite Marauder : un effet stocké « loses all abilities » (couche 6).
-  if (g.continuousEffects?.some((e) => e.mod.kind === "loseAllAbilities" && e.affected.includes(card.instanceId))) return true;
+  // Warkite Marauder : un effet stocké « loses all abilities » (couche 6) ; Sea Snidd : un terrain qui devient d'un type de terrain de base (305.7).
+  if (g.continuousEffects?.some((e) => (e.mod.kind === "loseAllAbilities" || (e.mod.kind === "typesTerrain" && !e.mod.enPlus)) && e.affected.includes(card.instanceId))) return true;
   const s = memoInScope(g, "strippers", () => strippers(g));
   return s.any || s.becomesOn.has(card.instanceId);
 }

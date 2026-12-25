@@ -1,3 +1,4 @@
+import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
@@ -7,7 +8,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -86,7 +87,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (castAlt === "prowl") {
         const dealt = actor.combatDamageTypes?.turn === g.turn.number ? actor.combatDamageTypes.types : [];
         const own = subtypesOf(g.cardData[card.cardId]?.faces?.[face ?? 0]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "");
-        const changeling = /^Changeling\b/m.test(g.cardData[card.cardId]?.oracleText ?? "");
+        const changeling = RE_CHANGELIN.test(g.cardData[card.cardId]?.oracleText ?? "");
         if (!dealt.some((t) => t === "*" || changeling || own.includes(t))) throw new ActionError("Rôder : aucune créature d'un type commun n'a infligé de blessures de combat à un joueur ce tour.");
       }
       // Déferlement (702.117a) : tu as déjà lancé un autre sort ce tour.
@@ -778,12 +779,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const castCost = faceData?.manaCost ?? data.manaCost;
     const record: CastRecord = {
       cardId: cast.instanceId,
-      typeLine,
+      typeLine: /\bCreature\b/.test(typeLine) ? typesDonnesAuxSorts(g, actor.id, typeLine) : typeLine,
       colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors,
       manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * (castCost.match(/\{X\}/g)?.length ?? 0),
       fromHand,
       hasX: /\{X\}/.test(castCost),
-      ...(/^Changeling\b/m.test(faceData?.oracleText ?? data.oracleText) || (/\bCreature\b/.test(typeLine) && everyCreatureTypeSpells(g, actor.id)) ? { changeling: true } : {}),
+      ...(RE_CHANGELIN.test(faceData?.oracleText ?? data.oracleText) || (/\bCreature\b/.test(typeLine) && everyCreatureTypeSpells(g, actor.id)) ? { changeling: true } : {}),
       ...(fromZone ? { zone: fromZone } : {}),
       manaSpent: payment.spent.length + assisted,
       ...(colorsSpent > 0 ? { colorsSpent } : {}),

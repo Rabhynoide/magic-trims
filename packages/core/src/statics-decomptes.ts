@@ -7,7 +7,7 @@ import { stateTypeLine } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "./types.js";
 import type { CardCount, CountSpec, PermFilter } from "./statics-types.js";
-import { countValue, matchesFilter, stateOf } from "./statics-comptage.js";
+import { countValue, matchesFilter, stateOf, NOMBRE_DE_TYPES_DE_CREATURE, partagentUnType, plusGrandGroupeDuMemeType, typesDeCreature } from "./statics-comptage.js";
 import { hasCreatureType } from "./statics-couts.js";
 import { battlefield } from "./statics-acces.js";
 import { numberOf } from "./statics-conditions.js";
@@ -136,6 +136,16 @@ export function parseDecompte(text: string): CountSpec | null {
   if ((m = /^card types? among (.+)$/i.exec(t))) {
     const filter = parseFiltreDecompte(m[1]!);
     return filter ? { kind: "typesAmong", filter } : null;
+  }
+  // Saavik, Stoic Student : « creature types among non-Borg creatures you control ».
+  if ((m = /^creature types? among (.+)$/i.exec(t))) {
+    const filter = parseFiltreDecompte(m[1]!.replace(/ already control$/i, " control"));
+    return filter ? { kind: "typesCreatureParmi", filter } : null;
+  }
+  // Coat of Arms, Alpha Status, Stoneforge Masterwork : « other creature you control that shares a creature type with it ».
+  if ((m = /^other (creatures? (?:on the battlefield|you control)) that shares? (?:a|at least one) creature type with it$/i.exec(t))) {
+    const filter = parseFiltreDecompte(m[1]!);
+    return filter ? { kind: "partageurs", filter } : null;
   }
   // Chroma : « red mana symbols in the mana costs of permanents you control » (hybrides compris).
   if ((m = /^(white|blue|black|red|green) mana symbols? in the mana costs of (permanents you control|cards in your graveyard)$/i.exec(t))) {
@@ -338,7 +348,7 @@ export function sansLaSource(spec: CountSpec): CountSpec {
 // ---------------------------------------------------------------------------------------------
 // Valeur
 
-type Decompte = Extract<CountSpec, { kind: "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "portesOuvertes" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
+type Decompte = Extract<CountSpec, { kind: "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "typesCreatureParmi" | "memeType" | "partageurs" | "typesDeLObjet" | "portesOuvertes" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
 
 const nomDe = (g: GameState, c: CardInstance) => g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name;
 
@@ -450,6 +460,20 @@ export function valeurDecompte(g: GameState, spec: Decompte, source: CardInstanc
       const lines = permanents(spec.filter).map((c) => stateTypeLine(stateOf(g, c)));
       return types.filter((t) => lines.some((l) => new RegExp(`\\b${t}\\b`).test(l))).length;
     }
+    case "typesCreatureParmi": {
+      const types = new Set(permanents(spec.filter).flatMap((c) => typesDeCreature(g, c)));
+      return types.has("*") ? NOMBRE_DE_TYPES_DE_CREATURE : types.size;
+    }
+    case "memeType":
+      return plusGrandGroupeDuMemeType(permanents(spec.filter).map((c) => typesDeCreature(g, c)));
+    // Titan of Littjara : dans une capacité, « it » est la source ; dans une statique, la créature touchée est comptée dans la couche 7c (`layers.ts`).
+    case "partageurs": {
+      const src = g.cards[source.instanceId];
+      const siens = src?.zone === "battlefield" ? typesDeCreature(g, src) : (src?.lastKnown?.typesCreature ?? []);
+      return permanents(spec.filter).filter((c) => c.instanceId !== source.instanceId && partagentUnType(siens, typesDeCreature(g, c))).length;
+    }
+    case "typesDeLObjet":
+      return 0;
     case "manaSymbols": {
       const cards = spec.in === "graveyard" ? me.zones.graveyard.map((id) => g.cards[id]!) : battlefield(g).filter((c) => c.controllerId === me.id && !c.faceDown);
       return cards.reduce((n, c) => {

@@ -5,7 +5,7 @@ import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-
 import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
-import { cardTypeLine } from "./statics-comptage.js";
+import { cardTypeLine, plusGrandGroupeDuMemeType, typesDeCreature } from "./statics-comptage.js";
 import { RE_EPHEMERE_RITUEL, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
 
 /** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
@@ -145,10 +145,7 @@ export function abilitiesAsThoughHaste(g: GameState, playerId: PlayerId): boolea
 /** Skemfar Shadowsage : le plus grand nombre de créatures du joueur qui ont un type de créature en commun. */
 export function greatestCommonTypeCount(g: GameState, playerId: PlayerId): number {
   const creatures = (g.players[playerId]?.zones.battlefield ?? []).map((id) => g.cards[id]!).filter((c) => !c.faceDown && /\bCreature\b/.test(cardTypeLine(g, c)));
-  const types = new Set(creatures.flatMap((c) => (cardTypeLine(g, c).split("—")[1] ?? "").split(/\s+/).filter(Boolean)));
-  let best = 0;
-  for (const t of types) best = Math.max(best, creatures.filter((c) => hasCreatureType(g, c, t)).length);
-  return best;
+  return plusGrandGroupeDuMemeType(creatures.map((c) => typesDeCreature(g, c)));
 }
 
 
@@ -324,11 +321,18 @@ export function foretellCostFor(g: GameState, playerId: PlayerId, data: CardData
 }
 
 
+/** Caller of the Hunt : « As an additional cost to cast this spell, choose a creature type. » : choisi seulement en lançant la carte (601.2b). */
+export function typeChoisiEnCout(data: CardData | undefined, faceIndex = 0): boolean {
+  return /^As an additional cost to cast this spell, choose a creature type\./m.test(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+}
+
+
 /** Ce que la carte fait choisir en arrivant (« As ~ enters, choose a creature type »). */
 export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | null {
   // Un rituel ou un éphémère qui commence par « Choose a creature type. » (Haunting Voyage) : choisi en le lançant.
   const face = data?.faces?.[faceIndex];
   if (data && RE_EPHEMERE_RITUEL.test(face?.typeLine ?? data.typeLine) && /(?:^|\n)Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
+  if (typeChoisiEnCout(data, faceIndex)) return "creature";
   const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType");
   return s && s.kind === "chooseType" ? s.what : null;
 }

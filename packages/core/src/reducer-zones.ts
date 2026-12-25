@@ -4,7 +4,7 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
+import { type GraveyardReplace, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, objectInfo } from "./combat.js";
@@ -581,7 +581,7 @@ export function moveCardTo(
   const grantedTexts = from === "battlefield" ? grantedAbilityTexts(g, card) : [];
   // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
   if (from === "battlefield" && to !== "battlefield" && !card.ability) {
-    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card) } : {}) };
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
   }
   // 608.2i / 702.171c : une créature qui a sellé une monture ce tour reste connue d'elle après son départ (Calamity, Galloping Inferno).
   if (from === "battlefield" && to !== "battlefield") {
@@ -665,7 +665,7 @@ export function moveCardTo(
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
           ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
           ...auraControllersOf(g, card),
-          stats: creatureStats(g, card),
+          stats: { ...creatureStats(g, card), typesCreature: typesDeCreature(g, card) },
           keywords: COMBAT_KEYWORDS.filter((k) => hasKeyword(g, card, k)).map((k) => k.toLowerCase()),
           subtypes: (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean),
         } as const)
@@ -673,7 +673,7 @@ export function moveCardTo(
   // Sous-types de la créature qui meurt (dernière information connue) : « Zubera that died this turn ».
   const diedSubtypes = dies ? (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean) : [];
   // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
-  const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? creatureStats(g, card) : undefined;
+  const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? { ...creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : undefined;
   const motsClesEnPartant = dies ? dies.keywords : leavingStats ? COMBAT_KEYWORDS.filter((k) => hasKeyword(g, card, k)).map((k) => k.toLowerCase()) : undefined;
   const modifieeEnPartant = dies ? !!dies.modified : !!leavingStats && isModified(g, card);
   // Teysa Karlov qui part en même temps que d'autres créatures voit encore ces morts (603.10a) : ses statiques tels qu'ils étaient.
@@ -1118,7 +1118,7 @@ export function moveCardTo(
   if (to === "battlefield" && from !== "battlefield") {
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
-    const what = !entered.faceDown && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
+    const what = !entered.faceDown && !typeChoisiEnCout(g.cardData[entered.cardId], entered.faceIndex) && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
     if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {

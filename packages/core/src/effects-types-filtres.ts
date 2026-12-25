@@ -307,6 +307,13 @@ export interface PermanentFilter {
   /** « that aren't of the chosen type » (Raise the Palisade) : exclut / exige le type choisi à la résolution. */
   chosenType?: "is" | "isNot";
   /**
+   * « that shares a creature type with … » : l'objet de comparaison (la source, l'objet de l'événement, la créature sacrifiée, le permanent
+   * enchanté ou équipé par la source, la cible de ce rang). `compris` : cet objet lui-même convient toujours (« enchanted creature and other creatures … »).
+   */
+  partage?: { avec: "source" | "event" | "sacrifiee" | "hote" | number; compris?: true };
+  /** `chosenType` et `partage` une fois résolus (`resoudreTypes`) : au moins un des types de `parmi` (« * » : tous les types), aucun de `sauf`, ou l'objet `ouId`. */
+  typesResolus?: { parmi?: string[]; sauf?: string; ouId?: string };
+  /**
    * Union de filtres aux adjectifs différents : « enchantment, tapped artifact, or tapped creature » (Nahiri, the Harbinger),
    * « legendary creature and planeswalker you control » (Mobilized District). Le permanent correspond à l'un d'eux ;
    * `types` est l'union de leurs types, le contrôleur du filtre parent s'applique à chacun.

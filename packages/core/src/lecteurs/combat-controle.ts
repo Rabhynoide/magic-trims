@@ -345,10 +345,11 @@ export function lireCombatControle(c: Lecture): boolean {
     return true;
   }
   if (/^choose a color$/i.test(s) &&
-    (m = /^add one mana of that color for each (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "")) &&
+    // Three Tree City : « add an amount of mana of that color equal to the number of creatures you control of the chosen type ».
+    (m = /^add (?:one mana of that color for each|an amount of mana of that color equal to the number of) (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "")) &&
     countOf(m[1]!)) {
     result.effects.push({ type: "manaPer", mana: "any", amount: countOf(m[1]!)! });
-    followUps.push(/^add one mana of that color for each /i);
+    followUps.push(/^add (?:one mana of that color for each|an amount of mana of that color equal to the number of) /i);
     return true;
   }
   // Bigger on the Inside : « Target player adds two mana of any one color. The next spell they cast this turn has cascade. »

@@ -188,6 +188,36 @@ export function stateHasCreatureType(st: CardState, subtype: string): boolean {
 }
 
 
+/** Les types de créature de ces caractéristiques (205.3m) ; `["*"]` : tous (Changelin). */
+export function typesDeCreatureDe(st: CardState): string[] {
+  if (!st.types.some((t) => t === "Creature" || t === "Kindred" || t === "Tribal")) return [];
+  if ((st.changeling && !st.noPrinted) || st.keywords.includes("changeling") || st.allCreatureTypes) return ["*"];
+  return st.subtypes.filter(isCreatureSubtype);
+}
+
+/** Les types de créature d'un permanent. */
+export function typesDeCreature(g: GameState, card: CardInstance): string[] {
+  return card.faceDown ? [] : typesDeCreatureDe(stateOf(g, card));
+}
+
+/** Ces deux listes de types de créature en ont-elles un en commun (« * » : tous les types) ? */
+export function partagentUnType(a: string[], b: string[]): boolean {
+  if (a.includes("*")) return b.length > 0;
+  if (b.includes("*")) return a.length > 0;
+  return a.some((t) => b.includes(t));
+}
+
+/** Le nombre de types de créature du jeu (205.3m, Time Lord compris) : un Changelin les a tous. */
+export const NOMBRE_DE_TYPES_DE_CREATURE = 324;
+
+/** Le plus grand nombre de ces listes de types qui ont un type en commun. */
+export function plusGrandGroupeDuMemeType(listes: string[][]): number {
+  const tous = listes.filter((l) => l.includes("*")).length;
+  const compte = new Map<string, number>();
+  for (const l of listes) if (!l.includes("*")) for (const t of new Set(l)) compte.set(t, (compte.get(t) ?? 0) + 1);
+  return tous + Math.max(0, ...compte.values());
+}
+
 /** Les permanents qui correspondent au filtre, vus depuis la source. */
 function permanentsMatching(g: GameState, filter: PermFilter, source: CardInstance): CardInstance[] {
   return battlefield(g).filter((c) => matchesFilter(g, c, filter, source));

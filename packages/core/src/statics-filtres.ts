@@ -126,6 +126,12 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const th = parseInt(exactPT[3]!, 10);
     return base && !base.exactPT ? { ...base, exactPT: { power: p, toughness: th } } : null;
   }
+  // Shared Triumph, Plague Engineer : « [all] creatures of the chosen type [your opponents control] ».
+  const duType = /^(?:(?:all|each) )?(.+?)(?: (your opponents control|on the battlefield))? of the chosen (?:creature )?type(?: (your opponents control|on the battlefield))?$/i.exec(t);
+  if (duType && !/\byou (?:control|own)$/i.test(duType[1]!)) {
+    const base = parsePermanentSubject(`${duType[1]!} ${duType[2] ?? duType[3] ?? "on the battlefield"}`);
+    return base && !base.chosenType ? { ...base, chosenType: true } : null;
+  }
   // « Commanders you control have protection from everything » (903.3).
   if (/^commanders you control$/i.test(t)) return { types: [], commander: true, whose: "you" };
   // « Creatures with flying your opponents control » : le mot-clé avant le contrôleur.
@@ -478,7 +484,7 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     if (pt[3]) {
       if (perCount) return null;
       // Knight of New Alara : « gets +1/+1 for each of its colors » (chaque permanent touché compte les siennes).
-      const c: CountSpec | null = /^of its colors$/i.test(pt[3]) ? { kind: "ownColors" } : parseCount(pt[3]);
+      const c: CountSpec | null = /^of its colors$/i.test(pt[3]) ? { kind: "ownColors" } : /^of its creature types, to a maximum of \d+$/i.test(pt[3]) ? { kind: "typesDeLObjet", max: parseInt(/\d+$/.exec(pt[3])![0], 10) } : parseCount(pt[3]);
       if (!c) return null;
       perCount = c;
     }
@@ -558,6 +564,11 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
   line = line.replace(/^Your commander gets /, "Commanders you own get ").replace(/^Your commander has /, "Commanders you own have ");
   // Toxrill : « Creatures you don't control » (sans équipes : les permanents des adversaires).
   line = line.replace(/\b(creatures|permanents|artifacts|enchantments|lands) you don't control\b/i, "$1 your opponents control");
+  // Coat of Arms : « Each creature gets … » = « Creatures get … » ; Lifecraft Engine : « Each creature you control of the chosen type other than ~ gets … ».
+  line = line.replace(/^Each creature gets /, "Creatures on the battlefield get ").replace(/^Each (creature you control of the chosen type) other than (?:~|this [A-Za-z]+) gets /, "Other creatures you control of the chosen type get ");
+  // Shared Triumph, Engineered Plague, Plague Engineer : « [All] creatures of the chosen type [your opponents control] get … » (sans contrôleur : tout le champ de bataille).
+  const duType = /^(?:all )?((?:other )?creatures) of the chosen type( your opponents control)? ((?:gets?|ha(?:s|ve)) .+)$/i.exec(line);
+  if (duType) return parseAnthem(`${duType[1]!}${duType[2] ?? " on the battlefield"} of the chosen type ${duType[3]!}`, noQuoted);
   // Gravitational Shift, Crovax : « Creatures with flying get +1/+1 », « Other white creatures get +1/+1 » (tous les permanents du champ de bataille).
   const bare = /^((?:other )?(?:(?:white|blue|black|red|green|non[a-z]+) )?(?:creatures|lands|artifacts|enchantments))( with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|defender))? (gets? .+|ha(?:s|ve) .+|can attack as though .+)$/i.exec(line);
   if (bare) return parseAnthem(`${bare[1]!} on the battlefield${bare[2] ?? ""} ${bare[3]!}`, noQuoted);

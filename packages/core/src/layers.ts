@@ -1,3 +1,4 @@
+import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { isActivePlayer } from "./modes.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 /**
@@ -14,7 +15,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
  */
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
-import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition } from "./statics.js";
+import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { CardData, CardInstance, ContinuousEffect, GameState, PlayerId } from "./types.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
@@ -128,7 +129,7 @@ function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
     // Carte à double face sans `colors` au niveau de la carte (Jorn // Kaldring) : couleurs de la face, ou à défaut celles de son coût de mana (105.2).
     colors: face?.colors ?? ((data.colors?.length ?? 0) > 0 || !face ? data.colors ?? [] : [...new Set((face.manaCost.match(/\{[^}]*\}/g) ?? []).flatMap((sym) => [...sym.matchAll(/[WUBRG]/g)].map((m) => m[0])))]),
     station: /^Station\b/m.test(oracleText),
-    changeling: RE_CREATURE_KINDRED.test(typeLine) && /^Changeling\b/m.test(oracleText),
+    changeling: RE_CREATURE_KINDRED.test(typeLine) && RE_CHANGELIN.test(oracleText),
     devoid: /^Devoid\b/m.test(oracleText),
     parsedType: gele(parseTypeLine(typeLine)),
   };
@@ -375,6 +376,13 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     if (n === undefined) bySrc.set(src.instanceId, (n = countValue(g, spec, src)));
     return n;
   };
+  /** Les décomptes propres à la créature touchée : ses types, les autres créatures qui en partagent un avec elle (types après la couche 4). */
+  const parObjet = (spec: CountSpec, o: CardState, oid: string, src: CardInstance): number | undefined => {
+    if (spec.kind !== "partageurs" && spec.kind !== "typesDeLObjet") return undefined;
+    const siens = typesDeCreatureDe(o);
+    if (spec.kind === "typesDeLObjet") return siens.includes("*") ? spec.max : Math.min(spec.max, siens.length);
+    return Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.instanceId !== oid && matchesFilter(g, c, spec.filter, src) && partagentUnType(siens, c.faceDown ? [] : typesDeCreatureDe(characteristicsBeforePT(g, c)))).length;
+  };
   /** « as long as you control N or more … » : le décompte s'arrête dès N atteint (même réponse, moins de permanents évalués). */
   const atLeast = (spec: CountSpec, src: CardInstance, min: number): boolean => {
     let bySrc = w.counts.get(spec);
@@ -451,6 +459,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           const add = s.addTypes;
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
+        if (s.everyCreatureType) out.push({ id: `${id}:tousTypes`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, allCreatureTypes: true }) });
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.lose && s.lose.length > 0) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: loseKeywords(s.lose) });
         if (s.grantText) {
@@ -476,7 +485,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             exists,
             affects: (w) => ((!s.ifCreature || w.get(host)?.types.includes("Creature")) && hostOk(w) ? hostIds : []),
             apply: (o) => {
-              const times = s.perCount ? count(s.perCount, src) : 1;
+              const times = s.perCount ? (parObjet(s.perCount, o, host, src) ?? count(s.perCount, src)) : 1;
               return addPt(s.power * times, s.toughness * times)(o);
             },
           });
@@ -529,7 +538,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             affects: applies, affectsOne: appliesOne,
             apply: (o, _w, oid) => {
               const pc = s.perCount;
-              const times = pc ? (pc.kind === "ownCounters" ? (g.cards[oid]?.counters[pc.counter] ?? 0) : pc.kind === "ownColors" ? o.colors.length : count(pc, src)) : 1;
+              const times = pc ? (pc.kind === "ownCounters" ? (g.cards[oid]?.counters[pc.counter] ?? 0) : pc.kind === "ownColors" ? o.colors.length : (parObjet(pc, o, oid, src) ?? count(pc, src))) : 1;
               return addPt(s.power * times, s.toughness * times)(o);
             },
           });
@@ -556,6 +565,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             apply: (o) => {
               let out = o;
               if (s.addTypes) out = { ...out, types: [...new Set([...out.types, ...s.addTypes])] };
+              if (s.remplaceTypesCreature && addSubtypes.length > 0) out = { ...out, changeling: false, allCreatureTypes: false, subtypes: out.subtypes.filter((t) => !isCreatureSubtype(t)) };
               if (addSubtypes.length > 0) out = { ...out, subtypes: [...new Set([...out.subtypes, ...addSubtypes])] };
               if (s.setSubtypes) {
                 const landTypes = s.setSubtypes.filter((t) => BASIC_LAND_TYPES.includes(t));
@@ -622,6 +632,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             const add = s.addTypes;
             out.push({ id: `${id}:types`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
           }
+          if (s.everyCreatureType) out.push({ id: `${id}:tousTypes`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, allCreatureTypes: true }) });
           if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
           if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
         }
@@ -728,6 +739,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       const replace = !!e.mod.replaceCreatureTypes;
       const all = !!e.mod.allCreatureTypes;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...(replace ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes), ...add])], ...(replace ? { changeling: false, allCreatureTypes: false } : {}), ...(all ? { allCreatureTypes: true } : {}) }) });
+    } else if (e.mod.kind === "typesTerrain") {
+      const { types, enPlus } = e.mod;
+      // 305.7 : sans « in addition », ses types de terrain sont remplacés et ses capacités imprimées disparaissent.
+      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => (!o.types.includes("Land") ? o : { ...o, subtypes: [...new Set([...(enPlus ? o.subtypes : o.subtypes.filter((t) => !isLandSubtype(t))), ...types])], ...(enPlus ? {} : { noPrinted: true }) }) });
     } else if (e.mod.kind === "setCardTypes") {
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...types], subtypes: types.includes("Creature") ? o.subtypes : o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });

@@ -44,6 +44,19 @@ export type EffectPart10 =
    * `attaque` : engagé et attaquant (508.4) ; `joueurs` : un jeton par joueur désigné, qui l'attaque. `haste` : « It gains haste », pour la durée `duration`.
    */
   | { type: "jetonsCopies"; de: OrigineCopie; target?: number; player?: number; qui?: Who | "controleur"; nombre?: Amount; except?: CopyExcept; tapped?: true; attaque?: true | { joueurs: Who }; haste?: boolean; /** « exile … . If you do, create … » : seulement si une carte vient d'être exilée. */ siExile?: true; /** « a card exiled with ~ » : une seule des cartes exilées, au choix. */ une?: true }
+  /**
+   * « Choose a creature type » à la résolution (608.2d) : le choix devient le type choisi de la capacité ou du sort (`chosenType`).
+   * `sauf` : « other than Wall » ; `terrain` : « choose a basic land type » ; `contre` : l'effet nuit aux créatures de ce type (conseil par défaut).
+   */
+  | { type: "choixType"; terrain?: true; sauf?: string; contre?: true }
+  /**
+   * Changer les types de créature (couche 4) : « becomes the creature type of your choice » (`mode: "choisi"`), « gains all creature types » (`tous`),
+   * « loses all creature types » (`aucun`). Sur la cible `target` (`each` : et les suivantes), la source, le permanent enchanté, l'objet de
+   * l'événement, ou le groupe `filter` (fixé à la résolution, 611.2c ; `ofTarget` : celui du joueur ciblé). `enPlus` : « in addition to its other types ».
+   */
+  | { type: "changerTypes"; mode: "choisi" | "tous" | "aucun"; target?: number; each?: boolean; sur?: "source" | "hote" | "event"; filter?: PermanentFilter; player?: number; enPlus?: true; duration?: "forever" | "untilYourNextTurn" }
+  /** Sea Snidd : « Target land becomes the basic land type of your choice until end of turn » (305.7 : sans `enPlus`, il perd ses capacités imprimées). */
+  | { type: "changerTerrain"; target?: number; each?: boolean; filter?: PermanentFilter; enPlus?: true; duration?: "forever" }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
   | { type: "changerDePlan" };
 
