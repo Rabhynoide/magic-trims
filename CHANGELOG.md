@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Le mana dépensé pour lancer un sort compte : Adamant, Opus et « si {W}{U} a été dépensé pour lancer ce sort » sont gérés (31 cartes de plus, dont Colorstorm Stallion, Slaying Fire, Vantress Paladin) (PR 952).
 - Les capacités « Any player may activate this ability » se lisent et s'activent par n'importe quel joueur (31 cartes de plus, dont Flailing Ogre, Saproling Cluster, Mana Cache) ; le menu d'une carte adverse propose « Activer … (capacité activable par tous) » (PR 951).
 - 24 cartes de plus sont gérées (23 658 jouables en Commander) : on peut maintenant doubler la force ou l'endurance d'une créature (la sienne, celle qui attaque, une cible, un groupe), les points de vie, les marqueurs sur plusieurs cibles, le mana non dépensé (Doubling Cube), et doubler les blessures infligées par un groupe de sources (Absorbing Man and Titania, Raphael, Collective Inferno, Obosh). Moteur 232 (PR 950).
 - **Correctif : « Put a +1/+1 counter on target creature, then double the number of +1/+1 counters on it »** (Growth Curve, Visions of Dominance, Study the Classics) double bien les marqueurs de la créature ciblée. Moteur 232 (PR 950).
