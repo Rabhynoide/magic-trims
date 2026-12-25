@@ -140,7 +140,9 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     for (let i = result.targets.length - 1; i >= 0; i--) if (result.targets[i]!.player && !result.targets[i]!.permanent) return i;
     return -1;
   };
-  const player = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
+  const playerLu = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
+  // « You draw X cards and lose X life, where X is … » : le « where X is » ne remplaçait que le dernier X, le premier restait le X payé (Painful Truths) : phrase relue en deux propositions.
+  const player = playerLu && /, where X is /i.test(s) && playerLu.some((e) => /"(?:count|amount)":"-?X"/.test(JSON.stringify(e))) ? null : playerLu;
   // Quantité en facteur (effects-quantities.ts) : « … for each … », « …, where X is … » : la phrase relue sans sa quantité.
   c.readAfterOther = index > 0;
   const factored = player ? null : parseFactoredQuantity(s, readAlone);

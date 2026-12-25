@@ -362,8 +362,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (/^you may discard up to \w+ cards?\. If you do, draw that many cards\.?$/i.test(text)) return { effects: parseSpellEffects(text, "~"), optional: false };
   // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
-  // Uncover the Moon-Letters : « you may draw X cards, where X is …. If you do, discard two cards. » (accepter = piocher, puis défausser).
-  const mayDrawDiscard = /^you may draw (.+?)\. If you do, discard (two|three|four|\d+) cards\.?$/i.exec(text);
+  // Uncover the Moon-Letters : « you may draw X cards, where X is …. If you do, discard two cards. » (accepter = piocher, puis défausser) ; Transcendent Archaic : « If you draw one or more cards this way » (approximation : avec X = 0, la défausse a lieu quand même).
+  const mayDrawDiscard = /^you may draw (.+?)\. If you (?:do|draw one or more cards this way), discard (two|three|four|\d+) cards\.?$/i.exec(text);
   if (mayDrawDiscard && /^(?:X cards, where X is |(?:a|two|three) cards?(?: for each .+)?$)/i.test(mayDrawDiscard[1]!)) {
     const parsed = parseSpellEffects(`Draw ${mayDrawDiscard[1]!}. Discard ${mayDrawDiscard[2]!} cards.`, "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };

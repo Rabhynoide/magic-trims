@@ -1,0 +1,1148 @@
+{
+ "lot": "converge-1",
+ "titre": "Converge et « where X is », lot 1",
+ "moteur": 237,
+ "cartes": [
+  {
+   "carte": {
+    "id": "54050442-c9b1-481a-a1cd-77c147e9013e",
+    "oracleId": "51042581-4add-4487-a1b6-85446539b975",
+    "name": "Age of Ultron",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Saga",
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — For each opponent, destroy up to one target nonartifact creature that player controls.\nII — For each opponent, you create a 2/2 colorless Robot Villain artifact creature token.\nIII — Artifact creatures you control gain deathtouch until end of turn. Put a +1/+1 counter on each of them.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "41",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "I — For each opponent, destroy up to one target nonartifact creature that player controls.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature non-artefact d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [
+            "artifact"
+           ],
+           "controller": "opponent"
+          },
+          "upTo": true,
+          "perOpponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "exileTargets",
+          "first": 0,
+          "draw": false,
+          "destroy": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "II — For each opponent, you create a 2/2 colorless Robot Villain artifact creature token.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         2
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "opponents"
+            }
+           }
+          },
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [],
+           "subtypes": [
+            "Robot",
+            "Villain"
+           ],
+           "keywords": [],
+           "artifact": true
+          },
+          "tapped": false,
+          "who": "you"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "III — Artifact creatures you control gain deathtouch until end of turn. Put a +1/+1 counter on each of them.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         3
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "alsoTypes": [
+            "creature"
+           ]
+          },
+          "keywords": [
+           "deathtouch"
+          ]
+         },
+         {
+          "type": "counterEvent",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d357d997-9d4e-4ade-81f2-37629853f13a",
+    "oracleId": "863cbd12-da20-456e-8698-06fba4d9bd5c",
+    "name": "Arcane Omens",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Converge — Target player discards X cards, where X is the number of colors of mana spent to cast this spell.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Converge"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "73",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "countAmount": {
+        "q": {
+         "colorsSpent": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "409c226b-ef01-4ccd-b23e-d94bdc1e4aa5",
+    "oracleId": "1f1ad44c-1811-40e3-976b-03f19866abd5",
+    "name": "Assemble the Entmoot",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "Creatures you control have reach.\nSacrifice this enchantment: Create three tapped X/X green Treefolk creature tokens, where X is the amount of life you gained this turn. Put a reach counter on each of them.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "36",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this enchantment: Create three tapped X/X green Treefolk creature tokens, where X is the amount of life you gained this turn. Put a reach counter on each of them.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 3,
+          "token": {
+           "power": "X",
+           "toughness": "X",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Treefolk"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": true,
+          "sizeX": {
+           "q": {
+            "count": {
+             "kind": "lifeGainedThisTurn"
+            }
+           }
+          }
+         },
+         {
+          "type": "counterEvent",
+          "kind": "reach",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [
+        "reach"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e3399260-a81a-475c-9b87-1efb1a13f8d6",
+    "oracleId": "67183256-23cc-4af5-991e-d7148e942c63",
+    "name": "Bring to Light",
+    "manaCost": "{3}{G}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Converge — Search your library for a creature, instant, or sorcery card with mana value less than or equal to the number of colors of mana spent to cast this spell, exile that card, then shuffle. You may cast that card without paying its mana cost.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Converge"
+    ],
+    "commanderLegality": "legal",
+    "set": "2x2",
+    "collectorNumber": "188",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "creature"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "colorsSpent": true
+             }
+            }
+           }
+          },
+          {
+           "mots": [
+            "instant"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "colorsSpent": true
+             }
+            }
+           }
+          },
+          {
+           "mots": [
+            "sorcery"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "colorsSpent": true
+             }
+            }
+           }
+          }
+         ],
+         "max": 1
+        }
+       ]
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "exile"
+      },
+      {
+       "type": "topShuffle"
+      },
+      {
+       "type": "castFree",
+       "from": "thisWay",
+       "filter": {}
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c35e9d13-ee4b-42f1-a154-18ab32947ad3",
+    "oracleId": "feb9cce1-6c3c-4e04-93ee-d646a888bc29",
+    "name": "Exert Influence",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Converge — Gain control of target creature if its power is less than or equal to the number of colors of mana spent to cast this spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Converge"
+    ],
+    "commanderLegality": "legal",
+    "set": "bfz",
+    "collectorNumber": "77",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "takeControl",
+       "target": 0,
+       "duration": "forever",
+       "ifTargetIs": {
+        "target": 0,
+        "maxStat": {
+         "stat": "power",
+         "amount": {
+          "q": {
+           "colorsSpent": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fa4fc5b1-6666-4c60-898f-f927212c7923",
+    "oracleId": "14596108-a8ed-4e68-b787-d655b28bdab4",
+    "name": "Mythos of Brokkos",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "If {U}{B} was spent to cast this spell, search your library for a card, put that card into your graveyard, then shuffle.\nReturn up to two permanent cards from your graveyard to your hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "168",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [],
+       "to": "graveyard",
+       "reveal": false,
+       "ifManaSpent": {
+        "symbols": "UB"
+       }
+      },
+      {
+       "type": "shuffle"
+      },
+      {
+       "type": "reprendreCartes",
+       "who": "you",
+       "count": 2,
+       "auPlus": true,
+       "types": [
+        "permanent"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "066c8f63-52e6-475e-8d27-6ee37e92fc05",
+    "oracleId": "680a3e17-5144-4e97-bc59-9f5fc3ad6514",
+    "name": "Pako, Arcane Retriever",
+    "manaCost": "{3}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Elemental Dog",
+    "oracleText": "Partner with Haldan, Avid Arcanist\nHaste\nWhenever Pako attacks, exile the top card of each player's library and put a fetch counter on each of them. Put a +1/+1 counter on Pako for each noncreature card exiled this way.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Partner with",
+     "Haste",
+     "Partner"
+    ],
+    "commanderLegality": "legal",
+    "set": "c20",
+    "collectorNumber": "13",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Partner with Haldan, Avid Arcanist",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "search",
+          "types": [],
+          "to": "hand",
+          "reveal": true,
+          "who": {
+           "target": 0
+          },
+          "names": [
+           "Haldan, Avid Arcanist"
+          ]
+         },
+         {
+          "type": "shuffle",
+          "who": {
+           "target": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Pako attacks, exile the top card of each player's library and put a fetch counter on each of them. Put a +1/+1 counter on Pako for each noncreature card exiled this way.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "all",
+          "count": 1
+         },
+         {
+          "type": "counterEvent",
+          "kind": "fetch",
+          "count": 1
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": {
+           "q": {
+            "thisWay": {
+             "to": "exile",
+             "notTypes": [
+              "Creature"
+             ]
+            }
+           }
+          },
+          "suite": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "825969b9-3c70-4fca-8cab-696e9ca7cdb2",
+    "oracleId": "2cb98ca9-d7bb-416b-a17e-ee5f8e4d78f2",
+    "name": "Prismatic Ending",
+    "manaCost": "{X}{W}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Converge — Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Converge"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "25",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0,
+       "ifTargetIs": {
+        "target": 0,
+        "maxStat": {
+         "stat": "manaValue",
+         "amount": {
+          "q": {
+           "colorsSpent": true
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "34cf7931-d086-496e-98dc-5daa60e01f5b",
+    "oracleId": "64ab6dfe-ed87-47ec-afd5-a7f2e7e6bbd2",
+    "name": "Rending Vines",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Destroy target artifact or enchantment if its mana value is less than or equal to the number of cards in your hand.\nDraw a card.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "143",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou enchantement",
+       "permanent": {
+        "types": [
+         "artifact",
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0,
+       "ifTargetIs": {
+        "target": 0,
+        "maxStat": {
+         "stat": "manaValue",
+         "amount": "hand"
+        }
+       }
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fc4c7fa2-aebb-4636-9afd-f1010c923316",
+    "oracleId": "3b6fb13b-f126-4697-90a1-64b14ffcecd6",
+    "name": "Snarl Song",
+    "manaCost": "{5}{G}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Converge — Create two 0/0 green and blue Fractal creature tokens. Put X +1/+1 counters on each of them and you gain X life, where X is the number of colors of mana spent to cast this spell.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Converge"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "161",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 2,
+       "token": {
+        "power": "0",
+        "toughness": "0",
+        "colors": [
+         "G",
+         "U"
+        ],
+        "subtypes": [
+         "Fractal"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "counterEvent",
+       "kind": "+1/+1",
+       "count": 1,
+       "times": {
+        "q": {
+         "colorsSpent": true
+        }
+       }
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": {
+        "q": {
+         "colorsSpent": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "44d23652-077e-4c1f-b640-b284685db911",
+    "oracleId": "73122880-d7f4-422f-a336-18773bcb7bfe",
+    "name": "Summon: Knights of Round",
+    "manaCost": "{6}{W}{W}",
+    "manaValue": 8,
+    "typeLine": "Enchantment Creature — Saga Knight",
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after V.)\nI, II, III, IV — Create three 2/2 white Knight creature tokens.\nV — Ultimate End — Other creatures you control get +2/+2 until end of turn. Put an indestructible counter on each of them.\nIndestructible",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Indestructible"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "36",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "I, II, III, IV — Create three 2/2 white Knight creature tokens.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1,
+         2,
+         3,
+         4
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 3,
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Knight"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "V — Ultimate End — Other creatures you control get +2/+2 until end of turn. Put an indestructible counter on each of them.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         5
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [],
+          "power": 2,
+          "toughness": 2,
+          "others": true
+         },
+         {
+          "type": "counterEvent",
+          "kind": "indestructible",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1624c680-502b-474a-b9b2-888fe3ca008c",
+    "oracleId": "fdd4b3a9-83ce-41bf-82e2-7808657e2c09",
+    "name": "Transcendent Archaic",
+    "manaCost": "{7}",
+    "manaValue": 7,
+    "typeLine": "Creature — Avatar",
+    "oracleText": "Vigilance\nConverge — When this creature enters, you may draw X cards, where X is the number of colors of mana spent to cast this spell. If you draw one or more cards this way, discard two cards.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Vigilance",
+     "Converge"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "5",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Converge — When this creature enters, you may draw X cards, where X is the number of colors of mana spent to cast this spell. If you draw one or more cards this way, discard two cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 2,
+          "drawFirst": {
+           "q": {
+            "colorsSpent": true
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "55724dab-93c8-4a7f-89c2-13e94820635b",
+    "oracleId": "6de489bf-6922-4f97-8001-efa8cb5a27cb",
+    "name": "Uncle's Musings",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Converge — Return up to X permanent cards from your graveyard to your hand, where X is the number of colors of mana spent to cast this spell.\nExile Uncle's Musings.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Converge"
+    ],
+    "commanderLegality": "legal",
+    "set": "tle",
+    "collectorNumber": "73",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "reprendreCartes",
+       "who": "you",
+       "count": {
+        "q": {
+         "colorsSpent": true
+        }
+       },
+       "auPlus": true,
+       "types": [
+        "permanent"
+       ]
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "29906eca-0823-4cd6-890f-e5b93cc50a11",
+    "oracleId": "4649991c-4f2c-49c8-9e18-d0ae36328553",
+    "name": "Unified Strike",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Exile target attacking creature if its power is less than or equal to the number of Soldiers on the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ons",
+    "collectorNumber": "58",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature attaquant(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attacking"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0,
+       "ifTargetIs": {
+        "target": 0,
+        "maxStat": {
+         "stat": "power",
+         "amount": {
+          "perPermanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "subtype": "Soldier"
+          },
+          "all": true
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  }
+ ]
+}

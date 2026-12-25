@@ -1,7 +1,7 @@
 {
  "lot": "decomptes-etat-1",
  "titre": "Décomptes de l'état de la partie, lot 1",
- "moteur": 217,
+ "moteur": 237,
  "cartes": [
   {
    "carte": {
@@ -3565,7 +3565,14 @@
          {
           "type": "draw",
           "who": "you",
-          "count": "X"
+          "count": {
+           "q": {
+            "count": {
+             "kind": "opponentsCombatDamagedBy",
+             "orSubtype": "Dragon"
+            }
+           }
+          }
          },
          {
           "type": "life",

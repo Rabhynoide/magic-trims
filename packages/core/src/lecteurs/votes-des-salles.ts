@@ -16,7 +16,7 @@ import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
 const COULEURS = ["white", "blue", "black", "red", "green"];
-const TYPES_CARTE = /^(?:creature|artifact|enchantment|land|planeswalker|battle|instant|sorcery)$/i;
+const TYPES_CARTE = /^(?:permanent|creature|artifact|enchantment|land|planeswalker|battle|instant|sorcery)$/i;
 
 /**
  * Tournures des votes et des dés ramenées aux formes lues ailleurs, avant le découpage en phrases (une condition ou un nombre de votes porte

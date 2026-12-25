@@ -250,9 +250,9 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (!filter || !q) return null;
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}) }), kind: m[1]!, count: 0, x: q }];
   }
-  // Deekah, Fractal Theorist : « Put X +1/+1 counters on it, where X is that spell's mana value. » ; Lattice Library : « Put a number of +1/+1 counters
+  // Deekah, Fractal Theorist : « Put X +1/+1 counters on it, where X is that spell's mana value. » ; Snarl Song : « … on each of them » (les jetons créés juste avant) ; Lattice Library : « Put a number of +1/+1 counters
   // on it equal to the number of study counters on ~. » (« it » : le jeton créé juste avant, ou l'objet de l'événement).
-  if ((m = /^put (?:X (\+1\/\+1|-1\/-1) counters on it, where X is|a number of (\+1\/\+1|-1\/-1) counters on it equal to) (.+)$/i.exec(s)) && lastTarget() < 0) {
+  if ((m = /^put (?:X (\+1\/\+1|-1\/-1) counters on (?:it|each of them), where X is|a number of (\+1\/\+1|-1\/-1) counters on it equal to) (.+)$/i.exec(s)) && lastTarget() < 0) {
     const q = quantityOf(m[3]!, -1);
     if (!q) return null;
     return [{ type: "counterEvent", kind: (m[1] ?? m[2])!, count: 1, times: q }];
