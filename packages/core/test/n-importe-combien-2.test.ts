@@ -43,3 +43,15 @@ describe("« any number of », lot 2 : lectures", () => {
     expect(r.effects[0]).toMatchObject({ type: "bounce", fromIndex: true });
   });
 });
+
+describe("« any number of », lot 3 : lectures", () => {
+  it("Magnetic Mountain : le joueur de l'entretien dégage des créatures en payant chacune", () => {
+    const r = lire("That player may choose any number of tapped blue creatures they control and pay {4} for each creature chosen this way. If the player does, untap those creatures.");
+    expect(r.unknown).toEqual([]);
+    expect(r.effects[0]).toMatchObject({ type: "untapPaying", cost: "{4}", filter: { colors: ["U"] } });
+  });
+  it("Eerie Ultimatum et Seasons Past : autant de cartes que voulu, noms ou valeurs de mana différents", () => {
+    expect(lire("Return any number of permanent cards with different names from your graveyard to the battlefield.").effects[0]).toMatchObject({ type: "returnChoose", any: "names", to: "battlefield" });
+    expect(lire("Return any number of cards with different mana values from your graveyard to your hand.").effects[0]).toMatchObject({ type: "returnChoose", any: "manaValues", kinds: [] });
+  });
+});

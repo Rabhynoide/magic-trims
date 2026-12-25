@@ -294,6 +294,14 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   if (picking) {
     const choice = picking.cardChoice!;
     // « Counter unless pays » (118.3) : ne payer que si le mana disponible couvre le coût, sinon ne rien payer (le sort est contré).
+    // Magnetic Mountain : autant de créatures que le mana disponible permet de payer (la plus grande sélection acceptée).
+    if (choice.payManaPer) {
+      for (let k = choice.options.length; k >= 1; k--) {
+        const pay: GameAction = { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options.slice(0, k) };
+        if (accepted(g, botId, pay)) return pay;
+      }
+      return { type: "chooseCards", cardId: picking.instanceId, cardIds: [] };
+    }
     if (choice.payMana) {
       const pay: GameAction = { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options.slice(0, 1) };
       return accepted(g, botId, pay) ? pay : { type: "chooseCards", cardId: picking.instanceId, cardIds: [] };
@@ -320,6 +328,10 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     if (choice.differentNames) {
       const named = choice.options.filter((id, i) => choice.options.findIndex((o) => g.cardData[g.cards[o]!.cardId]?.name === g.cardData[g.cards[id]!.cardId]?.name) === i).slice(0, choice.max);
       return { type: "chooseCards", cardId: picking.instanceId, cardIds: named };
+    }
+    if (choice.differentManaValues) {
+      const valued = choice.options.filter((id, i) => choice.options.findIndex((o) => g.cardData[g.cards[o]!.cardId]?.manaValue === g.cardData[g.cards[id]!.cardId]?.manaValue) === i).slice(0, choice.max);
+      return { type: "chooseCards", cardId: picking.instanceId, cardIds: valued };
     }
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer

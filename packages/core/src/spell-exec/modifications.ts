@@ -95,6 +95,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${caster.name} et ses permanents ont la défense talismanique contre ${effect.colors.map((c) => names[c]).join(" et ")} jusqu'à la fin du tour.`);
       break;
     }
+    case "untapPaying": {
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield" || !c.tapped) continue;
+        untap(g, c);
+        log(g, null, `${cardName(g, liveCard(g, c))} est dégagé(e).`);
+      }
+      break;
+    }
     case "untapChosen": {
       const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((x) => x?.zone === "battlefield" && matchesPermanent(g, x, effect.filter, caster.id));
       if (!picked) break;

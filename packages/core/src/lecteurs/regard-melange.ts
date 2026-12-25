@@ -264,6 +264,11 @@ export function lireRegardMelange(c: Lecture): boolean {
     result.effects.push({ type: "castExiledWith", types: [m[1]!.toLowerCase()] });
     return true;
   }
+  // Eerie Ultimatum, Seasons Past : « Return any number of permanent cards with different names from your graveyard to the battlefield. », « … cards with different mana values from your graveyard to your hand. »
+  if ((m = /^return any number of (?:(permanent|creature|artifact|enchantment|land) )?cards? with different (names|mana values) from your graveyard (to your hand|to the battlefield)$/i.exec(s))) {
+    result.effects.push({ type: "returnChoose", kinds: m[1] ? [{ type: m[1].toLowerCase() }] : [], any: /names/i.test(m[2]!) ? "names" : "manaValues", ...(/hand/i.test(m[3]!) ? {} : { to: "battlefield" as const }) });
+    return true;
+  }
   // Tyvar, Jubilant Brawler : « you may return a creature card with mana value 2 or less from your graveyard to the battlefield. »
   if ((m = /^you may return an? ([a-z]+) card with mana value (\d+) or less from your graveyard to the battlefield$/i.exec(s)) && CARD_TYPES.includes(m[1]!.toLowerCase())) {
     result.effects.push({ type: "returnChoose", kinds: [{ type: m[1]!.toLowerCase() }], to: "battlefield", maxMv: parseInt(m[2]!, 10), optional: true });

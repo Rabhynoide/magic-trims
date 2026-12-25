@@ -148,7 +148,7 @@ export type EffectPart4 =
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
    */
   /** Tyvar : « you may return a creature card with mana value 2 or less from your graveyard to the battlefield » (`to`, `maxMv`, `optional`). */
-  | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean; to?: "hand" | "battlefield"; maxMv?: number; optional?: boolean; /** Teval : « to the battlefield tapped ». */ tapped?: boolean }
+  | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean; to?: "hand" | "battlefield"; maxMv?: number; optional?: boolean; /** Teval : « to the battlefield tapped ». */ tapped?: boolean; /** Eerie Ultimatum, Seasons Past : « any number of … cards with different names / mana values » : autant de cartes que voulu, deux à deux différentes. */ any?: "names" | "manaValues" }
   /** T'Chaka : après une meule, une carte du type demandé parmi les cartes meulées peut aller en main. */
   /** Mole Module : « onto the battlefield » (`to`, `tapped`) ; Transwarp Hub : « up to two artifact cards » (`max`). */
   | { type: "takeMilled"; types: string[]; to?: "battlefield"; tapped?: boolean; max?: number; /** Your Mistake Is My Triumph : « Each player mills three cards. Then you put a permanent card from among the milled cards onto the battlefield under your control » (parmi les cartes de tous les joueurs, prise obligatoire). */ fromAll?: boolean }
