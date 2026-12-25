@@ -503,6 +503,20 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const core = parsePermanentFilterCore(text);
   if (core) return core;
   const t = text.trim();
+  // « nonland permanents you own and control » : propriétaire et contrôleur sont toi (Yorion).
+  const possede = /^(.+?) you own and control$/.exec(t);
+  if (possede) {
+    const inner = parsePermanentFilter(`${possede[1]!} you control`);
+    if (inner && inner.owner === undefined) return { ...inner, owner: "you" };
+  }
+  // « artifacts, enchantments, and/or tokens » : une liste de types qui finit par « tokens » (jeton de n'importe quel type).
+  const etJetons = /^(.+?),? (?:and\/or|or|and) tokens$/.exec(t);
+  if (etJetons) {
+    const inner = parsePermanentFilter(etJetons[1]!);
+    if (inner && !inner.anyOf && !inner.token && inner.types.length > 0 && Object.keys(inner).every((k) => k === "types" || k === "notTypes")) {
+      return { types: [], notTypes: [], anyOf: [{ types: inner.types, notTypes: inner.notTypes }, { types: [], notTypes: [], token: true }] };
+    }
+  }
   // Rakdos, the Showstopper : « creature that isn't a Demon, Devil, or Imp » (aucun de ces sous-types, comme « except for … »).
   const notOf = /^(.+?) that (?:isn't|aren't|is not|are not) (?:an? )?([A-Z][a-z]+(?:(?:, | or | and |, or |, and )[A-Z][a-z]+s?)*)$/.exec(t);
   if (notOf) {
@@ -820,6 +834,8 @@ function thresholdAmountSupported(a: Amount): boolean {
   if ("perPermanent" in a) return a.ofPlayer === undefined;
   if (!("q" in a)) return false;
   if ("stat" in a.q) return a.q.of === "self";
+  // Undergrowth : « the number of creature cards in your graveyard » (le cimetière du lanceur, sans cible).
+  if ("graveyard" in a.q) return a.q.graveyard.of === undefined;
   return "count" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || "manaSpentOnSource" in a.q || "snowSpent" in a.q || "symbolsSpent" in a.q || "originSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
 }
 

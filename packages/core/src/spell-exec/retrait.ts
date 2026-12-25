@@ -571,6 +571,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (!c || c.zone !== "battlefield") continue;
         const moved = moveCardTo(g, id, "exile", "top");
         state.lastExiled = { id: moved.instanceId, zone: "exile" };
+        if (moved.zone === "exile") noteObject(moved.instanceId);
         if (holder) moved.exiledWith = holder.instanceId;
         log(g, null, `${caster.name} exile ${cardName(g, moved)}${effect.untilLeaves ? ` jusqu'à ce que ${holder ? cardName(g, holder) : sourceName} quitte le champ de bataille` : ""}.`);
         // 610.3c : si la source est déjà partie, la carte revient aussitôt.
@@ -1067,6 +1068,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       const tokenOwners: string[] = [];
+      const blinked: CardInstanceId[] = [];
       for (const i of rangsDepuis(targets, effect.first)) {
         const c = legal[i] ? card(i) : undefined;
         if (!c || c.zone !== "battlefield") continue;
@@ -1102,9 +1104,22 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         }
         const controllerId = c.controllerId;
         const moved = moveCardTo(g, c.instanceId, "exile", "top");
-        if (moved.zone === "exile") noteObject(moved.instanceId);
+        if (moved.zone === "exile") {
+          noteObject(moved.instanceId);
+          blinked.push(moved.instanceId);
+        }
         log(g, null, `${name} est exilé(e).`);
         if (effect.draw) drawCards(g, g.players[controllerId]!, 1);
+      }
+      // Brago : toutes les cartes exilées reviennent ensemble sous le contrôle de leur propriétaire (blink, 400.7 : de nouveaux objets).
+      if (effect.thenReturn) {
+        for (const id of blinked) {
+          const back = g.cards[id];
+          if (!back || back.zone !== "exile" || back.isToken) continue;
+          const name = cardName(g, back);
+          moveCardTo(g, id, "battlefield", "top", { controllerId: back.ownerId });
+          log(g, null, `${name} revient sur le champ de bataille.`);
+        }
       }
       // Curse of the Swine : chaque contrôleur crée un jeton par créature exilée (un jeton exilé cesse d'exister mais compte, 111.7).
       for (const pid of tokenOwners) if (!g.players[pid]!.hasConceded) makeTokens(effect.tokenForController!, [g.players[pid]!], 1, false);

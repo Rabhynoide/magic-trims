@@ -9,7 +9,7 @@ export type EffectPart6 =
   /** Brass Squire : « Attach target Equipment you control to target creature you control. » (`target` : l'Équipement, `to` : la créature). */
   | { type: "attachTargetTo"; target: number; to: number }
   /** Ardenn : « you may attach any number of Auras and Equipment you control to target permanent or player » : les Auras et Équipements sont choisis à la résolution (`to` : la cible). */
-  | { type: "attachAnyNumber"; to: number }
+  | { type: "attachAnyNumber"; /** La cible (indice) ; absente avec `toSelf`. */ to?: number; /** « … any number of Auras and Equipment you control to it » : la source de la capacité. */ toSelf?: boolean; /** Seulement ces sortes d'objets (« any number of Equipment you control ») ; absent : Auras et Équipements. */ kinds?: ("Aura" | "Equipment")[] }
   /** Akiri : « You may unattach an Equipment from a creature you control. If you do, tap that creature and it gains indestructible until end of turn. » (choix à la résolution). */
   | { type: "unattachChosenEquipment" }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */

@@ -4,7 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité.
  * Effets produits : `damageCreaturesOf`, `damageGroup`, `damage`, `damageSelf`, `countersDivided`, `damageDivided`, `life`.
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget, quantiteDeSeuil } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
 import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
@@ -167,6 +167,18 @@ export function lireDegats(c: Lecture): boolean {
     const x = quantityOf(m[3]!, -1);
     if (x) {
       result.effects.push({ type: "distributeAmong", filter: parsePermanentFilter(m[2]!)!, kind: m[1]!, amount: x });
+      return true;
+    }
+  }
+  // Ureni, Undergrowth, Yannik : « ~ deals X damage divided as you choose among any number of target …, where X is Q [as you cast ~] », « Distribute X +1/+1 counters among any number of target …, where X is Q » :
+  // le total est la quantité Q ; le nombre d'emplacements (au plus Q cibles) est fixé en choisissant les cibles (601.2c-d, `maxOf`). Approximation : Q est relue à la résolution (ecarts.md).
+  if ((m = /^(?:undergrowth — )?(?:(?:~|it) deals X damage|distribute X (\+1\/\+1|-1\/-1) counters) (?:divided as you choose )?among (any number of .+?), where X is (.+?)(?: as you (?:cast|activate) (?:~|this (?:spell|ability)))?$/i.exec(s)) && (!!m[1] === /^(?:undergrowth — )?distribute/i.test(s))) {
+    const q = quantityOf(m[3]!, -1);
+    const d = q && quantiteDeSeuil(q) ? dividedTargets("X", m[2]!) : null;
+    if (q && d) {
+      const from = result.targets.length;
+      target({ ...d.spec, anyNumber: true, repeatable: true, maxOf: q });
+      result.effects.push(m[1] ? { type: "countersDivided", from, amount: q, kind: m[1] } : { type: "damageDivided", from, amount: q });
       return true;
     }
   }

@@ -120,7 +120,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     }
     const t = target({ label: spellLabel(spec), spell: spec });
     // Montant variable (Oppressive Will, Spell Rupture) : « {1} for each card in your hand », « {X}, where X is the greatest power among creatures you control ».
-    const per: { amount: Amount; each: number } | null | undefined = m[4]
+    // Seers : « … pays {1} for each card revealed this way » (après « Reveal any number of … cards in your hand »).
+    const revele = result.effects.some((e) => e.type === "revealHandChoose") && m[6] && /^cards? revealed this way$/i.test(m[6]);
+    const per: { amount: Amount; each: number } | null | undefined = revele
+      ? { amount: { q: { revealedCount: true } }, each: parseInt(m[5]!, 10) }
+      : m[4]
       ? payPer(m[4], parseInt(m[3]!, 10))
       : m[6]
         ? payPer(m[6], parseInt(m[5]!, 10))

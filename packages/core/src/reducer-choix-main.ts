@@ -63,6 +63,16 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     card.cardChoice = { index, options, min: count, max: count, label: `Choisis ${plural(count, "carte")} de ta main à ${effect.exileLinked ? "exiler" : "défausser"}` };
     return true;
   }
+  // Seers : « Reveal any number of red cards in your hand. » (les cartes qui correspondent, au choix du lanceur ; aucune carte : rien n'est révélé).
+  if (effect.type === "revealHandChoose") {
+    const options = controller.zones.hand.filter((id) => matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id, card.instanceId));
+    if (options.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les cartes de ta main à révéler (autant que tu veux)" };
+    return true;
+  }
   // Cavalier of Gales : les cartes de la main à remettre sur le dessus.
   if (effect.type === "handToTop") {
     if (effect.drawFirst && !card.drewFirst) {

@@ -9,6 +9,7 @@ import type { Effect, PermanentFilter, Who } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticCondition } from "../statics.js";
 import type { Lecture } from "./contexte.js";
+import { putHandFilter } from "./outils.js";
 
 /** Main révélée, choix de cartes, redirections de blessures : « reveals their hand », « you choose a card from it », échange de texte, coût supplémentaire « tap an untapped … », redirection vers une créature, choix du méchant ciblé. */
 export function lireRevelationRedirection(c: Lecture): boolean {
@@ -20,6 +21,16 @@ export function lireRevelationRedirection(c: Lecture): boolean {
     const who: Who = /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
     result.effects.push({ type: "revealHand", who });
     return true;
+  }
+  // Seers (Ghitu Chronicler…), Siege : « Reveal any number of red cards in your hand. » : le lanceur choisit les cartes révélées ; leur nombre est lu par « cards revealed this way ».
+  if ((m = /^reveal any number of ((?:[a-z]+ |[A-Z][a-z]+ )?(?:and\/or )?[A-Za-z ,\/]*?) cards? (?:in|from) your hand$/i.exec(s))) {
+    const mot = m[1]!.trim();
+    // Une couleur (« red ») se lit comme « red permanent », un sous-type (« Dragon ») comme une carte de ce sous-type, une liste de types telle quelle.
+    const filter = /^[a-z]+$/.test(mot) ? parsePermanentFilter(`${mot} permanent`) : putHandFilter(/^[A-Z][a-z]+$/.test(mot) ? `${mot} permanent` : mot);
+    if (filter) {
+      result.effects.push({ type: "revealHandChoose", filter });
+      return true;
+    }
   }
   // Telepathic Spies, Ingenious Thief : « look at target opponent's hand » (regarder, pas révéler : seul le lanceur voit la main).
   if ((m = /^look at (target opponent|target player)'s hand$/i.exec(s))) {
