@@ -1,6 +1,6 @@
 /** Lecture des quantités variables : « égal à », « pour chaque », X. */
 import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget, setThresholdQuantityParser } from "./effects-filters.js";
-import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
+import { counterKind, damageTarget, parseDamageGroup, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
 import { parseCount, parseXValue } from "./statics.js";
 import { parseChezJoueur, parseNombre } from "./statics-decomptes.js";
@@ -96,11 +96,11 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   let m: RegExpExecArray | null;
   // Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement, ou celui d'un choix scélérat).
   if (/^the number of cards in (?:their|that player's|that opponent's) hand$/i.test(t) && lastTarget < 0) return { q: { eventHand: true } };
-  if ((m = /^(its|that creature's|~'s|this (?:creature|artifact|enchantment|Vehicle)'s|her|his) (power|toughness)$/i.exec(t))) {
+  if ((m = /^(its|(?:that|the) creature's|~'s|this (?:creature|artifact|enchantment|Vehicle)'s|her|his) (power|toughness)$/i.exec(t))) {
     const stat = m[2]!.toLowerCase() as "power" | "toughness";
     if (/^(~'s|this \w+'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
     // Sans cible : la créature de l'événement (Wolverine Riders : « gain life equal to its toughness »).
-    if (/^(?:its|that creature's)$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
+    if (/^(?:its|(?:that|the) creature's)$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   // Death's Presence : « where X is the power of the creature that died » (la créature de l'événement, même avec une cible dans la phrase).
@@ -117,6 +117,11 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };
   // Sans cible, « that permanent's mana value » : l'objet de l'événement déclencheur (Brainstealer Dragon, après le synonyme
   // « enters …, … equal to its mana value ») ; « its » ou « that card's » sans cible restent non lus (souvent une carte révélée ou exilée par l'effet).
+  // Word of Blasting, Kaervek's Purge, Cinder Cloud : « the creature's power », « that Wall's mana value » (la dernière cible, après « Destroy target … »).
+  if (lastTarget >= 0 && (m = /^(?:the|that) ([A-Za-z-]+)'s (power|toughness|mana value)$/i.exec(t)) && !/^(?:spell|card|player|opponent)$/i.test(m[1]!)) {
+    if (/^mana value$/i.test(m[2]!)) return { q: { manaValueOf: lastTarget } };
+    if (/^(?:creature|permanent)$/i.test(m[1]!) || parsePermanentFilter(m[1]!)?.types.includes("creature")) return { q: { stat: m[2]!.toLowerCase() as "power" | "toughness", of: lastTarget } };
+  }
   if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) {
     if (lastTarget >= 0) return { q: { manaValueOf: lastTarget } };
     return /^that permanent's/i.test(t) ? { q: { eventManaValue: true } } : null;
@@ -138,6 +143,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };
   if (RE_CARTES_PIOCHEES_CE_TOUR.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
+  // Induce Paranoia : « counter target spell … where X is the spell's mana value » (le sort ciblé) ; Dovescape : sans cible, le sort de l'événement.
+  if (/^the spell's mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : { q: { eventSpell: "manaValue" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
   // Shantotto, Grandmother Goby : « the amount of mana spent to cast that spell » (107.4).
   if (/^the amount of mana spent to cast that spell$/i.test(t)) return { q: { eventSpell: "manaSpent" } };
@@ -291,7 +298,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { upTo: true } : {}) }), kind: m[1]!, count: 0, x: q }];
   }
   // Garruk Relentless : « That creature deals damage equal to its power to him. » (la créature ciblée juste avant blesse la source).
-  if (/^that creature deals damage equal to its power to (?:~|him|her|it)$/i.test(s) && lastTarget() >= 0) return [{ type: "biteSelf", a: lastTarget() }];
+  // Goblin Tinkerer : « That artifact deals damage equal to its mana value to this creature » ; Form of the Dinosaur : « That creature deals damage equal to its power to you ».
+  if ((m = /^that (creature|artifact|permanent|enchantment) deals damage equal to its (power|toughness|mana value) to (~|him|her|it|you|this (?:creature|artifact|enchantment|permanent|Aura|Equipment|Vehicle|planeswalker))$/i.exec(s)) && lastTarget() >= 0) {
+    const stat = m[2]!.toLowerCase() === "mana value" ? "manaValue" : (m[2]!.toLowerCase() as "power" | "toughness");
+    if (stat !== "manaValue" && !/^creature$/i.test(m[1]!)) return null;
+    return [{ type: "biteSelf", a: lastTarget(), ...(stat !== "power" ? { stat } : {}), ...(/^you$/i.test(m[3]!) ? { toYou: true } : {}) }];
+  }
   // Nova Flame : « It deals damage equal to its power to each other creature. » (la créature ciblée par les marqueurs).
   if (/^it deals damage equal to its power to each other creature$/i.test(s) && lastTarget() >= 0) return [{ type: "biteAll", source: lastTarget() }];
   // First Family : « You draw X cards and gain X life, where X is … ».
@@ -465,10 +477,10 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const d = inner?.length === 1 && inner[0]!.type === "damage" ? inner[0]! : null;
     return d && d.type === "damage" && typeof d.target === "number" ? [{ ...d, orController: true }] : null;
   }
-  if ((m = /^~ deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^~ deals damage to (.+?) equal to (.+)$/i.exec(s))) {
-    const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
+  if ((m = /^(?:~|he|she) deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^(?:~|he|she) deals damage to (.+?) equal to (.+)$/i.exec(s))) {
+    const [qText, who] = /^(?:~|he|she) deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
     // « This creature deals damage equal to its power » : « its » est la source.
-    const selfStat = /^~ deals damage equal to/i.test(s) ? /^its (power|toughness)$/i.exec(qText) : null;
+    const selfStat = /^(?:~|he|she) deals damage equal to/i.test(s) ? /^(?:its|his|her) (power|toughness)$/i.exec(qText) : null;
     // Treacherous Terrain : « to each opponent equal to the number of lands that player controls » : décompte propre à chaque adversaire.
     const perPlayer = /^each (?:opponent|player)$/i.test(who) && PER_PLAYER.test(qText) ? perPlayerCount(qText) : null;
     const q = perPlayer ?? (selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget()));
@@ -478,7 +490,21 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (/^the opponent with the (?:most life|highest life total) among your opponents$/i.test(who)) return [{ type: "damageGroup", permanents: [], players: "mostLifeOpponent", amount: q }];
     if (/^each player$/i.test(who) && perPlayer) return [{ type: "damageGroup", permanents: [], players: "all", amount: q }];
     if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
+    // Abyssal Hunter : « Tap target creature. This creature deals damage equal to its power to that creature » (la dernière cible).
+    if (/^that (?:creature|permanent|planeswalker)$/i.test(who) && lastTarget() >= 0) return [{ type: "damage", target: lastTarget(), amount: q }];
+    // Word of Blasting, Kaervek's Purge, Cinder Cloud, Boros Fury-Shield : « to that creature's controller » (le contrôleur de la dernière cible).
+    if (/^(?:its|(?:that|the) [A-Za-z-]+'s) controller$/i.test(who) && lastTarget() >= 0) return [{ type: "damageControllerOf", of: lastTarget(), amount: q }];
+    // Refuse // Cooperate, Parallectric Feedback : « to target spell's controller equal to that spell's mana value » (le sort ciblé).
+    if (/^target spell's controller$/i.test(who) && /^that spell's mana value$/i.test(qText) && lastTarget() < 0) {
+      const t = target({ label: "sort", spell: { types: [], notTypes: [] } });
+      return [{ type: "damageControllerOf", of: t, amount: { q: { manaValueOf: t } } }];
+    }
     if (/^that (?:player|opponent)$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "event", amount: q }];
+    // Creature Bond : « When enchanted creature dies, this Aura deals damage equal to that creature's toughness to the creature's controller » (le contrôleur de la créature de l'événement).
+    if (/^(?:its|(?:that|the) (?:creature|permanent|artifact|land|planeswalker)'s) controller$/i.test(who) && lastTarget() < 0 && /\b(?:its|that creature's|the creature's) (?:power|toughness)$|^(?:its|that creature's|the creature's) mana value$/i.test(qText)) return [{ type: "damage", target: "event", amount: q }];
+    // Jack of Hearts : « he deals damage equal to his power to each creature » ; Bloodfire Infusion : « to each creature » (une quantité fixée, groupe de permanents).
+    const groupe = /^each (?:other )?(?:creature|creature and each (?:opponent|player)|player)/i.test(who) && !perPlayer && lastTarget() < 0 ? parseDamageGroup(who.replace(/^each /i, "")) : null;
+    if (groupe) return [{ type: "damageGroup", amount: q, permanents: groupe.permanents, ...(groupe.players ? { players: groupe.players } : {}), ...(groupe.other ? { other: true } : {}) }];
     const spec = damageTarget(who);
     if (!spec) return null;
     const t = target(spec);
