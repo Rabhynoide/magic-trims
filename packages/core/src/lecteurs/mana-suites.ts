@@ -57,6 +57,11 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
+  // Doubling Cube : « Double the amount of each type of unspent mana you have. »
+  if (/^double the amount of each type of unspent mana you have$/i.test(s)) {
+    result.effects.push({ type: "doubleMana" });
+    return true;
+  }
   // Castle Garenbrig : « Spend this mana only to cast creature spells or activate abilities of creatures. »
   if ((m = /^spend this mana only to cast (creature|artifact|enchantment|instant|sorcery|planeswalker) spells or activate abilities of \1s$/i.exec(s)) && result.effects.at(-1)?.type === "mana") {
     (result.effects.at(-1) as Extract<Effect, { type: "mana" }>).restrict = { subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), abilities: true };

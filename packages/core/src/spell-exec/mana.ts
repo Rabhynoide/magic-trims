@@ -36,6 +36,17 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       }
       log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
       break;
+    case "doubleMana": {
+      // Doubling Cube : chaque type de mana non dépensé en double (701.10f : autant de mana du même type que ce qu'il y a déjà dans la réserve).
+      const parts: ManaType[] = [];
+      for (const t of Object.keys(caster.manaPool) as ManaType[]) {
+        const n = caster.manaPool[t] ?? 0;
+        for (let i = 0; i < n; i++) parts.push(t);
+        caster.manaPool[t] = n * 2;
+      }
+      log(g, null, `${caster.name} double son mana non dépensé${parts.length ? ` (${formatMana(parts)} de plus)` : ""}.`);
+      break;
+    }
     case "manaAny": {
       // Capacité déclenchée ou sort (Nissa, Resurgent Animist) : aucune couleur choisie à l'activation, le joueur la choisit maintenant (605.3b ne s'applique pas).
       if (!ability?.color && !effect.identity && effect.count !== "greatestPower") {

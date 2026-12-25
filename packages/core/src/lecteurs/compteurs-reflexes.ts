@@ -377,6 +377,15 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   }
   // 701.10e. Tanazir Quandrix : « double the number of +1/+1 counters on target creature you control » ; Kinetic Ooze : « … on any number of
   // other target creatures » ; Primordial Hydra : « … on ~ » ; Fractal Harness : « … on it » (la créature qui attaque).
+  // Solidarity of Heroes : « Choose any number of target creatures. Double the number of +1/+1 counters on each of them. » (les cibles de la phrase précédente) ;
+  // Elvish Vatkeeper : « Transform target Incubator token you control. Double the number of +1/+1 counters on it. » (la cible, pas la créature de l'événement).
+  if ((m = /^double the number of (each kind of counter|\+1\/\+1 counters|-1\/-1 counters|[a-z]+ counters) on (it|that creature|each of them|each of those creatures)$/i.exec(s)) && result.targets.length > 0) {
+    const kind = /^each kind/i.test(m[1]!) ? undefined : counterKind(m[1]!.replace(/ counters$/i, ""));
+    const last = result.targets.length - 1;
+    const several = /^each of/i.test(m[2]!) || !!result.targets[last]!.anyNumber;
+    result.effects.push({ type: "doubleCounters", target: last, ...(several ? {} : { single: true }), ...(kind ? { kind } : {}) });
+    return true;
+  }
   if ((m = /^double the number of (each kind of counter|\+1\/\+1 counters|-1\/-1 counters|[a-z]+ counters) on (?:(any number of )?(other |another )?target (.+?)|~|it|that creature)$/i.exec(s))) {
     const kind = /^each kind/i.test(m[1]!) ? undefined : counterKind(m[1]!.replace(/ counters$/i, ""));
     const filter = m[4] ? parsePermanentFilter(m[4]) : null;

@@ -35,8 +35,12 @@ export interface DamageModify {
     attached?: boolean;
     /** Une des formes (« red or artifact source » : deux formes). Absent : toute source. */
     alts?: DamageSourceAlt[];
-    /** Uncivil Unrest : « with a +1/+1 counter on it ». */
+    /** Uncivil Unrest : « with a +1/+1 counter on it » ; `"any"` : « with a counter on it » / « with counters on them » (Raphael, the Muscle). */
     withCounter?: string;
+    /** Collective Inferno : « sources you control of the chosen type » (un type de créature du permanent qui porte l'effet, `chosenType`). */
+    chosenType?: boolean;
+    /** Obosh, the Preypiercer : « a source you control with an odd mana value ». */
+    oddManaValue?: boolean;
   };
   combat?: boolean;
   noncombat?: boolean;
@@ -159,6 +163,17 @@ function parseSource(text: string): DamageModify["source"] | null {
   if ((m = /^(.+?) with an? (\+1\/\+1|-1\/-1) counter on it$/i.exec(t))) {
     src.withCounter = m[2]!;
     t = m[1]!;
+  } else if ((m = /^(.+?) with an? counter on it$/i.exec(t))) {
+    src.withCounter = "any";
+    t = m[1]!;
+  }
+  if ((m = /^(.+?) with an odd mana value$/i.exec(t))) {
+    src.oddManaValue = true;
+    t = m[1]!;
+  }
+  if ((m = /^(.+?) of the chosen type$/i.exec(t))) {
+    src.chosenType = true;
+    t = m[1]!;
   }
   if ((m = /^(.+?) you control$/i.exec(t))) {
     src.controller = "you";
@@ -215,7 +230,18 @@ const RECALL = /^(?: to (?:that (?:permanent or player|player or permanent|playe
 
 /** Lit une phrase de modification de blessures ; `turn` : la phrase dit « this turn » (sort ou capacité résolus). */
 export function parseDamageModify(sentence: string): { mod: DamageModify; turn: boolean } | null {
-  const s = sentence.trim().replace(/\.$/, "");
+  let s = sentence.trim().replace(/\.$/, "");
+  // 614.1a : « Double all damage that creature sources you control would deal » (Absorbing Man and Titania), « … equipped creature would deal » (Mjölnir), « … creatures you
+  // control with counters on them would deal » (Raphael) = « If a creature you control … would deal damage, it deals double that damage instead ».
+  const dbl = /^double all damage (?:that )?(.+?) would deal$/i.exec(s);
+  if (dbl) {
+    const who = dbl[1]!
+      .replace(/^(.+?) sources you control(.*)$/i, "a $1 you control$2")
+      .replace(/^creatures (.+)$/i, "a creature $1")
+      .replace(/^sources (.+)$/i, "a source $1")
+      .replace(/ with counters on them$/i, " with a counter on it");
+    s = `if ${who} would deal damage, it deals double that damage instead`;
+  }
   // Ojer Axonil : « would deal an amount of noncombat damage less than ~'s power to an opponent, that source deals damage equal to ~'s power instead ».
   const m = /^(?:if|each time) (.+?) would deal (?:(an amount of) )?(combat |noncombat )?(?:(\w+) or more )?damage(?: (less than ~'s power))?( this turn)?(?: to (.+?))?( this turn)?, (?:it|that source|that spell|that creature|~|this creature) deals (.+?) instead$/i.exec(s);
   if (!m) return null;

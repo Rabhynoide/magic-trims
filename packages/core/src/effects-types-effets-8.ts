@@ -211,6 +211,8 @@ export type EffectPart8 =
   /** Rings of Brighthearth : « copy that ability » (la capacité activée de l'événement). */
   /** Unbound Flourishing : « double the value of X » (le X du sort de l'événement, encore sur la pile). */
   | { type: "doubleEventX" }
+  /** Doubling Cube : « double the amount of each type of unspent mana you have » (capacité de mana, 605.1a ; le mana à usage restreint n'est pas doublé). */
+  | { type: "doubleMana" }
   /** Channel : « Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}. » */
   | { type: "lifeForMana" }
   | { type: "copyEventAbility"; newTargets?: boolean; /** « copy that ability twice » (Repeated Reverberation). */ times?: number }

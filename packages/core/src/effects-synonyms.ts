@@ -182,6 +182,9 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   // Sly Instigator : « Until your next turn, target creature an opponent controls can't be blocked. » : la durée en tête, sur des objets ciblés (611.2a).
   // Mass Diminish : « Until your next turn, creatures target player controls have base power and toughness 1/1. » ; Will Kenrith : « Until your next turn, up to two target creatures each have … ».
   { id: "jusqu-a-ton-prochain-tour-en-tete", example: "Until your next turn, target creature an opponent controls can't be blocked.", from: /^until your next turn, ((?!whenever\b)[^,]*\btarget\b[^,]+?)(\.?)$/i, to: "$1 until your next turn$2" },
+  // 701.10d : doubler le total de points de vie d'un joueur, c'est lui en faire gagner autant qu'il en a (Live Long and Prosper, Enduring Angel, Beacon of Immortality).
+  { id: "doubler-ses-pv", example: "Double your life total.", from: /^double your life total(\.?)$/i, to: "You gain life equal to your life total$1" },
+  { id: "doubler-pv-cible", example: "Double target player's life total.", from: /^double target player's life total(\.?)$/i, to: "Target player gains life equal to their life total$1" },
   // Massacre Girl : « each creature other than Massacre Girl gets -1/-1 until end of turn » = « each other creature » (la source exclue).
   { id: "chaque-autre-que-soi", example: "Each creature other than this creature gets -1/-1 until end of turn.", from: /\beach (creature|permanent) other than (?:~|this creature)(?= )/gi, to: "each other $1" },
   // Priest of Forgotten Gods : « You add {B}{B} and draw a card. » (« You » en trop dans l'Oracle) = « Add {B}{B} and draw a card. »

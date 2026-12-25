@@ -237,11 +237,16 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "doublePt": {
       // 701.10b : la créature gagne +X/+Y (X sa force, Y son endurance) au moment où l'effet se résout ; un groupe est fixé ici (611.2c).
-      const list = effect.filter ? allMatching(effect.filter).filter((c) => c.zone === "battlefield") : [card(effect.target ?? -1)].filter((c): c is NonNullable<typeof c> => !!c && c.zone === "battlefield");
+      const one = effect.self ? self : effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : self) : effect.attached ? (self?.attachedTo ? g.cards[self.attachedTo] : undefined) : effect.target !== undefined ? card(effect.target) : undefined;
+      const list = (effect.filter ? allMatching(effect.filter).filter((c) => !effect.other || c.instanceId !== self?.instanceId) : [one]).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && isCreature(g, c));
       const gains = list.map((c) => ({ c, ...creatureStats(g, c) }));
       for (const { c, power, toughness } of gains) {
-        addPtBoost(g, c, power, toughness);
-        log(g, null, `${cardName(g, liveCard(g, c))} voit sa force et son endurance doublées (+${power}/+${toughness}) jusqu'à la fin du tour.`);
+        // Exponential Growth : X doublements successifs de la force = force × (2^X − 1) de plus (701.10c) ; X reste raisonnable (le bonus est un entier).
+        const k = effect.timesX ? 2 ** Math.min(Math.max(0, x), 30) - 1 : 1;
+        const dp = effect.stat === "toughness" ? 0 : power * k;
+        const dt = effect.stat === "power" ? 0 : toughness * k;
+        addPtBoost(g, c, dp, dt);
+        log(g, null, `${cardName(g, liveCard(g, c))} voit ${effect.stat === "power" ? "sa force doublée" : effect.stat === "toughness" ? "son endurance doublée" : "sa force et son endurance doublées"} (+${dp}/+${dt}) jusqu'à la fin du tour.`);
       }
       break;
     }
