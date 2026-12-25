@@ -17,7 +17,7 @@ import { parseSpellEffects } from "../../src/effects.js";
 import { parsePermanentAbilities } from "../../src/triggers.js";
 import { chooseTestAction } from "../../src/ia/bot-test.js";
 import { legalActions } from "../../src/ia/coups.js";
-import { editCard } from "../../src/etat-copie.js";
+import { cardSharing, editCard } from "../../src/etat-copie.js";
 import { checkInvariants, deckBaseline } from "../../src/invariants.js";
 import { evaluateOutcome } from "../../src/modes.js";
 import { applyAction as applyGameAction } from "../../src/reducer.js";
@@ -98,7 +98,18 @@ function enMain(g: GameState, playerId: PlayerId, card: CardData, n: number): st
   return id;
 }
 
+/** Le montage, le même pour toutes les cartes : fait une fois, puis copié (la carte du lot, en main, y est une carte quelconque). */
+let monte: { g: GameState; id: string } | undefined;
+
 function montage(card: CardData): { g: GameState; id: string } {
+  monte ??= montageCommun();
+  const g = structuredClone(monte.g);
+  const cardId = g.cards[monte.id]!.cardId;
+  g.cardData[cardId] = { ...card, id: cardId };
+  return { g, id: monte.id };
+}
+
+function montageCommun(): { g: GameState; id: string } {
   let g = structuredClone(newTestGame(3));
   // Tous les joueurs sont pilotés par des bots.
   for (const p of Object.values(g.players)) p.autoMana = true;
@@ -109,7 +120,7 @@ function montage(card: CardData): { g: GameState; id: string } {
     for (const [i, c] of CIBLES.entries()) enMain(g, p, c, i);
     for (const [i, c] of CIMETIERE.entries()) enMain(g, p, c, CIBLES.length + i);
   }
-  const id = enMain(g, "p1", card, CIBLES.length + CIMETIERE.length);
+  const id = g.players.p1!.zones.hand[CIBLES.length + CIMETIERE.length]!;
   for (const p of g.turnOrder) {
     const main = g.players[p]!.zones.hand.slice(0, CIBLES.length + CIMETIERE.length);
     for (const [i, cid] of main.entries()) {
@@ -158,6 +169,17 @@ const calme = (g: GameState) =>
 
 /** Joue le scénario de fumée pour une carte. */
 export function scenarioFumee(card: CardData): ResultatFumee {
+  // Le scénario ne modifie jamais un état rendu (sauf par `editCard`) : inutile d'en dégeler toutes les cartes à chaque action.
+  const { thaw } = cardSharing;
+  cardSharing.thaw = false;
+  try {
+    return jouerScenario(card);
+  } finally {
+    cardSharing.thaw = thaw;
+  }
+}
+
+function jouerScenario(card: CardData): ResultatFumee {
   const { g: depart, id } = montage(card);
   let g = depart;
   const baseline = deckBaseline(g);
