@@ -38,7 +38,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }
-    const options = [...controller.zones.hand];
+    const options = controller.zones.hand.filter((id) => !effect.onlyType || (effect.onlyType === "nonland" ? !/\bLand\b/i.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "") : new RegExp(`\\b${effect.onlyType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")));
     if (count <= 0 && !effect.optional) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;

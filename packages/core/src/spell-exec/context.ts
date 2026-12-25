@@ -161,6 +161,8 @@ export interface MoveRecord {
   discarded?: boolean;
   /** Parley : carte révélée (sans changer de zone) par l'effet ; ne compte que pour « revealed this way ». */
   revealed?: boolean;
+  /** Ses couleurs (W, U, B, R, G) juste avant : « for each blue card exiled this way ». */
+  colors?: string[];
   /** Ses valeurs juste avant (608.2h). */
   info: ObjectInfo;
 }
@@ -780,6 +782,7 @@ const fitsThisWay =
     (!w.destroyed || !!m.destroyed) &&
     (!w.discarded || !!m.discarded) &&
     !!w.revealed === !!m.revealed &&
+    (!w.colors || w.colors.every((x) => !!m.colors?.includes(x))) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&

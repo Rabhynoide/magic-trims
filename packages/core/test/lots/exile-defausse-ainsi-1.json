@@ -1,0 +1,833 @@
+{
+ "lot": "exile-defausse-ainsi-1",
+ "titre": "« this way » exilé / défaussé / sacrifié, lot 1",
+ "moteur": 244,
+ "cartes": [
+  {
+   "carte": {
+    "id": "2483060e-9d3f-48ae-80ea-0119bf6b4d67",
+    "oracleId": "d4e124af-d335-4c42-b60a-fe578f69f7ed",
+    "name": "Culmination of Studies",
+    "manaCost": "{X}{U}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile the top X cards of your library. For each land card exiled this way, create a Treasure token. For each blue card exiled this way, draw a card. For each red card exiled this way, Culmination of Studies deals 1 damage to each opponent.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "173",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": "X"
+      },
+      {
+       "type": "namedToken",
+       "name": "Treasure",
+       "count": {
+        "q": {
+         "thisWay": {
+          "to": "exile",
+          "types": [
+           "Land"
+          ]
+         }
+        }
+       },
+       "tapped": false
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": {
+        "q": {
+         "thisWay": {
+          "to": "exile",
+          "colors": [
+           "U"
+          ]
+         }
+        }
+       }
+      },
+      {
+       "type": "damageGroup",
+       "amount": {
+        "q": {
+         "thisWay": {
+          "to": "exile",
+          "colors": [
+           "R"
+          ]
+         }
+        }
+       },
+       "permanents": [],
+       "players": "opponents"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2a0acb05-91e0-4f7c-b48b-99e1068fad16",
+    "oracleId": "878e5e0d-beb9-4f8d-a640-62140c907e52",
+    "name": "Fanatic of the Harrowing",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "When this creature enters, each player discards a card. If you discarded a card this way, draw a card.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "96",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, each player discards a card. If you discarded a card this way, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": "all",
+          "count": 1
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifThisWay": {
+           "from": "hand",
+           "discarded": true,
+           "controlled": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8cc8e367-1aa4-43b6-b17a-01bfb097f620",
+    "oracleId": "619ef7e1-33cd-4470-a1d4-83c5f1f5c31e",
+    "name": "Forget",
+    "manaCost": "{U}{U}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Target player discards two cards, then draws as many cards as they discarded this way.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "6ed",
+    "collectorNumber": "70",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 2
+      },
+      {
+       "type": "draw",
+       "who": {
+        "target": 0
+       },
+       "count": {
+        "q": {
+         "thisWay": {
+          "from": "hand",
+          "discarded": true
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d60613c2-5655-4051-babd-fc0f3a73fc77",
+    "oracleId": "40616029-e1a8-4e7c-bc7b-e381779c57cc",
+    "name": "Gowron, Eager for Battle",
+    "manaCost": "{2}{B}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Klingon Warrior",
+    "oracleText": "Whenever another creature dies, put a +1/+1 counter on Gowron.\nSacrifice another creature: Gowron gains trample until end of turn. If you sacrificed a Klingon this way, you draw a card and lose 1 life.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "237",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another creature dies, put a +1/+1 counter on Gowron.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Sacrifice another creature: Gowron gains trample until end of turn. If you sacrificed a Klingon this way, you draw a card and lose 1 life.",
+       "costText": "Sacrifice another creature",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "trample"
+          ]
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifThisWay": {
+           "from": "battlefield",
+           "to": "graveyard",
+           "types": [
+            "Klingon"
+           ],
+           "controlled": true
+          }
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -1,
+          "ifThisWay": {
+           "from": "battlefield",
+           "to": "graveyard",
+           "types": [
+            "Klingon"
+           ],
+           "controlled": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "9ad5f9f2-282a-4ee0-a259-cc24404ddf6f",
+    "oracleId": "435c8d98-9fa3-40d8-9b7c-32474099e08e",
+    "name": "Grave Consequences",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Each player may exile any number of cards from their graveyard. Then each player loses 1 life for each card in their graveyard.\nDraw a card.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "67",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardPick",
+       "filter": {
+        "types": [],
+        "whose": "any"
+       },
+       "who": "all",
+       "own": true,
+       "count": 99,
+       "upTo": true,
+       "to": "exile"
+      },
+      {
+       "type": "life",
+       "who": "all",
+       "amount": {
+        "perPlayer": {
+         "cards": "graveyard"
+        },
+        "times": 1,
+        "negative": true
+       }
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "010a4b07-c2d5-433e-9898-6e148104e9e0",
+    "oracleId": "52e1546a-63eb-48d7-acc4-81b912aabc90",
+    "name": "Malfegor",
+    "manaCost": "{2}{B}{B}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Demon Dragon",
+    "oracleText": "Flying\nWhen Malfegor enters, discard your hand. Each opponent sacrifices a creature of their choice for each card discarded this way.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "ima",
+    "collectorNumber": "205",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Malfegor enters, discard your hand. Each opponent sacrifices a creature of their choice for each card discarded this way.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardHand",
+          "who": "you"
+         },
+         {
+          "type": "sacrificeNombre",
+          "who": "opponents",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "count": {
+           "q": {
+            "thisWay": {
+             "from": "hand",
+             "discarded": true
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c3c92a7f-a250-4497-aa7a-0394e94ef13d",
+    "oracleId": "fcaa5a54-eb73-4d78-96a3-826d1902f642",
+    "name": "Mind Maggots",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Insect",
+    "oracleText": "When this creature enters, discard any number of creature cards. For each card discarded this way, put two +1/+1 counters on this creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "exo",
+    "collectorNumber": "66",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, discard any number of creature cards. For each card discarded this way, put two +1/+1 counters on this creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 99,
+          "optional": true,
+          "anyNumber": true,
+          "onlyType": "creature"
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 2,
+          "times": {
+           "q": {
+            "thisWay": {
+             "from": "hand",
+             "discarded": true
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c6e02dbb-4cbb-469a-a377-c856625f956f",
+    "oracleId": "b8dab16c-681c-4abe-b164-fcfb5dc66678",
+    "name": "Nantuko Cultivator",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Insect Druid",
+    "oracleText": "When this creature enters, you may discard any number of land cards. Put that many +1/+1 counters on this creature and draw that many cards.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "198",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may discard any number of land cards. Put that many +1/+1 counters on this creature and draw that many cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 99,
+          "optional": true,
+          "anyNumber": true,
+          "onlyType": "land"
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": "event"
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "deea5690-6eb2-4353-b917-cbbf840e4e71",
+    "oracleId": "f81ca3a5-356d-4b5d-afc2-a33aa774816b",
+    "name": "Soul-Shackled Zombie",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Zombie",
+    "oracleText": "When this creature enters, exile up to two target cards from a single graveyard. If at least one creature card was exiled this way, each opponent loses 2 life and you gain 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "70",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, exile up to two target cards from a single graveyard. If at least one creature card was exiled this way, each opponent loses 2 life and you gain 2 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte d'un cimetière",
+          "graveyard": {
+           "types": [],
+           "whose": "any"
+          },
+          "anyNumber": true,
+          "max": 2,
+          "singleGraveyard": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "graveyardCards",
+          "first": 0,
+          "to": "exile"
+         },
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": -2,
+          "ifThisWay": {
+           "to": "exile",
+           "types": [
+            "Creature"
+           ]
+          }
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2,
+          "ifThisWay": {
+           "to": "exile",
+           "types": [
+            "Creature"
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5e4c00b5-f6d6-4fbd-828f-ad30321f2cd9",
+    "oracleId": "caff40b1-28d1-4ef6-90d1-51a1dc06cbcd",
+    "name": "Specter of Mortality",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Specter",
+    "oracleText": "Flying\nWhen this creature enters, you may exile one or more creature cards from your graveyard. When you do, each other creature gets -X/-X until end of turn, where X is the number of cards exiled this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "107",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may exile one or more creature cards from your graveyard. When you do, each other creature gets -X/-X until end of turn, where X is the number of cards exiled this way.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "graveyardPick",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "whose": "any"
+          },
+          "own": true,
+          "count": 99,
+          "upTo": true,
+          "to": "exile"
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [],
+           "effects": [
+            {
+             "type": "grantAll",
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": []
+             },
+             "keywords": [],
+             "power": "-X",
+             "toughness": "-X",
+             "xFrom": {
+              "q": {
+               "thisWay": {
+                "to": "exile"
+               }
+              },
+              "negative": false
+             },
+             "others": true
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

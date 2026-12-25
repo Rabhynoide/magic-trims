@@ -212,6 +212,8 @@ export interface ThisWay {
   /** « an instant or sorcery card » : au moins un de ces types (en plus de `types`). */
   anyTypes?: string[];
   notTypes?: string[];
+  /** Culmination of Studies : « for each blue card exiled this way » : la carte a cette couleur (W, U, B, R ou G). */
+  colors?: string[];
   /** Kaya's Wrath : « creatures you controlled that were destroyed this way » (contrôlées juste avant par le contrôleur ; avec `perPlayer` : par chaque joueur, Deadly Tempest). */
   controlled?: boolean;
   /** « destroyed this way » (701.8) : détruit, quelle que soit la zone d'arrivée. */
