@@ -9,7 +9,7 @@
  * « …, where X is Q » : `TargetSpec.maxOf`, la quantité fixée quand les cibles sont choisies (601.2c, 603.3d).
  * Effets produits : ceux de la phrase au singulier (`each` / `fromIndex`), `graveyardCards`.
  */
-import { quantiteDeSeuil } from "../effects-filters.js";
+import { parsePermanentFilter, permanentLabel, quantiteDeSeuil } from "../effects-filters.js";
 import { offsetTargets } from "../effects-match.js";
 import type { Effect, TargetSpec } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
@@ -26,6 +26,7 @@ export function auSingulier(texte: string): string {
     .replace(/\b(creature|artifact|enchantment|land|permanent|planeswalker|card|spell|token|battle|player|opponent|Vehicle|Aura|Swamp|Forest|Island|Plain|Mountain)s\b/g, "$1")
     .replace(/\b(?:to|into) their owners?'s? hands?\b/i, "to its owner's hand")
     .replace(/\b(?:each )?(get|gain|connive|explore)\b(?=[ .]|$)/g, "$1s")
+    .replace(/\bthat have (an? )?(-1\/-1|\+1\/\+1) counters on them\b/g, "that has a $2 counter on it")
     .replace(/\bthat (have|don't have)\b/g, (_, v: string) => `that ${v === "have" ? "has" : "doesn't have"}`)
     .replace(/\bdon't\b/g, "doesn't");
 }
@@ -130,6 +131,15 @@ function vise(e: Effect): boolean {
 export function lireCiblesEnNombre(c: Lecture): boolean {
   if (lirePourChaqueAdversaire(c) || lireSuiteDesCibles(c)) return true;
   const { result, readAlone } = c;
+  // Cauldron of Souls : « Choose any number of target creatures. Each of those creatures gains persist … » : la phrase ne fait que désigner les cibles, la suivante agit sur chacune.
+  const designe = /^choose any number of target (creatures)$/i.exec(c.s);
+  if (designe && /^each of those creatures\b/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "")) {
+    const filter = parsePermanentFilter("creature");
+    if (filter) {
+      result.targets.push({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true });
+      return true;
+    }
+  }
   let phrase = c.s;
   let maxOf: TargetSpec["maxOf"];
   const ou = /^(.+?),? where X is (.+?)(?: as you (?:cast|activate) (?:~|this (?:spell|ability)))?$/i.exec(phrase);

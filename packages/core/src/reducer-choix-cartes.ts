@@ -46,7 +46,7 @@ const AVEC_CHOIX = new Set<Effect["type"]>([
   "handToTop", "hideaway", "imprint", "keepOnePerPlayer", "lifeUnlessSacrificeOrDiscard", "lookSplit", "lookTopChosen",
   "lookTopKeepOne", "mayPayMana", "moveCountersFromSelf", "namedRevealUntil", "opponentChoosesHand", "othersBecomeCopy",
   "payLifeOrTop", "phaseOutProliferated", "populate", "proliferate", "putExiledLand", "putFromHand", "removeCounterEach",
-  "removeTimeSuspended", "replaceCreatureType", "returnCards", "returnChoose", "revealLandRestGraveyard",
+  "removeTimeSuspended", "replaceCreatureType", "returnCards", "returnChoose", "revealHandChoose", "revealLandRestGraveyard",
   "revealOpponentPicks", "revealPerType", "revealTopLoseLifeRepeat", "ringTempts", "sacrifice", "sacrificeKeep",
   "sacrificeMany", "sacrificeOneReveal", "sacrificeReturn", "sacrificeSharedReturn", "search", "searchEachBasic",
   "searchEachExile", "searchHands", "searchSharingType", "secretNumberGuess", "separatePermanentsSacrifice", "shieldCounter",

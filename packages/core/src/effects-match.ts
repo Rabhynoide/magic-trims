@@ -305,6 +305,14 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
   else if ("counters" in q) v = (porteur?.zone !== "battlefield" && src?.ability?.sourceCounters ? src.ability.sourceCounters : porteur?.counters)?.[q.counters] ?? 0;
   else if ("stat" in q) v = porteur?.zone === "battlefield" ? Math.max(0, creatureStats(g, porteur)[q.stat]) : Math.max(0, src?.ability?.sourceStats?.[q.stat] ?? 0);
   else if ("greatest" in q) v = Math.max(0, ...permanents(q.filter, true).map((c) => (q.greatest === "manaValue" ? (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : stateOf(g, c).types.includes("Creature") ? creatureStats(g, c)[q.greatest] : 0)));
+  // Undergrowth : les cartes du cimetière du lanceur d'un type (« creature cards in your graveyard »).
+  else if ("graveyard" in q) {
+    v = (caster?.zones.graveyard ?? []).filter((id) => {
+      const typeLine = g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
+      const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
+      return (q.graveyard.types.length === 0 || q.graveyard.types.some(has)) && !q.graveyard.notTypes.some(has);
+    }).length;
+  }
   else if ("count" in q) {
     const perm = src?.ability ? (g.cards[src.ability.sourceId] ?? src) : src;
     v = perm ? countValue(g, q.count, { ...perm, controllerId: casterId }) : 0;

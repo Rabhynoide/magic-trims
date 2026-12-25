@@ -666,9 +666,10 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "attachAnyNumber": {
-      const t = targets[effect.to];
-      if (!t || !legal[effect.to]) break;
-      const dest = t.kind === "player" ? ({ kind: "player", id: t.id } as const) : g.cards[t.id] ? ({ kind: "card", card: g.cards[t.id]! } as const) : undefined;
+      const holder = ability ? g.cards[ability.sourceId] : self;
+      const t = effect.to !== undefined ? targets[effect.to] : undefined;
+      if (effect.to !== undefined && (!t || !legal[effect.to])) break;
+      const dest = effect.toSelf ? (holder && holder.zone === "battlefield" ? ({ kind: "card", card: holder } as const) : undefined) : t?.kind === "player" ? ({ kind: "player", id: t.id } as const) : t && g.cards[t.id] ? ({ kind: "card", card: g.cards[t.id]! } as const) : undefined;
       if (!dest) break;
       for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
         const a = g.cards[id];

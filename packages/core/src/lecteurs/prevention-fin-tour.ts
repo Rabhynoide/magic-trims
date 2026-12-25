@@ -267,7 +267,7 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     const verb = m[2]!.toLowerCase();
     const destination = m[4]?.toLowerCase() ?? "";
     const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (?:(?:its|their) owner's|your) hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
-    const from = verb === "return" ? ["exile", "exileTargets"] : ["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard"];
+    const from = verb === "return" ? ["exile", "exileTargets", "exileChosenOwn"] : ["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard"];
     // Nahiri, the Harbinger : « Return it to your hand at the beginning of the next end step » (la carte cherchée, mise sur le champ de bataille).
     const found = result.effects.filter((e) => e.type !== "shuffle").at(-1);
     if (action === "returnHand" && found?.type === "search" && found.to === "battlefield") {
@@ -305,10 +305,15 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     prev.extraCounters = true;
     return true;
   }
+  // Brago, King Eternal : « Exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control. »
+  if (/^return those cards to the battlefield under their owner's control$/i.test(s) && prev?.type === "exileTargets" && !prev.draw && !prev.untilLeaves && !prev.destroy) {
+    prev.thenReturn = true;
+    return true;
+  }
   // Semester's End : « Exile any number of target creatures and/or planeswalkers you control. »
-  if ((m = /^exile any number of target (.+?)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-    const filter = parsePermanentFilter(m[1]!)!;
-    result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), draw: false });
+  if ((m = /^exile any number of (other )?target (.+?)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, ...(m[1] ? { another: true } : {}) }), draw: false });
     return true;
   }
   // Vronos, Masked Inquisitor : « Up to two other target planeswalkers you control phase out at the beginning of the next end step. »

@@ -62,6 +62,15 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     result.effects.push({ type: "attachAnyNumber", to });
     return true;
   }
+  // Tiana, Ship's Caretaker…, « At the beginning of combat on your turn, you may attach any number of Equipment you control to target creature you control. », « … Auras and Equipment you control to it ».
+  if ((m = /^(?:you may )?attach any number of (auras and equipment|equipment|auras) you control to (target creature you control|it|~)$/i.exec(s)) && (m[2]!.startsWith("target") || (c.index === 0 && result.targets.length === 0))) {
+    const kinds = /^auras and/i.test(m[1]!) ? undefined : [/^aura/i.test(m[1]!) ? ("Aura" as const) : ("Equipment" as const)];
+    if (m[2]!.startsWith("target")) {
+      const to = target({ label: "créature que vous contrôlez", permanent: { types: ["creature"], notTypes: [], controller: "you" } });
+      result.effects.push({ type: "attachAnyNumber", to, ...(kinds ? { kinds } : {}) });
+    } else result.effects.push({ type: "attachAnyNumber", toSelf: true, ...(kinds ? { kinds } : {}) });
+    return true;
+  }
   // Akiri, Fearless Voyager.
   if (/^(?:you may )?unattach an equipment from a creature you control$/i.test(s)) {
     result.effects.push({ type: "unattachChosenEquipment" });

@@ -221,8 +221,9 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
   }
   // Ardenn : « you may attach any number of Auras and Equipment you control to target permanent or player » : les objets attachés sont choisis à la résolution.
   if (effect.type === "attachAnyNumber") {
-    const options = controller.zones.battlefield.filter((id) => /\b(?:Aura|Equipment)\b/.test(currentTypeLine(g, g.cards[id]!)));
-    if (options.length === 0 || !legal[effect.to]) {
+    const sortes = new RegExp(`\\b(?:${(effect.kinds ?? ["Aura", "Equipment"]).join("|")})\\b`);
+    const options = controller.zones.battlefield.filter((id) => sortes.test(currentTypeLine(g, g.cards[id]!)) && id !== (card.ability?.sourceId ?? card.instanceId));
+    if (options.length === 0 || (effect.to !== undefined && !legal[effect.to])) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }

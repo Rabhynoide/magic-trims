@@ -463,6 +463,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "revealHandChoose": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
+      state.revealedCount = chosen.length;
+      if (chosen.length > 0) {
+        for (const id of chosen) addRevealed(g, g.cards[id]!, g.turnOrder);
+        announceReveal(g, caster.id, chosen);
+      }
+      log(g, null, `${caster.name} révèle ${plural(chosen.length, "carte")} de sa main.`);
+      break;
+    }
     case "handToTop": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
       // Le premier choisi finit sur le dessus.

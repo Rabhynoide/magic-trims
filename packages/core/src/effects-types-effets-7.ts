@@ -149,6 +149,8 @@ export type EffectPart7 =
   | { type: "searchEachBasic"; tapped?: boolean }
   /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
   | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
+  /** Seers (Ghitu Chronicler…) : « Reveal any number of red cards in your hand. » : le lanceur choisit autant de cartes de sa main que le filtre permet, elles sont révélées ; leur nombre se lit « cards revealed this way » (`revealedCount`). */
+  | { type: "revealHandChoose"; filter: PermanentFilter }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who; /** « Look at target opponent's hand » (Telepathic Spies) : seul le lanceur voit la main (pas une révélation, 701.20 ne s'applique pas). */ look?: true }
   /**

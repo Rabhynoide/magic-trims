@@ -188,7 +188,7 @@ export function lireDefausseDivers(c: Lecture): boolean {
     }
   }
   // Abdel Adrian, Gorion's Ward : « Exile any number of other nonland permanents you control until ~ leaves the battlefield. » ; « up to two other … ».
-  if ((m = /^exile (any number of|up to (\w+)) (other )?(.+? you control)( until ~ leaves the battlefield)?$/i.exec(s))) {
+  if ((m = /^exile (any number of|up to (\w+)) (other )?(.+? you (?:own and )?control)( until (?:~|it) leaves the battlefield)?$/i.exec(s))) {
     const filter = parsePermanentFilter(m[4]!.replace(/^(\w+)s\b/i, "$1"));
     const n = m[2] ? (amount(m[2]) as number) : "any";
     if (filter && filter.controller === "you" && (n === "any" || typeof n === "number")) {
