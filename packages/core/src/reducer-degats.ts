@@ -58,7 +58,7 @@ export function routeDamage(g: GameState, sourceName: string, from: DamageSource
   const list = [...(g.damageRedirects ?? []).map((r, i) => ({ r, key: `turn:${i}` })), ...activeDamageRedirects(g).map((r) => ({ r, key: r.key! }))];
   const damageable = (c: CardInstance | undefined): boolean => !!c && c.zone === "battlefield" && (isCreature(g, c) || !!c.hasLoyalty || !!c.hasDefense);
   const candidates: { r: (typeof list)[number]["r"]; key: string; dest: Target }[] = [];
-  for (const { r, key } of list) {
+  for (const { r, key } of from.sansRedirection ? [] : list) {
     if (used.has(key) || !redirectApplies(g, r, from, victim)) continue;
     if (victim.card && !damageable(victim.card)) continue;
     let dest: Target | undefined;

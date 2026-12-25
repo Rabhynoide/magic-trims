@@ -7,7 +7,7 @@
 
 import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
-import type { Effect, PermanentFilter, SpellEffects, Target } from "./effects.js";
+import type { Effect, PermanentFilter, PreventPart, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
 import type { GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
 import type { DamageModify } from "./damage-modify.js";
@@ -1079,15 +1079,23 @@ export interface DamagePrevention {
   toCreatures?: PermanentFilter;
   toCardIds?: string[];
   /** Les blessures infligées par des créatures : sauf d'un sous-type (« non-Spider »), seulement celles des adversaires de ce joueur, ou qui correspondent à un filtre (« nongreen creatures »). */
-  byCreatures?: { notType?: string; opponentsOf?: PlayerId; filter?: PermanentFilter };
+  byCreatures?: { notType?: string; opponentsOf?: PlayerId; filter?: PermanentFilter; /** Encircling Fissure : contrôlées par ce joueur au moment des blessures. */ controlledBy?: PlayerId; /** Sauf ces permanents (la cible de Terrifying Presence, la source de Haze Frog). */ exceptIds?: string[]; /** Sauf les créatures de ce filtre (Inspire Awe). */ exceptFilter?: PermanentFilter };
+  /** « colorless sources », « non-Human sources » : la source (permanent, sort, capacité) au moment des blessures. */
+  bySources?: { colorless?: boolean; notType?: string };
   /** Les blessures infligées par ces permanents précis (« target attacking creature would deal »). */
   byCardIds?: string[];
+  /** Hallow, Dromoka's Command : les blessures infligées par ces sorts ; un sort de permanent, même une fois arrivé (400.7b). */
+  bySpellIds?: string[];
   /** Comeuppance : seulement les sources que ce joueur ne contrôle pas. */
   notControlledBy?: PlayerId;
   /** Surge of Salvation (« black and/or red sources »), Prismatic Strands (« of the color of your choice », choisie à la résolution) : seulement les sources d'au moins une de ces couleurs, au moment des blessures. */
   bySourceColors?: string[];
   /** 609.7 : la source choisie à la résolution (permanent ou sort), dont les propriétés sont revérifiées au moment des blessures (615.9). */
-  byChosen?: { ids: string[]; colors?: string[]; types?: string[]; creatureType?: string };
+  byChosen?: { ids: string[]; colors?: string[]; types?: string[]; creatureType?: string; filter?: PermanentFilter };
+  /** Prévention partielle : la moitié arrondie à l'inférieur (Dark Sphere), ou tout sauf N (Forcefield). */
+  part?: PreventPart;
+  /** « this combat » : prend fin avec la phase de combat. */
+  untilEndOfCombat?: boolean;
   /** 615.8 : seulement la prochaine fois ; `used` une fois des blessures prévenues (609.7b : une prévention qui ne prévient rien n'est pas consommée). */
   once?: boolean;
   used?: boolean;

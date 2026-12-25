@@ -124,6 +124,19 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     const b = grant(m[4]!);
     if (cond && a && b && !a.perCount && !b.perCount) return [{ kind: "attached", ...a, ifHost: cond }, { kind: "attached", ...b, ifHost: { ...cond, not: true } }];
   }
+  // Armament of Nyx : « Enchanted creature has double strike as long as it's an enchantment. Otherwise, prevent all damage that would be dealt by enchanted creature. »
+  if ((m = /^(enchanted|equipped) creature (.+?) as long as it's (an? [A-Za-z]+)\. otherwise, (prevent all (?:combat )?damage that would be dealt (?:to|by|to and dealt by) (?:enchanted|equipped) creature)$/i.exec(l))) {
+    const a = parseStaticLine(`${m[1]!} creature ${m[2]!} as long as it's ${m[3]!}`);
+    const b = parseStaticLine(m[4]!);
+    const type = m[3]!.replace(/^an? /i, "").toLowerCase();
+    if (a?.kind === "attached" && a.ifHost && b?.kind === "preventDamageAttached" && PERMANENT_TYPES.includes(type)) return [a, { ...b, saufHoteType: type }];
+  }
+  // Caduceus, Staff of Hermes : « As long as C, equipped creature gets +5/+5 and has indestructible and "Prevent all damage that would be dealt to this creature." »
+  if ((m = /^as long as ([^,]+), ((?:enchanted|equipped) creature) ([^"]+?) and "prevent all (combat )?damage that would be dealt to (?:~|this creature)\."?"?$/i.exec(l))) {
+    const a = parseStaticLine(`As long as ${m[1]!}, ${m[2]!} ${m[3]!}`);
+    const when = parseStaticCondition(m[1]!);
+    if (a?.kind === "attached" && when) return [a, { kind: "preventDamageAttached", to: true, when, ...(m[4] ? { combat: true } : {}) }];
+  }
   // Protections données par une Aura qui ne la retire pas (702.16n) : « Enchanted creature has protection from white. This effect doesn't remove this Aura. »
   if ((m = /^(.+)\. this effect doesn't remove (this aura|~|auras)$/i.exec(l))) {
     const st = parseStaticLine(m[1]!);
@@ -266,11 +279,13 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // 615 préventions conditionnelles : « As long as an artifact creature you control is attacking, prevent all damage that would be dealt to ~ » (Sanwell),
   // « During your turn, prevent all damage that would be dealt to you » (Personal Sanctuary) : la prévention imprimée, vérifiée au moment des blessures.
-  const condPrevent = /^(?:as long as ([^,]+)|(during your turn)), (prevent .+)$/i.exec(line.trim());
+  // Thunderstaff : « As long as ~ is untapped, if a creature would deal combat damage to you, prevent 1 of that damage ».
+  // Gideon Blackblade : « Prevent all damage that would be dealt to ~ during your turn » : la même durée, en fin de phrase.
+  const condPrevent = /^(?:as long as ([^,]+)|(during your turn)), (prevent .+|if [^,]+ would (?:deal|be dealt) [^,]*, prevent .+)$/i.exec(line.trim().replace(/^(prevent all (?:combat |noncombat )?damage that would be dealt to .+?) during your turn\.?$/i, "During your turn, $1"));
   if (condPrevent) {
     const when = condPrevent[2] ? ({ kind: "self", state: "yourTurn" } as const) : parseStaticCondition(condPrevent[1]!);
     const inner = when ? parseStaticLineRaw(condPrevent[3]!.charAt(0).toUpperCase() + condPrevent[3]!.slice(1), opts) : null;
-    if (when && inner && (inner.kind === "preventDamage" || inner.kind === "preventDamageGroup" || inner.kind === "preventDamageAttached" || inner.kind === "preventToYou") && !inner.when) return { ...inner, when };
+    if (when && inner && (inner.kind === "preventDamage" || inner.kind === "preventDamageGroup" || inner.kind === "preventDamageAttached" || inner.kind === "preventToYou" || inner.kind === "damagePrevent") && !inner.when) return { ...inner, when };
   }
   // Skeleton Crew : « Each other creature you control that's a Skeleton or Pirate gets +1/+1. » = « Other Skeletons you control and other Pirates you control get +1/+1. » (liste de sujets = « ou »).
   const orType = /^Each other creature you control that's an? ([A-Z][a-z]+) or ([A-Z][a-z]+) (gets? .+|ha(?:s|ve) .+)$/.exec(line.trim());
@@ -892,7 +907,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // 615 forme générale des préventions statiques, après les formes particulières ci-dessus (dont elle ne change pas la lecture).
   {
-    const dp = parseDamagePrevent(l, { filter: parsePermanentFilter });
+    const dp = parseDamagePrevent(l, { filter: parsePermanentFilter, count: parseCount });
     const when = dp?.whenText ? parseStaticCondition(dp.whenText) : undefined;
     const suite = dp ? preventionTail(dp.tail) : null;
     if (dp && suite && when !== null) return { kind: "damagePrevent", spec: dp.spec, ...(when ? { when } : {}), ...suite };
@@ -1576,6 +1591,18 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^during your turn, ((?:equipped|enchanted) creature .+)$/i.exec(l))) {
     const inner = parseStaticLine(m[1]!, opts);
     return inner && inner.kind === "attached" && !inner.ifHost ? { ...inner, ifHost: { yourTurn: true } } : null;
+  }
+  // Caduceus : « As long as you have 30 or more life, equipped creature gets +5/+5 … » ; Abzan Runemark : « Enchanted creature has vigilance as long as you
+  // control a black or green permanent » ; Favorable Destiny : « … as long as it's white » (l'hôte). Le pronom « it » ne désigne que l'hôte.
+  {
+    const devant = /^as long as ([^,]+), ((?:equipped|enchanted) creature (?:gets?|has|can't be blocked)\b.*)$/i.exec(l);
+    const derriere = devant ? null : /^((?:equipped|enchanted) creature (?:gets?|has|can't be blocked)\b[^."]*?) as long as ([^."]+)$/i.exec(l);
+    const [corps, texte] = devant ? [devant[2]!, devant[1]!] : derriere ? [derriere[1]!, derriere[2]!] : [undefined, ""];
+    const hote = !devant ? /^it's (attacking|legendary|white|blue|black|red|green|an? (?:artifact|enchantment))$/i.exec(texte)?.[1]?.toLowerCase().replace(/^an? /, "") : undefined;
+    const partie = !hote && /^(?:you|an opponent|~|this (?:equipment|aura)) /i.test(texte) && !/\b(?:its?|equipped|enchanted)\b/i.test(texte) ? parseStaticCondition(texte.replace(/^this (?:equipment|aura)\b/i, "~")) : null;
+    const ifHost = partie ? { cond: partie } : !hote ? null : hote === "attacking" ? { attacking: true } : hote === "legendary" ? { supertype: "Legendary" } : COLOR_WORDS[hote] ? { color: COLOR_WORDS[hote]! } : { type: hote };
+    const inner = corps && ifHost ? parseStaticLine(corps, opts) : null;
+    if (inner?.kind === "attached" && ifHost && !inner.ifHost && !inner.perCount) return { ...inner, ifHost };
   }
   // Ace's Baseball Bat : « As long as equipped creature is attacking, it has first strike and must be blocked by a Dalek if able. »
   if ((m = /^as long as (?:equipped|enchanted) creature is attacking, it (.+)$/i.exec(l))) {

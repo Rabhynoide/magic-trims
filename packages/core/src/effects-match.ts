@@ -77,6 +77,8 @@ export interface PermanentFacts {
   attacking: boolean;
   /** Attaquant non bloqué (les bloqueurs de son défenseur sont déclarés, 509.1h). */
   unblocked?: boolean;
+  /** Créature attaquante devenue bloquée (509.1h), même si ses bloqueurs ont quitté le combat. */
+  blocked?: boolean;
   blocking: boolean;
   /** Force et endurance actuelles (pour « total power and toughness »). */
   power?: number;
@@ -108,6 +110,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.state === "untapped" && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;
   if (filter.state === "unblocked" && !facts.unblocked) return false;
+  if (filter.state === "blocked" && !facts.blocked) return false;
   if (filter.state === "blocking" && !facts.blocking) return false;
   if (filter.state === "attackingOrBlocking" && !facts.attacking && !facts.blocking) return false;
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
@@ -262,6 +265,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
       tapped: card.tapped,
       attacking: !!g.combat?.attackers[card.instanceId],
       unblocked: !!g.combat?.attackers[card.instanceId] && g.combat.blocksDeclared.includes(g.combat.attackers[card.instanceId]!) && !g.combat.blocked.includes(card.instanceId),
+      blocked: !!g.combat?.attackers[card.instanceId] && g.combat.blocked.includes(card.instanceId),
       blocking: !!g.combat?.blockers[card.instanceId],
     },
     filter,

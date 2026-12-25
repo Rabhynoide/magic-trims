@@ -8,6 +8,7 @@ import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import type { AdditionalCost } from "./effects-types-sorts.js";
 import { battlefield, emblems, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { matchesFilter } from "./statics-comptage.js";
+import { parseStaticCondition, staticConditionHolds } from "./statics-conditions.js";
 import { type CountSpec, type StaticAbility, type StaticCondition, parsePermanentFilter } from "./statics-types.js";
 
 /** Les mots-clés (minuscules) que les effets (couche 6) donnent à ce permanent : seigneurs, Auras, Équipements, sorts, marqueurs. */
@@ -129,6 +130,13 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
   // Seulement « This spell can't be countered » (Toski, Carnage Tyrant), pas un permanent qui protège d'autres sorts (Rhythm of the Wild).
   const name = data?.faces?.[spell.faceIndex]?.name ?? data?.name ?? "";
   if (/(?:^|\. )(?:this spell|~) can't be countered/im.test(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name))) return true;
+  // Banefire : « If X is 5 or more, this spell can't be countered … » ; Demonfire : « Hellbent — If you have no cards in hand, … ».
+  const si = /^(?:[A-Z]\w+ — )?if ([^,\n]+), (?:this spell|~) can't be countered\b/im.exec(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name));
+  if (si) {
+    const x = /^X is (\d+) or more$/i.exec(si[1]!);
+    const cond = x ? null : parseStaticCondition(si[1]!);
+    if (x ? (spell.xValue ?? 0) >= parseInt(x[1]!, 10) : !!cond && staticConditionHolds(g, cond, spell)) return true;
+  }
   if (spell.spellGrants?.includes("Can't be countered")) return true;
   const owner = g.players[spell.controllerId];
   if (owner?.uncounterableTurn === g.turn.number) return true;

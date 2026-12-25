@@ -134,15 +134,20 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     const has = hasDesignation(g, caster, d.which);
     if (has === !!d.not) return false;
   }
-  if (effect.ifTargetIs) {
-    const back = card(effect.ifTargetIs.target);
-    if (effect.ifTargetIs.tapped && !(back?.zone === "battlefield" && back.tapped)) return false;
-    if (back && effect.ifTargetIs.color && !colorsOf(g, back).includes(effect.ifTargetIs.color)) return false;
-    if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) return false;
-    if (effect.ifTargetIs.cardType && !new RegExp(`\\b${effect.ifTargetIs.cardType}\\b`, "i").test(cardTypeLine(g, back))) return false;
-    if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) return false;
-    if (effect.ifTargetIs.minCounters && (back.zone !== "battlefield" || (back.counters[effect.ifTargetIs.minCounters.kind] ?? 0) < effect.ifTargetIs.minCounters.atLeast)) return false;
-  }
+  const cibleEst = (is: NonNullable<Effect["ifTargetIs"]>): boolean => {
+    const back = card(is.target);
+    if (is.tapped && !(back?.zone === "battlefield" && back.tapped)) return false;
+    if (back && is.color && !colorsOf(g, back).includes(is.color)) return false;
+    if (!back || (is.subtype && !hasCreatureType(g, back, is.subtype))) return false;
+    if (is.cardType && !new RegExp(`\\b${is.cardType}\\b`, "i").test(cardTypeLine(g, back))) return false;
+    if (is.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < is.minPower)) return false;
+    if (is.minCounters && (back.zone !== "battlefield" || (back.counters[is.minCounters.kind] ?? 0) < is.minCounters.atLeast)) return false;
+    return true;
+  };
+  if (effect.ifTargetIs?.not) {
+    const { not: _not, ...est } = effect.ifTargetIs;
+    if (cibleEst(est)) return false;
+  } else if (effect.ifTargetIs && !cibleEst(effect.ifTargetIs)) return false;
   if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) return false;
   if (effect.ifGraveyard) {
     const need = effect.ifGraveyard;

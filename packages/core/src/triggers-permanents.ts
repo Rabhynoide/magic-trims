@@ -893,6 +893,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       for (const a of cyclings) result.activated.push({ ...a!, text: line });
       continue;
     }
+    // Pearl Shard : « {3}, {T} or {W}, {T}: … » : l'un des deux coûts au choix, une capacité chacun.
+    const deuxCouts = /^((?:\{[^}]+\})+, \{T\}) or ((?:\{[^}]+\})+, \{T\}): (.+)$/i.exec(tilde);
+    if (deuxCouts) {
+      const lues = [deuxCouts[1]!, deuxCouts[2]!].map((cout) => parseActivatedLine(`${cout}: ${deuxCouts[3]!}`, planeswalker));
+      if (lues.every((a) => a && a.effects.unknown.length === 0)) {
+        for (const a of lues) result.activated.push({ ...a!, text: line });
+        continue;
+      }
+    }
     // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
     const quote = tilde.indexOf('"');
     const activated = quote >= 0 && tilde.indexOf(":") > quote ? null : parseActivatedLine(tilde, planeswalker);

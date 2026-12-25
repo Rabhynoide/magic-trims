@@ -107,7 +107,9 @@ export function costLabel(cost: ActivationCost): string {
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
     cost.discardX ? "défausser X cartes" : "",
     cost.discardHand ? "défausser sa main" : "",
-    cost.discardCards && cost.discardRandom ? `défausser ${cost.discardCards > 1 ? `${cost.discardCards} cartes` : "une carte"} au hasard` : cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : ""}`) : "",
+    cost.exileTopLibrary ? (cost.exileTopLibrary > 1 ? `exiler les ${cost.exileTopLibrary} cartes du dessus de ta bibliothèque` : "exiler la carte du dessus de ta bibliothèque") : "",
+    cost.exileTopGraveyard ? `exiler la carte${cost.exileTopGraveyard.type ? " de créature" : ""} du dessus de ton cimetière` : "",
+    cost.discardToTop ? "mettre une carte de ta main sur ta bibliothèque" : cost.discardCards && cost.discardRandom ? `défausser ${cost.discardCards > 1 ? `${cost.discardCards} cartes` : "une carte"} au hasard` : cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : ""}`) : "",
     cost.removeCountersAmong ? `retirer ${cost.removeCountersAmong.countX ? "X marqueurs" : cost.removeCountersAmong.count > 1 ? `${cost.removeCountersAmong.count} marqueurs` : "un marqueur"}${cost.removeCountersAmong.kind ? ` ${counterLabel(cost.removeCountersAmong.kind)}` : ""} de ${cost.removeCountersAmong.other ? "tes autres" : "tes"} ${permanentLabel(cost.removeCountersAmong.filter).replace(/ que tu contrôles$/, "")}` : "",
     cost.tapOthers ? `engager ${cost.tapOthers.countX ? "X" : cost.tapOthers.count} × ${permanentLabel(cost.tapOthers.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}` : "",
   ].filter(Boolean);

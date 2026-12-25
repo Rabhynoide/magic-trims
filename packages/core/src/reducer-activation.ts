@@ -5,6 +5,7 @@ import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
 import { shuffleInPlace } from "./rng.js";
 import { coutEnX, reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
+import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
@@ -72,6 +73,7 @@ export function activateAbility(
   if (ability.beforeAttackers && !["untap", "upkeep", "draw", "main1", "beginCombat"].includes(g.turn.step)) {
     throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant la déclaration des attaquants.");
   }
+  if (ability.beforeCombatDamage && TURN_STEPS.indexOf(g.turn.step) >= TURN_STEPS.indexOf("combatDamage")) throw new ActionError("Cette capacité ne s'active qu'avant l'étape de blessures de combat.");
   if (ability.onlyUpkeep && g.turn.step !== "upkeep") throw new ActionError("Cette capacité ne s'active que pendant ton entretien.");
   if (ability.ifCommander && !controlsCommander(g, actor.id)) throw new ActionError("Il faut contrôler ton commandant pour activer cette capacité.");
   if (ability.boast && card.attackedTurn !== g.turn.number) throw new ActionError(`${name} n'a pas attaqué ce tour : sa fanfaronnade (boast) ne peut pas être activée.`);
@@ -173,6 +175,17 @@ export function activateAbility(
       throw new ActionError(`Il faut exiler ${count} ${count > 1 ? label : graveyardLabel(filter)}.`);
     }
   }
+  // Seasoned Tactician, Alms : les cartes du dessus de la bibliothèque ou du cimetière, sans choix (118.3 : il faut pouvoir payer en entier).
+  if (cost.exileTopLibrary) {
+    if (actor.zones.library.length < cost.exileTopLibrary) throw new ActionError(`Il faut ${plural(cost.exileTopLibrary, "carte")} dans ta bibliothèque à exiler.`);
+    toExile = actor.zones.library.slice(0, cost.exileTopLibrary).map((id) => getCard(g, id));
+  }
+  if (cost.exileTopGraveyard) {
+    const { type } = cost.exileTopGraveyard;
+    const dessus = actor.zones.graveyard.map((id) => getCard(g, id)).filter((c) => !type || new RegExp(`\\b${type}\\b`, "i").test(currentTypeLine(g, c))).at(-1);
+    if (!dessus) throw new ActionError(`Il faut une carte${type ? " de créature" : ""} dans ton cimetière à exiler.`);
+    toExile = [dessus];
+  }
   // Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (coût : la carte choisie va au cimetière de son propriétaire).
   let toGraveyard: CardInstance | undefined;
   if (cost.exileToGraveyard) {
@@ -205,7 +218,7 @@ export function activateAbility(
     toDiscard = hand.slice(0, cost.discardCards).map((id) => getCard(g, id));
   } else if (cost.discardCards) {
     const ids = [...new Set(discardIds)];
-    if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main à défausser.`);
+    if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main ${cost.discardToTop ? "à mettre sur ta bibliothèque" : "à défausser"}.`);
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
     // Fauna Shaman : « Discard a creature card ».
@@ -468,7 +481,11 @@ export function activateAbility(
   // Les cartes défaussées ou exilées du cimetière pour le coût, qu'il s'agisse ou non d'une capacité de mana (Skirge Familiar : « Discard a card: Add {B}. »).
   const costExiledIds: CardInstanceId[] = [];
   const payerCartes = (): void => {
-    if (toDiscard.length > 0) {
+    if (toDiscard.length > 0 && cost.discardToTop) {
+      // La carte n'est ni défaussée ni montrée.
+      for (const c of toDiscard) moveCardTo(g, c.instanceId, "library", "top");
+      costParts.push(`en mettant ${plural(toDiscard.length, "carte")} de sa main sur sa bibliothèque`);
+    } else if (toDiscard.length > 0) {
       const names = toDiscard.map((c) => cardName(g, c));
       for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
       costParts.push(`en défaussant ${names.join(" et ")}`);
@@ -481,7 +498,7 @@ export function activateAbility(
         // Ludevic : les cartes exilées par le coût sont « exiled with » la source (607.2a), pour sa capacité de transformation.
         if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
       }
-      costParts.push(`en exilant ${names.join(" et ")} de son cimetière`);
+      costParts.push(`en exilant ${names.join(" et ")} de ${cost.exileTopLibrary ? "sa bibliothèque" : "son cimetière"}`);
     }
   };
   if (ability.mana) payerCartes();

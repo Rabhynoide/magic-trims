@@ -284,6 +284,10 @@ export function lireTete(c: Lecture): boolean {
       if (/^you gain life equal to the damage prevented this way$/i.test(s)) {
         c.pendingPrevented = { from: result.effects.length, prevention };
         s = c.s = "You gain that much life";
+      } else if (/^exile cards from the top of your library equal to the damage prevented this way$/i.test(s)) {
+        // Bone Mask : autant de cartes que de blessures prévenues.
+        c.pendingPrevented = { from: result.effects.length, prevention };
+        s = c.s = "Exile that many cards from the top of your library";
       } else if ((mm = /^for each 1 damage prevented this way, put an? (\S+) counter on that (?:creature|permanent)$/i.exec(s)) && prevention.to?.target !== undefined) {
         prevention.then = [...(prevention.then ?? []), { type: "counterTarget", target: prevention.to.target, kind: mm[1]!, count: 1, x: "event" }];
         return true;

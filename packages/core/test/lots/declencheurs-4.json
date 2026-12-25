@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-4",
  "titre": "Déclencheurs, lot 4 (effets non lus)",
- "moteur": 217,
+ "moteur": 231,
  "cartes": [
   {
    "carte": {
@@ -1944,19 +1944,12 @@
           "fromEvent": true
          },
          {
-          "type": "grantAll",
-          "filter": {
-           "types": [
-            "creature"
-           ],
-           "notTypes": [],
-           "subtype": "Enchanted"
-          },
+          "type": "pumpAttached",
+          "power": 0,
+          "toughness": 0,
           "keywords": [
            "assigns no combat damage this combat"
-          ],
-          "power": 0,
-          "toughness": 0
+          ]
          }
         ],
         "unknown": []

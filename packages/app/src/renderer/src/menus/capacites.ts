@@ -117,7 +117,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       let discard: string[] | undefined;
       if (ability.cost.discardCards && !ability.cost.discardRandom) {
         const n = ability.cost.discardCards;
-        const chosen = await ui.chooseCards(name, id, { label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ability.cost.discardFilter ? ` ${permanentLabel(ability.cost.discardFilter)}` : ""} de ta main à défausser`, hand: true, choice: true }, n, n);
+        const chosen = await ui.chooseCards(name, id, { label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ability.cost.discardFilter ? ` ${permanentLabel(ability.cost.discardFilter)}` : ""} de ta main à ${ability.cost.discardToTop ? "mettre sur ta bibliothèque" : "défausser"}`, hand: true, choice: true }, n, n);
         if (!chosen) return;
         discard = chosen;
       }

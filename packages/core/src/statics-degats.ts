@@ -4,12 +4,13 @@ import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, type DamageModify, type DamagePrevent } from "./damage-modify.js";
 import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
-import type { ChosenSource } from "./effects-types.js";
+import type { ChosenSource, PermanentFilter } from "./effects-types.js";
 import { typeLineOf } from "./statics-restrictions.js";
 import { matchesPermanent } from "./statics-types.js";
-import { hasCreatureType } from "./statics-couts.js";
+import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
+import { countValue } from "./statics-comptage.js";
 import { controls } from "./statics-mots-cles.js";
 
 /** Actions du moteur appelées depuis un remplacement (installées par `reducer-degats.ts`, pour éviter un cycle d'imports). */
@@ -29,6 +30,8 @@ export interface DamageSource {
   sourceId?: string;
   /** 615.12 : « The damage can't be prevented » (Combust, Pinpoint Avalanche). */
   unpreventable?: boolean;
+  /** Lava Burst : « … or dealt instead to another permanent or player » : ces blessures ne sont pas redirigées. */
+  sansRedirection?: boolean;
   /** 608.2h / 113.7a : la source (capacité d'un permanent) a quitté le champ de bataille : ses caractéristiques telles qu'elle y était. */
   lastKnown?: LastKnown;
 }
@@ -53,7 +56,8 @@ export function isCreatureSource(g: GameState, source: DamageSource): boolean {
 
 
 /** 609.7b / 615.9 : l'objet a-t-il les propriétés demandées pour une source choisie (une des couleurs, un des types) ? */
-export function chosenSourceMatches(g: GameState, card: CardInstance, spec: { colors?: string[]; types?: string[]; creatureType?: string }): boolean {
+export function chosenSourceMatches(g: GameState, card: CardInstance, spec: { colors?: string[]; types?: string[]; creatureType?: string; filter?: PermanentFilter }): boolean {
+  if (spec.filter && (card.zone !== "battlefield" || !matchesPermanent(g, card, spec.filter, card.controllerId))) return false;
   if (spec.creatureType && !hasCreatureType(g, card, spec.creatureType)) return false;
   if (spec.colors?.length && !colorsOf(g, card).some((c) => spec.colors!.includes(c))) return false;
   if (spec.types?.length && !spec.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, card)))) return false;
@@ -62,7 +66,7 @@ export function chosenSourceMatches(g: GameState, card: CardInstance, spec: { co
 
 
 /** « of the chosen color / type » (Story Circle) : le choix du permanent source (`chosenType`) devient une propriété de la source choisie ; `null` si aucun choix n'est connu. */
-export function resolveChosenSource(g: GameState, spec: ChosenSource, from: CardInstance): { colors?: string[]; types?: string[]; creatureType?: string } | null {
+export function resolveChosenSource(g: GameState, spec: ChosenSource, from: CardInstance): { colors?: string[]; types?: string[]; creatureType?: string; filter?: PermanentFilter } | null {
   const { chosen, ...rest } = spec;
   if (!chosen) return rest;
   const pick = from.chosenType ?? (from.ability ? g.cards[from.ability.sourceId]?.chosenType : undefined);
@@ -105,6 +109,20 @@ function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSour
     const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
     if (!obj || !p.byChosen.ids.includes(obj.instanceId) || !chosenSourceMatches(g, obj, p.byChosen)) return false;
   }
+  if (p.bySources) {
+    // Lithomancer's Focus, Repel the Abominable : toute source, sort compris (partie : sa dernière information connue, 608.2h).
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    const lki = source.creature ? undefined : source.lastKnown;
+    if (p.bySources.colorless && (lki?.colors ?? (obj ? colorsOf(g, obj) : (source.colors ?? []))).length > 0) return false;
+    const type = p.bySources.notType;
+    if (type && (lki ? typeLineHasCreatureType(lki.typeLine, obj ? (g.cardData[obj.cardId]?.oracleText ?? "") : "", type) : !!obj && hasCreatureType(g, obj, type))) return false;
+  }
+  if (p.bySpellIds) {
+    const c = source.sourceId ? g.cards[source.sourceId] : source.creature;
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    if (!obj || !p.bySpellIds.includes(obj.instanceId)) return false;
+  }
   if (p.byCreatures || p.byCardIds) {
     const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
@@ -113,6 +131,9 @@ function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSour
       if (!perm || source.spell || !/\bCreature\b/.test(typeLineOf(g, perm))) return false;
       if (p.byCreatures.notType && hasCreatureType(g, perm, p.byCreatures.notType)) return false;
       if (p.byCreatures.opponentsOf && (perm.controllerId === p.byCreatures.opponentsOf || areTeammates(g, perm.controllerId, p.byCreatures.opponentsOf))) return false;
+      if (p.byCreatures.controlledBy && perm.controllerId !== p.byCreatures.controlledBy) return false;
+      if (p.byCreatures.exceptIds?.includes(perm.instanceId)) return false;
+      if (p.byCreatures.exceptFilter && matchesPermanent(g, perm, p.byCreatures.exceptFilter, p.controllerId)) return false;
       if (p.byCreatures.filter && !matchesPermanent(g, perm, p.byCreatures.filter, p.controllerId)) return false;
     }
   }
@@ -313,6 +334,11 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       if (s.self && (!holder || source.spell || srcPerm?.instanceId !== holder.instanceId)) return false;
       if (s.attached && (!holder?.attachedTo || source.spell || srcPerm?.instanceId !== holder.attachedTo)) return false;
       if (s.other && holder && srcPerm?.instanceId === holder.instanceId) return false;
+      if (s.combatAvec) {
+        const b = g.combat?.blockers;
+        if (!holder || !srcPerm || source.spell || (s.combatAvec === "leBloque" ? b?.[srcPerm.instanceId] !== holder.instanceId : b?.[holder.instanceId] !== srcPerm.instanceId)) return false;
+      }
+      if ("memeCouleur" in mod && mod.memeCouleur && (!target.card || target.card.instanceId === srcPerm?.instanceId || !colorsOf(g, target.card).some((x) => srcColors.includes(x)))) return false;
       if (s.withCounter && (!srcPerm || source.spell || (srcCounters[s.withCounter] ?? 0) <= 0)) return false;
       if (s.alts && !s.alts.some((a) => {
         if (a.kind === "spell" && !source.spell) return false;
@@ -346,7 +372,10 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
         if (s.kind === "damageModify" && (!s.when || staticConditionHolds(g, s.when, c)) && applies(s.mod, c.controllerId, c)) add(`damageModify:${c.instanceId}:${i}`, `${nm(g, c)} : ${damageOpLabel(s.mod.op)}`, op(s.mod, c));
         // 615 préventions statiques générales, avec leur suite (615.5) ; `replace` : un remplacement (614.1a), qui ne dépend pas de 615.12.
         if (s.kind !== "damagePrevent" || (s.when && !staticConditionHolds(g, s.when, c)) || !applies(s.spec.who, c.controllerId, c)) return;
-        const { amount: some, allBut, replace } = s.spec;
+        const { allBut, replace, compte, parMarqueur } = s.spec;
+        // Rock Hydra : des blessures simultanées de plusieurs sources ne comptent pas deux fois le même marqueur (la suite les retire après l'événement).
+        const dejaPris = () => (g.preventionFollowUps ?? []).filter((f) => f.followUp.source.instanceId === c.instanceId && f.followUp.effects[0]?.type === "counterSelf").reduce((n, f) => n + f.amount, 0);
+        const some = parMarqueur !== undefined ? Math.max(0, (c.counters[parMarqueur] ?? 0) - dejaPris()) : compte ? Math.max(0, countValue(g, compte, c)) : s.spec.amount;
         const max = s.spec.who.max;
         const left = (n: number) => (max !== undefined && n > max ? n : some !== undefined ? Math.max(0, n - some) : allBut !== undefined ? Math.min(n, allBut) : 0);
         const suite = s.then
@@ -398,8 +427,12 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       });
     } else if (p.once) {
       // 615.8 : la prochaine fois seulement ; consommée seulement si des blessures sont prévenues (609.7b, 615.12).
-      prevent(`prevention:${i}`, `${p.sourceName} : prévient ces blessures (une fois)`, () => 0, (before) => {
-        followUp(p, before);
+      // Dark Sphere : la moitié prévenue est arrondie à l'inférieur ; Forcefield : tout sauf 1.
+      const part = p.part;
+      const reste = (n: number): number => (!part ? 0 : "half" in part ? n - Math.floor(n / 2) : Math.min(n, part.allBut));
+      prevent(`prevention:${i}`, `${p.sourceName} : prévient ${part ? "une partie de ces" : "ces"} blessures (une fois)`, reste, (before) => {
+        followUp(p, before - reste(before));
+        if (reste(before) >= before) return;
         if (!unpreventable) {
           p.used = true;
           if (g.damageEvent !== undefined) p.usedIn = g.damageEvent;
@@ -449,6 +482,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     // Aura ou équipement : les blessures reçues ou infligées par la créature enchantée ou équipée.
     if (c.attachedTo && (c.attachedTo === target.card?.instanceId || c.attachedTo === sourcePermanent?.instanceId)) {
       staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "preventDamageAttached" && s.saufHoteType && new RegExp(`\\b${s.saufHoteType}\\b`, "i").test(typeLineOf(g, g.cards[c.attachedTo!]!))) return;
         if (s.kind !== "preventDamageAttached" || (s.when && !staticConditionHolds(g, s.when, c)) || (s.combat && !source.combat)) return;
         if ((s.to && c.attachedTo === target.card?.instanceId) || (s.by && !source.spell && c.attachedTo === sourcePermanent?.instanceId)) {
           prevent(`preventDamageAttached:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);

@@ -11,6 +11,7 @@ import { type Amount, type ThisWay } from "./effects-types-quantites.js";
  * - `untilYourNextTurn` : « until your next turn » (611.2b, jusqu'au début du prochain tour du lanceur) ;
  * - `whileControlSource` : « for as long as you control ~ » (611.2b) ;
  * - `untilEndOfYourNextTurn` : « until the end of your next turn » ; `untilYourNextEndStep` : « until your next end step » (permissions de jouer des cartes exilées seulement).
+ * - `endOfCombat` : « this combat » (préventions seulement : Ria Ivor, Suppressor Skyguard).
  * Effets qui la lisent : `pumpTarget`, `grantAll`, `animate`, `setBasePT`, `loseAllAbilities`, `noMaxHandSize`, `takeControl`, `delayedTrigger`, `grantTriggerSelf`, `becomeCopy`, `othersBecomeCopy`, `addCardTypes`, `preventDamage`, `emblem`, `playExiledThisTurn` ; `token.gainsHaste` la reprend pour la célérité des jetons créés.
  */
 /**
@@ -52,7 +53,7 @@ export interface Unless {
 /** Coûts alternatifs qu'une condition « if ~'s … cost was paid » peut nommer. */
 export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
 
-export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep";
+export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep" | "endOfCombat";
 
 /**
  * Brique « instead » (#846) : la phrase remplacée par « If <condition>, … instead » porte la même condition, niée : `false` pour une
@@ -133,7 +134,7 @@ export type Effect = EffectBase & {
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
   ifOpponentCast?: { colors: string[] };
   /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
-  ifTargetIs?: { target: number; /** Pyroblast : « Counter target spell if it's blue » / « Destroy target permanent if it's blue » (couleur actuelle de la cible, 608.2b). */ color?: string; /** Deathbringer Liege : « Destroy target creature if it's tapped » (vérifié à la résolution, 608.2c). */ tapped?: boolean; subtype?: string; /** General's Enforcer : « If it was a creature card » (type imprimé de la carte visée). */ cardType?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number } };
+  ifTargetIs?: { target: number; /** La phrase remplacée par « If it's a green creature, … instead » (Elvish Healer) : seulement si la cible ne l'est pas. */ not?: boolean; /** Pyroblast : « Counter target spell if it's blue » / « Destroy target permanent if it's blue » (couleur actuelle de la cible, 608.2b). */ color?: string; /** Deathbringer Liege : « Destroy target creature if it's tapped » (vérifié à la résolution, 608.2c). */ tapped?: boolean; subtype?: string; /** General's Enforcer : « If it was a creature card » (type imprimé de la carte visée). */ cardType?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number } };
   /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon" | "citysBlessing"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */

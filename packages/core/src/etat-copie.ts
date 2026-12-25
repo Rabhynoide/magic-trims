@@ -25,6 +25,11 @@ export const cardSharing = {
    * `applyAction` est dégelé (les tests le modifient pour monter une situation).
    */
   strict: false,
+  /**
+   * Mode `strict` : l'état rendu est-il dégelé (copie de toutes les cartes) ? À couper quand personne ne modifie l'état
+   * entre deux actions (tests de fumée, #469) : il garde alors les cartes gelées, comme en jeu, et les actions restent vérifiées.
+   */
+  thaw: true,
   /** Actions rejouées avec une copie complète après une écriture oubliée sur une carte partagée (hors mode strict). */
   fallbacks: 0,
 };
@@ -138,6 +143,10 @@ function shareCards(cards: GameState["cards"]): GameState["cards"] {
 /** Mode `strict` (tests) : remplace les cartes partagées de l'état par des copies modifiables, comme la copie complète. */
 export function thawCards(g: GameState): void {
   if (Object.isFrozen(g.cards)) return;
+  if (!cardSharing.thaw) {
+    for (const id in g.cards) g.cards[id] = rawCard(g.cards[id]!);
+    return;
+  }
   for (const id in g.cards) if (Object.isFrozen(g.cards[id]!)) g.cards[id] = structuredClone(rawCard(g.cards[id]!));
 }
 

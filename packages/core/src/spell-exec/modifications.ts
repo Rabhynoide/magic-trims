@@ -260,14 +260,6 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `La force et l'endurance de ${cardName(g, c)} sont échangées jusqu'à la fin du tour.`);
       break;
     }
-    case "pumpAttached": {
-      const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
-      if (!host || host.zone !== "battlefield") break;
-      addPtBoost(g, host, effect.power, effect.toughness);
-      const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-      log(g, null, `${cardName(g, liveCard(g, host))} gagne ${sign(effect.power)}/${sign(effect.toughness)} jusqu'à la fin du tour.`);
-      break;
-    }
     case "backupGrant": {
       // 702.165a, 702.165d : seulement une autre créature ; les capacités imprimées sous « Backup N » (pas celles au-dessus, ni le renfort lui-même).
       const c = card(effect.target);
@@ -426,10 +418,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "pumpEvent":
+    case "pumpAttached":
     case "pumpSelf": {
       // My Followers Ascend : juste après `counterChoose`, « it » est la créature qui vient de recevoir les marqueurs.
       const chosenJustBefore = effect.type === "pumpEvent" && effects[effects.indexOf(effect) - 1]?.type === "counterChoose" ? (state.lastObjectsEffect === state.current - 1 ? state.lastObjects[0] : null) : undefined;
-      const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : chosenJustBefore !== undefined ? (chosenJustBefore ? g.cards[chosenJustBefore] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      // L'hôte de l'Aura ou de l'Équipement ; sacrifié pour le coût (Briar Shield), celui qu'il avait (608.2h).
+      const porteur = effect.type === "pumpAttached" ? (self ?? g.cards[ability?.sourceId ?? source.instanceId]) : undefined;
+      const hote = porteur?.zone === "battlefield" ? porteur.attachedTo : porteur?.lastKnown?.attachedTo;
+      const pumped = effect.type === "pumpAttached" ? (hote ? g.cards[hote] : undefined) : effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : chosenJustBefore !== undefined ? (chosenJustBefore ? g.cards[chosenJustBefore] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!pumped || pumped.zone !== "battlefield") break;
       // « for each … », « where X is … » : la quantité est lue à la résolution.
       let xv = effect.x ? amountOf(effect.x.amount) : 0;

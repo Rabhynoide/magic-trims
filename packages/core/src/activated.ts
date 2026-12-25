@@ -77,6 +77,12 @@ export interface ActivationCost {
   unattachSelf?: boolean;
   /** « Discard a card » : des cartes de sa main à défausser, choisies à l'activation (Trading Post). */
   discardCards?: number;
+  /** Penance, Leashling : « Put a card from your hand on top of your library » : les cartes choisies (`discardCards`) vont sur la bibliothèque au lieu d'être défaussées. */
+  discardToTop?: boolean;
+  /** Seasoned Tactician : « Exile the top four cards of your library » (il en faut autant, 118.3). */
+  exileTopLibrary?: number;
+  /** Alms : « Exile the top card of your graveyard » ; Necratog : « the top creature card » (404.2 : l'ordre du cimetière compte). */
+  exileTopGraveyard?: { type?: string };
   /** « Discard an Elf card » (Lys Alana Scarblade) : seules les cartes de la main de ce type de créature conviennent. */
   discardSubtype?: string;
   /** « Discard a creature card » (Fauna Shaman) : seules les cartes de la main de ce type de carte conviennent. */
@@ -152,6 +158,8 @@ export interface ActivatedAbility {
   ifCommander?: boolean;
   /** « Activate only during your upkeep. » (Scourglass) */
   onlyUpkeep?: boolean;
+  /** Angus Mackenzie : « Activate only before the combat damage step. » (de n'importe quel tour) */
+  beforeCombatDamage?: boolean;
   /** Power-up (Immortus) : à n'activer qu'une fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour. */
   powerUp?: boolean;
   /** Épuisement (702.177a) : « Exhaust — cost: effect » : chaque capacité d'épuisement ne s'active qu'une seule fois. */
@@ -300,6 +308,12 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.discardRandom = true;
     }
     else if ((m = /^discard (a|one|two|three) cards?$/i.exec(part))) cost.discardCards = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+    else if (/^put a card from your hand on top of your library$/i.test(part)) {
+      cost.discardCards = 1;
+      cost.discardToTop = true;
+    }
+    else if ((m = /^exile the top (?:(two|three|four|five|six|seven|eight|nine|ten) cards|card) of your library$/i.exec(part))) cost.exileTopLibrary = m[1] ? NUMBER_WORDS[m[1].toLowerCase()]! : 1;
+    else if ((m = /^exile the top (creature )?card of your graveyard$/i.exec(part))) cost.exileTopGraveyard = m[1] ? { type: "creature" } : {};
     // Lys Alana Scarblade : « Discard an Elf card ».
     else if ((m = /^discard an? ([A-Za-z]+) card$/i.exec(part)) && /^[A-Z]/.test(part.replace(/^discard an? /i, ""))) {
       cost.discardCards = 1;
@@ -399,7 +413,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
+    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
     if (c.life) out.life = (out.life ?? 0) + c.life;
     if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
     if (c.sacrifice) {
@@ -701,6 +715,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     beforeAttackers = true;
     body = body.replace(/\s*Activate only during your turn, before attackers are declared\.?$/i, "");
   }
+  let beforeCombatDamage = false;
+  if (/\s*Activate only before the combat damage step\.?$/i.test(body)) {
+    beforeCombatDamage = true;
+    body = body.replace(/\s*Activate only before the combat damage step\.?$/i, "");
+  }
   let onlyUpkeep = false;
   // Ashen Ghoul : « Activate only during your upkeep and only if … » : deux restrictions.
   body = body.replace(/(\s*)Activate only during your upkeep and only if (.+?)\.?$/i, "$1Activate only if $2. Activate only during your upkeep.");
@@ -773,7 +792,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());
   const mana = (effects.effects.some(manaKind) || manaText) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}) };
 }
 
 /**
