@@ -5,6 +5,10 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- 76 cartes de plus sont gérées (23 634 jouables en Commander), surtout la prévention des blessures : Penance, Hidden Retreat, Rock Hydra, Armament of Nyx, Bone Mask (PR 949).
+- **Correctif : Auras et équipements qui renforcent la créature jusqu'à la fin du tour** (Firebreathing, Dragon Breath, Shiv's Embrace, Demonspine Whip…) : leur capacité n'avait aucun effet, environ 40 cartes corrigées. Moteur 231 (PR 949).
+- 100 cartes de plus sont gérées (23 558 jouables en Commander) : le type de créature choisi, gagné ou perdu, et les créatures qui partagent un type (Coat of Arms, Radiant Destiny, Belbe's Portal, Riptide Shapeshifter, Mistform Ultimus, Synchronized Eviction) (PR 948).
+- Pol Jamaar, Orcrist et Bloodline Shaman demandent maintenant vraiment le type de créature (PR 948).
 - 65 cartes de plus sont gérées (23 458 jouables en Commander) : les jetons qui sont des copies, avec leurs exceptions (Saheeli Rai, Miirym, Mardu Siegebreaker, God-Pharaoh's Gift, The Jolly Balloon Man, Orthion, Followed Footsteps) (PR 947).
 - Un jeton copie qui « acquiert la célérité » sans durée la garde maintenant, et « jusqu'à votre prochain tour » est respecté (Helm of the Host, Molten Echoes), et les jetons de Stormsplitter et Tasha Yar partent bien en fin de tour (PR 947).
 - 100 cartes de plus sont gérées (23 393 jouables en Commander) : coûts en X (« exilez X cartes », « défaussez X cartes », « sacrifiez X… » : Firestorm, Conflagrate, Lonis), rétrospectives à coût spécial (Dread Return, Deep Analysis), connivence et exploration en nombre (Raffine, Hakbal), effets « pour chaque adversaire » (Sepulchral Primordial) (PR 946).
