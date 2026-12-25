@@ -25,7 +25,7 @@ export function countOf(text: string): Amount | null {
   // Metalworker : « for each card revealed this way » (cartes révélées en coût).
   if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
-  if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
+  if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~|him|her)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   // Cradle of Vitality : « Whenever you gain life, … for each 1 life you gained » (la quantité de l'événement).
   if (/^1 life you gained$/i.test(t)) return { q: { eventAmount: true } };
   // Celeborn the Wise : « Whenever you scry, … for each card looked at while scrying this way » (la quantité de l'événement).

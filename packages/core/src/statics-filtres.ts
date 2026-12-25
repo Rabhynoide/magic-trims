@@ -233,6 +233,8 @@ function parseCountDeBase(text: string): CountSpec | null {
     const c = parseCount(m[1]!);
     if (c?.kind === "graveyard") return { ...c, other: true };
   }
+  // Whiplash, Captain America : « Equipment attached to him / her » = « attached to ~ ».
+  if (/ attached to (?:him|her)$/i.test(t)) return parseCount(t.replace(/ attached to (?:him|her)$/i, " attached to ~"));
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
   // Verazol : « for each mana spent to cast it » ; Clay Champion : « for each {G}{G} spent to cast it » (107.4).
   if (/^mana spent to cast (?:it|~|this creature)$/i.test(t)) return { kind: "manaSpentOnSelf" };
@@ -248,9 +250,9 @@ function parseCountDeBase(text: string): CountSpec | null {
     const f = parsePermanentSubject(m[2]!);
     if (f) return { kind: "countersAmong", counter: (m[1] ?? "*").toLowerCase(), filter: f };
   }
-  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
+  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|him|her|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Hancock, Ghoulish Mayor : « the number of counters on ~ » (tous les genres de marqueurs).
-  if (/^counters? on (?:~|it|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
+  if (/^counters? on (?:~|it|him|her|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
   // Toxrill : « for each slime counter on them » (chaque permanent touché compte ses propres marqueurs).
   if ((m = /^([a-z]+) counters? on (?:them|each of them)$/i.exec(t))) return { kind: "ownCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».

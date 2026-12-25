@@ -557,6 +557,15 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     if (rapport[3]) return { ...inner, basePower: parseInt(rapport[3], 10) };
     return { ...inner, rapportForce: /^power equal/i.test(rapport[2]!) ? "egale" : /^toughness/i.test(rapport[2]!) ? "enduranceSup" : "plusQueBase" };
   }
+  // Wasp, Shrinking Savior : « creature with power less than 0 » = « power -1 or less » ; « toughness greater than 3 » = « 4 or greater ».
+  const strict = /^(.+?) with (power|toughness) (less|greater) than (\d+)$/i.exec(t);
+  if (strict) {
+    const inner = parsePermanentFilter(strict[1]!);
+    const n = parseInt(strict[4]!, 10);
+    const less = /less/i.test(strict[3]!);
+    const cle = `${less ? "max" : "min"}${/power/i.test(strict[2]!) ? "Power" : "Toughness"}` as "maxPower" | "minPower" | "maxToughness" | "minToughness";
+    return inner && !inner.anyOf && inner[cle] === undefined ? { ...inner, [cle]: less ? n - 1 : n + 1 } : null;
+  }
   // Arnyn, Deathbloom Botanist : « creature you control with power or toughness 1 or less ».
   const ouEndurance = /^(.+?) with power or toughness (\d+) or (less|greater)$/i.exec(t);
   if (ouEndurance) {

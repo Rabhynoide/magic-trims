@@ -266,6 +266,14 @@ export function parseFiltreDecompte(text: string): PermFilter | null {
   if (/^commanders? you control$/i.test(t)) return { types: [], commander: true, whose: "you" };
   // Goblin Piledriver : « other attacking Goblin » (de tous les joueurs).
   if ((m = /^((?:other )?attacking [\w-]+)$/i.exec(t))) return parsePermanentGroup(m[1]!, "all");
+  // Márton Stromgald : « attacking creature other than ~ », « blocking creature other than ~ » ; Worf, Still Not Merry : « attacking non-Faerie creature ».
+  if ((m = /^(attacking|blocking) (?:(non-?[A-Z][a-z]+) )?creatures?(?: other than ~)?$/i.exec(t))) {
+    const autre = / other than ~$/i.test(t);
+    const non = m[2] ? singularSubtype(m[2].replace(/^non-?/i, "")) : undefined;
+    if (!autre && !non) return null;
+    const attaque = /^attacking/i.test(m[1]!);
+    return { types: ["creature"], whose: "all", ...(attaque ? { attacking: true } : { blocking: true }), ...(autre ? { others: true } : {}), ...(non ? { notSubtype: non } : {}) };
+  }
   // Sage's Reverie : « Aura you control that's attached to a creature ».
   if ((m = /^(.+ you control) that(?:'s| are) attached to (?:a creature|creatures)$/i.exec(t))) {
     const f = parsePermanentSubject(m[1]!);

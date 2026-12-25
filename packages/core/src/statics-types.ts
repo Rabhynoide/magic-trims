@@ -762,6 +762,8 @@ export interface PermFilter {
   commander?: boolean;
   /** « Attacking Elves you control » : seulement les créatures qui attaquent. */
   attacking?: boolean;
+  /** Márton Stromgald : « blocking creature other than ~ » : seulement les créatures qui bloquent. */
+  blocking?: boolean;
   /** Rowdy Research : « creatures that attacked this turn » (déclarées attaquantes ce tour, 508.1). */
   attackedThisTurn?: boolean;
   /** Deathleaper : « creatures you control that entered this turn » (arrivées ce tour sur le champ de bataille). */
