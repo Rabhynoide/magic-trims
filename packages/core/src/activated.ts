@@ -48,7 +48,7 @@ export interface ActivationCost {
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
   /** Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (la carte est choisie à l'activation, `exile` de l'action). */
   exileToGraveyard?: boolean;
-  exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean };
+  exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean; /** Corpseweft : « Exile one or more … » : au moins une carte (Painbringer : « any number of », zéro permis). */ min1?: boolean };
   /** Ludevic : « X can't be 0. » */
   xMin?: number;
   /** Krumar Initiate : « Pay X life » (le X de la capacité). */
@@ -113,8 +113,8 @@ export interface ActivationCost {
    * Tekuthal : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » ; O'aka : « Remove a counter from a nonland
    * permanent you control » : des marqueurs de ses permanents du filtre (`kind` : d'une seule sorte), choisis à l'activation (`counters` de l'action, un par marqueur).
    */
-  removeCountersAmong?: { count: number; filter: PermanentFilter; kind?: string; other?: boolean; /** Retribution of the Ancients : « Remove X +1/+1 counters from among creatures you control ». */ countX?: boolean; /** Moxite Refinery : « from an artifact or creature you control » : tous du même permanent. */ single?: boolean };
-  removeCounter?: { kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
+  removeCountersAmong?: { /** Ooze Flux : « Remove one or more … » : au moins un marqueur. */ min1?: boolean; count: number; filter: PermanentFilter; kind?: string; other?: boolean; /** Retribution of the Ancients : « Remove X +1/+1 counters from among creatures you control ». */ countX?: boolean; /** Moxite Refinery : « from an artifact or creature you control » : tous du même permanent. */ single?: boolean };
+  removeCounter?: { /** Simic Manipulator : « Remove one or more … counters from ~ » : au moins un. */ min1?: boolean; /** Torture Chamber, Essence Bottle : « Remove all pain counters from ~ » : tous, leur nombre est le X de la capacité (« removed this way »). */ all?: boolean; kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
   /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
@@ -203,13 +203,13 @@ function parseActivationCost(text: string): ActivationCost | null {
     return cost;
   }
   // Le filtre peut contenir des virgules (« artifacts, creatures, and planeswalkers ») : la partie est lue avant le découpage.
-  const among = /(?:^|,\s*)remove (x|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:([\w+/-]+) )?counters? from (among )?(other |another )?(?:an? )?(.+?) you control$/i.exec(text.trim());
+  const among = /(?:^|,\s*)remove (x|one or more|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:([\w+/-]+) )?counters? from (among )?(other |another )?(?:an? )?(.+?) you control$/i.exec(text.trim());
   if (among) {
-    const countX = /^x$/i.test(among[1]!);
+    const countX = /^(?:x|one or more)$/i.test(among[1]!);
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const filter = parsePermanentFilterText(`${among[5]!} you control`);
     if (!filter) return null;
-    cost.removeCountersAmong = { count: countX ? 0 : words[among[1]!.toLowerCase()] ?? parseInt(among[1]!, 10), filter: { ...filter, controller: "you" }, ...(among[2] ? { kind: counterKey(among[2]) } : {}), ...(among[4] ? { other: true } : {}), ...(countX ? { countX, ...(among[3] ? {} : { single: true }) } : {}) };
+    cost.removeCountersAmong = { count: countX ? 0 : words[among[1]!.toLowerCase()] ?? parseInt(among[1]!, 10), filter: { ...filter, controller: "you" }, ...(among[2] ? { kind: counterKey(among[2]) } : {}), ...(among[4] ? { other: true } : {}), ...(countX ? { countX, ...(among[3] ? {} : { single: true }), ...(/^one/i.test(among[1]!) ? { min1: true } : {}) } : {}) };
     text = text.trim().slice(0, among.index);
     if (!text.trim()) return cost;
   }
@@ -229,6 +229,12 @@ function parseActivationCost(text: string): ActivationCost | null {
     else if (/^return ~ to its owner's hand$/i.test(part)) cost.returnSelf = true;
     // Martyr of Frost : « Reveal X blue cards from your hand ».
     else if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/i.exec(part))) cost.revealCards = { filter: { types: [], notTypes: [], colors: [COLORS[m[1]!.toLowerCase()]!] } };
+    // Metalworker, Rosheen : « Reveal any number of artifact cards in your hand » (au début de la capacité, ramenée en coût par `parseActivatedLine`).
+    else if ((m = /^reveal (?:x|any number of) (.+?) cards?( with .+?)? from your hand$/i.exec(part))) {
+      const filter = parsePermanentFilterText(`${m[1]!}${m[2] ?? ""}`);
+      if (!filter) return null;
+      cost.revealCards = { filter: { ...filter, controller: undefined } };
+    }
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
     else if (/^put ~ on the bottom of its owner's library$/i.test(part)) cost.libraryBottomSelf = true;
@@ -279,8 +285,8 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.fromHand = true;
     }
     // « Exile two legendary cards from your graveyard » (Kethis), « Exile another creature card from your graveyard » (Gallia), « Exile an instant or sorcery card … » (Postmortem Professor), « Exile seven other cards … » (Bone Dragon) : la source n'est jamais choisie.
-    else if ((m = /^exile X (?:(creature|artifact|instant|sorcery|land|enchantment) )?cards from your graveyard$/i.exec(part))) {
-      cost.exileFromGraveyard = { count: 0, filter: { types: m[1] ? [m[1].toLowerCase()] : [], whose: "you" }, countX: true };
+    else if ((m = /^exile (x|any number of|one or more) (?:(creature|artifact|instant|sorcery|land|enchantment) )?cards from your graveyard$/i.exec(part))) {
+      cost.exileFromGraveyard = { count: 0, filter: { types: m[2] ? [m[2].toLowerCase()] : [], whose: "you" }, countX: true, ...(/^one/i.test(m[1]!) ? { min1: true } : {}) };
     }
     else if ((m = /^exile (?:(a|an|one|two|three|four|five|six|seven|eight|\d+) (?:other )?|another )(legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?: or (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))* )?cards? from your graveyard$/i.exec(part))) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
@@ -305,8 +311,14 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
     }
     // Fountain of Cho, Blue Mana Battery : « Remove any number of storage counters from ~ » ; Saltcrusted Steppe : « Remove X storage counters from ~ ».
-    else if ((m = /^remove (any number of|x) ([\w+/-]+) counters? from ~( and (sacrifice|exile) (?:it|~))?$/i.exec(part))) {
-      cost.removeCounter = { kind: counterKey(m[2]!), count: 0, any: true };
+    // Torture Chamber, Essence Bottle, Geometric Nexus : « Remove all pain counters from this artifact » (leur nombre : « the number of pain counters removed this way »).
+    else if ((m = /^remove all ([\w+/-]+) counters from ~( and (sacrifice|exile) (?:it|~))?$/i.exec(part))) {
+      cost.removeCounter = { kind: counterKey(m[1]!), count: 0, all: true };
+      if (m[2] && /sacrifice/i.test(m[3]!)) cost.sacrificeSelf = true;
+      if (m[2] && /exile/i.test(m[3]!)) cost.exileSelf = true;
+    }
+    else if ((m = /^remove (any number of|x|one or more) ([\w+/-]+) counters? from ~( and (sacrifice|exile) (?:it|~))?$/i.exec(part))) {
+      cost.removeCounter = { kind: counterKey(m[2]!), count: 0, any: true, ...(/^one/i.test(m[1]!) ? { min1: true } : {}) };
       // Hourglass of the Lost : « Remove X time counters from this artifact and exile it ».
       if (m[3] && /sacrifice/i.test(m[4]!)) cost.sacrificeSelf = true;
       if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
@@ -456,6 +468,12 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
  * « ~ »). `null` si la ligne n'en est pas une ou si son coût n'est pas compris.
  */
 export function parseActivatedLine(line: string, isPlaneswalker: boolean): ActivatedAbility | null {
+  // Metalworker, Sacellum Godspeaker : « {T}: Reveal any number of artifact cards in your hand. Add … for each card revealed this way. » : la révélation devient un coût (X cartes) ; seulement pour une capacité de mana (les Seers lisent la révélation comme un effet : `revealHandChoose`).
+  const revele = /^((?:\{[^}]+\}(?:, )?)+): (Reveal any number of [^.]+? cards?(?: with [^.]+?)? (?:in|from) your hand)\. (Add .+)$/.exec(line);
+  if (revele) {
+    const inner = parseActivatedLine(`${revele[1]!}, ${revele[2]!.replace(/ in your hand$/, " from your hand")}: ${revele[3]!}`, isPlaneswalker);
+    return inner ? { ...inner, text: line } : null;
+  }
   // Power-up — {5}{U}{U}: … (Immortus) : « Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn. »
   const exhaust = /^Exhaust\s*(?:—|-)\s*(.+)$/i.exec(line);
   if (exhaust) {
@@ -805,7 +823,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     }
   }
   // Skarrgan Skybreaker : « {1}, Sacrifice this creature: It deals damage equal to its power to any target » (« it » est la source sacrifiée, sa force en dernière information connue).
-  const effects = parseSpellEffects(cost.sacrificeSelf ? body.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : body, "~");
+  // Painbringer, Corpseweft : « Exile any number of cards from your graveyard: … the number of cards exiled this way » : le nombre de cartes exilées en coût est le X de la capacité.
+  // Metalworker, Sacellum Godspeaker : « Reveal any number of … cards from your hand. Add … for each card revealed this way » : de même, le nombre de cartes révélées en coût.
+  const corps = cost.exileFromGraveyard?.countX ? body.replace(/\b(?:the number of )?cards? exiled this way\b/gi, "the amount of cost paid")
+    : cost.revealCards ? body.replace(/\b(?:the number of )?cards? revealed this way\b/gi, "the amount of cost paid") : body;
+  const effects = parseSpellEffects(cost.sacrificeSelf ? corps.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : corps, "~");
   // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : une capacité activée n'a pas de carte d'événement (la carte sacrifiée n'est pas suivie).
   if (effects.effects.some((e) => e.type === "eventCardToHandAtEnd" && e.toBattlefield)) {
     effects.effects = effects.effects.filter((e) => !(e.type === "eventCardToHandAtEnd" && e.toBattlefield));

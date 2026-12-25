@@ -21,7 +21,9 @@ export function countOf(text: string): Amount | null {
   if (/^different results?$/i.test(t)) return { q: { differentDice: true } };
   let mc: RegExpExecArray | null;
   // Fountain of Cho : « for each storage counter removed this way » : le nombre retiré en payant le coût (X de la capacité).
-  if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return "X";
+  if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return { q: { countersRemoved: true } };
+  // Metalworker : « for each card revealed this way » (cartes révélées en coût).
+  if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   // Cradle of Vitality : « Whenever you gain life, … for each 1 life you gained » (la quantité de l'événement).
@@ -80,6 +82,9 @@ export function countOf(text: string): Amount | null {
 export function quantityOf(text: string, lastTarget: number): Amount | null {
   const base = quantityDeBase(text, lastTarget);
   if (base) return base;
+  // Corpseweft : « twice the number of cards exiled this way » (le X de la capacité, doublé).
+  const multiple = /^(twice|three times) (the amount of cost paid)$/i.exec(text.trim());
+  if (multiple) return { q: { xPaid: true }, times: /twice/i.test(multiple[1]!) ? 2 : 3 };
   // Karma : « the number of Swamps they control » (le joueur de l'événement, ou le joueur ciblé relié par `bindThatPlayer`).
   if (lastTarget < 0) {
     const count = parseChezJoueur(text);
@@ -132,6 +137,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   // Toph, Earthbending Master : « the number of experience counters you have ».
   if (/^the number of experience counters you have$/i.test(t)) return { q: { playerCounter: "experience" } };
   if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
+  // Painbringer, Corpseweft : le X de la capacité (cartes exilées en coût), écrit « the amount of cost paid » par la lecture des capacités activées.
+  if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
   if (/^the number of cards put into their graveyard from anywhere this turn$/i.test(t)) return { q: { toGraveyardThisTurnOfEnchanted: true } };
   {
@@ -377,6 +384,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = countOf(m[2]!);
     return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
   }
+  // Metalworker : « Add {C}{C} for each card revealed this way » (le même symbole répété : autant de mana par unité).
+  if ((m = /^add ((?:\{([WUBRGC])\}){2,}) for each (.+)$/i.exec(s)) && new Set(m[1]!.match(/[WUBRGC]/gi)).size === 1) {
+    const q = countOf(m[3]!);
+    const n = (m[1]!.match(/\{/g) ?? []).length;
+    return q && typeof q === "object" ? [{ type: "manaPer", mana: m[2]!.toUpperCase(), amount: { ...q, times: (q.times ?? 1) * n } }] : null;
+  }
   if ((m = /^add an amount of \{([WUBRGC])\} equal to (.+)$/i.exec(s))) {
     const q = quantityOf(m[2]!, -1);
     return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
@@ -565,7 +578,7 @@ export function thisWayOf(text: string): ThisWay | null {
     return rest ? { ...rest, from: "battlefield", controlled: true } : null;
   }
   if (net !== text.trim()) return thisWayOf(net);
-  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|revealed|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];
   const notTypes: string[] = [];
@@ -575,13 +588,16 @@ export function thisWayOf(text: string): ThisWay | null {
   const verb = m[3]!.toLowerCase();
   const zone = m[4]?.toLowerCase() as ThisWay["from"] | undefined;
   const way: ThisWay =
-    verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
+    verb === "revealed" ? { revealed: true }
+    : verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
     : verb === "discarded" ? { from: "hand", discarded: true } // 701.9 : même envoyée ailleurs qu'au cimetière.
     : verb === "milled" ? { from: "library", to: "graveyard" }
     : verb === "returned" ? { from: "battlefield", to: "hand" } // Arid Archway : « returned this way » (renvoyé du champ de bataille dans la main).
     : /^put into (?:a|your) graveyard$/.test(verb) ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.
     : verb === "destroyed" ? { from: "battlefield", destroyed: true } // 701.8 : même envoyé ailleurs qu'au cimetière.
     : { from: "battlefield", to: "graveyard" };
+  // « the number of cards revealed this way » sans type : lu ailleurs (`revealedCount`, Seers, Madcap Experiment) ; avec type (« nonland card revealed this way »), le journal des cartes révélées.
+  if (verb === "revealed" && types.length === 0 && notTypes.length === 0) return null;
   if (verb === "died" && !types.includes("creature")) types.push("creature");
   return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };
 }

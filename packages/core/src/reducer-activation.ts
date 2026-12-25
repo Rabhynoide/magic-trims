@@ -105,6 +105,8 @@ export function activateAbility(
     : cost.revealCards ? revealIds.length
     : cost.discardX ? discardIds.length : 0;
   let xPaid = xDonne ?? (/\{X\}/.test(cost.mana) ? 0 : objetsX);
+  // « Remove all pain counters from ~ » : tous les marqueurs, sans choix ; leur nombre est le X de la capacité (« removed this way »).
+  if (cost.removeCounter?.all) xPaid = Math.max(0, card.counters[cost.removeCounter.kind] ?? 0);
   const loyaltyAbility = cost.loyalty !== undefined;
   const usedKey = loyaltyAbility ? -1 : index;
   const used = card.usedAbilities?.turn === g.turn.number ? card.usedAbilities.indices : [];
@@ -290,6 +292,7 @@ export function activateAbility(
   }
   // Tekuthal, O'aka : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » : un choix par marqueur retiré.
   const removedAmong = new Map<CardInstanceId, Map<string, number>>();
+  if (cost.removeCountersAmong?.min1 && xPaid < 1) throw new ActionError(`${name} : il faut retirer au moins un marqueur.`);
   if (cost.removeCountersAmong) {
     const need = cost.removeCountersAmong.countX ? { ...cost.removeCountersAmong, count: xPaid } : cost.removeCountersAmong;
     const label = permanentLabel(need.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
@@ -310,6 +313,8 @@ export function activateAbility(
       if ((c.counters[kind] ?? 0) < per.get(kind)!) throw new ActionError(`${cardName(g, c)} n'a pas assez de marqueurs ${counterLabel(kind)}.`);
     }
   }
+  if (cost.removeCounter?.min1 && xPaid < 1) throw new ActionError(`${name} : il faut retirer au moins un marqueur ${counterLabel(cost.removeCounter.kind)}.`);
+  if (cost.exileFromGraveyard?.min1 && xPaid < 1) throw new ActionError(`${name} : il faut exiler au moins une carte de ton cimetière.`);
   if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < (cost.removeCounter.any ? xPaid : cost.removeCounter.count)) {
     throw new ActionError(`${name} n'a pas assez de marqueurs ${counterLabel(cost.removeCounter.kind)}.`);
   }
@@ -399,7 +404,7 @@ export function activateAbility(
     } else setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + delta);
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
-  if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
+  if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count);
   for (const [id, per] of removedAmong) for (const [kind, n] of per) removeCounters(g, g.cards[id]!, kind, n);
   card = editCard(g, cardId);
   if (cost.putCounter) avecPoseur(actor.id, () => addCounters(g, card, cost.putCounter!.kind, cost.putCounter!.count), true);
@@ -415,7 +420,7 @@ export function activateAbility(
     cost.tap ? "en l'engageant" : "",
     lifeCost > 0 ? `${lifeCost} PV` : "",
     energyCost ? `${energyCost} marqueur${energyCost > 1 ? "s" : ""} d'énergie` : "",
-    cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
+    cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
     removedAmong.size > 0 ? `en retirant ${[...removedAmong].map(([id, per]) => `${[...per].map(([kind, n]) => plural(n, `marqueur ${counterLabel(kind)}`, `marqueurs ${counterLabel(kind)}`)).join(" et ")} de ${cardName(g, g.cards[id]!)}`).join(", ")}` : "",
     cost.loyaltyX ? `−${xPaid} loyauté` : cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
@@ -435,6 +440,8 @@ export function activateAbility(
     faceIndex: card.faceIndex,
     sourceTransforms: card.transforms ?? 0,
     activated: true,
+    // « the number of pain counters removed this way » : les marqueurs retirés en coût (X de la capacité).
+    ...(cost.removeCounter?.any || cost.removeCounter?.all || cost.removeCountersAmong?.countX ? { removedByCost: true } : {}),
     // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).
     ...(card.zone === "battlefield" ? { sourceMoves: card.moves ?? 0 } : {}),
     ...(grantedActivation !== undefined ? { grantedText: grantedActivation } : {}),
@@ -509,7 +516,7 @@ export function activateAbility(
   if (ability.mana) {
     // Capacité de mana : pas de pile.
     log(g, actor.id, `${actor.name} active ${name}${how}.`);
-    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX ? { xValue: xPaid } : {}) } as CardInstance;
+    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX || cost.removeCounter?.all ? { xValue: xPaid } : {}) } as CardInstance;
     if (cost.sacrificeSelf) sacrificePermanent(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
     if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
@@ -560,7 +567,7 @@ export function activateAbility(
   const chosenBySource = g.cards[card.instanceId]?.chosenType;
   if (chosenBySource) instance.chosenType = chosenBySource;
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
-  if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.loyaltyX) instance.xValue = xPaid;
+  if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.removeCounter?.all || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;
   // un mode sans cible légale ne peut pas être choisi (sans assez de modes possibles, l'activation est refusée).

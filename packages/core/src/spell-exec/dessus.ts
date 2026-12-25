@@ -1,4 +1,5 @@
 import { objectInfo } from "../combat.js";
+import { noterRevelees } from "./revelees.js";
 import type { Effect } from "../effects.js";
 import type { BrancheCarte, ConditionDessus, FiltreCarte, RefNom } from "../effects-types-effets-9.js";
 import type { BorneMv } from "../effects-types-quantites.js";
@@ -202,6 +203,8 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
         } else vues = p.zones.library.slice(0, n);
         state.top.ids.push(...vues);
         for (const id of vues) addRevealed(g, g.cards[id]!, effect.how === "reveal" ? g.turnOrder : [caster.id]);
+        // Parley : « for each nonland card revealed this way » compte ces cartes (sans déplacement).
+        if (effect.how === "reveal") noterRevelees(g, vues);
         if (effect.how === "reveal") {
           announceReveal(g, p.id, vues);
           log(g, null, `${p.name} révèle ${noms(vues)} (${sourceName}).`);

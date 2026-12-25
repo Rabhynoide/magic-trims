@@ -799,6 +799,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
   // Coalition Relic : « remove all charge counters from ~ » (le nombre retiré sert à « for each … counter removed this way »).
   if ((m = /^remove all (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counters from ~$/i.exec(s))) return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 0, all: true }];
+  // Ventifact Bottle : « tap it and remove all charge counters from it » (la phrase de lecture a déjà remplacé « this artifact » par ~).
+  if ((m = /^tap (?:it|~) and remove all (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counters from (?:it|~)$/i.exec(s))) return [{ type: "tapSelf" }, { type: "counterSelf", kind: counterKind(m[1]!), count: 0, all: true }];
   // Fading (702.32a) : « remove a fade counter from ~ ».
   if ((m = /^remove an? (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counter from ~$/i.exec(s)) && m[1]!.toLowerCase() !== "time") return [{ type: "counterSelf", kind: counterKind(m[1]!), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];
