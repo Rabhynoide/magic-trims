@@ -135,7 +135,8 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "biteController", a: lastFightable() });
     return true;
   }
-  if ((m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any (?:other )?target)$/i.exec(s)) &&
+  // Mutiny, Breaking of the Fellowship : « target creature an opponent controls deals … » ; Bionic Blow, Venom Blast : « … to up to one other target creature ».
+  if ((m = /^(target (.+? (?:you|an opponent) controls?|.+? you don't control)|it) deals damage equal to (twice |three times )?its power to (another |other )?(target .+|up to one (?:another |other )?target .+|any (?:other )?target)$/i.exec(s)) &&
     (m[1]!.toLowerCase() === "it" || parsePermanentFilter(m[2]!)) &&
     damageTarget(m[5]!) &&
     (m[1]!.toLowerCase() !== "it" || lastFightable() >= 0)) {
@@ -144,7 +145,7 @@ export function lireCombatControle(c: Lecture): boolean {
     // Special Move : « any other target » : n'importe quelle cible autre que la créature qui inflige les blessures (115.3).
     const anyOther = /^any other target$/i.test(m[5]!);
     const bSpec = damageTarget(anyOther ? "any target" : m[5]!)!;
-    if (anyOther) m[4] = "another ";
+    if (anyOther || /^up to one (?:another|other) /i.test(m[5]!)) m[4] = "another ";
     let a: number;
     if (m[1]!.toLowerCase() === "it") a = lastFightable();
     else {

@@ -60,7 +60,7 @@ export function damageTarget(text: string): TargetSpec | null {
     return { label: "joueur ou planeswalker", player: true, permanent: { types: ["planeswalker"], notTypes: [] } };
   }
   // Craig Boone : « up to one target creature ».
-  const m = /^(up to one )?(another )?target (.+)$/.exec(t);
+  const m = /^(up to one )?(?:(another|other) )?target (.+)$/.exec(t);
   // « target non-Dragon creature » (Glorybringer) : le sous-type exclu garde sa majuscule (même longueur qu'en minuscules).
   const filter = m && parsePermanentFilter(text.slice(text.length - m[3]!.length));
   // Duggan : « another target creature » (pas la source, 115.10).

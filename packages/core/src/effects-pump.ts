@@ -139,7 +139,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 until end of turn and ${/regenerated/i.test(what) ? "can't be regenerated this turn" : "can attack this turn as though it didn't have defender"}`;
   });
   // Bill the Pony : « Until end of turn, target creature you control assigns combat damage equal to its toughness rather than its power » : lu comme un bonus +0/+0 qui donne ce pseudo-mot-clé (510.1a).
-  if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns combat damage equal to its toughness rather than its power$/i, (_m, subj: string) => {
+  if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns combat damage equal to its toughness rather than its power(?: this turn)?$/i, (_m, subj: string) => {
     const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_TOUGHNESS}${lead ? "" : " until end of turn"}`;
   });
@@ -315,7 +315,8 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   if (/\b(?:target|it|its|they|them|that|those|this|each of|up to|he|she)\b/i.test(subj.replace(/ that's attacking one of your opponents$/i, ""))) return null;
   const others = /^(?:(?:all|each) )?other /i.test(subj);
   const filter = parsePermanentFilter(subj.replace(/^(?:all|each) /i, "").replace(/^other /i, ""));
-  if (!filter?.types.includes("creature")) return null;
+  // « Land creatures you control get +X/+X » (Jyoti), « artifact creatures » : le type de créature est dans `alsoTypes`.
+  if (!filter?.types.includes("creature") && !filter?.alsoTypes?.includes("creature")) return null;
   // Comme pour parseGroupSentence : un type de créature seul doit être marqué (« all », un contrôleur, « creatures »).
   if (filter.subtype && !(/^(?:all|each|attacking|blocking) /i.test(subj) || RE_SUFFIXE_QUI_CONTROLE.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
   return group(filter, undefined, others);

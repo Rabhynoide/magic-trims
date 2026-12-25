@@ -2,7 +2,7 @@ import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
-import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
@@ -1585,6 +1585,15 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^as long as (?:equipped|enchanted) creature's toughness is greater than its power, it assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS_IF_GREATER], power: 0, toughness: 0 };
   if (/^(?:equipped|enchanted) creature assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS], power: 0, toughness: 0 };
+  // Gauntlets of Light, Treefolk Umbra : « Enchanted creature gets +0/+2 and assigns combat damage equal to its toughness rather than its power » (510.1a).
+  if ((m = /^(?:equipped|enchanted) creature gets ([+-]\d+)\/([+-]\d+) and assigns combat damage equal to its toughness rather than its power$/i.exec(l))) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS], power: Number(m[1]), toughness: Number(m[2]) };
+  // Streetwise Negotiator : « This creature assigns combat damage equal to its toughness rather than its power ».
+  if (/^(?:~|this creature) assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "anthem", filters: [{ types: [], whose: "all", self: true }], keywords: [ASSIGNS_TOUGHNESS], power: 0, toughness: 0 };
+  // Arcades, the Strategist : « Each creature you control with defender assigns combat damage equal to its toughness rather than its power and can attack as though it didn't have defender ».
+  if ((m = /^each creature you control with defender assigns combat damage equal to its toughness rather than its power and can attack as though it didn't have defender$/i.exec(l))) {
+    const filter = parsePermanentSubject("creatures you control with defender");
+    if (filter) return { kind: "anthem", filters: [filter], keywords: [ASSIGNS_TOUGHNESS, CAN_ATTACK_DESPITE_DEFENDER], power: 0, toughness: 0 };
+  }
   const layered = parseLayered(l);
   if (layered) return layered;
   if (/^(?:equipped|enchanted) creature can attack as though it had haste$/i.test(l)) return { kind: "attackAsHaste" };
