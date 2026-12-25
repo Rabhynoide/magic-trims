@@ -14,6 +14,7 @@ const CARTES: CardData[] = [
   fakeCard("Llanowar Elves", { typeLine: "Creature — Elf Druid", oracleText: "{T}: Add {G}.", power: "1", toughness: "1", colors: ["G"], colorIdentity: ["G"], manaCost: "{G}" }),
   fakeCard("Forest", { typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "", manaValue: 0, colorIdentity: ["G"] }),
   fakeCard("Counterspell", { typeLine: "Instant", oracleText: "Counter target spell.", colors: ["U"], colorIdentity: ["U"], manaCost: "{U}{U}", manaValue: 2 }),
+  fakeCard("Rings of Brighthearth", { typeLine: "Artifact", oracleText: "Whenever you activate an ability, if it isn't a mana ability, you may pay {2}. If you do, copy that ability. You may choose new targets for the copy." }),
   fakeCard("Carte étrange", { typeLine: "Sorcery", oracleText: "Blorgle the frobnicator until it zibbles.", colors: ["G"], colorIdentity: ["G"] }),
 ];
 
@@ -30,6 +31,11 @@ async function faussesCartes(app: ElectronApplication): Promise<() => Promise<st
     });
     ipcMain.removeHandler("cards:localize");
     ipcMain.handle("cards:localize", (_e, demandees: { id: string }[]) => Object.fromEntries(demandees.map((c) => [c.id, null])));
+    ipcMain.removeHandler("cards:prints");
+    ipcMain.handle("cards:prints", (_e, oracleId: string) => {
+      const carte = cartes.find((c) => c.oracleId === oracleId)!;
+      return [carte, { ...carte, id: `${carte.id}-alt`, set: "alt", collectorNumber: "42" }];
+    });
     ipcMain.removeHandler("cards:resolve");
     ipcMain.handle("cards:resolve", (_e, lignes: string[]) => lignes.map((l) => cartes.find((c) => l.includes(c.name)) ?? null));
   }, CARTES);
@@ -100,13 +106,13 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   await expect(carteDeck(page, "Llanowar Elves")).toContainText("Ramp");
   await page.getByTestId("vue-stacks").click();
   await expect(carteDeck(page, "Llanowar Elves")).toBeVisible();
-  await page.getByTestId("editeur-stats").click();
+  await page.getByTestId("onglet-editeur-stats").click();
   await expect(page.getByTestId("stats-resume")).toContainText("33 cartes · 30 terrains");
   await expect(page.getByTestId("role-ramp")).toHaveAttribute("data-count", "2");
-  await page.getByTestId("editeur-check").click();
+  await page.getByTestId("onglet-editeur-check").click();
   await expect(page.getByTestId("liste-problemes")).toContainText("33 cartes au lieu de 100");
   await expect(page.getByTestId("liste-problemes")).toContainText("Carte étrange");
-  await page.getByTestId("editeur-notes").click();
+  await page.getByTestId("onglet-editeur-notes").click();
   await page.getByTestId("notes-deck").fill("Plan : beaucoup d'elfes");
 
   await page.getByTestId("nom-deck").fill("Mes elfes");
@@ -123,7 +129,7 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   await page.getByRole("row", { name: /Mes elfes/ }).getByRole("button", { name: "Modifier" }).click();
   await expect(carteDeck(page, "Counterspell")).toHaveAttribute("data-zone", "maybe");
   await expect(page.getByTestId("groupe-c:Ramp")).toBeVisible();
-  await page.getByTestId("editeur-notes").click();
+  await page.getByTestId("onglet-editeur-notes").click();
   await expect(page.getByTestId("notes-deck")).toHaveValue("Plan : beaucoup d'elfes");
 });
 
@@ -155,6 +161,52 @@ test("modifier un deck : quitter sans enregistrer demande confirmation, export e
   await expect.poll(() => page.evaluate(() => localStorage.getItem("magic-trims.builderDraft"))).toContain("Deck renommé");
   await page.reload();
   await expect(page.getByTestId("brouillon-deck")).toContainText("Deck renommé");
+});
+
+test("aides : suggestions, combo à une carte près, terrains de base, édition, chances de pioche, copie", async () => {
+  const deck = { commanders: [CARTES[0]!], cards: [{ card: CARTES[1]!, quantity: 1 }, { card: fakeCard("Basalt Monolith", { oracleText: "{T}: Add {C}{C}{C}." }), quantity: 1 }] };
+  appli = await lancerAccueil({ "magic-trims.decks": [{ id: "d1", name: "Elfes", text: "", deck, importedAt: 0 }] });
+  const { page, app } = appli;
+  const requetes = await faussesCartes(app);
+  await page.getByRole("row", { name: /Elfes/ }).getByRole("button", { name: "Modifier" }).click();
+
+  await page.getByTestId("onglet-editeur-ideas").click();
+  await page.getByTestId("piste-draw").click();
+  await expect.poll(async () => (await requetes()).at(-1)).toBe("otag:draw id<=g legal:commander");
+  await expect(page.getByTestId("recherche-role")).toHaveValue("draw");
+  await page.getByTestId("combos-proches").locator('[data-card-name="Rings of Brighthearth"]').click();
+  await page.getByTestId("onglet-editeur-deck").click();
+  await expect(carteDeck(page, "Rings of Brighthearth")).toBeVisible();
+  await page.getByTestId("onglet-editeur-ideas").click();
+  await expect(page.getByTestId("combos-complets")).toContainText("Basalt Monolith");
+
+  // 37 terrains proposés ; pour 100 cartes : 4 déjà là, donc 96 terrains de base, tous verts.
+  await page.getByTestId("terrains-base").click();
+  await expect(page.getByTestId("base-G")).toHaveValue("37");
+  await expect(page.getByTestId("base-U")).toHaveCount(0);
+  await page.getByTestId("repartir-bases").click();
+  await expect(page.getByTestId("base-G")).toHaveValue("96");
+  await page.getByTestId("appliquer-bases").click();
+  await expect(page.getByTestId("nombre-cartes")).toHaveText("100 / 100");
+  await page.getByTestId("terrains-base").click();
+  await page.getByTestId("base-G").fill("40");
+  await page.getByTestId("appliquer-bases").click();
+  await expect(page.getByTestId("nombre-cartes")).toHaveText("44 / 100");
+
+  await page.getByTestId("onglet-editeur-deck").click();
+  await carteDeck(page, "Llanowar Elves").click();
+  await entree(page, "Changer d'édition");
+  await page.locator('[data-testid="edition"][data-set="alt"]').click();
+  await page.getByTestId("onglet-editeur-stats").click();
+  await page.getByTestId("chances-quoi").selectOption("role:land");
+  await expect(page.getByTestId("chances").locator("tbody tr").first().locator("td").nth(1)).toHaveText("100 %");
+
+  await page.getByTestId("exporter-deck").click();
+  await expect(page.getByTestId("texte-export")).toHaveValue(/1 Llanowar Elves \(ALT\) 42/);
+  await page.getByTestId("dupliquer-deck").click();
+  const decks = await decksEnregistres(page);
+  expect(decks.map((d: { name: string }) => d.name)).toEqual(["Elfes", "Elfes (copie)"]);
+  expect(decks[0].deck.cards).toHaveLength(2);
 });
 
 test("un deck sans commandant s'enregistre mais ne se joue pas", async () => {

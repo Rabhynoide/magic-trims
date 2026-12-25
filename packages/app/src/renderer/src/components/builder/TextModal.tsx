@@ -123,7 +123,7 @@ const FORMATS: { id: DeckTextFormat; label: string }[] = [
 ];
 
 /** Exporter le deck en texte. */
-export function ExportModal(props: { deck: BuilderDeck; onClose: () => void }) {
+export function ExportModal(props: { deck: BuilderDeck; onClose: () => void; onCopy: () => void }) {
   const [format, setFormat] = useState<DeckTextFormat>("edition");
   const [withMaybeCards, setWithMaybeCards] = useState(true);
   const text = builderText(withMaybeCards ? props.deck : { ...props.deck, unresolved: [], entries: props.deck.entries.filter((e) => e.zone !== "maybe") }, format);
@@ -150,7 +150,10 @@ export function ExportModal(props: { deck: BuilderDeck; onClose: () => void }) {
             )
           }
         >
-          Copier
+          Copier le texte
+        </button>
+        <button data-testid="dupliquer-deck" title="Ajoute une copie de ce deck à « Mes decks »" onClick={props.onCopy}>
+          Dupliquer le deck
         </button>
       </div>
       <textarea className="deck-text" readOnly value={text} data-testid="texte-export" spellCheck={false} />

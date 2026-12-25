@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addCard,
+  BASIC_LANDS,
+  changePrinting,
   allCategories,
   bracketTitle,
   builderText,
@@ -28,6 +30,7 @@ import {
   type BuilderGroup,
   type BuilderZone,
   type CardData,
+  type CardSearchFilters,
 } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
 import { Modal } from "../components/Modal";
@@ -36,6 +39,10 @@ import { DeckStatsPanel, TestHandPanel } from "../components/DeckStatsPanel";
 import { shownName, useLocalized, useSupports, type Dragged } from "../components/builder/common";
 import { SearchPane } from "../components/builder/SearchPane";
 import { DeckPane } from "../components/builder/DeckPane";
+import { BasicsModal } from "../components/builder/BasicsModal";
+import { ChancePanel } from "../components/builder/ChancePanel";
+import { PrintingModal } from "../components/builder/PrintingModal";
+import { SuggestionsPanel } from "../components/builder/SuggestionsPanel";
 import { ExportModal, readDeckText, TextModal } from "../components/builder/TextModal";
 import { session } from "../session";
 import { storage, type BuilderDraft, type BuilderPrefs, type SavedDeck } from "../storage";
@@ -68,9 +75,25 @@ function useHistory(initial: BuilderDeck) {
 }
 const keepTyped = (deck: BuilderDeck, now: BuilderDeck): BuilderDeck => ({ ...deck, name: now.name, notes: now.notes });
 
+/** Remplace les terrains de base par ceux choisis ; une édition déjà présente est gardée. */
+function setBasics(deck: BuilderDeck, lands: { card: CardData; quantity: number }[]): BuilderDeck {
+  const names = new Set<string>(Object.values(BASIC_LANDS));
+  let next: BuilderDeck = deck;
+  for (const e of deck.entries) {
+    if (e.zone !== "main" || !names.has(e.card.name)) continue;
+    const total = deck.entries.reduce((n, x) => (x.zone === "main" && x.card.name === e.card.name ? n + x.quantity : n), 0);
+    if (lands.find((l) => l.card.name === e.card.name)?.quantity !== total) next = setQuantity(next, entryKey(e), 0);
+  }
+  for (const { card, quantity } of lands) {
+    const kept = deck.entries.filter((e) => e.zone === "main" && e.card.name === card.name);
+    if (kept.reduce((n, e) => n + e.quantity, 0) !== quantity) next = addCard(next, kept[0]?.card ?? card, "main", quantity, kept[0]?.categories ?? []);
+  }
+  return next;
+}
+
 const contentOf = (deck: BuilderDeck) => `${deck.name}\n${builderText(deck)}`;
 
-type Tab = "deck" | "stats" | "hand" | "check" | "notes";
+type Tab = "deck" | "ideas" | "stats" | "hand" | "check" | "notes";
 
 /** Éditeur de deck : créer un deck ou modifier un des siens. */
 export function DeckBuilder(props: {
@@ -88,7 +111,9 @@ export function DeckBuilder(props: {
   const [savedContent, setSavedContent] = useState(() => contentOf(start.deck));
   const [loading, setLoading] = useState(start.maybe.length > 0 || Boolean(props.draft));
   const [tab, setTab] = useState<Tab>("deck");
-  const [dialog, setDialog] = useState<"text" | "export" | "leave" | null>(null);
+  const [dialog, setDialog] = useState<"text" | "export" | "leave" | "basics" | null>(null);
+  const [printing, setPrinting] = useState<{ key: string; card: CardData } | null>(null);
+  const [preset, setPreset] = useState<({ id: number } & Partial<CardSearchFilters>) | null>(null);
   const [prefs, setPrefs] = useState<BuilderPrefs>(storage.getBuilderPrefs);
   const [synced, setSynced] = useState(!props.initial?.edited);
   const patchPrefs = (patch: Partial<BuilderPrefs>) => {
@@ -179,6 +204,14 @@ export function DeckBuilder(props: {
     session.toast(`« ${name} » est enregistré.`, "info");
     return true;
   };
+  /** Enregistre l'état actuel comme un nouveau deck ; l'éditeur reste sur le deck d'origine. */
+  const saveCopy = () => {
+    const name = `${(deck.name.trim() || commanders.map(shownName).join(" & ") || "Deck sans nom").slice(0, 50)} (copie)`;
+    const copy: SavedDeck = { id: crypto.randomUUID(), name, text: builderText(deck), deck: resolved, importedAt: Date.now(), edited: true };
+    if (!storage.setDecks([...storage.getDecks(), copy])) return session.toast("Copie impossible : l'espace de l'appli est plein.");
+    props.onSaved(copy);
+    session.toast(`« ${name} » est dans tes decks.`, "info");
+  };
   const leave = () => (dirty ? setDialog("leave") : props.onClose());
 
   const edit = (f: (d: BuilderDeck) => BuilderDeck) => {
@@ -230,6 +263,7 @@ export function DeckBuilder(props: {
     }
     if (entry.zone !== "main") items.push({ label: "Mettre dans le deck", onClick: () => edit((d) => moveEntry(d, key, "main")) });
     if (entry.zone !== "maybe") items.push({ label: "Mettre dans la réserve", onClick: () => edit((d) => moveEntry(d, key, "maybe")) });
+    items.push({ label: "Changer d'édition…", onClick: () => setPrinting({ key, card: entry.card }) });
     items.push({ label: "Retirer", onClick: () => edit((d) => setQuantity(d, key, 0)) }, { label: "", separator: true });
     for (const c of allCategories(deck)) items.push({ label: `${entry.categories.includes(c) ? "✓" : "\u2003"} ${c}`, onClick: () => edit((d) => toggleCategory(d, key, c)) });
     items.push({ label: "Nouvelle catégorie…", onClick: () => void newCategory((name) => edit((d) => toggleCategory(d, key, name))) });
@@ -260,6 +294,7 @@ export function DeckBuilder(props: {
   const alerts = issues.length + notFull.length;
   const tabs: [Tab, string][] = [
     ["deck", "Cartes"],
+    ["ideas", "Suggestions"],
     ["stats", "Statistiques"],
     ["hand", "Mains d'essai"],
     ["check", alerts > 0 ? `À corriger (${alerts})` : "Prêt à jouer ✓"],
@@ -289,6 +324,9 @@ export function DeckBuilder(props: {
         <button title="Rétablir (Ctrl+Y)" aria-label="Rétablir" data-testid="retablir" disabled={!canRedo} onClick={redo}>
           ↷
         </button>
+        <button data-testid="terrains-base" onClick={() => setDialog("basics")}>
+          Terrains de base
+        </button>
         <button data-testid="modifier-liste" onClick={() => setDialog("text")}>
           Coller ou modifier la liste
         </button>
@@ -304,11 +342,11 @@ export function DeckBuilder(props: {
         <p className="hint builder-loading">Chargement des cartes…</p>
       ) : (
         <div className="builder-body">
-          <SearchPane identity={identity} counts={counts} onlyFull={prefs.onlyFull} onOnlyFull={(onlyFull) => patchPrefs({ onlyFull })} onAdd={(card, zone) => edit((d) => addCard(d, card, zone))} />
+          <SearchPane preset={preset} identity={identity} counts={counts} onlyFull={prefs.onlyFull} onOnlyFull={(onlyFull) => patchPrefs({ onlyFull })} onAdd={(card, zone) => edit((d) => addCard(d, card, zone))} />
           <main className="builder-main">
             <div className="deck-tabs" role="tablist">
               {tabs.map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={tab === id} data-testid={`editeur-${id}`} className={`deck-tab ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+                <button key={id} role="tab" aria-selected={tab === id} data-testid={`onglet-editeur-${id}`} className={`deck-tab ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
                   {label}
                 </button>
               ))}
@@ -324,10 +362,19 @@ export function DeckBuilder(props: {
                   actions={{ onMenu, onGroupMenu, onDrop, onQuantity: (e, n) => edit((d) => setQuantity(d, entryKey(e), n)) }}
                 />
               )}
+              {tab === "ideas" && (
+                <SuggestionsPanel
+                  deck={deck}
+                  identity={identity}
+                  onAdd={(card, zone) => edit((d) => addCard(d, card, zone))}
+                  onSearch={(asked) => setPreset((p) => ({ id: (p?.id ?? 0) + 1, ...asked }))}
+                />
+              )}
               {tab === "stats" && (
                 <>
                   <DeckStatsPanel commanders={leaders} cards={mains} />
                   <RolePanel entries={played} />
+                  <ChancePanel deck={deck} />
                 </>
               )}
               {tab === "hand" && <TestHandPanel cards={mains} />}
@@ -371,7 +418,27 @@ export function DeckBuilder(props: {
           }}
         />
       )}
-      {dialog === "export" && <ExportModal deck={deck} onClose={() => setDialog(null)} />}
+      {dialog === "basics" && (
+        <BasicsModal
+          deck={deck}
+          onClose={() => setDialog(null)}
+          onApply={(lands) => {
+            setDialog(null);
+            edit((d) => setBasics(d, lands));
+          }}
+        />
+      )}
+      {printing && (
+        <PrintingModal
+          card={printing.card}
+          onClose={() => setPrinting(null)}
+          onPick={(card) => {
+            setPrinting(null);
+            edit((d) => changePrinting(d, printing.key, card));
+          }}
+        />
+      )}
+      {dialog === "export" && <ExportModal deck={deck} onClose={() => setDialog(null)} onCopy={() => { setDialog(null); saveCopy(); }} />}
       {dialog === "leave" && (
         <Modal title="Enregistrer les modifications ?" onClose={() => setDialog(null)}>
           <div className="row">
