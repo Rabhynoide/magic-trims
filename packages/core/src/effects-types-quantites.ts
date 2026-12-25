@@ -218,6 +218,8 @@ export interface ThisWay {
   destroyed?: boolean;
   /** « discarded this way » : défaussée (701.9), quelle que soit la zone d'arrivée. */
   discarded?: boolean;
+  /** Parley (Selvala's Enforcer, Phabine) : « for each nonland card revealed this way » : les cartes révélées par l'effet précédent (`topLook`). */
+  revealed?: boolean;
   /** Ceaseless Conflict : « nontoken creature … ». */
   nontoken?: boolean;
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */

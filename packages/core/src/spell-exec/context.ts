@@ -159,6 +159,8 @@ export interface MoveRecord {
   destroyed?: boolean;
   /** Défaussée (701.9), même envoyée ailleurs qu'au cimetière (folie, Library of Leng). */
   discarded?: boolean;
+  /** Parley : carte révélée (sans changer de zone) par l'effet ; ne compte que pour « revealed this way ». */
+  revealed?: boolean;
   /** Ses valeurs juste avant (608.2h). */
   info: ObjectInfo;
 }
@@ -337,7 +339,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("snowSpent" in q) return (source.snowSpentCast ?? "").length;
         if ("symbolsSpent" in q) return symbolesDepenses(((ability ? g.cards[ability.sourceId] : undefined) ?? source).manaSpentCast, q.symbolsSpent);
         if ("originSpent" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).originSpentCast?.[q.originSpent] ?? 0;
-        if ("countersRemoved" in q) return state.countersRemoved ?? 0;
+        if ("countersRemoved" in q) return state.countersRemoved ?? (ability?.removedByCost ? x : 0);
         if ("eventManaValue" in q) {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           return e ? (g.cardData[e.cardId]?.manaValue ?? 0) : 0;
@@ -777,6 +779,7 @@ const fitsThisWay =
     !(w.nontoken && m.token) &&
     (!w.destroyed || !!m.destroyed) &&
     (!w.discarded || !!m.discarded) &&
+    !!w.revealed === !!m.revealed &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&

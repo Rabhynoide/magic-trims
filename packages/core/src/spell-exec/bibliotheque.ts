@@ -2,6 +2,7 @@ import { editCardOf, editCard, liveCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
+import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
@@ -466,6 +467,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "revealHandChoose": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
       state.revealedCount = chosen.length;
+      noterRevelees(g, chosen);
       if (chosen.length > 0) {
         for (const id of chosen) addRevealed(g, g.cards[id]!, g.turnOrder);
         announceReveal(g, caster.id, chosen);
@@ -528,6 +530,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           names.push(cardName(g, moved));
         }
         state.revealedCount = revealed.length;
+        noterRevelees(g, revealed);
         announceReveal(g, caster.id, revealed);
         log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} : ${names.length > 0 ? names.join(", ") : "aucune carte voulue"}${names.length > 0 ? (effect.to === "hand" ? " va dans sa main" : effect.to === "graveyard" ? ` va${names.length > 1 ? "nt" : ""} au cimetière` : ` arrive${names.length > 1 ? "nt" : ""} sur le champ de bataille${effect.tapped ? " engagé(s)" : ""}`) : ""}.`);
         const rest = revealed.filter((x) => !hits.includes(x) && g.cards[x]?.zone === "library");
@@ -563,6 +566,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         }
       }
       state.revealedCount = revealed.length;
+      noterRevelees(g, revealed);
       const kind = effect.anyOf ? [...effect.anyOf.subtypes, ...(effect.anyOf.keyword ? [effect.anyOf.keyword] : [])].join(" ou ") : [effect.types.map(typeFr).join(" ou "), effect.subtype].filter(Boolean).join(" ");
       const what = effect.notTypes ? `une carte ${effect.notTypes.map((t) => `non-${t}`).join(", ")}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""}` : effect.not ? `une carte non-${kind}` : `une carte ${kind}`;
       if (hit && effect.to === "cast") {

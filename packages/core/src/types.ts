@@ -778,6 +778,8 @@ export interface LastKnown {
 }
 
 export interface StackAbility {
+  /** Le coût a retiré des marqueurs de la source (« Remove all … counters from ~ ») : leur nombre est `xValue` (« removed this way »). */
+  removedByCost?: boolean;
   /** Force et endurance de l'objet de l'événement au déclenchement (« if it has greater power than ~ », évolution), si c'est un jeton qui cesse d'exister. */
   statsAuDeclenchement?: { power: number; toughness: number };
   sourceId: CardInstanceId;
