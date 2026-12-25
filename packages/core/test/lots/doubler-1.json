@@ -1,0 +1,1831 @@
+{
+ "lot": "doubler-1",
+ "titre": "Doubler (force, vie, blessures, marqueurs, mana), lot 1",
+ "moteur": 231,
+ "cartes": [
+  {
+   "carte": {
+    "id": "5f363991-91f2-4675-b0ca-cc7fe230c4ff",
+    "oracleId": "a1afb796-1b0b-4f41-9c8f-5320c9af5989",
+    "name": "Absorbing Man and Titania",
+    "manaCost": "{3}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Villain",
+    "oracleText": "Double all damage that creature sources you control would deal.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "510",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damageModify",
+       "mod": {
+        "source": {
+         "controller": "you",
+         "alts": [
+          {
+           "kind": "creature"
+          }
+         ]
+        },
+        "op": {
+         "kind": "multiply",
+         "factor": 2
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f0b9b5da-d3fa-4d70-a71a-a2342dbfd527",
+    "oracleId": "bfcdf563-c6e5-4a54-bb63-4aba219b94e2",
+    "name": "Beacon of Immortality",
+    "manaCost": "{5}{W}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "Double target player's life total. Shuffle Beacon of Immortality into its owner's library.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "10",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "life",
+       "who": {
+        "target": 0
+       },
+       "amount": {
+        "perPlayer": {
+         "count": {
+          "kind": "lifeTotal"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "shuffleSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ef20af5e-1ffe-426a-805a-ca4a6a122260",
+    "oracleId": "30812870-87c0-469c-95a5-811d5a181e72",
+    "name": "Biogenic Upgrade",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Distribute three +1/+1 counters among one, two, or three target creatures, then double the number of +1/+1 counters on each of those creatures.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "553",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "countersDivided",
+       "from": 0,
+       "amount": 3,
+       "kind": "+1/+1"
+      },
+      {
+       "type": "doubleCounters",
+       "target": 2,
+       "kind": "+1/+1"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "136dfcf5-130a-4d75-9785-a090215a29b1",
+    "oracleId": "7417bc73-a75a-4c3a-88d2-17b43e225c2c",
+    "name": "Celestial Mantle",
+    "manaCost": "{3}{W}{W}{W}",
+    "manaValue": 6,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +3/+3.\nWhenever enchanted creature deals combat damage to a player, double its controller's life total.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "jmp",
+    "collectorNumber": "96",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted creature deals combat damage to a player, double its controller's life total.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "eventController",
+          "amount": {
+           "perPlayer": {
+            "count": {
+             "kind": "lifeTotal"
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 3,
+       "toughness": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1ec084cc-997d-4079-b445-8f701ec3c277",
+    "oracleId": "649e4969-71d4-434f-85b0-205ec2c6b24f",
+    "name": "Collective Inferno",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Enchantment",
+    "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nAs this enchantment enters, choose a creature type.\nDouble all damage that sources you control of the chosen type would deal.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Double",
+     "Convoke"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "132",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "creature"
+      },
+      {
+       "kind": "damageModify",
+       "mod": {
+        "source": {
+         "chosenType": true,
+         "controller": "you"
+        },
+        "op": {
+         "kind": "multiply",
+         "factor": 2
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f9a73605-3a17-4887-8395-5bb8d10714bd",
+    "oracleId": "2ef063d2-8702-43a3-a7d0-fc255f8512d3",
+    "name": "Double Trouble",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Double the power of each creature you control until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "spe",
+    "collectorNumber": "13",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "doublePt",
+       "stat": "power",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3d946df5-f206-4241-bb55-97db67dc793c",
+    "oracleId": "9afd8f12-0796-4500-aaa3-10b4a46ef6ec",
+    "name": "Doubling Cube",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "{3}, {T}: Double the amount of each type of unspent mana you have.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "321",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}, {T}: Double the amount of each type of unspent mana you have.",
+       "costText": "{3}, {T}",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doubleMana"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": true,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bc7692ef-7091-4365-85a8-1edbd374f279",
+    "oracleId": "69e0d9f1-f9dd-4614-ad9f-13e7153710ce",
+    "name": "Dragonclaw Strike",
+    "manaCost": "{2/G}{2/U}{2/R}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Double the power and toughness of target creature you control until end of turn. Then it fights up to one target creature an opponent controls. (Each deals damage equal to its power to the other.)",
+    "colors": [
+     "G",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Fight",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "180",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature d'un adversaire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "opponent"
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "doublePt",
+       "target": 0
+      },
+      {
+       "type": "fight",
+       "a": 0,
+       "b": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7c129bb7-9489-44bd-a46d-c5f738bf9d25",
+    "oracleId": "18616f70-e30c-4ff7-b62a-55939a96ca1b",
+    "name": "Exponential Growth",
+    "manaCost": "{X}{X}{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Until end of turn, double target creature's power X times.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "130",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "doublePt",
+       "stat": "power",
+       "timesX": true,
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0eb444f0-69cc-47c8-8cd6-1f9edad5d903",
+    "oracleId": "fc4f2cdb-966c-4576-8b37-b3d138f5710e",
+    "name": "God-Eternal Rhonas",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Zombie God",
+    "oracleText": "Deathtouch\nWhen God-Eternal Rhonas enters, double the power of each other creature you control until end of turn. Those creatures gain vigilance until end of turn.\nWhen God-Eternal Rhonas dies or is put into exile from the battlefield, you may put it into its owner's library third from the top.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Double",
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "war",
+    "collectorNumber": "163",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When God-Eternal Rhonas enters, double the power of each other creature you control until end of turn. Those creatures gain vigilance until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "stat": "power",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "other": true
+         },
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [
+           "vigilance"
+          ],
+          "others": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When God-Eternal Rhonas dies or is put into exile from the battlefield, you may put it into its owner's library third from the top.",
+       "condition": {
+        "on": "leaves",
+        "to": [
+         "graveyard",
+         "exile"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand",
+          "libraryTop": true,
+          "libraryPosition": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b6a9aa5c-1501-4958-872a-39c512514033",
+    "oracleId": "e3d6d146-47f4-46f9-9a15-2ea649093668",
+    "name": "Grunn, the Lonely King",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Ape Warrior",
+    "oracleText": "Kicker {3} (You may pay an additional {3} as you cast this spell.)\nIf Grunn was kicked, it enters with five +1/+1 counters on it.\nWhenever Grunn attacks alone, double its power and toughness until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Double",
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "dom",
+    "collectorNumber": "165",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Grunn attacks alone, double its power and toughness until end of turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "alone": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "event": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 5,
+       "condition": "kicked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2397c9b8-3974-48b8-94bd-f05f2e20750c",
+    "oracleId": "0347b8b7-0553-4a1f-9677-ad730470c345",
+    "name": "Junk Jet",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "When this Equipment enters, create a Junk token. (It's an artifact with \"{T}, Sacrifice this token: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery.\")\n{3}, Sacrifice another artifact: Double equipped creature's power until end of turn.\nEquip {1}",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Equip",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "pip",
+    "collectorNumber": "60",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Equipment enters, create a Junk token.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Junk",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{3}, Sacrifice another artifact: Double equipped creature's power until end of turn.",
+       "costText": "{3}, Sacrifice another artifact",
+       "cost": {
+        "mana": "{3}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "stat": "power",
+          "attached": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "7676abd9-0a3d-4721-b17b-778d2e3c2e25",
+    "oracleId": "ad225ec2-ff3a-48f6-81a7-dfdd1b75e1f7",
+    "name": "Legion Leadership // Legion Stronghold",
+    "manaCost": "{1}{R/W}",
+    "manaValue": 2,
+    "typeLine": "Instant // Land",
+    "oracleText": "Until end of turn, double target creature's power and it gains first strike.\n//\nThis land enters tapped.\n{T}: Add {R} or {W}.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "255",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Legion Leadership",
+      "manaCost": "{1}{R/W}",
+      "typeLine": "Instant",
+      "oracleText": "Until end of turn, double target creature's power and it gains first strike.",
+      "colors": [
+       "R",
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225",
+       "normal": "https://cards.scryfall.io/normal/front/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225",
+       "large": "https://cards.scryfall.io/large/front/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225"
+      }
+     },
+     {
+      "name": "Legion Stronghold",
+      "manaCost": "",
+      "typeLine": "Land",
+      "oracleText": "This land enters tapped.\n{T}: Add {R} or {W}.",
+      "colors": [],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225",
+       "normal": "https://cards.scryfall.io/normal/back/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225",
+       "large": "https://cards.scryfall.io/large/back/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/7/6/7676abd9-0a3d-4721-b17b-778d2e3c2e25.jpg?1783911225"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "doublePt",
+       "stat": "power",
+       "target": 0
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "first strike"
+       ]
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0fc50ffc-3b4d-4fb3-898f-c308a63eb6e9",
+    "oracleId": "ff6bc9f5-5a83-42d9-b1a4-f0979aed28ad",
+    "name": "Live Long and Prosper",
+    "manaCost": "{5}{W}{U}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "This spell can't be countered.\nDouble your life total. Draw cards equal to the number of cards in your hand. You have no maximum hand size until your next turn.",
+    "colors": [
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "244",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "life",
+       "who": "you",
+       "amount": {
+        "q": {
+         "count": {
+          "kind": "lifeTotal"
+         }
+        }
+       }
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": "hand"
+      },
+      {
+       "type": "noMaxHandSize",
+       "duration": "untilYourNextTurn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "32177b9c-eef3-4eea-b623-74bfea1afad6",
+    "oracleId": "b3126751-27fe-42d3-a001-33ecee72b528",
+    "name": "Nature's Panoply",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Strive — This spell costs {2}{G} more to cast for each target beyond the first.\nChoose any number of target creatures. Put a +1/+1 counter on each of them.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Strive"
+    ],
+    "commanderLegality": "legal",
+    "set": "jou",
+    "collectorNumber": "131",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 1,
+       "each": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "451507de-9c42-43ee-b9ba-1f69e9aa29d2",
+    "oracleId": "6985c8a9-9299-461b-8bef-bd2b2c739c11",
+    "name": "Obosh, the Preypiercer",
+    "manaCost": "{3}{B/R}{B/R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Hellion Horror",
+    "oracleText": "Companion — Your starting deck contains only cards with odd mana values and land cards. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\nIf a source you control with an odd mana value would deal damage to a permanent or player, it deals double that damage to that permanent or player instead.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Companion",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "228",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damageModify",
+       "mod": {
+        "source": {
+         "oddManaValue": true,
+         "controller": "you"
+        },
+        "op": {
+         "kind": "multiply",
+         "factor": 2
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d53ee8c0-b27c-4556-b610-ff64edb7a18f",
+    "oracleId": "7dec219b-96d1-4d4c-b3ac-15eda9d2ccc6",
+    "name": "Okaun, Eye of Chaos",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Cyclops Berserker",
+    "oracleText": "Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.)\nAt the beginning of combat on your turn, flip a coin until you lose a flip.\nWhenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Partner with",
+     "Partner",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "6",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Partner with Zndrsplt, Eye of Wisdom",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "search",
+          "types": [],
+          "to": "hand",
+          "reveal": true,
+          "who": {
+           "target": 0
+          },
+          "names": [
+           "Zndrsplt, Eye of Wisdom"
+          ]
+         },
+         {
+          "type": "shuffle",
+          "who": {
+           "target": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "At the beginning of combat on your turn, flip a coin until you lose a flip.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "flipUntilLose"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
+       "condition": {
+        "on": "coinFlip",
+        "whose": "any",
+        "won": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "self": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bccdd54c-e64b-44d2-87b3-e80029672529",
+    "oracleId": "22008c3b-6e15-41cc-a15c-7871495191aa",
+    "name": "Raphael, the Muscle",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle",
+    "oracleText": "Double all damage that creatures you control with counters on them would deal.\nWhen Raphael enters, create a Mutagen token.\nPartner—Character select (You can have two commanders if both have this ability.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Partner",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmc",
+    "collectorNumber": "4",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Raphael enters, create a Mutagen token.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Mutagen",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "damageModify",
+       "mod": {
+        "source": {
+         "withCounter": "any",
+         "controller": "you",
+         "alts": [
+          {
+           "kind": "creature"
+          }
+         ]
+        },
+        "op": {
+         "kind": "multiply",
+         "factor": 2
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f6597ec7-0fc8-4aa5-a8a6-ea5f95f4ce15",
+    "oracleId": "3848ad74-8ee7-4546-9394-30db88e1d1e6",
+    "name": "Rasaad yn Bashir",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Monk",
+    "oracleText": "Each creature you control assigns combat damage equal to its toughness rather than its power.\nWhenever Rasaad yn Bashir attacks, if you have the initiative, double the toughness of each creature you control until end of turn.\nChoose a Background (You can have a Background as a second commander.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Choose a background",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "37",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Rasaad yn Bashir attacks, if you have the initiative, double the toughness of each creature you control until end of turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "stat": "toughness",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "designation",
+         "which": "initiative"
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [
+        "assigns combat damage equal to its toughness rather than its power"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4819cff0-27db-4d8a-bee3-f71ebf1b6472",
+    "oracleId": "1c264f6e-caa7-44cb-8719-86212292679c",
+    "name": "Reckless Amplimancer",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elf Druid",
+    "oracleText": "{4}{G}: Double this creature's power and toughness until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "706",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{4}{G}: Double this creature's power and toughness until end of turn.",
+       "costText": "{4}{G}",
+       "cost": {
+        "mana": "{4}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "self": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e33b265d-1956-48d0-91d5-036f06dd816a",
+    "oracleId": "836ecd67-6487-4f3d-9e08-013746be829a",
+    "name": "Revival // Revenge",
+    "manaCost": "{W/B}{W/B} // {4}{W}{B}",
+    "manaValue": 8,
+    "typeLine": "Sorcery // Sorcery",
+    "oracleText": "Return target creature card with mana value 3 or less from your graveyard to the battlefield.\n//\nDouble your life total. Target opponent loses half their life, rounded up.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "241",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Revival",
+      "manaCost": "{W/B}{W/B}",
+      "typeLine": "Sorcery",
+      "oracleText": "Return target creature card with mana value 3 or less from your graveyard to the battlefield.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269",
+       "normal": "https://cards.scryfall.io/normal/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269",
+       "large": "https://cards.scryfall.io/large/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269"
+      }
+     },
+     {
+      "name": "Revenge",
+      "manaCost": "{4}{W}{B}",
+      "typeLine": "Sorcery",
+      "oracleText": "Double your life total. Target opponent loses half their life, rounded up.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269",
+       "normal": "https://cards.scryfall.io/normal/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269",
+       "large": "https://cards.scryfall.io/large/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/e/3/e33b265d-1956-48d0-91d5-036f06dd816a.jpg?1783913269"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature (valeur de mana 3 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 3,
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "life",
+       "who": "you",
+       "amount": {
+        "q": {
+         "count": {
+          "kind": "lifeTotal"
+         }
+        }
+       }
+      },
+      {
+       "type": "life",
+       "who": {
+        "target": 0
+       },
+       "amount": {
+        "perPlayer": {
+         "lifeFraction": 2
+        },
+        "negative": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b782186a-79d9-4e95-9d3d-7670fefde43c",
+    "oracleId": "3319b2df-7354-44b5-afa1-b9bc4a577254",
+    "name": "Solidarity of Heroes",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Strive — This spell costs {1}{G} more to cast for each target beyond the first.\nChoose any number of target creatures. Double the number of +1/+1 counters on each of them.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Double",
+     "Strive"
+    ],
+    "commanderLegality": "legal",
+    "set": "cm2",
+    "collectorNumber": "144",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "doubleCounters",
+       "target": 0,
+       "kind": "+1/+1"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5fe57856-9d35-470e-9138-360b02ac0c90",
+    "oracleId": "d53ef172-8c26-4469-94c6-bf7fe4d48dbf",
+    "name": "Targ Nar, Demon-Fang Gnoll",
+    "manaCost": "{R}{G}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Gnoll",
+    "oracleText": "Pack tactics — Whenever Targ Nar attacks, if you attacked with creatures with total power 6 or greater this combat, attacking creatures get +1/+0 until end of turn.\n{2}{R}{G}: Double Targ Nar's power and toughness until end of turn.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Pack tactics",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "afr",
+    "collectorNumber": "234",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Pack tactics — Whenever Targ Nar attacks, if you attacked with creatures with total power 6 or greater this combat, attacking creatures get +1/+0 until end of turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "attacking"
+          },
+          "keywords": [],
+          "power": 1,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "forceAttaque",
+         "min": 6
+        }
+       }
+      }
+     ],
+     "activated": [
+      {
+       "text": "{2}{R}{G}: Double Targ Nar's power and toughness until end of turn.",
+       "costText": "{2}{R}{G}",
+       "cost": {
+        "mana": "{2}{R}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "self": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "2255d1e4-f387-4187-8c10-7d0009f6ec79",
+    "oracleId": "f7cd7ede-51c1-4117-99b5-484d0d80c95f",
+    "name": "Thrakkus the Butcher",
+    "manaCost": "{3}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Dragon Peasant",
+    "oracleText": "Trample\nWhenever Thrakkus attacks, double the power of each Dragon you control until end of turn.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Trample",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "295",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Thrakkus attacks, double the power of each Dragon you control until end of turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "doublePt",
+          "stat": "power",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "subtype": "Dragon"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

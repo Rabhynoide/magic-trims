@@ -787,7 +787,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
-  const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo";
+  const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo" || e.type === "doubleMana";
   // Une phrase « Add … mana » que le moteur ne lit pas (Exotic Orchard, Fellwar Stone, terrains Thriving : « any color that a land an opponent controls
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());

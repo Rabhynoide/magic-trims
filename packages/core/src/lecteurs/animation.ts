@@ -26,18 +26,67 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "switchPT", filter: parsePermanentFilter(m[1]!)! });
     return true;
   }
-  // Unnatural Growth, Zopandrel : « double the power and toughness of each creature you control until end of turn » (701.10b).
-  if ((m = /^double the power and toughness of each (.+?) until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
-    result.effects.push({ type: "doublePt", filter: parsePermanentFilter(m[1]!)! });
-    return true;
-  }
-  // Nylea's Colossus : « double target creature's power and toughness until end of turn ».
-  if ((m = /^double target (.+?)'s power and toughness until end of turn$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
-    if (filter?.types.includes("creature")) {
-      result.effects.push({ type: "doublePt", target: target({ label: permanentLabel(filter), permanent: filter }) });
+  // 701.10b : « double the power and toughness of each creature you control until end of turn » (Unnatural Growth, Zopandrel), « double target creature's power and
+  // toughness » (Nylea's Colossus), « double ~'s power », « double its toughness », « double the power of each other creature you control » (God-Eternal Rhonas),
+  // « double equipped creature's power » (Junk Jet) : un seul lecteur pour la force, l'endurance ou les deux, sur la source, l'événement, la créature équipée, une cible ou un groupe.
+  if ((m = /^(?:until end of turn, )?double (?:the (power and toughness|power|toughness) of (.+?)|(.+?)(?:'s)? (power and toughness|power|toughness))(?: until end of turn)?( X times)?(?: and it gains (.+?)(?: until end of turn)?)?$/i.exec(s))) {
+    const statWord = (m[1] ?? m[4])!.toLowerCase();
+    const subject = (m[2] ?? m[3])!;
+    const stat = statWord === "power" ? ("power" as const) : statWord === "toughness" ? ("toughness" as const) : undefined;
+    const base = { type: "doublePt" as const, ...(stat ? { stat } : {}), ...(m[5] ? { timesX: true as const } : {}) };
+    let sm: RegExpExecArray | null;
+    const gains = m[6] ? keywordList(m[6]) : [];
+    if (m[6] && (gains.length === 0 || !gains.every(knownKeyword))) return false;
+    // « … and it gains first strike » : la même cible, sans modification de force (le doublement reste un effet à part).
+    const grant = (t: number) => (gains.length ? [{ type: "pumpTarget" as const, target: t, power: 0, toughness: 0, keywords: gains }] : []);
+    if ((sm = /^each (other )?(.+)$/i.exec(subject)) && parsePermanentFilter(sm[2]!)?.types.includes("creature")) {
+      if (m[6]) return false;
+      const filter = parsePermanentFilter(sm[2]!)!;
+      result.effects.push({ ...base, filter, ...(sm[1] ? { other: true } : {}) });
+      // God-Eternal Rhonas : « Those creatures gain vigilance until end of turn. » (les créatures doublées, sans la source).
+      const next = /^those creatures gain (.+?) until end of turn\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+      const kws = next ? keywordList(next[1]!) : [];
+      if (next && kws.length > 0 && kws.every(knownKeyword)) {
+        result.effects.push({ type: "grantAll", filter, keywords: kws, ...(sm[1] ? { others: true } : {}) });
+        followUps.push(/^those creatures gain .+? until end of turn\.?$/i);
+      }
       return true;
     }
+    if ((sm = /^target (.+)$/i.exec(subject))) {
+      const filter = parsePermanentFilter(sm[1]!);
+      if (filter?.types.includes("creature")) {
+        const t = target({ label: permanentLabel(filter), permanent: filter });
+        result.effects.push({ ...base, target: t }, ...grant(t));
+        return true;
+      }
+    } else if (!m[6] && /^(?:~|this creature|this permanent)$/i.test(subject)) {
+      result.effects.push({ ...base, self: true });
+      return true;
+    } else if (/^(?:its|it)$/i.test(subject)) {
+      if (result.targets.length > 0) {
+        result.effects.push({ ...base, target: result.targets.length - 1 }, ...grant(result.targets.length - 1));
+        return true;
+      }
+      if (m[6]) return false;
+      result.effects.push({ ...base, event: true });
+      return true;
+    } else if (!m[6] && /^(?:equipped|enchanted) creature$/i.test(subject)) {
+      result.effects.push({ ...base, attached: true });
+      return true;
+    }
+  }
+  // World War Hulk, Solidarity of Heroes : « Choose target creature you control. » / « Choose any number of target creatures. » : la cible seule, reprise par la phrase suivante (« its », « each of them »).
+  if ((m = /^choose (any number of )?target (.+)$/i.exec(s)) && /\b(?:double|it|them)\b/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) {
+      target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { anyNumber: true, distinct: true } : {}) });
+      return true;
+    }
+  }
+  // Celestial Mantle : « double its controller's life total » (701.10d : le contrôleur de la créature de l'événement gagne autant de points de vie qu'il en a).
+  if (/^double (?:its|that creature's) controller's life total$/i.test(s) && result.targets.length === 0) {
+    result.effects.push({ type: "life", who: "eventController", amount: { perPlayer: { count: { kind: "lifeTotal" } } } });
+    return true;
   }
   // Reverse the Polarity : « Creatures can't be blocked this turn. » (toutes les créatures, sans cible).
   if ((m = /^(creatures(?: you control| your opponents control)?|(?:nontoken |attacking )?creatures you control) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {

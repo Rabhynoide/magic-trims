@@ -1,7 +1,7 @@
 {
  "lot": "bonus-conferes-1",
  "titre": "Bonus temporaires, capacités conférées, seigneurs, lot 1 (#55 #56 #60)",
- "moteur": 219,
+ "moteur": 232,
  "cartes": [
   {
    "carte": {
@@ -1031,22 +1031,9 @@
      ],
      "effects": [
       {
-       "type": "pumpTarget",
-       "target": 0,
-       "power": 0,
-       "toughness": 0,
-       "keywords": [],
-       "x": {
-        "amount": {
-         "q": {
-          "stat": "power",
-          "of": 0
-         }
-        },
-        "power": true,
-        "toughness": false
-       },
-       "doubler": true
+       "type": "doublePt",
+       "stat": "power",
+       "target": 0
       }
      ],
      "unknown": []
@@ -3459,22 +3446,9 @@
         ],
         "effects": [
          {
-          "type": "pumpTarget",
-          "target": 0,
-          "power": 0,
-          "toughness": 0,
-          "keywords": [],
-          "x": {
-           "amount": {
-            "q": {
-             "stat": "power",
-             "of": 0
-            }
-           },
-           "power": true,
-           "toughness": false
-          },
-          "doubler": true
+          "type": "doublePt",
+          "stat": "power",
+          "target": 0
          }
         ],
         "unknown": []
@@ -3545,22 +3519,9 @@
         ],
         "effects": [
          {
-          "type": "pumpTarget",
-          "target": 0,
-          "power": 0,
-          "toughness": 0,
-          "keywords": [],
-          "x": {
-           "amount": {
-            "q": {
-             "stat": "power",
-             "of": 0
-            }
-           },
-           "power": true,
-           "toughness": false
-          },
-          "doubler": true
+          "type": "doublePt",
+          "stat": "power",
+          "target": 0
          }
         ],
         "unknown": []
@@ -5919,22 +5880,9 @@
      ],
      "effects": [
       {
-       "type": "pumpTarget",
-       "target": 0,
-       "power": 0,
-       "toughness": 0,
-       "keywords": [],
-       "x": {
-        "amount": {
-         "q": {
-          "stat": "power",
-          "of": 0
-         }
-        },
-        "power": true,
-        "toughness": false
-       },
-       "doubler": true
+       "type": "doublePt",
+       "stat": "power",
+       "target": 0
       }
      ],
      "unknown": []

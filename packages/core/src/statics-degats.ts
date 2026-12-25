@@ -339,7 +339,10 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
         if (!holder || !srcPerm || source.spell || (s.combatAvec === "leBloque" ? b?.[srcPerm.instanceId] !== holder.instanceId : b?.[holder.instanceId] !== srcPerm.instanceId)) return false;
       }
       if ("memeCouleur" in mod && mod.memeCouleur && (!target.card || target.card.instanceId === srcPerm?.instanceId || !colorsOf(g, target.card).some((x) => srcColors.includes(x)))) return false;
-      if (s.withCounter && (!srcPerm || source.spell || (srcCounters[s.withCounter] ?? 0) <= 0)) return false;
+      if (s.withCounter && (!srcPerm || source.spell || (s.withCounter === "any" ? Object.values(srcCounters).every((n) => n <= 0) : (srcCounters[s.withCounter] ?? 0) <= 0))) return false;
+      // Collective Inferno : la source a un type de créature choisi par le porteur (205.3) ; Obosh : valeur de mana impaire (202.3).
+      if (s.chosenType && (!holder?.chosenType || !srcPerm || !(lki ? new RegExp(`\\b${holder.chosenType}\\b`, "i").test(lki.typeLine) : hasCreatureType(g, srcPerm, holder.chosenType)))) return false;
+      if (s.oddManaValue && (!srcPerm || srcPerm.faceDown || (g.cardData[srcPerm.cardId]?.manaValue ?? 0) % 2 === 0)) return false;
       if (s.alts && !s.alts.some((a) => {
         if (a.kind === "spell" && !source.spell) return false;
         if ((a.kind === "creature" || a.kind === "planeswalker") && (!srcPerm || source.spell || !srcTyped([a.kind === "creature" ? "Creature" : "Planeswalker"]))) return false;
