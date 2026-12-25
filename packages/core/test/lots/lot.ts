@@ -17,6 +17,9 @@ export type { FichierLot };
 
 const MAJ = (lot: string) => `si le changement est voulu : npx tsx scripts/outils/tests-lot/generer.mts --maj ${lot}`;
 
+/** Limite d'un scénario de fumée : une carte qui enchaîne des copies de légendes joue ~900 actions (~4 s ici, plus en CI). */
+const DELAI_FUMEE = 30_000;
+
 /** Déclare les tests d'un lot. */
 export function testerLot(f: FichierLot): void {
   describe(`Lot généré « ${f.lot} » : ${f.titre}`, () => {
@@ -32,7 +35,8 @@ export function testerLot(f: FichierLot): void {
           const r = scenarioFumee(carte);
           expect(r.erreurs, `${carte.name} : incohérence ou effet laissé à la main`).toEqual([]);
           expect(r.faits, `${carte.name} : faits du scénario changés (${MAJ(f.lot)})`).toEqual(fumee);
-        });
+          // Anikthea (légende qui copie une légende du cimetière, 901 actions et ~4 s) dépassait la limite de 5 s en CI : mêmes vérifications, limite plus large.
+        }, DELAI_FUMEE);
       });
     }
   });
