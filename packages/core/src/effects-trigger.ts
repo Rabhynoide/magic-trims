@@ -311,7 +311,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Retour depuis le cimetière (Regenesis, Death's Duet, Yore-Tiller Nephilim, Replenish…) : voir effects-graveyard.ts.
   {
-    const returned = parseGraveyardReturn(s, target);
+    const returned = parseGraveyardReturn(s, target, lastTarget);
     if (returned) return returned;
   }
   // Scavenging Ooze, Relic of Progenitus : « Exile target card from a graveyard. », « Exile up to one target card from an opponent's graveyard. »

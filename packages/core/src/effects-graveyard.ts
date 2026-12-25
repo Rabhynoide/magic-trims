@@ -143,13 +143,16 @@ function parseSeveralTargets(s: string, target: (spec: TargetSpec) => number): E
  * « Each player returns two land cards from their graveyard to the battlefield », « Each other player may return a creature card from their graveyard to the battlefield »,
  * « Exile all creature cards from all graveyards ». `who` absent : le contrôleur choisit parmi tous les cimetières ; `who` donné (sujet de la phrase) : chacun choisit dans son cimetière.
  */
-export function parseGraveyardPick(s: string, who?: () => Who): Effect[] | null {
+export function parseGraveyardPick(s: string, who?: () => Who, lastTarget?: () => number): Effect[] | null {
   const NB = "(up to (?:one|two|three|four|five|six)|one|two|three|four|five|six|a|an|each|all)";
-  const m = new RegExp(`^(you may |may )?(return|put|exile)s? ${NB} ((?:[a-z-]+,? (?:(?:and|or|and/or) )?)*?)cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? (?:from|in) (a graveyard|graveyards|all graveyards|their graveyard|their graveyards)(?: ((?:to|onto) .+))?$`, "i").exec(s);
+  const m = new RegExp(`^(you may |may |you )?(return|put|exile)s? ${NB} ((?:[a-z-]+,? (?:(?:and|or|and/or) )?)*?)cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? (?:from|in) (a graveyard|graveyards|all graveyards|their graveyard|their graveyards|that player's graveyard)(?: ((?:to|onto) .+))?$`, "i").exec(s);
   if (!m) return null;
   const own = /^their/i.test(m[6]!);
+  // Grasping Tentacles : « You may put an artifact card from that player's graveyard onto the battlefield under your control » : le joueur visé juste avant (sinon celui de l'événement) ; le contrôleur choisit.
+  const delJoueur = /^that player/i.test(m[6]!);
+  if (delJoueur && (who || !lastTarget)) return null;
   // Sans sujet : « a graveyard » / « all graveyards » ; avec sujet : « their graveyard ».
-  if (own === !who) return null;
+  if (!delJoueur && own === !who) return null;
   const verbe = m[2]!.toLowerCase();
   const nb = m[3]!.toLowerCase();
   const all = nb === "each" || nb === "all";
@@ -172,7 +175,7 @@ export function parseGraveyardPick(s: string, who?: () => Who): Effect[] | null 
   } else if (dest && /^to (?:your|their|its owner's|their owners'|their owner's) hands?$/.test(dest)) to = "hand";
   else return null;
   return [{
-    type: "graveyardPick", filter, ...(who ? { who: who() } : {}), own, count: nombre,
+    type: "graveyardPick", filter, ...(who ? { who: who() } : {}), ...(delJoueur ? { from: lastTarget!() >= 0 ? { target: lastTarget!() } : ("event" as const) } : {}), own, count: nombre,
     ...(all ? { all: true } : {}), ...(nb.startsWith("up to") || m[1] ? { upTo: true } : {}), to,
     ...(tail.tapped ? { tapped: true } : {}), ...(tail.yourControl ? { yourControl: true } : {}), ...(tail.counters ? { counters: tail.counters } : {}),
   }];
@@ -186,8 +189,8 @@ function parseExileToGraveyard(s: string): Effect[] | null {
 }
 
 /** Retour depuis le cimetière : cibles d'abord, puis (en dernier) le choix à la résolution sans cible (`parseGraveyardPick`). */
-export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
-  return parseGraveyardTargets(s, target) ?? parseGraveyardPick(s) ?? parseExileToGraveyard(s);
+export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number, lastTarget?: () => number): Effect[] | null {
+  return parseGraveyardTargets(s, target) ?? parseGraveyardPick(s, undefined, lastTarget) ?? parseExileToGraveyard(s);
 }
 
 function parseGraveyardTargets(s: string, target: (spec: TargetSpec) => number): Effect[] | null {

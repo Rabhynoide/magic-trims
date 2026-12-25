@@ -714,7 +714,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
       const choosers = effect.who === undefined ? [caster] : whoOf(effect.who);
       for (const p of choosers) {
-        const pool = () => (effect.own ? [p] : g.turnOrder.map((id) => g.players[id]!))
+        const pool = () => (effect.own ? [p] : effect.from ? whoOf(effect.from) : g.turnOrder.map((id) => g.players[id]!))
           .flatMap((pl) => pl.zones.graveyard)
           .filter((id) => g.cards[id]?.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id }, p.id, source.instanceId));
         let chosen: string[] = [];

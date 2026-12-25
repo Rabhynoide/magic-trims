@@ -12,7 +12,7 @@ export type EffectPart10 =
    * `who` : les joueurs qui choisissent (absent : le contrôleur) ; `own` : chacun dans son cimetière, sinon dans n'importe lequel ; `all` : toutes les cartes qui conviennent ;
    * `upTo` : « up to » ou « may » (aucune obligation). Les cartes reviennent sous le contrôle de leur propriétaire sauf `yourControl`.
    */
-  | { type: "graveyardPick"; filter: GraveyardFilter; who?: Who; own: boolean; count: number; all?: boolean; upTo?: boolean; to: "battlefield" | "hand" | "exile"; tapped?: boolean; yourControl?: boolean; counters?: { kind: string; n: number } }
+  | { type: "graveyardPick"; filter: GraveyardFilter; who?: Who; /** Grasping Tentacles : « from that player's graveyard » : seuls les cimetières de ces joueurs (le contrôleur choisit). */ from?: Who; own: boolean; count: number; all?: boolean; upTo?: boolean; to: "battlefield" | "hand" | "exile"; tapped?: boolean; yourControl?: boolean; counters?: { kind: string; n: number } }
   /** 709.5f-g : « Unlock a locked door of … », « Lock or unlock a door of target Room you control » (`verrouiller`) ; sans cible, une Salle du contrôleur. */
   | { type: "porteDeSalle"; target?: number; verrouiller?: true }
   /** Objets pour lesquels on a voté : ceux qui ont le plus de votes, à égalité compris (`max`), ou chacun de ceux qui en ont reçu (`tous`). */
