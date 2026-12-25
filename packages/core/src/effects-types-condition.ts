@@ -53,6 +53,9 @@ export interface Unless {
 /** Coûts alternatifs qu'une condition « if ~'s … cost was paid » peut nommer. */
 export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
 
+/** Condition sur le mana dépensé pour lancer un sort : au moins `min` mana (au total, de la couleur `color` ou de la même couleur) ; ou ces symboles ; ou aucun. */
+export type ManaSpentCond = { of?: "event"; symbols?: string; color?: string; sameColor?: true; min?: number; none?: true; snow?: true; not?: true };
+
 export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep" | "endOfCombat";
 
 /**
@@ -125,6 +128,8 @@ export type Effect = EffectBase & {
   ifCastFromHand?: boolean;
   /** Delayed Blast Fireball : « If this spell was cast from exile, … » (le sort, ou le permanent source, a été lancé depuis l'exil) ; `false` : la phrase remplacée par « … instead ». */
   ifCastFromExile?: boolean;
+  /** « If {W}{U} was spent to cast ~ », Adamant, Opus (601.2h, 107.4) : le mana dépensé pour lancer le sort source (ou, `of: "event"`, le sort de l'événement) ; `not` : « unless » ou la phrase remplacée par « … instead ». */
+  ifManaSpent?: ManaSpentCond;
   /** Évasion (702.138c) : la source s'est échappée (« if it escaped ») ; `false` : Uro, « sacrifice it unless it escaped ». */
   ifEscaped?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût ; `{ not }` : la phrase précédente remplacée par « … instead » n'a lieu que sans ce coût (Rix Maadi Reveler). */

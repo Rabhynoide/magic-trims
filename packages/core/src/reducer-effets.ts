@@ -4,7 +4,7 @@ import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
 import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatches, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
-import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
+import { isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
@@ -236,6 +236,11 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) return false;
   if (effect.ifEventToken && !source.ability?.eventWasToken) return false;
   if (effect.ifKicked === false && source.kicked) return false;
+  // « If {W}{U} was spent to cast ~ », Adamant, Opus : le mana dépensé pour le sort source, ou pour le sort de l'événement (601.2h).
+  if (effect.ifManaSpent) {
+    const spell = effect.ifManaSpent.of === "event" ? g.cards[source.ability?.eventCardId ?? ""] : source.ability ? g.cards[source.ability.sourceId] : source;
+    if (!manaSpentCondHolds(spell?.manaSpentCast, spell?.snowSpentCast, effect.ifManaSpent)) return false;
+  }
   // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
   const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
   if (effect.ifGift === true && !giftTo) return false;
