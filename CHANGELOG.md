@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- « Any number of » : les Seers (cartes de la main révélées), les blessures et marqueurs répartis entre autant de cibles que voulu, les sacrifices en nombre libre, Brago et Yorion (blink multiple) sont gérés : +30 cartes Commander entièrement gérées (PR 957).
 - Cimetière d'un autre joueur : choix d'une carte dans un cimetière sans cible (« each player returns … from their graveyard », « put a creature card from a graveyard onto the battlefield »), « that player's graveyard », exil d'un adversaire vers son cimetière, « If ~ was cast from a graveyard », Grafdigger's Cage et cartes semblables ; 52 cartes de plus entièrement gérées (PR 956).
 - Converge et « where X is » : mot de capacité devant tout effet, seuils sur la cible, 14 cartes gérées en plus (dont Prismatic Ending, Snarl Song, Bring to Light) et pioche corrigée de 14 cartes lues à tort, moteur 237 (PR 955).
 - Décomptes du mana dépensé (« for each {S} / {G}{G} spent », seuils, Steel Exemplar) : +6 cartes gérées, moteur 236 (PR 954).
