@@ -32,6 +32,7 @@ import { lireJetonsMarqueurs } from "./jetons-marqueurs.js";
 import { lireJetonsCopies } from "./jetons-copies.js";
 import { lirePermissionExil } from "./permission-exil.js";
 import { lireKicker } from "./kicker.js";
+import { lireManaDepense } from "./mana-depense.js";
 import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireCiblesEnNombre } from "./cibles-en-nombre.js";
 import { lireTypeAuChoix, lireTypesCreature } from "./types-creature.js";
@@ -45,6 +46,7 @@ const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
 export const LECTEURS: Lecteur[] = [
   lireAuChoix,
   lireKicker,
+  lireManaDepense,
   lireBlessuresAuLieu,
   lireDessus,
   lireTete,

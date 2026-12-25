@@ -59,6 +59,20 @@ export function manaSpentHolds(spent: string | undefined, needed: string): boole
   return true;
 }
 
+/** Condition sur le mana dépensé pour lancer le sort (Adamant, Opus, « if {W} was spent to cast ~ », 601.2h). */
+export function manaSpentCondHolds(spent: string | undefined, snow: string | undefined, c: { symbols?: string; color?: string; sameColor?: true; min?: number; none?: true; snow?: true; not?: true }): boolean {
+  const s = spent ?? "";
+  let ok: boolean;
+  if (c.none) ok = s.length === 0;
+  else if (c.snow) ok = (snow ?? "").length >= (c.min ?? 1);
+  else if (c.symbols) ok = manaSpentHolds(s, c.symbols);
+  else {
+    const count = c.color ? [...s].filter((x) => x === c.color).length : c.sameColor ? Math.max(0, ...["W", "U", "B", "R", "G"].map((k) => [...s].filter((x) => x === k).length)) : s.length;
+    ok = count >= (c.min ?? 1);
+  }
+  return ok !== !!c.not;
+}
+
 export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   let m: RegExpExecArray | null;

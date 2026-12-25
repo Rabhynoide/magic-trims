@@ -12,6 +12,7 @@ import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
+import { conditionManaDepense } from "./lecteurs/mana-depense.js";
 
 const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
 
@@ -457,6 +458,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Converge (Sawtooth Thresher n'en est pas : Wildgrowth Walker…) : « ~ enters with a +1/+1 counter on it for each color of mana spent to cast it. »
   if ((m = /^~ enters with (a|an|one|two) (\+1\/\+1|[a-z]+) counters? on it for each color of mana spent to cast it$/i.exec(l))) {
     return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: "colorsSpent", ...(/^two$/i.test(m[1]!) ? { each: 2 } : {}) };
+  }
+  // Adamant (Vantress Paladin) : « If at least three blue mana was spent to cast this spell, this creature enters with a +1/+1 counter on it. »
+  // Verazol : « ~ enters with a +1/+1 counter on it for each mana spent to cast it » (le décompte du mana dépensé, 107.4).
+  if ((m = /^(?:adamant — )?if (.+?), ~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it$/i.exec(l))) {
+    const manaSpent = conditionManaDepense(m[1]!);
+    if (manaSpent && !manaSpent.of) return { kind: "entersWithCounters", counter: counterKey(m[3]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!, manaSpent };
   }
   // Raid (Cruel Administrator) : « ~ enters with a +1/+1 counter on it if you attacked this turn. » ; autres conditions d'état lues de même.
   if ((m = /^~ enters with (a|an|one|two|three|four|five|\d+) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it if (.+)$/i.exec(l)) && !/^you cast it from your hand$/i.test(m[3]!)) {

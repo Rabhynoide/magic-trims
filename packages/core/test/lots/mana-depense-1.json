@@ -1,0 +1,2154 @@
+{
+ "lot": "mana-depense-1",
+ "titre": "Mana dépensé pour lancer le sort, lot 1 (#52)",
+ "moteur": 234,
+ "cartes": [
+  {
+   "carte": {
+    "id": "a32fa360-6c41-4146-931b-c19e9a766803",
+    "oracleId": "30393cb0-f461-4899-8aae-609bc8378f36",
+    "name": "Ardenvale Paladin",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Adamant — If at least three white mana was spent to cast this spell, this creature enters with a +1/+1 counter on it.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "4",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "manaSpent": {
+        "color": "W",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "279450ca-29df-430d-b803-7ce18196260e",
+    "oracleId": "fc8247f5-f7b2-4fc4-a9ea-90babad5fa42",
+    "name": "Batwing Brume",
+    "manaCost": "{1}{W/B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Prevent all combat damage that would be dealt this turn if {W} was spent to cast this spell. Each player loses 1 life for each attacking creature they control if {B} was spent to cast this spell. (Do both if {W}{B} was spent.)",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "arc",
+    "collectorNumber": "80",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "combat": true,
+       "ifManaSpent": {
+        "symbols": "W"
+       }
+      },
+      {
+       "type": "life",
+       "who": "all",
+       "amount": {
+        "perPlayer": {
+         "count": {
+          "kind": "permanents",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you",
+           "attacking": true
+          }
+         }
+        },
+        "times": 1,
+        "negative": true
+       },
+       "ifManaSpent": {
+        "symbols": "B"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f3567bdc-450e-4481-9349-a80fe52fe431",
+    "oracleId": "9bdd68e7-7787-4579-a128-09e78fdbf0e2",
+    "name": "Berg Strider",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Snow Creature — Giant Wizard",
+    "oracleText": "When this creature enters, tap target artifact or creature an opponent controls. If {S} was spent to cast this spell, that permanent doesn't untap during its controller's next untap step. ({S} is mana from a snow source.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "47",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, tap target artifact or creature an opponent controls. If {S} was spent to cast this spell, that permanent doesn't untap during its controller's next untap step.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact ou créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "artifact",
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "tap",
+          "target": 0
+         },
+         {
+          "type": "noUntap",
+          "on": {
+           "target": 0
+          },
+          "ifManaSpent": {
+           "snow": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f5b54d46-2caf-4d1b-8be1-dbd9e9dce058",
+    "oracleId": "47ee6837-2e2f-4344-ab9f-6b8887874f77",
+    "name": "Colorstorm Stallion",
+    "manaCost": "{1}{U}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Elemental Horse",
+    "oracleText": "Ward {1}, haste\nOpus — Whenever you cast an instant or sorcery spell, this creature gets +1/+1 until end of turn. If five or more mana was spent to cast that spell, create a token that's a copy of this creature.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Haste",
+     "Ward",
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "180",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Ward {1}",
+       "condition": {
+        "on": "targeted"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "mana": "{1}"
+       }
+      },
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, this creature gets +1/+1 until end of turn. If five or more mana was spent to cast that spell, create a token that's a copy of this creature.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1
+         },
+         {
+          "type": "copySelf",
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2e3b16ed-8727-48fd-8b1f-c0cbd329385e",
+    "oracleId": "416c70ab-f136-43e0-b5d5-9af8d4211c01",
+    "name": "Deluge Virtuoso",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "When this creature enters, tap target creature an opponent controls and put a stun counter on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)\nOpus — Whenever you cast an instant or sorcery spell, this creature gets +1/+1 until end of turn. If five or more mana was spent to cast that spell, this creature gets +2/+2 until end of turn instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "42",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, tap target creature an opponent controls and put a stun counter on it.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "tap",
+          "target": 0
+         },
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "stun",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, this creature gets +1/+1 until end of turn. If five or more mana was spent to cast that spell, this creature gets +2/+2 until end of turn instead.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5,
+           "not": true
+          }
+         },
+         {
+          "type": "pumpSelf",
+          "power": 2,
+          "toughness": 2,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8cf707f2-1a62-458e-bcc8-8b1cd081f225",
+    "oracleId": "7df07d16-e5cf-4c58-980a-632909aa1357",
+    "name": "Dryad's Caress",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "You gain 1 life for each creature on the battlefield. If {W} was spent to cast this spell, untap all creatures you control.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "160",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "life",
+       "who": "you",
+       "amount": {
+        "perPermanent": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        },
+        "all": true,
+        "times": 1
+       }
+      },
+      {
+       "type": "untapAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "ifManaSpent": {
+        "symbols": "W"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c507eb1c-48e9-4d28-bb2d-71f2a9df9ab0",
+    "oracleId": "882f30e4-4ce1-4581-8d2d-d763aa13befe",
+    "name": "Elemental Mascot",
+    "manaCost": "{1}{U}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Elemental Bird",
+    "oracleText": "Flying, vigilance\nOpus — Whenever you cast an instant or sorcery spell, this creature gets +1/+0 until end of turn. If five or more mana was spent to cast that spell, exile the top card of your library. You may play that card until the end of your next turn.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Vigilance",
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "185",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, this creature gets +1/+0 until end of turn. If five or more mana was spent to cast that spell, exile the top card of your library. You may play that card until the end of your next turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 0
+         },
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 1,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          }
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6bcfe06b-3bb5-434e-acf4-4bfa8a94141d",
+    "oracleId": "eec31fe0-a633-4424-84d2-90fe88016310",
+    "name": "Embereth Paladin",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Haste\nAdamant — If at least three red mana was spent to cast this spell, this creature enters with a +1/+1 counter on it.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Adamant",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "121",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "manaSpent": {
+        "color": "R",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a58c364e-d0c5-41b9-8c8b-2e5a99468cc7",
+    "oracleId": "d32c9439-4c97-412b-83cc-6d9acb48be3c",
+    "name": "Exhibition Tidecaller",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Creature — Djinn Wizard",
+    "oracleText": "Opus — Whenever you cast an instant or sorcery spell, target player mills three cards. If five or more mana was spent to cast that spell, that player mills ten cards instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill",
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "48",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, target player mills three cards. If five or more mana was spent to cast that spell, that player mills ten cards instead.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "target": 0
+          },
+          "count": 3,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5,
+           "not": true
+          }
+         },
+         {
+          "type": "mill",
+          "who": {
+           "target": 0
+          },
+          "count": 10,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c5f79ec4-3722-4fda-824b-e80dc7608d01",
+    "oracleId": "33a162f3-e781-494f-ab8f-12a84801a694",
+    "name": "Foreboding Fruit",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Target player draws two cards and loses 2 life.\nAdamant — If at least three black mana was spent to cast this spell, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Adamant",
+     "Food"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "88",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "draw",
+       "who": {
+        "target": 0
+       },
+       "count": 2
+      },
+      {
+       "type": "life",
+       "who": {
+        "target": 0
+       },
+       "amount": -2
+      },
+      {
+       "type": "namedToken",
+       "name": "Food",
+       "count": 1,
+       "tapped": false,
+       "ifManaSpent": {
+        "color": "B",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8445020a-6fab-47dd-9e57-886c28f68b3f",
+    "oracleId": "33fdbff6-0e89-4f02-b429-9b17869134cd",
+    "name": "Garenbrig Paladin",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Giant Knight",
+    "oracleText": "Adamant — If at least three green mana was spent to cast this spell, this creature enters with a +1/+1 counter on it.\nThis creature can't be blocked by creatures with power 2 or less.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "157",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "manaSpent": {
+        "color": "G",
+        "min": 3
+       }
+      },
+      {
+       "kind": "cantBeBlocked",
+       "by": {
+        "stat": "power",
+        "cmp": "le",
+        "n": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9925f0bc-8685-4e38-8864-0ad3a9549ab5",
+    "oracleId": "d4c13349-2faa-46ec-bd8e-80a4e59ef407",
+    "name": "Henge Walker",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact Creature — Golem",
+    "oracleText": "Adamant — If at least three mana of the same color was spent to cast this spell, this creature enters with a +1/+1 counter on it.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "221",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "manaSpent": {
+        "sameColor": true,
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "da6f21a8-3dd0-42af-8a93-84f98968c781",
+    "oracleId": "6fea3c95-9663-4857-983e-eaf522efa1a8",
+    "name": "Locthwain Paladin",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nAdamant — If at least three black mana was spent to cast this spell, this creature enters with a +1/+1 counter on it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Adamant",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "93",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "manaSpent": {
+        "color": "B",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "326dfe32-3674-4a11-acd8-5ba62371235a",
+    "oracleId": "485233bf-dc4b-4f31-8dfb-5054aee70c08",
+    "name": "Molten-Core Maestro",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Goblin Bard",
+    "oracleText": "Menace\nOpus — Whenever you cast an instant or sorcery spell, put a +1/+1 counter on this creature. If five or more mana was spent to cast that spell, add an amount of {R} equal to this creature's power.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Menace",
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "125",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, put a +1/+1 counter on this creature. If five or more mana was spent to cast that spell, add an amount of {R} equal to this creature's power.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "manaPer",
+          "mana": "R",
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          },
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "71cb4a6b-b500-4b28-bcdb-ec4188242f39",
+    "oracleId": "31f3d37f-e613-427f-b34c-cc87611ea078",
+    "name": "Muse Seeker",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elf Wizard",
+    "oracleText": "Opus — Whenever you cast an instant or sorcery spell, draw a card. Then discard a card unless five or more mana was spent to cast that spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "60",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, draw a card. Then discard a card unless five or more mana was spent to cast that spell.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5,
+           "not": true
+          },
+          "drawFirst": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "40d0ddcc-e6df-4fe1-9ac9-f895885ccc84",
+    "oracleId": "185d84f4-6095-46ef-917f-3d662a86aa81",
+    "name": "Outmuscle",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Put a +1/+1 counter on target creature you control, then it fights target creature you don't control. (Each deals damage equal to its power to the other.)\nAdamant — If at least three green mana was spent to cast this spell, the creature you control gains indestructible until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Adamant",
+     "Fight"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "170",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature que tu ne contrôles pas",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "notYou"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 1
+      },
+      {
+       "type": "fight",
+       "a": 0,
+       "b": 1
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "The"
+       },
+       "keywords": [
+        "indestructible"
+       ],
+       "ifManaSpent": {
+        "color": "G",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "548d7ff0-70b6-4221-b50b-3ee8547e1b0a",
+    "oracleId": "0a557383-596b-4b8f-b81f-21706fef7b63",
+    "name": "Rally for the Throne",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Create two 1/1 white Human creature tokens.\nAdamant — If at least three white mana was spent to cast this spell, you gain 1 life for each creature you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "25",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 2,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Human"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": {
+        "perPermanent": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "times": 1
+       },
+       "ifManaSpent": {
+        "color": "W",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "010eba83-30ec-4cca-b07e-f24d8d2f0787",
+    "oracleId": "f074c0d0-8455-484d-ae75-820fdfbc4740",
+    "name": "Ribbons of Night",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Ribbons of Night deals 4 damage to target creature and you gain 4 life. If {U} was spent to cast this spell, draw a card.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clu",
+    "collectorNumber": "120",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 4
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifManaSpent": {
+        "symbols": "U"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e6c5546f-2429-4099-a9bd-eda3f52779b7",
+    "oracleId": "9abe09fb-17ab-41e8-9d89-1467ed62f87b",
+    "name": "Rolling Spoil",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target land. If {B} was spent to cast this spell, all creatures get -1/-1 until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "179",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [],
+       "power": -1,
+       "toughness": -1,
+       "ifManaSpent": {
+        "symbols": "B"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d2f11135-e9ce-4e4c-bea7-72a46d326e40",
+    "oracleId": "26c17025-1123-46d9-a8bd-edbad01c4b6e",
+    "name": "Searing Barrage",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Searing Barrage deals 5 damage to target creature.\nAdamant — If at least three red mana was spent to cast this spell, Searing Barrage deals 3 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "140",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "damageGroup",
+       "amount": 3,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifManaSpent": {
+        "color": "R",
+        "min": 3
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "33af31cf-d730-4f54-a0be-3229cdccf60c",
+    "oracleId": "fc2e441c-bc0b-439f-af71-daba3b033381",
+    "name": "Seed Spark",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Destroy target artifact or enchantment. If {G} was spent to cast this spell, create two 1/1 green Saproling creature tokens.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "30",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou enchantement",
+       "permanent": {
+        "types": [
+         "artifact",
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "token",
+       "count": 2,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Saproling"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifManaSpent": {
+        "symbols": "G"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cad7efd1-5f53-4466-9a02-c474c265298a",
+    "oracleId": "d511573b-35c7-4934-aa46-906e14101664",
+    "name": "Silverflame Ritual",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Put a +1/+1 counter on each creature you control.\nAdamant — If at least three white mana was spent to cast this spell, creatures you control gain vigilance until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "30",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "counterAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "kind": "+1/+1",
+       "count": 1
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [
+        "vigilance"
+       ],
+       "ifManaSpent": {
+        "color": "W",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "83b5b110-c430-4ffe-9fc1-8e6987f52d1e",
+    "oracleId": "1e94e647-9150-4b22-aa9f-d195f64fb20a",
+    "name": "Slaying Fire",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Slaying Fire deals 3 damage to any target.\nAdamant — If at least three red mana was spent to cast this spell, it deals 4 damage instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "143",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifManaSpent": {
+        "color": "R",
+        "min": 3,
+        "not": true
+       }
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4,
+       "ifManaSpent": {
+        "color": "R",
+        "min": 3
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c90366d5-b4ba-4772-a3c5-f138bbe7f305",
+    "oracleId": "6a6b19db-cdeb-4922-8642-5d872f90e7a1",
+    "name": "Spectacular Skywhale",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Elemental Whale",
+    "oracleText": "Flying\nOpus — Whenever you cast an instant or sorcery spell, this creature gets +3/+0 until end of turn. If five or more mana was spent to cast that spell, put three +1/+1 counters on this creature instead.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "229",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, this creature gets +3/+0 until end of turn. If five or more mana was spent to cast that spell, put three +1/+1 counters on this creature instead.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 3,
+          "toughness": 0,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5,
+           "not": true
+          }
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 3,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b87e2474-98c1-4c1a-91ed-340b72d31653",
+    "oracleId": "2e80d632-cf84-4562-8c93-5850cceb5bec",
+    "name": "Tackle Artist",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Orc Sorcerer",
+    "oracleText": "Trample\nOpus — Whenever you cast an instant or sorcery spell, put a +1/+1 counter on this creature. If five or more mana was spent to cast that spell, put two +1/+1 counters on this creature instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Trample",
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "133",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, put a +1/+1 counter on this creature. If five or more mana was spent to cast that spell, put two +1/+1 counters on this creature instead.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5,
+           "not": true
+          }
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 2,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          },
+          "suite": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "590d1d95-ed13-4121-899f-f5a2d8a6617a",
+    "oracleId": "43b5794a-4ed6-471d-bc45-22fac486895d",
+    "name": "Thunderdrum Soloist",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Dwarf Bard",
+    "oracleText": "Reach\nOpus — Whenever you cast an instant or sorcery spell, this creature deals 1 damage to each opponent. If five or more mana was spent to cast that spell, this creature deals 3 damage to each opponent instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Reach",
+     "Opus"
+    ],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "134",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Opus — Whenever you cast an instant or sorcery spell, this creature deals 1 damage to each opponent. If five or more mana was spent to cast that spell, this creature deals 3 damage to each opponent instead.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 1,
+          "permanents": [],
+          "players": "opponents",
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5,
+           "not": true
+          }
+         },
+         {
+          "type": "damageGroup",
+          "amount": 3,
+          "permanents": [],
+          "players": "opponents",
+          "ifManaSpent": {
+           "of": "event",
+           "min": 5
+          },
+          "suite": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b60c97a2-52db-4e4b-a075-0120a3ebca75",
+    "oracleId": "3ec1b309-8c26-4dc4-b4c3-f97c2c3f8a68",
+    "name": "Torrent of Souls",
+    "manaCost": "{4}{B/R}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to one target creature card from your graveyard to the battlefield if {B} was spent to cast this spell. Creatures target player controls get +2/+0 and gain haste until end of turn if {R} was spent to cast this spell. (Do both if {B}{R} was spent.)",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mm3",
+    "collectorNumber": "213",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "upTo": true
+      },
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield",
+       "ifManaSpent": {
+        "symbols": "B"
+       }
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [
+        "haste"
+       ],
+       "power": 2,
+       "toughness": 0,
+       "ofTarget": 1,
+       "ifManaSpent": {
+        "symbols": "R"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f2a37dcb-4a18-4f03-b28c-27188a1a5ec1",
+    "oracleId": "cfda6f65-3755-40e5-8061-a21941c4b1bd",
+    "name": "Turn into a Pumpkin",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Return target nonland permanent to its owner's hand. Draw a card.\nAdamant — If at least three blue mana was spent to cast this spell, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Adamant",
+     "Food"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "69",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      },
+      {
+       "type": "namedToken",
+       "name": "Food",
+       "count": 1,
+       "tapped": false,
+       "ifManaSpent": {
+        "color": "U",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c1de1d84-e548-409d-b9ec-d2665477b43d",
+    "oracleId": "9f693483-f4df-497a-a6c7-fc269fc60ea8",
+    "name": "Unexplained Vision",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Draw three cards.\nAdamant — If at least three blue mana was spent to cast this spell, scry 3.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Adamant",
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "70",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 3
+      },
+      {
+       "type": "scry",
+       "count": 3,
+       "after": true,
+       "ifManaSpent": {
+        "color": "U",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "52dd633f-9a07-47df-adb1-36013fc2f43a",
+    "oracleId": "1965ca0e-1357-4437-82d3-1a78353ab5f1",
+    "name": "Vantress Paladin",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Flying\nAdamant — If at least three blue mana was spent to cast this spell, this creature enters with a +1/+1 counter on it.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Adamant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "72",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "manaSpent": {
+        "color": "U",
+        "min": 3
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "59587fde-c3f9-48c3-b991-46abb5423314",
+    "oracleId": "6de27cba-5500-4448-abef-68e69fe519dc",
+    "name": "Vigor Mortis",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Return target creature card from your graveyard to the battlefield. If {G} was spent to cast this spell, that creature enters with an additional +1/+1 counter on it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddj",
+    "collectorNumber": "74",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield"
+      },
+      {
+       "type": "eventSpellEntersCounter",
+       "kind": "+1/+1",
+       "count": 1,
+       "ifManaSpent": {
+        "symbols": "G"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}
