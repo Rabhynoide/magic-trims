@@ -51,7 +51,7 @@ const AVEC_CHOIX = new Set<Effect["type"]>([
   "sacrificeMany", "sacrificeOneReveal", "sacrificeReturn", "sacrificeSharedReturn", "search", "searchEachBasic",
   "searchEachExile", "searchHands", "searchSharingType", "secretNumberGuess", "separatePermanentsSacrifice", "shieldCounter",
   "shuffleOwnCreature", "soulbondPair", "takeControlChosen", "takeMilled", "tapUntappedX", "timeTravel", "topLandOrHand",
-  "twoPiles", "unattachChosenEquipment", "untapChosen", "venture", "villainousChoice", "vote",
+  "twoPiles", "unattachChosenEquipment", "untapChosen", "untapPaying", "venture", "villainousChoice", "vote",
 ]);
 
 /** L'effet demande-t-il (peut-être) un choix au milieu de la résolution ? */

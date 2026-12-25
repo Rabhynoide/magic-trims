@@ -32,6 +32,15 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       return true;
     }
   }
+  // Magnetic Mountain, Mudslide, Dream Tides, Thelon's Curse : « that player may choose any number of tapped … creatures they control and pay {N} for each creature chosen this way. If the player does, untap those creatures. »
+  if ((m = /^that player may choose any number of tapped (.+?) they control and pay ((?:\{[^}]+\})+) for each creature chosen this way$/i.exec(s)) && /^if the player does, untap those creatures\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "untapPaying", filter, cost: m[2]! });
+      followUps.push(/^if the player does, untap those creatures$/i);
+      return true;
+    }
+  }
   // Telepathic Spies, Ingenious Thief : « look at target opponent's hand » (regarder, pas révéler : seul le lanceur voit la main).
   if ((m = /^look at (target opponent|target player)'s hand$/i.exec(s))) {
     result.effects.push({ type: "revealHand", who: { target: target(playerTarget(m[1]!)) }, look: true });

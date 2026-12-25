@@ -100,6 +100,8 @@ export type EffectPart8 =
   | { type: "untapLands"; count: number }
   /** White Plume Adventurer : « Untap a creature you control. » (aucune cible : le contrôleur choisit à la résolution, 608.2d). */
   | { type: "untapChosen"; filter: PermanentFilter }
+  /** Magnetic Mountain, Mudslide, Thelon's Curse : « that player may choose any number of tapped … creatures they control and pay {N} for each creature chosen this way. If the player does, untap those creatures. » (le joueur de l'événement choisit et paie ; `cost` : le coût par créature). */
+  | { type: "untapPaying"; filter: PermanentFilter; cost: string }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** My Wealth Will Bury You : « If they control fewer than four …, create four Treasure tokens instead » : au moins ce nombre. */ atLeast?: number; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
   /**

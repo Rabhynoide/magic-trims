@@ -329,6 +329,9 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (pending.differentNames && new Set(chosen.map((id) => g.cardData[g.cards[id]!.cardId]?.name)).size !== chosen.length) {
       throw new ActionError("Les cartes choisies doivent avoir des noms différents.");
     }
+    if (pending.differentManaValues && new Set(chosen.map((id) => g.cardData[g.cards[id]!.cardId]?.manaValue)).size !== chosen.length) {
+      throw new ActionError("Les cartes choisies doivent avoir des valeurs de mana différentes.");
+    }
     if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
       throw new ActionError("Choisis une seule créature (ou un seul permanent) par joueur.");
     }
@@ -336,6 +339,14 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (pending.payMana && chosen.length > 0) {
       const paid = payMana(g, actor, pending.payMana, 0, 0, undefined, "payer ce coût");
       log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
+    }
+    // Magnetic Mountain : « pay {4} for each creature chosen this way » (le coût est payé en entier, sinon le choix est refusé).
+    if (pending.payManaPer && chosen.length > 0) {
+      const n = chosen.length;
+      const generic = /^\{(\d+)\}$/.exec(pending.payManaPer);
+      const total = generic ? `{${parseInt(generic[1]!, 10) * n}}` : pending.payManaPer.repeat(n);
+      const paid = payMana(g, actor, total, 0, 0, undefined, "dégager des créatures");
+      log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"} pour ${n} créature${n > 1 ? "s" : ""}.`);
     }
     card.choices = { ...(card.choices ?? {}), [pending.index]: chosen };
     delete card.cardChoice;
