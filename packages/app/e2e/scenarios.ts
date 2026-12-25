@@ -41,6 +41,7 @@ export const CARTES = {
       { name: "No More", typeLine: "Instant", manaCost: "{2}{W}", oracleText: "Any number of target creatures you control phase out.\nFuse (You may cast one or both halves of this card from your hand.)" },
     ],
   }),
+  flailingOgre: oracle("Flailing Ogre", "Creature — Ogre", "{2}{R}", "{1}: This creature gets +1/+1 until end of turn. Any player may activate this ability.\n{1}: This creature gets -1/-1 until end of turn. Any player may activate this ability.", { manaValue: 3, colors: ["R"] }),
   pandorica: oracle("The Pandorica", "Legendary Artifact", "{1}{W}", "You may choose not to untap The Pandorica during your untap step.\n{1}{W}, {T}: Untap another target nonland permanent, then it phases out. It can't phase in for as long as The Pandorica remains tapped. When The Pandorica becomes untapped or leaves the battlefield, that permanent phases in. Activate only as a sorcery.", { manaValue: 2, colors: ["W"] }),
   psychicPaper: oracle("Psychic Paper", "Artifact — Equipment", "{2}", "As this Equipment becomes attached to a creature, choose a creature card name and a creature type.\nEquipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.\nEquip {2}", { manaValue: 2 }),
   clockworkDroid: oracle("Clockwork Droid", "Artifact Creature — Robot", "{2}", "You may exert this creature as it attacks. When you do, it can't be blocked this turn and you scry 1. (An exerted creature won't untap during your next untap step. To scry 1, look at the top card of your library. You may put that card on the bottom.)", { power: "3", toughness: "1", manaValue: 2 }),
@@ -149,6 +150,14 @@ export function fusion(): Scenario {
   const sort = enMain(g, "p1", CARTES.gallifrey);
   g = mana(g, "p1", "CCCCCCRRW");
   return { game: g, ids: { sort } };
+}
+
+/** Un Flailing Ogre contrôlé par Bruno : Alice (la joueuse pilotée) peut activer ses capacités « Any player may activate this ability ». */
+export function activableParTous(): Scenario {
+  let g = base(2);
+  let ogre: string;
+  ({ g, id: ogre } = enJeu(g, "p2", CARTES.flailingOgre));
+  return { game: g, ids: { ogre } };
 }
 
 /** The Pandorica en jeu : menu « Ne pas dégager à l'étape de dégagement ». */

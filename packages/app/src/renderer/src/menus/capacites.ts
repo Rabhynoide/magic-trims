@@ -45,7 +45,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
   abilitiesWithLayers(data, faceIndex, (card as VisibleCardView).layered).activated.forEach((ability, index) => {
     const mine =
       ability.zone === "battlefield"
-        ? card.zone === "battlefield" && card.controllerId === view.viewerId
+        ? card.zone === "battlefield" && (card.controllerId === view.viewerId || !!ability.anyPlayer)
         : (card.zone === ability.zone || (ability.commandZone && card.zone === "command")) && card.ownerId === view.viewerId;
     if (!mine) return;
     const effect = translateOracleLine(data, faceIndex, ability.text);
@@ -59,7 +59,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         : `Équipage ${ability.cost.crew} (piloter)`
       : ability.equip
       ? `Équiper${ability.effects.targets[0]?.permanent?.anySubtype || ability.effects.targets[0]?.permanent?.subtype || ability.effects.targets[0]?.permanent?.legendary ? ` (${ability.effects.targets[0]!.label.replace(/ que tu contrôles$/, "")})` : ""} ${ability.cost.mana || "{0}"}`
-      : `Activer (${cost}) : ${short.length > 60 ? `${short.slice(0, 57)}…` : short}`;
+      : `Activer (${cost}) : ${short.length > 60 ? `${short.slice(0, 57)}…` : short}${ability.anyPlayer && card.controllerId !== view.viewerId ? " (capacité activable par tous)" : ""}`;
     const activate = async (color?: ManaType) => {
       // « {X}, {T}: … », « Tap X untapped Knights you control » : X est annoncé d'abord (107.3a, 602.2b), puis les objets du coût.
       let x: number | undefined;

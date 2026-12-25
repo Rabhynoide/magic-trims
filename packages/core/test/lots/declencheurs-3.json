@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 231,
+ "moteur": 233,
  "cartes": [
   {
    "carte": {
@@ -482,7 +482,7 @@
         "effects": [
          {
           "type": "delayedObject",
-          "text": "Destroy it",
+          "text": "Destroy ~",
           "step": "endCombat",
           "of": "self"
          }
@@ -2697,7 +2697,7 @@
          },
          {
           "type": "delayedObject",
-          "text": "Destroy it",
+          "text": "Destroy ~",
           "step": "end",
           "of": "self"
          }
@@ -5403,7 +5403,7 @@
          },
          {
           "type": "delayedObject",
-          "text": "Destroy it",
+          "text": "Destroy ~",
           "step": "end",
           "of": "last"
          }
@@ -7716,7 +7716,7 @@
          },
          {
           "type": "delayedObject",
-          "text": "Destroy it",
+          "text": "Destroy ~",
           "step": "end",
           "of": "last"
          }
@@ -8835,7 +8835,7 @@
          },
          {
           "type": "delayedObject",
-          "text": "Destroy it",
+          "text": "Destroy ~",
           "step": "end",
           "of": {
            "target": 0

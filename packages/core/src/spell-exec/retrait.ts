@@ -32,6 +32,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (c) destroy(c, effect.noRegen);
       break;
     }
+    case "destroySelf": {
+      const cible = ability ? g.cards[ability.sourceId] : self;
+      if (cible?.zone === "battlefield") destroy(cible, effect.noRegen);
+      break;
+    }
     case "destroyAll": {
       let destroyed = 0;
       const holder = ability ? g.cards[ability.sourceId] : self;

@@ -192,6 +192,8 @@ export type EffectPart7 =
   | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean; /** Starseer Mentor : « target opponent loses 3 life unless they … » (numéro de la cible joueur) ; sinon chaque adversaire. */ target?: number; /** Tomb Blade : « that player » (le joueur de l'événement). */ event?: true; /** Tomb Blade : la perte, un décompte chez le joueur qui choisit (`life` est alors ignoré). */ lifeCount?: CountSpec; /** Tomb Blade : « unless they sacrifice a creature » : ce qui peut être sacrifié, sans défausse possible. */ sacrifice?: PermanentFilter; /** Veils of Fear : « unless they discard a card » : rien à sacrifier, seulement une carte à défausser. */ discardOnly?: true; /** « Each player loses … » : tous les joueurs, lanceur compris, dans l'ordre APNAP. */ each?: true }
   /** « Sacrifice ~. » */
   | { type: "sacrificeSelf"; thenDamage?: number }
+  /** « Destroy this enchantment. » (Aether Storm, Volrath's Dungeon, Lethal Vapors) : la source de la capacité, s'il en reste sur le champ de bataille. */
+  | { type: "destroySelf"; noRegen?: boolean }
   /** Archenemy (701.33) : « abandon this scheme » : la machination « Ongoing » source retourne face cachée sous la pioche de machinations (Mine Is the Only Truth). */
   | { type: "abandonScheme"; /** « at end of combat » (Nature Shields Its Own) : capacité retardée (603.7). */ atEndOfCombat?: boolean }
   /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */

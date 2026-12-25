@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
+import { activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -63,6 +63,12 @@ test("menu « Ne pas dégager à l'étape de dégagement » (The Pandorica)", as
   const entrees = await menuDeCarte(appli.page, appli.ids.pandorica!);
   expect(entrees.some((e) => /Ne pas dégager à l'étape de dégagement/.test(e))).toBe(true);
   await appli.page.screenshot({ path: "e2e-captures/menu-rester-engage.png" });
+});
+
+test("menu d'une capacité activable par tous sur la carte d'un adversaire (Flailing Ogre)", async () => {
+  appli = await lancer(activableParTous());
+  const entrees = await menuDeCarte(appli.page, appli.ids.ogre!);
+  expect(entrees.filter((e) => /Activer \(.*capacité activable par tous/.test(e)).length).toBe(2);
 });
 
 test("bandeau du choix du nom et du type (Psychic Paper)", async () => {

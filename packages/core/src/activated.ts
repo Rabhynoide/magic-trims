@@ -172,6 +172,12 @@ export interface ActivatedAbility {
   ifAttached?: boolean;
   /** Fanfaronnade (702.142a) : seulement si cette créature a attaqué ce tour (une fois par tour). */
   boast?: boolean;
+  /** « Any player may activate this ability » (Flailing Ogre, Saproling Cluster…) : tout joueur peut l'activer, pas seulement le contrôleur de la source ; il la contrôle alors (602.2). */
+  anyPlayer?: boolean;
+  /** « … but only during their draw step » (Well of Knowledge) : seulement pendant l'étape de pioche du joueur qui active. */
+  onlyDraw?: boolean;
+  /** « … but only during their turn before the end step » (Mana Cache) : avant l'étape de fin du tour. */
+  beforeEndStep?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
   ifControls?: { filter: PermanentFilter; atLeast: number };
   /** « Activate only if there are four or more card types among cards in your graveyard » (Balustrade Wurm), « if you have no cards in hand » (Ragamuffyn) : toute condition lue par `parseStaticCondition`, vérifiée à l'activation (602.5b). */
@@ -650,6 +656,23 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   let body = m[2]!.trim();
   let sorcery = cost.loyalty !== undefined;
   let oncePerTurn = cost.loyalty !== undefined;
+  // « Any player may activate this ability [but only as a sorcery / during their turn / during their draw step / during any upkeep step] » : en fin de capacité.
+  let anyPlayer = false;
+  let anyPlayerOwnTurn = false;
+  let anyPlayerDraw = false;
+  let anyPlayerBeforeEnd = false;
+  let anyPlayerUpkeep = false;
+  const any = /\s*Any player may activate this ability(?: but only (as a sorcery|during their turn|during their draw step|during any upkeep step|during their turn before the end step))?\.?$/i.exec(body);
+  if (any) {
+    anyPlayer = true;
+    const w = (any[1] ?? "").toLowerCase();
+    if (w === "as a sorcery") sorcery = true;
+    else if (w === "during their turn") anyPlayerOwnTurn = true;
+    else if (w === "during their draw step") { anyPlayerOwnTurn = true; anyPlayerDraw = true; }
+    else if (w === "during any upkeep step") anyPlayerUpkeep = true;
+    else if (w) { anyPlayerOwnTurn = true; anyPlayerBeforeEnd = true; }
+    body = body.slice(0, any.index);
+  }
   let ifAttached = false;
   if (/\s*Activate only if (?:~|this permanent) is attached to a creature and only as a sorcery\.?$/i.test(body)) {
     ifAttached = true;
@@ -708,7 +731,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     cost.reduction = { amount: parseInt(reduction[1]!, 10), ...(per ? { per } : { count: count! }) };
     body = body.slice(0, reduction.index) + (reduction[3] ?? "");
   }
-  let ownTurn = ownTurnAndOnce;
+  let ownTurn = ownTurnAndOnce || anyPlayerOwnTurn;
   let beforeAttackers = false;
   if (/\s*Activate only during your turn, before attackers are declared\.?$/i.test(body)) {
     ownTurn = true;
@@ -720,7 +743,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     beforeCombatDamage = true;
     body = body.replace(/\s*Activate only before the combat damage step\.?$/i, "");
   }
-  let onlyUpkeep = false;
+  let onlyUpkeep = anyPlayerUpkeep;
   // Ashen Ghoul : « Activate only during your upkeep and only if … » : deux restrictions.
   body = body.replace(/(\s*)Activate only during your upkeep and only if (.+?)\.?$/i, "$1Activate only if $2. Activate only during your upkeep.");
   if (/\s*Activate only during your upkeep\.?$/i.test(body)) {
@@ -792,7 +815,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());
   const mana = (effects.effects.some(manaKind) || manaText) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
 }
 
 /**
