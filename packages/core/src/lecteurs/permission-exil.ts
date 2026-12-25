@@ -209,7 +209,7 @@ function lireExil(c: Lecture): boolean {
     return true;
   }
   // Dream Pillager, Feldon : « exile that many cards from the top of your library » (la quantité de l'événement).
-  if (/^(?:then )?exile that many cards from the top of your library$/i.test(s) && result.effects.length === 0) {
+  if (/^(?:then )?exile that many cards from the top of your library$/i.test(s) && (result.effects.length === 0 || c.pendingPrevented)) {
     result.effects.push({ type: "exileTop", who: "you", count: "event" });
     return true;
   }

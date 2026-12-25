@@ -4,7 +4,7 @@ import { type Effect } from "./effects-types-condition.js";
 import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type Unless } from "./effects-types-condition.js";
-import { type ChosenSource, type PreventBy, type PreventTo, type TokenSpec } from "./effects-types-sorts.js";
+import { type ChosenSource, type SortSi, type PreventBy, type PreventPart, type PreventTo, type TokenSpec } from "./effects-types-sorts.js";
 
 export type EffectPart2 =
   /** Conduit of Worlds : lancer la carte ciblée de son cimetière si aucun sort n'a été lancé ce tour ; plus aucun sort ensuite. */
@@ -63,7 +63,7 @@ export type EffectPart2 =
    */
   /** « Prevent the next N damage that would be dealt this turn to any number of targets, divided as you choose » (Embolden) : un emplacement par blessure à partir de `from` (comme `damageDivided`, 601.2d). */
   | { type: "preventDivided"; from: number; amount: Amount }
-  | { type: "preventDamage"; /** « Until your next turn, prevent … » (Dovin, Hand of Control) : `duration: "untilYourNextTurn"`. */ combat?: boolean; noncombat?: boolean; /** « the next X damage » : X payé (Temper, Vengeful Archon). */ next?: number | "X"; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy; then?: Effect[]; thenFrom?: ChosenSource }
+  | { type: "preventDamage"; /** « Until your next turn, prevent … » (Dovin, Hand of Control) : `duration: "untilYourNextTurn"`. */ combat?: boolean; noncombat?: boolean; /** « the next X damage » : X payé (Temper, Vengeful Archon) ou « where X is … », compté à la résolution (Samite Pilgrim). */ next?: Amount; /** Ce qu'il reste des blessures : « prevent half that damage, rounded down » (Dark Sphere), « prevent all but 1 of that damage » (Forcefield). */ part?: PreventPart; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy; then?: Effect[]; thenFrom?: ChosenSource }
   /**
    * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
    * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
@@ -145,7 +145,7 @@ export type EffectPart2 =
   | { type: "bounceOwnChoose"; filter: PermanentFilter; /** Kefnet the Mindful : « you may return a land you control… » (le joueur peut n'en choisir aucun). */ optional?: true; /** Dust Elemental : « return three creatures you control » ; `upTo` : « up to two lands » (Kazandu Stomper). */ count?: number; upTo?: true; /** Yarok's Wavecrasher : « return another creature you control » (pas la source). */ other?: true }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   /** `unpreventable` (615.12) : « The damage can't be prevented » (Combust). */
-  | { type: "damage"; target: number | "event" | "you" | "eventCard" | /** Ghyrson Starn : « that permanent or player » (le destinataire des blessures de l'événement). */ "eventRecipient"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean; /** Tri-Sentinel : « for each opponent, ~ deals 3 damage to up to one target creature that player controls » : chaque cible à partir de `target`. */ fromIndex?: boolean }
+  | { type: "damage"; target: number | "event" | "you" | "eventCard" | /** Ghyrson Starn : « that permanent or player » (le destinataire des blessures de l'événement). */ "eventRecipient"; amount: Amount; unpreventable?: boolean; /** Banefire (« If X is 5 or more »), Demonfire (« If you have no cards in hand ») : seulement si la condition tient à la résolution. */ unpreventableIf?: SortSi; /** Lava Burst : les blessures à une créature ne peuvent être ni prévenues ni redirigées. */ surCreature?: boolean; /** Channel Harm : « you may have ~ deal that much damage » : le contrôleur choisit à la résolution. */ peut?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean; /** Tri-Sentinel : « for each opponent, ~ deals 3 damage to up to one target creature that player controls » : chaque cible à partir de `target`. */ fromIndex?: boolean }
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain, Unstable Footing). */
   | { type: "damageUnpreventableTurn" }
   /**

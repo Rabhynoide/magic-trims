@@ -128,24 +128,24 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   const duty = /^(.+?) (can't (?:attack|block)(?: or block)?(?: (?:this creature|~))?|can't be blocked(?= until your next turn$)|can't be blocked by creatures with power 2 or less|can't be blocked except by (?:creatures with (?:haste|defender|flying or reach)|snow creatures|[A-Za-z]+s)|attacks?)(?: this turn| until your next turn)(?: if able)?$/i.exec(s);
   // Rhonas's Stalwart : « ~ gets +1/+1 until end of turn and can't be blocked by creatures with power 2 or less this turn » est une seule phrase de bonus, pas une restriction seule.
   if (duty && !/\bgets?\b/i.test(duty[1]!) && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!) && (!/^attacks?$/i.test(duty[2]!) || /if able$/i.test(s))) {
-    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
+    const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
     const nextT = /until your next turn$/i.test(s);
     const rest = duty[2]!.toLowerCase().replace(/ (?:this creature|~)$/, " this creature");
     s = `${duty[1]!} ${plural ? "each get" : "gets"} +0/+0 ${nextT ? "until your next turn" : "until end of turn"} and ${rest} this turn${/if able$/i.test(s) ? " if able" : ""}`;
   }
   // « Target creature can't be regenerated this turn », « ~ can attack this turn as though it didn't have defender » : lus comme un bonus +0/+0.
   if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) (can't be regenerated this turn|can attack this turn as though (?:it|they) didn't have defender)$/i, (_m, subj: string, what: string) => {
-    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
+    const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 until end of turn and ${/regenerated/i.test(what) ? "can't be regenerated this turn" : "can attack this turn as though it didn't have defender"}`;
   });
   // Bill the Pony : « Until end of turn, target creature you control assigns combat damage equal to its toughness rather than its power » : lu comme un bonus +0/+0 qui donne ce pseudo-mot-clé (510.1a).
   if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns combat damage equal to its toughness rather than its power$/i, (_m, subj: string) => {
-    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
+    const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_TOUGHNESS}${lead ? "" : " until end of turn"}`;
   });
   // Master of Cruelties : « ~ assigns no combat damage this combat » : lu comme un bonus +0/+0 qui donne ce pseudo-mot-clé (510.1a). Approximation : jusqu'à la fin du tour (un seul combat par tour, hors phases de combat supplémentaires).
   if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns no combat damage this (?:combat|turn)$/i, (_m, subj: string) => {
-    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
+    const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_NO_DAMAGE} until end of turn`;
   });
   // Perte de mots-clés (613.1f) : « Target creature loses flying until end of turn », « ~ loses defender and gains flying … »,
@@ -208,6 +208,14 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         ...(b.x ? { x: b.x } : {}),
       },
     ];
+  }
+
+  // L'hôte de l'Aura ou de l'Équipement : « Enchanted creature gets +1/+0 until end of turn » (Firebreathing), « Equipped creature gets +X/+0 » (Demonspine Whip),
+  // « Enchanted creature can't block this turn » (Manacles of Decay).
+  if (/^(?:enchanted|equipped) creature$/i.test(subj)) {
+    if (!singular || nextTurn || /\bits?\b/i.test(`${forEach ?? ""} ${whereX ?? ""}`)) return null;
+    const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);
+    return b ? [{ type: "pumpAttached", power: b.power, toughness: b.toughness, ...(keywords.length > 0 ? { keywords } : {}), ...loseField, ...(b.x ? { x: b.x } : {}) }] : null;
   }
 
   // Une cible : « target creature », « up to one other target creature you control », « another target attacking creature ».

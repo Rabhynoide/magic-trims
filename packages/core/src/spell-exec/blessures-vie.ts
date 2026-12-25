@@ -11,7 +11,7 @@ import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
 import { flipCoin } from "../pile-ou-face.js";
-import { extraDiceFor, resolveChosenSource, sharesCreatureType, staticsOf } from "../statics.js";
+import { extraDiceFor, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import { typeFr } from "../reducer-effets.js";
@@ -50,17 +50,28 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const selfId = ability?.sourceId ?? source.instanceId;
       const dest = (t: number | undefined): Target | undefined => (t !== undefined && legal[t] ? targets[t] : undefined);
       // Une cible demandée mais devenue illégale : rien n'est prévenu pour elle.
-      if ((effect.to?.target !== undefined && !dest(effect.to.target)) || (effect.by?.target !== undefined && !dest(effect.by.target))) break;
+      if ((effect.to?.target !== undefined && !effect.to.eachTarget && !dest(effect.to.target)) || (effect.by?.target !== undefined && !effect.by.eachTarget && !dest(effect.by.target))) break;
+      const { player: parJoueur, except: sauf } = effect.by?.creatures ?? {};
+      if (parJoueur !== undefined && !dest(parJoueur)) break;
       // « those permanents » : aucun permanent touché par l'effet précédent, rien n'est prévenu (sinon ce serait toutes les blessures).
       if (effect.to?.thoseGranted && (state.lastObjectsEffect !== state.current - 1 || state.lastObjects.length === 0)) break;
-      const next = effect.next === "X" ? amountOf("X") : effect.next;
+      const next = effect.next === undefined ? undefined : amountOf(effect.next);
+      // « those creatures », « X target creatures » : les cibles encore légales du même mot (aucune : rien n'est prévenu, au lieu de toutes les blessures).
+      const ciblesDuMot = (t: number): Target[] => rangsDepuis(targets, t).filter((i) => legal[i]).map((i) => targets[i]!);
+      if ((effect.to?.eachTarget && ciblesDuMot(effect.to.target!).length === 0) || (effect.by?.eachTarget && ciblesDuMot(effect.by.target!).length === 0)) break;
+      // Fylgja, Kithkin Armor : « enchanted creature » (608.2h : celle qu'enchantait l'Aura sacrifiée pour le coût).
+      const porteuse = g.cards[selfId];
+      const hote = effect.to?.attached ? (porteuse?.zone === "battlefield" ? porteuse.attachedTo : porteuse?.lastKnown?.attachedTo) : undefined;
+      if (effect.to?.attached && (!hote || g.cards[hote]?.zone !== "battlefield")) break;
       const base = (): DamagePrevention => ({
         sourceName,
         controllerId: caster.id,
         ...(effect.combat ? { combat: true } : {}),
         ...(effect.noncombat ? { noncombat: true } : {}),
         ...(next !== undefined ? { remaining: next } : {}),
+        ...(effect.part ? { part: effect.part } : {}),
         ...(effect.duration === "untilYourNextTurn" ? { untilTurnOf: caster.id } : {}),
+        ...(effect.duration === "endOfCombat" ? { untilEndOfCombat: true } : {}),
         ...(effect.then?.length ? { followUp: { source: structuredClone(source), effects: effect.then, targets: [...targets], legal: [...legal], ...(effect.thenFrom ? { from: effect.thenFrom } : {}) } } : {}),
       });
       const withTo = (p: DamagePrevention) => {
@@ -72,21 +83,24 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (to.creatures) p.toCreatures = to.creatures;
         if (to.self) p.toCardIds = [...(p.toCardIds ?? []), selfId];
         if (to.thoseGranted) p.toCardIds = [...(p.toCardIds ?? []), ...(state.lastObjectsEffect === state.current - 1 ? state.lastObjects : [])];
-        const t = dest(to.target);
-        if (t?.kind === "player") p.toPlayers = [...(p.toPlayers ?? []), t.id];
-        else if (t) p.toCardIds = [...(p.toCardIds ?? []), t.id];
+        if (hote) p.toCardIds = [...(p.toCardIds ?? []), hote];
+        for (const t of to.eachTarget ? ciblesDuMot(to.target!) : [dest(to.target)]) {
+          if (t?.kind === "player") p.toPlayers = [...(p.toPlayers ?? []), t.id];
+          else if (t) p.toCardIds = [...(p.toCardIds ?? []), t.id];
+        }
       };
       const withBy = (p: DamagePrevention) => {
         const by = effect.by;
         if (!by) return;
-        if (by.creatures) p.byCreatures = { ...(by.creatures.notType ? { notType: by.creatures.notType } : {}), ...(by.creatures.opponents ? { opponentsOf: caster.id } : {}), ...(by.creatures.filter ? { filter: by.creatures.filter } : {}) };
+        if (by.creatures) p.byCreatures = { ...(by.creatures.notType ? { notType: by.creatures.notType } : {}), ...(by.creatures.opponents ? { opponentsOf: caster.id } : {}), ...(by.creatures.filter ? { filter: by.creatures.filter } : {}), ...(parJoueur !== undefined ? { controlledBy: dest(parJoueur)!.id } : {}), ...(sauf || by.creatures.others ? { exceptIds: [...(sauf && dest(sauf.target) ? [dest(sauf.target)!.id] : []), ...(by.creatures.others ? [selfId] : [])] } : {}), ...(by.creatures.exceptFilter ? { exceptFilter: by.creatures.exceptFilter } : {}) };
+        if (by.sources) p.bySources = by.sources;
         if (by.notYours) p.notControlledBy = caster.id;
         if (by.colors) p.bySourceColors = [...by.colors];
         if (colorLetter) p.bySourceColors = [colorLetter];
         if (by.self) p.byCardIds = [selfId];
         if (by.event && ability?.eventCardId) p.byCardIds = [...(p.byCardIds ?? []), ability.eventCardId];
-        const t = dest(by.target);
-        if (t?.kind === "card") p.byCardIds = [...(p.byCardIds ?? []), t.id];
+        const cle = by.spell ? "bySpellIds" : "byCardIds";
+        for (const t of by.eachTarget ? ciblesDuMot(by.target!) : [dest(by.target)]) if (t?.kind === "card") p[cle] = [...(p[cle] ?? []), t.id];
       };
       // 609.7a : la source choisie à la résolution (`startCardChoice`) ; aucune source possible : rien n'est prévenu.
       let chosenName: string | undefined;
@@ -122,12 +136,21 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         list.push(p);
         const eventCard = effect.by?.event && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         const from = chosenName ?? (effect.by?.self ? cardName(g, g.cards[selfId]!) : effect.by?.target !== undefined ? targetName(g, targets[effect.by.target]!) : eventCard ? cardName(g, eventCard) : "la source");
-        const dests = [...(p.toPlayers ?? []).map((id) => g.players[id]?.name ?? "?"), ...(p.toCardIds ?? []).map((id) => cardName(g, g.cards[id]!))];
+        const dests = [...(p.toAllPlayers ? ["un joueur"] : []), ...(p.toPlayers ?? []).map((id) => g.players[id]?.name ?? "?"), ...(p.toCardIds ?? []).map((id) => cardName(g, g.cards[id]!))];
         const to = dests.length ? ` à ${dests.join(" ou ")}` : p.toCreatures ? " aux créatures concernées" : "";
-        log(g, null, `${sourceName} : ${effect.once ? "la prochaine fois que" : "chaque fois que"} ${from} infligerait des blessures${effect.combat ? " de combat" : ""}${to} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "ce tour"}, elles ${effect.once ? "seront prévenues" : "sont prévenues"}.`);
+        log(g, null, `${sourceName} : ${effect.once ? "la prochaine fois que" : "chaque fois que"} ${from} infligerait des blessures${effect.combat ? " de combat" : ""}${to} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : effect.duration === "endOfCombat" ? "pendant ce combat" : "ce tour"}, ${effect.part ? ("half" in effect.part ? "la moitié en sera prévenue" : `toutes sauf ${effect.part.allBut} seront prévenues`) : `elles ${effect.once ? "seront prévenues" : "sont prévenues"}`}.`);
         break;
       }
-      if (effect.both) {
+      if (effect.to?.each || effect.to?.radiance) {
+        // 615.7 : un bouclier de N blessures pour chaque objet concerné, fixés à la résolution (Kitsune Palliator, Samite Censer-Bearer ; irradiation : Wojek Apothecary).
+        const cible = effect.to.radiance ? dest(effect.to.target) : undefined;
+        const vue = cible ? colorsOf(g, g.cards[cible.id]!) : [];
+        const ids = effect.to.radiance
+          ? c.allMatching({ types: ["creature"], notTypes: [] }).filter((o) => o.instanceId === cible?.id || colorsOf(g, o).some((col) => vue.includes(col))).map((o) => o.instanceId)
+          : c.allMatching(effect.to.creatures!).map((o) => o.instanceId);
+        for (const id of ids) list.push({ ...base(), toCardIds: [id] });
+        if (effect.to.players) for (const p of Object.values(g.players)) if (!p.hasConceded) list.push({ ...base(), toPlayers: [p.id] });
+      } else if (effect.both) {
         // « to and dealt by » : deux préventions, l'une sur les blessures reçues, l'autre sur les blessures infligées.
         const a = base();
         withTo(a);
@@ -140,7 +163,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         withBy(p);
         list.push(p);
       }
-      log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : effect.duration === "endOfCombat" ? "jusqu'à la fin du combat" : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "preventDivided": {
@@ -232,7 +255,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${sourceName} : les blessures ne peuvent pas être prévenues ce tour.`);
       break;
     case "damage": {
-      let damageFrom = effect.unpreventable ? { ...c.damageFrom, unpreventable: true } : c.damageFrom;
+      const si = effect.unpreventableIf;
+      let damageFrom = effect.unpreventable || (si && ("xAtLeast" in si ? c.x >= si.xAtLeast : staticConditionHolds(g, si.cond, source))) ? { ...c.damageFrom, unpreventable: true } : c.damageFrom;
+      // Lava Burst : « If ~ would deal damage to a creature, that damage can't be prevented or dealt instead to another permanent or player. »
+      if (effect.surCreature && typeof effect.target === "number") {
+        const t = targets[effect.target];
+        const v = t?.kind === "card" ? g.cards[t.id] : undefined;
+        if (v && isCreature(g, v)) damageFrom = { ...damageFrom, unpreventable: true, sansRedirection: true };
+      }
       let sourceName = c.sourceName;
       const evCreature = effect.fromEvent && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (evCreature) {
@@ -262,6 +292,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         });
       } else if (legal[effect.target]) {
         let to = targets[effect.target]!;
+        // Channel Harm : « you may have ~ deal that much damage to target creature » (choix à la résolution).
+        if (effect.peut && askReplacementChoice(caster.id, `${sourceName} : infliger ${amountOf(effect.amount)} blessure(s) à ${targetName(g, to)} ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], "oui") === "non") break;
         // Craig Boone : le contrôleur de la créature visée choisit qui subit les blessures (608.2d : choix à la résolution).
         const victim = to.kind === "card" ? g.cards[to.id] : undefined;
         const n = amountOf(effect.amount);

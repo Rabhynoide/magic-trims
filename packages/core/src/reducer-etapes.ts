@@ -179,6 +179,11 @@ export function enterStep(g: GameState, step: TurnStep): void {
     }
     delete g.endOfCombatDestroy;
   }
+  // « this combat » (Ria Ivor, Suppressor Skyguard) : ces préventions finissent avec la phase de combat.
+  if ((step === "main2" || step === "end" || step === "beginCombat") && g.damagePreventions?.some((p) => p.untilEndOfCombat)) {
+    g.damagePreventions = g.damagePreventions.filter((p) => !p.untilEndOfCombat);
+    if (g.damagePreventions.length === 0) delete g.damagePreventions;
+  }
   // Myriade : les jetons sont exilés à la fin du combat.
   if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatExile?.length) {
     for (const id of g.endOfCombatExile) {

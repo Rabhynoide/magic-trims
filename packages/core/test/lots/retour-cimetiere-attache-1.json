@@ -1,7 +1,7 @@
 {
  "lot": "retour-cimetiere-attache-1",
  "titre": "Retour depuis le cimetière, Auras et « dans votre main » (#52)",
- "moteur": 219,
+ "moteur": 230,
  "cartes": [
   {
    "carte": {
@@ -251,15 +251,7 @@
         "targets": [],
         "effects": [
          {
-          "type": "grantAll",
-          "filter": {
-           "types": [
-            "creature"
-           ],
-           "notTypes": [],
-           "subtype": "Enchanted"
-          },
-          "keywords": [],
+          "type": "pumpAttached",
           "power": 1,
           "toughness": 0
          }

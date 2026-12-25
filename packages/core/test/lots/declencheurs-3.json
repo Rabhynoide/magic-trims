@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 229,
+ "moteur": 231,
  "cartes": [
   {
    "carte": {
@@ -7151,19 +7151,12 @@
         "targets": [],
         "effects": [
          {
-          "type": "grantAll",
-          "filter": {
-           "types": [
-            "creature"
-           ],
-           "notTypes": [],
-           "subtype": "Enchanted"
-          },
+          "type": "pumpAttached",
+          "power": 0,
+          "toughness": 0,
           "keywords": [
            "attacks each combat if able"
-          ],
-          "power": 0,
-          "toughness": 0
+          ]
          }
         ],
         "unknown": []

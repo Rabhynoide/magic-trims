@@ -22,6 +22,7 @@ import { lireSuspensionRevelation } from "./suspension-revelation.js";
 import { lireAnimation } from "./animation.js";
 import { lireCopies } from "./copies.js";
 import { lirePreventionFinTour } from "./prevention-fin-tour.js";
+import { lireBlessuresAuLieu, lirePreventionBlessures } from "./prevention-blessures.js";
 import { lirePlafondMarqueurs } from "./plafond-marqueurs.js";
 import { lireCoutsCibles } from "./couts-cibles.js";
 import { lireCimetiereBibliotheque } from "./cimetiere-bibliotheque.js";
@@ -44,6 +45,7 @@ const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
 export const LECTEURS: Lecteur[] = [
   lireAuChoix,
   lireKicker,
+  lireBlessuresAuLieu,
   lireDessus,
   lireTete,
   lireEarthbend,
@@ -62,6 +64,7 @@ export const LECTEURS: Lecteur[] = [
   lireAnimation,
   lireCopies,
   lirePreventionFinTour,
+  lirePreventionBlessures,
   lireCoutsCibles,
   lireCimetiereBibliotheque,
   lireCombatControle,

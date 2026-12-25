@@ -147,7 +147,7 @@ export type EffectPart5 =
   /** Redemption Arc : « Exile enchanted creature », « Destroy enchanted creature » (le permanent auquel la source est attachée). */
   | { type: "removeAttached"; action: "exile" | "destroy" }
   /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */
-  | { type: "pumpAttached"; power: number; toughness: number }
+  | { type: "pumpAttached"; /** L'hôte de l'Aura ou de l'Équipement (Firebreathing, Demonspine Whip) ; mêmes champs que `pumpSelf`. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
   | { type: "crewed" }
   /**

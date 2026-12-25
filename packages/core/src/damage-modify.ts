@@ -3,6 +3,7 @@
 // les cycles) ; l'application est dans `modifyDamage` (`statics.ts`), qui les range dans la file des remplacements (616.1).
 
 import type { PermanentFilter } from "./effects-types.js";
+import type { CountSpec } from "./statics-types.js";
 
 const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 const CARD_TYPES = ["artifact", "creature", "enchantment", "land", "planeswalker", "battle", "instant", "sorcery", "kindred"];
@@ -27,6 +28,8 @@ export interface DamageModify {
     chosenColor?: boolean;
     /** « another » : pas le permanent qui porte l'effet. */
     other?: boolean;
+    /** Armored Transport : « by creatures blocking it » ; Wall of Vapor : « by creatures it's blocking » (le porteur, au moment des blessures). */
+    combatAvec?: "leBloque" | "quIlBloque";
     /** « ~ / this creature » : le permanent qui porte l'effet ; « equipped / enchanted creature » : celui auquel il est attaché. */
     self?: boolean;
     attached?: boolean;
@@ -269,9 +272,13 @@ export function parseDamageModify(sentence: string): { mod: DamageModify; turn: 
  * to enchanted creature by artifact sources »), ou un remplacement complet (« If damage would be dealt to ~, put that many -1/-1 counters on it instead »).
  */
 export interface DamagePrevent {
-  who: Pick<DamageModify, "source" | "combat" | "noncombat" | "to" | "max">;
+  who: Pick<DamageModify, "source" | "combat" | "noncombat" | "to" | "max"> & { /** Well-Laid Plans : la source et la créature touchée partagent une couleur. */ memeCouleur?: true };
   /** Ce qui est prévenu : tout (absent), N blessures, ou tout sauf N. */
   amount?: number;
+  /** « prevent X of that damage, where X is … » (Shield of the Avatar) : compté au moment des blessures. */
+  compte?: CountSpec;
+  /** Rock Hydra : au plus autant de blessures que de marqueurs de cette sorte sur le porteur (la suite les retire). */
+  parMarqueur?: string;
   allBut?: number;
   /** 614.1a : les blessures sont remplacées, pas prévenues (« … instead ») : s'applique aussi à des blessures qui ne peuvent pas être prévenues. */
   replace?: boolean;
@@ -279,6 +286,7 @@ export interface DamagePrevent {
 
 interface PreventDeps {
   filter: (text: string) => PermanentFilter | null;
+  count?: (text: string) => CountSpec | null;
 }
 
 const SMALL: Record<string, number> = { one: 1, two: 2, three: 3 };
@@ -313,6 +321,8 @@ function preventBy(text: string, deps: PreventDeps): DamageModify["source"] | nu
   if (/^sources you don't control$/i.test(t)) return { controller: "notYou" };
   if (/^sources your opponents control$/i.test(t)) return { controller: "opponents" };
   if (/^sources you control$/i.test(t)) return { controller: "you" };
+  if (/^creatures blocking (?:it|~)$/i.test(t)) return { combatAvec: "leBloque" };
+  if (/^creatures (?:it's|~ is) blocking$/i.test(t)) return { combatAvec: "quIlBloque" };
   if (/^sources of the (?:last )?chosen color$/i.test(t)) return { chosenColor: true };
   if (/^instant and sorcery spells$/i.test(t)) return { alts: [{ kind: "spell" }] };
   if ((m = /^(white|blue|black|red|green|artifact) sources$/i.exec(t))) return parseSource(`a ${m[1]!} source`);
@@ -335,6 +345,21 @@ export function parseDamagePrevent(line: string, deps: PreventDeps): { spec: Dam
     if (opp) source.controller = "opponents";
     const n = m[7] ? small(m[7]) : undefined;
     return { spec: { who: { source, ...kind(m[2]), ...(to ? { to } : {}), ...(m[3] ? { max: parseInt(m[3], 10) } : {}) }, ...(n !== undefined ? (m[6] ? { allBut: n } : { amount: n }) : {}) }, tail: m[8] ?? "" };
+  }
+  // Shield of the Avatar : « If [source] would deal damage to [destinataire], prevent X of that damage, where X is [décompte]. »
+  if ((m = /^if (.+?) would deal (combat |noncombat )?damage to (.+?), prevent X of that damage, where X is (.+)$/i.exec(l))) {
+    const source = parseSource(m[1]!);
+    const to = preventTo(m[3]!, deps);
+    const compte = deps.count?.(m[4]!.replace(/^the number of /i, ""));
+    return source && to && compte ? { spec: { who: { source, ...kind(m[2]), to }, compte }, tail: "" } : null;
+  }
+  // Rock Hydra : « For each 1 damage that would be dealt to ~, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and prevent that 1 damage. »
+  if ((m = /^for each 1 damage that would be dealt to ~, if it has an? (\S+) counter on it, remove an? (\S+) counter from it and prevent that 1 damage$/i.exec(l)) && m[1] === m[2]) {
+    return { spec: { who: { source: {}, to: { card: { self: true } } }, parMarqueur: m[1]! }, tail: ` and remove that many ${m[1]!} counters from it` };
+  }
+  // Well-Laid Plans : « Prevent all damage that would be dealt to a creature by another creature if they share a color. »
+  if ((m = /^prevent all (combat |noncombat )?damage that would be dealt to a creature by another creature if they share a color$/i.exec(l))) {
+    return { spec: { who: { source: { alts: [{ kind: "creature" }] }, ...kind(m[1]), to: { card: { types: ["Creature"] } }, memeCouleur: true } }, tail: "" };
   }
   // « If damage would be dealt to [destinataire] [while …], prevent that damage[. suite] »
   if ((m = /^if (combat |noncombat )?damage would be dealt to (.+?)(?: while ([^,]+))?, prevent that damage((?:[.,]| and) .+)?$/i.exec(l))) {

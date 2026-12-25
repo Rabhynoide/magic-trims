@@ -465,6 +465,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const parsed = parseSpellEffects(`${deal ? `${/^it$/i.test(deal[1]!) ? "It" : "~"} deals ${deal[2]!}` : cap(mayNoDamage[1]!)}. ${/first creature/i.test(text) ? "Enchanted creature" : "~"} assigns no combat damage this turn.`, "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
   }
+  // Zealot il-Vec : « you may have it deal 1 damage to target creature. If you do, prevent all combat damage this creature would deal this turn. »
+  const mayPrevent = /^you may have (~|this creature|it) deal ([^.]+)\. If you do, (prevent all (?:combat )?damage (?:~|this creature) would deal this turn)\.?$/i.exec(text);
+  if (mayPrevent) {
+    const parsed = parseSpellEffects(`${/^it$/i.test(mayPrevent[1]!) ? "It" : "~"} deals ${mayPrevent[2]!}. ${cap(mayPrevent[3]!)}.`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
   if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };

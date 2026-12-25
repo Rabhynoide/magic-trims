@@ -222,7 +222,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
   const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)(Time Lords?|[A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
-  if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle)s?$/.test(sub[2]!)) {
+  if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle|Enchanted|Equipped)s?$/.test(sub[2]!)) {
     const name = singularSubtypeName(sub[2]!);
     const kind = sub[3] ? undefined : NONCREATURE_SUBTYPES[name];
     const base = parsePermanentFilter(`${kind ?? "creature"}${sub[4] ?? ""}`);
@@ -335,10 +335,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   // Wave Goodbye : « creature without a +1/+1 counter on it » ; Damning Verdict : « creatures with no counters on them » ; « creature with a counter on it ».
   // Mutational Advantage : « permanents you control with counters on them » ; « creatures with +1/+1 counters on them ».
-  const counterSuffix = / (?:without an? (\+1\/\+1|-1\/-1|[a-z]+) counter on (?:it|them)|with (no counters|an? counter|counters|an? (\+1\/\+1|-1\/-1|[a-z]+) counter|(\+1\/\+1|-1\/-1|(?!(?:no|one|two|three|four|five|six|seven|eight|nine|ten)\b)[a-z]+) counters) on (?:it|them))$/.exec(t);
+  const counterSuffix = / (?:without an? (\+1\/\+1|-1\/-1|[a-z]+) counter on (?:it|them)|with (no counters|an? counter|counters|an? (\+1\/\+1|-1\/-1|[a-z]+) counter|(\+1\/\+1|-1\/-1|(?!(?:no|one|two|three|four|five|six|seven|eight|nine|ten)\b)[a-z]+) counters|no (\+1\/\+1|-1\/-1|[a-z]+) counters) on (?:it|them))$/.exec(t);
   if (counterSuffix) {
     if (counterSuffix[1]) filter.withoutCounter = counterSuffix[1];
     else if (counterSuffix[3] ?? counterSuffix[4]) filter.withCounter = (counterSuffix[3] ?? counterSuffix[4])!;
+    else if (counterSuffix[5]) filter.withoutCounter = counterSuffix[5];
     else filter.counters = counterSuffix[2] === "no counters" ? "none" : "any";
     t = t.slice(0, counterSuffix.index);
   }
@@ -603,7 +604,21 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const st = status[1]!.toLowerCase();
     return inner && !inner.status ? { ...inner, status: st === "goaded" ? "goaded" : st === "suspected" ? "suspected" : "goadedOrSuspected" } : null;
   }
-  // Winds of Rath : « creatures that aren't enchanted » ; « enchanted creatures » n'est pas lu ici (l'Aura elle-même).
+  // Forcefield, Smite : « unblocked creature », « blocked creature » (509.1h : l'état dure jusqu'à la fin du combat).
+  const bloc = /^(unblocked|blocked) (creatures?(?: .+)?)$/i.exec(t);
+  if (bloc) {
+    const inner = parsePermanentFilter(bloc[2]!);
+    return inner && !inner.state ? { ...inner, state: bloc[1]!.toLowerCase() as "unblocked" | "blocked" } : null;
+  }
+  // Repel the Abominable, Moonmist : « creatures other than Werewolves and Wolves ».
+  const autres = /^(creatures?) other than ([A-Z][a-z]+) and ([A-Z][a-z]+)$/.exec(t);
+  if (autres) return { types: ["creature"], notTypes: [], notSubtypes: [singularSubtypeName(autres[2]!), singularSubtypeName(autres[3]!)] };
+  // Enchanted Being : « enchanted creatures » (au pluriel : toutes les créatures enchantées ; « enchanted creature » est l'hôte de l'Aura).
+  if (/^enchanted creatures(?: (?:you|your opponents) control)?$/i.test(t)) {
+    const inner = parsePermanentFilter(t.replace(/^enchanted /i, ""));
+    return inner ? { ...inner, enchanted: true } : null;
+  }
+  // Winds of Rath : « creatures that aren't enchanted ».
   const ench = /^(.+?) that (aren't|are not|isn't|is not) enchanted$/i.exec(t);
   if (ench) {
     const inner = parsePermanentFilter(ench[1]!);
@@ -740,14 +755,14 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.named) label += ` nommé(e) ${f.named}`;
   if (f.notTypes.length > 0) label += ` ${f.notTypes.map((t) => (t === "basic" ? "non de base" : `non-${labels[t] ?? t}`)).join(", ")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
-  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
+  if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)", blocked: " bloqué(e)" }[f.state];
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
   if (f.controllerCombatDamagedBy) label += ` d'un joueur blessé au combat par ${f.controllerCombatDamagedBy.min} ${f.controllerCombatDamagedBy.subtype} ou plus ce tour`;
   if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;
   else if (f.enteredThisTurn) label += " arrivé(e) ce tour";
   if (f.commander === false) label += " non commandant";
   if (f.status) label += { goaded: " provoqué(e)", suspected: " suspecté(e)", goadedOrSuspected: " provoqué(e) ou suspecté(e)" }[f.status];
-  if (f.enchanted === false) label += " non enchanté(e)";
+  if (f.enchanted !== undefined) label += f.enchanted ? " enchanté(e)" : " non enchanté(e)";
   if (f.attackingYou) label += f.attackingYou === "opponent" ? " qui attaque un adversaire" : " qui t'attaque";
   if (f.dealtDamageToYou) label += " qui t'a blessé ce tour";
   if (f.withoutKeyword) label += ` sans ${KEYWORD_HELP[f.withoutKeyword]?.name.toLowerCase() ?? f.withoutKeyword}`;

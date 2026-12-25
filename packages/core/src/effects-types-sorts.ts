@@ -41,7 +41,15 @@ export interface PreventTo {
   players?: boolean;
   creatures?: PermanentFilter;
   self?: boolean;
+  /** Fylgja, Kithkin Armor : « enchanted creature » : le permanent auquel la source est attachée, à la résolution. */
+  attached?: boolean;
   target?: number;
+  /** Energy Arc : « those creatures » : toutes les cibles du même mot, à partir du rang `target`. */
+  eachTarget?: boolean;
+  /** Wojek Apothecary (irradiation) : la cible et chaque autre créature qui partage une couleur avec elle, à la résolution (105.2). */
+  radiance?: boolean;
+  /** 615.7 : « each creature you control », « each creature and each player » : un bouclier par objet, fixés à la résolution (611.2c). */
+  each?: boolean;
 }
 
 /** Les propriétés d'une source choisie (609.7b, 615.9 : revérifiées au moment des blessures) : une de ces couleurs, un de ces types. */
@@ -50,13 +58,23 @@ export interface ChosenSource {
   types?: string[];
   /** « a source of your choice of the chosen color » (Story Circle), « a creature of your choice of the chosen type » : le choix fait par le permanent en arrivant. */
   chosen?: "color" | "type";
+  /** « a creature of your choice with shadow », « an unblocked creature of your choice » (Forcefield) : un permanent de ce filtre. */
+  filter?: PermanentFilter;
 }
+
+/** Une prévention partielle : la moitié (arrondie à l'inférieur) ou tout sauf N. */
+export type PreventPart = { half: true } | { allBut: number };
+
+/** Une condition propre au sort lui-même, vérifiée quand elle sert : X payé au moins N, ou une condition de `parseStaticCondition`. */
+export type SortSi = { xAtLeast: number } | { cond: StaticCondition };
 
 /** La source des blessures prévenues : certaines créatures (sauf un sous-type, adverses, filtre), la source elle-même ou la cible numéro `target`. */
 export interface PreventBy {
   /** Comeuppance : « by sources you don't control ». */
   notYours?: boolean;
-  creatures?: { notType?: string; opponents?: boolean; filter?: PermanentFilter };
+  creatures?: { notType?: string; opponents?: boolean; filter?: PermanentFilter; /** Encircling Fissure : « creatures target opponent controls » (contrôleur vérifié au moment des blessures). */ player?: number; /** Terrifying Presence : « creatures other than target creature ». */ except?: { target: number }; /** Haze Frog : « other creatures » (pas la source). */ others?: boolean; /** Inspire Awe : « except … by enchanted creatures and enchantment creatures ». */ exceptFilter?: PermanentFilter };
+  /** Toute source, sort compris : « colorless sources » (Lithomancer's Focus), « non-Human sources » (Repel the Abominable). */
+  sources?: { colorless?: boolean; notType?: string };
   /** 609.7 : « a [red] source of your choice », « an artifact source of your choice », « a creature of your choice » : choisie à la résolution parmi les objets qui ont ces propriétés. */
   chosen?: ChosenSource;
   /** Surge of Salvation : « black and/or red sources » (au moins une de ces couleurs, vérifiée au moment des blessures). */
@@ -65,6 +83,10 @@ export interface PreventBy {
   colorOfChoice?: boolean;
   self?: boolean;
   target?: number;
+  /** La cible est un sort (Dromoka's Command, Hallow) ; un sort de permanent reste prévenu une fois sur le champ de bataille (400.7b). */
+  spell?: boolean;
+  /** « those creatures », « X target creatures » : toutes les cibles du même mot, à partir du rang `target`. */
+  eachTarget?: boolean;
   /** Impulsive Maneuvers : « that creature » = la créature de l'événement déclencheur (« Whenever a creature attacks »). */
   event?: boolean;
 }

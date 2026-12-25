@@ -5,13 +5,14 @@
  * Déplacement pur du code de `effects.ts` (issue #465) : aucun changement de lecture.
  */
 import { chosenSourceOf } from "../damage-redirect.js";
-import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { damageTarget } from "../effects-helpers.js";
-import { offsetTargets } from "../effects-match.js";
+import { offsetTargets, parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Amount, ChosenSource, Effect, PreventBy, PreventTo, SpellEffects, TargetSpec, ThisWay } from "../effects-types.js";
 import type { ConditionDessus } from "../effects-types-effets-9.js";
 import { parseSpellEffects } from "../effects.js";
-import { selfToTilde } from "../text.js";
+import { quantityOf } from "../effects-variable.js";
+import { NUMBER_WORDS, selfToTilde } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import { normaliserVotesEtDes } from "./votes-des-salles.js";
 import { splitSentencesOutsideQuotes, villainSplit } from "./outils.js";
@@ -155,6 +156,13 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     }
     return null;
   };
+  /** « up to two target creatures » (Redeem), « X target creatures » (Serene Sunset) : un seul mot « target », plusieurs cibles différentes. */
+  const ciblesMultiples = (t: string): TargetSpec | null => {
+    const mm = /^(up to (two|three|four)|X) target (.+?)s$/i.exec(t);
+    const filter = mm ? parsePermanentFilter(mm[3]!) : null;
+    if (!mm || !filter) return null;
+    return { label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, ...(mm[2] ? { max: NUMBER_WORDS[mm[2].toLowerCase()]! } : { maxX: true, exactX: true }) };
+  };
   /** Le destinataire d'une prévention (« you », « creatures you control », « target creature », « this creature ») : `null` si non compris. Ne crée aucune cible. */
   const preventRecipient = (text: string): { to: PreventTo; spec?: TargetSpec } | null => {
     const t = text.trim();
@@ -168,6 +176,21 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     // Maze of Ith : « that creature » : la dernière cible lue.
     if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { to: { target: result.targets.length - 1 } };
     if ((mm = /^you and(?:\/or)? (.+? you control)$/i.exec(t)) && parsePermanentFilter(mm[1]!)) return { to: { you: true, creatures: parsePermanentFilter(mm[1]!)! } };
+    // Fylgja, Kithkin Armor : la créature qu'enchante la source.
+    if (/^enchanted creature$/i.test(t)) return { to: { attached: true } };
+    // Energy Arc : « those creatures » : toutes les créatures ciblées par la phrase d'avant.
+    if (/^those creatures$/i.test(t) && result.targets.at(-1)?.anyNumber) return { to: { target: result.targets.length - 1, eachTarget: true } };
+    // Wojek Apothecary (irradiation).
+    if (/^target creature and each other creature that shares a color with it$/i.test(t)) return { to: { target: -1, radiance: true }, spec: { label: "créature", permanent: { types: ["creature"], notTypes: [] } } };
+    // Samite Censer-Bearer, Kitsune Palliator : un bouclier par objet.
+    if ((mm = /^each (creature(?: you control)?)( and each player)?$/i.exec(t))) return { to: { each: true, creatures: parsePermanentFilter(mm[1]!)!, ...(mm[2] ? { players: true } : {}) } };
+    // Cautery Sliver : « target player, planeswalker, or Sliver creature ».
+    if ((mm = /^target player, planeswalker, or (.+)$/i.exec(t))) {
+      const filter = parsePermanentFilter(mm[1]!);
+      return filter ? { to: { target: -1 }, spec: { label: `joueur, planeswalker ou ${permanentLabel(filter)}`, player: true, permanent: { types: [...new Set(["planeswalker", ...filter.types])], notTypes: [], anyOf: [{ types: ["planeswalker"], notTypes: [] }, filter] } } } : null;
+    }
+    const plusieurs = ciblesMultiples(t);
+    if (plusieurs) return { to: { target: -1, eachTarget: true }, spec: plusieurs };
     if (/^(?:any target|target .+)$/i.test(t)) {
       const spec = damageTarget(t);
       return spec ? { to: { target: -1 }, spec } : null;
@@ -188,9 +211,30 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     let mm: RegExpExecArray | null;
     if (/^(?:~|it)$/i.test(t)) return { by: { self: true } };
     if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { by: { target: result.targets.length - 1 } };
+    if (/^those creatures$/i.test(t) && result.targets.at(-1)?.anyNumber) return { by: { target: result.targets.length - 1, eachTarget: true } };
+    // Dromoka's Command, Hallow : « target [instant or sorcery] spell ».
+    if ((mm = /^target (?:(.+) )?spell$/i.exec(t))) {
+      const spell = mm[1] ? parseSpellFilter(mm[1]) : { types: [], notTypes: [] };
+      return spell ? { by: { target: -1, spell: true }, spec: { label: mm[1] ? spellLabel(spell) : "sort", spell } } : null;
+    }
+    const plusieurs = ciblesMultiples(t);
+    if (plusieurs) return { by: { target: -1, eachTarget: true }, spec: plusieurs };
     if (/^target .+$/i.test(t)) {
       const spec = damageTarget(t);
       return spec ? { by: { target: -1 }, spec } : null;
+    }
+    // Encircling Fissure, Terrifying Presence, Haze Frog, Moonmist.
+    if (/^creatures target opponent controls$/i.test(t)) return { by: { creatures: { player: -1 } }, spec: playerTarget("target opponent") };
+    if (/^creatures other than target creature$/i.test(t)) return { by: { creatures: { except: { target: -1 } } }, spec: { label: "créature", permanent: { types: ["creature"], notTypes: [] } } };
+    if (/^other creatures$/i.test(t)) return { by: { creatures: { others: true } } };
+    // Lithomancer's Focus, Repel the Abominable : toute source, sorts et permanents non-créatures compris.
+    if (/^colorless sources$/i.test(t)) return { by: { sources: { colorless: true } } };
+    if ((mm = /^non-([A-Z][a-z]+) sources$/.exec(t))) return { by: { sources: { notType: mm[1]! } } };
+    // Forcefield, Circle of Protection: Shadow : la créature choisie doit être non bloquée, avoir ce mot-clé (609.7b : revérifié aux blessures).
+    if (/^an unblocked creature of your choice$/i.test(t)) return { by: { chosen: { types: ["Creature"], filter: parsePermanentFilter("unblocked creature")! } } };
+    if ((mm = /^a creature of your choice (with .+)$/i.exec(t))) {
+      const filter = parsePermanentFilter(`creature ${mm[1]!}`);
+      return filter ? { by: { chosen: { types: ["Creature"], filter } } } : null;
     }
     if (/^creatures$/i.test(t)) return { by: { creatures: {} } };
     // Comeuppance : « by sources you don't control ».
@@ -210,6 +254,11 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     return filter && filter.types.includes("creature") ? { by: { creatures: { filter } } } : null;
   };
   const parsePrevention = (what: string, nextWord: string | undefined, kind: string | undefined, tailRaw: string): Extract<Effect, { type: "preventDamage" }> | null => {
+    // Samite Pilgrim, Battlefield Medic, Acolyte's Reward : « the next X damage …, where X is … ».
+    const ou = nextWord === "X" ? /^(.+), where X is (.+)$/i.exec(tailRaw) : null;
+    const combien = ou ? quantityOf(ou[2]!, -1) : undefined;
+    if (combien === null) return null;
+    if (ou) tailRaw = ou[1]!;
     const tail = tailRaw.replace(/\bthis turn\b/gi, "").replace(/\s+/g, " ").trim();
     if (!/\bthis turn\b/i.test(tailRaw)) return null;
     const next = /^the next/i.test(what) ? amount(nextWord ?? "") : undefined;
@@ -235,15 +284,20 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       type: "preventDamage",
       ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}),
       ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}),
-      ...(typeof next === "number" || next === "X" ? { next } : {}),
+      ...(combien !== undefined ? { next: combien } : typeof next === "number" || next === "X" ? { next } : {}),
       ...(both ? { both: true } : {}),
       ...(to ? { to: to.to } : {}),
       ...(by ? { by: by.by } : {}),
     };
+    // « each creature » : seulement pour un bouclier de N blessures (sans nombre, la lecture de groupe suffit).
+    if (eff.to?.each && eff.next === undefined) return null;
     if (spec) {
       const idx = target(spec);
       if (eff.to?.target === -1) eff.to = { ...eff.to, target: idx };
       if (eff.by?.target === -1) eff.by = { ...eff.by, target: idx };
+      const cr = eff.by?.creatures;
+      if (cr?.player === -1) eff.by = { creatures: { ...cr, player: idx } };
+      if (cr?.except) eff.by = { creatures: { ...cr, except: { target: idx } } };
     }
     return eff;
   };
@@ -252,7 +306,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     const src = preventSource(specText);
     if (!src?.spec) return null;
     const idx = target(src.spec);
-    return { type: "preventDamage", ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}), ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}), by: { target: idx } };
+    return { type: "preventDamage", ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}), ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}), by: { ...src.by, target: idx } };
   };
   const damageRecipient = (text: string, second: boolean): DamageRecipient | null => {
     const t = text.trim();

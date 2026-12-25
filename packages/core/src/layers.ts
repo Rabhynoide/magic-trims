@@ -452,6 +452,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             !(c.color && !st?.colors.includes(c.color)) &&
             !(c.type && !st?.types.some((t) => t.toLowerCase() === c.type)) &&
             !(c.attacking && !g.combat?.attackers[host]) &&
+            !(c.cond && !holds(c.cond, src)) &&
             !(c.yourTurn && !isActivePlayer(g, src.controllerId));
           return c.not ? !ok : ok;
         };
