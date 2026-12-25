@@ -3679,3 +3679,35 @@ textarea:focus {
   align-items: center;
   gap: 8px;
 }
+/* Rôle sous le repère habituel. */
+.chip.low {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.builder-near {
+  align-items: start;
+}
+.builder-print {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  font-size: 12px;
+}
+.builder-print img {
+  width: 100%;
+  border-radius: 5px;
+}
+.builder-print.current {
+  border-color: var(--accent);
+  background: var(--border);
+}
+.builder-basics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.builder-basics input {
+  width: 64px;
+}

@@ -50,6 +50,7 @@ export * from "./deck/composition.js";
 export * from "./deck/roles.js";
 export * from "./deck/card-search.js";
 export * from "./deck/builder.js";
+export * from "./deck/suggestions.js";
 export * from "./deck/bracket.js";
 export * from "./deck/random-decks.js";
 export * from "./deck/mesure-campagne.js";

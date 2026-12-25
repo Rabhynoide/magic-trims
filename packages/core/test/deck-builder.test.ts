@@ -24,6 +24,7 @@ import { buildCardQuery, isRawQuery, NO_SEARCH } from "../src/deck/card-search.j
 import { parseDeckList } from "../src/deck/parse.js";
 import { cardRoles } from "../src/deck/roles.js";
 import { ScryfallClient } from "../src/deck/scryfall.js";
+import { basicsProposed, basicsToFill, deckCombos, deckThemes, drawChance, splitBasics } from "../src/deck/suggestions.js";
 import type { CardData } from "../src/types.js";
 import { fakeCard } from "./helpers.js";
 
@@ -191,5 +192,47 @@ describe("recherche de cartes", () => {
     await client.searchPage({ query: "x", order: "name", page: 1 });
     await Promise.all([traductions, autres]);
     expect(ordre.slice(0, 2)).toEqual(["traduction", "recherche"]);
+  });
+});
+
+describe("aides de l'éditeur de deck", () => {
+  it("propose les thèmes du commandant et ses types de créature", () => {
+    const chef = carte("Chatterfang, Squirrel General", {
+      typeLine: "Legendary Creature — Squirrel Warrior",
+      oracleText: "Forestwalk\nIf one or more tokens would be created under your control, those tokens plus that many 1/1 green Squirrel creature tokens are created instead.\n{B}, Sacrifice X Squirrels: Target creature gets +X/-X until end of turn.",
+    });
+    expect(deckThemes(addCard(EMPTY_BUILDER, chef, "commander")).map((t) => t.id)).toEqual(["tokens", "sacrifice", "type-Squirrel"]);
+    expect(deckThemes(EMPTY_BUILDER)).toEqual([]);
+  });
+
+  it("trouve les combos complets et ceux à une carte près", () => {
+    const combos = deckCombos([{ name: "Exquisite Blood" }, { name: "Sanguine Bond" }]);
+    expect(combos[0]).toMatchObject({ missing: null });
+    expect([...combos[0]!.cards].sort()).toEqual(["Exquisite Blood", "Sanguine Bond"]);
+    expect(deckCombos([{ name: "Exquisite Blood" }]).some((c) => c.missing === "Sanguine Bond")).toBe(true);
+    expect(deckCombos([])).toEqual([]);
+  });
+
+  it("répartit les terrains de base selon les symboles, au moins un par couleur", () => {
+    const chef = carte("Chef", { typeLine: "Legendary Creature — Elf", colorIdentity: ["G", "B"], manaCost: "{B}{G}" });
+    let d = addCard(EMPTY_BUILDER, chef, "commander");
+    for (let i = 0; i < 9; i++) d = addCard(d, carte(`Vert ${i}`, { manaCost: "{G}{G}" }));
+    const r = splitBasics(d, 30);
+    expect(r).toMatchObject({ W: 0, U: 0, R: 0, C: 0 });
+    expect([r.B + r.G, r.G > r.B, r.B >= 1]).toEqual([30, true, true]);
+    expect(splitBasics(d, 2)).toMatchObject({ B: 1, G: 1 });
+    expect(basicsToFill(addCard(d, foret, "main", 12))).toBe(90);
+    // Un deck en cours : 37 terrains en tout, ceux qui ne sont pas de base déduits.
+    expect(basicsProposed(addCard(d, carte("Command Tower", { typeLine: "Land" })))).toBe(36);
+    expect(splitBasics(addCard(EMPTY_BUILDER, carte("Kozilek", { typeLine: "Legendary Creature — Eldrazi" }), "commander"), 5)).toMatchObject({ C: 5 });
+  });
+
+  it("calcule les chances de pioche", () => {
+    expect(drawChance(99, 0, 7, 1)).toBe(0);
+    expect(drawChance(99, 99, 7, 7)).toBeCloseTo(1);
+    // 1 exemplaire dans 99 cartes, 7 vues : 7/99.
+    expect(drawChance(99, 1, 7, 1)).toBeCloseTo(7 / 99);
+    // Au moins un terrain sur 37 dans une main de 7 : 1 - C(62,7)/C(99,7).
+    expect(drawChance(99, 37, 7, 1)).toBeCloseTo(0.9665, 2);
   });
 });

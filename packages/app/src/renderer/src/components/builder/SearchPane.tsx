@@ -40,6 +40,8 @@ export function SearchPane(props: {
   onAdd: (card: CardData, zone: BuilderZone) => void;
   onlyFull: boolean;
   onOnlyFull: (on: boolean) => void;
+  /** Recherche demandée par les suggestions (`id` change à chaque demande) : elle remplace les filtres. */
+  preset?: ({ id: number } & Partial<CardSearchFilters>) | null;
 }) {
   useLocalized();
   const needsCommander = props.identity === null;
@@ -56,6 +58,14 @@ export function SearchPane(props: {
 
   // Un commandant vient d'être choisi (ou retiré) : on passe à la recherche des autres cartes (ou l'inverse).
   useEffect(() => set({ commander: needsCommander }), [needsCommander]);
+
+  useEffect(() => {
+    if (!props.preset) return;
+    const { id: _id, ...filtersAsked } = props.preset;
+    setFilters({ ...NO_SEARCH, ...filtersAsked });
+    setInIdentity(true);
+    setOrder("edhrec");
+  }, [props.preset]);
 
   const identityKey = inIdentity && !filters.commander ? (props.identity?.join("") ?? null) : null;
   const query = useMemo(() => buildCardQuery({ ...filters, identity: identityKey === null ? null : identityKey.split("") }), [filters, identityKey]);
