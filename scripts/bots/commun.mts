@@ -24,7 +24,7 @@ export const engineCommit = (): string => {
 };
 
 export interface Header { type: "entete"; format: number; moteur: string; commit?: string; date: string; decks: { name: string; deck: ResolvedDeck }[] }
-export interface GameLine { type: "partie"; seed: number; ordre: number[]; resultat: SimResult; actions: [string, SimAction["action"]][] }
+export interface GameLine { type: "partie"; seed: number; ordre: number[]; resultat: SimResult; actions: [string, SimAction["action"]][]; /** Partie gelée (pas d'actions) : réglages pour la rejouer depuis la graine. */ cas?: { ia: BotKind; maxTours: number; maxActions: number } }
 
 // --- Decks ---------------------------------------------------------------------------------------
 export interface DeckSpec { name: string; commanders: { name: string; quantity: number }[]; mainboard: { name: string; quantity: number }[] }

@@ -12,7 +12,7 @@
 //   Importés et connexion au groupe : lus dans miroir-campagne.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
 //   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, la campagne continue.
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel ») · --duree-partie S (300, durée maximale d'une partie avant « gel »)
-//   --max-tours N (100, tours de tous les joueurs confondus) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
+//   --max-tours N (100, tours de tous les joueurs confondus) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite) · --seuil-lente S (60 : parties finies mais lentes, signalées avec leur replay)
 // Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
 // Taux de victoire : à la fin d'une campagne complète à 4 joueurs, met à jour packages/core/src/deck/mesure-campagne.ts (liste des decks de l'appli ;
 //   scripts/bots/taux-victoire.mts) : fichier à commiter ensuite. --sans-taux pour ne pas y toucher.
@@ -22,7 +22,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { creatureStats, deckSupport, foldName, isCreature, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
-import { allPreconSpecs, engineCommit, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
+import { allPreconSpecs, engineCommit, engineVersion, listSpec, loadDecks, newSlot, runGame, type GameLine, type Header } from "./commun.mts";
 import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
 import { readdirSync } from "node:fs";
 import { majTauxVictoire } from "./taux-victoire.mts";
@@ -154,6 +154,7 @@ for (let k = 0; k < config.parties; k++) {
     plan.push({ cle: `${decks[d]!.name}#${k}`, graine: (config.graine + d * 100003 + k) >>> 0, ordre, siege, deck: d });
   }
 }
+const SEUIL_LENTE = num("seuil-lente", 60); // secondes : au-delà, une partie finie est signalée « lente » dans le rapport
 const maxTours = num("max-tours", 100), maxActions = num("max-actions", 20000), delai = num("delai", 60) * 1000, dureePartie = num("duree-partie", 300) * 1000;
 const botTimeMs = opt("temps-ia") === undefined ? undefined : num("temps-ia", 0);
 const demande = (j: Job) => ({ decks: j.ordre.map((i) => decks[i]!), seed: j.graine, maxActions, maxTurns: maxTours, bots: j.ordre.map(() => ia), botTimeMs, checkInvariants: true, collectStats: true });
@@ -184,7 +185,7 @@ console.log(`Campagne : ${decks.length} decks × ${config.parties} parties à ${
 const fils = Math.max(1, Math.min(num("fils", availableParallelism()), restants.length || 1));
 const finMs = opt("duree-max") === undefined ? Infinity : Date.now() + num("duree-max", 0) * 60_000;
 const slug = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80);
-let suivant = 0, termines = 0, replaysLimite = 0;
+let suivant = 0, termines = 0, replaysLimite = 0, replaysLentes = 0;
 const t0 = Date.now();
 let arret = false;
 process.on("SIGINT", () => { arret = true; console.log("\nArrêt demandé : les parties en cours se terminent, puis rapport."); });
@@ -209,12 +210,17 @@ await Promise.all(Array.from({ length: fils }, async () => {
     if (sortie.frozen) slot = newSlot();
     const { result, replay } = sortie;
     let fichier: string | undefined;
-    const fautive = ["plantage", "blocage", "incoherence"].includes(result.end) || (result.end === "limite" && replaysLimite < 100);
-    if (fautive && replay.length) {
+    const secondes = Math.round((Date.now() - t1) / 100) / 10;
+    // Une partie gelée n'a pas d'actions enregistrées : on garde ses decks, sa graine et ses réglages (« cas »), de quoi la rejouer
+    // même sans les decks de l'appli ou du groupe (parties.mts --rejouer). Une partie lente (SEUIL_LENTE) mais finie garde ses actions.
+    const lente = result.end !== "gel" && secondes >= SEUIL_LENTE && replaysLentes < 20;
+    const fautive = ["plantage", "blocage", "incoherence", "gel"].includes(result.end) || (result.end === "limite" && replaysLimite < 100) || lente;
+    if (fautive && (replay.length || result.end === "gel")) {
       if (result.end === "limite") replaysLimite++;
-      fichier = `replays/${slug(j.cle)}-${result.end}.jsonl.gz`;
+      else if (lente && !["plantage", "blocage", "incoherence"].includes(result.end)) replaysLentes++;
+      fichier = `replays/${slug(j.cle)}-${result.end === "victoire" || result.end === "nul" ? "lente" : result.end}.jsonl.gz`;
       const header: Header = { type: "entete", format: REPLAY_FORMAT, moteur: config.moteur, commit: engineCommit(), date: new Date().toISOString(), decks: j.ordre.map((i) => decks[i]!) as SimDeck[] };
-      const ligne = { type: "partie", seed: j.graine, ordre: j.ordre.map((_, i) => i), resultat: result, actions: replay.map((a) => [a.actorId, a.action]) };
+      const ligne: GameLine = { type: "partie", seed: j.graine, ordre: j.ordre.map((_, i) => i), resultat: result, actions: replay.map((a) => [a.actorId, a.action]), ...(result.end === "gel" ? { cas: { ia, maxTours, maxActions } } : {}) };
       writeFileSync(join(outDir, fichier), gzipSync(`${JSON.stringify(header)}\n${JSON.stringify(ligne)}\n`));
     }
     const refus: Record<string, number> = {};
@@ -223,7 +229,7 @@ await Promise.all(Array.from({ length: fils }, async () => {
       cle: j.cle, deck: decks[j.deck]!.name, siege: j.siege + 1, adversaires: j.ordre.filter((_, i) => i !== j.siege).map((i) => decks[i]!.name),
       graine: j.graine, fin: result.end, vainqueurs: result.winners.map((w) => decks[j.ordre[w]!]!.name), tours: result.turns, actions: result.actions,
       detail: result.detail, crash: result.crash?.slice(0, 2500), incoherences: result.violations, refus,
-      manuel: result.stats?.manual ?? {}, vues: result.stats?.seen ?? [], jouees: result.stats?.played ?? [], replay: fichier, secondes: Math.round((Date.now() - t1) / 100) / 10,
+      manuel: result.stats?.manual ?? {}, vues: result.stats?.seen ?? [], jouees: result.stats?.played ?? [], replay: fichier, secondes,
     };
     appendFileSync(jsonl, JSON.stringify(e) + "\n");
     termines++;
