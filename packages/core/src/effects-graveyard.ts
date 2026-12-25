@@ -4,7 +4,7 @@
  * Une seule lecture pour les variantes de nombre, de destination et de fin de phrase (tapped, attacking, under your control, with N counters).
  */
 import { counterKind } from "./effects-helpers.js";
-import { type Effect, type GraveyardFilter, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { type Effect, type GraveyardFilter, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { NUMBER_WORDS } from "./text.js";
 
 const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -85,8 +85,8 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     return [{ type: "graveyardCards", first, to: /hand$/i.test(m[6]!) ? "hand" : "battlefield" }];
   }
   // Deadeye Tracker : « Exile two target cards from an opponent's graveyard » ; Rats' Feast, Martyr of Bones : « Exile (up to) X target cards from a single graveyard ».
-  if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single|an opponent's) graveyard$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent/i.test(m[4]!))) {
-    const filter = parseGraveyardTarget(`target ${m[3]!.replace(/cards\b/i, "card")} from ${/opponent/i.test(m[4]!) ? "an opponent's" : "a"} graveyard`);
+  if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single|an opponent's|that player's|defending player's) graveyard$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent|player's/i.test(m[4]!))) {
+    const filter = parseGraveyardTarget(`target ${m[3]!.replace(/cards\b/i, "card")} from ${/opponent/i.test(m[4]!) ? "an opponent's" : /that player/i.test(m[4]!) ? "that player's" : /defending/i.test(m[4]!) ? "defending player's" : "a"} graveyard`);
     if (!filter) return null;
     const commun = { label: graveyardLabel(filter), graveyard: filter, distinct: true, singleGraveyard: true };
     if (/^x$/i.test(m[2]!)) return [{ type: "graveyardCards", first: target({ ...commun, anyNumber: true, maxX: true, ...(m[1] ? {} : { exactX: true }) }), to: "exile" }];
@@ -138,7 +138,59 @@ function parseSeveralTargets(s: string, target: (spec: TargetSpec) => number): E
   return parts.map((p) => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(p.filter!), graveyard: p.filter!, ...(p.upTo ? { upTo: true } : {}) }), to }));
 }
 
+/**
+ * Choix d'une carte dans un cimetière à la résolution, sans cible (608.2d) : « Put a creature card from a graveyard onto the battlefield under your control »,
+ * « Each player returns two land cards from their graveyard to the battlefield », « Each other player may return a creature card from their graveyard to the battlefield »,
+ * « Exile all creature cards from all graveyards ». `who` absent : le contrôleur choisit parmi tous les cimetières ; `who` donné (sujet de la phrase) : chacun choisit dans son cimetière.
+ */
+export function parseGraveyardPick(s: string, who?: () => Who): Effect[] | null {
+  const NB = "(up to (?:one|two|three|four|five|six)|one|two|three|four|five|six|a|an|each|all)";
+  const m = new RegExp(`^(you may |may )?(return|put|exile)s? ${NB} ((?:[a-z-]+,? (?:(?:and|or|and/or) )?)*?)cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? (?:from|in) (a graveyard|graveyards|all graveyards|their graveyard|their graveyards)(?: ((?:to|onto) .+))?$`, "i").exec(s);
+  if (!m) return null;
+  const own = /^their/i.test(m[6]!);
+  // Sans sujet : « a graveyard » / « all graveyards » ; avec sujet : « their graveyard ».
+  if (own === !who) return null;
+  const verbe = m[2]!.toLowerCase();
+  const nb = m[3]!.toLowerCase();
+  const all = nb === "each" || nb === "all";
+  const nombre = all ? 0 : COUNT[nb.replace(/^up to /, "")] ?? 1;
+  const types = m[4]!.trim().replace(/,$/, "");
+  if (/\b(?:target|named|that|other|this)\b/i.test(types)) return null;
+  const filter = parseGraveyardTarget(`target ${types ? `${listeEnOr(types)} ` : ""}card${m[5] ?? ""} from a graveyard`);
+  if (!filter || filter.whose !== "any") return null;
+  const dest = m[7]?.trim().toLowerCase();
+  let to: "battlefield" | "hand" | "exile";
+  let tail: Tail = {};
+  if (verbe === "exile") {
+    if (dest) return null;
+    to = "exile";
+  } else if (dest && /^(?:to|onto) the battlefield\b/.test(dest)) {
+    const t = parseReturnTail(dest.replace(/^(?:to|onto) the battlefield\b/, ""));
+    if (!t || t.attacking || t.finality || t.attachSelf || t.attachSource) return null;
+    tail = t;
+    to = "battlefield";
+  } else if (dest && /^to (?:your|their|its owner's|their owners'|their owner's) hands?$/.test(dest)) to = "hand";
+  else return null;
+  return [{
+    type: "graveyardPick", filter, ...(who ? { who: who() } : {}), own, count: nombre,
+    ...(all ? { all: true } : {}), ...(nb.startsWith("up to") || m[1] ? { upTo: true } : {}), to,
+    ...(tail.tapped ? { tapped: true } : {}), ...(tail.yourControl ? { yourControl: true } : {}), ...(tail.counters ? { counters: tail.counters } : {}),
+  }];
+}
+
+/** « (You may) put a card an opponent owns from exile into that player's graveyard », « put two cards your opponents own from exile into their owners' graveyards ». */
+function parseExileToGraveyard(s: string): Effect[] | null {
+  const m = /^(?:you may )?put (a|one|two|three) cards? (?:an opponent|your opponents) owns? from exile into (?:that player's|their owners') graveyards?$/i.exec(s);
+  if (!m) return null;
+  return [{ type: "exileToGraveyard", count: /^(?:a|one)$/i.test(m[1]!) ? 1 : COUNT[m[1]!.toLowerCase()]! }];
+}
+
+/** Retour depuis le cimetière : cibles d'abord, puis (en dernier) le choix à la résolution sans cible (`parseGraveyardPick`). */
 export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
+  return parseGraveyardTargets(s, target) ?? parseGraveyardPick(s) ?? parseExileToGraveyard(s);
+}
+
+function parseGraveyardTargets(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
   const original = s;
   let m: RegExpExecArray | null;
   // Marshal's Anthem : « return up to X target creature cards from your graveyard to the battlefield, where X is the number of times ~ was kicked ».
@@ -204,7 +256,7 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
   }
   s = original;
   // Regenesis, Gravedigger, Death's Duet, Yore-Tiller Nephilim, Evil Reawakened, Puppeteer Clique…
-  m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five|six) |(two|three|four|five|six) )?((?:another )?target .+?) (?:from|in) (your|a|an opponent's|defending player's) graveyard( that was milled this turn)? (to your hand|to their hand|to its owner's hand|to their owner's hand|to the battlefield|onto the battlefield|on top of your library|on top of its owner's library|on the bottom of your library|on the bottom of its owner's library)${TAIL}$`, "i").exec(s);
+  m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five|six) |(two|three|four|five|six) )?((?:another )?target .+?) (?:from|in) (your|a|an opponent's|defending player's|that player's) graveyard( that was milled this turn)? (to your hand|to their hand|to its owner's hand|to their owner's hand|to the battlefield|onto the battlefield|on top of your library|on top of its owner's library|on the bottom of your library|on the bottom of its owner's library|on top of their library|on the bottom of their library)(?: in any order)?${TAIL}$`, "i").exec(s.replace(/^((?:you may )?(?:return|put) (?:up to \w+ )?)other target /i, "$1another target "));
   if (!m) return null;
   // The Master, Transcendent : « target creature card in a graveyard that was milled this turn ».
   const filter: GraveyardFilter | null = parseGraveyardTarget(`${m[3]!.replace(/cards\b/i, "card")} from ${m[4]!} graveyard${m[5] ?? ""}`);
@@ -215,7 +267,7 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
   const n = COUNT[(m[1] ?? m[2] ?? "one").toLowerCase()]!;
   const upTo = !!m[1];
   // « two target cards from an opponent's graveyard » (les Advocates) : un seul cimetière.
-  const single = n > 1 && filter.whose !== "you" && /opponent|defending/i.test(m[4]!);
+  const single = n > 1 && filter.whose !== "you" && /opponent|player's/i.test(m[4]!);
   return Array.from({ length: n }, () => ({
     type: "fromGraveyard" as const,
     target: target({ label: graveyardLabel(filter), graveyard: filter, ...(upTo ? { upTo: true } : {}), ...(n > 1 ? { distinct: true } : {}), ...(single ? { singleGraveyard: true } : {}) }),

@@ -13,6 +13,7 @@ import { NAMED_TOKEN_RE, parseToken } from "./effects-helpers.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 import { parseChezJoueur } from "./statics-decomptes.js";
 import { lisibleAvantEffets } from "./effects-quantities.js";
+import { parseGraveyardPick } from "./effects-graveyard.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 
 /** Le jeton se lit en entier : « with flying », « with trample and "…" » (mots-clés simples et capacités entre guillemets, rien d'autre). */
@@ -210,6 +211,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = /^(exiles?|returns?) an? (?:(.+?) )?card from their graveyard( to their hand)?$/i.exec(rest)) && !/^you$/i.test(subject) && /^exile/i.test(m[1]!) === !m[3]) {
     const types = m[2] ? m[2].toLowerCase().split(/ or /) : [];
     if (types.every((t) => /^(?:non)?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle)$/.test(t))) return [{ type: "playerGraveyardChoose", who: who(), types, to: m[3] ? "hand" : "exile" }];
+  }
+  // Chaque joueur choisit des cartes de son cimetière et les remet : « each player returns two land cards from their graveyard to the battlefield », « each other player may return a creature card … » (608.2d).
+  if (!/^you$/i.test(subject)) {
+    const picked = parseGraveyardPick(rest, who);
+    if (picked) return picked;
   }
   // Legate Lanius (Décimer) : « sacrifices a tenth of the creatures they control of their choice, rounded up » (nombre propre à chaque joueur).
   if ((m = /^sacrifices? (?:a|one) (half|third|quarter|tenth) of the (.+?) they control(?: of their choice)?, rounded up$/i.exec(rest)) && /^(?:each player|each opponent|target player|target opponent|that player)$/i.test(subject)) {

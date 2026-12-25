@@ -316,13 +316,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Scavenging Ooze, Relic of Progenitus : « Exile target card from a graveyard. », « Exile up to one target card from an opponent's graveyard. »
   // Trove Warden : « exile target permanent card with mana value 3 or less from your graveyard ».
-  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your) graveyard( that was put there(?: from anywhere)? this turn)?$/i.exec(s))) {
+  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your|that player's|defending player's) graveyard( that was put there(?: from anywhere)? this turn)?$/i.exec(s))) {
     // Abyssal Harvester : « … from a graveyard that was put there this turn ».
     const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard${m[4] ?? ""}`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
   // Quintorius : « exile target noncreature, nonland card from your graveyard », Rooting Moloch : « … card with a cycling ability … », Mizzix's Mastery : « target card that's an instant or sorcery ».
-  if ((m = /^exile (up to one )?(target (?:.+? )?card(?: with [^,.]+?| that's an? [a-z]+ or [a-z]+)?) from (a|an opponent's|your) graveyard$/i.exec(s))) {
+  if ((m = /^exile (up to one )?(target (?:.+? )?card(?: with [^,.]+?| that's an? [a-z]+ or [a-z]+)?) from (a|an opponent's|your|that player's|defending player's) graveyard$/i.exec(s))) {
     const filter = parseGraveyardTarget(`${m[2]!.replace(/^target card that's an? ([a-z]+ or [a-z]+)$/i, "target $1 card")} from ${m[3]!} graveyard`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
@@ -486,6 +486,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile (?:all opponents' graveyards|each opponent's graveyard)$/i.test(s)) return [{ type: "exileGraveyard", who: "opponents" }];
   // Stonespeaker Crystal : « Exile any number of target players' graveyards. » (115.1 : de zéro à tous les joueurs).
   if (/^exile any number of target players' graveyards$/i.test(s)) return [{ type: "exileGraveyard", who: { targetsFrom: target({ label: "joueur", player: true, anyNumber: true, distinct: true }) } }];
+  // Go Blank, Nurgle's Conscription : « (Then) exile that player's graveyard » : le joueur visé juste avant, sinon le joueur de l'événement.
+  if (/^(?:then )?exile that player's graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: lastTarget() >= 0 ? { target: lastTarget() } : "event" }];
   if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
   // Epic Experiment : « Exile the top X cards of your library » (le X du sort).
