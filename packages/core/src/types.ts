@@ -11,7 +11,7 @@ import type { Effect, PermanentFilter, PreventPart, SpellEffects, Target } from 
 import type { TriggerEvent } from "./triggers.js";
 import type { GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
 import type { DamageModify } from "./damage-modify.js";
-import type { ManaPool, ManaTapEffect, ManaType } from "./mana.js";
+import type { ManaOrigin, ManaPool, ManaTapEffect, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
 import type { DebutCibles, EffectState, MoveRecord } from "./spell-exec/context.js";
 import type { DeclencheurEnAttente } from "./reducer-declencheurs.js";
@@ -689,6 +689,8 @@ export interface CardInstance {
   manaSpentCast?: string;
   /** Mana de source neige dépensé pour lancer ce permanent ou ce sort (une lettre par mana : sa couleur ; « the amount of {S} spent »). */
   snowSpentCast?: string;
+  /** Combien de mana de chaque sorte de source (Trésor, artefact, créature, Désert, Caverne) a été dépensé pour lancer ce permanent ou ce sort (601.2h). */
+  originSpentCast?: Partial<Record<ManaOrigin, number>>;
   /** Valiant : nombre de fois où ce permanent est devenu la cible d'un sort ou d'une capacité de chaque joueur, ce tour. */
   /** Jorn : la carte jouée ou lancée avec `castPermission.entersTapped` arrive engagée (posé en la jouant ou en la lançant, consommé à l'arrivée). */
   entersTappedOnce?: boolean;
@@ -830,6 +832,8 @@ export interface StackAbility {
   voteBy?: Record<PlayerId, string[]>;
   /** Mr. House : mana produit par des Trésors pour payer cette activation (« for each mana from Treasures spent »). */
   treasureMana?: number;
+  /** Le mana dépensé pour activer cette capacité, par sorte de source (« if mana from a Treasure was spent to activate this ability »). */
+  originSpent?: Partial<Record<ManaOrigin, number>>;
   /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
   eventCounters?: Record<string, number>;
   /** Hateful Eidolon : les contrôleurs des Auras attachées à la créature morte de l'événement (dernière information connue). */
@@ -1035,6 +1039,8 @@ export interface PlayerState {
   manaPool: ManaPool;
   /** Parmi `manaPool`, le mana produit par une source neige (107.4h) : par couleur (jamais plus que la réserve). */
   snowMana?: ManaPool;
+  /** Parmi `manaPool`, le mana produit par une source d'une sorte donnée (Trésor, artefact, créature, Désert, Caverne) : par couleur, jamais plus que la réserve (« mana from a Treasure was spent »). */
+  originMana?: Partial<Record<ManaOrigin, ManaPool>>;
   /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
   manaPersist?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */

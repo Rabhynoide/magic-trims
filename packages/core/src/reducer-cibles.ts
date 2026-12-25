@@ -5,7 +5,8 @@ import { nextRandom } from "./rng.js";
 import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
-import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
+import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
+import { battlefield } from "./statics-acces.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -305,6 +306,9 @@ export function splitSecondSpell(g: GameState): string | undefined {
     const data = g.cardData[c.cardId];
     const text = data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "";
     if (/^Split second\b/im.test(text)) return cardName(g, c);
+    // Shadow the Hedgehog : le sort a seconde scindée si du mana de cette sorte de source a payé pour le lancer (702.61a, 601.2h).
+    const donne = battlefield(g).some((p) => p.controllerId === c.controllerId && staticsOfKind(g, p, "spellsHaveSplitSecond").some((s) => s.kind === "spellsHaveSplitSecond" && (c.originSpentCast?.[s.origin] ?? 0) > 0));
+    if (donne) return cardName(g, c);
   }
   return undefined;
 }

@@ -3,6 +3,7 @@ import { editCardOf } from "../etat-copie.js";
 import type { Effect } from "../effects.js";
 import { type ManaType, emptyPool, formatMana } from "../mana.js";
 import { log } from "../reducer.js";
+import { manaOriginsOf } from "../reducer-mana.js";
 import type { EffectContext } from "./context.js";
 
 const ANY_COLORS: ManaType[] = ["W", "U", "B", "R", "G"];
@@ -11,6 +12,18 @@ const ANY_COLORS: ManaType[] = ["W", "U", "B", "R", "G"];
 function markManaAdded(g: EffectContext["g"], ability: EffectContext["ability"], count: number): void {
   const src = ability ? g.cards[ability.sourceId] : undefined;
   if (src && count > 0) editCardOf(g, src).manaAddedTurn = g.turn.number;
+}
+
+/** Mana ajouté par une capacité de mana : sa sorte de source (Trésor sacrifié, artefact, créature, Désert…) est notée dans la réserve (601.2h). */
+function noterOrigine(c: EffectContext, joueur: EffectContext["caster"], mana: ManaType[]): void {
+  const { g, ability, source } = c;
+  if (!ability || mana.length === 0) return;
+  const data = g.cardData[source.cardId];
+  const typeLine = data?.faces?.[source.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  for (const origin of manaOriginsOf(typeLine)) {
+    const o = ((joueur.originMana ??= {})[origin] ??= emptyPool());
+    for (const m of mana) o[m] += 1;
+  }
 }
 
 /** Production de mana. Retourne faux si l'effet n'est pas de cette famille. */
@@ -29,6 +42,7 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       for (const m of effect.mana) caster.manaPool[m as ManaType] += 1;
+      noterOrigine(c, caster, effect.mana as ManaType[]);
       if (effect.persist) {
         const keep = caster.manaPersist?.turn === g.turn.number ? caster.manaPersist.mana : emptyPool();
         for (const m of effect.mana) keep[m as ManaType] += 1;
@@ -60,6 +74,7 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
           ? Math.max(0, ...caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map((id) => creatureStats(g, g.cards[id]!).power))
           : effect.count;
       caster.manaPool[color] += count;
+      noterOrigine(c, caster, Array(count).fill(color));
       log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
       break;
     }
@@ -99,6 +114,7 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       recipient.manaPool[color] += count;
+      noterOrigine(c, recipient, Array(count).fill(color));
       if (effect.persist && count > 0) {
         // Tanuki Transplanter : le mana reste jusqu'à la fin du tour.
         const keep = recipient.manaPersist?.turn === g.turn.number ? recipient.manaPersist.mana : emptyPool();

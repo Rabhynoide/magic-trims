@@ -4,6 +4,10 @@
 
 export const MANA_TYPES = ["W", "U", "B", "R", "G", "C"] as const;
 export type ManaType = (typeof MANA_TYPES)[number];
+
+/** Sorte de source dont vient un mana (« mana from a Treasure / an artifact / a creature / a Desert / a Cave was spent »). */
+export const MANA_ORIGINS = ["treasure", "artifact", "creature", "desert", "cave"] as const;
+export type ManaOrigin = (typeof MANA_ORIGINS)[number];
 export type ManaPool = Record<ManaType, number>;
 
 export const MANA_LABELS: Record<ManaType, string> = {

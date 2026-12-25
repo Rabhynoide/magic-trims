@@ -1,4 +1,5 @@
 import { NUMBER_WORDS } from "./text.js";
+import type { ManaOrigin } from "./mana.js";
 import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
@@ -60,10 +61,11 @@ export function manaSpentHolds(spent: string | undefined, needed: string): boole
 }
 
 /** Condition sur le mana dépensé pour lancer le sort (Adamant, Opus, « if {W} was spent to cast ~ », 601.2h). */
-export function manaSpentCondHolds(spent: string | undefined, snow: string | undefined, c: { symbols?: string; color?: string; sameColor?: true; min?: number; none?: true; snow?: true; not?: true }): boolean {
+export function manaSpentCondHolds(spent: string | undefined, snow: string | undefined, c: { symbols?: string; color?: string; sameColor?: true; min?: number; none?: true; snow?: true; from?: ManaOrigin; not?: true }, origin?: Partial<Record<ManaOrigin, number>>): boolean {
   const s = spent ?? "";
   let ok: boolean;
-  if (c.none) ok = s.length === 0;
+  if (c.from) ok = (origin?.[c.from] ?? 0) >= (c.min ?? 1);
+  else if (c.none) ok = s.length === 0;
   else if (c.snow) ok = (snow ?? "").length >= (c.min ?? 1);
   else if (c.symbols) ok = manaSpentHolds(s, c.symbols);
   else {
@@ -280,7 +282,7 @@ export function extraEnterCounters(g: GameState, card: CardInstance): { counter:
   const out: { counter: string; count: number }[] = [];
   for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
-    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.per ? s.count * countValue(g, s.per, other) : s.count });
+    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.originSpent ? s.count * (card.originSpentCast?.[s.originSpent] ?? 0) : s.per ? s.count * countValue(g, s.per, other) : s.count });
   }
   return out;
 }

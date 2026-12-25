@@ -12,7 +12,7 @@ import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
-import { conditionManaDepense } from "./lecteurs/mana-depense.js";
+import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
 
 const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
 
@@ -436,6 +436,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(?:each )?(.+?) you control( of the chosen type)? enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on (?:it|them)(?: for each (.+))?$/i.exec(l))) {
     const filter = parsePermanentGroup(m[1]!, "you");
     const n = { an: 1, one: 1, two: 2, three: 3 }[m[3]!.toLowerCase()]!;
+    // Kalain, Coin of Mastery : « … for each mana from a Treasure / an artifact source spent to cast it » (le mana dépensé pour lancer le permanent qui arrive, 601.2h).
+    const origin = m[5] ? /^mana from (?:an? )?(treasure|artifact source|artifact) spent to cast (?:it|them)$/i.exec(m[5]) : null;
+    if (filter && origin) return { kind: "othersEnterWithCounters", filter: m[2] ? { ...filter, chosenType: true } : filter, counter: counterKey(m[4]!), count: n, originSpent: origineDe(origin[1]!) };
     const per = m[5] ? parseCount(m[5]) : undefined;
     if (filter && (!m[5] || per)) return { kind: "othersEnterWithCounters", filter: m[2] ? { ...filter, chosenType: true } : filter, counter: counterKey(m[4]!), count: n, ...(per ? { per } : {}) };
   }
@@ -708,6 +711,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const classes = parseFlashClasses(m[2]!);
     if (when && classes) return { kind: "flashFor", types: [], ...(classes.length > 0 ? { classes } : {}), when };
   }
+  // Shadow the Hedgehog : « Each spell you cast has split second if mana from an artifact was spent to cast it. »
+  if ((m = /^each spell you cast has split second if mana from (?:an? )?(treasure|artifact source|artifact|creature|desert|cave) was spent to cast it$/i.exec(l))) return { kind: "spellsHaveSplitSecond", origin: origineDe(m[1]!) };
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
   if (/^(?:each opponent|your opponents) can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn", opponents: true };
   // Voice of Victory : « Your opponents can't cast spells during your turn. »

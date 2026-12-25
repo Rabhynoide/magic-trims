@@ -1,7 +1,7 @@
 import { cloneState, editCard, editCardOf } from "./etat-copie.js";
 import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
-import { depenserMana } from "./choix-mana.js";
+import { depenserMana, type Depense } from "./choix-mana.js";
 import { parseManaCost, payFromPool, type ManaType } from "./mana.js";
 import { cardSupport, ciblesParRang, isLegalTarget, rangCible, specAt, spellEffectsOf, auraTarget } from "./effects.js";
 import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
@@ -215,7 +215,7 @@ export function payMana(
   what: string,
   spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean; manaValue?: number; /** Draugr Necromancer : mana de source neige dépensé comme s'il était de n'importe quelle couleur. */ snowAnyColor?: boolean },
   payWith?: ManaSource[],
-): { spent: ManaType[]; life: number; snowSpent: ManaType[]; riders: NonNullable<PlayerState["manaRiders"]> } {
+): Depense {
   const cost = parseManaCost(costText);
   const xCost = /\{X\}/i.test(costText);
   // Le mana réservé (Primal Beyond…) compte seulement pour les sorts du bon type.

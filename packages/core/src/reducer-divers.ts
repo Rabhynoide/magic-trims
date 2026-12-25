@@ -740,6 +740,7 @@ export function drawFirstCount(g: GameState, controller: PlayerState, count: Amo
       if ("playersMoreLands" in q) return playersWithMoreLands(g, controller.id, q.playersMoreLands === "opponents");
       if ("party" in q) return partySize(g, controller.id);
       if ("snowSpent" in q) return (card.snowSpentCast ?? "").length;
+      if ("originSpent" in q) return card.originSpentCast?.[q.originSpent] ?? 0;
       if ("colorsSpent" in q) return (ability ? self : card)?.colorsSpent ?? 0;
       if ("manaSpentOnSource" in q) return ((ability ? self : undefined) ?? card).manaSpentCast?.length ?? 0;
       if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? card.sacrificedStats ?? self?.sacrificedStats)?.[q.sacrificed] ?? 0);

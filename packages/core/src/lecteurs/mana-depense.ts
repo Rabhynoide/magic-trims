@@ -5,6 +5,7 @@
  * lecteurs ; les effets lus sont marqués `ifManaSpent` (contexte, `flushIf`). Ne consomme jamais la phrase, sauf « … deals N damage … instead ».
  */
 import type { ManaSpentCond } from "../effects-types-condition.js";
+import type { ManaOrigin } from "../mana.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
@@ -23,8 +24,19 @@ export function conditionManaDepense(t: string): ManaSpentCond | null {
   if ((m = new RegExp(`^(?:at least ${NB}|${NB} or more) mana (?:was|were) spent to cast ${ref}$`, "i").exec(t))) return { ...event, min: nombre((m[1] ?? m[2])!) };
   if ((m = new RegExp(`^((?:\\{[WUBRG]\\})+) was spent to cast ${ref}$`, "i").exec(t))) return { ...event, symbols: [...m[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("") };
   if (new RegExp(`^\\{S\\} was spent to cast ${ref}$`, "i").test(t)) return { ...event, snow: true };
+  // « mana from a Treasure was spent to cast it », « three or more mana from creatures was spent to cast it », « … to activate this ability » (Smaug, Inga and Esika, Forsworn Paladin).
+  if ((m = new RegExp(`^(?:(?:at least )?${NB} mana|${NB} or more mana|mana) from ${SORTE_SOURCE} (?:was|were) spent to (?:cast (?:${ref}|it|this creature)|(activate (?:this ability|it)))$`, "i").exec(t))) {
+    const min = m[1] ?? m[2];
+    return { ...(m[4] ? { of: "ability" as const } : event), from: origineDe(m[3]!), ...(min ? { min: nombre(min) } : {}) };
+  }
   if (new RegExp(`^no mana was spent to cast ${ref}$`, "i").test(t)) return { ...event, none: true };
   return null;
+}
+
+/** « a Treasure », « an artifact source », « creatures », « a Desert » : la sorte de source d'un mana (`ManaOrigin`). */
+export const SORTE_SOURCE = "(?:a |an )?(treasure|artifact(?: source)?|creature|desert|cave)s?";
+export function origineDe(mot: string): ManaOrigin {
+  return mot.toLowerCase().startsWith("artifact") ? "artifact" : (mot.toLowerCase() as ManaOrigin);
 }
 
 const maj = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
