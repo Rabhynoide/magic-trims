@@ -239,7 +239,9 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   // « If {W}{U} was spent to cast ~ », Adamant, Opus : le mana dépensé pour le sort source, ou pour le sort de l'événement (601.2h).
   if (effect.ifManaSpent) {
     const spell = effect.ifManaSpent.of === "event" ? g.cards[source.ability?.eventCardId ?? ""] : source.ability ? g.cards[source.ability.sourceId] : source;
-    if (!manaSpentCondHolds(spell?.manaSpentCast, spell?.snowSpentCast, effect.ifManaSpent)) return false;
+    // « if mana from a Treasure was spent to activate this ability » : le mana de l'activation, noté sur la capacité.
+    const origin = effect.ifManaSpent.of === "ability" ? source.ability?.originSpent : spell?.originSpentCast;
+    if (!manaSpentCondHolds(spell?.manaSpentCast, spell?.snowSpentCast, effect.ifManaSpent, origin)) return false;
   }
   // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
   const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;

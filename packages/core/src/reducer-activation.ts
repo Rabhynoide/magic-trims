@@ -454,6 +454,7 @@ export function activateAbility(
     ...(cost.station && crew[0] ? { stationPower: Math.max(0, creatureStats(g, crew[0]).power), stationCreatureId: crew[0].instanceId } : {}),
     // Mr. House : « for each mana from Treasures spent to activate this ability ».
     ...(treasureMana > 0 ? { treasureMana } : {}),
+    ...(paid && Object.keys(paid.origin).length > 0 ? { originSpent: paid.origin } : {}),
   };
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));

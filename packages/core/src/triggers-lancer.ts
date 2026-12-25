@@ -1,3 +1,4 @@
+import type { ManaSpentCond } from "./effects-types-condition.js";
 import { type Amount } from "./effects-types-quantites.js";
 import { type ActivatedAbility } from "./activated.js";
 import { parsePermanentFilterText, type PermanentFilter, type SpellEffects } from "./effects.js";
@@ -340,6 +341,8 @@ export interface TriggeredAbility {
   ifKickedTimes?: number;
   /** « When ~ enters, if {B}{B} was spent to cast it, … » (cycle des Incarnations) : au moins ces symboles de mana dépensés pour le lancer (« BB »). */
   ifManaSpent?: string;
+  /** « Whenever you cast a spell, if mana from a Treasure was spent to cast it » (Smaug), « When ~ enters, if mana from a Treasure was spent to cast it » (Marut) : intervening if sur le mana dépensé, par sorte de source (603.4). */
+  ifManaSpentCond?: ManaSpentCond;
   /** Plaxmanta, Court Hussar : « sacrifice it unless {G} was spent to cast it » : la capacité ne se déclenche que si ce mana n'a PAS été dépensé pour le lancer. */
   ifManaNotSpent?: string;
   /** Boromir, Warden of the Tower : « Whenever an opponent casts a spell, if no mana was spent to cast it, … » : aucun mana dépensé pour le sort de l'événement. */

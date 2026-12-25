@@ -780,7 +780,7 @@ export function moveCardTo(
         // Sunburst (702.44a) : +1/+1 s'il arrive en tant que créature, charge sinon.
         const counter = printed === "sunburst" ? (/\bCreature\b/.test(currentTypeLine(g, card)) ? "+1/+1" : "charge") : printed;
         if (when && !staticConditionHolds(g, when, card)) continue;
-        if (manaSpent && !(from === "stack" && manaSpentCondHolds(card.manaSpentCast, card.snowSpentCast, manaSpent))) continue;
+        if (manaSpent && !(from === "stack" && manaSpentCondHolds(card.manaSpentCast, card.snowSpentCast, manaSpent, card.originSpentCast))) continue;
         if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
@@ -962,6 +962,7 @@ export function moveCardTo(
       delete card.giftTo;
       delete card.manaSpentCast;
       delete card.snowSpentCast;
+      delete card.originSpentCast;
     }
   }
   if (from === "battlefield" && to !== "battlefield") {
@@ -993,6 +994,7 @@ export function moveCardTo(
     delete card.giftTo;
     delete card.manaSpentCast;
     delete card.snowSpentCast;
+    delete card.originSpentCast;
     delete card.attackedTurn;
   }
   if (from === "stack" && to !== "stack") delete card.exileOnResolveWith;

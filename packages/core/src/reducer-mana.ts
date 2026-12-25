@@ -1,7 +1,7 @@
 import { secondDamageStepNext } from "./reducer-combat.js";
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
-import { emptyPool, type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
+import { emptyPool, type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, MANA_ORIGINS, type ManaOrigin, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
 import { withLayerScope, characteristicsBeforePT, memoInScope, withReadOnlyLayers } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -25,6 +25,11 @@ function manaTapSick(g: GameState, card: CardInstance): boolean {
 /** Une source de mana neige : un permanent avec le supertype neige (205.4, 107.4h). */
 function isSnowSource(g: GameState, card: CardInstance): boolean {
   return /\bSnow\b/.test(faceTypeLine(g, card, card.faceIndex));
+}
+
+/** Les sortes de sources d'un permanent d'après sa ligne de types (Trésor, artefact, créature, Désert, Caverne). */
+export function manaOriginsOf(typeLine: string): ManaOrigin[] {
+  return MANA_ORIGINS.filter((o) => new RegExp(`\\b${o[0]!.toUpperCase()}${o.slice(1)}\\b`).test(typeLine));
 }
 
 export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice: number): void {
@@ -89,6 +94,12 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   if (isSnowSource(g, card)) {
     const snow = (owner.snowMana ??= emptyPool());
     for (const m of all) snow[m] += 1;
+  }
+  // Mana d'un Trésor, d'un artefact, d'une créature, d'un Désert, d'une Caverne : noté de même (601.2h, « mana from a Treasure was spent »).
+  for (const origin of manaOriginsOf(currentTypeLine(g, card))) {
+    const pools = (owner.originMana ??= {});
+    const o = (pools[origin] ??= emptyPool());
+    for (const m of all) o[m] += 1;
   }
   log(g, actor.id, `${actor.name} engage ${cardName(g, card)} pour ${formatMana(all)}${lifeNote}.`);
 }

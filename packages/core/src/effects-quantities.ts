@@ -297,7 +297,7 @@ export function lisibleAvantEffets(a: Amount): boolean {
   if ("perPermanent" in a) return a.ofPlayer === undefined;
   if (!("q" in a)) return false;
   if ("stat" in a.q) return typeof a.q.of !== "number";
-  return /^(?:count|playersMoreLands|party|snowSpent|colorsSpent|manaSpentOnSource|sacrificed|counters|greatest)$/.test(Object.keys(a.q)[0]!);
+  return /^(?:count|playersMoreLands|party|snowSpent|originSpent|colorsSpent|manaSpentOnSource|sacrificed|counters|greatest)$/.test(Object.keys(a.q)[0]!);
 }
 
 /** « … target player controls », « … in target opponent's hand » : le joueur ciblé et le décompte (écrit pour « you ») à évaluer chez lui. */

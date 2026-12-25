@@ -1,3 +1,5 @@
+import type { ManaSpentCond } from "./effects-types-condition.js";
+import { conditionManaDepense } from "./lecteurs/mana-depense.js";
 import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
@@ -714,6 +716,16 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifManaSpent = [...manaWasSpent[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("");
         body = manaWasSpent[2]!;
       }
+      // Smaug, Mastermind Plum, Marut, Hired Hexblade : « if mana from a Treasure was spent to cast it, … » (intervening if, 603.4).
+      let ifManaSpentCond: ManaSpentCond | undefined;
+      const originSpent = /^if (.+? (?:was|were) spent to cast (?:it|this creature|that spell)), (.+)$/i.exec(body);
+      if (originSpent && (condition?.on === "cast" || (condition?.on === "enters" && condition.self))) {
+        const cond = conditionManaDepense(originSpent[1]!);
+        if (cond?.from) {
+          ifManaSpentCond = { from: cond.from, ...(cond.min ? { min: cond.min } : {}) };
+          body = originSpent[2]!;
+        }
+      }
       // Plaxmanta, Court Hussar (cycle des Hussards) : « sacrifice it unless {W} was spent to cast it » : la capacité n'a d'effet que si ce mana n'a pas été dépensé
       // (la dépense est connue dès l'arrivée : la capacité ne se déclenche pas sinon, sans autre différence avec un contrôle à la résolution).
       let ifManaNotSpent: string | undefined;
@@ -869,6 +881,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
         ...(ifManaSpent ? { ifManaSpent } : {}),
+        ...(ifManaSpentCond ? { ifManaSpentCond } : {}),
         ...(ifManaNotSpent ? { ifManaNotSpent } : {}),
         ...(ifEventNoMana ? { ifEventNoMana } : {}),
         ...(ifEventSnowColor ? { ifEventSnowColor } : {}),

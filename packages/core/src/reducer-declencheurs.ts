@@ -6,7 +6,7 @@ import { matchesPermanent } from "./effects.js";
 import { cleDuLot, montantDe, noterCartesVues, objetDuLot, referentsEvenement, repetitions } from "./triggers-evenements.js";
 import { siTient, statsConnues } from "./triggers-si.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, repeatedTeamStep, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
+import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, manaSpentCondHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type Zone } from "./types.js";
@@ -275,6 +275,11 @@ export function flushTriggers(g: GameState): boolean {
           if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
           if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
           if (trigger.ifManaSpent && !manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaSpent)) return;
+          if (trigger.ifManaSpentCond) {
+            // Un déclencheur « quand vous lancez » regarde le sort de l'événement ; « quand ~ arrive », la source.
+            const spell = event.type === "cast" ? g.cards[event.cardId] : g.cards[card.instanceId];
+            if (!manaSpentCondHolds(spell?.manaSpentCast, spell?.snowSpentCast, trigger.ifManaSpentCond, spell?.originSpentCast)) return;
+          }
           if (trigger.ifManaNotSpent && manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaNotSpent)) return;
           if (trigger.ifEventNoMana && (event.type !== "cast" || (g.cards[event.cardId]?.manaSpentCast ?? "") !== "")) return;
           if (trigger.ifEventSnowColor) {

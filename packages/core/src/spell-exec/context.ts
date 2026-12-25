@@ -334,6 +334,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("energyPaid" in q) return state.energyPaid ?? 0;
         if ("manaSpentOnSource" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).manaSpentCast?.length ?? 0;
         if ("snowSpent" in q) return (source.snowSpentCast ?? "").length;
+        if ("originSpent" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).originSpentCast?.[q.originSpent] ?? 0;
         if ("countersRemoved" in q) return state.countersRemoved ?? 0;
         if ("eventManaValue" in q) {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;

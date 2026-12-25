@@ -2,7 +2,7 @@
  * Quel mana de la réserve est dépensé (601.2h, 602.2b) : quand la réserve contient plus de mana que le coût, c'est au joueur de dire
  * lequel part et lequel reste. La question n'est posée que si les réponses diffèrent vraiment (couleur, mana neige, mana qui porte un effet).
  */
-import { formatMana, manaRestrictionLabel, MANA_TYPES, emptyPool, payFromPool, type CostSymbol, type ManaPool, type ManaType } from "./mana.js";
+import { formatMana, manaRestrictionLabel, MANA_TYPES, MANA_ORIGINS, type ManaOrigin, emptyPool, payFromPool, type CostSymbol, type ManaPool, type ManaType } from "./mana.js";
 import { askReplacementChoice } from "./replacement.js";
 import type { PlayerState } from "./types.js";
 
@@ -14,7 +14,7 @@ interface Unite { mana: ManaType; reserve?: Reserve; porteur?: Porteur; neige: b
 interface Sorte { id: string; label: string; unites: Unite[]; mana: ManaType; reserve?: Reserve; porteur?: Porteur; neige: boolean }
 
 export interface Paiement { cost: CostSymbol[]; x: number; extraGeneric: number; snowAnyColor: boolean }
-export interface Depense { spent: ManaType[]; life: number; snowSpent: ManaType[]; riders: Porteur[] }
+export interface Depense { spent: ManaType[]; life: number; snowSpent: ManaType[]; riders: Porteur[]; /** Mana dépensé par sorte de source (Trésor, artefact…). */ origin: Partial<Record<ManaOrigin, number>> }
 
 /** Nombre maximal de répartitions examinées (garde-fou : au-delà, la proposition automatique est gardée). */
 const LIMITE = 1000;
@@ -166,6 +166,19 @@ export function depenserMana(
     if (!u.reserve) pool[u.mana] -= 1;
     if (u.neige && snow) snow[u.mana] = Math.max(0, snow[u.mana] - 1);
   }
+  // Mana d'un Trésor, d'un artefact, d'une créature, d'un Désert, d'une Caverne : le joueur dépense en priorité celui qui compte (approximation, `ecarts.md`).
+  const origin: Partial<Record<ManaOrigin, number>> = {};
+  if (actor.originMana) {
+    for (const o of MANA_ORIGINS) {
+      const reserve = actor.originMana[o];
+      if (!reserve) continue;
+      for (const m of MANA_TYPES) {
+        const pris = Math.min(reserve[m], partis.filter((u) => !u.reserve && u.mana === m).length);
+        if (pris > 0) origin[o] = (origin[o] ?? 0) + pris;
+        reserve[m] = Math.min(reserve[m] - pris, pool[m]);
+      }
+    }
+  }
   actor.manaPool = pool;
   if (snow) actor.snowMana = snow;
   if (reserves.length > 0) actor.restrictedMana = actor.restrictedMana!.filter((r) => !partis.some((u) => u.reserve === r));
@@ -173,5 +186,5 @@ export function depenserMana(
     actor.manaRiders = actor.manaRiders.filter((r) => !partis.some((u) => u.porteur === r));
     if (actor.manaRiders.length === 0) delete actor.manaRiders;
   }
-  return { spent: paye.spent, life: paye.life, snowSpent: paye.snowSpent, riders: partis.flatMap((u) => (u.porteur && utile(u.porteur) ? [u.porteur] : [])) };
+  return { spent: paye.spent, life: paye.life, snowSpent: paye.snowSpent, riders: partis.flatMap((u) => (u.porteur && utile(u.porteur) ? [u.porteur] : [])), origin };
 }

@@ -1,6 +1,6 @@
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
-import { emptyPool, type ManaType } from "./mana.js";
+import { emptyPool, type ManaOrigin, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
 import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
@@ -296,6 +296,12 @@ export function enterStep(g: GameState, step: TurnStep): void {
       const snow = emptyPool();
       for (const k of Object.keys(snow) as ManaType[]) snow[k] = Math.min(p.snowMana[k], kept[k]);
       p.snowMana = snow;
+    }
+    if (p.originMana) {
+      for (const o of Object.keys(p.originMana) as ManaOrigin[]) {
+        const pool = p.originMana[o]!;
+        for (const k of Object.keys(pool) as ManaType[]) pool[k] = Math.min(pool[k], kept[k]);
+      }
     }
     p.manaPool = kept;
     // Karn, Legacy Reforged : le mana réservé qui « reste jusqu'à la fin du tour » survit aux étapes.

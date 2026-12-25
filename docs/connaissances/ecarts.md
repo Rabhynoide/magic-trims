@@ -91,6 +91,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 118 coûts « pay {E} » : voir famille 2.
 - Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot.
 - 601.2h choix du mana dépensé (`choix-mana.ts`, PR 939) : {W/P} et {2/W} gardent le paiement automatique (la couleur si elle est là, sinon les PV ou deux génériques) ; un hybride peut manquer une répartition rare ; au-delà de 1 000 répartitions, paiement automatique sans question.
+- 601.2h source du mana dépensé (Trésor, artefact, créature, Désert, Caverne ; PR 953) : quand la réserve contient du mana de plusieurs sources, le moteur compte comme dépensé en priorité celui qui fait compter la condition (le choix du joueur n'a pas de question pour la source) ; Rain of Riches, Vazi et Devour Intellect restent non lus.
 - Carpet of Flowers (« if you haven't added mana with this ability this turn ») : la mémoire est par carte (`manaAddedTurn`), pas par capacité ; sans effet pour cette carte, qui n'a qu'une capacité (fil Azusa, cartes simples).
 - Doubling Cube (701.10f, PR 950) : seul le mana ordinaire de la réserve est doublé ; le mana à usage restreint (Primal Beyond…) et le mana de source neige ne le sont pas (attendu : même restriction sur le mana ajouté).
 - Draugr Necromancer (PR 771) : avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
