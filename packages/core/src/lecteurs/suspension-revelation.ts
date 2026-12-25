@@ -93,6 +93,11 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     prev.gainSuspend = true;
     return true;
   }
+  // Aether Storm, Lethal Vapors : « Destroy ~. » (la source de la capacité).
+  if (/^destroy ~$/i.test(s)) {
+    result.effects.push({ type: "destroySelf" });
+    return true;
+  }
   // RMS Titanic : « sacrifice it and create that many Treasure tokens » (« it » : la source, aucune cible ni effet avant).
   if ((m = /^sacrifice it and (.+)$/i.exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
     const rest = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), cardName);

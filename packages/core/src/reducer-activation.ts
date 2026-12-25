@@ -59,7 +59,7 @@ export function activateAbility(
   const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? ability.text : undefined;
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
-    if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${name}.`);
+    if (card.zone !== "battlefield" || (card.controllerId !== actor.id && !ability.anyPlayer)) throw new ActionError(`Tu ne contrôles pas ${name}.`);
     const locked = activationRestriction(g, actor.id, card);
     if (locked) throw new ActionError(locked);
     const mute = grantedTo(g, card).keywords;
@@ -69,6 +69,8 @@ export function activateAbility(
   }
   // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
   if (ability.ownTurn && !isActivePlayer(g, actor.id)) throw new ActionError("Cette capacité ne s'active que pendant ton tour.");
+  if (ability.onlyDraw && g.turn.step !== "draw") throw new ActionError("Cette capacité ne s'active que pendant ton étape de pioche.");
+  if (ability.beforeEndStep && ["end", "cleanup"].includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant l'étape de fin de tour.");
   if (ability.notInCombat && COMBAT_STEPS.includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active pas pendant le combat.");
   if (ability.beforeAttackers && !["untap", "upkeep", "draw", "main1", "beginCombat"].includes(g.turn.step)) {
     throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant la déclaration des attaquants.");

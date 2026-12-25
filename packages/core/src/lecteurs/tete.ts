@@ -371,7 +371,7 @@ export function lireTete(c: Lecture): boolean {
   // Terror, Wrath of God, Damn : « It can't be regenerated » / « They can't be regenerated » / « A creature destroyed this way can't be regenerated » (701.19c) : marque la destruction qui précède.
   if (/^(?:it|they|that creature|those creatures|an? creatures? destroyed this way|creatures destroyed this way) can't be regenerated\.?$/i.test(sentence)) {
     const last = result.effects.at(-1);
-    if (last?.type === "destroy" || last?.type === "destroyAll") {
+    if (last?.type === "destroy" || last?.type === "destroyAll" || last?.type === "destroySelf") {
       last.noRegen = true;
       return true;
     }
