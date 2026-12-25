@@ -351,6 +351,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, ...(word === "tapped" ? { tapped: true } : { color: COLORS[word]! }) } };
     s = c.s = m[1]!;
   }
+  // Prismatic Ending, Exert Influence (converge) : « Exile target nonland permanent if its mana value is less than or equal to Q » (608.2b : la valeur à la résolution).
+  if ((m = /^((?:destroy|exile|gain control of) target [^,]+?) if its (mana value|power) is less than or equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[3]!, -1);
+    if (q !== null && typeof q !== "number") {
+      c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, maxStat: { stat: m[2]!.toLowerCase() === "power" ? "power" : "manaValue", amount: q } } };
+      s = c.s = m[1]!;
+    }
+  }
   // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
   if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };

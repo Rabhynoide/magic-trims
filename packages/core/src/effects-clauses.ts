@@ -32,7 +32,8 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
  * - jamais quand une proposition de gauche est facultative (« you may X and Y ») : le choix porterait sur les deux.
  */
 export function splitPropositions(s: string): string[] | null {
-  const text = s.trim().replace(/\.$/, "");
+  // « Target player draws X cards and loses X life, where X is … » : la seconde proposition garde le même joueur (« and that player loses »).
+  const text = s.trim().replace(/\.$/, "").replace(/^((?:target (?:player|opponent)|that player) \w+ [^,]*?) and (loses|gains|draws|mills|discards) /i, "$1 and that player $2 ");
   // Root Manipulation : « Until end of turn, creatures you control get +2/+2 and gain menace and "Whenever ~ attacks, you gain 1 life." » :
   // le bonus (avec ses mots-clés), puis la capacité citée, pour le même groupe et la même durée.
   const quotedGrant = /^(until end of turn, )?(.+?) (gets?) ([+-]\d+\/[+-]\d+(?: and gains? [a-z, ]+?)?) and (?:gains? )?("[^"]+")( until end of turn)?$/i.exec(text);

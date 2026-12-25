@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-2",
  "titre": "Déclencheurs, lot 2 : événements",
- "moteur": 228,
+ "moteur": 237,
  "cartes": [
   {
    "carte": {
@@ -4018,7 +4018,11 @@
          {
           "type": "life",
           "who": "you",
-          "amount": "X"
+          "amount": {
+           "q": {
+            "counters": "spite"
+           }
+          }
          },
          {
           "type": "draw",

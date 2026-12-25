@@ -443,7 +443,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (equalPower && lastTarget() < 0) return [{ type: "counterEvent", kind: counterKind(equalPower[1]!), count: 1, times: { q: { stat: "power", of: "event" } } }];
   }
   // The Great Henge : « put a +1/+1 counter on it » (la créature arrivée ; « … and draw a card » : découpage en propositions).
-  if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature)$`, "i").exec(s)) && lastTarget() < 0) {
+  if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature|each of them)$`, "i").exec(s)) && lastTarget() < 0) {
     const n = amount(m[1]!);
     if (typeof n === "number") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: n }];
     if (n === "X") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: 1, times: "X" }];
