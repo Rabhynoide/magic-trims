@@ -245,7 +245,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   let t = text.trim().toLowerCase();
   // « creature you control with flying », « creatures you control with a +1/+1 counter on it » : le contrôleur passe en fin (« creature with flying you control »).
-  t = t.replace(/^(.+?) (you control|an opponent controls|your opponents control|you don't control|each opponent controls) (with(?:out)? .+)$/, (all: string, a: string, ctrl: string, w: string) => (thresholdOf(text.trim().slice(a.length + ctrl.length + 2), w) ? all : `${a} ${w} ${ctrl}`));
+  t = t.replace(/^(.+?) (you control|an opponent controls|your opponents control|you don't control|each opponent controls) (with(?:out)? .+|of the chosen (?:creature )?type)$/, (all: string, a: string, ctrl: string, w: string) => (thresholdOf(text.trim().slice(a.length + ctrl.length + 2), w) ? all : `${a} ${w} ${ctrl}`));
   const filter: PermanentFilter = { types: [], notTypes: [] };
   // Scourglass : « permanents except for artifacts and lands ».
   const except = /^permanents except for ((?:artifact|creature|enchantment|land|planeswalker|battle)s)(?:,? and ((?:artifact|creature|enchantment|land|planeswalker|battle)s))?$/.exec(t);
@@ -343,9 +343,9 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     t = t.slice(0, counterSuffix.index);
   }
   // Raise the Palisade : « creatures that aren't of the chosen type ».
-  const ofChosen = / that (aren't|are) of the chosen type$/.exec(t);
+  const ofChosen = / that (aren't|are|isn't|is) of the chosen type$/.exec(t) ?? / of the chosen (?:creature )?type()$/.exec(t);
   if (ofChosen) {
-    filter.chosenType = ofChosen[1] === "are" ? "is" : "isNot";
+    filter.chosenType = ofChosen[1] === "aren't" || ofChosen[1] === "isn't" ? "isNot" : "is";
     t = t.slice(0, ofChosen.index);
   }
   // « creature without flying ».
@@ -491,6 +491,12 @@ const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelin
  * « token » en fin ; « with X or Y », « with X and Y » ; un type de créature suivi de « with … »), sans changer une lecture existante.
  */
 export function parsePermanentFilter(text: string): PermanentFilter | null {
+  const partage = / that (?:doesn't )?shares? (?:a|at least one) creature type with (it|~|this creature|that creature|enchanted creature|equipped creature|the sacrificed creature)$/i.exec(text);
+  if (partage && !/doesn't/i.test(partage[0])) {
+    const inner = parsePermanentFilter(text.slice(0, partage.index));
+    const avec = ({ it: "event", "that creature": "event", "~": "source", "this creature": "source", "enchanted creature": "hote", "equipped creature": "hote", "the sacrificed creature": "sacrifiee" } as const)[partage[1]!.toLowerCase() as "it"];
+    return inner && !inner.partage && !inner.chosenType ? { ...inner, partage: { avec } } : null;
+  }
   // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
   text = text.replace(/^(White|Blue|Black|Red|Green|Colorless) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
   const core = parsePermanentFilterCore(text);
@@ -754,6 +760,8 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
   if (f.threshold) label += ` (${libelleSeuil(f.threshold)})`;
+  if (f.chosenType) label += f.chosenType === "is" ? " du type choisi" : " qui n'est pas du type choisi";
+  if (f.partage) label += " qui partage un type de créature";
   if (f.manaValueX) label += f.manaValueX === "max" ? " de valeur de mana X ou moins" : " de valeur de mana X";
   // Pendelhaven : « 1/1 creature ».
   if (f.minPower !== undefined && f.minPower === f.maxPower && f.minToughness !== undefined && f.minToughness === f.maxToughness) return `${label} ${f.minPower}/${f.minToughness}`;

@@ -1,3 +1,4 @@
+import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
@@ -153,12 +154,13 @@ export function plotCostReduction(g: GameState, playerId: PlayerId): number {
 
 
 /** Types de terrain de base : un changelin n'en a aucun (seulement des types de créature). */
+const AUTRES_SUBTYPES = /^(aura|background|cartouche|case|class|curse|room|rune|saga|shard|shrine|attraction|blood|bobblehead|clue|contraption|equipment|food|fortification|gold|incubator|infinity|junk|lander|map|mutagen|powerstone|spacecraft|stone|treasure|vehicle|adventure|arcane|lesson|omen|trap)$/i;
 const LAND_SUBTYPES = /^(plains|island|swamp|mountain|forest|desert|gate|locus|cave|sphere|town|lair|mine|power-plant|tower|urza's)$/i;
 
 
 /** Ce sous-type peut-il être un type de créature (et donc venir d'un changelin) ? */
 export function isCreatureSubtype(subtype: string): boolean {
-  return !LAND_SUBTYPES.test(subtype) && !/^(creature|artifact|enchantment|land|planeswalker|battle|instant|sorcery|legendary|basic|snow|kindred|tribal)$/i.test(subtype);
+  return !LAND_SUBTYPES.test(subtype) && !AUTRES_SUBTYPES.test(subtype) && !/^(creature|artifact|enchantment|land|planeswalker|battle|instant|sorcery|legendary|basic|snow|kindred|tribal)$/i.test(subtype);
 }
 
 
@@ -166,7 +168,7 @@ export function isCreatureSubtype(subtype: string): boolean {
 export function isChangeling(g: GameState, card: CardInstance): boolean {
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[card.faceIndex];
-  return /^Changeling\b/m.test(face?.oracleText ?? data?.oracleText ?? "");
+  return RE_CHANGELIN.test(face?.oracleText ?? data?.oracleText ?? "");
 }
 
 
@@ -197,14 +199,22 @@ export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardIn
 export function typeLineHasCreatureType(typeLine: string, oracleText: string, subtype: string): boolean {
   // « Time Lord » (un seul type, 205.3m) : ni « Time » ni « Lord ».
   if (new RegExp(/^time lord$/i.test(subtype) ? "\\bTime Lord\\b" : `(?<!Time )\\b${subtype}\\b(?! Lord)`, "i").test(typeLine)) return true;
-  return isCreatureSubtype(subtype) && RE_CREATURE_KINDRED.test(typeLine) && /^Changeling\b/m.test(oracleText);
+  return isCreatureSubtype(subtype) && RE_CREATURE_KINDRED.test(typeLine) && RE_CHANGELIN.test(oracleText);
+}
+
+
+/** Les types de créature imprimés d'une carte (« * » : tous, Changelin). */
+export function typesDeCreatureImprimes(typeLine: string, oracleText: string): string[] {
+  if (!RE_CREATURE_KINDRED.test(typeLine)) return [];
+  if (RE_CHANGELIN.test(oracleText)) return ["*"];
+  return (typeLine.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).map((t) => t.replace("_", " ")).filter((t) => t && isCreatureSubtype(t));
 }
 
 
 /** Deux cartes partagent-elles un type de créature (Changelin compris) ? */
 export function sharesCreatureType(a: { typeLine: string; oracleText: string }, b: { typeLine: string; oracleText: string }): boolean {
   const types = (t: string) => (RE_CREATURE_KINDRED.test(t) ? (t.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).filter(Boolean) : []);
-  const changeling = (c: { typeLine: string; oracleText: string }) => RE_CREATURE_KINDRED.test(c.typeLine) && /^Changeling\b/m.test(c.oracleText);
+  const changeling = (c: { typeLine: string; oracleText: string }) => RE_CREATURE_KINDRED.test(c.typeLine) && RE_CHANGELIN.test(c.oracleText);
   const ta = types(a.typeLine);
   const tb = types(b.typeLine);
   if (changeling(a) && (changeling(b) || tb.length > 0)) return true;

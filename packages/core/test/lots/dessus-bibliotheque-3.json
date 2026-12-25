@@ -1,7 +1,7 @@
 {
  "lot": "dessus-bibliotheque-3",
  "titre": "Dessus de la bibliothèque : regarder ou révéler, prendre, ranger le reste",
- "moteur": 198,
+ "moteur": 230,
  "cartes": [
   {
    "carte": {
@@ -1513,11 +1513,13 @@
         "targets": [],
         "effects": [
          {
+          "type": "choixType"
+         },
+         {
           "type": "topLook",
           "who": "you",
           "count": 1,
-          "how": "reveal",
-          "choixType": true
+          "how": "reveal"
          },
          {
           "type": "topTake",
@@ -7107,17 +7109,13 @@
        "type": "topLook",
        "who": "you",
        "count": {
-        "q": {
-         "count": {
-          "kind": "permanents",
-          "filter": {
-           "types": [
-            "creature"
-           ],
-           "whose": "you",
-           "chosenType": true
-          }
-         }
+        "perPermanent": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "chosenType": "is"
         }
        },
        "how": "reveal",

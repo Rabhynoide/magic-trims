@@ -135,6 +135,24 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     const b = parseStaticLine(`As long as ${m[1]!}, ~ has ${m[3]!}`);
     if (when && b) return [{ kind: "preventDamage", bySelf: true, ...(m[2] ? { combat: true } : {}), when }, b];
   }
+  // Radiant Destiny : « Creatures you control of the chosen type get +1/+1. As long as you have the city's blessing, they also have vigilance. »
+  if ((m = /^(.+? of the chosen type) (get [+-]\d+\/[+-]\d+)\. as long as ([^,]+), they also (have .+)$/i.exec(l))) {
+    const a = parseStaticLine(`${m[1]!} ${m[2]!}`);
+    const b = parseStaticLine(`${m[1]!} ${m[4]!} as long as ${m[3]!}`);
+    if (a && b) return [a, b];
+  }
+  // Banner of Kinship : « As ~ enters, choose a creature type. ~ enters with a fellowship counter on it for each creature you control of the chosen type. »
+  if ((m = /^(as ~ enters, choose a creature type)\. (~ enters with .+)$/i.exec(l))) {
+    const a = parseStaticLine(m[1]!);
+    const b = parseStaticLine(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1));
+    if (a && b) return [a, b];
+  }
+  // Mephidross Vampire : « Each creature you control is a Vampire in addition to its other creature types and has "Whenever …". »
+  if ((m = /^(.+?) ((?:is|are) an? [A-Z][a-z]+|are [A-Z][a-z]+s) (in addition to (?:its|their) other creature types) and (?:has|have) (".+"|[a-z ]+)$/.exec(l))) {
+    const a = parseStaticLine(`${m[1]!} ${m[2]!} ${m[3]!}`);
+    const b = parseStaticLine(`${m[1]!.replace(/^Each creature\b/, "Creatures")} have ${m[4]!}`);
+    if (a?.kind === "layered" && b?.kind === "anthem") return [a, b];
+  }
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
   // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
   if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?)$/i.exec(l))) {
@@ -167,11 +185,19 @@ function onlyColoredMana(line: string): boolean {
   return /reduces only the amount of colored mana you pay|reducing only the amount of colored mana you pay/i.test(line);
 }
 
+/** Runed Stalactite, Undercover Skrull : « … gets +1/+1 and is every creature type » : la ligne sans ce morceau, plus tous les types (couche 4). */
+function tousLesTypes(line: string, opts: { noQuoted?: boolean }): StaticAbility | null {
+  const m = /^(.+?),? and is (?:every|all) creature types?\.?$/i.exec(line.trim());
+  if (!m) return null;
+  const st = parseStaticLineRaw(m[1]!.replace(/, ha(s|ve) /i, " and ha$1 "), opts);
+  return st && (st.kind === "attached" || st.kind === "conditionalSelf") ? { ...st, everyCreatureType: true } : null;
+}
+
 export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
   // Razorkin Needlehead : « This creature has first strike during your turn. » = « During your turn, this creature has first strike. » (même condition « pendant ton tour »).
   const during = /^(~|this (?:creature|permanent|artifact|enchantment)) (has|gets) ([^,."]+?) during your turn\.?$/i.exec(line.trim());
   if (during) line = `During your turn, ${during[1]!.toLowerCase()} ${during[2]!.toLowerCase()} ${during[3]!}`;
-  const read = parseStaticLineRaw(line, opts);
+  const read = parseStaticLineRaw(line, opts) ?? tousLesTypes(line, opts);
   if (read) return read;
   // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
   const word = /^(?!Revolt\b|Metalcraft\b|Max speed\b)[A-Z][A-Za-z'!?,.]*(?: [A-Za-z'!?,.]+)* — (.+)$/.exec(line);
@@ -391,11 +417,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it. » ; « Each other creature you control enters with an additional +1/+1 counter on it. »
   // Curator Beastie : « Colorless creatures you control enter with two additional +1/+1 counters on them. »
   // Gorma, the Gullet : « … enter with an additional +1/+1 counter on them for each creature that died under your control this turn » (décompte lu avant l'arrivée, 614.1c).
-  if ((m = /^(?:each )?(.+?) you control enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on (?:it|them)(?: for each (.+))?$/i.exec(l))) {
+  if ((m = /^(?:each )?(.+?) you control( of the chosen type)? enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on (?:it|them)(?: for each (.+))?$/i.exec(l))) {
     const filter = parsePermanentGroup(m[1]!, "you");
-    const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
-    const per = m[4] ? parseCount(m[4]) : undefined;
-    if (filter && (!m[4] || per)) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n, ...(per ? { per } : {}) };
+    const n = { an: 1, one: 1, two: 2, three: 3 }[m[3]!.toLowerCase()]!;
+    const per = m[5] ? parseCount(m[5]) : undefined;
+    if (filter && (!m[5] || per)) return { kind: "othersEnterWithCounters", filter: m[2] ? { ...filter, chosenType: true } : filter, counter: counterKey(m[4]!), count: n, ...(per ? { per } : {}) };
   }
   // Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. »
   if ((m = /^as an? (.+?) you control enters, it becomes an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature in addition to its other types$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
@@ -1637,6 +1663,15 @@ function parseLayered(l: string): StaticAbility | null {
   if ((m = /^(.+?) are every creature type(?:\. The same is true for creature spells you control and creature cards you own that aren't on the battlefield)?\.?$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
     return filter ? { kind: "layered", filters: [filter], everyCreatureType: true } : null;
+  }
+  // Mistform Ultimus : hors du champ de bataille, `RE_CHANGELIN` (604.3).
+  if (/^~ is every creature type$/i.test(l)) return { kind: "layered", filters: [{ types: [], whose: "all", self: true }], everyCreatureType: true };
+  // Arcane Adaptation : « Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature
+  // cards you own that aren't on the battlefield. » ; Conspiracy : sans « in addition », ce type remplace les autres (205.1a, 205.1b).
+  if ((m = /^(.+?) are the chosen (?:creature )?type( in addition to their other (?:creature )?types)?(\. The same is true for creature spells you control and creature cards you own that aren't on the battlefield)?$/i.exec(l)) && (m[3] || !m[2] || /creature type/i.test(l))) {
+    const filters = m[1]!.split(/ and (?=nontoken )/i).map((x) => parsePermanentSubject(x));
+    if (!filters.every((x): x is PermFilter => !!x)) return null;
+    return { kind: "layered", filters, addSubtypes: "chosen", ...(m[2] ? {} : { remplaceTypesCreature: true }), ...(m[3] ? { sortsAussi: true } : {}) };
   }
   // « … are Forest lands in addition to their other types », « Each land is a Swamp in addition to its other land types ».
   if ((m = /^(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {

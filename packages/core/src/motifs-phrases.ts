@@ -21,3 +21,6 @@ export const RE_SORTIE_DU_CHAMP_DE_BATAILLE = /^~ leaves the battlefield$/i;
 export const RE_BONUS_DE_COUT_ET_EFFET = /^\+\s*((?:\{[^}]+\})+)\s*—\s*(.+)$/;
 /** Fin d'un groupe : « … you control » / « … your opponents control ». */
 export const RE_SUFFIXE_QUI_CONTROLE = / (?:you control|your opponents control|an opponent controls|you don't control)$/i;
+
+/** Le texte qui donne tous les types de créature à une carte, dans toutes les zones : Changelin (702.73a), Mistform Ultimus. */
+export const RE_CHANGELIN = /^(?:Changeling\b|[^\n"]+ is every creature type \(even if)/m;

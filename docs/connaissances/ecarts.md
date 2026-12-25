@@ -101,6 +101,11 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- 205.3m type de créature choisi pendant la partie (`choixType`, PR 948) : la liste ne propose que les types présents dans la partie, alors que la règle permet n'importe quel type ; un type absent ne changerait presque jamais rien.
+- 613.1d « creature cards you own that aren't on the battlefield » (Conspiracy, Arcane Adaptation, Leyline of Transformation, Rukarumel, Maskwood Nexus) : les créatures en jeu et les sorts lancés ont le type, pas les cartes en main, bibliothèque, cimetière ou exil (PR 948).
+- 608.2d sort qui commence par « Choose a creature type » (Distant Melody, Kindred Summons) : le type est choisi en lançant le sort, au lieu de sa résolution (antérieur à la PR 948).
+- 608.2h Mana Echoes : si la créature arrivée a quitté le jeu avant la résolution et n'existe plus (jeton), le décompte vaut 0 au lieu de ses derniers types connus (PR 948).
+- Holy Frazzle-Cannon : équipée sur la créature d'un adversaire, elle ne touche que vos créatures du même type (PR 948).
 - 603.2c Ob Nixilis, Captive Kingpin : « one or more opponents each lose exactly 1 life » ne déclenche qu'une fois par passage de déclencheurs ; deux pertes de 1 PV du même adversaire dans des passages distincts déclenchent deux fois, et des pertes simultanées de plusieurs adversaires une seule fois (PR du deck Nekusar, cartes simples).
 - 701.66b Terrapliage : l'événement « whenever a player earthbends » n'est pas émis (aucune carte du deck Toph ne le lit) ; la capacité retardée de retour de 701.66a est lue (PR du deck Toph, cartes simples).
 - 510.3 / 117.3 étape des blessures de combat : après les dernières blessures, les adversaires du joueur actif n'ont pas d'arrêt possible (seulement entre les deux étapes de l'initiative, avec l'arrêt « Bloqueurs », ou si une capacité se déclenche) ; même limite que 117.4 (`regles/priorite-et-pile.md`) pour la fin du combat et les phases principales (PR 935).

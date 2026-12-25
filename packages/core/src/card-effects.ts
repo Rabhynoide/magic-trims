@@ -102,7 +102,11 @@ function fromContinuous(g: GameState, e: ContinuousEffect): CardEffectInfo[] {
       return e.mod.keywords.map((k) => ({ ...base, kind: "lose" as const, badge: `✕ ${keywordLabelFr(k)}`, label: `Perd : ${keywordLabelFr(k)}` }));
     case "ability":
       return [{ ...base, kind: "ability", badge: "Capacité", label: `Gagne la capacité : ${e.mod.text}` }];
+    case "typesTerrain":
+      return [{ ...base, kind: "type", badge: e.mod.types.join(" "), label: `Devient : ${e.mod.types.join(" ")}` }];
     case "addSubtypes":
+      if (e.mod.allCreatureTypes) return [{ ...base, kind: "type", badge: "Tous les types", label: "Tous les types de créature" }];
+      if (e.mod.subtypes.length === 0) return [{ ...base, kind: "type", badge: "Aucun type", label: "Aucun type de créature" }];
       return [{ ...base, kind: "type", badge: e.mod.subtypes.join(" "), label: `Devient aussi : ${e.mod.subtypes.join(" ")}` }];
     default:
       return [];

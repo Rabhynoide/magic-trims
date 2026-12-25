@@ -225,6 +225,8 @@ type EffectMod =
   | { kind: "loseKeywords"; keywords: string[] }
   /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
   | { kind: "addSubtypes"; subtypes: string[]; /** Otherworldly Escort : « It's a Spirit Detective. (It's no longer a Human.) » : ils remplacent ses types de créature (205.1b). */ replaceCreatureTypes?: boolean; /** Mirror Entity : « … and gain all creature types » (205.3m : tous les types de créature). */ allCreatureTypes?: boolean }
+  /** Couche 4 : devient de ces types de terrain (Sea Snidd) ; sans `enPlus`, ils remplacent les siens et il perd ses capacités imprimées (305.7). */
+  | { kind: "typesTerrain"; types: string[]; enPlus?: boolean }
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
   /** Couche 4 : gagne ces types de carte en plus des siens (Liquimetal Torque : « becomes an artifact in addition to its other types »), 205.1b. */
@@ -728,7 +730,7 @@ export interface CardInstance {
   /** Carpet of Flowers : dernier tour où une capacité de cette carte a ajouté du mana en se résolvant (« if you haven't added mana with this ability this turn »). */
   manaAddedTurn?: number;
   /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */
-  sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[] };
   /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */
   spellCopy?: boolean;
   /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
@@ -769,6 +771,8 @@ export interface LastKnown {
   copie?: { dataId: string; faceIndex: number };
   /** Sa force et son endurance, si c'était une créature. */
   stats?: { power: number; toughness: number };
+  /** Ses types de créature (« * » : tous), si c'était une créature. */
+  typesCreature?: string[];
 }
 
 export interface StackAbility {
@@ -797,7 +801,7 @@ export interface StackAbility {
   /** Données de la carte de l'événement (Ashling copie l'Élémental sacrifié). */
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
-  sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[] };
   /** Wonderscape Sage : le terrain sacrifié ou renvoyé pour le coût avait un type de terrain non de base (dernière information connue, 608.2h). */
   sacrificedNonbasicLandType?: boolean;
   /** Coin of Fate : les cartes exilées du cimetière pour le coût (« the exiled cards »). */
@@ -835,7 +839,7 @@ export interface StackAbility {
   /** Vesuvan Duplimancy : la seule cible du sort de l'événement (« a spell that targets only a single creature …, that creature »). */
   eventCibleId?: CardInstanceId;
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
-  eventStats?: { power: number; toughness: number };
+  eventStats?: { power: number; toughness: number; typesCreature?: string[] };
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
   /** Le journal annoncera la capacité avec sa cible quand le joueur la choisit (déclencheur à cibles à choisir). */

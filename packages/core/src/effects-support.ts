@@ -121,6 +121,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^(?:[A-Z][\w' ]+ — )?as an additional cost to cast this spell, you may remove any number of \+1\/\+1 counters from among creatures you control\. This spell costs \{\d+\} less to cast for each counter removed this way\.?$/i.test(line)) return { title: "Coût additionnel : retirer des marqueurs", status: "auto" };
   // Gorex : exiler des cartes de créature de son cimetière pour payer {2} de moins chacune (`castSpell`, `exileCost`).
   if (/^as an additional cost to cast this spell, you may exile any number of [a-z]+ cards from your graveyard\. This spell costs \{\d+\} less to cast for each card exiled this way\.?$/i.test(line)) return { title: "Coût additionnel : exiler des cartes du cimetière", status: "auto" };
+  // Caller of the Hunt : le type est choisi en lançant le sort (`chooseTypeOf`).
+  if (/^as an additional cost to cast this spell, choose a creature type\.?$/i.test(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   // Thieving Skydiver : « Kicker {X}. X can't be 0. » (`kickerInfo().minX`).

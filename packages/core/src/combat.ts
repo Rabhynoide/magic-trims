@@ -4,7 +4,7 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature } from "./statics.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -644,8 +644,8 @@ function canBlockIn(g: GameState, card: CardInstance, attacker?: CardInstance): 
 }
 
 /** Le permanent sur le point d'être sacrifié, tel qu'il est (608.2h : « the sacrificed creature's power », « the mana value of the sacrificed permanent »). Force et endurance 0 si ce n'est pas une créature. */
-export function sacrificedInfo(g: GameState, card: CardInstance): { power: number; toughness: number; manaValue: number } {
-  return { ...(card.zone !== "battlefield" || isCreature(g, card) ? creatureStats(g, card) : { power: 0, toughness: 0 }), manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0) };
+export function sacrificedInfo(g: GameState, card: CardInstance): { power: number; toughness: number; manaValue: number; typesCreature?: string[] } {
+  return { ...(card.zone !== "battlefield" || isCreature(g, card) ? creatureStats(g, card) : { power: 0, toughness: 0 }), manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0), ...(isCreature(g, card) ? { typesCreature: typesDeCreature(g, card) } : {}) };
 }
 
 /** Les valeurs d'un objet, où qu'il soit : permanent (couches), carte d'une autre zone (valeurs imprimées), sort sur la pile (202.3e : le X choisi compte). */

@@ -33,9 +33,16 @@ import { lirePermissionExil } from "./permission-exil.js";
 import { lireKicker } from "./kicker.js";
 import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireCiblesEnNombre } from "./cibles-en-nombre.js";
+import { lireTypeAuChoix, lireTypesCreature } from "./types-creature.js";
 import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
 
+/** Relit la phrase réécrite par tous les autres lecteurs. */
+const autresLecteurs = () => LECTEURS.filter((l) => l !== lireTypes && l !== lireAuChoix);
+const lireTypes: Lecteur = lireTypesCreature(autresLecteurs);
+const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
+
 export const LECTEURS: Lecteur[] = [
+  lireAuChoix,
   lireKicker,
   lireDessus,
   lireTete,
@@ -64,6 +71,7 @@ export const LECTEURS: Lecteur[] = [
   lirePermissionExil,
   lireLancerGratuit,
   lirePlafondMarqueurs,
+  lireTypes,
   lireCiblesEnNombre,
   lireContresortsDernierRecours,
 ];
