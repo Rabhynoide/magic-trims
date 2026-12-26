@@ -58,8 +58,9 @@ export const GAINS = {
 
 /**
  * Elo de la Campagne (docs/progression-elo.md). Calculé sur les parties Campagne seulement.
- * Les Elo des niveaux de bot sont FIXES et provisoires : à remplacer par les résultats de la série de mesure
- * (`scripts/bots/classement.mts niveaux`).
+ * Les Elo des niveaux de bot sont FIXES. Mesurés le 26/12 (150 parties à 4 niveaux, moteur 255, `scripts/bots/classement.mts niveaux`) :
+ * facile 1000, moyen 1400, difficile 1490, expert 1490 sur l'échelle de la mesure. Calage : le niveau Moyen (celui par défaut) vaut 1000, l'Elo de départ d'un joueur ;
+ * on garde les écarts mesurés (facile −400, difficile +90). Expert et difficile ne se départagent pas à cette précision : expert = difficile + 25 pour garder l'ordre.
  */
 export const ELO = {
   depart: 1000,
@@ -69,5 +70,5 @@ export const ELO = {
   partiesProvisoires: 10,
   kProvisoire: 40,
   k: 20,
-  niveauxBot: { facile: 800, moyen: 1000, difficile: 1200, expert: 1400 } as Record<"facile" | "moyen" | "difficile" | "expert", number>,
+  niveauxBot: { facile: 600, moyen: 1000, difficile: 1090, expert: 1115 } as Record<"facile" | "moyen" | "difficile" | "expert", number>,
 };
