@@ -6,7 +6,7 @@
 // - Paires : mêmes decks et mêmes tirages joués deux fois, les bots échangeant leurs places (la chance s'annule en partie).
 // - Arrêt automatique quand l'écart est net (test séquentiel, 5 % de risque), sinon à --paires (défaut 1000).
 // Le bot de l'ancienne version joue avec le moteur de règles présent : seul le bot diffère (bot*.ts et ia/).
-// Options : --ancien REF (défaut origin/main) · --joueurs 2..5 (défaut 2) · --gain 5 (points
+// Options : --ancien REF (défaut origin/main) · --jugement NOM (note des positions du nouveau bot, `JUGEMENTS` de ia/evaluation.ts ; défaut : celle de l'appli) · --joueurs 2..5 (défaut 2) · --gain 5 (points
 //   de victoire en plus à détecter) · --paires N · --decks A,B / --exclure C (préconstruits à 100 % auto) · --graine S · --fils N ·
 //   --delai S · --duree-partie S · --max-tours N · --max-actions N · --duree-max MINUTES · --rapport-seul
 // Reprise : relancer la même commande (même --sortie).
@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { deckSupport, foldName, type SimDeck } from "../../packages/core/src/index.ts";
+import { deckSupport, foldName, JUGEMENTS, type SimDeck } from "../../packages/core/src/index.ts";
 import { allPreconSpecs, engineCommit, engineVersion, loadDecks, newSlot, root, runGame } from "./commun.mts";
 import { commitDe, extraireAncien, type Reglages } from "./duel-bots.mts";
 import { arret, elo, partNouveau, placesNouveau, planPaires, PAIRES_MIN, type Bilan } from "./duel-logique.mts";
@@ -30,7 +30,8 @@ const outDir: string = outDirOpt;
 mkdirSync(outDir, { recursive: true });
 const fichierJsonl = join(outDir, "duel.jsonl"), fichierConfig = join(outDir, "duel.json");
 
-const reglages: Reglages = { bot: (opt("bot") ?? "evalue") as Reglages["bot"], manches: num("manches", 2) };
+const reglages: Reglages = { bot: (opt("bot") ?? "evalue") as Reglages["bot"], manches: num("manches", 2), ...(opt("jugement") ? { jugement: opt("jugement") } : {}) };
+if (reglages.jugement !== undefined && !Object.hasOwn(JUGEMENTS, reglages.jugement)) throw new Error(`--jugement attend ${Object.keys(JUGEMENTS).join(", ")}.`);
 if (!["recherche", "evalue"].includes(reglages.bot)) throw new Error("--bot attend recherche ou evalue.");
 const joueurs = num("joueurs", 2), graine = num("graine", 1234), paires = num("paires", 1000), gain = num("gain", 5) / 100;
 if (joueurs < 2 || joueurs > 5) throw new Error("--joueurs : de 2 à 5.");
@@ -56,13 +57,13 @@ const decks: SimDeck[] = (await loadDecks(specs, true)).decks.filter((d) => { co
 if (decks.length < joueurs) throw new Error(`Il faut au moins ${joueurs} decks (${decks.length} trouvés).`);
 
 // --- Réglages du dossier -----------------------------------------------------------------------------
-interface Config { ancien: string; nouveau: string; bot: string; manches: number; joueurs: number; graine: number; gain: number; decks: string[]; moteur: string; commit: string; date: string }
+interface Config { ancien: string; nouveau: string; bot: string; manches: number; jugement?: string; joueurs: number; graine: number; gain: number; decks: string[]; moteur: string; commit: string; date: string }
 const ancienne = existsSync(fichierConfig) ? (JSON.parse(readFileSync(fichierConfig, "utf8")) as Config) : undefined;
 // À la reprise, l'ancienne version reste celle du début même si la branche (origin/main) a avancé.
 const ancien = ancienne && opt("ancien") === undefined ? ancienne.ancien : commitDe(opt("ancien") ?? "origin/main");
 const config: Config = { ancien, nouveau: empreinteBot(), ...reglages, joueurs, graine, gain, decks: decks.map((d) => d.name), moteur: engineVersion(), commit: engineCommit(), date: new Date().toISOString() };
 if (ancienne) {
-  const cles = ["ancien", "nouveau", "bot", "manches", "joueurs", "graine", "gain", "decks", "moteur"] as const;
+  const cles = ["ancien", "nouveau", "bot", "manches", "jugement", "joueurs", "graine", "gain", "decks", "moteur"] as const;
   const change = cles.filter((k) => JSON.stringify(ancienne[k]) !== JSON.stringify(config[k]));
   if (change.length) throw new Error(`Ce dossier contient un autre duel (diffère : ${change.join(", ")}) : utilise un autre --sortie.`);
 } else writeFileSync(fichierConfig, JSON.stringify(config, null, 1));
@@ -88,7 +89,7 @@ function ecrireRapport(): void {
   const md = [
     `# Duel : bot présent contre bot de ${config.ancien}`, "",
     `**Verdict : ${resume(b)}.**`, "",
-    `Bot ${config.bot}${config.bot === "recherche" ? `, ${config.manches} manches par décision` : ""}, ${config.joueurs} joueurs, ${config.decks.length} decks, graine ${config.graine}, moteur ${config.moteur} (${config.commit}).`,
+    `Bot ${config.bot}${config.bot === "recherche" ? `, ${config.manches} manches par décision` : ""}${config.jugement ? `, jugement « ${config.jugement} » pour le nouveau` : ""}, ${config.joueurs} joueurs, ${config.decks.length} decks, graine ${config.graine}, moteur ${config.moteur} (${config.commit}).`,
     `Seuil du test : +${pct(config.gain)} de victoires (risque d'erreur 5 %) ; au moins ${PAIRES_MIN} paires avant de conclure. Un gain réel plus petit que ce seuil peut être jugé « pas de gain ».`, "",
     `- ${jouees.length} parties jouées, ${secondes.toFixed(1).replace(".", ",")} s de calcul par partie en moyenne.`,
     `- ${identiques} paire(s) où les deux parties se sont déroulées à l'identique (les deux bots y jouent pareil).`,

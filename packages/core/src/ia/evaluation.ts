@@ -12,12 +12,13 @@
  *
  * Les poids sont regroupés dans `EvalWeights` pour être réglés plus tard (étape 4 : variantes jouées entre elles).
  */
-import { creatureStats, hasKeyword, isCreature, type CombatKeyword } from "../combat.js";
+import { cantAttack, cantBlock, creatureStats, hasKeyword, isCreature, type CombatKeyword } from "../combat.js";
 import { withLayerScope } from "../layers.js";
 import { evaluateOutcome } from "../modes.js";
-import { cardTypeLine } from "../statics.js";
+import { cardTypeLine, staticsOf } from "../statics.js";
 import { abilitiesOfCard } from "../triggers.js";
 import type { CardInstance, GameState, PlayerId } from "../types.js";
+import { abilityWorth, manaWorth, sagaFactor, staticWorth } from "./valeur-cartes.js";
 
 export interface EvalWeights {
   /** Points de vie utiles : un terme linéaire (chaque PV compte) et un terme logarithmique (les derniers comptent plus). */
@@ -48,6 +49,10 @@ export interface EvalWeights {
   deckOutTurns: number;
   /** « Température » des parts de victoire : plus elle est haute, plus les parts sont proches. */
   temperature: number;
+  /** Jugement des capacités (`valeur-cartes.ts`) : poids de ce qu'un permanent rapporte à chaque tour de table (nombre de tours espérés) ; 0 : l'ancien jugement, sans les capacités. */
+  abilities: number;
+  /** Part d'un terrain que vaut le mana d'une autre source (pierre, créature à mana), lu par `manaWorth` ; 0 : l'ancien jugement, qui ne voyait pas les « {T}: Add … » simples. */
+  manaSources: number;
 }
 
 export const DEFAULT_WEIGHTS: EvalWeights = {
@@ -69,6 +74,19 @@ export const DEFAULT_WEIGHTS: EvalWeights = {
   deckOut: 5,
   deckOutTurns: 3,
   temperature: 12,
+  abilities: 0,
+  manaSources: 0,
+};
+
+/**
+ * Les jugements connus, pour les comparer en duel (`scripts/bots/duel.mts --jugement NOM`) : « classique » est celui des bots de
+ * l'appli tant qu'un duel n'a pas montré mieux.
+ */
+export const JUGEMENTS: Record<string, EvalWeights> = {
+  classique: DEFAULT_WEIGHTS,
+  mana: { ...DEFAULT_WEIGHTS, manaSources: 1 },
+  capacites: { ...DEFAULT_WEIGHTS, abilities: 1.8 },
+  complet: { ...DEFAULT_WEIGHTS, abilities: 1.8, manaSources: 1 },
 };
 
 /** Bonus d'un mot-clé, en équivalent de force (proportionnel à la force pour ceux qui multiplient les blessures). */
@@ -163,6 +181,67 @@ function permanentValue(g: GameState, card: CardInstance, w: EvalWeights): { val
   return { value, power, land: /\bLand\b/.test(type) || source };
 }
 
+/**
+ * La part de l'avenir sur laquelle un joueur peut compter : ses capacités ne rapportent que s'il survit. Un joueur qui perd ses
+ * points de vie en deux attaques ne garde pas un moteur de pioche à l'abri au lieu de bloquer avec.
+ */
+function future(life: number, incoming: number): number {
+  return Math.min(1, life / (1 + 3 * incoming));
+}
+
+/** Une créature qu'une Aura neutralise (« can't attack or block », « doesn't untap ») : la valeur qui lui reste. */
+const NEUTRALIZED = 0.25;
+
+/** Les créatures neutralisées par une Aura ou un Équipement. Les restrictions ne se cherchent que là : elles coûtent cher à lire. */
+function neutralizedHosts(g: GameState): Set<string> {
+  const hosts = new Set<string>();
+  for (const owner of g.turnOrder) {
+    for (const cid of g.players[owner]!.zones.battlefield) {
+      const aura = g.cards[cid]!;
+      const host = aura.attachedTo ? g.cards[aura.attachedTo] : undefined;
+      if (!host || host.zone !== "battlefield" || hosts.has(host.instanceId) || !isCreature(g, host)) continue;
+      const locked = host.tapped && staticsOf(g, aura).some((s) => s.kind === "doesntUntap" && s.attached);
+      if (locked || (cantBlock(g, host) && cantAttack(g, host))) hosts.add(host.instanceId);
+    }
+  }
+  return hosts;
+}
+
+/** Comme `permanentValue`, avec à part ce que rapporteront ses capacités dans la suite de la partie (`engine`, voir `EvalWeights.abilities`). `mana` : ce que vaut la source, en terrains. */
+function judgedValue(g: GameState, card: CardInstance, w: EvalWeights, neutralized: boolean): { value: number; power: number; mana: number; engine: number } {
+  const type = cardTypeLine(g, card);
+  const land = /\bLand\b/.test(type);
+  const abilities = card.faceDown ? null : abilitiesOfCard(g, card);
+  const source = w.manaSources > 0;
+  const mana = abilities && source ? manaWorth(g.cardData[card.cardId], card.faceIndex, abilities) : 0;
+  let engine = 0;
+  if (abilities && w.abilities > 0) {
+    const worth = abilityWorth(abilities);
+    const saga = card.counters.lore ? sagaFactor(abilities, card.counters.lore) : 1;
+    engine = (w.abilities * worth.perRound + worth.once) * saga + staticWorth(staticsOf(g, card));
+  }
+  // Un terrain qui se sacrifie pour en chercher un autre vaut un peu moins qu'un terrain qui produit : le bot doit s'en servir.
+  if (land && !isCreature(g, card)) return { value: 0, engine: abilities ? Math.max(0, 0.5 * w.abilities * abilityWorth(abilities).perRound) : 0, power: 0, mana: !source ? 1 : mana > 0 ? Math.max(1, mana) : 0.8 };
+  const base = permanentValue(g, card, w);
+  let { value, power } = base;
+  if (isCreature(g, card)) {
+    // Protection : elle vaut ce qu'elle protège.
+    if (hasKeyword(g, card, "Indestructible") || hasKeyword(g, card, "Hexproof")) value += 0.15 * Math.max(0, value + engine - 3);
+    if (neutralized) {
+      value *= NEUTRALIZED;
+      power = 0;
+    }
+  } else if (!/\b(?:Planeswalker|Battle)\b/.test(type)) {
+    // Le coût de mana n'est plus qu'un indice, à côté de ce que font ses capacités.
+    if (w.abilities > 0) value *= 0.6;
+    const data = g.cardData[card.cardId];
+    // Un Véhicule au repos : la créature qu'il devient quand on le pilote.
+    if (/\bVehicle\b/.test(type)) value += 0.4 * (Number(data?.power) || 0) + 0.2 * (Number(data?.toughness) || 0);
+  }
+  // Un permanent gênant pour son contrôleur ne vaut pas moins que rien.
+  return { value: Math.max(0.1, value), engine: Math.max(0.1 - value, engine), power, mana: land ? Math.max(1, mana) : source ? w.manaSources * mana : base.land ? 1 : 0 };
+}
+
 /** La force de chaque joueur, détaillée. */
 export function assessPlayers(g: GameState, w: EvalWeights = DEFAULT_WEIGHTS): Record<PlayerId, PlayerAssessment> {
   // La note ne fait que lire la partie : les caractéristiques de chaque permanent ne sont calculées qu'une fois.
@@ -176,18 +255,21 @@ function assessPlayersIn(g: GameState, w: EvalWeights): Record<PlayerId, PlayerA
   const offense: Record<PlayerId, number> = {};
   const partial: Record<PlayerId, Omit<PlayerAssessment, "incoming" | "value">> = {};
   // Les permanents de chaque contrôleur, où qu'ils soient rangés (un permanent volé reste dans la liste de son propriétaire).
-  const boards: Record<PlayerId, { board: number; lands: number; power: number }> = {};
-  for (const id of g.turnOrder) boards[id] = { board: 0, lands: 0, power: 0 };
+  const boards: Record<PlayerId, { board: number; engine: number; lands: number; power: number }> = {};
+  for (const id of g.turnOrder) boards[id] = { board: 0, engine: 0, lands: 0, power: 0 };
+  const judged = w.abilities > 0 || w.manaSources > 0;
+  const neutralized = judged ? neutralizedHosts(g) : undefined;
   for (const owner of g.turnOrder) {
     for (const cid of g.players[owner]!.zones.battlefield) {
       const card = g.cards[cid]!;
       const b = boards[card.controllerId];
       if (!b) continue;
-      const v = permanentValue(g, card, w);
+      const v = neutralized ? judgedValue(g, card, w, neutralized.has(cid)) : permanentValue(g, card, w);
       b.board += v.value;
+      if ("engine" in v) b.engine += v.engine;
       // Une créature engagée ne menace qu'une fois dégagée : elle compte un peu moins.
       b.power += card.tapped ? 0.75 * v.power : v.power;
-      if (v.land) b.lands++;
+      b.lands += "mana" in v ? v.mana : v.land ? 1 : 0;
     }
   }
   for (const id of g.turnOrder) {
@@ -207,6 +289,7 @@ function assessPlayersIn(g: GameState, w: EvalWeights): Record<PlayerId, PlayerA
     // Menace reçue : chaque adversaire en lice répartit sa force entre ses propres adversaires.
     const foes = alive.filter((o) => o !== id && !sameTeam(g, o, id));
     const incoming = foes.reduce((n, o) => n + offense[o]! / Math.max(1, alive.filter((x) => x !== o && !sameTeam(g, x, o)).length), 0);
+    me.board += boards[id]!.engine * future(me.effectiveLife, incoming);
     let value = 0;
     if (me.alive) {
       value += w.lifeLinear * me.effectiveLife + w.life * Math.log1p(me.effectiveLife);
