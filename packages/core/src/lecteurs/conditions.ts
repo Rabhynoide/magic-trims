@@ -41,6 +41,13 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Legates (« If an opponent controls an Island and you control a Mountain, you may cast this spell without paying its mana cost. »),
+  // Patrician's Scorn (« If you've cast another white spell this turn, … ») : coût alternatif gratuit sous une condition (118.9).
+  if ((m = /^if (.+?), you may cast (?:~|this (?:spell|creature|permanent)) without paying its mana cost$/i.exec(s)) && !/\bcommander\b/i.test(m[1]!) && (cond = parseStaticCondition(m[1]!))) {
+    result.alternativeCost = "{0}";
+    result.alternativeIfCond = cond;
+    return true;
+  }
   // Invigorate : « If you control a Forest, rather than pay ~'s mana cost, you may have an opponent gain 3 life. »
   if ((m = /^if you control an? (.+?), rather than pay ~'s mana cost, you may have an opponent gain (\d+) life$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
     result.alternativeCost = "{0}";
@@ -445,6 +452,11 @@ export function lireConditions(c: Lecture): boolean {
   // Cloud, Ex-SOLDIER : « Then if ~ has power 7 or greater, create two Treasure tokens. » (la force de la source à la résolution, `ifCond`).
   if ((m = /^(?:then )?if ~ has power (\d+) or greater, (.+)$/i.exec(s))) {
     c.pendingCond = { from: result.effects.length, cond: { kind: "selfPower", min: parseInt(m[1]!, 10) } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // Coveted Prize, Cecily : « If you have a full party, you may cast a spell … without paying its mana cost. » : condition de `parseStaticCondition`, vérifiée à la résolution (`ifCond`) ; le lancer est lu par `lancer-gratuit.ts`.
+  if ((m = /^(?:then )?if (.+?), (you may (?:cast|play(?! the exiled card)) .+ without paying (?:its|their) mana costs?)$/i.exec(s)) && !/^(?:it's|that|the exiled|they're)\b/i.test(m[1]!) && (cond = parseStaticCondition(m[1]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).

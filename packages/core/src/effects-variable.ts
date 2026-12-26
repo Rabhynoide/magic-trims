@@ -116,7 +116,7 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   const plusDeTerrains = /^the number of (players|opponents) who control more lands than you$/i.exec(t);
   if (plusDeTerrains) return { q: { playersMoreLands: /^opp/i.test(plusDeTerrains[1]!) ? "opponents" : true } };
   // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).
-  if (/^the damage dealt$/i.test(t) && lastTarget < 0) return "event";
+  if (/^(?:the damage dealt|that damage)$/i.test(t) && lastTarget < 0) return "event";
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
   // Narset of the Ancient Way : la carte défaussée par la capacité (carte de l'événement de la capacité réflexe).
   if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };

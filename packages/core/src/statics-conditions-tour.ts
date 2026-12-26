@@ -104,6 +104,10 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
     const n = nombre(m[2]!)!;
     return { kind: "player", whose: /^a$/i.test(m[1]!) ? "someone" : "everyone", stat: /life/i.test(m[4]!) ? "life" : "hand", ...(/^more$/i.test(m[3]!) ? { min: n } : { max: n }) };
   }
+  // Howltooth Hollow : « each player has no cards in hand » ; Shelldock Isle : « a library has twenty or fewer cards in it » ; Cecily : « you have eleven or more cards in your hand ».
+  if (/^each player has no cards in hand$/i.test(t)) return { kind: "player", whose: "everyone", stat: "hand", max: 0 };
+  if ((m = /^a library has (\w+) or fewer cards in it$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "someone", stat: "library", max: nombre(m[1]!)! };
+  if ((m = /^you have (\w+) or more cards in your hand$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "hand", min: nombre(m[1]!)! };
   if ((m = /^you have more (life|cards in hand) than (an|each) opponent$/i.exec(t))) return { kind: "plusQue", stat: /life/i.test(m[1]!) ? "life" : "hand", que: /^an$/i.test(m[2]!) ? "opponent" : "eachOpponent" };
   if (/^you have the most life or (?:are )?tied for (?:the )?most life$/i.test(t)) return { kind: "plusQue", stat: "life", que: "tied" };
 

@@ -828,7 +828,7 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
  * spell's mana cost » d'une carte de permanent (coût alternatif imprimé, 118.9), ou `null`. Seule cette ligne est lue comme un sort.
  */
 export function printedAlternativeLine(oracleText: string): string | null {
-  return oracleText.split("\n").find((l) => /^you may pay .+ rather than pay (?:this spell's|~'s|[A-Z][^,.]*'s) mana cost\.?$/i.test(l)) ?? null;
+  return oracleText.split("\n").find((l) => /^you may pay .+ rather than pay (?:this spell's|~'s|[A-Z][^,.]*'s) mana cost\.?$/i.test(l) || /^if [^.]+, you may cast (?:~|this (?:spell|creature|permanent)|[A-Z][^,.]*) without paying its mana cost\.?$/i.test(l)) ?? null;
 }
 
 export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo, kick: KickState = card): SpellEffects | null {

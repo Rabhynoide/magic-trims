@@ -12,6 +12,7 @@ import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureT
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
+import { staticConditionHolds } from "./statics-conditions.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
@@ -195,6 +196,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Snuff Out : le coût alternatif en PV demande de contrôler un permanent (un Marais) et d'avoir assez de PV (119.4).
     if (alternative && effects?.alternativeIfControls && !actor.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfControls!, actor.id))) {
       throw new ActionError(`Il faut contrôler un(e) ${permanentLabel({ ...effects.alternativeIfControls, controller: undefined })} pour lancer ce sort à ce coût.`);
+    }
+    // Legates, Patrician's Scorn : la condition du coût alternatif gratuit doit tenir au lancement.
+    if (alternative && effects?.alternativeIfCond && !staticConditionHolds(g, effects.alternativeIfCond, card)) {
+      throw new ActionError("La condition pour lancer ce sort sans payer son coût n'est pas remplie.");
     }
     if (alternative && effects?.alternativeIfOnBattlefield && g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfOnBattlefield!.filter, actor.id)).length < effects.alternativeIfOnBattlefield.atLeast) {
       throw new ActionError(`Il faut au moins ${effects.alternativeIfOnBattlefield.atLeast} ${permanentLabel(effects.alternativeIfOnBattlefield.filter)} sur le champ de bataille pour lancer ce sort à ce coût.`);
