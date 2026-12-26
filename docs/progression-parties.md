@@ -15,7 +15,8 @@ Déclaré par l'hôte de la table à la fin de la partie : `verserGains({id: gam
 | Cas | Issue de chaque humain | Pièces |
 |---|---|---|
 | Partie finie, vainqueur(s) | victoire (équipiers compris) / défaite | barème |
-| Concession en jeu (`concede`) | abandon, même si son équipe gagne | 0 |
+| Concession demandée par le joueur (`concede`, relevée par l'hôte dans `record.conceders`) | abandon, même si son équipe gagne | 0 |
+| Joueur éliminé (points de vie, bibliothèque vide…) | défaite (le moteur pose `hasConceded` à tout joueur éliminé : ce n'est **pas** un abandon) | défaite |
 | Fin sans vainqueur (tous éliminés ensemble) | défaite pour tous sauf abandons | défaite |
 | Déconnexion + vote « terminer » | absents : abandon ; **un seul** humain restant en jeu (ni parti ni éliminé) : victoire ; sinon défaite pour tous les restants | selon l'issue |
 | Table abandonnée (plus personne, 30 min) ou jamais finie | rien n'est déclaré | 0 |
@@ -35,3 +36,6 @@ Calculé par `verserGains` avec les mêmes issues (abandon = défaite d'Elo) : v
 
 ## Approximations et abus connus
 Pas de durée minimale : un abandon volontaire d'un ami déconnecté laisse l'autre gagner 300 ; les revanches enchaînées paient à chaque fois ; si le serveur plante entre le versement et la sauvegarde, l'écran de fin peut montrer 0 pièce alors que le solde est juste. À surveiller en jouant.
+
+## Historique
+26/12 (fil « Tester la Campagne de bout en bout ») : un joueur éliminé était compté en abandon (0 pièce, `hasConceded` du moteur) ; corrigé, test `serveur/test/campagne-bot.test.ts` (défaite contre un bot : 50 pièces ; victoire quand le bot abandonne : 100).
