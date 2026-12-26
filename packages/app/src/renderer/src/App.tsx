@@ -1,5 +1,5 @@
 import { TranslationsLoading } from "./components/TranslationsLoading";
-import { Home } from "./screens/Home";
+import { Accueil } from "./screens/Accueil";
 import { Lobby } from "./screens/Lobby";
 import { Table } from "./screens/Table";
 import { useSession } from "./session";
@@ -16,7 +16,7 @@ export function App() {
       {/* L'accueil reste monté pendant un replay : on y revient sur le même onglet. */}
       {s.screen === "home" && (
         <div style={{ display: replay ? "none" : "contents" }}>
-          <Home />
+          <Accueil />
         </div>
       )}
       {!replay && s.screen === "lobby" && <Lobby />}

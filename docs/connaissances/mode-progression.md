@@ -21,3 +21,9 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 - Le tirage est à graine : le serveur choisit la graine et la garde avec le booster ouvert.
 - La rareté d'une carte est celle de MTGJSON **dans l'édition** : une même carte peut changer de rareté d'une édition à l'autre (à décider pour le prix des doublons : rareté la plus haute ou celle de l'édition).
 - Terrains de base : rareté `b`, à ne jamais payer ni compter comme doublon.
+
+## Deux espaces dans l'appli (étape « deux espaces »)
+
+- `packages/app/src/renderer/src/espaces.ts` : interrupteur unique `CAMPAGNE_OUVERTE_A_TOUS` (false tant que la Campagne n'est pas jouable). Pour tester en local : `localStorage.setItem("magic-trims.campagne", "1")` puis relancer.
+- `screens/Accueil.tsx` : si l'interrupteur est éteint, rend l'ancien `Home` sans aucun sélecteur ; sinon onglets « Partie libre » / « Campagne » (dernier espace mémorisé).
+- `screens/Campagne.tsx` : structure d'accueil (Départ, Collection, Boutique, Decks, Parties, Classement), écrans vides à remplir ; « Connexion requise » sans serveur central. Les decks de la Campagne ne passent pas par `storage.getDecks()` (Partie libre).
