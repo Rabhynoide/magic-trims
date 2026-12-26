@@ -9,7 +9,7 @@ import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
+import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -352,17 +352,26 @@ export function activateAbility(
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
   const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
-  const reducedMana = cost.reduction
-    ? reduceGenericCost(cost.mana, cost.reduction.amount * (cost.reduction.perPlayerCounter ? (actor.counters[cost.reduction.perPlayerCounter] ?? 0) : cost.reduction.count ? countValue(g, cost.reduction.count, card) : actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per!, actor.id)).length))
-    : cost.mana;
+  // Otawara, Baru, Esquire of the King : la modification du coût de la capacité elle-même ; une augmentation (Loreseeker's Stone) passe par la taxe (601.2f : avant les réductions).
+  const soi = cost.reduction;
+  const soiN = !soi ? 0 : soi.cond ? (staticConditionHolds(g, soi.cond, card, targets) ? 1 : 0) : soi.perPlayerCounter ? (actor.counters[soi.perPlayerCounter] ?? 0) : soi.count ? countValue(g, soi.count, card) : soi.per ? actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, soi.per!, actor.id)).length : 1;
+  const soiTax = soi?.more ? soi.amount * soiN : 0;
+  const reducedMana = soi && !soi.more ? reduceGenericCost(cost.mana, soi.amount * soiN) : cost.mana;
   const handReduced = cost.handReduction && actor.zones.hand.length <= cost.handReduction.maxCards ? reduceGenericCost(reducedMana, cost.handReduction.amount) : reducedMana;
   const equipRules = ability.equip ? equipCostRules(g, actor.id) : undefined;
   const equipReduced = equipRules && equipRules.reduce > 0 ? reduceGenericCost(handReduced, equipRules.reduce) : handReduced;
   const firstReduced = abilityReduction > 0 ? reduceGenericCost(equipReduced, abilityReduction) : equipReduced;
   // Forensic Gadgeteer : chaque activation coûte moins, sans jamais tomber sous un mana (601.2f : seul le générique baisse).
   const eachReduction = !ability.mana ? abilityCostReductionEach(g, actor.id, asSpell.typeLine) : 0;
+  // Heartstone, Zirda, Fluctuator, Suppression Field… : les hausses d'abord (taxe), puis les baisses sur le total (601.2f).
+  const mods = abilityCostMods(g, actor.id, card, ability, targets);
   const manaSymbols = parseManaCost(firstReduced).reduce((n, s) => n + (s.kind === "generic" ? s.amount : s.kind === "x" ? 0 : 1), 0);
-  const reducedAbility = eachReduction > 0 && manaSymbols > 0 ? reduceGenericCost(firstReduced, Math.min(eachReduction, manaSymbols - 1)) : firstReduced;
+  const genericBase = parseManaCost(firstReduced).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0);
+  const limited = Math.min(eachReduction + mods.lessMinOne, Math.max(0, manaSymbols + mods.more - 1));
+  const cut = mods.less + limited;
+  const cutBase = Math.min(cut, genericBase);
+  const reducedAbility = cutBase > 0 ? reduceGenericCost(firstReduced, cutBase) : firstReduced;
+  const activationTax = Math.max(0, soiTax + mods.more - (cut - cutBase));
   // Bruenor Battlehammer, Forge Anew : « you may pay {0} rather than pay the equip cost of the first equip ability you activate » : le joueur choisit.
   const firstEquip = !!equipRules?.firstFree && (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) === 0 && (!equipRules.firstFreeYourTurnOnly || isActivePlayer(g, actor.id));
   const freeEquip = firstEquip && !!reducedAbility && askReplacementChoice(actor.id, `${name} : payer {0} au lieu du coût d'équipement (première capacité d'équipement ce tour) ?`, [{ id: "free", label: "Payer {0}" }, { id: "pay", label: `Payer le coût normal (${reducedAbility})` }], "free") === "free";
@@ -376,7 +385,7 @@ export function activateAbility(
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
   V.treasureManaTapped = 0;
-  const paid = manaCost ? payMana(g, actor, manaCost, hasX ? xPaid : 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
+  const paid = manaCost || (activationTax > 0 && !freeEquip) ? payMana(g, actor, manaCost, hasX ? xPaid : 0, freeEquip ? 0 : activationTax, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
   const treasureMana = V.treasureManaTapped;
   {
     // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).

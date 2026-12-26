@@ -554,11 +554,15 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
   // Jetmir, Nexus of Revels : « Creatures you control also get +1/+0 and have trample as long as … » (même effet sans « also »).
   line = line.replace(/^(.+? (?:you control|your opponents control)) also (gets? |ha(?:s|ve) )/i, "$1 $2");
   // Kaheera, the Orphanguard : « Each other creature you control that's a Cat, Elemental, or Beast gets … » = « Other Cats, Elementals, and Beasts you control get … ».
-  const thatsA = /^Each other creature you control that's an? ([A-Z][a-z]+(?:, (?:or )?[A-Z][a-z]+)*(?:,? or [A-Z][a-z]+)?) (gets? .+|ha(?:s|ve) .+)$/.exec(line);
+  // Auriok Steelshaper : « each creature you control that's a Soldier or a Knight gets +1/+1 » (sans « other »).
+  const thatsA = /^[Ee]ach (other )?creature you control that's an? ([A-Z][a-z]+(?:, (?:or )?[A-Z][a-z]+)*(?:,? or (?:an? )?[A-Z][a-z]+)?) (gets? .+|ha(?:s|ve) .+)$/.exec(line);
   if (thatsA) {
-    const names = thatsA[1]!.split(/,? or |, /).filter(Boolean);
-    if (names.length > 1) return parseAnthem(`Other ${names.map((n) => `${n}s`).join(", ")} you control ${thatsA[2]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
+    const names = thatsA[2]!.split(/,? or (?:an? )?|, /).filter(Boolean);
+    if (names.length > 1) return parseAnthem(`${thatsA[1] ? "Other " : ""}${names.map((n) => `${n}s`).join(", ")} you control ${thatsA[3]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
   }
+  // Silver-Fur Master : « Other Ninja and Rogue creatures you control get +1/+1 » = « Other Ninjas, Rogues you control get +1/+1 ».
+  const etCreatures = /^(Other )?([A-Z][a-z]+) and ([A-Z][a-z]+) creatures you control (gets? .+|ha(?:s|ve) .+)$/.exec(line);
+  if (etCreatures) return parseAnthem(`${etCreatures[1] ?? ""}${etCreatures[2]!}s, ${etCreatures[3]!}s you control ${etCreatures[4]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
   const horsTour = /^During turns other than yours, (.+)$/i.exec(line);
   if (horsTour) return parseAnthem(`${horsTour[1]!.replace(/\.$/, "")} as long as it's not your turn`, noQuoted);
   // « Creatures you control that are enchanted get +1/+1 » = « Enchanted creatures you control get +1/+1 ».

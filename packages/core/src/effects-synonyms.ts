@@ -158,6 +158,8 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // Llanowar Greenwidow : « It gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." » = le remplacement de l'éternisation.
+  { id: "gagne-exil-au-depart", example: "Return this card from your graveyard to the battlefield tapped. It gains \"If this permanent would leave the battlefield, exile it instead of putting it anywhere else.\"", from: /^it gains "if (?:this permanent|~|it) would leave the battlefield, exile it instead of putting it anywhere else\.?"$/i, to: "If it would leave the battlefield, exile it instead of putting it anywhere else." },
   // Psionic Ritual, Renegade Bull : « Exile target … card from … and copy it. » = deux phrases ; Shiko : « Copy it, then you may cast the copy » ; Mizzix's Mastery : « For each card exiled this way, copy it, and you may cast the copy ».
   { id: "exiler-et-copier", example: "Exile target instant or sorcery card from a graveyard and copy it. You may cast the copy without paying its mana cost.", from: /^(exile .+? card .*?graveyard|choose an? .+? card from among them) and copy (it|them)(\.?)$/i, to: "$1. Copy $2$3" },
   { id: "copier-puis-lancer", example: "Exile target nonland card from your graveyard. Copy it, then you may cast the copy without paying its mana cost.", from: /^(?:for each card exiled this way, )?copy (?:it|that card),? (?:then|and) you may cast the copy\b/i, to: "Copy it. You may cast the copy" },

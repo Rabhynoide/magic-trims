@@ -4,8 +4,8 @@ import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
 import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
-import { matchesPermanent } from "./statics-types.js";
-import { cardTypeLine, countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
+import { matchesPermanent, type PermFilter } from "./statics-types.js";
+import { cardTypeLine, countValue, matchesFilter, stateHasCreatureType, stateOf } from "./statics-comptage.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
@@ -271,4 +271,57 @@ export function sharesCreatureType(a: { typeLine: string; oracleText: string }, 
 /** Le permanent a-t-il ce type de créature (Changelin compris) ? */
 export function hasCreatureType(g: GameState, card: CardInstance, subtype: string): boolean {
   return stateHasCreatureType(stateOf(g, card), subtype);
+}
+
+
+/** Le genre d'une capacité activée, pour « Cycling abilities you activate », « Boast abilities », « Loyalty abilities »… */
+export function abilityKeywordOf(ability: { text: string; equip?: boolean; boast?: boolean; powerUp?: boolean; exhaust?: boolean; cost: { loyalty?: number; loyaltyX?: boolean } }): string | undefined {
+  if (ability.equip) return "equip";
+  if (ability.boast) return "boast";
+  if (ability.powerUp) return "powerUp";
+  if (ability.exhaust) return "exhaust";
+  if (ability.cost.loyalty !== undefined || ability.cost.loyaltyX) return "loyalty";
+  if (/^(?:basic land|[a-z]+)?cycling\b/i.test(ability.text)) return "cycling";
+  if (/^(?:commander )?ninjutsu\b/i.test(ability.text)) return "ninjutsu";
+  return undefined;
+}
+
+
+/**
+ * Hausses et baisses du coût d'une capacité activée par les statiques des permanents (601.2f) : Heartstone, Zirda, Suppression Field, Fluctuator, Eidolon of Obstruction…
+ * Rend le mana générique ajouté, celui retiré, et celui que les baisses « ne peuvent pas ramener sous un mana » (`limited`).
+ */
+export function abilityCostMods(g: GameState, actorId: PlayerId, card: CardInstance, ability: Parameters<typeof abilityKeywordOf>[0] & { mana: boolean }, targets: Target[] = []): { more: number; less: number; lessMinOne: number } {
+  const out = { more: 0, less: 0, lessMinOne: 0 };
+  if (ability.mana) return out;
+  const keyword = abilityKeywordOf(ability);
+  for (const pid of g.turnOrder) {
+    for (const source of [...g.players[pid]!.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, pid)]) {
+      for (const s of source.zone === "command" ? staticsOfOrEmblem(g, source).filter((x) => x.kind === "abilityCostMod") : staticsOfKind(g, source, "abilityCostMod")) {
+        if (s.kind !== "abilityCostMod") continue;
+        if (s.keyword && s.keyword !== keyword) continue;
+        if (s.activator === "you" && actorId !== pid) continue;
+        if (s.activator === "opponents" && (actorId === pid || areTeammates(g, actorId, pid))) continue;
+        if (s.turn === "yours" && !(isActivePlayer(g, pid))) continue;
+        if (s.enchanted && card.attachedTo !== source.instanceId && source.attachedTo !== card.instanceId) continue;
+        if (s.sourceZone === "graveyard" ? card.zone !== "graveyard" : card.zone === "graveyard") continue;
+        if (s.source) {
+          const f: PermFilter = s.sourceZone === "graveyard" ? { ...s.source, whose: "all" } : s.source;
+          if (s.sourceZone === "graveyard" && s.source.whose === "you" && card.ownerId !== pid) continue;
+          if (!matchesFilter(g, card, f, { ...source, controllerId: pid })) continue;
+        }
+        if (s.when && !staticConditionHolds(g, s.when, { ...source, controllerId: pid })) continue;
+        if (s.targeting) {
+          const cibles = targets.flatMap((t) => (t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!] : []));
+          const t = s.targeting;
+          if (!cibles.some((c) => (t.source ? c.instanceId === source.instanceId : t.enchanted ? source.attachedTo === c.instanceId : true) && (!t.filter || matchesPermanent(g, c, t.filter, pid)))) continue;
+        }
+        const n = s.amount * (s.per ? Math.max(0, countValue(g, s.per, { ...source, controllerId: pid })) : 1);
+        if (s.more) out.more += n;
+        else if (s.minOne) out.lessMinOne += n;
+        else out.less += n;
+      }
+    }
+  }
+  return out;
 }

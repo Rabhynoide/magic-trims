@@ -9,7 +9,7 @@
  */
 import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
-import { parseCount, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
+import { parseCount, parseXValue, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { parseGraveyardTarget, type ResolutionCost } from "./effects-types.js";
 import { COLORS } from "./effects-filters.js";
@@ -120,7 +120,7 @@ export interface ActivationCost {
   /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
   station?: boolean;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
-  reduction?: { amount: number; per?: PermanentFilter; /** Mariposa Military Base : « for each rad counter you have » (marqueurs du joueur). */ perPlayerCounter?: string; /** Exploding Barrel : « for each pressure counter on this artifact », Pteramander : « for each instant and sorcery card in your graveyard » (décompte de statique, la source pour référence). */ count?: CountSpec };
+  reduction?: { amount: number; per?: PermanentFilter; /** Mariposa Military Base : « for each rad counter you have » (marqueurs du joueur). */ perPlayerCounter?: string; /** Exploding Barrel : « for each pressure counter on this artifact », Pteramander : « for each instant and sorcery card in your graveyard » (décompte de statique, la source pour référence). */ count?: CountSpec; /** Loreseeker's Stone : « This ability costs {1} more to activate for each card in your hand » : le coût augmente (601.2f). */ more?: boolean; /** Esquire of the King : « costs {2} less to activate if you control a legendary creature » : une seule fois, si la condition tient (lue du côté de la source). */ cond?: StaticCondition };
   /** Arm-Mounted Anchor : « This ability costs {2} less to activate if you have one or fewer cards in hand. » */
   handReduction?: { amount: number; maxCards: number };
 }
@@ -647,14 +647,18 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     };
   }
   // « Equip {2} », et l'équipement restreint : « Equip Shaman, Warlock, or Wizard {1} », « Equip legendary creature {3} ».
-  const equip = /^Equip(?: ([^{]+?))? (\{[^}]+\}(?:\{[^}]+\})*)(?:\. This ability costs \{(\d+)\} less to activate if you have (one or fewer|no) cards in hand\.?)?$/i.exec(line);
+  const equip = /^Equip(?: ([^{]+?))? (\{[^}]+\}(?:\{[^}]+\})*)(?:\. (This ability costs [^.]+))?\.?$/i.exec(line);
   if (equip) {
     const restriction = equip[1] ? equipFilter(equip[1]) : { types: ["creature"], notTypes: [], controller: "you" as const };
     if (!restriction) return null;
+    // Arm-Mounted Anchor : « costs {2} less to activate if you have one or fewer cards in hand » ; Plate Armor, Crown of Gondor : les autres modifications du coût de la capacité.
+    const main = equip[3] ? /^This ability costs \{(\d+)\} less to activate if you have (one or fewer|no) cards in hand$/i.exec(equip[3]) : null;
+    const soi = equip[3] && !main ? lireModifCoutSoi(` ${equip[3]}.`) : undefined;
+    if (equip[3] && !main && !soi) return null;
     return {
       text: line,
       costText: equip[2]!,
-      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false, ...(equip[3] ? { handReduction: { amount: parseInt(equip[3], 10), maxCards: /^no/i.test(equip[4]!) ? 0 : 1 } } : {}) },
+      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false, ...(main ? { handReduction: { amount: parseInt(main[1]!, 10), maxCards: /^no/i.test(main[2]!) ? 0 : 1 } } : {}), ...(soi ? { reduction: soi.reduction } : {}) },
       effects: {
         targets: [{ label: permanentLabel(restriction), permanent: restriction }],
         effects: [{ type: "attach", target: 0 }],
@@ -744,17 +748,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     body = body.replace(/\s*Activate only once each turn\.?$/i, "");
   }
   // Exploding Barrel : « … for each pressure counter on this artifact. Activate only as a sorcery. » (la restriction suivante est gardée).
-  const reduction = /\s*This ability costs \{(\d+)\} less to activate for each ([^.]+)\.?(\s*Activate only as a sorcery\.?)?$/i.exec(body);
-  const perCounter = reduction && /^(rad|poison|experience|energy) counter you have$/i.exec(reduction[2]!);
-  if (reduction && perCounter) {
-    cost.reduction = { amount: parseInt(reduction[1]!, 10), perPlayerCounter: perCounter[1]!.toLowerCase() };
-    body = body.slice(0, reduction.index) + (reduction[3] ?? "");
-  } else if (reduction) {
-    const per = parsePermanentFilterText(reduction[2]!);
-    const count = per ? null : parseCount(reduction[2]!);
-    if (!per && !count) return null;
-    cost.reduction = { amount: parseInt(reduction[1]!, 10), ...(per ? { per } : { count: count! }) };
-    body = body.slice(0, reduction.index) + (reduction[3] ?? "");
+  const soi = lireModifCoutSoi(body);
+  if (soi === null) return null;
+  if (soi) {
+    cost.reduction = soi.reduction;
+    body = soi.corps;
   }
   let ownTurn = ownTurnAndOnce || anyPlayerOwnTurn;
   let beforeAttackers = false;
@@ -888,6 +886,40 @@ function equipFilter(text: string): PermanentFilter | null {
 }
 
 /** Retire d'un coût les symboles d'un autre coût de mana : le générique baisse du générique, chaque symbole coloré en retire un (601.2f). */
+/**
+ * « This ability costs {1} less to activate for each … » (Otawara), « … {1} more … for each card in your hand » (Loreseeker's Stone),
+ * « … {X} less to activate, where X is … » (Baru), « … {2} less to activate if … » (Esquire of the King) : la modification du coût de la capacité elle-même (601.2f).
+ * `undefined` : aucune ; `null` : une phrase de ce genre qu'on ne sait pas lire ; sinon la modification et le texte sans elle (la restriction qui suit est gardée).
+ */
+export function lireModifCoutSoi(body: string): { reduction: NonNullable<ActivationCost["reduction"]>; corps: string } | null | undefined {
+  const m = /\s*This ability costs (\{\d+\}|\{X\}) (less|more) to activate(?:,? (for each|where X is|if) ([^.]+)| (during your turn))?\.?(\s*Activate only (?:as a sorcery|once each turn)\.?)?$/i.exec(body);
+  if (!m) return undefined;
+  const corps = body.slice(0, m.index) + (m[6] ?? "");
+  const more = /^more$/i.test(m[2]!) ? { more: true } : {};
+  const fixe = /^\{X\}$/i.test(m[1]!) ? null : parseInt(m[1]!.slice(1, -1), 10);
+  const mot = m[3]?.toLowerCase();
+  // Hylda's Crown of Winter : « This ability costs {1} less to activate during your turn. »
+  if (m[5] && fixe !== null) return { reduction: { amount: fixe, cond: { kind: "self", state: "yourTurn" }, ...more }, corps };
+  const q = m[4];
+  if (mot === "if") {
+    const cond = q ? parseStaticCondition(q) : null;
+    return cond && fixe !== null ? { reduction: { amount: fixe, cond, ...more }, corps } : undefined;
+  }
+  if (mot === "where x is") {
+    const count = q ? parseXValue(q) ?? parseCount(q) : null;
+    return count && fixe === null ? { reduction: { amount: 1, count, ...more }, corps } : undefined;
+  }
+  if (mot === "for each" && fixe !== null && q) {
+    const perCounter = /^(rad|poison|experience|energy) counter you have$/i.exec(q);
+    if (perCounter) return { reduction: { amount: fixe, perPlayerCounter: perCounter[1]!.toLowerCase(), ...more }, corps };
+    const per = parsePermanentFilterText(q);
+    const count = per ? null : parseCount(q);
+    if (!per && !count) return null;
+    return { reduction: { amount: fixe, ...(per ? { per } : { count: count! }), ...more }, corps };
+  }
+  return null;
+}
+
 export function subtractManaCost(cost: string, reduction: string): string {
   let out = cost;
   const generic = [...reduction.matchAll(/\{(\d+)\}/g)].reduce((n, m) => n + parseInt(m[1]!, 10), 0);
