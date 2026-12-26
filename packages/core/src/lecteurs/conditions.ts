@@ -14,6 +14,16 @@ import { parseSpellEffects } from "../effects.js";
 import { giftEffect } from "./outils.js";
 import { parseStaticCondition } from "../statics.js";
 
+/** « there are seven or more cards in your graveyard », « … four or more card types among cards in your graveyard » (délire), « … five or more mana values among cards in your graveyard ». */
+function parseGraveyardCond(text: string): NonNullable<Effect["ifGraveyard"]> | null {
+  const m = /^there are (\w+) or more (?:(?:([a-z]+(?: and\/or [a-z]+)?) )?cards|(card types|mana values) among cards) in your graveyard$/i.exec(text);
+  const n = m ? amount(m[1]!) : undefined;
+  if (!m || typeof n !== "number") return null;
+  if (m[3]) return { types: [], atLeast: n, distinct: m[3].toLowerCase() === "card types" ? "cardTypes" : "manaValues" };
+  const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
+  return { types: kinds, atLeast: n, ...(kinds.length > 1 ? { anyOf: true } : {}) };
+}
+
 /** Conditions en tête de phrase : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}. */
 export function lireConditions(c: Lecture): boolean {
   const { options, result, target, sentences, followUps } = c;
@@ -166,16 +176,30 @@ export function lireConditions(c: Lecture): boolean {
   }
   // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
   // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
-  s = c.s = s.replace(/^spell mastery — (?=if there are )/i, "");
+  s = c.s = s.replace(/^(?:spell mastery|threshold|delirium|metalcraft|hellbent|ferocious) — (?=(?:if|then if) there are )/i, "");
+  // Seuil, délire, maîtrise des sorts, mots de capacité devant le corps : « Threshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard. »
+  s = c.s = s.replace(/^(?:spell mastery|threshold|delirium) — (?=.+ (?:instead )?(?:if|unless) there are (?:\w+ or more|no) )/i, "");
+  // Cimetière en fin de phrase : « ~ deals 5 damage instead if there are seven or more cards in your graveyard » (Thermal Blast, Cabal Ritual, Grizzly Fate) = « If …, instead ~ deals 5 damage ».
+  // « ~ deals 5 damage to each creature without flying if there are seven or more cards in your graveyard » (Swirling Sandstorm) = « If …, ~ deals 5 damage … ».
+  if ((m = /^(.+?),? (instead )?if (there are (?:\w+ or more|no) (?:[a-z]+(?: and\/or [a-z]+)? cards|cards|card types|mana values) (?:among cards )?in your graveyard)$/i.exec(s)) && !/\b(?:if|unless)\b/i.test(m[1]!)) {
+    s = c.s = `If ${m[3]!}, ${m[2] ? "instead " : ""}${m[1]!.charAt(0).toLowerCase()}${m[1]!.slice(1)}`;
+  }
+  // « Draw a card, then discard a card unless there are five or more mana values among cards in your graveyard » : l'effet n'a pas lieu quand le seuil est atteint.
+  if ((m = /^(.+?),? unless (there are (?:\w+ or more) (?:[a-z]+(?: and\/or [a-z]+)? cards|cards|card types|mana values) (?:among cards )?in your graveyard)$/i.exec(s))) {
+    const cond = parseGraveyardCond(m[2]!);
+    if (cond) {
+      c.pendingGraveyard = { from: result.effects.length, cond: { ...cond, not: true } };
+      s = c.s = m[1]!.replace(/^then /i, "").replace(/^./, (ch) => ch.toUpperCase());
+    }
+  }
   // Search for Azcanta : « Then if you have seven or more cards in your graveyard, … ».
   // Oversold Cemetery : « if you have four or more creature cards in your graveyard, … ».
   s = c.s = s.replace(/^(?:then )?if you have (\w+) or more ((?:[a-z]+(?: and\/or [a-z]+)? )?)cards in your graveyard, /i, "If there are $1 or more $2cards in your graveyard, ");
-  if ((m = /^if there are (\w+) or more (?:([a-z]+(?: and\/or [a-z]+)?) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
-    const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
-    const cond = { types: kinds, atLeast: amount(m[1]!) as number, ...(kinds.length > 1 ? { anyOf: true } : {}) };
+  if ((m = /^if (there are (?:\w+) or more (?:(?:[a-z]+(?: and\/or [a-z]+)? )?cards|card types|mana values) (?:among cards )?in your graveyard), (.+)$/i.exec(s)) && parseGraveyardCond(m[1]!)) {
+    const cond = parseGraveyardCond(m[1]!)!;
     c.pendingGraveyard = { from: result.effects.length, cond };
-    s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
-    const instead = /^instead,? (.+)$/i.exec(s);
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    const instead = /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
     if (instead) {
       s = c.s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
       const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;

@@ -421,7 +421,8 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
   let toughness = 0;
   let keywords: string[] = [];
   let perCount: CountSpec | undefined;
-  let rest = text.trim();
+  // « gets an additional +1/+1 » (Divine Sacrament, Patriarch's Desire) : le bonus s'ajoute de toute façon (613.4c).
+  let rest = text.trim().replace(/\ban additional (?=[+-]\d)/i, "");
   // Faith's Fetters, Gelid Shackles : « …, and its activated abilities can't be activated (unless they're mana abilities) » (fin de phrase).
   const noActivate = /,?(?: and)? its activated abilities can't be activated( unless they're mana abilities)?$/i.exec(rest);
   if (noActivate) {

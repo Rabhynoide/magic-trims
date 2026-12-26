@@ -206,6 +206,10 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^there are (\w+) or more card types among cards in your graveyard$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
     return { kind: "count", count: { kind: "graveyardTypes" }, min: numberOf(m[1]!)! };
   }
+  // Syndicate Infiltrator, Snooping Newsie, Sanguine Spy : « there are five or more mana values among cards in your graveyard » (nombre de valeurs de mana différentes).
+  if ((m = /^there are (\w+) or more mana values among cards in your graveyard$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    return { kind: "count", count: { kind: "cards", zones: ["graveyard"], whose: "you", card: {}, measure: "distinctMv" }, min: numberOf(m[1]!)! };
+  }
   // Game Over : « a player's life total is less than or equal to half their starting life total » (n'importe quel joueur, vous compris).
   if (/^a player's life total is less than or equal to half their starting life total$/i.test(t)) {
     return { kind: "any", conds: [{ kind: "player", whose: "you", stat: "atMostHalfStartingLife", min: 1 }, { kind: "player", whose: "opponent", stat: "atMostHalfStartingLife", min: 1 }] };

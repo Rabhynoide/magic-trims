@@ -4,7 +4,7 @@ import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
 import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatches, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
-import { isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
+import { countValue, isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
@@ -159,7 +159,10 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) return false;
   if (effect.ifGraveyard) {
     const need = effect.ifGraveyard;
-    const n = caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
+    // Délire, « mana values among cards in your graveyard » : nombre de types ou de valeurs de mana différents (205.2a) ; sinon nombre de cartes du filtre.
+    const n = need.distinct
+      ? countValue(g, need.distinct === "cardTypes" ? { kind: "graveyardTypes" } : { kind: "cards", zones: ["graveyard"], whose: "you", card: {}, measure: "distinctMv" }, { ...source, controllerId: caster.id })
+      : caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
     if (n < need.atLeast !== !!need.not) return false;
   }
   if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) return false;
