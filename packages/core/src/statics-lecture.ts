@@ -10,6 +10,7 @@ import { parseNombre } from "./statics-decomptes.js";
 import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
+import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -95,6 +96,8 @@ function parseCastWhen(rest: string): StaticAbility | null {
 export function parseStaticPair(line: string): StaticAbility[] | null {
   const l = line.replace(/\.$/, "").trim();
   let m: RegExpExecArray | null;
+  const coutCapacites = parseAbilityCostModPair(l, (x) => parseStaticLine(x));
+  if (coutCapacites) return coutCapacites;
   // Incarnations (Wonder) : « As long as this card is in your graveyard and you control an Island, creatures you control have flying. »
   if ((m = /^as long as ~ is in your graveyard(?: and (.+?))?, (creatures you control (?:have|get) .+)$/i.exec(l))) {
     const st = parseStaticLine(m[1] ? `As long as ${m[1]}, ${m[2]!}` : m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1));
@@ -411,9 +414,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
   }
-  if ((m = /^equip abilities you activate cost \{(\d+)\} less to activate$/i.exec(l))) return { kind: "equipCost", reduce: parseInt(m[1]!, 10) };
+  if ((m = /^equip (?:abilities you activate|costs you pay) cost \{(\d+)\} less(?: to activate)?$/i.exec(l))) return { kind: "equipCost", reduce: parseInt(m[1]!, 10) };
   if ((m = /^you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (during each of your turns|each turn)$/i.exec(l))) return { kind: "equipCost", firstFree: true, ...(/your turns/i.test(m[1]!) ? { yourTurnOnly: true } : {}) };
   if (/^during your turn, you may activate equip abilities any time you could cast an instant$/i.test(l)) return { kind: "equipCost", instant: true };
+  // Heartstone, Zirda, Fluctuator, Suppression Field, Eidolon of Obstruction, Tithe Taker : le coût des capacités activées (601.2f).
+  if (/ to activate\b/i.test(l) && !/^~ |^this ability /i.test(l)) {
+    const mod = parseAbilityCostMod(l);
+    if (mod) return mod;
+  }
   if (/^no more than one creature can attack ~ each combat$/i.test(l)) return { kind: "attackLimitSelf" };
   if ((m = /^(\w+) permanent spells you cast from your hand gain evoke ((?:\{[^}]+\})+) as you cast them$/i.exec(l))) {
     return { kind: "grantEvoke", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]! };
