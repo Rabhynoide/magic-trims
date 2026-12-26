@@ -159,7 +159,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // Mind Shatter : « discards X cards at random » ; Mind Sludge : « discards a card for each Swamp you control » ; Tormented Thoughts : « a number of cards equal to … ».
   if ((m = /^discards? (?:X cards?(?:, where X is (.+))?|(a) card for each (.+)|(?:a number of )?cards equal to (.+?))$/i.exec(rest.replace(/ at random(?=$|, where)/i, ""))) && !PER_PLAYER.test(m[0])) {
     const n: Amount | null = m[3] ? countOf(m[3]) : (m[1] ?? m[4]) ? quantityOf((m[1] ?? m[4])!, lastTarget()) : "X";
-    if (n !== null && lisibleAvantEffets(n)) return [{ type: "discardPlayers", who: who(), count: 1, countAmount: n, ...(/ at random(?=$|, where)/i.test(rest) ? { random: true } : {}) }];
+    // Sink into Takenuma : « discards a card for each Swamp returned this way » (renvoyés dans la main par l'effet d'avant, 608.2c).
+    if (n !== null && (lisibleAvantEffets(n) || (typeof n === "object" && "q" in n && "thisWay" in n.q && n.q.thisWay.to === "hand"))) return [{ type: "discardPlayers", who: who(), count: 1, countAmount: n, ...(/ at random(?=$|, where)/i.test(rest) ? { random: true } : {}) }];
   }
   // Exiler de sa main (Karn Liberated +4 : « Target player exiles a card from their hand. »), ou un permanent au choix (Nicol Bolas, Dragon-God +1 :
   // « Each opponent exiles a card from their hand or a permanent they control. ») : le joueur choisit, ce n'est pas une défausse.

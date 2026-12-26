@@ -127,10 +127,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "grantTrigger": {
-      const c = card(effect.target);
-      if (!c || c.zone !== "battlefield") break;
-      grantAbilityText(g, c, effect.text);
-      log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      for (const c of effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]) {
+        if (!c || c.zone !== "battlefield") continue;
+        grantAbilityText(g, c, effect.text);
+        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      }
       break;
     }
     case "redirectDamageTo": {

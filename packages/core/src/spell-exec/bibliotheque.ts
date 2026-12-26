@@ -21,7 +21,7 @@ import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject, player, allMatching } = c;
+  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject, player, allMatching, makeTokens } = c;
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
@@ -1168,6 +1168,40 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         moveCardTo(g, hit, "hand", "top");
         log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} et met ${name} dans sa main ; les autres sont exilées.`);
       } else log(g, null, `${caster.name} révèle et exile toute sa bibliothèque (${plural(revealed.length, "carte")}) sans trouver « ${said} ».`);
+      break;
+    }
+    case "exileNamedAll": {
+      // Slaughter Games, Lost Legacy, The End… : « Search [player]'s graveyard, hand, and library for any number of cards with that name and exile them » (701.23 : toutes les cartes de ce nom, dans les trois zones ; 701.23b : les cartes sont trouvées même sans bibliothèque à lire).
+      let said = "";
+      if ("choose" in effect.name) said = source.choices?.[effects.indexOf(effect)]?.[0]?.slice(WORD_OPTION.length) ?? "";
+      else {
+        const t = targets[effect.name.ofTarget];
+        const named = t?.kind === "card" ? g.cards[t.id] : undefined;
+        const d = named ? g.cardData[named.cardId] : undefined;
+        said = named ? (named.faceIndex !== undefined && d?.faces?.[named.faceIndex] ? d.faces[named.faceIndex]!.name : (d?.name ?? "")) : "";
+      }
+      const who = effect.player;
+      let owners: typeof caster[] = [];
+      if (typeof who === "object" && ("controllerOf" in who || "ownerOf" in who)) {
+        const t = targets[("controllerOf" in who ? who.controllerOf : who.ownerOf)];
+        const c0 = t?.kind === "card" ? g.cards[t.id] : undefined;
+        const p = c0 ? g.players["controllerOf" in who ? c0.controllerId : c0.ownerId] : undefined;
+        owners = p && !p.hasConceded ? [p] : [];
+      } else owners = whoOf(who as Parameters<typeof whoOf>[0]);
+      for (const p of owners) {
+        if (!said) continue;
+        const nameOf = (id: CardInstanceId) => {
+          const d = g.cardData[g.cards[id]!.cardId];
+          return !!d && (d.name === said || (d.faces ?? []).some((f) => f.name === said));
+        };
+        const fromHand = p.zones.hand.filter(nameOf);
+        const found = [...p.zones.graveyard.filter(nameOf), ...fromHand, ...p.zones.library.filter(nameOf)];
+        for (const id of found) moveCardTo(g, id, "exile", "top");
+        log(g, null, `${caster.name} exile ${plural(found.length, "carte")} nommée(s) « ${said} » du cimetière, de la main et de la bibliothèque de ${p.name} (${sourceName}).`);
+        shuffleLibrary(g, p);
+        if (effect.then === "draw") drawCards(g, p, fromHand.length);
+        else if (effect.then && fromHand.length > 0) makeTokens(effect.then.token, [p], fromHand.length, false);
+      }
       break;
     }
     case "exileUntilKeepOrPair": {

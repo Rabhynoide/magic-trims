@@ -21,7 +21,7 @@ function creatureFilter(text: string): { filter?: PermanentFilter } | null {
 /** Blessures : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité. */
 export function lireDegats(c: Lecture): boolean {
   const { result, target, damageRecipients, eachOfTargets, dividedTargets } = c;
-  const { s } = c;
+  let { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
   if ((m = new RegExp(`^~ deals ${NUM} damage to each creature target player controls$`, "i").exec(s))) {
@@ -169,6 +169,15 @@ export function lireDegats(c: Lecture): boolean {
       result.effects.push({ type: "distributeAmong", filter: parsePermanentFilter(m[2]!)!, kind: m[1]!, amount: x });
       return true;
     }
+  }
+  // Living Inferno, Orca, Polukranos : « ~ deals damage equal to its power divided as you choose among any number of target creatures » = « ~ deals X damage divided … , where X is ~'s power » (601.2d).
+  if ((m = /^(~|it) deals damage equal to (its|~'s|this creature's) (power|toughness) divided as you choose (among any number of .+)$/i.exec(s))) {
+    s = c.s = `~ deals X damage divided as you choose ${m[4]!}, where X is ~'s ${m[3]!}`;
+  }
+  // Living Inferno, Polukranos : « Each of those creatures deals damage equal to its power to ~. » (toutes les créatures visées, en même temps).
+  if (/^each of those creatures deals damage equal to its power to (?:~|this creature|it)$/i.test(s) && result.effects.at(-1)?.type === "damageDivided") {
+    result.effects.push({ type: "biteSelf", a: (result.effects.at(-1) as Extract<Effect, { type: "damageDivided" }>).from, each: true });
+    return true;
   }
   // Ureni, Undergrowth, Yannik : « ~ deals X damage divided as you choose among any number of target …, where X is Q [as you cast ~] », « Distribute X +1/+1 counters among any number of target …, where X is Q » :
   // le total est la quantité Q ; le nombre d'emplacements (au plus Q cibles) est fixé en choisissant les cibles (601.2c-d, `maxOf`). Approximation : Q est relue à la résolution (ecarts.md).
