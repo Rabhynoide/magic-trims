@@ -609,6 +609,16 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "bounce", target: target({ label: `sort ou ${permanentLabel(filter)}`, permanent: filter, spell: { types: [], notTypes: [] } }) });
     return true;
   }
+  // Engulf the Shore, Noetic Scales : « Return to their owners' hands all creatures with toughness … » (l'ordre des mots change, pas le sens).
+  if ((m = /^return to (its|their) owners?'s? hands? ((?:each|all) .+)$/i.exec(s)) && !/\bthat player controls\b/i.test(s)) {
+    const filter = parsePermanentFilter(m[2]!.replace(/^(?:each|all) (?:other )?/i, ""));
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "bounceAll", filter, ...(/^(?:each|all) other /i.test(m[2]!) ? { exceptSelf: true } : {}) });
+    return true;
+  }
   if ((m = /^return (?:each|all) (other )?(.+?) to (?:its|their) owners?'s? hands?$/i.exec(s))) {
     // Aethersquall Ancient : « Return all other creatures to their owners' hands » (pas la source).
     const filter = parsePermanentFilter(m[2]!);

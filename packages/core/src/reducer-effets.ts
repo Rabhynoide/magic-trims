@@ -142,8 +142,12 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (is.cardType && !new RegExp(`\\b${is.cardType}\\b`, "i").test(cardTypeLine(g, back))) return false;
     if (is.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < is.minPower)) return false;
     if (is.maxStat) {
-      const valeur = is.maxStat.stat === "manaValue" ? c.debut.valeurs[is.target] : c.debut.stats[is.target]?.power;
-      if (valeur === undefined || valeur > c.amountOf(is.maxStat.amount)) return false;
+      const info = c.debut.infos[is.target];
+      const valeur = is.maxStat.stat === "manaValue" ? c.debut.valeurs[is.target] : info?.[is.maxStat.stat];
+      if (valeur === undefined) return false;
+      const seuil = c.amountOf(is.maxStat.amount);
+      const ok = { le: valeur <= seuil, lt: valeur < seuil, ge: valeur >= seuil, gt: valeur > seuil, eq: valeur === seuil }[is.maxStat.cmp ?? "le"];
+      if (!ok) return false;
     }
     if (is.minCounters && (back.zone !== "battlefield" || (back.counters[is.minCounters.kind] ?? 0) < is.minCounters.atLeast)) return false;
     return true;
