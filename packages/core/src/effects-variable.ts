@@ -61,6 +61,8 @@ export function countOf(text: string): Amount | null {
   if (RE_CREATURES_DU_GROUPE.test(t)) return { q: { party: true } };
   // Elvish Berserker : « for each creature blocking it », Hunding Gjornersen : « … beyond the first » (les bloqueurs de la source).
   if ((mc = /^creatures? blocking (?:it|~)( beyond the first)?$/i.exec(t))) return { q: { blockingSelf: true, ...(mc[1] ? { beyondFirst: true } : {}) } };
+  // Guardian of the Gateless : « for each creature it's blocking » (les attaquants que bloque la source).
+  if (/^creatures? (?:it's|it is|~ is) blocking$/i.test(t)) return { q: { blockedBySelf: true } };
   const way = thisWayOf(t);
   if (way) return { q: { thisWay: way } };
   const onBattlefield = RE_SUR_LE_CHAMP.exec(t);

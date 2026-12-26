@@ -1,6 +1,6 @@
 import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
 import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { siTient } from "./triggers-si.js";
@@ -8,7 +8,7 @@ import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger 
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
-import { blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
+import { blockedBy, blockersOf, blockLimit, type CombatState, blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { areTeammates, comptesDeJoueurs } from "./modes.js";
 import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
@@ -436,11 +436,11 @@ interface BlockRequirement {
 
 
 /** La déclaration respecte-t-elle cette exigence ? */
-export function requirementObeyed(g: GameState, blockers: Record<CardInstanceId, CardInstanceId>, r: BlockRequirement): boolean {
-  if (r.bySubtype) return Object.entries(blockers).some(([b, a]) => a === r.attackerId && !!g.cards[b] && hasCreatureType(g, g.cards[b]!, r.bySubtype!));
-  if (r.blockerId && r.attackerId) return blockers[r.blockerId] === r.attackerId;
-  if (r.blockerId) return blockers[r.blockerId] !== undefined;
-  return Object.values(blockers).includes(r.attackerId!);
+export function requirementObeyed(g: GameState, combat: Pick<CombatState, "blockers">, r: BlockRequirement): boolean {
+  if (r.bySubtype) return blockersOf(combat, r.attackerId!).some((b) => !!g.cards[b] && hasCreatureType(g, g.cards[b]!, r.bySubtype!));
+  if (r.blockerId && r.attackerId) return blockedBy(combat, r.blockerId).includes(r.attackerId);
+  if (r.blockerId) return blockedBy(combat, r.blockerId).length > 0;
+  return blockersOf(combat, r.attackerId!).length > 0;
 }
 
 
@@ -472,6 +472,8 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
       if (r.turn !== g.turn.number || !att || !attackers.includes(att) || blockRestriction(g, c, att)) continue;
       add({ blockerId: c.instanceId, attackerId: r.attackerId });
     }
+    // Blaze of Glory : « It blocks each attacking creature this turn if able » : une exigence par attaquant.
+    if (combatDuties(g, c).has(BLOCKS_EACH_ATTACKER)) for (const a of attackers) if (!blockRestriction(g, c, a)) add({ blockerId: c.instanceId, attackerId: a.instanceId });
     if (combatDuties(g, c).has(BLOCKS_EACH_COMBAT) && attackers.some((a) => !blockRestriction(g, c, a))) add({ blockerId: c.instanceId });
   }
   for (const a of attackers) {
@@ -492,7 +494,7 @@ function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement
  * Le nombre maximal d'exigences de blocage qu'une déclaration légale peut respecter (509.1c), et une déclaration qui l'atteint.
  * Une déclaration est légale si chaque bloqueur peut bloquer son attaquant, si un attaquant avec la menace a zéro ou au moins
  * deux bloqueurs, et (`oneOnly`) si une seule créature bloque. Les créatures sans exigence complètent un blocage de menace ou
- * couvrent un « must be blocked ». Recherche exhaustive sur les créatures qui ont une exigence (peu nombreuses), puis recherche
+ * couvrent un « must be blocked ». Une créature qui peut bloquer plusieurs attaquants (`blockLimit`) compte autant de fois. Recherche exhaustive sur les créatures qui ont une exigence (peu nombreuses), puis recherche
  * d'affectation pour les autres.
  */
 export function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: BlockRequirement[], oneOnly: boolean): { best: number; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] } {
@@ -504,22 +506,36 @@ export function planBlockRequirements(g: GameState, playerId: PlayerId, requirem
   const free = g.players[playerId]!.zones.battlefield
     .map((id) => g.cards[id]!)
     .filter((c) => !bearers.includes(c.instanceId) && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
-  const options = bearers.map((id) => attackers.filter((a) => !blockRestriction(g, g.cards[id]!, a)));
+  const limits = new Map([...bearers.map((id) => g.cards[id]!), ...free].map((c) => [c.instanceId, blockLimit(g, c)]));
+  // Les blocages possibles d'une créature qui a une exigence : aucun, un attaquant, ou plusieurs parmi ceux qu'une exigence désigne.
+  const options: CardInstance[][][] = bearers.map((id) => {
+    const able = attackers.filter((a) => !blockRestriction(g, g.cards[id]!, a));
+    const singles = able.map((a) => [a]);
+    const limit = limits.get(id)!;
+    if (limit < 2 || able.length < 2) return singles;
+    const wanted = able.filter((a) => requirements.some((r) => r.attackerId === a.instanceId && (!r.blockerId || r.blockerId === id)));
+    if (wanted.length < 2) return singles;
+    // Trop d'attaquants pour essayer tous les groupes : le plus grand, et le même sans ceux qui demandent plusieurs bloqueurs.
+    if (wanted.length > 6) return [...singles, wanted.slice(0, limit), wanted.filter((a) => minBlockersOf(g, a) < 2).slice(0, limit)].filter((x) => x.length > 0);
+    const groups = Array.from({ length: 1 << wanted.length }, (_, mask) => wanted.filter((_, k) => mask & (1 << k)));
+    return [...singles, ...groups.filter((x) => x.length > 1 && x.length <= limit)];
+  });
   const minOf = (a: CardInstance) => minBlockersOf(g, a);
   /** Affecte un bloqueur libre distinct à chaque emplacement (un attaquant à bloquer). */
-  const assign = (slots: { a: CardInstance; sub?: string }[], used: CardInstance[] = []): CardInstance[] | null => {
+  const assign = (slots: { a: CardInstance; sub?: string }[], used: { c: CardInstance; a: CardInstance }[] = []): CardInstance[] | null => {
     if (slots.length === 0) return [];
     const [first, ...rest] = slots;
     for (const c of free) {
-      if (used.includes(c) || blockRestriction(g, c, first!.a) || (first!.sub && !hasCreatureType(g, c, first!.sub))) continue;
-      const tail = assign(rest, [...used, c]);
+      const mine = used.filter((u) => u.c === c);
+      if (mine.length >= limits.get(c.instanceId)! || mine.some((u) => u.a === first!.a) || blockRestriction(g, c, first!.a) || (first!.sub && !hasCreatureType(g, c, first!.sub))) continue;
+      const tail = assign(rest, [...used, { c, a: first!.a }]);
       if (tail) return [c, ...tail];
     }
     return null;
   };
   let best = -1;
   let bestBlocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] = [];
-  const choice: (CardInstance | null)[] = [];
+  const choice: (CardInstance[] | null)[] = [];
   const walk = (i: number): void => {
     if (i < bearers.length) {
       for (const pick of [null, ...options[i]!]) {
@@ -528,12 +544,13 @@ export function planBlockRequirements(g: GameState, playerId: PlayerId, requirem
       }
       return;
     }
-    const picked = bearers.flatMap((id, k) => (choice[k] ? [{ cardId: id, attackerId: choice[k]!.instanceId }] : []));
-    if (oneOnly && picked.length > 1) return;
+    const picked = bearers.flatMap((id, k) => (choice[k] ?? []).map((a) => ({ cardId: id, attackerId: a.instanceId })));
+    const creatures = choice.slice(0, bearers.length).filter(Boolean).length;
+    if (oneOnly && creatures > 1) return;
     const count = (a: CardInstance) => picked.filter((p) => p.attackerId === a.instanceId).length;
     const needy = attackers.flatMap((a) => (count(a) > 0 && count(a) < minOf(a) ? Array<CardInstance>(minOf(a) - count(a)).fill(a) : []));
     if (oneOnly && needy.length > 0) return;
-    const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? choice[bearers.indexOf(r.blockerId!)]?.instanceId === r.attackerId : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
+    const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? !!choice[bearers.indexOf(r.blockerId!)]?.some((a) => a.instanceId === r.attackerId) : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
     const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && !r.bySubtype && r.attackerId === a.instanceId).length;
     // Ace's Baseball Bat : « must be blocked by a Dalek if able » : couverte seulement par un bloqueur de ce type.
     const bySub = (a: CardInstance) => requirements.filter((r) => r.bySubtype && r.attackerId === a.instanceId).map((r) => r.bySubtype!);
@@ -548,7 +565,7 @@ export function planBlockRequirements(g: GameState, playerId: PlayerId, requirem
     for (let mask = 0; mask < 1 << optional.length; mask++) {
       const chosen = optional.filter((_, k) => mask & (1 << k));
       const slotNeeds: { a: CardInstance; sub?: string }[] = [...needy.map((a) => ({ a })), ...chosen.flatMap((n) => [{ a: n.a, ...(n.sub ? { sub: n.sub } : {}) }, ...Array.from({ length: Math.max(1, minOf(n.a)) - 1 - (count(n.a) > 0 ? Math.max(1, minOf(n.a)) - 1 : 0) }, () => ({ a: n.a }))])];
-      if (oneOnly && picked.length + slotNeeds.length > 1) continue;
+      if (oneOnly && creatures + slotNeeds.length > 1) continue;
       const gain = chosen.reduce((n, c) => n + c.gain, 0);
       if (bearerObeyed + covered + gain <= best) continue;
       const who = assign(slotNeeds);

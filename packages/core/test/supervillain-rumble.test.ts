@@ -242,7 +242,7 @@ describe("Blocages trouvés en jouant des parties entières de bots", () => {
     g = settle(g);
     for (let i = 0; i < 3 && g.turn.step !== "declareBlockers"; i++) g = settle(act(g, "p1", { type: "nextStep" }));
     g = structuredClone(act(g, "p2", { type: "declareBlockers", blocks: [] }));
-    g.combat!.blockers[plant] = demon;
+    g.combat!.blockers[plant] = [demon];
     act(g, "p3", { type: "declareBlockers", blocks: [] });
   });
 });

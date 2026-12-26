@@ -3,7 +3,7 @@ import { noteDamageStat } from "./recap.js";
 import { isActivePlayer, lifeSharers, poisonSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
-import { colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { blockedBy, blockersOf, colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -70,8 +70,8 @@ export function newCombat(): CombatState {
 export function removeAttacker(combat: CombatState, id: CardInstanceId): void {
   const defender = combat.attackers[id];
   if (defender) (combat.formerAttackers ??= {})[id] = defender;
-  const blocked = combat.blockers[id];
-  if (blocked) (combat.formerBlockers ??= {})[id] = blocked;
+  const blocked = blockedBy(combat, id);
+  if (blocked.length > 0) (combat.formerBlockers ??= {})[id] = blocked;
   // Revenue au combat, ce serait un nouvel attaquant ou bloqueur (510.4).
   if (combat.firstStrikers) combat.firstStrikers = combat.firstStrikers.filter((x) => x !== id);
   delete combat.attackers[id];
@@ -104,9 +104,61 @@ export function combatDamagePower(g: GameState, card: CardInstance): number {
 
 
 function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInstanceId[] {
-  return Object.entries(g.combat?.blockers ?? {})
-    .filter(([blocker, attacker]) => attacker === attackerId && onBattlefield(g, blocker))
-    .map(([blocker]) => blocker);
+  return blockersOf(g.combat, attackerId).filter((b) => onBattlefield(g, b));
+}
+
+
+/** Les attaquants que ce bloqueur bloque encore (510.1d : ni partis, ni retirés du combat). */
+export function attackersBlockedBy(g: GameState, blockerId: CardInstanceId): CardInstanceId[] {
+  return blockedBy(g.combat, blockerId).filter((a) => g.combat!.attackers[a] !== undefined && onBattlefield(g, a));
+}
+
+
+/** Qui répartit les blessures de cette créature (510.1) : le joueur attaquant pour un attaquant, son contrôleur pour un bloqueur. */
+export function assignsDamageOf(g: GameState, id: CardInstanceId, playerId: PlayerId): boolean {
+  return g.combat?.attackers[id] !== undefined ? isActivePlayer(g, playerId) : g.cards[id]?.controllerId === playerId;
+}
+
+
+/**
+ * Blessures mortelles encore à assigner à ce bloqueur par un attaquant avec le piétinement (702.19b) : celles que lui assignent les
+ * autres attaquants qu'il bloque, dans la même étape, comptent (une blessure d'une source avec le contact mortel suffit, 702.2c).
+ * Les attaquants dont la répartition est encore attendue ne comptent pas.
+ */
+function lethalLeft(g: GameState, attackerId: CardInstanceId, blockerId: CardInstanceId, deathtouch: boolean): number {
+  const lethal = lethalDamage(g, g.cards[blockerId]!, deathtouch);
+  const combat = g.combat!;
+  const pass = combat.damagePasses?.[0];
+  if (!pass || lethal === 0) return lethal;
+  let others = 0;
+  for (const other of attackersBlockedBy(g, blockerId)) {
+    if (other === attackerId || combat.damagePending?.includes(other) || !strikesInPass(g, other, pass)) continue;
+    // Une créature qui n'a rien à répartir donne tout à son seul bloqueur.
+    const given = combat.damageConfirmed?.includes(other) ? (combat.damageSplit?.[other]?.blockers[blockerId] ?? 0) : needsDamageAssignment(g, other, pass) ? 0 : Math.max(0, combatDamagePower(g, g.cards[other]!));
+    if (given > 0 && hasKeyword(g, g.cards[other]!, "Deathtouch")) return 0;
+    others += given;
+  }
+  return Math.max(0, lethal - others);
+}
+
+
+/** 510.1d : un bloqueur de plusieurs attaquants répartit ses blessures entre eux ; proposition : le létal à chacun, le reste au dernier. */
+function defaultBlockerSplit(g: GameState, blockerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
+  const card = g.cards[blockerId]!;
+  const deathtouch = hasKeyword(g, card, "Deathtouch");
+  const split: Record<CardInstanceId, number> = {};
+  let left = Math.max(0, combatDamagePower(g, card));
+  attackersBlockedBy(g, blockerId).forEach((a, i, all) => {
+    split[a] = i === all.length - 1 ? left : Math.min(left, lethalDamage(g, g.cards[a]!, deathtouch));
+    left -= split[a]!;
+  });
+  return { blockers: split, defender: 0 };
+}
+
+
+/** La répartition proposée d'une créature, attaquante ou bloqueuse. */
+export function proposedSplit(g: GameState, id: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number; asUnblocked?: true } {
+  return g.combat?.attackers[id] !== undefined ? defaultDamageSplit(g, id) : defaultBlockerSplit(g, id);
 }
 
 
@@ -123,7 +175,7 @@ function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blocker
   let left = power;
   blockers.forEach((b, i) => {
     const last = i === blockers.length - 1;
-    const amount = last && !trample ? left : Math.min(left, lethalDamage(g, g.cards[b]!, deathtouch));
+    const amount = last && !trample ? left : Math.min(left, lethalLeft(g, attackerId, b, deathtouch));
     split[b] = amount;
     left -= amount;
   });
@@ -135,22 +187,25 @@ function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blocker
 export function damageSplitError(g: GameState, attackerId: CardInstanceId, split: { blockers: Record<CardInstanceId, number>; defender: number }): string | null {
   const attacker = g.cards[attackerId]!;
   const power = Math.max(0, combatDamagePower(g, attacker));
-  const live = blockersOfAttacker(g, attackerId);
+  const attacks = g.combat?.attackers[attackerId] !== undefined;
+  const live = attacks ? blockersOfAttacker(g, attackerId) : attackersBlockedBy(g, attackerId);
   const entries = Object.entries(split.blockers);
   if (entries.some(([b, n]) => !live.includes(b) || !Number.isInteger(n) || n < 0) || !Number.isInteger(split.defender) || split.defender < 0) {
-    return "Répartition invalide : seuls les bloqueurs de cet attaquant reçoivent des nombres entiers positifs.";
+    return `Répartition invalide : seul${attacks ? "s les bloqueurs de cet attaquant" : "s les attaquants bloqués par cette créature"} reçoivent des nombres entiers positifs.`;
   }
   const total = entries.reduce((sum, [, n]) => sum + n, 0) + split.defender;
   // 510.1c : plus aucun bloqueur, rien à assigner (sauf « as though it weren't blocked », ci-dessous).
   if (live.length === 0 && total === 0) return null;
   if (total !== power) return `Il faut répartir exactement ${power} blessure${power > 1 ? "s" : ""} (${total} réparties).`;
+  // 510.1d : un bloqueur n'assigne qu'aux attaquants qu'il bloque, comme il veut.
+  if (!attacks) return split.defender > 0 ? `${cardName(g, attacker)} bloque : ses blessures vont aux créatures qu'elle bloque.` : null;
   // Thorn Elemental, Zilortha : « as though it weren't blocked » : toutes les blessures au joueur ou permanent attaqué (510.1b), sans partage.
   if (split.defender > 0 && split.defender === power && entries.every(([, n]) => n === 0) && mayAssignAsUnblocked(g, attacker)) return null;
   if (split.defender > 0) {
     if (!hasKeyword(g, attacker, "Trample")) return `${cardName(g, attacker)} n'a pas le piétinement : tout va aux bloqueurs.`;
     const deathtouch = hasKeyword(g, attacker, "Deathtouch");
     for (const b of live) {
-      if ((split.blockers[b] ?? 0) < lethalDamage(g, g.cards[b]!, deathtouch)) {
+      if ((split.blockers[b] ?? 0) < lethalLeft(g, attackerId, b, deathtouch)) {
         return `Piétinement : il faut assigner des blessures mortelles à ${cardName(g, g.cards[b]!)} avant d'en envoyer au joueur.`;
       }
     }
@@ -204,9 +259,10 @@ function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | "regula
 }
 
 
-/** Cet attaquant doit-il répartir ses blessures lui-même (plusieurs bloqueurs, ou piétinement) ? */
+/** Cette créature doit-elle répartir ses blessures (attaquant : plusieurs bloqueurs ou piétinement ; bloqueur : plusieurs attaquants) ? */
 function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "first" | "regular"): boolean {
   const combat = g.combat!;
+  if (combat.attackers[attackerId] === undefined) return strikesInPass(g, attackerId, pass) && attackersBlockedBy(g, attackerId).length > 1 && combatDamagePower(g, g.cards[attackerId]!) > 0;
   if (!combat.blocked.includes(attackerId) || !strikesInPass(g, attackerId, pass)) return false;
   if (combatDamagePower(g, g.cards[attackerId]!) <= 0) return false;
   const live = blockersOfAttacker(g, attackerId).length;
@@ -225,7 +281,7 @@ export function pruneDamagePending(g: GameState): boolean {
   const combat = g.combat;
   if (!combat?.damagePending || !combat.damagePasses?.length) return false;
   const pass = combat.damagePasses[0]!;
-  const still = combat.damagePending.filter((a) => a in combat.attackers && onBattlefield(g, a) && needsDamageAssignment(g, a, pass));
+  const still = combat.damagePending.filter((a) => (a in combat.attackers || a in combat.blockers) && onBattlefield(g, a) && needsDamageAssignment(g, a, pass));
   if (still.length === combat.damagePending.length) return false;
   for (const a of combat.damagePending) if (!still.includes(a)) delete combat.damageSplit?.[a];
   if (still.length > 0) {
@@ -247,12 +303,13 @@ export function continueCombatDamage(g: GameState): void {
   if (!combat) return;
   const pass = combat.damagePasses?.[0];
   if (!pass) return;
-  const needing = Object.keys(combat.attackers).filter(
-    (a) => onBattlefield(g, a) && !(combat.damageConfirmed ?? []).includes(a) && needsDamageAssignment(g, a, pass),
-  );
+  const toAssign = (ids: CardInstanceId[]) => ids.filter((a) => onBattlefield(g, a) && !(combat.damageConfirmed ?? []).includes(a) && needsDamageAssignment(g, a, pass));
+  // 510.1 : le joueur actif d'abord, pour ses attaquants, puis les défenseurs pour leurs bloqueurs.
+  let needing = toAssign(Object.keys(combat.attackers));
+  if (needing.length === 0) needing = toAssign(Object.keys(combat.blockers).filter((b) => combat.attackers[b] === undefined));
   if (needing.length > 0) {
     combat.damagePending = needing;
-    for (const a of needing) (combat.damageSplit ??= {})[a] = defaultDamageSplit(g, a);
+    for (const a of needing) (combat.damageSplit ??= {})[a] = proposedSplit(g, a);
     log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
     return;
   }
@@ -306,10 +363,15 @@ function runDamagePass(g: GameState, pass: "first" | "regular"): void {
         if (hit) hits.push(hit);
       }
     }
-    for (const [b, a] of Object.entries(combat.blockers)) {
-      if (!strikes(b) || !onBattlefield(g, a)) continue;
+    for (const b of Object.keys(combat.blockers)) {
+      if (!strikes(b)) continue;
+      const live = attackersBlockedBy(g, b);
       const power = combatDamagePower(g, g.cards[b]!);
-      if (power > 0) hits.push({ source: b, card: a, amount: power });
+      if (power <= 0 || live.length === 0) continue;
+      // 510.1d : un seul attaquant bloqué reçoit tout ; plusieurs, la répartition du contrôleur du bloqueur.
+      const chosen = combat.damageSplit?.[b];
+      const split = live.length === 1 ? { [live[0]!]: power } : (chosen && !damageSplitError(g, b, chosen) ? chosen : defaultBlockerSplit(g, b)).blockers;
+      for (const a of live) if ((split[a] ?? 0) > 0) hits.push({ source: b, card: a, amount: split[a]! });
     }
     // Toutes les blessures d'un même passage sont infligées en même temps : un seul événement (615.8).
     monarchAtDamage = g.monarch;

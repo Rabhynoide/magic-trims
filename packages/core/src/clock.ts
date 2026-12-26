@@ -9,7 +9,7 @@
  */
 import type { GameAction } from "./actions.js";
 import { lancerObligatoire } from "./ia/coups.js";
-import { defaultNameType, mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
+import { damageToAssign, defaultNameType, waitingForDamage, mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand } from "./modes.js";
 import { handSizeDiscards } from "./reducer.js";
 import type { GameState, PlayerId } from "./types.js";
@@ -112,7 +112,11 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   }
 
   if (mustDeclareBlockers(g, playerId)) return { type: "declareBlockers", blocks: [] };
+  // 510.1c-d : la répartition des blessures attendue de ce joueur : à défaut de réponse, celle que le moteur propose.
+  const aRepartir = g.turn.step === "combatDamage" ? damageToAssign(g, playerId) : undefined;
+  if (aRepartir) return aRepartir;
   if (!isActivePlayer(g, playerId)) return null;
+  if (g.turn.step === "combatDamage" && waitingForDamage(g)) return null;
   if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
   if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
 

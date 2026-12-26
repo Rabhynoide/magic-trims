@@ -3,7 +3,7 @@ import { addContinuousEffect } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
-import { creatureStats, hasKeyword, isCreature, objectInfo, type ObjectInfo } from "../combat.js";
+import { blockedBy, blockersOf, creatureStats, hasKeyword, isCreature, objectInfo, type ObjectInfo } from "../combat.js";
 import { V } from "../reducer-variables.js";
 import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
@@ -421,9 +421,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         if ("blockingSelf" in q) {
           // Les bloqueurs encore sur le champ de bataille au moment de la résolution (608.2h).
-          const n = self && g.combat ? Object.entries(g.combat.blockers).filter(([b, a]) => a === self.instanceId && g.cards[b]?.zone === "battlefield").length : 0;
+          const n = self ? blockersOf(g.combat, self.instanceId).filter((b) => g.cards[b]?.zone === "battlefield").length : 0;
           return q.beyondFirst ? Math.max(0, n - 1) : n;
         }
+        // Guardian of the Gateless : « for each creature it's blocking » (les attaquants encore au combat, à la résolution).
+        if ("blockedBySelf" in q) return self ? blockedBy(g.combat, self.instanceId).filter((a) => g.combat!.attackers[a] !== undefined && g.cards[a]?.zone === "battlefield").length : 0;
         if ("eventAuras" in q) return (ability?.eventAuraControllers ?? []).filter((id) => id === caster.id).length;
         if ("eventCounters" in q) return q.eventCounters === "*" ? Object.values(ability?.eventCounters ?? {}).reduce((n, v) => n + v, 0) : (ability?.eventCounters?.[q.eventCounters] ?? 0);
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
@@ -710,7 +712,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         // 506.3e : il ne bloque que si cet attaquant attaque encore son contrôleur, l'un de ses planeswalkers ou une bataille qu'il protège.
         if (combat.blocks && g.combat && !original.notCreature && g.combat.attackers[combat.blocks] === owner.id) {
-          g.combat.blockers[instance.instanceId] = combat.blocks;
+          g.combat.blockers[instance.instanceId] = [combat.blocks];
           // 509.3c, 509.3d : l'attaquant devient bloqué (une fois) ; le jeton n'a pas « bloqué » (509.3a : pas de déclencheur « blocks »).
           emit(g, { type: "blockedBy", cardId: combat.blocks, blockerId: instance.instanceId });
           if (!g.combat.blocked.includes(combat.blocks)) {

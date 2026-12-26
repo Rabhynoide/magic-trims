@@ -404,6 +404,8 @@ export function piecesMatch(g: GameState, c: TriggerCondition, event: TriggerEve
     case "combat":
       if (event.type !== "attacks" && event.type !== "blocks") return false;
       if (!(event.type === "attacks" ? c.attacks : c.blocks)) return false;
+      // 509.3a : une seule fois par créature, même si elle bloque plusieurs attaquants.
+      if (event.type === "blocks" && event.suite) return false;
       // MacCready, Lamplight Mayor : « a creature with power 4 or greater attacks you » : le joueur attaqué est le contrôleur de la source.
       if (c.defender === "you" && (event.type !== "attacks" || g.combat?.attackers[event.cardId] !== me)) return false;
       if (c.playerOnly && g.combat?.attackTargets?.[event.cardId]) return false;

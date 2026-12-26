@@ -6,7 +6,7 @@ import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTar
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
-import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { ALT_KEYWORDS, ALT_KEYWORD_TITRE, printedAltKeyword } from "./statics-cout-mot-cle.js";
@@ -23,7 +23,7 @@ export interface CardSupport {
 
 /** Un mot-clé qu'un effet peut donner : ceux de `KEYWORD_HELP`, et ceux à nombre (« toxic 1 », « afterlife 1 »). */
 export function knownKeyword(k: string): boolean {
-  return !!KEYWORD_HELP[k] || /^(?:toxic|afterlife|annihilator|bushido) \d+$/.test(k);
+  return !!KEYWORD_HELP[k] || extraBlocksOf(k) > 0 || /^(?:toxic|afterlife|annihilator|bushido) \d+$/.test(k);
 }
 
 const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher", "Assist"].map((k) => k.toLowerCase()));
@@ -377,6 +377,9 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   [ASSIGNS_NO_DAMAGE]: { name: "N'assigne aucune blessure de combat", help: "N'assigne aucune blessure de combat (510.1a)." },
   [ASSIGNS_TOUGHNESS]: { name: "Blessures selon l'endurance", help: "Assigne ses blessures de combat égales à son endurance plutôt qu'à sa force (510.1a)." },
   [ASSIGNS_TOUGHNESS_IF_GREATER]: { name: "Blessures selon l'endurance (si supérieure)", help: "Si son endurance dépasse sa force, assigne ses blessures de combat égales à son endurance plutôt qu'à sa force (510.1a)." },
+  [CAN_BLOCK_ANY]: { name: "Peut bloquer autant de créatures que voulu", help: "Peut bloquer n'importe quel nombre d'attaquants à chaque combat (509.1a)." },
+  [canBlockExtra(1)]: { name: "Peut bloquer une créature de plus", help: "Peut bloquer un attaquant de plus à chaque combat (509.1a) ; plusieurs de ces effets s'ajoutent." },
+  [BLOCKS_EACH_ATTACKER]: { name: "Bloque chaque attaquant", help: "Bloque chaque créature attaquante si elle le peut (509.1c)." },
   [CANT_BLOCK]: { name: "Ne peut pas bloquer", help: "Ne peut pas bloquer (509.1b)." },
   [CANT_BLOCK_THIS]: { name: "Ne peut pas bloquer cette créature", help: "Ne peut pas bloquer la créature source de l'effet (509.1b)." },
   [CANT_BE_BLOCKED_POWER_LE_2]: { name: "Imblocable par force 2 ou moins", help: "Ne peut pas être bloquée par des créatures de force 2 ou moins (509.1b)." },

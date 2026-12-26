@@ -56,7 +56,7 @@ describe("Taxes sur la créature elle-même ou son Aura", () => {
     expect(refuse(g, "p2", { type: "declareBlockers", blocks })).toMatch(/taxe/);
     g = mana(g, "p2", "CC");
     g = act(g, "p2", { type: "declareBlockers", blocks });
-    expect(g.combat!.blockers[q]).toBe(bear);
+    expect(g.combat!.blockers[q]).toEqual([bear]);
     expect(g.players.p2!.manaPool.C).toBe(0);
   });
 

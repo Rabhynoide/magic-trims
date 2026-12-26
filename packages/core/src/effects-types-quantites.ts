@@ -193,6 +193,8 @@ export type Quantity =
   | { graveyard: { types: string[]; notTypes: string[]; of?: number } }
   /** Rampage-like : « for each creature blocking it [beyond the first] » (Elvish Berserker, Hunding Gjornersen) : les bloqueurs de la source. */
   | { blockingSelf: true; beyondFirst?: boolean }
+  /** Guardian of the Gateless : « for each creature it's blocking » : les attaquants que bloque la source. */
+  | { blockedBySelf: true }
   /**
    * « for each card exiled this way », « the number of creatures destroyed this way », « card discarded this way » : les cartes
    * déplacées par l'effet précédent de la même résolution (le plus récent qui en a déplacé), avec leur zone de départ / d'arrivée et leur type.

@@ -835,6 +835,8 @@ export interface StackAbility {
   stationCreatureId?: CardInstanceId;
   eventFaceIndex?: number;
   eventZone?: Zone;
+  /** « Whenever ~ blocks a creature » (509.3b) : l'attaquant bloqué de ce déclenchement (la créature peut en bloquer plusieurs). */
+  eventBlockedId?: CardInstanceId;
   /** Mechtitan : la source liée au jeton qui part (cartes exilées avec elle). */
   exileLink?: CardInstanceId;
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */

@@ -540,7 +540,11 @@ export function flushTriggers(g: GameState): boolean {
       // « When enchanted land becomes tapped, destroy it », « Whenever a creature you control blocks » : le permanent de l'événement.
       instance.ability.eventCardId = ev.cardId;
       // Inferno Elemental : « blocks or becomes blocked by a creature, ~ deals 3 damage to that creature » : l'attaquant bloqué.
-      if (ev.type === "blocks" && trigger.condition.on === "combat" && trigger.condition.orBecomesBlockedBy) instance.ability.eventCardId = g.combat?.blockers[ev.cardId];
+      if (ev.type === "blocks" && trigger.condition.on === "combat" && trigger.condition.orBecomesBlockedBy) instance.ability.eventCardId = ev.attackerId;
+      // 509.3b : « ~ blocks a creature » : l'attaquant de ce déclenchement-ci (elle peut en bloquer plusieurs).
+      if (ev.type === "blocks") instance.ability.eventBlockedId = ev.attackerId;
+      // Wall of Frost, Infernal Medusa : « Whenever ~ blocks a creature, that creature … » : l'attaquant, pas le bloqueur.
+      if (ev.type === "blocks" && trigger.condition.on === "combat" && (trigger.condition.blocksOne || trigger.condition.blocksKeyword) && /, .*\bthat creature\b/i.test(trigger.text)) instance.ability.eventCardId = ev.attackerId;
     } else if (ev.type === "unblocked") {
       // « Whenever ~ attacks and isn't blocked, defending player … » : le joueur attaqué ; « that creature » s'il n'y en a qu'une.
       if (ev.cardIds.length === 1) instance.ability.eventCardId = ev.cardIds[0];

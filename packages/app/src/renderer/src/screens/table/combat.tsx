@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { mayExert, hasEnlist, type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { blockedBy, mayExert, hasEnlist, type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { ManaText } from "../../components/ManaText";
 import { cardName } from "../../cards";
@@ -12,12 +12,19 @@ export interface CombatUi {
   target: string | null;
   setTarget: (key: string) => void;
   attackPlan: Record<string, string>;
-  blockPlan: Record<string, string>;
+  /** Bloqueur → attaquants à bloquer (plusieurs si un effet le permet : `blockLimit`). */
+  blockPlan: Record<string, string[]>;
   blocker: string | null;
   clear: () => void;
-  unblock: (blockerId: string) => void;
+  unblock: (blockerId: string, attackerId: string) => void;
   /** Props à ajouter à une carte du champ de bataille : étiquette de combat et sélection. */
   cardProps: (card: CardView) => Partial<Parameters<typeof Card>[0]>;
+}
+
+/** Combien d'attaquants cette créature peut bloquer (509.1a), d'après le moteur. */
+function blockLimitOf(view: GameView, id: string): number {
+  const card = findCard(view, id);
+  return card && !card.hidden ? (card.blockLimit ?? 1) : 1;
 }
 
 /** Préparation des attaques et des blocages avant de les déclarer. */
@@ -32,7 +39,7 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
         : null;
   const [target, setTarget] = useState<string | null>(null);
   const [attackPlan, setAttackPlan] = useState<Record<string, string>>({});
-  const [blockPlan, setBlockPlan] = useState<Record<string, string>>({});
+  const [blockPlan, setBlockPlan] = useState<Record<string, string[]>>({});
   const [blocker, setBlocker] = useState<string | null>(null);
   const clear = () => {
     setAttackPlan({});
@@ -58,9 +65,9 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
       const permanent = combat.attackTargets?.[id];
       props.combat = { kind: "attacking", label: `attaque ${permanent ? name(permanent) : view.players[combat.attackers[id]]!.name}` };
     }
-    else if (combat?.blockers[id]) props.combat = { kind: "blocking", label: `bloque ${name(combat.blockers[id])}` };
+    else if (combat?.blockers[id]) props.combat = { kind: "blocking", label: `bloque ${blockedBy(combat, id).map(name).join(" et ")}` };
     else if (attackPlan[id]) props.combat = { kind: "attacking", label: `→ ${planLabel(attackPlan[id]!)}` };
-    else if (blockPlan[id]) props.combat = { kind: "blocking", label: `bloquera ${name(blockPlan[id])}` };
+    else if (blockPlan[id]) props.combat = { kind: "blocking", label: `bloquera ${blockPlan[id]!.map(name).join(" et ")}` };
 
     const mine = card.controllerId === me || (mode === "attack" && sameSide(view, card.controllerId, me));
     // Le moteur dit quelles créatures peuvent attaquer (mal d'invocation, défenseur, effets) : les autres ne sont pas sélectionnables.
@@ -87,7 +94,8 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
       if (card.controllerId === me && !card.tapped) {
         props.selected = blocker === id;
         props.onSelect = () => {
-          if (blockPlan[id]) {
+          // Une créature qui peut encore bloquer reste choisie : un nouveau clic la libère sans toucher à ce qui est prévu.
+          if (blockPlan[id] && blocker !== id) {
             setBlockPlan((plan) => {
               const next = { ...plan };
               delete next[id];
@@ -99,8 +107,10 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
         // Seuls les attaquants qui visent mon camp peuvent être bloqués par moi.
         props.onSelect = () => {
           if (!blocker) return session.toast("Choisis d'abord une de tes créatures, puis l'attaquant à bloquer.", "info");
-          setBlockPlan((plan) => ({ ...plan, [blocker]: id }));
-          setBlocker(null);
+          const planned = blockPlan[blocker] ?? [];
+          const next = planned.includes(id) ? planned.filter((a) => a !== id) : [...planned, id];
+          setBlockPlan(({ [blocker]: _old, ...plan }) => (next.length > 0 ? { ...plan, [blocker]: next } : plan));
+          if (next.length >= blockLimitOf(view, blocker)) setBlocker(null);
         };
       }
     }
@@ -115,11 +125,10 @@ export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
     blockPlan,
     blocker,
     clear,
-    unblock: (blockerId) =>
-      setBlockPlan((plan) => {
-        const next = { ...plan };
-        delete next[blockerId];
-        return next;
+    unblock: (blockerId, attackerId) =>
+      setBlockPlan(({ [blockerId]: old = [], ...plan }) => {
+        const left = old.filter((a) => a !== attackerId);
+        return left.length > 0 ? { ...plan, [blockerId]: left } : plan;
       }),
     cardProps,
   };
@@ -254,20 +263,21 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
     );
   }
   if (ui.mode === "block") {
-    const planned = Object.entries(ui.blockPlan);
+    const planned = Object.entries(ui.blockPlan).flatMap(([b, list]) => list.map((a) => [b, a] as const));
+    const more = ui.blocker ? blockLimitOf(view, ui.blocker) - (ui.blockPlan[ui.blocker]?.length ?? 0) : 0;
     return (
       <div className="combat-panel">
         <span className="combat-title">Blocage</span>
         <span className="hint">
           {ui.blocker
-            ? `Clique sur l'attaquant que ${name(ui.blocker)} doit bloquer.`
+            ? `Clique sur l'attaquant que ${name(ui.blocker)} doit bloquer.${more > 1 || ui.blockPlan[ui.blocker] ? ` Elle peut en bloquer encore ${more} ; reclique sur elle quand tu as fini.` : ""}`
             : "Clique sur une de tes créatures, puis sur l'attaquant à bloquer."}
         </span>
         <span className="assignments">
           {planned.map(([b, a]) => (
-            <span key={b} className="assignment">
+            <span key={`${b}>${a}`} className="assignment" data-testid="blocage-prevu">
               {name(b)} bloque {name(a)}{" "}
-              <button className="link small" onClick={() => ui.unblock(b)} aria-label="Retirer">
+              <button className="link small" onClick={() => ui.unblock(b, a)} aria-label="Retirer">
                 ×
               </button>
             </span>
@@ -299,15 +309,17 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
 }
 
 /**
- * Répartition des blessures d'un attaquant bloqué par plusieurs créatures (ou piétinant), règle 510.1c :
+ * Répartition des blessures d'un attaquant bloqué par plusieurs créatures (ou piétinant), ou d'un bloqueur de plusieurs attaquants, règle 510.1c-d :
  * à l'étape des blessures, le moteur propose une répartition, son contrôleur la modifie puis la valide.
  */
 export function DamageSplitPanel(props: { view: GameView }) {
   const { view } = props;
   const split = view.combat?.damageSplit;
   const pending = view.combat?.damagePending ?? [];
-  const mine = split && view.turn.step === "combatDamage" && sameSide(view, view.turn.activePlayerId, view.viewerId)
-    ? pending.filter((id) => split[id]).map((id) => [id, split[id]!] as const)
+  // 510.1 : le joueur attaquant répartit pour ses attaquants, puis le contrôleur d'un bloqueur de plusieurs attaquants pour celui-ci.
+  const attacks = (id: string) => Boolean(view.combat?.attackers[id]);
+  const mine = split && view.turn.step === "combatDamage"
+    ? pending.filter((id) => split[id] && (attacks(id) ? sameSide(view, view.turn.activePlayerId, view.viewerId) : findCard(view, id)?.controllerId === view.viewerId)).map((id) => [id, split[id]!] as const)
     : [];
   const [edits, setEdits] = useState<Record<string, { blockers: Record<string, number>; defender: number }>>({});
   const key = JSON.stringify(split ?? {});
@@ -324,11 +336,11 @@ export function DamageSplitPanel(props: { view: GameView }) {
         const cur = edits[attackerId] ?? proposed;
         const total = Object.values(cur.blockers).reduce((a, b) => a + b, 0) + cur.defender;
         const attackerCard = findCard(view, attackerId) as VisibleCardView | undefined;
-        const trample = cur.defender > 0 || Boolean(proposed.asUnblocked) || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample"));
+        const trample = attacks(attackerId) && (cur.defender > 0 || Boolean(proposed.asUnblocked) || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample")));
         const set = (next: { blockers: Record<string, number>; defender: number }) => setEdits((e) => ({ ...e, [attackerId]: next }));
         return (
-          <span key={attackerId} className="assignment">
-            {name(attackerId)} :{" "}
+          <span key={attackerId} className="assignment" data-testid="repartition">
+            {name(attackerId)}{attacks(attackerId) ? "" : " (bloqueur)"} :{" "}
             {Object.entries(cur.blockers).map(([b, n]) => (
               <label key={b}>
                 {name(b)}{" "}

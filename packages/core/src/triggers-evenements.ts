@@ -369,7 +369,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       const porteur = q.porteur ? g.cards[g.players[moi]?.ring?.bearer ?? ""] : undefined;
       const moiMeme = q.porteur ? (porteur && porteur.controllerId === moi && isRingBearer(g, porteur) ? porteur.instanceId : undefined) : q.attache ? g.cards[source.instanceId]?.attachedTo : source.instanceId;
       if (!moiMeme) return false;
-      if (event.type === "blocks") return !!q.bloque && event.cardId === moiMeme && objetOk(g, q.autre, g.combat?.blockers[event.cardId], source);
+      if (event.type === "blocks") return !!q.bloque && event.cardId === moiMeme && objetOk(g, q.autre, event.attackerId, source);
       return event.type === "blockedBy" && !!q.bloquee && event.cardId === moiMeme && objetOk(g, q.autre, event.blockerId, source);
     }
     case "defausse":
@@ -513,6 +513,7 @@ export function repetitions(c: TriggerCondition, event: TriggerEvent): number {
 /** L'objet de l'événement qui entre dans le lot (« those creatures »). */
 export function objetDuLot(event: TriggerEvent): CardInstanceId | undefined {
   if (event.type === "blockedBy") return event.blockerId;
+  if (event.type === "blocks") return event.attackerId;
   if (event.type === "damageDealt") return event.targetId;
   return "cardId" in event ? event.cardId : undefined;
 }
@@ -547,7 +548,7 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
   } else if (q.ev === "engage" && event.type === "tapped") {
     carte(event.cardId);
   } else if (q.ev === "face") {
-    carte(event.type === "blocks" ? g.combat?.blockers[event.cardId] : event.type === "blockedBy" ? event.blockerId : undefined);
+    carte(event.type === "blocks" ? event.attackerId : event.type === "blockedBy" ? event.blockerId : undefined);
   } else if (q.ev === "marqueurs" && event.type === "countersPut") {
     carte(event.cardId);
   } else if ((q.ev === "defausse" || q.ev === "cimetiere") && "cardId" in event) {

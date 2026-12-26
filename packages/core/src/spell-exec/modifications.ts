@@ -1,6 +1,6 @@
 import { areTeammates } from "../modes.js";
 import { editCardOf, liveCard, editCard } from "../etat-copie.js";
-import { type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
+import { blockersOf, type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, knownKeyword, auraTarget, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
@@ -343,8 +343,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const h of hosts) {
         if (!h || h.zone !== "battlefield") continue;
         if (effect.tap && !h.tapped) tapCard(g, h);
-        if (effect.hold) h.untapHold = [...(h.untapHold ?? []), { source: source.instanceId, controllerId: caster.id, mode: effect.hold }];
-        else h.skipUntap = { player: h.controllerId, steps: (h.skipUntap?.player === h.controllerId ? h.skipUntap.steps : 0) + (effect.steps ?? 1) };
+        const tenue = editCard(g, h.instanceId);
+        if (effect.hold) tenue.untapHold = [...(h.untapHold ?? []), { source: source.instanceId, controllerId: caster.id, mode: effect.hold }];
+        else tenue.skipUntap = { player: h.controllerId, steps: (h.skipUntap?.player === h.controllerId ? h.skipUntap.steps : 0) + (effect.steps ?? 1) };
         held.push(cardName(g, h));
       }
       if (held.length > 0) log(g, null, `${held.join(", ")} ne ${held.length > 1 ? "se dégageront" : "se dégagera"} pas ${effect.hold === "control" ? `tant que ${caster.name} contrôle ${sourceName}` : effect.hold === "tapped" ? `tant que ${sourceName} reste engagé` : effect.steps === 2 ? "pendant les deux prochaines étapes de dégagement de son contrôleur" : "pendant la prochaine étape de dégagement de son contrôleur"}.`);
@@ -468,7 +469,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // 702.23a : compté à la résolution (les bloqueurs restés sur le champ de bataille).
       const src = ability ? g.cards[ability.sourceId] : undefined;
       if (!src || src.zone !== "battlefield" || !g.combat) break;
-      const blockers = Object.entries(g.combat.blockers).filter(([b, a]) => a === src.instanceId && g.cards[b]?.zone === "battlefield").length;
+      const blockers = blockersOf(g.combat, src.instanceId).filter((b) => g.cards[b]?.zone === "battlefield").length;
       const k = Math.max(0, blockers - 1) * effect.n;
       if (k === 0) break;
       addPtBoost(g, src, k, k);

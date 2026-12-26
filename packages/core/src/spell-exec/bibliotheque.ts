@@ -1,7 +1,7 @@
 import { editCardOf, editCard, liveCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
 import { counterLabel } from "../counters.js";
-import { creatureStats, isCreature } from "../combat.js";
+import { blockedBy, creatureStats, isCreature } from "../combat.js";
 import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
@@ -1887,7 +1887,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "toHandAtEndOfCombat": {
       const eventId = ability?.eventCardId ?? ability?.sourceId;
-      const id = effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : effect.blocked && eventId ? (g.combat?.blockers[eventId] ?? eventId) : eventId;
+      const id = effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : effect.blocked && eventId ? (ability?.eventBlockedId ?? blockedBy(g.combat, eventId)[0] ?? eventId) : eventId;
       const c = id ? g.cards[id] : undefined;
       if (!c || c.zone !== "battlefield") break;
       (g.delayedTriggers ??= []).push({ text: "At end of combat, return it to its owner's hand.", sourceId: c.instanceId, controllerId: caster.id, cardId: c.instanceId, step: "endCombat", playerId: g.turn.activePlayerId, zone: "battlefield" });

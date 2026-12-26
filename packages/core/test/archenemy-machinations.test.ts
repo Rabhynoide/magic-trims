@@ -1725,7 +1725,7 @@ describe("Archenemy, lot 18 : les cinq dernières machinations", () => {
       g = unblocked(g);
       const plants = creaturesOf(g, "p1");
       expect(plants.length).toBe(2);
-      expect(plants.map((id) => g.combat!.blockers[id]).sort()).toEqual([...creaturesOf(g, "p2")].sort());
+      expect(plants.flatMap((id) => g.combat!.blockers[id]!).sort()).toEqual([...creaturesOf(g, "p2")].sort());
       expect([...g.combat!.blocked].sort()).toEqual([...creaturesOf(g, "p2")].sort());
       g = until(g, "main2");
       expect(g.players.p1!.life).toBe(life);
@@ -1759,7 +1759,7 @@ describe("Archenemy, lot 18 : les cinq dernières machinations", () => {
     if (dies) g = act(g, "p1", { type: "moveCard", cardId: cat, to: "graveyard", force: true });
     g = settle(g);
     const token = creaturesOf(g, "p1").find((id) => g.cards[id]!.isToken && /Cat/.test(g.cardData[g.cards[id]!.cardId]!.typeLine))!;
-    expect(g.combat!.blockers[token]).toBe(bear);
+    expect(g.combat!.blockers[token]).toEqual([bear]);
     expect(g.combat!.blocked).toEqual([bear]);
   });
 

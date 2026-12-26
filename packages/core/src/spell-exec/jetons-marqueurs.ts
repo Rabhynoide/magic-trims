@@ -1,7 +1,7 @@
 import { tapCard } from "../reducer-permanents.js";
 import { V } from "../reducer-variables.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
-import { creatureStats, isCreature } from "../combat.js";
+import { blockedBy, blockersOf, formerlyBlockedBy, creatureStats, isCreature } from "../combat.js";
 import { counterLabel, playerCounterAmount } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, isLegalTarget, matchesPermanent, parseToken, remplacerCible } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
@@ -631,7 +631,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
         makeTokens(effect.token, [owner], n, effect.tapped, {
           ...(effect.attacking ? { attacking: true, ...(effect.attackingEvent && ability?.eventPlayerId ? { defender: ability.eventPlayerId } : {}) } : {}),
-          ...(effect.blockingEvent && ability?.eventCardId ? { blocks: g.combat?.blockers[ability.eventCardId] ?? g.combat?.formerBlockers?.[ability.eventCardId] ?? ability.eventCardId } : {}),
+          ...(effect.blockingEvent && ability?.eventCardId ? { blocks: ability.eventBlockedId ?? blockedBy(g.combat, ability.eventCardId)[0] ?? formerlyBlockedBy(g.combat, ability.eventCardId)[0] ?? ability.eventCardId } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
           ...(effect.gainsHaste ? { gainsHaste: effect.gainsHaste } : {}),
           ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
@@ -997,7 +997,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "battlefield") break;
-      const blockers = effect.perBlocker ? Object.values(g.combat?.blockers ?? {}).filter((attackerId) => attackerId === c.instanceId).length : 1;
+      const blockers = effect.perBlocker ? blockersOf(g.combat, c.instanceId).length : 1;
       const n = effect.count * blockers * (effect.times !== undefined ? amountOf(effect.times) : 1);
       if (n <= 0) break;
       const put = addCounters(g, c, effect.kind, n);

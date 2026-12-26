@@ -256,6 +256,8 @@ export type StaticAbility =
   /** Fear-like : « ~ can't be blocked except by three or more creatures » (509.1b : il faut au moins N bloqueurs). */
   | { kind: "minBlockers"; n: number }
   /** « ~ can't be blocked by more than one creature » (509.1b) : au plus N bloqueurs. */
+  /** Kemba's Legion : « can block an additional creature each combat for each Equipment attached to this creature » : N attaquants de plus par objet compté. */
+  | { kind: "extraBlocks"; n: number; per: CountSpec }
   | { kind: "maxBlockers"; n: number; /** Yuan Shao : « Each creature you control can't be blocked by more than one creature » : les créatures concernées (par défaut, la source). */ subject?: PermFilter }
   /** Moat-like : « ~ can block only creatures with flying » (509.1b). */
   | { kind: "blocksOnly"; match: BlockerMatch }
