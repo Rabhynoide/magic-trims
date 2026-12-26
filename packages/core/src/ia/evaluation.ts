@@ -13,6 +13,7 @@
  * Les poids sont regroupés dans `EvalWeights` pour être réglés plus tard (étape 4 : variantes jouées entre elles).
  */
 import { creatureStats, hasKeyword, isCreature, type CombatKeyword } from "../combat.js";
+import { withLayerScope } from "../layers.js";
 import { evaluateOutcome } from "../modes.js";
 import { cardTypeLine } from "../statics.js";
 import { abilitiesOfCard } from "../triggers.js";
@@ -164,6 +165,11 @@ function permanentValue(g: GameState, card: CardInstance, w: EvalWeights): { val
 
 /** La force de chaque joueur, détaillée. */
 export function assessPlayers(g: GameState, w: EvalWeights = DEFAULT_WEIGHTS): Record<PlayerId, PlayerAssessment> {
+  // La note ne fait que lire la partie : les caractéristiques de chaque permanent ne sont calculées qu'une fois.
+  return withLayerScope(g, () => assessPlayersIn(g, w));
+}
+
+function assessPlayersIn(g: GameState, w: EvalWeights): Record<PlayerId, PlayerAssessment> {
   const outcome = evaluateOutcome(g);
   const alive = g.turnOrder.filter((id) => !(id in outcome.eliminated));
   const result: Record<PlayerId, PlayerAssessment> = {};
