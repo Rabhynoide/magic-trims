@@ -1,0 +1,1438 @@
+{
+ "lot": "evenement-quantite-2",
+ "titre": "Quantité d'un objet de l'événement, lot 2 (#PR)",
+ "moteur": 251,
+ "cartes": [
+  {
+   "carte": {
+    "id": "ad34094d-a7ec-4b04-a288-4d4f1a07fc6b",
+    "oracleId": "e04fa58e-be7a-4c9c-98d0-48241742a41b",
+    "name": "Backfire",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhenever enchanted creature deals damage to you, this Aura deals that much damage to that creature's controller.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "4ed",
+    "collectorNumber": "62",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted creature deals damage to you, this Aura deals that much damage to that creature's controller.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "you",
+        "attached": true,
+        "anyDamage": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b620a9f4-358d-4436-85b8-b0c16602ff57",
+    "oracleId": "dcd41ed1-4a12-416b-8ba0-51a9c0927ddb",
+    "name": "Binding Agony",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhenever enchanted creature is dealt damage, this Aura deals that much damage to that creature's controller.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "106",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted creature is dealt damage, this Aura deals that much damage to that creature's controller.",
+       "condition": {
+        "on": "damaged",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bc001cef-3afd-4128-989f-ac99dc76b243",
+    "oracleId": "c00f082b-787f-4f96-8356-c10d35713bc4",
+    "name": "Coalhauler Swine",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Creature — Boar Beast",
+    "oracleText": "Whenever this creature is dealt damage, it deals that much damage to each player.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "119",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature is dealt damage, it deals that much damage to each player.",
+       "condition": {
+        "on": "damaged"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "all"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5c4fcde3-03c9-43e6-a34b-29f6ce44e7c4",
+    "oracleId": "bf7201e6-1b3f-40f1-9b79-44921b00b0de",
+    "name": "Dreamstealer",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "Menace\nWhenever this creature deals combat damage to a player, that player discards that many cards.\nEternalize {4}{B}{B} ({4}{B}{B}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Human Wizard with no mana cost. Eternalize only as a sorcery.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Menace",
+     "Eternalize"
+    ],
+    "commanderLegality": "legal",
+    "set": "hou",
+    "collectorNumber": "63",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player, that player discards that many cards.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": "event",
+          "count": 0,
+          "countAmount": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{4}{B}{B}, Exile this card from your graveyard: Create a token that's a copy of this card, except it's a 4/4 black Zombie with no mana cost. Activate only as a sorcery.",
+       "costText": "{4}{B}{B}, Exile ~ from your graveyard",
+       "cost": {
+        "mana": "{4}{B}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "exileSelf": true,
+        "fromGraveyard": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copySelf",
+          "except": {
+           "power": "4",
+           "toughness": "4",
+           "setColors": [
+            "B"
+           ],
+           "subtypes": [
+            "Zombie"
+           ],
+           "noManaCost": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "88667198-3bec-413c-b41e-de96abc8db7b",
+    "oracleId": "cb8289e9-1e59-41f1-a994-6e34d2da2da2",
+    "name": "Eivor, Wolf-Kissed",
+    "manaCost": "{3}{R}{G}{W}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Human Assassin Warrior",
+    "oracleText": "Trample, haste\nWhenever Eivor deals combat damage to a player, you mill that many cards. You may put a Saga card and/or a land card from among them onto the battlefield.",
+    "colors": [
+     "G",
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Haste",
+     "Trample",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "54",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Eivor deals combat damage to a player, you mill that many cards. You may put a Saga card and/or a land card from among them onto the battlefield.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": "event"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "Saga"
+            ]
+           },
+           {
+            "mots": [
+             "land"
+            ]
+           }
+          ],
+          "max": 2,
+          "chacune": true,
+          "may": true,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "54e01152-944b-47dc-838e-753925ac64e2",
+    "oracleId": "1f35f5e3-ddd1-4293-96f8-1181bbda77eb",
+    "name": "Essence Sliver",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Sliver",
+    "oracleText": "Whenever a Sliver deals damage, its controller gains that much life.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tsb",
+    "collectorNumber": "8",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a Sliver deals damage, its controller gains that much life.",
+       "condition": {
+        "on": "evenement",
+        "quoi": {
+         "ev": "blessures",
+         "objet": {
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "subtype": "Sliver"
+          }
+         },
+         "lot": "source"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "eventController",
+          "amount": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fd2381b3-ebf8-4c65-8e89-e089c2e57145",
+    "oracleId": "857818d4-6cf0-4234-b9e0-d7181ba6b54f",
+    "name": "Flayed Nim",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Skeleton",
+    "oracleText": "Whenever this creature deals combat damage to a creature, that creature's controller loses that much life.\n{2}{B}: Regenerate this creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Regenerate"
+    ],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "65",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a creature, that creature's controller loses that much life.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "combat": true,
+        "to": "creature"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "eventController",
+          "amount": "-event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{2}{B}: Regenerate this creature.",
+       "costText": "{2}{B}",
+       "cost": {
+        "mana": "{2}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "47f6301a-d581-4aaf-9993-3013323074aa",
+    "oracleId": "22c8c952-2713-418e-8259-aea09b4e740b",
+    "name": "Grollub",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Whenever this creature is dealt damage, each opponent gains that much life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "exo",
+    "collectorNumber": "63",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature is dealt damage, each opponent gains that much life.",
+       "condition": {
+        "on": "damaged"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1d8dd6c3-3699-4dd1-a019-fdb569eaf722",
+    "oracleId": "752c7723-90f8-4e3a-8266-f251ee0dadd8",
+    "name": "Ingenious Artillerist",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Artificer",
+    "oracleText": "Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "182",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "types": [
+         "artifact"
+        ],
+        "whose": "you",
+        "batched": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "opponents"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2ac26341-a100-424d-be84-33fbbf1b4078",
+    "oracleId": "900b9409-9c16-414d-8674-2ea42c2415a1",
+    "name": "Magmakin Artillerist",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Elemental Pirate",
+    "oracleText": "Whenever you discard one or more cards, this creature deals that much damage to each opponent.\nCycling {1}{R} ({1}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, it deals 1 damage to each opponent.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Cycling"
+    ],
+    "commanderLegality": "legal",
+    "set": "dft",
+    "collectorNumber": "137",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you discard one or more cards, this creature deals that much damage to each opponent.",
+       "condition": {
+        "on": "evenement",
+        "quoi": {
+         "ev": "defausse",
+         "par": "you",
+         "lot": true
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "opponents"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When you cycle this card, it deals 1 damage to each opponent.",
+       "condition": {
+        "on": "cycled",
+        "whose": "you",
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 1,
+          "permanents": [],
+          "players": "opponents"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Cycling {1}{R}",
+       "costText": "{1}{R}",
+       "cost": {
+        "mana": "{1}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "hand",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "21af9e72-fbaf-460a-a2eb-a09b925ebd9a",
+    "oracleId": "ea8acbd4-1ace-4634-9e88-7f91401d2b30",
+    "name": "Needle Specter",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Specter",
+    "oracleText": "Flying\nWither (This deals damage to creatures in the form of -1/-1 counters.)\nWhenever this creature deals combat damage to a player, that player discards that many cards.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Wither"
+    ],
+    "commanderLegality": "legal",
+    "set": "eve",
+    "collectorNumber": "39",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player, that player discards that many cards.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": "event",
+          "count": 0,
+          "countAmount": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8885ac9f-5dfd-4a3b-847e-90252a2ef631",
+    "oracleId": "367ac7e2-5056-48f3-a296-87d6cb1f7b54",
+    "name": "Nykthos Paragon",
+    "manaCost": "{4}{W}{W}",
+    "manaValue": 6,
+    "typeLine": "Enchantment Creature — Human Soldier",
+    "oracleText": "Whenever you gain life, you may put that many +1/+1 counters on each creature you control. Do this only once each turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "230",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you gain life, you may put that many +1/+1 counters on each creature you control. Do this only once each turn.",
+       "condition": {
+        "on": "lifeGain",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "onceIfDone": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7b3543e0-c15f-4fed-9a68-8f590b40ab16",
+    "oracleId": "f22fcd17-bc24-41df-81ce-6d11208861b9",
+    "name": "Phyrexian Negator",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Phyrexian Horror",
+    "oracleText": "Trample\nWhenever this creature is dealt damage, sacrifice that many permanents.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "dde",
+    "collectorNumber": "1",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature is dealt damage, sacrifice that many permanents.",
+       "condition": {
+        "on": "damaged"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeMany",
+          "who": "you",
+          "count": 0,
+          "countEvent": true,
+          "filter": {
+           "types": [],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d0f3c78e-16c0-4fbc-8ef4-fbf610f9d464",
+    "oracleId": "f6069a4f-744e-43e8-9f8b-7c13b8b0187f",
+    "name": "Repercussion",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a creature is dealt damage, this enchantment deals that much damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "uds",
+    "collectorNumber": "95",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature is dealt damage, this enchantment deals that much damage to that creature's controller.",
+       "condition": {
+        "on": "damaged",
+        "permanent": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "55872bce-08ce-4d4f-8951-9fa230f3e160",
+    "oracleId": "ce2fc562-7a71-4846-bfef-0a7c5f6c1ff3",
+    "name": "Smaug the Impenetrable",
+    "manaCost": "{5}{B}{R}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Dragon",
+    "oracleText": "Flying, indestructible, haste\nWhenever Smaug is dealt noncombat damage, create that many Treasure tokens.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Flying",
+     "Indestructible",
+     "Treasure",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "hoc",
+    "collectorNumber": "9",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Smaug is dealt noncombat damage, create that many Treasure tokens.",
+       "condition": {
+        "on": "damaged",
+        "noncombat": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Treasure",
+          "count": "event",
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ea0a94fe-11d6-48a7-9195-2cb5eff4b962",
+    "oracleId": "bc1c2203-4cc6-4131-9d3c-6f3da88b97ce",
+    "name": "Spiteful Shadows",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhenever enchanted creature is dealt damage, it deals that much damage to its controller.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dka",
+    "collectorNumber": "75",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted creature is dealt damage, it deals that much damage to its controller.",
+       "condition": {
+        "on": "damaged",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a67793ef-ef80-4434-9c54-e3fd8a270bbe",
+    "oracleId": "1a080b26-c766-4f7c-9198-4974d2133f75",
+    "name": "Tellah, Great Sage",
+    "manaCost": "{3}{U}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Whenever you cast a noncreature spell, create a 1/1 colorless Hero creature token. If four or more mana was spent to cast that spell, draw two cards. If eight or more mana was spent to cast that spell, sacrifice Tellah and it deals that much damage to each opponent.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "244",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a noncreature spell, create a 1/1 colorless Hero creature token. If four or more mana was spent to cast that spell, draw two cards. If eight or more mana was spent to cast that spell, sacrifice Tellah and it deals that much damage to each opponent.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [],
+           "subtypes": [
+            "Hero"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 2,
+          "ifManaSpent": {
+           "of": "event",
+           "min": 4
+          }
+         },
+         {
+          "type": "sacrificeSelf",
+          "ifManaSpent": {
+           "of": "event",
+           "min": 8
+          }
+         },
+         {
+          "type": "damageGroup",
+          "amount": "event",
+          "permanents": [],
+          "players": "opponents",
+          "ifManaSpent": {
+           "of": "event",
+           "min": 8
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "baa52aa7-0cb8-4d7f-8db3-f55bf114583f",
+    "oracleId": "121a1efa-03f2-4b5f-8e72-539de028457e",
+    "name": "Towering-Wave Mystic",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Merfolk Wizard",
+    "oracleText": "Whenever this creature deals damage, target player mills that many cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "378",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals damage, target player mills that many cards.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "target": 0
+          },
+          "count": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cf6be41a-1acd-4668-8f13-ccd495fbc7bd",
+    "oracleId": "83860749-1603-46e9-9065-e98001244193",
+    "name": "Treebeard, Gracious Host",
+    "manaCost": "{2}{G}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Treefolk",
+    "oracleText": "Trample, ward {2}\nWhen Treebeard enters, create two Food tokens.\nWhenever you gain life, put that many +1/+1 counters on target Halfling or Treefolk.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Food",
+     "Trample",
+     "Ward"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltc",
+    "collectorNumber": "73",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Ward {2}",
+       "condition": {
+        "on": "targeted"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "mana": "{2}"
+       }
+      },
+      {
+       "text": "When Treebeard enters, create two Food tokens.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Food",
+          "count": 2,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you gain life, put that many +1/+1 counters on target Halfling or Treefolk.",
+       "condition": {
+        "on": "lifeGain",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "anyOf": [
+            {
+             "types": [
+              "creature"
+             ],
+             "notTypes": [],
+             "subtype": "Halfling"
+            },
+            {
+             "types": [
+              "creature"
+             ],
+             "notTypes": [],
+             "subtype": "Treefolk"
+            }
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 3,
+          "x": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

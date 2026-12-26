@@ -155,6 +155,8 @@ export type Effect = EffectBase & {
   ifEventPlayerRad?: "none" | "some";
   /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
   ifEventPower?: number;
+  /** Zaffai, Reject Imperfection : « If that spell's mana value is 5 or greater / was 3 or less, … » : la valeur de mana du sort de l'événement (historique de lancers du lanceur). */
+  ifEventSpellMv?: { min?: number; max?: number };
   /** Andúril, Flame of the West : « If that creature is legendary, instead … » : la créature de l'événement est (ou non, `not`) légendaire à la résolution (608.2h si elle est partie). */
   ifEventLegendary?: { not?: boolean };
 };

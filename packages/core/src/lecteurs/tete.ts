@@ -68,6 +68,32 @@ export function lireTete(c: Lecture): boolean {
       }
     }
   }
+  // Treebeard, Nykthos Paragon : « put that many +1/+1 counters on target Halfling or Treefolk / each creature you control » (autant que de PV gagnés, `eventAmount`) :
+  // la phrase est lue avec « three », puis la quantité est remplacée par celle de l'événement.
+  {
+    const cm = /^put that many (\+1\/\+1|-1\/-1|\w+) counters on ((?:target|each) .+)$/i.exec(s);
+    if (cm && result.targets.length === 0 && result.effects.length === 0) {
+      const sub = parseSpellEffects(`Put three ${cm[1]!} counters on ${cm[2]!}.`, cardName);
+      const e = sub.effects[0];
+      if (sub.unknown.length === 0 && sub.effects.length === 1 && e && (e.type === "counterTarget" || e.type === "counterAll")) {
+        for (const t of sub.targets) result.targets.push(t);
+        result.effects.push(e.type === "counterTarget" ? { ...e, x: "event" } : { ...e, count: "event" });
+        return true;
+      }
+    }
+  }
+  // Zaffai, Reject Imperfection, Sound the Trumpets : « If that spell's mana value is 5 or greater / was 3 or less, … » (le sort de l'événement, sans cible ; valeur relevée dans l'historique de lancers).
+  {
+    const sv = /^if that spell's mana value (?:is|was) (\d+) or (greater|more|less), (.+)$/i.exec(s);
+    if (sv && result.targets.length === 0) {
+      const sub = parseSpellEffects(`${sv[3]!.charAt(0).toUpperCase()}${sv[3]!.slice(1)}.`, cardName);
+      if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length > 0) {
+        const n = parseInt(sv[1]!, 10);
+        for (const e of sub.effects) result.effects.push({ ...e, ifEventSpellMv: /less/i.test(sv[2]!) ? { max: n } : { min: n } });
+        return true;
+      }
+    }
+  }
   // Andúril, Flame of the West : « If that creature is legendary, instead create two of those tokens that are tapped and attacking. »
   // (la créature de l'événement) : les jetons de la phrase d'avant ne sont créés que sinon (608.2e) ; ceux-ci attaquent (508.4).
   {

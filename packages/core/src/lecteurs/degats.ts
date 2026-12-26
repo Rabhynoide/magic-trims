@@ -7,7 +7,7 @@
 import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget, quantiteDeSeuil } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
 import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
-import type { Effect, PermanentFilter } from "../effects-types.js";
+import type { Effect, PermanentFilter, Who } from "../effects-types.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { DamageRecipient, Lecture } from "./contexte.js";
 
@@ -133,6 +133,13 @@ export function lireDegats(c: Lecture): boolean {
     // Wrathful Raptors : « Whenever a Dinosaur you control is dealt damage, it deals that much damage to any target that isn't a Dinosaur » : la créature blessée inflige les blessures (sa source), sur un joueur ou un permanent qui n'a pas ce sous-type.
     const sub = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
     result.effects.push({ type: "damage", target: target({ label: `n'importe quelle cible, sauf ${sub}`, player: true, permanent: { types: ["creature", "planeswalker", "battle"], notTypes: [], notSubtype: sub } }), amount: "event", fromEvent: true });
+    return true;
+  }
+  if ((m = /^(?:~|it) deals that much damage to (each player|each opponent|that player|that opponent|that (?:creature|permanent)'s controller|its controller|you)$/i.exec(s)) && result.targets.length === 0) {
+    // Coalhauler Swine, Repercussion, Ingenious Artillerist, Leeches : autant que les blessures (ou les PV, cartes défaussées…) de l'événement, au joueur ou au groupe visé par la phrase.
+    const w = m[1]!.toLowerCase();
+    const players: Who = w === "each player" ? "all" : w === "each opponent" ? "opponents" : /^that (?:player|opponent)$/.test(w) ? "event" : w === "you" ? "you" : "eventController";
+    result.effects.push({ type: "damageGroup", amount: "event", permanents: [], players });
     return true;
   }
   if ((m = /^(?:~|it) deals that much damage to (any target|target .+)$/i.exec(s)) && damageTarget(m[1]!)) {

@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 233,
+ "moteur": 251,
  "cartes": [
   {
    "carte": {
@@ -9151,7 +9151,7 @@
         "effects": [
          {
           "type": "life",
-          "who": "event",
+          "who": "eventController",
           "amount": "-event"
          }
         ],
@@ -11855,7 +11855,7 @@
         "effects": [
          {
           "type": "life",
-          "who": "event",
+          "who": "eventController",
           "amount": "-event"
          }
         ],

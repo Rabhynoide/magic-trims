@@ -272,6 +272,30 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^the controller of that creature sacrifices it$/i.test(s)) return [{ type: "sacrificeEvent", by: "controller" }];
   // Mindcrank : « Whenever an opponent loses life, that player mills that many cards. »
   if (/^that player mills that many cards$/i.test(s)) return [{ type: "mill", who: "event", count: "event" }];
+  // Phyrexian Negator : « sacrifice that many permanents » ; Barrowgoyf, Eivor : « you (may) mill that many cards ».
+  if (/^sacrifice that many permanents$/i.test(s)) return [{ type: "sacrificeMany", who: "you", count: 0, countEvent: true, filter: { types: [], notTypes: [], controller: "you" } }];
+  if (/^you mill that many cards$/i.test(s)) return [{ type: "mill", who: "you", count: "event" }];
+  // Brique « joueur de la phrase + autant que l'événement » : « each opponent gains that much life » (Grollub), « target player mills that many cards » (Towering-Wave Mystic),
+  // « that player discards that many cards » (Needle Specter), « that creature's controller loses that much life » (Flayed Nim) ; le nombre est la quantité de l'événement.
+  if ((m = /^(that player|that opponent|they|each opponent|each player|target player|target opponent|(?:its|that creature's|that permanent's) controller) (gains|loses|mills|discards|draws|exiles) that (much|many)(?: (life|cards?|cards from the top of their library))?$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    const verbe = m[2]!.toLowerCase();
+    const bonMot = verbe === "gains" || verbe === "loses" ? m[3]!.toLowerCase() === "much" && m[4]?.toLowerCase() === "life" : m[3]!.toLowerCase() === "many" && /^cards?$/i.test(m[4] ?? "") || (verbe === "exiles" && /from the top/i.test(m[4] ?? ""));
+    let qui: Who | null = null;
+    if (/^(that player|that opponent|they)$/.test(w)) qui = "event";
+    else if (w === "each opponent") qui = "opponents";
+    else if (w === "each player") qui = "all";
+    else if (/controller$/.test(w)) qui = lastTarget() < 0 ? "eventController" : { controllerOf: lastTarget() };
+    else if (lastTarget() < 0 && verbe !== "discards" && verbe !== "exiles") qui = { target: target(playerTarget(w)) };
+    if (bonMot && qui) {
+      if (verbe === "gains") return [{ type: "life", who: qui, amount: "event" }];
+      if (verbe === "loses") return [{ type: "life", who: qui, amount: neg("event") }];
+      if (verbe === "mills") return [{ type: "mill", who: qui, count: "event" }];
+      if (verbe === "draws") return [{ type: "draw", who: qui, count: "event" }];
+      if (verbe === "exiles") return [{ type: "exileTop", who: qui, count: "event" }];
+      return [{ type: "discardPlayers", who: qui, count: 0, countAmount: "event" }];
+    }
+  }
   // Coveted Jewel : « that player draws three cards and gains control of ~ ».
   if ((m = new RegExp(`^that player draws ${NUM} cards? and gains control of ~$`, "i").exec(s))) {
     return [
