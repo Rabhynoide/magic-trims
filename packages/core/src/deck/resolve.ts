@@ -18,8 +18,13 @@ interface ResolveResult {
  * On cherche d'abord l'impression exacte (édition + numéro), puis le nom seul,
  * puis une recherche approximative pour rattraper les petites fautes.
  */
-export async function resolveDeck(parsed: ParsedDeck, client: ScryfallClient): Promise<ResolveResult> {
-  const entries = [...parsed.commanders, ...parsed.mainboard];
+/**
+ * Carte de chaque ligne, dans des requêtes groupées (absente : introuvable).
+ * Ne pas relire ensuite ligne par ligne : un numéro inconnu de Scryfall
+ * (« 1155a ») n'est pas gardé en cache sous ce numéro et serait redemandé à
+ * chaque fois, jusqu'à la limite de débit (une minute d'attente).
+ */
+export async function resolveEntries(entries: DeckEntry[], client: ScryfallClient): Promise<Map<DeckEntry, CardData>> {
   const preciseId = (e: DeckEntry): CardIdentifier =>
     e.set && e.collectorNumber
       ? { set: e.set, collector_number: e.collectorNumber }
@@ -44,6 +49,12 @@ export async function resolveDeck(parsed: ParsedDeck, client: ScryfallClient): P
     }
   }
 
+  return resolved;
+}
+
+export async function resolveDeck(parsed: ParsedDeck, client: ScryfallClient): Promise<ResolveResult> {
+  const entries = [...parsed.commanders, ...parsed.mainboard];
+  const resolved = await resolveEntries(entries, client);
   const unresolved = entries.filter((e) => !resolved.has(e));
   const commanders = parsed.commanders.flatMap((e) => {
     const card = resolved.get(e);

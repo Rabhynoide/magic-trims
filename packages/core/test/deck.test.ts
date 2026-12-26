@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDeckList } from "../src/deck/parse.js";
-import { resolveDeck } from "../src/deck/resolve.js";
+import { resolveDeck, resolveEntries } from "../src/deck/resolve.js";
 import { ScryfallClient, foldName, matchesIdentifier, toCardData, type ScryfallCard } from "../src/deck/scryfall.js";
 import { deckColorIdentity, deckLegalityByMode, validateCommanderDeck } from "../src/deck/validate.js";
 import type { CardData } from "../src/types.js";
@@ -146,6 +146,15 @@ describe("résolution Scryfall", () => {
     });
     expect(card.colors).toEqual(["G"]);
     expect(card.faces?.map((f) => f.colors)).toEqual([["G"], []]);
+  });
+
+  it("rend une carte par ligne en requêtes groupées, sans redemander les numéros inconnus un par un", async () => {
+    const { client, calls } = fakeScryfall([scryfallCard("Sol Ring", { set: "c21", collector_number: "263" }), scryfallCard("Beast Whisperer"), scryfallCard("Bloodline Keeper")]);
+    const entries = parseDeckList("1 Sol Ring (C21) 263\n1 Beast Whisperer (plst) GRN-123\n1 Bloodline Keeper (sld) 1157a\n1 Carte Absente (sld) 9z").mainboard;
+    const cards = await resolveEntries(entries, client);
+    expect(entries.map((e) => cards.get(e)?.name)).toEqual(["Sol Ring", "Beast Whisperer", "Bloodline Keeper", undefined]);
+    // Par numéro, puis par nom, puis une recherche approximative pour la seule carte absente.
+    expect(calls).toHaveLength(3);
   });
 
   it("résout un deck, se rabat sur le nom puis la recherche approximative", async () => {

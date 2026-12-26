@@ -3772,7 +3772,7 @@ textarea:focus {
   margin: 4px 0 0;
   font-size: 15px;
 }
-.camp-precon button {
+.camp-precon .camp-precon-voir {
   margin-top: auto;
 }
 .camp-precon-images {
