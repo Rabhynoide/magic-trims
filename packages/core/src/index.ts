@@ -70,6 +70,7 @@ export * from "./bug-report.js";
 export * from "./dungeons.js";
 export * from "./table-events.js";
 export * from "./ia/evaluation.js";
+export * from "./ia/valeur-cartes.js";
 export * from "./ia/coups.js";
 export * from "./ia/determinisation.js";
 export * from "./ia/bot-evalue.js";
