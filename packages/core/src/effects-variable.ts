@@ -572,6 +572,11 @@ export function thisWayOf(text: string): ThisWay | null {
   if (/^cards? drawn this way$/i.test(net)) return { from: "library", to: "hand" };
   const lieu = /^([A-Z][a-z]+?)s? put into a graveyard this way$/.exec(net);
   if (lieu && !/^(?:Card|Creature|Artifact|Enchantment|Land|Permanent)$/.test(lieu[1]!)) return { from: "battlefield", to: "graveyard", types: [lieu[1]!] };
+  // Sink into Takenuma, Barrel Down Sokenzan : « each Swamp returned this way », « the number of Mountains returned this way » (un sous-type de terrain de base).
+  const bounced = /^([A-Z][a-z]+) returned this way$/.exec(net);
+  if (bounced && !/^(?:Card|Creature|Artifact|Enchantment|Land|Permanent|Cards|Creatures|Artifacts|Enchantments|Lands|Permanents)$/.test(bounced[1]!)) {
+    return { from: "battlefield", to: "hand", types: [bounced[1]! === "Plains" ? "Plains" : bounced[1]!.replace(/s$/, "")] };
+  }
   const siens = /^(\w+) you controlled that (?:was|were) put into a graveyard this way$/i.exec(net);
   if (siens) {
     const rest = thisWayOf(`${siens[1]!} put into a graveyard this way`);

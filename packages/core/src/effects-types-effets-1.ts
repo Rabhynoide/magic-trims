@@ -2,6 +2,7 @@ import type { StaticCondition } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
+import { type TokenSpec } from "./effects-types-sorts.js";
 
 export type EffectPart1 =
   | { type: "draw"; who: Who; count: Amount; /** Tataru Taru : « target opponent may draw a card » : c'est le joueur qui pioche qui décide (608.2d). */ optional?: boolean }
@@ -29,6 +30,12 @@ export type EffectPart1 =
    * you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way. » (nom choisi à la résolution).
    */
   | { type: "namedRevealUntil"; exileFirst: number }
+  /**
+   * Slaughter Games, Memoricide, Lost Legacy, Infinite Obliteration, Stain the Mind, Necromentia (nom choisi), Surgical Extraction, Test of Talents,
+   * The End (nom d'une cible) : « Search [player]'s graveyard, hand, and library for any number of cards with that name and exile them. That player
+   * shuffles[, then draws a card / creates a Zombie for each card exiled from their hand this way]. » (`name.choose` : le filtre des noms au choix).
+   */
+  | { type: "exileNamedAll"; name: { choose: "nonland" | "creature" | "nonartifactNonland" | "notBasicLand" } | { ofTarget: number }; player: Who | { controllerOf: number } | { ownerOf: number }; then?: "draw" | { token: TokenSpec } }
   /**
    * Tainted Pact : « Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled
    * this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first. »

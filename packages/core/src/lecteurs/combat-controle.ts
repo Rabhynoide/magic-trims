@@ -634,6 +634,14 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[2]!)!, controller: "you" }, ...(m[1] ? { optional: true } : {}) });
     return true;
   }
+  // Sink into Takenuma, Charge Across the Araba : « Sweep — Return any number of Swamps you control to their owner's hand. » (choisis à la résolution, de zéro à tous).
+  if ((m = /^(?:sweep — )?return any number of (.+?) you control to their owners?'s? hands?$/i.exec(s))) {
+    const filter = parsePermanentFilter(/^plains$/i.test(m[1]!) ? "Plains" : m[1]!.replace(/s$/, ""));
+    if (filter) {
+      result.effects.push({ type: "bounceOwnChoose", filter: { ...filter, controller: "you" }, anyNumber: true });
+      return true;
+    }
+  }
   // Yarok's Wavecrasher : « return another creature you control to its owner's hand » ; Dust Elemental : « return three creatures you control to their owners' hands » ;
   // Kazandu Stomper : « return up to two lands you control … » (choisis à la résolution, pas ciblés).
   if ((m = /^(?:then )?(you may )?return (another|(?:up to )?(?:two|three|four|five)) (.+?) you control to (?:its owner's hand|their owners' hands)$/i.exec(s))) {

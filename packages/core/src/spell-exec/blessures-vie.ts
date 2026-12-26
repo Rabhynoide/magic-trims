@@ -969,6 +969,21 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "biteSelf": {
+      if (effect.each) {
+        // Living Inferno, Polukranos : chaque créature visée inflige ses blessures à la source, en même temps.
+        const victim = ability ? g.cards[ability.sourceId] : self;
+        if (!victim || victim.zone !== "battlefield") break;
+        withDamageEvent(g, () => {
+          for (const i of rangsDepuis(targets, effect.a)) {
+            const a = legal[i] ? card(i) : undefined;
+            if (!a || a.zone !== "battlefield" || !isCreature(g, a)) continue;
+            const power = Math.max(0, creatureStats(g, a).power);
+            if (power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (0) à ${cardName(g, victim)}.`);
+            lifelinkGain(g, a, creatureDamage(g, a, { kind: "card", id: victim.instanceId }, power));
+          }
+        });
+        break;
+      }
       const a = legal[effect.a] ? card(effect.a) : undefined;
       const victim = effect.toYou ? undefined : ability ? g.cards[ability.sourceId] : self;
       const stat = effect.stat ?? "power";

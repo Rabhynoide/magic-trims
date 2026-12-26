@@ -1497,6 +1497,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }
+  // Strive (702.xx) : « costs {2}{B} more to cast for each target beyond the first » (avant le « for each » général).
+  if ((m = /^(?:strive — )?~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
   if ((m = /^(?:~|this spell) costs (?:\{(\d+)\} (less|more)|\{([WUBRG])\} (less)) to cast for each (.+)$/i.exec(l))) {
     const per = parseCount(m[5]!);
     if (!per) return null;
@@ -1520,7 +1522,6 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       return when ? { kind: "selfCost", amount, ...colored, when } : null;
     }
   }
-  if ((m = /^~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
     // Sproutback Trudge : « the amount of life you gained this turn » ; Cavern-Hoard Dragon : « the greatest number of artifacts an opponent controls ».
     const x = parseXValue(m[1]!) ?? parseCount(m[1]!);

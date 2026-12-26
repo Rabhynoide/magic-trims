@@ -8,6 +8,7 @@ import { lireTete } from "./tete.js";
 import { lireEarthbend } from "./earthbend.js";
 import { lireVotesDesSalles } from "./votes-des-salles.js";
 import { lireManaSuites } from "./mana-suites.js";
+import { lireNomExil } from "./nom-exil.js";
 import { lireCompteursReflexes } from "./compteurs-reflexes.js";
 import { lireConditions } from "./conditions.js";
 import { lireDefausseDivers } from "./defausse-divers.js";
@@ -55,6 +56,7 @@ export const LECTEURS: Lecteur[] = [
   lireManaSuites,
   lireCompteursReflexes,
   lireConditions,
+  lireNomExil,
   lireDefausseDivers,
   lireRecherche,
   lireChoixTable,

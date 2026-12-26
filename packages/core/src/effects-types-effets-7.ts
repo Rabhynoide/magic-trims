@@ -24,7 +24,7 @@ export type EffectPart7 =
   | { type: "eventSpellEntersCounter"; kind: string; count: number }
   | { type: "returnSelfAttached"; /** La capacité fonctionne depuis le cimetière (Auras Dragon). */ fromGraveyard?: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
-  | { type: "grantTrigger"; target: number; text: string }
+  | { type: "grantTrigger"; target: number; text: string; /** Rabid Attack : « any number of target creatures each … gain "…" » : chaque cible à partir de `target`. */ each?: boolean }
   /** Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ». */
   | { type: "landToken"; name: string; subtypes: string[]; tapped: boolean; count: number }
   /** Whisperwood Elemental : « Until end of turn, face-up nontoken creatures you control gain "When this creature dies, …" » (groupe fixé à la résolution, 611.2c). */

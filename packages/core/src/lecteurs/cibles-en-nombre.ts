@@ -20,6 +20,8 @@ const NOMBRE_DE_CIBLES = /\b(?:each of )?(up to X|X|any number of) ((?:other )?)
 
 /** Le nom (et le verbe) qui suit « target », ramené au singulier : « creatures each get +1/+1 » → « creature gets +1/+1 ». */
 export function auSingulier(texte: string): string {
+  // Un texte entre guillemets (capacité donnée) reste tel quel.
+  if (texte.includes('"')) return texte.split('"').map((morceau, i) => (i % 2 === 0 ? auSingulier(morceau) : morceau)).join('"');
   return texte
     .replace(/\band\/or\b/g, "or")
     .replace(/,? and (?=(?:creature|artifact|enchantment|land|planeswalker)s\b)/g, " or ")
@@ -40,6 +42,7 @@ function pourChacune(e: Effect): Effect | null {
     case "pumpTarget":
       return e.x === undefined || typeof e.x.amount !== "object" || !("q" in e.x.amount) || !("stat" in e.x.amount.q && typeof e.x.amount.q.of === "number") ? { ...e, each: true } : null;
     case "counterTarget":
+    case "grantTrigger":
       return { ...e, each: true };
     case "bounce":
     case "destroy":
@@ -152,7 +155,7 @@ export function lireCiblesEnNombre(c: Lecture): boolean {
     maxOf = q;
   }
   const m = NOMBRE_DE_CIBLES.exec(phrase);
-  if (!m || (phrase.match(/\btargets?\b/gi) ?? []).length > 1 || /["•]/.test(phrase)) return false;
+  if (!m || (phrase.replace(/"[^"]*"/g, "").match(/\btargets?\b/gi) ?? []).length > 1 || /•/.test(phrase)) return false;
   const libre = /^any/i.test(m[1]!);
   const avant = phrase.slice(0, m.index);
   const apres = phrase.slice(m.index + m[0].length);

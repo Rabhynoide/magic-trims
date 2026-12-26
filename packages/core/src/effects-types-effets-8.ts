@@ -132,7 +132,7 @@ export type EffectPart8 =
   /** `eventCreature` : Sarkhan the Masterless, « each Dragon you control deals 1 damage to that creature » (la créature de l'événement). */
   | { type: "eachDealsDamage"; filter: PermanentFilter; amount: number; to: "event" | "eventCreature" | number }
   /** Garruk Relentless : « That creature deals damage equal to its power to him. » (la cible `a` blesse la source). */
-  | { type: "biteSelf"; a: number; /** Goblin Tinkerer : « That artifact deals damage equal to its mana value to this creature » (valeur de mana, même si l'objet a quitté le champ de bataille). */ stat?: "toughness" | "manaValue"; /** Form of the Dinosaur : « That creature deals damage equal to its power to you ». */ toYou?: boolean }
+  | { type: "biteSelf"; a: number; /** Goblin Tinkerer : « That artifact deals damage equal to its mana value to this creature » (valeur de mana, même si l'objet a quitté le champ de bataille). */ stat?: "toughness" | "manaValue"; /** Form of the Dinosaur : « That creature deals damage equal to its power to you ». */ toYou?: boolean; /** Living Inferno : « Each of those creatures deals damage equal to its power to this creature » (toutes les cibles à partir de `a`, en même temps). */ each?: boolean }
   /** Word of Blasting, Kaervek's Purge, Cinder Cloud, Refuse : « ~ deals damage equal to … to that creature's controller » (le contrôleur de la cible `of` au début de la résolution). */
   | { type: "damageControllerOf"; of: number; amount: Amount }
   /** Backlash : la créature ciblée (`a`) inflige des blessures égales à sa force à son contrôleur. */

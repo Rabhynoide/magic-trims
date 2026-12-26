@@ -339,9 +339,9 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   if (effect.type === "bounceOwnChoose") {
     const selfId = card.ability?.sourceId ?? card.instanceId;
     const options = controller.zones.battlefield.filter((id) => (!effect.other || id !== selfId) && matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
-    const n = effect.count ?? 1;
-    const min = effect.optional || effect.upTo ? 0 : Math.min(n, options.length);
-    if (options.length === 0 || (options.length <= n && min === options.length)) {
+    const n = effect.anyNumber ? options.length : (effect.count ?? 1);
+    const min = effect.optional || effect.upTo || effect.anyNumber ? 0 : Math.min(n, options.length);
+    if (options.length === 0 || (options.length <= n && min === options.length && !effect.anyNumber)) {
       card.choices = { ...(card.choices ?? {}), [index]: options };
       return false;
     }

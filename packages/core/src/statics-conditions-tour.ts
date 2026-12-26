@@ -96,6 +96,8 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if ((m = /^a player lost (\w+) or more life this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "someone", stat: "lifeLostThisTurn", min: nombre(m[1]!)! };
   if (/^you(?:'ve| have) drawn more than one card this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "drawnThisTurn", min: 2 };
   if (/^you(?:'ve| have) activated a loyalty ability this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "loyaltyActivatedThisTurn", min: 1 };
+  // The End : « costs {2} less to cast if your life total is 5 or less ».
+  if ((m = /^your life total is (\d+) or (less|fewer|more|greater)$/i.exec(t))) return { kind: "player", whose: "you", stat: "life", ...(/^(?:less|fewer)$/i.test(m[2]!) ? { max: parseInt(m[1]!, 10) } : { min: parseInt(m[1]!, 10) }) };
   if ((m = /^you have exactly (\w+) life$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "life", min: nombre(m[1]!)!, max: nombre(m[1]!)! };
   // Bhaal, Bane, Myrkul : « your life total is less than or equal to half your starting life total » ; Path of Bravery : « … greater than or equal to your starting life total ».
   if (/^your life total is less than or equal to half your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "atMostHalfStartingLife", min: 1 };
