@@ -105,12 +105,6 @@ export function lireDegats(c: Lecture): boolean {
       return true;
     }
   }
-  // Binding Agony, Backfire, Repercussion : « this Aura deals that much damage to that creature's controller » (les blessures de l'événement, au contrôleur de la créature de l'événement) ;
-  // Spiteful Shadows : « it deals that much damage to its controller » (la créature enchantée est la source).
-  if ((m = /^(~|it) deals that much damage to (that creature's|its) controller$/i.exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
-    result.effects.push({ type: "damageGroup", amount: "event", permanents: [], players: "eventController", ...(/^it$/i.test(m[1]!) ? { fromEvent: true as const } : {}) });
-    return true;
-  }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that (?:creature|permanent|land|artifact|enchantment|planeswalker)'s controller$`, "i").exec(s)) && result.targets.length === 0) {
     // Heat of Battle, Dingus Staff, Lust for War : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille).
     result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: "eventController" });
