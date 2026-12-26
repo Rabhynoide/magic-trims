@@ -125,12 +125,13 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
           const comptes = new Map(resultat.joueurs.map((j) => [j.account, store.discordIdOf(j.account)]));
           const gains = prog.verserGains({
             id: resultat.id,
-            // L'écart Elo viendra avec l'Elo (étape suivante) : sans lui, le tarif de base.
+            // L'Elo (et l'écart qui règle le bonus de victoire) est calculé par le serveur central dans `verserGains`.
             joueurs: resultat.joueurs.flatMap((j) => (comptes.get(j.account) ? [{ discordId: comptes.get(j.account)!, issue: j.issue }] : [])),
             bots: resultat.bots,
+            botsVainqueurs: resultat.botsVainqueurs ?? [],
           });
           log("info", "Gains de Campagne versés", { partie: resultat.id, joueurs: gains.length });
-          return resultat.joueurs.map((j) => ({ account: j.account, pieces: gains.find((g) => g.discordId === comptes.get(j.account))?.pieces ?? 0 }));
+          return resultat.joueurs.map((j) => ({ account: j.account, pieces: gains.find((g) => g.discordId === comptes.get(j.account))?.pieces ?? 0, elo: gains.find((g) => g.discordId === comptes.get(j.account))?.elo }));
         },
       }
     : undefined;

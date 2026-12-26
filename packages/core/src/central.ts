@@ -3,7 +3,7 @@ import { ENGINE_VERSION } from "./engine-version.js";
 import type { SharedTranslations, TranslationStats, TranslationsPage } from "./translations.js";
 import type { GameHistoryEntry } from "./history.js";
 import type { BugReportResult, BugReportUpload } from "./bug-report.js";
-import type { CarteCollection, CatalogueBoutique, EtatCampagne, ResultatAchat } from "./progression/compte.js";
+import type { CarteCollection, CatalogueBoutique, EtatCampagne, LigneClassement, ResultatAchat } from "./progression/compte.js";
 
 /**
  * Serveur central facultatif : partage de decks entre amis d'un même groupe
@@ -406,6 +406,11 @@ export class CentralClient {
   /** Toute la collection du joueur : une ligne par carte précise (édition, numéro). */
   campagneCollection(): Promise<CarteCollection[]> {
     return this.request<{ cartes: CarteCollection[] }>("GET", "/api/campagne/collection", undefined, 30_000).then((r) => r.cartes);
+  }
+
+  /** Classement Elo du groupe (joueurs ayant joué au moins une partie Campagne, plus le joueur). */
+  campagneClassement(): Promise<LigneClassement[]> {
+    return this.request<{ joueurs: LigneClassement[] }>("GET", "/api/campagne/classement").then((r) => r.joueurs);
   }
 
   campagneBoutique(): Promise<CatalogueBoutique> {

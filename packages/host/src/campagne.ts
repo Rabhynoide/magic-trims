@@ -1,4 +1,4 @@
-import { DEFAULT_BOT_LEVEL, evaluateOutcome, type BotLevel, type GameState, type IssueCampagne, type PlayerId } from "@magic-trims/core";
+import { DEFAULT_BOT_LEVEL, evaluateOutcome, type BotLevel, type GameState, type IssueCampagne, type PlayerId, type VariationElo } from "@magic-trims/core";
 
 /**
  * Parties Campagne : ce que l'hôte déclare au serveur à la fin d'une partie (docs/progression-parties.md).
@@ -19,12 +19,15 @@ export interface ResultatCampagne {
   joueurs: JoueurCampagne[];
   /** Niveaux des bots de la table (le tarif contre bot dépend du plus fort). */
   bots: BotLevel[];
+  /** Niveaux des bots qui ont gagné (Elo : un bot vainqueur a battu les humains). */
+  botsVainqueurs?: BotLevel[];
 }
 
 /** Ce que le serveur a versé à un joueur. */
 export interface PaiementCampagne {
   account: string;
   pieces: number;
+  elo?: VariationElo;
 }
 
 /** Ce que le serveur fournit à une table Campagne. */
@@ -71,5 +74,11 @@ export function resultatCampagne(
     else issue = enJeu.length === 1 && enJeu[0] === p ? "victoire" : "defaite";
     return { playerId: p.id, account: p.account!, issue };
   });
-  return { id, joueurs, bots: players.filter((p) => p.isBot).map((p) => p.botLevel ?? DEFAULT_BOT_LEVEL) };
+  const niveau = (p: JoueurTable) => p.botLevel ?? DEFAULT_BOT_LEVEL;
+  return {
+    id,
+    joueurs,
+    bots: players.filter((p) => p.isBot).map(niveau),
+    botsVainqueurs: players.filter((p) => p.isBot && vainqueurs?.includes(p.id)).map(niveau),
+  };
 }

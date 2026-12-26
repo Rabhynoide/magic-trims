@@ -252,7 +252,7 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       }
     }
 
-    if (path.startsWith("/api/campagne")) return campagne(request, path, method, url, accountOf(auth));
+    if (path.startsWith("/api/campagne")) return campagne(request, path, method, url, accountOf(auth), auth.group.id);
 
     if (path === "/api/decks" && method === "GET") return json(200, { decks: store.listDecks(auth.group.id) });
 
@@ -338,7 +338,7 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
   }
 
   /** Mode Campagne : compte (pièces, collection), boutique et decks de campagne. Le serveur fait tous les calculs. */
-  async function campagne(request: Request, path: string, method: string, url: URL, account: string): Promise<Response> {
+  async function campagne(request: Request, path: string, method: string, url: URL, account: string, groupId: string): Promise<Response> {
     const prog = store.progression;
     if (!prog) throw new HttpError(503, "Ce serveur n'a pas les données du mode Campagne.");
     const opId = (body: Record<string, unknown>) => {
@@ -347,6 +347,13 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
     };
     try {
       if (path === "/api/campagne" && method === "GET") return json(200, prog.etat(account));
+      if (path === "/api/campagne/classement" && method === "GET") {
+        const membres = store.listMembers(groupId).flatMap((m) => {
+          const discordId = store.discordIdOf(m.id);
+          return discordId ? [{ discordId, nom: m.name }] : [];
+        });
+        return json(200, { joueurs: prog.classement(membres, account) });
+      }
       if (path === "/api/campagne/collection" && method === "GET") return json(200, { cartes: prog.collection(account) });
       if (path === "/api/campagne/mouvements" && method === "GET") return json(200, { mouvements: prog.mouvements(account) });
       if (path === "/api/campagne/boutique" && method === "GET") return json(200, prog.catalogue());

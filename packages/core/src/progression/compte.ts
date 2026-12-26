@@ -1,3 +1,4 @@
+import type { BotLevel } from "../ia/niveaux.js";
 import type { Rarete } from "./types.js";
 
 /**
@@ -35,6 +36,12 @@ export interface EtatCampagne {
   /** Préconstruits proposés pour le départ (liste réglable côté serveur). */
   departs: PreconPropose[];
   tarifs: TarifsCampagne;
+  /** Elo du joueur (1000 au départ). */
+  elo: EloJoueur;
+  /** Elo fixe de chaque niveau de bot (réglage du serveur, pour conseiller un niveau). */
+  niveauxBot: Record<BotLevel, number>;
+  /** Pièces d'une victoire contre des bots, selon le niveau le plus fort de la table (donne le « gain modifié » du niveau). */
+  gainsContreBot: Record<BotLevel, number>;
 }
 
 export interface EditionEnVente {
@@ -82,4 +89,36 @@ export interface ResultatAchat {
   /** Total des pièces rendues pour les doublons. */
   piecesDoublons: number;
   pieces: number;
+}
+
+// ───────────── Elo (docs/progression-elo.md) ─────────────
+
+/** Elo d'un joueur sur les parties Campagne (calculé par le serveur). */
+export interface EloJoueur {
+  elo: number;
+  parties: number;
+  victoires: number;
+  /** Vrai tant que le joueur a moins de parties que le seuil : le score bouge vite et n'est pas encore fiable. */
+  provisoire: boolean;
+}
+
+/** Variation d'Elo d'un joueur après une partie (écran de fin). */
+export interface VariationElo {
+  avant: number;
+  apres: number;
+  /** Vrai si l'Elo « après » est encore provisoire. */
+  provisoire: boolean;
+}
+
+/** Une ligne du classement du groupe. */
+export interface LigneClassement extends EloJoueur {
+  nom: string;
+  /** Vrai pour le joueur qui demande. */
+  moi: boolean;
+}
+
+/** Niveau de bot conseillé pour un Elo : le niveau dont l'Elo est le plus proche (le plus faible en cas d'égalité). */
+export function niveauConseille(elo: number, niveaux: Record<BotLevel, number>): BotLevel {
+  const ordre: BotLevel[] = ["facile", "moyen", "difficile", "expert"];
+  return ordre.reduce((meilleur, n) => (Math.abs(niveaux[n] - elo) < Math.abs(niveaux[meilleur] - elo) ? n : meilleur), ordre[0]!);
 }

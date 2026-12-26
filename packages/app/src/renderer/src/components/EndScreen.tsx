@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { GameRecap, GameView } from "@magic-trims/core";
+import type { GainCampagne, GameRecap, GameView } from "@magic-trims/core";
 import { animationPrefs } from "../animations";
 import { session, useSession } from "../session";
 
@@ -58,12 +58,22 @@ export function EndScreen(props: { view: GameView }) {
 }
 
 /** Partie de Campagne : pièces gagnées (versées par le serveur ; « en cours » tant qu'il n'a pas répondu). */
-function Gains(props: { gains: { playerId: string; pieces: number; issue: string }[] | null; playerId: string | null }) {
+function Gains(props: { gains: GainCampagne[] | null; playerId: string | null }) {
   const mine = props.gains?.find((g) => g.playerId === props.playerId);
+  const elo = mine?.elo;
+  const delta = elo ? elo.apres - elo.avant : 0;
   return (
-    <p data-testid="gains-campagne">
-      {!props.gains ? "Pièces : versement en cours…" : !mine ? "Aucune pièce pour cette partie." : mine.issue === "abandon" ? "Abandon : aucune pièce." : `+${mine.pieces} pièces`}
-    </p>
+    <>
+      <p data-testid="gains-campagne">
+        {!props.gains ? "Pièces : versement en cours…" : !mine ? "Aucune pièce pour cette partie." : mine.issue === "abandon" ? "Abandon : aucune pièce." : `+${mine.pieces} pièces`}
+      </p>
+      {elo && (
+        <p data-testid="elo-campagne">
+          Elo : {elo.avant} → <strong>{elo.apres}</strong> ({delta >= 0 ? "+" : "−"}
+          {Math.abs(delta)}){elo.provisoire ? " · provisoire" : ""}
+        </p>
+      )}
+    </>
   );
 }
 
