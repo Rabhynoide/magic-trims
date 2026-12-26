@@ -28,6 +28,8 @@ export const CARTES = {
   planarOutburst: oracle("Planar Outburst", "Sorcery", "{3}{W}{W}", "Destroy all nonland creatures.\nAwaken 4—{5}{W}{W}{W} (If you cast this spell for {5}{W}{W}{W}, also put four +1/+1 counters on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.)", { manaValue: 5, colors: ["W"] }),
   deflectingSwat: oracle("Deflecting Swat", "Instant", "{2}{R}", "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability.", { manaValue: 3, colors: ["R"] }),
   bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
+  gush: oracle("Gush", "Instant", "{4}{U}", "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nDraw two cards.", { manaValue: 5, colors: ["U"] }),
+  ile: fakeCard("Island", { typeLine: "Basic Land — Island", manaCost: "", manaValue: 0, oracleText: "({T}: Add {U}.)" }),
   cantripNoir: oracle("Sondage", "Instant", "{1}{B}", "Draw a card.", { manaValue: 2, colors: ["B"] }),
   criDeGuerre: oracle("Cri de guerre", "Sorcery", "{1}{R}", "Creatures you control get +2/+2 and gain flying until end of turn.", { manaValue: 2, colors: ["R"] }),
   gallifrey: fakeCard("Gallifrey Falls // No More", {
@@ -122,6 +124,15 @@ export function sansPayer(): Scenario {
   const commandant = g.players.p1!.zones.command[0]!;
   g = act(g, "p1", { type: "moveCard", cardId: commandant, to: "battlefield", force: true });
   return { game: g, ids: { sort, commandant } };
+}
+
+/** Gush en main et deux Îles en jeu : menu « en renvoyant 2 × … dans ta main » (coût alternatif composé). */
+export function coutAlternatifCompose(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.gush);
+  ({ g } = enJeu(g, "p1", CARTES.ile, 1));
+  ({ g } = enJeu(g, "p1", CARTES.ile, 1));
+  return { game: g, ids: { sort } };
 }
 
 /** Bolas's Citadel en jeu et un sort au-dessus de la bibliothèque : « en PV ». */

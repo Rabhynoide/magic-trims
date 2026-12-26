@@ -11,6 +11,7 @@ import { lireManaSuites } from "./mana-suites.js";
 import { lireNomExil } from "./nom-exil.js";
 import { lireCompteursReflexes } from "./compteurs-reflexes.js";
 import { lireConditions } from "./conditions.js";
+import { lireCoutAlternatif } from "./cout-alternatif.js";
 import { lireDefausseDivers } from "./defausse-divers.js";
 import { lireRecherche } from "./recherche.js";
 import { lireChoixTable } from "./choix-table.js";
@@ -56,6 +57,7 @@ export const LECTEURS: Lecteur[] = [
   lireManaSuites,
   lireCompteursReflexes,
   lireConditions,
+  lireCoutAlternatif,
   lireNomExil,
   lireDefausseDivers,
   lireRecherche,

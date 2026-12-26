@@ -59,6 +59,13 @@ export function lireConditions(c: Lecture): boolean {
     return true;
   }
   // Invigorate : « If you control a Forest, rather than pay ~'s mana cost, you may have an opponent gain 3 life. »
+  // Reverent Silence, Skyshroud Cutter : « If you control a Forest, rather than pay this spell's mana cost, you may have each other player gain 6 life. » (tous les autres joueurs).
+  if ((m = /^if you control an? (.+?), rather than pay (?:~'s|this spell's) mana cost, you may have each other player gain (\d+) life$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
+    result.alternativeCost = "{0}";
+    result.alternativeOthersLife = parseInt(m[2]!, 10);
+    result.alternativeIfControls = { ...parsePermanentFilter(`${m[1]!} you control`)!, controller: "you" };
+    return true;
+  }
   if ((m = /^if you control an? (.+?), rather than pay ~'s mana cost, you may have an opponent gain (\d+) life$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
     result.alternativeCost = "{0}";
     result.alternativeOpponentLife = parseInt(m[2]!, 10);

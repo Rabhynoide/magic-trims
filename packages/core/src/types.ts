@@ -61,7 +61,7 @@ export interface CardData {
 /** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
 export interface FaitDuTour {
   /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
-  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion";
+  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats";
   /** Le joueur : contrôleur du permanent, propriétaire de la carte, ou auteur de l'action. */
   p?: PlayerId;
   prop?: PlayerId;
@@ -69,6 +69,10 @@ export interface FaitDuTour {
   id?: CardInstanceId;
   /** Ligne de type à ce moment-là. */
   types?: string;
+  /** Couleurs à ce moment-là (permanents arrivés, sorts contrés : Permafrost Trap). */
+  couleurs?: string[];
+  /** L'auteur de l'effet : le joueur qui a contré le sort (`contre`), contrôleur de ce qui a détruit le permanent (`detruit`). Cobra Trap, Summoning Trap. */
+  par?: PlayerId;
   /** Changelin. */
   toutType?: true;
   jeton?: true;

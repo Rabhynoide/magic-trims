@@ -26,6 +26,7 @@ import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
 import { type EffectContext } from "./spell-exec/context.js";
 import { targetName } from "./reducer-cibles.js";
 import { cardName, createReplacedTokens, drawCards, log, names, plural, registerTokenData } from "./reducer-divers.js";
+import { noteFait } from "./statics-conditions-tour.js";
 import { NAMED_TOKENS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, avecPoseur, marqueursArrivee, tokenCount } from "./reducer-marqueurs.js";
@@ -113,6 +114,8 @@ export function routeDamage(g: GameState, sourceName: string, from: DamageSource
 /** Otherworldly Escort, Steel Hellkite : les joueurs blessés par cette source ce tour (`combat` : par des blessures de combat). */
 export function noteDamagedPlayer(g: GameState, source: CardInstance, playerId: PlayerId, combat: boolean): void {
   const prev = source.damagedPlayers?.turn === g.turn.number ? source.damagedPlayers : { turn: g.turn.number, players: [], combat: [] };
+  // Inferno Trap : « you\'ve been dealt damage by two or more creatures this turn » (une entrée par créature et par joueur blessé).
+  if (isCreature(g, source) && !(g.journalTour?.turn === g.turn.number && g.journalTour.faits.some((f) => f.k === "degats" && f.p === playerId && f.id === source.instanceId))) noteFait(g, { k: "degats", p: playerId, id: source.instanceId });
   source = editCardOf(g, source);
   source.damagedPlayers = { turn: g.turn.number, players: [...new Set([...prev.players, playerId])], combat: combat ? [...new Set([...prev.combat, playerId])] : prev.combat };
 }

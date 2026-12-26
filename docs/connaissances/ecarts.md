@@ -46,6 +46,7 @@ Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lir
 - 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem) : le paiement ne sait pas imposer des couleurs différentes pour X.
 - 702.34 rétrospective donnée : l'appli ne propose qu'un des deux coûts quand ils sont identiques (même résultat).
 - 702.37 morph : « turn face down » et les hausses de coût de mue (Exiled Doomsayer, Backslide) non lus.
+- 118.9 coût alternatif composé en cartes (Gush, Sunscour, Snag, Fireblast…, PR 977) : le bot ne les propose pas (aucun choix de cartes à payer) ; Security Rhox (« Spend only mana produced by Treasures to cast it this way ») reste non lu.
 - 702.160 prototype : combiné seulement avec « sans payer son coût », pas avec un autre coût alternatif (PR 265).
 - 702.119 émergence : refusée si le sort demande déjà un sacrifice en coût supplémentaire.
 - 702.132 aide : proposée avant le lancer et valable pour le tour, au lieu d'être décidée pendant le lancer.

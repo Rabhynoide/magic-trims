@@ -305,8 +305,9 @@ export function emit(g: GameState, event: TriggerEvent): void {
 }
 
 /** Ce que le journal du tour garde d'un permanent ou d'une carte : ligne de type d'alors, jeton, face cachée. */
-export function descriptionFait(g: GameState, card: CardInstance): Pick<FaitDuTour, "id" | "types" | "toutType" | "jeton" | "cache"> {
+export function descriptionFait(g: GameState, card: CardInstance): Pick<FaitDuTour, "id" | "types" | "toutType" | "jeton" | "cache" | "couleurs"> {
   return {
+    couleurs: colorsOf(g, card),
     ...(card.isToken ? { jeton: true as const } : { id: card.instanceId }),
     types: card.faceDown ? "Creature" : currentTypeLine(g, card),
     ...(!card.faceDown && isChangeling(g, card) ? { toutType: true as const } : {}),
@@ -320,6 +321,12 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "discarded") return noteFait(g, { k: "defausse", p: event.playerId });
   if (event.type === "landPlayed") return noteFait(g, { k: "terrain", p: event.playerId });
   if (event.type === "leftGraveyard") return noteFait(g, { k: "cimetiere", p: event.playerId });
+  if (event.type === "searched") return noteFait(g, { k: "cherche", p: event.playerId });
+  // Summoning Trap : « a creature spell you cast this turn was countered by a spell or ability an opponent controlled ».
+  if (event.type === "action" && event.action === "contre" && event.cardId && event.lanceur) {
+    const sort = g.cards[event.cardId];
+    return noteFait(g, { k: "contre", p: event.lanceur, par: event.playerId, id: event.cardId, types: sort ? currentTypeLine(g, sort) : "", couleurs: sort ? colorsOf(g, sort) : [] });
+  }
   if (event.type === "sacrificed") return noteFait(g, { k: "sacrifie", p: event.controllerId, types: event.typeLine, ...(event.isToken ? { jeton: true as const } : {}) });
   if (event.type !== "enters" && event.type !== "putIntoExile" && event.type !== "countersPut") return;
   const card = g.cards[event.cardId];
