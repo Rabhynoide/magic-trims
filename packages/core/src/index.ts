@@ -38,6 +38,7 @@ export { payXMax } from "./reducer-effets.js";
 export * from "./card-effects.js";
 export * from "./card-faces.js";
 export * from "./rng.js";
+export * from "./progression/index.js";
 export * from "./deck/parse.js";
 export * from "./deck/archidekt.js";
 export * from "./deck/sync.js";
