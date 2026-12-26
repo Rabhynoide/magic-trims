@@ -339,13 +339,25 @@ export type StaticAbility =
       targetsYours?: string[];
       /** Pursued Whale, Elderwood Scion : « spells … that target this creature » : le sort doit viser la source. */
       targetsSource?: boolean;
+      /** Gran-Gran, Racers' Scoreboard, Centaur Omenreader : « … cost {1} less to cast as long as … » : la condition, lue du côté de la source. */
+      when?: StaticCondition;
+      /** Dream Chisel : « Face-down creature spells you cast » : seulement un sort lancé face cachée (702.37c). */
+      faceDown?: boolean;
+      /** Urza's Filter : « Multicolored spells » : un sort d'au moins deux couleurs. */
+      multicolored?: boolean;
+      /** Les Leech de Planar Chaos : « Black spells you cast cost {B} more to cast » : mana coloré en plus (601.2f), en plus du générique (`amount`). */
+      extraColored?: string;
+      /** Mistform Warchief : « Creature spells you cast that share a creature type with this creature » : un type de créature en commun avec la source. */
+      sharesTypeWithSource?: boolean;
+      /** Killian, Ink Duelist ; Esior, Wardwing Familiar : « Spells you cast that target a creature » : une des cibles du sort correspond au filtre (vu du contrôleur de la source). */
+      targetsFilter?: PermanentFilter;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
    * battlefield » (`per`), « costs {X} less to cast, where X is the greatest power among creatures you control » (`x`).
    * `amount` négatif : le sort coûte plus.
    */
-  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition }
+  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition; /** Johann's Stopgap, Ice Out : « costs {2} less to cast if it's bargained » : seulement si un permanent est sacrifié en coût supplémentaire (702.166). */ bargained?: boolean; /** Ertai's Scorn, Khalni Hydra : « costs {U} less to cast » : réduit un mana coloré (118.7), `amount` vaut 0. */ colored?: string }
   /** Strive (Hour of Need, Launch the Fleet) : « ~ costs {2}{R} more to cast for each target beyond the first » (mana ajouté au coût, une fois par cible au-delà de la première). */
   | { kind: "striveCost"; cost: string }
   /** Doc Aurlock : « Plotting cards from your hand costs {2} less » (coût générique de l'action spéciale complot, 702.170a). */
@@ -1014,7 +1026,7 @@ export type ConditionTour =
    */
   | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; min?: number; max?: number }
   /** « you've cast three or more instant and sorcery spells this turn », « you haven't cast a spell from your hand this turn », « an opponent cast a blue and/or black spell this turn ». */
-  | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number }
+  | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number; /** Ertai's Scorn : « an opponent cast two or more spells » : un seul adversaire doit atteindre le seuil. */ parJoueur?: true }
   /** Meute (Battle Cry Goblin) : « you attacked with creatures with total power 6 or greater this combat ». */
   | { kind: "forceAttaque"; min: number }
   /** « you have more life than an opponent », « you have more cards in hand than each opponent », « you have the most life or are tied for most life ». */
@@ -1041,7 +1053,7 @@ export type StaticCondition =
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */
   | { kind: "any"; conds: StaticCondition[] }
-  | { kind: "self"; state: "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
+  | { kind: "self"; state: "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | /** Moonrager's Slash : « it's night » / « it's day » (702.145). */ "night" | "day" | /** Closing Statement : « during your end step ». */ "yourEndStep" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number; /** Sab-Sunen : nombre total de marqueurs (`counter: "*"`) impair ou pair. */ parity?: "odd" | "even" }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */

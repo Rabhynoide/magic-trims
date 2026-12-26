@@ -8,7 +8,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -425,7 +425,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), power: Number.parseInt(faceData?.power ?? data.power ?? "", 10) || 0, zone: card.zone, ownerId: card.ownerId, targets: chosen });
     // Ce que le sort change à son propre coût (The Great Henge, Blasphemous Act). Hausses et réductions valent aussi pour un coût alternatif,
     // même nul (118.9d, 601.2f) : un sort lancé sans payer son coût de mana paie la hausse de Thalia ; le total ne descend pas sous {0}.
-    const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen);
+    consumeNextReductions(g, actor.id, { typeLine, colors: data.colors });
+    const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen, !!bargain);
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
     let reduction = reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
@@ -454,9 +455,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Kicker : coût supplémentaire facultatif, payé en même temps que le coût du sort (601.2b, 601.2f).
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
     for (const i of kickedWith) paidCost += kickOptions![i]!;
+    // Hausses de mana coloré (Alabaster Leech…) : ajoutées au coût avant les réductions (601.2f).
+    paidCost += reductions.extra;
     // Réductions colorées (Morophon, Edgewalker) : symboles de la couleur, puis hybrides, puis générique (118.7b, 118.7c), après les hausses (601.2f).
-    if (reductions.colored.length > 0) {
-      const applied = applyColoredReductions(paidCost, reductions.colored);
+    const coloredReductions = [...reductions.colored, ...selfCostColored(g, actor.id, card, faceIndex, chosen, !!bargain)];
+    if (coloredReductions.length > 0) {
+      const applied = applyColoredReductions(paidCost, coloredReductions);
       paidCost = applied.cost;
       reduction += applied.generic;
     }

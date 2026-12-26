@@ -1411,6 +1411,19 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       ...(colored && !onlyColoredMana(line) ? { coloredToGeneric: true } : {}),
     };
   }
+  // Gran-Gran, Racers' Scoreboard : « Noncreature spells you cast cost {1} less to cast as long as … » ; Centaur Omenreader : « As long as this creature is tapped, creature spells you cast cost {2} less to cast ».
+  if (!/^(?:~|this spell|it also) /i.test(l)) {
+    const COST = "cost (?:\\{\\d+\\}|(?:\\{[WUBRG]\\})+) (?:less|more)(?: to cast)?";
+    const suffix = new RegExp(`^(.+? ${COST}) as long as (.+)$`, "i").exec(l);
+    const prefix = new RegExp(`^as long as (.+?), (.+? ${COST})$`, "i").exec(l);
+    const [spells, cond] = suffix ? [suffix[1]!, suffix[2]!] : prefix ? [prefix[2]!, prefix[1]!] : [];
+    if (spells && cond) {
+      const inner = parseStaticLine(spells, opts);
+      const when = parseStaticCondition(cond);
+      if (inner?.kind === "costReduction" && !inner.when && when) return { ...inner, when };
+      return null;
+    }
+  }
   // Rakdos, Lord of Riots : « Creature spells you cast cost {1} less to cast for each 1 life your opponents have lost this turn. »
   if ((m = /^(creature )?spells you cast cost \{(\d+)\} less to cast for each 1 life your opponents have lost this turn$/i.exec(l))) {
     return { kind: "costReduction", amount: parseInt(m[2]!, 10), colors: [], types: m[1] ? ["creature"] : [], notTypes: [], perOpponentLifeLost: true };
@@ -1440,6 +1453,25 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^each spell you cast that's an? ([A-Z][a-z]+(?:, [A-Z][a-z]+)*,? or [A-Z][a-z]+) costs (\{\d+\}) (less|more) to cast$/.exec(l.replace(/^E/, "e")))) {
     return parseStaticLine(`${m[1]!.replace(/,? or /, ", and ")} spells you cast cost ${m[2]!} ${m[3]!} to cast`, opts);
   }
+  // Defense Grid : « Each spell costs {3} more to cast except during its controller's turn. » (pendant les tours des autres joueurs, 601.2f).
+  if ((m = /^each spell costs \{(\d+)\} more to cast except during its controller's turn$/i.exec(l))) {
+    return { kind: "costReduction", amount: -parseInt(m[1]!, 10), colors: [], types: [], notTypes: [], everyone: true, turn: "others" };
+  }
+  // High Seas, Irini Sengir : « Red creature spells and green creature spells cost {1} more to cast. » (deux couleurs, un même type).
+  if ((m = /^(white|blue|black|red|green) (creature|artifact|enchantment|instant|sorcery|planeswalker|battle) spells and (white|blue|black|red|green) \2 spells (you cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[5]!, 10) * (m[6]!.toLowerCase() === "more" ? -1 : 1), colors: [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[3]!.toLowerCase()]!], types: [m[2]!.toLowerCase()], notTypes: [], ...(m[4] ? {} : { everyone: true }) };
+  }
+  // Les Leech (Planar Chaos) : « Black spells you cast cost {B} more to cast. » (un mana coloré en plus, 601.2f).
+  if ((m = /^(.*?)spells (you cast |your opponents cast )?cost ((?:\{[WUBRG]\})+) more to cast$/i.exec(l))) {
+    const filter = parseSpellClass(m[1]!.trim());
+    if (!filter) return null;
+    const who = m[2]?.trim().toLowerCase();
+    return { kind: "costReduction", amount: 0, ...filter, extraColored: m[3]!.toUpperCase(), ...(who === undefined ? { everyone: true } : who === "your opponents cast" ? { everyone: true, opponents: true } : {}) };
+  }
+  // Mistform Warchief : « Creature spells you cast that share a creature type with this creature cost {1} less to cast. »
+  if ((m = /^creature spells you cast that share a creature type with (?:this creature|~) cost \{(\d+)\} less to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10), colors: [], types: ["creature"], notTypes: [], sharesTypeWithSource: true };
+  }
   // Nightscape Familiar : « Blue spells and red spells you cast cost {1} less to cast. » (même lecture que « each spell you cast that's blue or red »).
   if ((m = /^(white|blue|black|red|green) spells and (white|blue|black|red|green) spells you cast cost \{(\d+)\} less to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: parseInt(m[3]!, 10), colors: [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!], types: [], notTypes: [] };
@@ -1457,16 +1489,28 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }
-  if ((m = /^(?:~|this spell) costs \{(\d+)\} (less|more) to cast for each (.+)$/i.exec(l))) {
-    const per = parseCount(m[3]!);
+  if ((m = /^(?:~|this spell) costs (?:\{(\d+)\} (less|more)|\{([WUBRG])\} (less)) to cast for each (.+)$/i.exec(l))) {
+    const per = parseCount(m[5]!);
     if (!per) return null;
+    // Khalni Hydra : « costs {G} less to cast for each green creature you control » : un mana coloré par décompte (118.7).
+    if (m[3]) return { kind: "selfCost", amount: 0, per, colored: `{${m[3].toUpperCase()}}` };
     return { kind: "selfCost", amount: parseInt(m[1]!, 10) * (m[2]!.toLowerCase() === "more" ? -1 : 1), per };
   }
   // Cactarantula, Avatar of Will : « This spell costs {1} less to cast if you control a Desert. », « If an opponent has no cards in hand, this spell costs {6} less to cast. »
-  if ((m = /^(?:~|this spell) costs \{(\d+)\} (less|more) to cast if (.+)$/i.exec(l)) || (m = /^if (.+), (?:~|this spell) costs \{(\d+)\} (less|more) to cast$/i.exec(l))) {
-    const [n, dir, cond] = /^if /i.test(l) ? [m[2]!, m[3]!, m[1]!] : [m[1]!, m[2]!, m[3]!];
-    const when = parseStaticCondition(cond);
-    return when ? { kind: "selfCost", amount: parseInt(n, 10) * (dir.toLowerCase() === "more" ? -1 : 1), when } : null;
+  // Mage Duel, Moonrager's Slash, Closing Statement, Gwaihir : « ~ costs {2} less to cast if / as long as … », « … during your turn / your end step » ; Johann's Stopgap : « if it's bargained ».
+  {
+    const sc = /^(?:~|this spell|it also) costs \{(\d+|[WUBRG])\} (less|more)(?: to cast)? (?:(?:if|as long as) (.+)|during (your turn|your end step))$/i.exec(l) ?? /^(?:if|as long as) (.+), (?:~|this spell) costs \{(\d+|[WUBRG])\} (less|more) to cast$/i.exec(l);
+    if (sc) {
+      const lead = /^(?:if|as long as) /i.test(l);
+      const [n, dir, cond] = lead ? [sc[2]!, sc[3]!, sc[1]!] : [sc[1]!, sc[2]!, sc[3] ?? `it's ${sc[4]!.toLowerCase()}`];
+      // Ertai's Scorn : « costs {U} less to cast » : un mana coloré en moins (une hausse colorée du sort lui-même n'est pas lue).
+      if (/^[WUBRG]$/i.test(n) && dir.toLowerCase() === "more") return null;
+      const amount = /^[WUBRG]$/i.test(n) ? 0 : parseInt(n, 10) * (dir.toLowerCase() === "more" ? -1 : 1);
+      const colored = /^[WUBRG]$/i.test(n) ? { colored: `{${n.toUpperCase()}}` } : {};
+      if (/^it(?:'s| is) bargained$/i.test(cond)) return { kind: "selfCost", amount, ...colored, bargained: true };
+      const when = parseStaticCondition(cond);
+      return when ? { kind: "selfCost", amount, ...colored, when } : null;
+    }
   }
   if ((m = /^~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
@@ -1535,6 +1579,17 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Kasmina, Enigmatic Mentor : « Spells your opponents cast that target a creature or planeswalker you control cost {2} more to cast. »
   if ((m = /^spells your opponents cast that target an? (creature|planeswalker|artifact|enchantment|land)(?: or (creature|planeswalker|artifact|enchantment|land))? you control cost \{(\d+)\} more to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: -parseInt(m[3]!, 10), colors: [], types: [], notTypes: [], everyone: true, opponents: true, targetsYours: [m[1]!.toLowerCase(), ...(m[2] ? [m[2].toLowerCase()] : [])] };
+  }
+  // Spellwild Ouphe : « Spells that target this creature cost {2} less to cast » (les sorts de tous les joueurs).
+  if ((m = /^spells that target (?:this creature|~) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10) * (/more/i.test(m[2]!) ? -1 : 1), colors: [], types: [], notTypes: [], everyone: true, targetsSource: true };
+  }
+  // Killian, Ink Duelist : « Spells you cast that target a creature cost {2} less to cast. » ; Esior, Wardwing Familiar : « Spells your opponents cast that target one or more commanders you control cost {3} more to cast. »
+  if ((m = /^spells (you cast|your opponents cast) that target (?:an? |one or more )?(.+?) cost \{(\d+)\} (less|more) to cast$/i.exec(l)) && !/^(?:this creature|~)$/i.test(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!.replace(/\bcommanders\b/i, "commander"));
+    if (!filter || /\bspell\b/i.test(m[2]!)) return null;
+    const opp = /opponents/i.test(m[1]!);
+    return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (/more/i.test(m[4]!) ? -1 : 1), colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsFilter: filter };
   }
   // Edgewalker : « Cleric spells you cast cost {W}{B} less to cast. This effect reduces only the amount of colored mana you pay. » ;
   // sans cette phrase (Aang, Master of Elements), la réduction colorée réduit le générique à défaut (118.7b).

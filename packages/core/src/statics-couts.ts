@@ -4,6 +4,7 @@ import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
 import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
+import { matchesPermanent } from "./statics-types.js";
 import { cardTypeLine, countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
@@ -40,8 +41,9 @@ export function applyColoredReductions(cost: string, colored: ColoredReduction[]
 }
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; /** Force du sort de créature (Goreclaw). */ power?: number; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): { generic: number; colored: ColoredReduction[] } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; /** Force du sort de créature (Goreclaw). */ power?: number; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[]; /** Dream Chisel : sort de créature lancé face cachée. */ faceDown?: boolean }): { generic: number; colored: ColoredReduction[]; /** Hausse de mana coloré (les Leech) : à ajouter au coût avant les réductions (601.2f). */ extra: string } {
   let generic = 0;
+  let extra = "";
   const colored: ColoredReduction[] = [];
   const type = spell.typeLine.toLowerCase();
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
@@ -60,6 +62,10 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           if (before !== s.nthEachTurn - 1) continue;
         }
         if (s.withX && !spell.hasX) continue;
+        if (s.when && !staticConditionHolds(g, s.when, { ...source, controllerId: pid })) continue;
+        if (s.faceDown && !spell.faceDown) continue;
+        if (s.multicolored && spell.colors.length < 2) continue;
+        if (s.sharesTypeWithSource && !sharesCreatureType({ typeLine: spell.typeLine, oracleText: spell.oracleText ?? "" }, { typeLine: cardTypeLine(g, source), oracleText: g.cardData[source.cardId]?.oracleText ?? "" })) continue;
         if (s.minManaValue !== undefined && (spell.manaValue ?? 0) < s.minManaValue) continue;
         if (s.minPower !== undefined && (spell.power ?? 0) < s.minPower) continue;
         if (s.fromZone) {
@@ -88,6 +94,10 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           });
           if (!hit) continue;
         }
+        if (s.targetsFilter) {
+          const filtre = s.targetsFilter;
+          if (!(spell.targets ?? []).some((t) => t.kind === "card" && !!g.cards[t.id] && g.cards[t.id]!.zone === "battlefield" && matchesPermanent(g, g.cards[t.id]!, filtre, pid))) continue;
+        }
         if (s.targetsSource && !(spell.targets ?? []).some((t) => t.kind === "card" && t.id === source.instanceId)) continue;
         if (s.colors.length > 0 && !s.colors.some((c) => spell.colors.includes(c))) continue;
         if (s.colorless && spell.colors.length > 0) continue;
@@ -109,6 +119,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           continue;
         }
         generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.per ? s.amount * countValue(g, s.per, source) : s.amount;
+        if (s.extraColored) extra += s.extraColored;
         if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => ({ color: x[1]!, toGeneric: !!s.coloredToGeneric })));
       }
     }
@@ -123,7 +134,24 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
       generic += r.amount;
     }
   }
-  return { generic, colored };
+  return { generic, colored, extra };
+}
+
+
+/**
+ * « The next spell you cast this turn costs {1} less » : un sort lancé qui correspond consomme la réduction (elle ne vaut que pour lui). Appelé une fois par sort lancé,
+ * après le calcul de son coût (`costReductions` les a comptées).
+ */
+export function consumeNextReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[] }): void {
+  const p = g.players[playerId];
+  const turnOnes = p?.costReductionsTurn;
+  if (!p || turnOnes?.turn !== g.turn.number) return;
+  const type = spell.typeLine.toLowerCase();
+  const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
+  p.costReductionsTurn = {
+    ...turnOnes,
+    list: turnOnes.list.filter((r) => !(r.next && (r.types.length === 0 || r.types.some(has)) && !r.notTypes.some(has) && (r.colors.length === 0 || r.colors.some((c) => spell.colors.includes(c))))),
+  };
 }
 
 
@@ -183,15 +211,32 @@ export function striveExtraCost(g: GameState, card: CardInstance, faceIndex: num
 }
 
 
-export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, castTargets?: { kind: "card" | "player"; id: string }[]): number {
+export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, castTargets?: { kind: "card" | "player"; id: string }[], bargained = false): number {
   const source = { ...card, controllerId: playerId };
   let total = 0;
   for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
     if (s.kind !== "selfCost") continue;
     if (s.when && !staticConditionHolds(g, s.when, source, castTargets)) continue;
+    if (s.bargained && !bargained) continue;
+    if (s.colored) continue;
     total += s.amount * (s.per ? countValue(g, s.per, source) : s.x ? countValue(g, s.x, source) : 1);
   }
   return total;
+}
+
+
+/** Ertai's Scorn, Khalni Hydra : les mana colorés que le sort lui-même retire de son coût (« costs {G} less to cast for each green creature you control », 118.7). */
+export function selfCostColored(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, castTargets?: { kind: "card" | "player"; id: string }[], bargained = false): ColoredReduction[] {
+  const source = { ...card, controllerId: playerId };
+  const out: ColoredReduction[] = [];
+  for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
+    if (s.kind !== "selfCost" || !s.colored) continue;
+    if (s.when && !staticConditionHolds(g, s.when, source, castTargets)) continue;
+    if (s.bargained && !bargained) continue;
+    const n = s.per ? Math.max(0, countValue(g, s.per, source)) : 1;
+    for (let i = 0; i < n; i++) out.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => ({ color: x[1]!, toGeneric: false })));
+  }
+  return out;
 }
 
 

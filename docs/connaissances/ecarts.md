@@ -85,6 +85,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
+- Réductions de coût filtrées, lot 1 (PR 972) : « Spells you cast that target … » (Killian, Esior) ne regarde que les cibles sur le champ de bataille (pas un sort sur la pile) ; « ~ costs {R} more » (hausse colorée du sort lui-même) pas lue ; « the next spell » : la réduction est retirée au lancer du premier sort qui correspond, même s'il est ensuite contrecarré (conforme).
 - Opal Palace, Study Hall : « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
