@@ -38,7 +38,7 @@ export interface EffectState {
   /** Combien de joueurs n'avaient aucune carte à défausser pour le dernier `discardPlayers` (« for each opponent who can't »). */
   discardUnable?: number;
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
-  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[] };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[]; /** Corpse Cobble : « sacrifice any number of creatures » : le nombre de permanents sacrifiés (les autres valeurs sont des totaux). */ count?: number };
   /** Rakdos, the Showstopper : les permanents dont la pièce est tombée sur face (« tails ») pour `flipCoinEach`. */
   coinTails?: CardInstanceId[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
@@ -398,6 +398,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const of = (i: ObjectInfo) => (value === "sum" ? i.power + i.toughness : value === "difference" ? Math.abs(i.power - i.toughness) : i[value]);
           return Math.max(0, ...infos.map((i) => (i ? of(i) : 0)));
         }
+        // Vicious Betrayal : « for each creature sacrificed this way » compte les permanents sacrifiés pour le coût (« sacrifice any number of creatures »).
+        if ("thisWay" in q && q.thisWay.from === "battlefield" && q.thisWay.to === "graveyard" && (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats)?.count !== undefined) return (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats)!.count!;
         if ("thisWay" in q) return countThisWay(state, q.thisWay, ability?.sourceId ?? source.instanceId, caster.id);
         // Stinging Study : « the mana value of a commander you own … » : avec deux commandants, le joueur choisit lequel (608.2d), une fois par résolution.
         if ("count" in q && q.count.kind === "commanderManaValue" && q.count.choose) {

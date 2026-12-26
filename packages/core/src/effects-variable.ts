@@ -171,6 +171,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
     return { q: { graveyard: { types, notTypes } } };
   }
   if (/^your devotion to that color$/i.test(t)) return { q: { devotionToChosen: true } };
+  // Corpse Cobble : « the total power of the sacrificed creatures » (« sacrifice any number of creatures » : les valeurs sont des totaux).
+  if ((m = /^the total (power|toughness|mana value) of the sacrificed (?:creatures|permanents)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() === "mana value" ? "manaValue" : (m[1]!.toLowerCase() as "power" | "toughness") } };
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
   // Demon of Fate's Design : « the sacrificed enchantment's mana value ».
   if (/^the (?:sacrificed|exiled) (?:creature|artifact|enchantment|permanent|land)'s mana value$/i.test(t)) return { q: { sacrificed: "manaValue" } };

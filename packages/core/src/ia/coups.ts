@@ -797,27 +797,37 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
 }
 
 /** Les choix de cartes possibles pour un coût supplémentaire (borné par `ctx.limit`) : exiler, défausser, renvoyer, sacrifier, engager, révéler. */
-function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCost, mine: CardInstanceId[], x = 0): { cards?: CardInstanceId[]; mana?: boolean }[] {
+function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCost, mine: CardInstanceId[], x = 0): { cards?: CardInstanceId[]; mana?: boolean; option?: number }[] {
   const { g, playerId } = ctx;
   const me = g.players[playerId]!;
   // Un coût en X multiplie déjà les coups par ses valeurs : trois choix de cartes par valeur suffisent (Channeled Force : X, joueur et créature visés).
   const limite = "count" in cost && cost.count === "X" ? Math.min(3, ctx.limit) : ctx.limit;
   const pick = (pool: CardInstanceId[], n: number) => subsets(pool, n, n, limite, ctx).map((cards) => ({ cards }));
   // « Discard X cards » : le X de l'action.
-  const nombre = (n: number | "X" | undefined) => (n === "X" ? x : n ?? 1);
+  const nombre = (n: number | "X" | "any" | undefined) => (n === "X" ? x : n === "any" ? 1 : n ?? 1);
   switch (cost.kind) {
     case "exileGraveyard":
       return pick(me.zones.graveyard.filter((id) => id !== card.instanceId && (!cost.types || cost.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))) && (!cost.color || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).includes(cost.color))), nombre(cost.count));
     case "discard":
       if (cost.random) return [{}];
-      return pick(me.zones.hand.filter((id) => id !== card.instanceId && (!cost.land || /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")) && (!cost.cardType || new RegExp(`\\b${cost.cardType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))), nombre(cost.count));
+      return pick(me.zones.hand.filter((id) => id !== card.instanceId && (!cost.land || /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")) && (!cost.colors || cost.colors.some((k) => (g.cardData[g.cards[id]!.cardId]?.colors ?? []).includes(k))) && (!cost.cardType || new RegExp(`\\b${cost.cardType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))), nombre(cost.count));
     case "bounce":
     case "sacrificeMany":
+      // « Any number » : le bot n'en sacrifie qu'un seul (ou aucun).
+      if (cost.kind === "sacrificeMany" && cost.count === "any") return [{ cards: [] }, ...pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), 1)];
       return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), nombre(cost.count));
     case "tapMany":
       return pick(mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.count);
     case "reveal":
       return pick(me.zones.hand.filter((id) => new RegExp(`\\b${cost.subtype}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")), 1);
+    case "exilePermanent":
+      return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), 1);
+    case "blight":
+      return pick(mine.filter((id) => isCreature(g, g.cards[id]!)), 1);
+    case "choice":
+      // Chaque option, avec son rang (`option`) : les choix de cartes de cette option.
+      return cost.options.flatMap((o, option) => additionalCostChoices(ctx, card, o, mine, x).map((c) => ({ ...c, option })));
+    case "behold":
     case "beholdExile":
       return pick([...mine, ...me.zones.hand].filter((id) => id !== card.instanceId && typeLineHasCreatureType(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "", g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", cost.subtype)), 1);
     case "payLife":

@@ -100,14 +100,22 @@ export interface PreventBy {
 export type AdditionalCost = (
   /** « exile X cards from your graveyard » (Skeletal Scrying), « discard X cards » (Firestorm), « return X Swamps you control » (Infernal Harvest) : X est annoncé en lançant le sort (107.3a, 601.2b). */
   | { kind: "exileGraveyard"; count: number | "X"; types?: string[]; /** Flash of Insight : « X blue cards » (lettre de la couleur). */ color?: string }
-  | { kind: "discard"; count: number | "X"; random?: boolean; land?: boolean; /** Aether Tide : « discard X creature cards » (minuscules). */ cardType?: string }
+  | { kind: "discard"; count: number | "X"; random?: boolean; land?: boolean; /** Aether Tide : « discard X creature cards » (minuscules). */ cardType?: string; /** Surge of Strength : « discard a red or green card » (lettres de couleur, une suffit). */ colors?: string[] }
   | { kind: "bounce"; /** 1 si absent. */ count?: number | "X"; filter: PermanentFilter }
-  | { kind: "sacrificeMany"; /** Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a). */ count: number | "X"; filter: PermanentFilter }
+  | { kind: "sacrificeMany"; /** Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a). Corpse Cobble : « any number » (de zéro à tous). */ count: number | "X" | "any"; filter: PermanentFilter }
   | { kind: "tapMany"; count: number; filter: PermanentFilter }
   | { kind: "payLife"; amount: number }
   | { kind: "reveal"; subtype: string }
   /** Champion of the Path (701.4a) : « behold an Elemental and exile it » : une carte de la main ou un permanent que tu contrôles de ce type, exilé(e) (lié(e) au sort par `exiledWith`). */
   | { kind: "beholdExile"; subtype: string }
+  /** Mudbutton Cursetosser (701.4a) : « behold a Goblin » : choisir un permanent de ce type que tu contrôles ou en révéler un de ta main (rien n'est exilé). */
+  | { kind: "behold"; subtype: string }
+  /** Wild Unraveling (701.68a) : « blight 2 » : mettre N marqueurs -1/-1 sur une créature que tu contrôles (Lethal Sting : « put a -1/-1 counter on a creature you control »). */
+  | { kind: "blight"; count: number }
+  /** Necrotic Fumes : « exile a creature you control » (le permanent exilé est un coût, pas lié au sort). */
+  | { kind: "exilePermanent"; filter: PermanentFilter }
+  /** Bone Shards, Dusk Mangler, Souls of the Lost, Final Payment : « sacrifice a creature or discard a card » : le joueur choisit UN des coûts (601.2b) ; `option` de l'action, puis les cartes de ce coût. Feed the Cycle : « forage » (701.61) = exiler trois cartes de son cimetière ou sacrifier un Aliment. */
+  | { kind: "choice"; options: AdditionalCost[] }
 ) & { orMana?: string };
 
 

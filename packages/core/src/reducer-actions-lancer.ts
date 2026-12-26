@@ -18,7 +18,7 @@ import { ActionError, type Handler } from "./reducer-types.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { emitTargeted, emplacementsCibles, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { bestowData, checkModes, controlsCommander, exilePermissionHolds, fusedData, prototypeData, splicedData, subtypesOf } from "./reducer-sorts.js";
-import { convokeCards, counterCostReduction, exileCostReduction, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters } from "./reducer-marqueurs.js";
+import { convokeCards, counterCostReduction, exileCostReduction, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters, addCounters } from "./reducer-marqueurs.js";
 import { applyCommanderManaRiders, cardName, consumeOneOf, log, usePlayPermission } from "./reducer-divers.js";
 import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reducer-mana.js";
 import { TYPE_FR } from "./reducer-effets.js";
@@ -553,14 +553,22 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // Coûts supplémentaires (601.2b) : exiler des cartes du cimetière, défausser, renvoyer en main, sacrifier ou engager plusieurs permanents, payer des PV, révéler (« or pay {N} » : au choix).
     const extraPlan: { cost: AdditionalCost; cards: CardInstance[] }[] = [];
+    let sacrificedTotal: { power: number; toughness: number; manaValue: number; count: number } | undefined;
     let extraMana = "";
     const coutsEnPlus = [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? []), ...(gyCast?.extra ?? [])];
     if (coutSupplementaireEnX(coutsEnPlus) && x === undefined) throw new ActionError(`Choisis X pour le coût supplémentaire de ${name}.`);
-    coutsEnPlus.forEach((cost, i) => {
+    coutsEnPlus.forEach((costBrut, i) => {
       const given = extraCosts?.[i];
-      if (cost.orMana && given?.mana) {
-        extraMana += cost.orMana;
+      if (costBrut.orMana && given?.mana) {
+        extraMana += costBrut.orMana;
         return;
+      }
+      // « A ou B » : le joueur choisit l'option payée (601.2b) ; le mana « or pay {N} » reste celui du coût entier.
+      let cost: AdditionalCost = costBrut;
+      if (costBrut.kind === "choice") {
+        const option = costBrut.options[given?.option ?? 0];
+        if (!option) throw new ActionError(`Choisis comment payer le coût supplémentaire de ${name}.`);
+        cost = { ...option, ...(costBrut.orMana ? { orMana: costBrut.orMana } : {}) };
       }
       const need = (n: number, what: string) => {
         const ids = [...new Set(given?.cards ?? [])];
@@ -592,7 +600,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           } else {
             cards = need(n, `carte(s)${cost.land ? " de terrain" : ""} de ta main à défausser`);
             for (const c of cards) {
-              if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.land && !/\bLand\b/.test(currentTypeLine(g, c))) || (cost.cardType && !new RegExp(`\\b${cost.cardType}\\b`, "i").test(currentTypeLine(g, c)))) throw new ActionError(`${cardName(g, c)} ne peut pas être défaussée pour lancer ${name}.`);
+              if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.land && !/\bLand\b/.test(currentTypeLine(g, c))) || (cost.cardType && !new RegExp(`\\b${cost.cardType}\\b`, "i").test(currentTypeLine(g, c))) || (cost.colors && !cost.colors.some((k) => colorsOf(g, c).includes(k)))) throw new ActionError(`${cardName(g, c)} ne peut pas être défaussée pour lancer ${name}.`);
             }
           }
           break;
@@ -600,8 +608,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "bounce":
         case "sacrificeMany":
         case "tapMany": {
-          const n = cost.count === "X" ? xValue : cost.count ?? 1;
-          cards = need(n, `permanent(s) (${permanentLabel(cost.filter)})`);
+          const n = cost.count === "X" || cost.count === "any" ? xValue : cost.count ?? 1;
+          if (cost.count === "any") {
+            // « Sacrifice any number of creatures » : de zéro à tous (cartes distinctes).
+            cards = [...new Set(given?.cards ?? [])].map((id) => getCard(g, id));
+          } else cards = need(n as number, `permanent(s) (${permanentLabel(cost.filter)})`);
           for (const c of cards) {
             if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, cost.filter, actor.id) || (cost.kind === "tapMany" && c.tapped)) {
               throw new ActionError(`${cardName(g, c)} ne convient pas : il faut un(e) ${permanentLabel(cost.filter)}.`);
@@ -612,8 +623,21 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "payLife":
           if (actor.life < cost.amount) throw new ActionError(`Tu n'as pas assez de points de vie pour lancer ${name}.`);
           break;
+        case "exilePermanent": {
+          cards = need(1, `permanent (${permanentLabel(cost.filter)}) à exiler`);
+          if (cards[0]!.zone !== "battlefield" || cards[0]!.controllerId !== actor.id || !matchesPermanent(g, cards[0]!, cost.filter, actor.id)) throw new ActionError(`${cardName(g, cards[0]!)} ne convient pas : il faut un(e) ${permanentLabel(cost.filter)}.`);
+          break;
+        }
+        case "blight": {
+          cards = need(1, "créature à qui mettre les marqueurs -1/-1");
+          if (cards[0]!.zone !== "battlefield" || cards[0]!.controllerId !== actor.id || !isCreature(g, cards[0]!)) throw new ActionError(`${cardName(g, cards[0]!)} ne convient pas : il faut une créature que tu contrôles (701.68a).`);
+          break;
+        }
+        case "choice":
+          break;
+        case "behold":
         case "beholdExile": {
-          cards = need(1, `${cost.subtype} à exiler (permanent que tu contrôles ou carte de ta main)`);
+          cards = need(1, `${cost.subtype}${cost.kind === "beholdExile" ? " à exiler" : ""} (permanent que tu contrôles ou carte de ta main)`);
           const c = cards[0]!;
           const fits = (c.zone === "hand" && c.ownerId === actor.id) || (c.zone === "battlefield" && c.controllerId === actor.id);
           const data = g.cardData[c.cardId];
@@ -701,6 +725,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "sacrificeMany":
           log(g, actor.id, `${actor.name} sacrifie ${list} pour lancer ${name}.`);
+          // « Any number » : les totaux de force, d'endurance et de valeur de mana, lus avant le sacrifice (Corpse Cobble).
+          if (cost.count === "any") {
+            const infos = cards.map((c) => sacrificedInfo(g, c));
+            sacrificedTotal = { power: infos.reduce((n, i) => n + i.power, 0), toughness: infos.reduce((n, i) => n + i.toughness, 0), manaValue: infos.reduce((n, i) => n + i.manaValue, 0), count: infos.length };
+          }
           for (const c of cards) sacrificePermanent(g, c);
           break;
         case "tapMany":
@@ -712,6 +741,19 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "reveal":
           log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
+          break;
+        case "behold":
+          log(g, actor.id, `${actor.name} choisit ${list} (behold) pour lancer ${name}.`);
+          break;
+        case "exilePermanent":
+          for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
+          log(g, actor.id, `${actor.name} exile ${list} pour lancer ${name}.`);
+          break;
+        case "blight":
+          for (const c of cards) addCounters(g, c, "-1/-1", cost.count);
+          log(g, actor.id, `${actor.name} met ${cost.count} marqueur(s) -1/-1 sur ${list} pour lancer ${name}.`);
+          break;
+        case "choice":
           break;
         case "beholdExile":
           for (const c of cards) {
@@ -879,7 +921,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       cast.giftTo = gift;
       log(g, actor.id, `${actor.name} promet un cadeau à ${g.players[gift]!.name}.`);
     }
-    if (sacrificedStats ?? returnedStats) cast.sacrificedStats = sacrificedStats ?? returnedStats;
+    if (sacrificedStats ?? returnedStats ?? sacrificedTotal) cast.sacrificedStats = sacrificedStats ?? returnedStats ?? sacrificedTotal;
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;

@@ -740,7 +740,7 @@ export interface CardInstance {
   /** Carpet of Flowers : dernier tour où une capacité de cette carte a ajouté du mana en se résolvant (« if you haven't added mana with this ability this turn »). */
   manaAddedTurn?: number;
   /** Sort lancé en sacrifiant une créature pour son coût supplémentaire : ses caractéristiques juste avant (Eldritch Evolution). */
-  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[] };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[]; /** Corpse Cobble : « sacrifice any number of creatures » : le nombre de permanents sacrifiés (les autres valeurs sont des totaux). */ count?: number };
   /** Copie d'un sort sur la pile (Hatut Zeraze, Ancestral Communion) : elle n'a pas été lancée et disparaît hors de la pile. */
   spellCopy?: boolean;
   /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
@@ -813,7 +813,7 @@ export interface StackAbility {
   /** Données de la carte de l'événement (Ashling copie l'Élémental sacrifié). */
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
-  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[] };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[]; /** Corpse Cobble : « sacrifice any number of creatures » : le nombre de permanents sacrifiés (les autres valeurs sont des totaux). */ count?: number };
   /** Wonderscape Sage : le terrain sacrifié ou renvoyé pour le coût avait un type de terrain non de base (dernière information connue, 608.2h). */
   sacrificedNonbasicLandType?: boolean;
   /** Coin of Fate : les cartes exilées du cimetière pour le coût (« the exiled cards »). */
