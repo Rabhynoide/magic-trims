@@ -49,11 +49,11 @@ export const DOUBLON: Record<RaretePayante, number> = { c: 2, u: 5, r: 20, m: 40
 export const GAINS = {
   /** Partie avec au moins deux joueurs humains (les bots éventuels ne changent pas le tarif). */
   entreJoueurs: {
-    /** Victoire : 300 de base, 400 / 500 si les adversaires ont en moyenne au moins ce nombre de points Elo de plus. */
+    /** Victoire : 300 de base (écart de moins de 100), 400 de 100 à 200, 500 au-delà de 200 points Elo de plus chez les adversaires (moyenne). */
     victoire: 300,
     victoireEcartElo: [
-      { ecartMin: 250, pieces: 500 },
-      { ecartMin: 100, pieces: 400 },
+      { ecartMin: 200, strict: true, pieces: 500 },
+      { ecartMin: 100, strict: false, pieces: 400 },
     ],
     defaite: 100,
   },

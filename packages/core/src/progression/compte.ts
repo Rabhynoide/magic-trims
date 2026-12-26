@@ -51,6 +51,8 @@ export interface CatalogueBoutique {
 
 export interface CarteCollection {
   nom: string;
+  /** Édition (code en minuscules) : la même carte d'une autre édition est une autre entrée. */
+  edition: string;
   /** Moment de l'entrée en collection (ms). */
   depuis: number;
 }
