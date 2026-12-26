@@ -73,6 +73,12 @@ export function extraCostLabel(cost: AdditionalCost): string {
       return `Exiler un(e) ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "choice":
       return cost.options.map(extraCostLabel).join(" ou ");
+    case "collectEvidence":
+      return `Rassembler des preuves ${cost.count} (exiler de ton cimetière des cartes de valeur de mana totale ${cost.count} ou plus)`;
+    case "tapPower":
+      return `Collaboration ${cost.power} (engager des créatures dégagées de force totale ${cost.power} ou plus)`;
+    case "payMana":
+      return `Payer ${cost.mana}`;
   }
 }
 
@@ -96,9 +102,14 @@ export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
       return { label: `${cost.subtype} (permanent que tu contrôles ou carte de ta main)`, hand: true, permanent: { types: [], notTypes: [], subtype: cost.subtype, controller: "you" }, choice: true };
     case "blight":
       return { label: "créature à qui mettre les marqueurs -1/-1", permanent: { types: ["creature"], notTypes: [], controller: "you" }, choice: true };
+    case "collectEvidence":
+      return { label: `cartes de ton cimetière à exiler (valeur de mana totale ${cost.count} ou plus)`, graveyard: { types: [], whose: "you" }, choice: true };
+    case "tapPower":
+      return { label: `créatures dégagées à engager (force totale ${cost.power} ou plus)`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true };
     case "choice":
       return null;
     case "payLife":
+    case "payMana":
       return null;
   }
 }

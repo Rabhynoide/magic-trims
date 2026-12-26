@@ -75,9 +75,11 @@ async function chooseExtraCosts(title: string, name: string, id: string, costs: 
       paid = cost.options[option]!;
     }
     const spec = extraCostSpec(paid);
-    const times = "count" in paid ? (paid.count === "X" ? x ?? 0 : paid.count === "any" ? 0 : paid.count ?? 1) : 1;
+    // Preuves et collaboration : au moins une carte, le total (valeur de mana, force) est vérifié par le moteur.
+    const libre = paid.kind === "collectEvidence" || paid.kind === "tapPower";
+    const times = libre ? 1 : "count" in paid ? (paid.count === "X" ? x ?? 0 : paid.count === "any" ? 0 : paid.count ?? 1) : 1;
     // « Any number of » : de zéro à tous les permanents.
-    const cards = spec ? await ui.chooseCards(name, id, spec, times, "count" in paid && paid.count === "any" ? 99 : times) : [];
+    const cards = spec ? await ui.chooseCards(name, id, spec, times, libre || ("count" in paid && paid.count === "any") ? 99 : times) : [];
     if (!cards) return null;
     out.push({ cards, ...(option !== undefined ? { option } : {}) });
   }
@@ -255,7 +257,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
       const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
@@ -382,7 +384,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Coûts supplémentaires (Makeshift Mauler, Deprive, Spark Harvest…) : les cartes à choisir pour chacun, ou « or pay {N} » à la place.
           // Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a).
-          const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : [])];
+          const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : []), ...(payOptional && parsed?.optionalCost ? [parsed.optionalCost.cost] : [])];
           if (coutSupplementaireEnX(additionalCosts) && x === undefined) {
             const value = await ui.askNumber("Valeur de X (coût supplémentaire)", 1, 0);
             if (value === null) return;
@@ -581,6 +583,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(casualty ? { casualty } : {}),
             ...(kickCount ? { kickCount } : {}),
             ...(gift ? { gift } : {}),
+            ...(payOptional ? { payOptional } : {}),
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
             ...(topPayLife ? { topPayLife } : {}),
@@ -672,6 +675,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       // Cadeau (702.174) : promis à un adversaire en lançant le sort.
       const giftLine = /^Gift (an? [^(\n]+?)\s*(?:\(|$)/m.exec(faceText);
       if (giftLine) items.push({ label: `Lancer ${f.name} en promettant un cadeau (${giftLabel(giftLine[1]!)})`, onClick: cast(false, undefined, undefined, undefined, undefined, true) });
+      // Coût supplémentaire facultatif (601.2b) : blight, preuves, collaboration, mana, révéler un Dragon… ; les effets « if the additional cost was paid » en dépendent.
+      const optionalCost = /\b(?:Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.oracleName).optionalCost : undefined;
+      if (optionalCost) items.push({ label: `Lancer ${f.name} en payant le coût supplémentaire facultatif (${extraCostLabel(optionalCost.cost)})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true) });
       // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
       const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
       for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp", "impending"] as const) {

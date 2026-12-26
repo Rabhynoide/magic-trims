@@ -968,6 +968,7 @@ export function moveCardTo(
       delete card.kickCount;
       delete card.kickedWith;
       delete card.giftTo;
+      delete card.extraPaid;
       delete card.manaSpentCast;
       delete card.snowSpentCast;
       delete card.originSpentCast;
@@ -1003,6 +1004,7 @@ export function moveCardTo(
     delete card.kickCount;
     delete card.kickedWith;
     delete card.giftTo;
+      delete card.extraPaid;
     delete card.manaSpentCast;
     delete card.snowSpentCast;
     delete card.originSpentCast;

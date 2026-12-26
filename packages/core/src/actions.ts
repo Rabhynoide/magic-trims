@@ -112,6 +112,8 @@ export type GameAction =
       kickers?: number[];
       /** Cadeau (702.174a) : l'adversaire à qui le cadeau est promis (« Gift a card »). */
       gift?: PlayerId;
+      /** Coût supplémentaire facultatif (`optionalCost` du sort) : le payer ; ses cartes sont données en dernier dans `extraCosts`. */
+      payOptional?: boolean;
       /** Improvise : les artefacts engagés pour payer {1} chacun du coût générique. */
       improvise?: CardInstanceId[];
       /** Fouille (delve, 702.66) : les cartes de son cimetière exilées pour payer {1} chacune du coût générique. */

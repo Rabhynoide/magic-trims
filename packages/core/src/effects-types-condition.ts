@@ -117,6 +117,8 @@ export type Effect = EffectBase & {
   villain?: { index: number; option: number };
   /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi ; `false` : « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */
   ifGift?: boolean;
+  /** Coût supplémentaire facultatif payé (601.2b) : « If this spell's additional cost was paid, … », « If evidence was collected, … », « If a Dragon was beheld, … », « cast using teamwork » ; `false` : la phrase remplacée par « … instead ». */
+  ifExtra?: boolean;
   /** « If you do, … » / « If you pay, … » après « you may pay … {E} » (effet `payEnergy`) : seulement s'il a payé ; `false` : seulement s'il n'a pas payé (Satya : « sacrifice that token unless you pay … {E} »). */
   ifPaid?: boolean;
   /** Tevesh Szat, Doom of Fools : « then draw another card if the sacrificed permanent was a commander » (le permanent sacrifié par le coût facultatif). */

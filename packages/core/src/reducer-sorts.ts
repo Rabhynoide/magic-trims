@@ -428,6 +428,7 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   if (spell.castWithCommander) copy.castWithCommander = true;
   // 707.10 : la copie reprend le cadeau promis (coût supplémentaire payé).
   if (spell.giftTo) copy.giftTo = spell.giftTo;
+  if (spell.extraPaid) copy.extraPaid = true;
   // 707.10 : la copie reprend aussi le kicker payé (702.33d), et lequel (702.33f).
   if (spell.kicked) {
     copy.kicked = true;

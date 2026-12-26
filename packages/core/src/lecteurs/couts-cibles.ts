@@ -5,7 +5,7 @@
  * Effets produits : `fromGraveyard`, `tap`, `noUntap`, `destroy`, `chooseRandomPermanent`, `takeControl`, `destroyAll`, `grantAll`, `draw`, `life`, `mana`, `exile`, `returnAllExiledWith`, `returnExiledWith`, `pumpTarget`, `handToTop`, `shuffleEventCard`, `putFromHand`, `eachDealsDamage`, `castFromHandFree`, `phaseOutProliferated`, `extraLand`, `delayedAtEnd`.
  */
 import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
-import { parseAdditionalCost } from "../effects-helpers.js";
+import { parseAdditionalCost, parseOptionalCost } from "../effects-helpers.js";
 import { knownKeyword } from "../effects-support.js";
 import { parseTriggerSentence } from "../effects-trigger.js";
 import type { Amount, Effect, PermanentFilter, TargetSpec, Who } from "../effects-types.js";
@@ -60,6 +60,14 @@ export function lireCoutsCibles(c: Lecture): boolean {
   if (/^as an additional cost to cast ~, pay X life$/i.test(s)) {
     result.payLifeX = true;
     return true;
+  }
+  // Coût supplémentaire facultatif (601.2b) : « As an additional cost to cast this spell, you may blight 1 » ; Collaboration : « Teamwork 3 ».
+  if ((m = /^as an additional cost to cast ~, you may (.+)$/i.exec(s)) || (m = /^(teamwork \d+)$/i.exec(s))) {
+    const optional = parseOptionalCost(m[1]!);
+    if (optional && !result.optionalCost) {
+      result.optionalCost = optional;
+      return true;
+    }
   }
   // Coûts supplémentaires : « exile a creature card from your graveyard », « discard two cards », « sacrifice a creature or pay {2} », « reveal a Dinosaur card from your hand or pay {1} »…
   if ((m = /^as an additional cost to cast ~, (.+)$/i.exec(s))) {
