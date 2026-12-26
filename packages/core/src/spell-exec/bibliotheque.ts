@@ -1343,6 +1343,34 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "graveyardEdge": {
+      for (const p of whoOf(effect.who)) {
+        const pile = p.zones.graveyard.map((id) => g.cards[id]!).filter((c) => c.zone === "graveyard");
+        const convient = (c: CardInstance) => effect.types.length === 0 || effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.typeLine ?? ""));
+        const carte = effect.strict ? (effect.edge === "top" ? pile.at(-1) : pile[0]) : effect.edge === "top" ? [...pile].reverse().find(convient) : pile.find(convient);
+        if (!carte || !convient(carte)) {
+          log(g, null, `Aucune carte ne convient dans le cimetière de ${p.name} (${sourceName}).`);
+          continue;
+        }
+        const name = cardName(g, carte);
+        if (effect.to === "exile") {
+          const moved = moveCardTo(g, carte.instanceId, "exile", "top");
+          if (ability && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability.sourceId;
+          if (moved.zone === "exile") (state.exiledThisWay.push(moved.instanceId), (state.optionalDone = true));
+          log(g, null, `${name} est exilée du cimetière de ${p.name} (${sourceName}).`);
+        } else if (effect.to === "battlefield") {
+          const entered = moveCardTo(g, carte.instanceId, "battlefield", "top", { controllerId: effect.yourControl ? caster.id : carte.ownerId });
+          if (entered.zone === "battlefield") (c_noteObject(entered.instanceId), (state.optionalDone = true));
+          log(g, null, `${name} arrive du cimetière de ${p.name} sur le champ de bataille (${sourceName}).`);
+        } else {
+          const owner = g.players[carte.ownerId]!;
+          const moved = moveCardTo(g, carte.instanceId, "library", effect.to === "libraryTop" ? "top" : "bottom");
+          if (moved.zone === "library") state.optionalDone = true;
+          log(g, null, `${name} est mise ${effect.to === "libraryTop" ? "sur le dessus" : "au-dessous"} de la bibliothèque de ${owner.name} (${sourceName}).`);
+        }
+      }
+      break;
+    }
     case "exileFromThisWay": {
       // Stitcher Geralf : parmi les cartes mises dans un cimetière par l'effet précédent (restées au cimetière), le lanceur en exile jusqu'à `count`.
       let options = (state.moves[state.current - 1] ?? [])

@@ -126,6 +126,17 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, suspendCost ? `${caster.name} peut lancer ${cardName(g, c)} de sa main en payant son coût de suspension ${suspendCost} (${sourceName}).` : `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "exileHandAll": {
+      for (const p of whoOf(effect.who)) {
+        const ids = [...p.zones.hand];
+        for (const id of ids) {
+          const moved = moveCardTo(g, id, "exile", "top");
+          state.exiledThisWay.push(moved.instanceId);
+        }
+        log(g, null, `${p.name} exile sa main (${plural(ids.length, "carte")}) (${sourceName}).`);
+      }
+      break;
+    }
     case "exileHandRandom": {
       for (const p of whoOf(effect.who)) {
         if (p.zones.hand.length === 0) {

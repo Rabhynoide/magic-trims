@@ -329,6 +329,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return Array.from({ length: n }, () => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, distinct: true }), to: "libraryBottom" as const }));
     }
   }
+  // Pull from Eternity : « Put target face-up exiled card into its owner's graveyard. »
+  if (/^put target face-up exiled card into its owner's graveyard$/i.test(s)) return [{ type: "exiledToGraveyard", target: target({ label: "carte exilée face visible", exiledFaceUp: true }) }];
+  // Gravegouger : « return the exiled cards to their owner's graveyard » ; Mimic Vat : « return each other card exiled with this artifact to its owner's graveyard ».
+  if ((m = /^return (?:the exiled cards|each (other )?card exiled with (?:~|this \w+)) to (?:their|its) owner's graveyard$/i.exec(s))) return [{ type: "returnExiledToGraveyard", ...(m[1] ? { other: true } : {}) }];
+  // Worldfire, Decree of Annihilation : « Exile all cards from all hands. »
+  if (/^exile all cards from all hands$/i.test(s)) return [{ type: "exileHandAll", who: "all" }];
   // Boseiju : « That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. »
   if (/^that player may search their library for a land card with a basic land type, put it onto the battlefield$/i.test(s) && lastTarget() >= 0) {
     return [{ type: "search", types: ["plains", "island", "swamp", "mountain", "forest"], to: "battlefield", reveal: true, who: { controllerOf: lastTarget() } }];

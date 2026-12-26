@@ -325,6 +325,6 @@ export function parseElidedVerb(s: string, previous: Effect | undefined, lastTar
   if (!previous || !PLAYER_EFFECTS.has(previous.type)) return null;
   const who = (previous as { who?: Who }).who;
   if (!who || who === "you") return null;
-  if (!/^(?:draws|discards|gains|loses|mills|shuffles|creates|sacrifices|gets) /i.test(s) && !/^shuffles$/i.test(s)) return null;
+  if (!/^(?:draws|discards|gains|loses|mills|shuffles|creates|sacrifices|gets|returns|puts|exiles) /i.test(s) && !/^shuffles$/i.test(s)) return null;
   return parseVerb(s, () => who, lastTarget, "each player");
 }

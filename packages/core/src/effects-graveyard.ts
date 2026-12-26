@@ -54,6 +54,8 @@ const TAIL = "((?: (?:attached to (?:~|this creature)|and attach (?:~|this Equip
  */
 function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
   let m: RegExpExecArray | null;
+  // Kozilek, Ulamog, Emrakul : « When ~ is put into a graveyard from anywhere, its owner shuffles their graveyard into their library. »
+  if (/^(?:its|~'s) owner shuffles their graveyard into their library$/i.test(s)) return [{ type: "shuffleGraveyard", who: "owner" }];
   if ((m = /^(?:(each player|target player|you) )?(?:you may )?shuffles? (?:their|your) graveyard into (?:their|your) library$/i.exec(s))) {
     const who = m[1]?.toLowerCase();
     return [{ type: "shuffleGraveyard", who: who === "each player" ? "all" : who === "target player" ? { target: target({ label: "joueur", player: true }) } : "you" }];
@@ -144,7 +146,13 @@ function parseSeveralTargets(s: string, target: (spec: TargetSpec) => number): E
  * « Each player returns two land cards from their graveyard to the battlefield », « Each other player may return a creature card from their graveyard to the battlefield »,
  * « Exile all creature cards from all graveyards ». `who` absent : le contrôleur choisit parmi tous les cimetières ; `who` donné (sujet de la phrase) : chacun choisit dans son cimetière.
  */
-export function parseGraveyardPick(s: string, who?: () => Who, lastTarget?: () => number): Effect[] | null {
+export function parseGraveyardPick(s: string, who?: () => Who, lastTarget?: () => number, target?: (spec: TargetSpec) => number): Effect[] | null {
+  // Repopulate : « Shuffle all creature cards from target player's graveyard into that player's library. » (chaque propriétaire mélange sa bibliothèque ensuite).
+  const rep = target ? /^shuffle all (.+?) cards from target (player|opponent)'s graveyard into (?:that player's|their) library$/i.exec(s) : null;
+  if (rep) {
+    const filtre = parseGraveyardTarget(`target ${listeEnOr(rep[1]!)} card from a graveyard`);
+    if (filtre) return [{ type: "graveyardPick", filter: filtre, from: { target: target!(rep[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true }) }, own: false, count: 0, all: true, to: "library" }];
+  }
   const NB = "(up to (?:one|two|three|four|five|six)|any number of|one or more|one|two|three|four|five|six|a|an|each|all)";
   const m = new RegExp(`^(you may |may |you )?(return|put|exile)s? ${NB} ((?:[a-z-]+,? (?:(?:and|or|and/or) )?)*?)cards?( with (?:mana value|power|toughness) (?:\\d+|X) or (?:less|greater))? (?:from|in) (a graveyard|graveyards|all graveyards|your graveyard|their graveyard|their graveyards|that player's graveyard)(?: ((?:to|onto) .+))?$`, "i").exec(s);
   if (!m) return null;
@@ -196,7 +204,7 @@ function parseExileToGraveyard(s: string): Effect[] | null {
 
 /** Retour depuis le cimetière : cibles d'abord, puis (en dernier) le choix à la résolution sans cible (`parseGraveyardPick`). */
 export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number, lastTarget?: () => number): Effect[] | null {
-  return parseGraveyardTargets(s, target) ?? parseGraveyardPick(s, undefined, lastTarget) ?? parseExileToGraveyard(s);
+  return parseGraveyardTargets(s, target) ?? parseGraveyardPick(s, undefined, lastTarget, target) ?? parseExileToGraveyard(s);
 }
 
 function parseGraveyardTargets(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
@@ -248,6 +256,19 @@ function parseGraveyardTargets(s: string, target: (spec: TargetSpec) => number):
     const types = m[2]!.replace(/,? and /gi, " or ").replace(/, /g, " or ");
     const filter = parseGraveyardTarget(`target ${types} card from your graveyard that was put there from the battlefield this turn`);
     if (filter) return [{ type: "graveyardAll", filter, to: "battlefield", ...(m[1] ? { tapped: true } : {}) }];
+  }
+  // Phyrexian Furnace : « Exile the bottom card of target player's graveyard. », Soldevi Digger : « Put the top card of your graveyard on the bottom of your library. »,
+  // Bone Dancer : « you may put the top creature card of defending player's graveyard onto the battlefield under your control. »
+  if ((m = /^(?:you may )?(exile|put) the (top|bottom) (creature )?card of (your|target player's|defending player's) graveyard( on the bottom of your library| onto the battlefield under your control)?$/i.exec(s)) && (m[1]!.toLowerCase() === "exile") === !m[5]) {
+    const to = !m[5] ? "exile" : /bottom/.test(m[5]) ? "libraryBottom" : "battlefield";
+    const w = m[4]!.toLowerCase();
+    if (to === "libraryBottom" && w !== "your") return null;
+    const who = w === "your" ? ("you" as const) : w.startsWith("defending") ? ("defending" as const) : { target: target({ label: "joueur", player: true }) };
+    return [{ type: "graveyardEdge", who, edge: m[2]!.toLowerCase() as "top" | "bottom", types: m[3] ? ["creature"] : [], to, ...(to === "battlefield" ? { yourControl: true } : {}) }];
+  }
+  // Guiding Spirit : « If the top card of target player's graveyard is a creature card, put that card on top of that player's library. »
+  if ((m = /^if the top card of target player's graveyard is an? (creature|artifact|land|enchantment) card, put that card on top of that player's library$/i.exec(s))) {
+    return [{ type: "graveyardEdge", who: { target: target({ label: "joueur", player: true }) }, edge: "top", types: [m[1]!.toLowerCase()], strict: true, to: "libraryTop" }];
   }
   // Crypt Incursion : « Exile all creature cards from target player's graveyard. »
   if ((m = /^exile all (.+?) cards from target (player|opponent)'s graveyard$/i.exec(s))) {

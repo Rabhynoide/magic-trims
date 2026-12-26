@@ -87,6 +87,8 @@ export type EffectPart7 =
   | { type: "castLastFree"; from: "discarded" | "exiled"; landToBattlefield?: boolean }
   /** Rona : « that source's controller exiles a card from their hand at random » (`who` : ce joueur) ; la carte exilée devient « it » pour la phrase suivante. */
   | { type: "exileHandRandom"; who: Who }
+  /** Worldfire, Decree of Annihilation : « Exile all cards from all hands » (la main entière de chaque joueur désigné). */
+  | { type: "exileHandAll"; who: Who }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
