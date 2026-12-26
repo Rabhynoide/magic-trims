@@ -7,7 +7,7 @@ import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatche
 import { isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
-import { colorsOf, creatureStats, isCreature } from "./combat.js";
+import { colorsOf, creatureStats, hasKeyword, isCreature, type CombatKeyword } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 import { V } from "./reducer-variables.js";
@@ -140,6 +140,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (back && is.color && !colorsOf(g, back).includes(is.color)) return false;
     if (!back || (is.subtype && !hasCreatureType(g, back, is.subtype))) return false;
     if (is.cardType && !new RegExp(`\\b${is.cardType}\\b`, "i").test(cardTypeLine(g, back))) return false;
+    if (is.keyword && !hasKeyword(g, back, is.keyword as CombatKeyword)) return false;
     if (is.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < is.minPower)) return false;
     if (is.minCounters && (back.zone !== "battlefield" || (back.counters[is.minCounters.kind] ?? 0) < is.minCounters.atLeast)) return false;
     return true;

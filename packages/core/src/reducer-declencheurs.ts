@@ -558,6 +558,11 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = p.delayedCardId;
       instance.ability.eventZone = p.delayedZone ?? "exile";
     }
+    // Binding Agony, Repercussion : « Whenever enchanted creature is dealt damage, … that creature's controller » : la créature blessée est celle de l'événement (dernière information connue si elle est morte).
+    if (ev.type === "damaged" && instance.ability.eventCardId === undefined && /\b(?:that creature's|its) controller\b/i.test(trigger.text)) {
+      instance.ability.eventCardId = ev.cardId;
+      if (ev.was) instance.ability.eventControllerId = ev.was.controllerId;
+    }
     if (ev.type === "dies" || ev.type === "leaves") instance.ability.eventControllerId = ev.controllerId;
     // « that creature's controller » (Burning Sands, Genesis Chamber) : le contrôleur de la créature disparue ou arrivée est « le joueur de l'événement ».
     if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\b(?:that (?:creature|permanent|artifact|land|planeswalker)'s|its) controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
