@@ -117,3 +117,24 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
     await rm(dossier, { recursive: true, force: true });
   }
 });
+
+// Activation discrète de la Campagne pour l'essai : Ctrl+Maj+Alt+K montre puis cache l'espace, sans outils de développement.
+test("la Campagne est cachée, le raccourci l'affiche puis la cache", async () => {
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-raccourci-"));
+  const app = await electron.launch({ args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${join(dossier, "app")}`, "--no-sandbox"] });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForSelector("#root *");
+    await page.locator("body").click();
+    await expect(page.getByTestId("espace-campagne")).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+Alt+K");
+    await expect(page.getByTestId("espace-campagne")).toBeVisible({ timeout: 15_000 });
+    await page.waitForSelector("#root *");
+    await page.locator("body").click();
+    await page.keyboard.press("Control+Shift+Alt+K");
+    await expect(page.getByTestId("espace-campagne")).toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    await app.close();
+    await rm(dossier, { recursive: true, force: true });
+  }
+});

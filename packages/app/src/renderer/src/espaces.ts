@@ -39,3 +39,21 @@ export function memoriserEspace(e: Espace): void {
     // Stockage indisponible : on continue sans mémoriser.
   }
 }
+
+/**
+ * Activation discrète pour l'essai (sans outils de développement) : Ctrl + Maj + Alt + K montre ou cache la Campagne
+ * sur ce PC, puis recharge l'appli. Sans effet une fois `CAMPAGNE_OUVERTE_A_TOUS` passé à `true`.
+ */
+export function installerRaccourciCampagne(): void {
+  window.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey && e.shiftKey && e.altKey && e.code === "KeyK")) return;
+    e.preventDefault();
+    try {
+      if (localStorage.getItem(CLE_TEST) === "1") localStorage.removeItem(CLE_TEST);
+      else localStorage.setItem(CLE_TEST, "1");
+    } catch {
+      return;
+    }
+    location.reload();
+  });
+}
