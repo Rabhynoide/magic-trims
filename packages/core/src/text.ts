@@ -298,6 +298,16 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^renown (\d+)$/i.exec(l))) return [`Whenever this creature deals combat damage to a player, if it isn't renowned, put ${counters(n(m[1]!), "+1/+1")} on it and it becomes renowned.`];
   if ((m = /^rampage (\d+)$/i.exec(l))) return [`Whenever this creature becomes blocked, it gets +${m[1]!}/+${m[1]!} until end of turn for each creature blocking it beyond the first.`];
   if ((m = /^graft (\d+)$/i.exec(l))) return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "Whenever another creature enters, if this creature has one or more +1/+1 counters on it, you may move a +1/+1 counter from this creature onto that creature."];
+  // Firebending N : du mana rouge à l'attaque, gardé jusqu'à la fin du combat.
+  if ((m = /^firebending (\w+)$/i.exec(l)) && Number.isInteger(n(m[1]!)) && n(m[1]!) > 0) return [`Whenever this creature attacks, add ${"{R}".repeat(n(m[1]!))}. This mana lasts until end of combat.`];
+  // Intrépidité (702.125a) : réduction du coût du sort lui-même (lue par `selfCost`).
+  if (/^undaunted$/i.test(l)) return ["This spell costs {1} less to cast for each opponent."];
+  // Provocation (702.39a).
+  if (/^provoke$/i.test(l)) return ["Whenever this creature attacks, you may have target creature defending player controls untap and block this creature this combat if able."];
+  // Champion (702.72a) : exiler un autre permanent du type à l'arrivée (sinon sacrifier), rendu en quittant le champ de bataille.
+  if ((m = /^champion an? (.+)$/i.exec(l))) {
+    return [`When this creature enters, sacrifice it unless you exile another ${m[1]!} you control.`, "When this creature leaves the battlefield, return the exiled card to the battlefield under its owner's control."];
+  }
   if (/^battle cry$/i.test(l)) return ["Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."];
   if ((m = /^afflict (\d+)$/i.exec(l))) return [`Whenever this creature becomes blocked, defending player loses ${m[1]!} life.`];
   if (/^dethrone$/i.test(l)) return ["Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on this creature."];

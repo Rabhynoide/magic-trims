@@ -371,7 +371,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
   // Ugin's Binding : « Whenever you cast …, you may exile this card from your graveyard. When you do, … » : une capacité déclenchée qui ne fonctionne que
   // depuis le cimetière (`fromGraveyard`), jamais celle du sort lui-même : lue par triggers.ts, pas par la lecture du sort.
   const isCastTrigger = (line: string) =>
-    /^storm$/i.test(line.trim()) ||
+    /^(?:storm|demonstrate)$/i.test(line.trim()) ||
     /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self) ||
     (/^Whenever /i.test(line.trim()) && /\bfrom your graveyard\b/i.test(line) && ((r) => r.unknown.length === 0 && r.triggers.length === 1 && !!r.triggers[0]!.fromGraveyard)(parsePermanentAbilities(line.trim(), cardName)));
   const text = normaliserVotesEtDes(selfToTilde(oracleText, cardName))

@@ -48,7 +48,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
         for (const m of effect.mana) keep[m as ManaType] += 1;
         caster.manaPersist = { turn: g.turn.number, mana: keep };
       }
-      log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
+      if (effect.persistCombat) {
+        const keep = caster.manaCombat?.turn === g.turn.number ? caster.manaCombat.mana : emptyPool();
+        for (const m of effect.mana) keep[m as ManaType] += 1;
+        caster.manaCombat = { turn: g.turn.number, mana: keep };
+      }
+      log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}${effect.persistCombat ? " (il reste jusqu'à la fin du combat)" : ""}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
       break;
     case "doubleMana": {
       // Doubling Cube : chaque type de mana non dépensé en double (701.10f : autant de mana du même type que ce qu'il y a déjà dans la réserve).
