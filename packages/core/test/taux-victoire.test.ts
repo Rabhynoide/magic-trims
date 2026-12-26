@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fusionnerMesure, genererMesure, lireDecksCsv, lireMesureActuelle } from "../../../scripts/bots/taux-victoire-logique.mjs";
-import { MESURE_CAMPAGNE, tauxVictoireMesure } from "../src/deck/mesure-campagne.js";
+import { MESURE_BENCHMARK, tauxVictoireMesure } from "../src/deck/mesure-benchmark.js";
 
 const CSV = '﻿"deck";"parties";"victoires";"taux de victoire %";"tours moyens"\r\n"Blame Game";40;16;40;40,8\r\n"Delina (Bahdin)";40;7;17,5;40,1\r\n"Fynn; \"\"v1\"\"";20;5;25;35\r\n';
 const CFG = { joueurs: 4, moteur: "41", date: "2026-12-11T07:57:29.711Z" };
 
-describe("taux de victoire mesurés en campagne (liste des decks)", () => {
-  it("lit decks.csv tel que l'écrit la campagne (BOM, guillemets, virgule décimale)", () => {
+describe("taux de victoire mesurés en benchmark (liste des decks)", () => {
+  it("lit decks.csv tel que l'écrit le benchmark (BOM, guillemets, virgule décimale)", () => {
     expect(lireDecksCsv(CSV)).toEqual([
       { deck: "Blame Game", parties: 40, taux: 40 },
       { deck: "Delina (Bahdin)", parties: 40, taux: 17.5 },
@@ -22,15 +22,15 @@ describe("taux de victoire mesurés en campagne (liste des decks)", () => {
     expect(m['Fynn; "v1"']?.taux).toBe(25);
   });
 
-  it("ignore une campagne qui n'est pas à 4 joueurs", () => {
+  it("ignore un benchmark qui n'est pas à 4 joueurs", () => {
     const r = fusionnerMesure("avant", CSV, { ...CFG, joueurs: 2 });
     expect(r.texte).toBeUndefined();
     expect(r.message).toMatch(/non mis à jour/);
   });
 
   it("le fichier embarqué est celui que génère le script", () => {
-    expect(Object.keys(MESURE_CAMPAGNE.decks).length).toBeGreaterThan(0);
-    expect(lireMesureActuelle(genererMesure(MESURE_CAMPAGNE.decks))).toEqual(MESURE_CAMPAGNE.decks);
+    expect(Object.keys(MESURE_BENCHMARK.decks).length).toBeGreaterThan(0);
+    expect(lireMesureActuelle(genererMesure(MESURE_BENCHMARK.decks))).toEqual(MESURE_BENCHMARK.decks);
     expect(tauxVictoireMesure("Deck inconnu")).toBeNull();
   });
 });

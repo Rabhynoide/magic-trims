@@ -21,7 +21,7 @@ function inZone(g: GameState, playerId: string, card: CardData, to: "hand" | "ba
   return [g, id];
 }
 
-describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => {
+describe("Bot de test des benchmarks (éphémères, rituels, capacités)", () => {
   const bolt = fakeCard("Lightning Bolt", { typeLine: "Instant", manaCost: "{R}", oracleText: "Lightning Bolt deals 3 damage to any target." });
 
   function partie(): [GameState, string] {

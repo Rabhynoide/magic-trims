@@ -5,7 +5,7 @@ import { characteristics, withLayerScope, withReadOnlyLayers } from "../src/laye
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 
-/** Textes Oracle exacts des cartes de la partie qui a gelé (Zedruu v2#9, campagne du moteur 224). */
+/** Textes Oracle exacts des cartes de la partie qui a gelé (Zedruu v2#9, benchmark du moteur 224). */
 const starfield: CardData = fakeCard("Starfield of Nyx", {
   manaCost: "{4}{W}", manaValue: 5, typeLine: "Enchantment",
   oracleText: "At the beginning of your upkeep, you may return target enchantment card from your graveyard to the battlefield.\nAs long as you control five or more enchantments, each other non-Aura enchantment you control is a creature in addition to its other types and has base power and base toughness each equal to its mana value.",

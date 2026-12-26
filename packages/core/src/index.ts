@@ -53,7 +53,7 @@ export * from "./deck/builder.js";
 export * from "./deck/suggestions.js";
 export * from "./deck/bracket.js";
 export * from "./deck/random-decks.js";
-export * from "./deck/mesure-campagne.js";
+export * from "./deck/mesure-benchmark.js";
 export * from "./deck/prompt.js";
 export * from "./deck/issue.js";
 export * from "./engine-version.js";

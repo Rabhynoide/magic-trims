@@ -399,7 +399,7 @@ describe("Grand Larceny : cartes simples", () => {
     expect(theirs).toBeTruthy();
   });
 
-  it("Bladegriff Prototype (campagne 1163682609) : le joueur blessé éliminé par les blessures ne choisit plus, un autre adversaire le fait à sa place (800.4g)", () => {
+  it("Bladegriff Prototype (benchmark 1163682609) : le joueur blessé éliminé par les blessures ne choisit plus, un autre adversaire le fait à sa place (800.4g)", () => {
     let g = toMain(newTestGame(3));
     let griff: string, theirs: string;
     [g, griff] = put(g, "p1", real("Bladegriff Prototype", { power: "3", toughness: "3" }));

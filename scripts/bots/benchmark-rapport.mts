@@ -1,4 +1,4 @@
-// Rapport de la campagne de bugs (campagne.mts) : regroupe les parties par famille de problème, par deck et par carte.
+// Rapport du benchmark de bots (benchmark.mts) : regroupe les parties par famille de problème, par deck et par carte.
 export interface Enregistrement {
   cle: string;
   deck: string;
@@ -20,7 +20,7 @@ export interface Enregistrement {
   secondes: number;
 }
 
-/** Parties finies mais lentes (secondes) : même seuil que `--seuil-lente` de campagne.mts. */
+/** Parties finies mais lentes (secondes) : même seuil que `--seuil-lente` de benchmark.mts. */
 const SEUIL_LENTE = 60;
 /** Objets du jeu qui ne sont pas des cartes de deck (donjons, Anneau, Initiative, emblèmes et effets de planeswalkers) : jamais « lancés », donc pas des cartes à signaler. */
 const PSEUDO_CARTE = /^(Lost Mine of Phandelver|Undercity|Tomb of Annihilation|Dungeon of the Mad Mage|Tales of the Initiative|L'Anneau|The Ring|The Initiative|Emblème de |Effet de |Emblem |Effect of )/;
@@ -114,10 +114,10 @@ export function construireRapport(recs: Enregistrement[], moteur?: { version: st
   // Markdown
   const L: string[] = [];
   const total = recs.length;
-  L.push("# Rapport de campagne de bugs", "");
+  L.push("# Rapport de benchmark de bots", "");
   if (moteur) L.push(`Version du moteur : **${moteur.version}**${moteur.commit ? ` (code ${moteur.commit})` : ""}. À citer dans chaque issue : un bug n'existe que pour cette version du moteur.`, "");
   L.push(`${total} parties, ${parDeck.size} decks. Fins : ${Object.entries(fins).map(([k, v]) => `${k} ${v}`).join(" · ")}.`, "");
-  L.push("Pour revoir un cas : `npx tsx scripts/bots/campagne.mts --sortie <dossier> --refaire \"<clé>\"` (mêmes graine et decks : mêmes actions). Les parties fautives ont aussi un fichier dans `replays/` (`parties.mts --rejouer`).", "");
+  L.push("Pour revoir un cas : `npx tsx scripts/bots/benchmark.mts --sortie <dossier> --refaire \"<clé>\"` (mêmes graine et decks : mêmes actions). Les parties fautives ont aussi un fichier dans `replays/` (`parties.mts --rejouer`).", "");
   for (const f of Object.keys(FAMILLES) as Famille[]) {
     const gs = liste.filter((g) => g.famille === f);
     L.push(`## ${FAMILLES[f].titre}`, "");
@@ -136,7 +136,7 @@ export function construireRapport(recs: Enregistrement[], moteur?: { version: st
   else {
     L.push(`${lentes.length} partie(s) : une action trop lente est le même défaut qu'un gel (#848), mais sous la limite de durée. Rejouer avec \`--refaire "<clé>"\` ou le replay.`, "");
     for (const r of lentes.slice(0, 15)) L.push(`- \`${r.cle}\` : ${Math.round(r.secondes)} s, ${r.actions} actions, tour ${r.tours} (fin : ${r.fin})${r.replay ? ` (${r.replay})` : ""}`);
-    if (lentes.length > 15) L.push(`- … ${lentes.length - 15} autres (colonne « secondes » de campagne.jsonl)`);
+    if (lentes.length > 15) L.push(`- … ${lentes.length - 15} autres (colonne « secondes » de benchmark.jsonl)`);
     L.push("");
   }
   L.push("## Cartes jamais jouées malgré plusieurs apparitions", "");

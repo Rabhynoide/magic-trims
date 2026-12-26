@@ -40,9 +40,9 @@ interface SimOptions {
   bots?: BotKind[];
   /** Temps de réflexion par décision des bots `evalue` et `recherche`, en millisecondes (défaut : celui de chaque bot). */
   botTimeMs?: number;
-  /** Vérifie les invariants de l'état (`invariants.ts`) après chaque action ; la partie s'arrête à la première incohérence (campagne de bugs ; ralentit un peu). */
+  /** Vérifie les invariants de l'état (`invariants.ts`) après chaque action ; la partie s'arrête à la première incohérence (benchmark de bots ; ralentit un peu). */
   checkInvariants?: boolean;
-  /** Relève dans `result.stats` les effets laissés à la main et les cartes vues / jouées (campagne de bugs). */
+  /** Relève dans `result.stats` les effets laissés à la main et les cartes vues / jouées (benchmark de bots). */
   collectStats?: boolean;
   /** Appelé après chaque action acceptée (pour repérer où une partie se fige : une partie lente mais qui avance n'est pas gelée, #670). */
   onProgress?: (actions: number, turn: number) => void;

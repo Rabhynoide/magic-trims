@@ -1,11 +1,14 @@
-// Sources de decks de la campagne de bugs (campagne.mts) : préconstruits, decks importés dans l'appli, decks partagés du groupe.
+// Sources de decks du benchmark de bots (benchmark.mts) : préconstruits, decks importés dans l'appli, decks partagés du groupe.
 // Aucun secret en argument de commande (npm / cmd.exe abîment les caractères spéciaux) :
-//  - decks importés et connexion au groupe : fichier `miroir-campagne.json` que l'appli écrit dans son dossier de données ;
+//  - decks importés et connexion au groupe : fichier `miroir-benchmark.json` que l'appli écrit dans son dossier de données ;
 //  - ou variables d'environnement MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN pour la connexion.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { CentralClient, type ResolvedDeck, type SimDeck } from "../../packages/core/src/index.ts";
+
+/** Nom du fichier miroir écrit par l'appli ; l'ancien nom (avant le renommage « campagne » → « benchmark ») reste lu. */
+const NOMS_MIROIR = ["miroir-benchmark.json", "miroir-campagne.json"];
 
 const SOURCES = ["precons", "importes", "communaute"] as const;
 export type Source = (typeof SOURCES)[number];
@@ -32,8 +35,8 @@ function candidatsMiroir(): string[] {
   const bases = [process.env.APPDATA, join(homedir(), "AppData", "Roaming"), join(homedir(), "Library", "Application Support"), join(homedir(), ".config")].filter((b): b is string => !!b && existsSync(b));
   const out: string[] = [];
   for (const b of bases) {
-    for (const d of ["Magic Trims", "magic-trims", "@magic-trims/app", "app"]) out.push(join(b, d, "miroir-campagne.json"));
-    try { for (const d of readdirSync(b)) if (/magic.?trims/i.test(d)) out.push(join(b, d, "miroir-campagne.json")); } catch { /* dossier illisible */ }
+    for (const d of ["Magic Trims", "magic-trims", "@magic-trims/app", "app"]) for (const nom of NOMS_MIROIR) out.push(join(b, d, nom));
+    try { for (const d of readdirSync(b)) if (/magic.?trims/i.test(d)) for (const nom of NOMS_MIROIR) out.push(join(b, d, nom)); } catch { /* dossier illisible */ }
   }
   return [...new Set(out)];
 }
@@ -57,7 +60,7 @@ export interface Charge { decks: (SimDeck & { source: Source })[]; ecartes: { na
 
 /**
  * Decks importés et communautaires (déjà résolus par l'appli : pas besoin du bulk Oracle). Un serveur injoignable ou
- * un fichier absent n'arrête rien : la note le dit et la campagne continue avec le reste.
+ * un fichier absent n'arrête rien : la note le dit et le benchmark continue avec le reste.
  */
 export async function chargerSources(sources: Source[], opts: { miroir?: string; precons?: Set<string>; dejaRetenus?: ResolvedDeck[] }): Promise<Charge> {
   const r: Charge = { decks: [], ecartes: [], notes: [] };
@@ -69,7 +72,7 @@ export async function chargerSources(sources: Source[], opts: { miroir?: string;
     try { miroir = lireMiroir(fichier); } catch (e) { r.notes.push(`Fichier ${fichier} illisible (${e instanceof Error ? e.message : e}).`); }
   }
   if (veutImportes) {
-    if (!miroir) r.notes.push("Decks importés : fichier miroir-campagne.json introuvable. Lance une fois la dernière version de l'appli (il s'écrit dans son dossier de données), ou donne --miroir CHEMIN.");
+    if (!miroir) r.notes.push("Decks importés : fichier miroir-benchmark.json introuvable. Lance une fois la dernière version de l'appli (il s'écrit dans son dossier de données), ou donne --miroir CHEMIN.");
     else {
       for (const d of miroir.decks) {
         if (d.preconId) continue; // préconstruit ajouté à « Mes decks » : déjà dans la source precons
@@ -93,7 +96,7 @@ export async function chargerSources(sources: Source[], opts: { miroir?: string;
         }
         r.notes.push(`Decks de la communauté : ${partages.length} téléchargés depuis le serveur central.`);
       } catch (e) {
-        r.notes.push(`Decks de la communauté : serveur central injoignable ou refusé (${e instanceof Error ? e.message : e}). Campagne poursuivie sans eux.`);
+        r.notes.push(`Decks de la communauté : serveur central injoignable ou refusé (${e instanceof Error ? e.message : e}). Benchmark poursuivi sans eux.`);
       }
     }
   }

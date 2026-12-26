@@ -20,7 +20,7 @@ But : aucun changement de comportement, `ENGINE_VERSION` inchangée.
 ## Vérification
 - `npm run typecheck` et tests verts.
 - Empreinte `snap` identique carte par carte, avant / après.
-- Replays de bots identiques (`empreinte.mts`), sauf le bot « evalue » (dépend du temps). Si le bulk Oracle est absent, le dire dans la PR. Pas de campagne complète.
+- Replays de bots identiques (`empreinte.mts`), sauf le bot « evalue » (dépend du temps). Si le bulk Oracle est absent, le dire dans la PR. Pas de benchmark complet.
 
 ## Fin
 - Mettre à jour `CLAUDE.md`, `reference.md` de `moteur-motif` et les autres skills qui citent l'ancien chemin.
