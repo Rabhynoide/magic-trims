@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Coût des capacités activées : « costs {N} less/more to activate » (si / pour chaque / où X est, selon la cible), Heartstone, Zirda, Fluctuator, Suppression Field, équipement qui vise une créature donnée, anthems « X and Y creatures » : +46 cartes gérées (24 121) (PR 973).
 - Réductions et hausses de coût filtrées : conditions du sort lui-même (nuit, tour, adversaires, marqueurs…), « tant que », Leech, multicolore, face cachée, « le prochain sort », sorts qui visent, Rowan et Will : +42 cartes gérées (24 075) (PR 972).
 - **Conditions de cimetière** : seuil, délire, maîtrise des sorts et « mana values among cards in your graveyard » sont lus en début, en fin de phrase (« … instead if there are seven or more cards in your graveyard ») et sur les Auras ; 58 cartes de plus gérées (Thermal Blast, Cabal Ritual, Unholy Heat, Possessed Aven…). Moteur 248 (PR 971).
 - Lancer gratuitement : coût alternatif gratuit sous condition (Legates, Mogg Salvage, Submerge, Patrician's Scorn), Coveted Prize, Galvanoth, Kaho, Buster Sword, Aisha, et les terrains à cachette Howltooth Hollow, Shelldock Isle : +19 cartes gérées (PR 970).
