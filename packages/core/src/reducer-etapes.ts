@@ -1,6 +1,6 @@
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
-import { emptyPool, type ManaOrigin, type ManaType } from "./mana.js";
+import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
 import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
@@ -292,6 +292,11 @@ export function enterStep(g: GameState, step: TurnStep): void {
       for (const k of Object.keys(kept) as ManaType[]) kept[k] = Math.min(p.manaPool[k], p.manaPersist.mana[k]);
       p.manaPersist = { turn: g.turn.number, mana: { ...kept } };
     } else delete p.manaPersist;
+    // Firebending : le mana « jusqu'à la fin du combat » survit aux étapes de combat seulement.
+    if (p.manaCombat?.turn === g.turn.number && ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"].includes(step)) {
+      for (const k of Object.keys(kept) as ManaType[]) kept[k] = Math.max(kept[k], Math.min(p.manaPool[k], p.manaCombat.mana[k]));
+      p.manaCombat = { turn: g.turn.number, mana: Object.fromEntries((Object.keys(kept) as ManaType[]).map((k) => [k, Math.min(p.manaPool[k], p.manaCombat!.mana[k])])) as ManaPool };
+    } else delete p.manaCombat;
     if (p.snowMana) {
       const snow = emptyPool();
       for (const k of Object.keys(snow) as ManaType[]) snow[k] = Math.min(p.snowMana[k], kept[k]);

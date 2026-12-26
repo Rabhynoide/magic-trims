@@ -11,7 +11,7 @@ import { activePlayers } from "./reducer-verification.js";
 import { addRevealed, emit, emitEnters, newInstance } from "./reducer-instances.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
-import { moveCardTo, removeFromZone } from "./reducer-zones.js";
+import { millTop, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
 import { applySpellEffects, TYPE_FR } from "./reducer-effets.js";
 import { gameLosers, leaveGame } from "./reducer-joueurs.js";
@@ -216,7 +216,7 @@ type DrawEvent = {
   thief?: PlayerId;
   via?: string;
   /** Sans l'identifiant ni le nom de la source : deux effets identiques (deux Thought Reflection) ne posent pas de question d'ordre inutile. */
-  then?: { draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield; /** Abundance : révéler jusqu'à une carte de ce genre. */ reveal?: "land" | "nonland" };
+  then?: { /** Dredge (702.52a) : la carte du cimetière qui revient en main après N cartes meulées. */ dredge?: { cardId: string; n: number }; draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield; /** Abundance : révéler jusqu'à une carte de ce genre. */ reveal?: "land" | "nonland" };
   /** L'effet qui a remplacé la pioche et le nom de sa source (rempli après la résolution). */
   rid?: string;
   sourceName?: string;
@@ -227,6 +227,14 @@ type DrawEvent = {
  * Laboratory Maniac, Notion Thief, Thought Reflection, Words of Worship : ce que devient une pioche (614, 616 ; chaque carte piochée est un événement, 121.2).
  * `stolen` : les remplacements déjà appliqués dans cette chaîne de pioches (614.5 : une pioche née d'un remplacement n'est pas remplacée à nouveau par le même effet).
  */
+/** Dredge N (702.52a) imprimé sur la carte (face actuelle), ou 0. */
+function dredgeOf(g: GameState, card: CardInstance): number {
+  const data = g.cardData[card.cardId];
+  const text = data?.faces?.[card.faceIndex ?? 0]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Dredge (\d+)/im.exec(text);
+  return m ? parseInt(m[1]!, 10) : 0;
+}
+
 export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>): DrawEvent {
   const effects: Replacement<DrawEvent>[] = [];
   const firstInDrawStep = g.turn.step === "draw" && g.turn.activePlayerId === player.id && !(player.drawStepDraws?.turn === g.turn.number && player.drawStepDraws.count > 0);
@@ -275,6 +283,17 @@ export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<s
       });
     }
   }
+  // Dredge (702.52a) : tant que la bibliothèque a au moins N cartes, une carte du cimetière à Dredge N peut remplacer la pioche (facultatif ; sans réponse, on pioche).
+  for (const id of player.zones.graveyard) {
+    const n = dredgeOf(g, g.cards[id]!);
+    if (!n || player.zones.library.length < n) continue;
+    const rid = `dredge:${id}`;
+    if (stolen.has(rid)) continue;
+    const name = cardName(g, g.cards[id]!);
+    if (askReplacementChoice(player.id, `Dredge ${n} : ${name} revient en main à la place de la pioche (meuler ${n} carte${n > 1 ? "s" : ""}) ?`, [{ id: "yes", label: "Oui (dredge)" }, { id: "no", label: "Piocher normalement" }], "no") !== "yes") continue;
+    sourceNames.set(rid, name);
+    effects.push({ id: rid, label: `${name} : dredge ${n}`, applies: (e) => e.result === "draw", apply: () => ({ result: "replaced", then: { dredge: { cardId: id, n } } }) });
+  }
   // « The next time you would draw a card this turn, … instead » (Words of Worship, Words of Wilding) : consommé par la pioche qu'il remplace.
   for (const shield of g.drawShields ?? []) {
     if (shield.playerId !== player.id) continue;
@@ -320,6 +339,15 @@ function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, s
     log(g, null, `${then.sourceName} : ${player.name} ne pioche pas, ${then.shield.label} à la place.`);
     const base = g.cards[then.shield.source.instanceId] ?? then.shield.source;
     applySpellEffects(g, { ...base, controllerId: then.shield.controllerId }, then.shield.effects, [], []);
+    return;
+  }
+  if (then.dredge) {
+    const c = g.cards[then.dredge.cardId];
+    if (c && c.zone === "graveyard" && player.zones.library.length >= then.dredge.n) {
+      for (let i = 0; i < then.dredge.n; i++) millTop(g, player);
+      const back = moveCardTo(g, c.instanceId, "hand", "top");
+      log(g, null, `${player.name} meule ${plural(then.dredge.n, "carte")} et reprend ${cardName(g, back)} en main (dredge ${then.dredge.n}) à la place de sa pioche.`);
+    }
     return;
   }
   if (then.draw) {

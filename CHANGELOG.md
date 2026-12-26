@@ -5,6 +5,10 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne (cachée) : section « Decks », decks construits avec la collection, recherche limitée aux cartes possédées, salon Campagne limité à ces decks (PR 989).
+- **Mode Campagne : 6 préconstruits de départ** : le choix du premier deck se fait parmi 6 decks de force proche (classement du bot), couleurs variées. Outillage de classement resserré (PR 988).
+- **Nouveau : mots-clés Dredge, Firebending, Provoke, Champion, Undaunted, Démonstration et rachat à coût composé** : Dredge remplace une pioche par le retour de la carte du cimetière (question posée au joueur), Firebending N donne du mana rouge gardé jusqu'à la fin du combat, Provoke oblige la créature visée à bloquer, Champion exile un autre permanent du type (ou sacrifie le champion) et le rend en partant, Undaunted réduit le coût par adversaire. +56 cartes Commander gérées (24 271 → 24 327). Moteur 256 (PR 987).
+- Campagne (encore cachée) : écrans Départ, Boutique (boosters au hasard ou d'une édition, préconstruits), ouverture de booster avec cartes « nouveau » et doublons convertis en pièces, et Collection par édition (progression, filtres, détail d'une carte, achat à l'unité), avec renvoi sûr d'un achat après une coupure. Aucun changement de règles. (PR 986)
 - Interface de la Campagne (encore cachée) : section « Parties » et pièces gagnées à l'écran de fin. (PR 985)
 - Les parties Campagne sont possibles sur les tables du serveur en ligne : decks vérifiés contre la collection, résultat déclaré et gains versés, sans interface (PR 984). Détail des cas limites : `docs/progression-parties.md`. (PR 984)
 - Dégâts au joueur ou contrôleur lié : contrôleur d'un terrain, créature attaquée (Hellrider), condition sur la cible (infect, Spirit, terrain non de base) ; 23 cartes de plus gérées, 24 271 au total (PR 983)

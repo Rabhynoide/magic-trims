@@ -53,10 +53,13 @@ export function forceDecks(resultats: ResultatDecks[], noms: string[]): ForceDec
   }).sort((x, y) => y.taux - x.taux || x.deck.localeCompare(y.deck));
 }
 
+/** Écart maximal au taux médian (en proportion) pour un deck de départ. */
+const ECART_MAX = 0.06;
+
 export interface Candidat extends ForceDeck { identite: string[] }
 
 /**
- * Decks de départ : de 5 à 10 decks de niveau proche (leur intervalle d'incertitude touche celui du deck médian), de couleurs variées
+ * Decks de départ : de 5 à 10 decks de niveau proche (à 6 points au plus de la médiane et dont l'intervalle touche celui du deck médian), de couleurs variées
  * (on ajoute d'abord ce qui apporte une couleur ou une identité encore absente, puis le plus proche du niveau médian).
  */
 export function proposerDepart(forces: Candidat[], min = 5, max = 10): { choisis: Candidat[]; mediane: number } {
@@ -65,7 +68,8 @@ export function proposerDepart(forces: Candidat[], min = 5, max = 10): { choisis
   const tries = [...avecParties].sort((a, b) => a.taux - b.taux);
   const mediane = tries[Math.floor(tries.length / 2)]!.taux;
   const pivot = tries[Math.floor(tries.length / 2)]!;
-  let proches = avecParties.filter((f) => f.haut >= pivot.bas && f.bas <= pivot.haut);
+  // Niveau proche : à 6 points de la médiane au plus (les intervalles seuls sont trop larges : ils laissaient passer des decks à 17 % ou 32 % pour une médiane à 23 %).
+  let proches = avecParties.filter((f) => Math.abs(f.taux - mediane) <= ECART_MAX && f.haut >= pivot.bas && f.bas <= pivot.haut);
   if (proches.length < min) proches = [...avecParties].sort((a, b) => Math.abs(a.taux - mediane) - Math.abs(b.taux - mediane)).slice(0, min + 3);
   const couleurs = new Set<string>(), identites = new Set<string>();
   const choisis: Candidat[] = [];

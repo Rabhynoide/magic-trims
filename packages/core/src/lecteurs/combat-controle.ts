@@ -214,6 +214,14 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f, upTo: true }), attackerIsEvent: true });
     return true;
   }
+  // Provocation (702.39a) : « you may have target creature defending player controls untap and block this creature this combat if able ».
+  // Le « may » est le choix de la cible (cible facultative : aucune = on n'utilise pas la capacité).
+  if ((m = /^(?:you may )?have target (creature defending player controls) untap and block ~ this combat if able$/i.exec(s))) {
+    const f = parsePermanentFilter(m[1]!)!;
+    const t = target({ label: permanentLabel(f), permanent: f, upTo: true });
+    result.effects.push({ type: "untapTarget", target: t }, { type: "forceBlock", target: t });
+    return true;
+  }
   if ((m = /^target (creature) blocks ~ this turn if able$/i.exec(s))) {
     // Tangle Angler : une exigence de blocage (509.1c).
     const f = parsePermanentFilter(m[1]!)!;

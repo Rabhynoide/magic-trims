@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   buildCardQuery,
   canBeCommander,
+  estPossedee,
   CARD_ROLES,
   NO_SEARCH,
   SEARCH_ORDERS,
@@ -12,6 +13,7 @@ import {
   type SearchOrder,
 } from "@magic-trims/core";
 import { localizer } from "../../localization";
+import { session } from "../../session";
 import { ManaText } from "../ManaText";
 import { CardImageTile, dragProps, SupportBadge, useLocalized, useSupports } from "./common";
 
@@ -38,6 +40,8 @@ export function SearchPane(props: {
   /** Exemplaires déjà dans le deck, par identifiant Oracle. */
   counts: Map<string, number>;
   onAdd: (card: CardData, zone: BuilderZone) => void;
+  /** Deck de Campagne : noms (face avant, minuscules) des cartes de la collection ; `null` : toutes les cartes. */
+  owned?: Set<string> | null;
   onlyFull: boolean;
   onOnlyFull: (on: boolean) => void;
   /** Recherche demandée par les suggestions (`id` change à chaque demande) : elle remplace les filtres. */
@@ -53,7 +57,13 @@ export function SearchPane(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState(STEP);
+  const [onlyOwned, setOnlyOwned] = useState(true);
   const asked = useRef(0);
+  /** Pages enchaînées d'office pour trouver des cartes possédées (la collection est une petite partie du catalogue). */
+  const chained = useRef(0);
+  const owned = props.owned ?? null;
+  const isOwned = (card: CardData) => owned === null || estPossedee(card.name, owned);
+  const add = (card: CardData, zone: BuilderZone) => (isOwned(card) ? props.onAdd(card, zone) : session.toast("Cette carte n'est pas dans ta collection : obtiens-la à la boutique."));
   const set = (patch: Partial<CardSearchFilters>) => setFilters((f) => ({ ...f, ...patch }));
 
   // Un commandant vient d'être choisi (ou retiré) : on passe à la recherche des autres cartes (ou l'inverse).
@@ -89,6 +99,7 @@ export function SearchPane(props: {
 
   useEffect(() => {
     setShown(STEP);
+    chained.current = 0;
     if (!query) {
       asked.current++;
       setBusy(false);
@@ -101,8 +112,18 @@ export function SearchPane(props: {
 
   const cards = results?.cards ?? [];
   const supportFor = useSupports(cards);
-  const kept = props.onlyFull ? cards.filter((c) => (supportFor(c)?.level ?? "full") === "full") : cards;
-  const hidden = cards.length - kept.length;
+  const supported = props.onlyFull ? cards.filter((c) => (supportFor(c)?.level ?? "full") === "full") : cards;
+  const kept = owned !== null && onlyOwned ? supported.filter(isOwned) : supported;
+  const hidden = cards.length - supported.length;
+  const notOwned = supported.length - kept.length;
+
+  // Collection : tant qu'il manque des cartes possédées à montrer, on charge la page suivante (8 pages au plus par recherche).
+  useEffect(() => {
+    if (owned === null || !onlyOwned || busy || !results?.more || kept.length >= shown || chained.current >= 8) return;
+    chained.current++;
+    void load(results.page + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owned, onlyOwned, busy, results, kept.length, shown]);
   const visible = kept.slice(0, shown);
   const more = kept.length > shown || Boolean(results?.more);
   const showMore = () => {
@@ -190,6 +211,11 @@ export function SearchPane(props: {
               <input type="checkbox" checked={inIdentity} onChange={(e) => setInIdentity(e.target.checked)} /> Dans l'identité du deck
             </label>
           )}
+          {owned !== null && (
+            <label title="Seules les cartes que tu possèdes (dans n'importe quelle édition) peuvent entrer dans un deck de Campagne">
+              <input type="checkbox" data-testid="recherche-collection" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} /> Ma collection seulement
+            </label>
+          )}
           <label title="Seuls les decks gérés à 100 % par le moteur peuvent être joués">
             <input type="checkbox" data-testid="recherche-gerees" checked={props.onlyFull} onChange={(e) => props.onOnlyFull(e.target.checked)} /> Gérées à 100 %
           </label>
@@ -209,7 +235,7 @@ export function SearchPane(props: {
               ? "Tape un nom ou choisis un filtre."
               : !results
                 ? "Recherche…"
-                : `${results.total.toLocaleString("fr-FR")} carte${results.total > 1 ? "s" : ""}${hidden > 0 ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""} (pas encore gérée${hidden > 1 ? "s" : ""} à 100 %)` : ""}${busy ? " · recherche…" : ""}`)}
+                : `${results.total.toLocaleString("fr-FR")} carte${results.total > 1 ? "s" : ""}${hidden > 0 ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""} (pas encore gérée${hidden > 1 ? "s" : ""} à 100 %)` : ""}${notOwned > 0 ? ` · ${notOwned} hors collection masquée${notOwned > 1 ? "s" : ""}` : ""}${busy ? " · recherche…" : ""}`)}
         </p>
         {needsCommander && filters.commander && <p className="hint">Commence par choisir ton commandant : la recherche se limitera ensuite à ses couleurs.</p>}
         <div className="deck-cards-grid builder-results-grid">
@@ -218,18 +244,23 @@ export function SearchPane(props: {
             const leader = canBeCommander(card);
             const main: BuilderZone = filters.commander && leader && needsCommander ? "commander" : "main";
             return (
-              <CardImageTile key={card.id} card={card} data-testid="resultat" title={main === "commander" ? "Clic : choisir comme commandant" : "Clic : ajouter au deck"} className="clickable" onClick={() => props.onAdd(card, main)} {...dragProps(() => ({ from: "search", card }))}>
+              <CardImageTile key={card.id} card={card} data-testid="resultat" title={main === "commander" ? "Clic : choisir comme commandant" : "Clic : ajouter au deck"} className="clickable" onClick={() => add(card, main)} {...dragProps(() => ({ from: "search", card }))}>
                 <SupportBadge support={supportFor(card)} onlyGaps={props.onlyFull} />
+                {!isOwned(card) && (
+                  <span className="deck-card-support manual" title="Pas dans ta collection : elle ne peut pas entrer dans un deck de Campagne." data-testid="carte-absente">
+                    ✗
+                  </span>
+                )}
                 {count > 0 && <span className="deck-card-qty">×{count}</span>}
                 <div className="builder-card-actions" onClick={(e) => e.stopPropagation()}>
-                  <button data-testid="ajouter" title="Ajouter au deck" onClick={() => props.onAdd(card, "main")}>
+                  <button data-testid="ajouter" title="Ajouter au deck" onClick={() => add(card, "main")}>
                     +
                   </button>
-                  <button data-testid="ajouter-reserve" title="Mettre dans la réserve" onClick={() => props.onAdd(card, "maybe")}>
+                  <button data-testid="ajouter-reserve" title="Mettre dans la réserve" onClick={() => add(card, "maybe")}>
                     ☆
                   </button>
                   {leader && (
-                    <button data-testid="ajouter-commandant" title="Choisir comme commandant" onClick={() => props.onAdd(card, "commander")}>
+                    <button data-testid="ajouter-commandant" title="Choisir comme commandant" onClick={() => add(card, "commander")}>
                       ♛
                     </button>
                   )}

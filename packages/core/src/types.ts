@@ -1049,6 +1049,8 @@ export interface PlayerState {
   originMana?: Partial<Record<ManaOrigin, ManaPool>>;
   /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
   manaPersist?: { turn: number; mana: ManaPool };
+  /** Mana gardé jusqu'à la fin du combat (Firebending, 702.…) : plafond par couleur, perdu en quittant les étapes de combat. */
+  manaCombat?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */
   restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean; /** Ashling, Rimebound : sorts de valeur de mana au moins égale. */ minMv?: number; /** Karn, Legacy Reforged : « you don't lose this mana as steps and phases end » : numéro du tour jusqu'auquel il reste. */ persistTurn?: number }[];
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */

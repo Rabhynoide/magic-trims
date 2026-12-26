@@ -211,6 +211,13 @@ export function lireCoutsCibles(c: Lecture): boolean {
     else last.persist = true;
     return true;
   }
+  // Firebending (702.xxx) : « Add {R}{R}. This mana lasts until end of combat. » : le mana reste dans la réserve pendant les étapes de combat.
+  if (/^this mana lasts until end of combat$/i.test(s)) {
+    const last = [...result.effects].reverse().find((e) => e.type === "mana");
+    if (!last || last.type !== "mana") result.unknown.push(sentence);
+    else last.persistCombat = true;
+    return true;
+  }
   if ((m = new RegExp(`^(?:you )?draw ${NUM} cards?$`, "i").exec(s))) {
     result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
     return true;

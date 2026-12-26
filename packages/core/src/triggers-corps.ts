@@ -219,7 +219,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     };
   }
   // Darigaaz's Caldera, Rogue Elephant : « sacrifice it unless you return a non-Lair land you control to its owner's hand / sacrifice a Forest ».
-  const unlessPerm = /^(.+?) unless you (return|sacrifice) (another |an? |two |three |four )(.+?)(?: you control)?(?: to its owner's hand)?$/i.exec(bare);
+  const unlessPerm = /^(.+?) unless you (return|sacrifice|exile) (another |an? |two |three |four )(.+?)(?: you control)?(?: to its owner's hand)?$/i.exec(bare);
   if (unlessPerm && !/\bmay\b/i.test(unlessPerm[1]!)) {
     const filter = unlessFilter(unlessPerm[4]!) ?? (/s$/.test(unlessPerm[4]!) ? unlessFilter(unlessPerm[4]!.replace(/s$/, "")) : null);
     const eff = filter && parseSpellEffects(cap(unlessPerm[1]!), "~");
@@ -227,7 +227,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
       return {
         effects: eff,
         optional: false,
-        unless: { payer: "you", permanent: { action: unlessPerm[2]!.toLowerCase() as "return" | "sacrifice", filter, ...(/^another/i.test(unlessPerm[3]!) ? { another: true } : {}), ...((NUMBER_WORDS[unlessPerm[3]!.trim().toLowerCase()] ?? 1) > 1 ? { count: NUMBER_WORDS[unlessPerm[3]!.trim().toLowerCase()]! } : {}) } },
+        unless: { payer: "you", permanent: { action: unlessPerm[2]!.toLowerCase() as "return" | "sacrifice" | "exile", filter, ...(/^another/i.test(unlessPerm[3]!) ? { another: true } : {}), ...((NUMBER_WORDS[unlessPerm[3]!.trim().toLowerCase()] ?? 1) > 1 ? { count: NUMBER_WORDS[unlessPerm[3]!.trim().toLowerCase()]! } : {}) } },
       };
     }
   }

@@ -43,7 +43,7 @@ export type EffectPart3 =
   | { type: "counterTriggering" }
   /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
   /** `restrict` : Castle Garenbrig, « Spend this mana only to cast creature spells or activate abilities of creatures » (mana réservé, voir `ManaRestriction`). */
-  | { type: "mana"; mana: string[]; persist?: boolean; restrict?: { subtype: string; abilities: boolean } }
+  | { type: "mana"; mana: string[]; persist?: boolean; /** Firebending : « This mana lasts until end of combat ». */ persistCombat?: boolean; restrict?: { subtype: string; abilities: boolean } }
   /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
   /** `times` : multiplicateur (Orchard Elemental : « two +1/+1 counters … for each sprout vote »). */
   /** Forgotten Ancient : « move any number of +1/+1 counters from ~ onto other creatures » : le contrôleur attribue chaque marqueur, un par un (`distributeKey`), ou s'arrête. */

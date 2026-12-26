@@ -15,24 +15,14 @@ export const RARETE_SANS_EDITION: RaretePayante = "r";
 /** Pièces du joueur à son entrée dans la Campagne. */
 export const PIECES_DE_DEPART = 0;
 
-/** Préconstruits proposés au départ (provisoire : decks 100 % gérés, liste finale d'après le classement de force). */
+/** Préconstruits proposés au départ : les 6 decks les plus proches du niveau médian au classement de force (26/12, bot simple, 1 000 parties, 6 points au plus de la médiane), couleurs variées. À revoir quand le bot progressera. */
 export const PRECONS_DE_DEPART: string[] = [
-  "msc/wakanda-forever-collectors-edition",
-  "soc/quandrix-unlimited",
-  "m3c/creative-energy-collectors-edition",
-  "otc/grand-larceny",
-  "pip/hail-caesar",
-  "mkc/blame-game",
-  "lcc/ahoy-mateys",
-  "who/blast-from-the-past",
-  "who/timey-wimey",
-  "cmm/planeswalker-party",
-  "40k/tyranid-swarm-collectors-edition",
-  "nec/buckle-up",
-  "mic/undead-unleashed",
-  "khc/elven-empire",
-  "znc/lands-wrath",
   "sld/from-cute-to-brute",
+  "mic/undead-unleashed",
+  "who/timey-wimey",
+  "nec/buckle-up",
+  "pip/hail-caesar",
+  "40k/tyranid-swarm-collectors-edition",
 ];
 
 export const PRIX = {

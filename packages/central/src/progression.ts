@@ -1,5 +1,6 @@
 import {
   cleNomCarte,
+  estTerrainDeBase,
   nomDansLigneDeDeck,
   tirerBooster,
   type BotLevel,
@@ -130,12 +131,7 @@ function payante(r: Rarete | string): RaretePayante | null {
   return RARETE_SPECIALE_COMME;
 }
 
-const TERRAINS_DE_BASE = /^(snow-covered )?(plains|island|swamp|mountain|forest)$|^wastes$/i;
-
-/** Un terrain de base est gratuit : jamais en collection, jamais un doublon. */
-export function estTerrainDeBase(nom: string): boolean {
-  return TERRAINS_DE_BASE.test((nom.split(" // ")[0] ?? nom).trim());
-}
+export { estTerrainDeBase };
 
 function alea32(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]!;

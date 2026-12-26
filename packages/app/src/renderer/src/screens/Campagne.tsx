@@ -3,6 +3,7 @@ import type { ResultatAchat } from "@magic-trims/core";
 import { OnlineTables } from "../components/OnlineTables";
 import { useCommunity } from "../community";
 import { storage } from "../storage";
+import { CampagneDecks } from "../components/CampagneDecks";
 import { Boutique } from "../campagne/Boutique";
 import { Collection } from "../campagne/Collection";
 import { Classement } from "../campagne/Classement";
@@ -113,8 +114,8 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
           ) : (
             <p className="hint">Connexion au groupe en cours…</p>
           ))}
+        {section === "decks" && <CampagneDecks />}
         {etat && section === "classement" && <Classement conn={conn} etat={etat} />}
-        {section === "decks" && <p className="hint">Cet écran arrive bientôt.</p>}
       </section>
       {ouverture && <Ouverture resultat={ouverture.resultat} demande={ouverture.demande} noms={noms} onFermer={() => setOuverture(null)} />}
     </>
