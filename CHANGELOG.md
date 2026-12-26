@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Bots : la note d'une position se calcule environ cinq fois plus vite, le bot a donc un peu plus de temps pour examiner ses coups. Un nouveau jugement des cartes (pioche, mana, suppression, effets répétés) est prêt, mais pas encore actif : il doit d'abord faire ses preuves en duel (PR 1003).
 - Campagne : ton préconstruit de départ apparaît désormais dans tes decks et peut être joué (PR 1002).
 - Campagne : « Ajouter un bot » lui donne un préconstruit au hasard, sans rien à choisir (PR 1002).
 - Campagne : avant de choisir ton deck de départ (ou d'en acheter un), « Voir les cartes » montre son contenu et le commandant s'agrandit au survol (PR 1001).
