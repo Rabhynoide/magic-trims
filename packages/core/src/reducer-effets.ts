@@ -121,6 +121,11 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
     if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) return false;
   }
+  if (effect.ifEventSpellMv) {
+    const record = source.ability?.eventCardId ? c.caster.castHistory?.spells.find((r) => r.cardId === source.ability!.eventCardId) : undefined;
+    const { min, max } = effect.ifEventSpellMv;
+    if (!record || (min !== undefined && record.manaValue < min) || (max !== undefined && record.manaValue > max)) return false;
+  }
   if (effect.ifEventLegendary) {
     // 608.2h : la créature encore sur le champ de bataille (même objet) est lue telle qu'elle est ; partie, sa dernière information connue.
     const ab = source.ability;

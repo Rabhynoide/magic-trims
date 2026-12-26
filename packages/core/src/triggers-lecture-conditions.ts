@@ -481,8 +481,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Donna Noble (âme liée) : « ~ or a creature it's paired with is dealt damage ».
   if (/^~ or a creature it's paired with is dealt damage$/i.test(t)) return { on: "damaged", orPaired: true };
   // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
-  if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
-    return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
+  if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat |noncombat )?damage$/i.exec(t))) {
+    return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? (/^non/i.test(m[2]) ? { noncombat: true } : { combat: true }) : {}) };
   }
   if ((m = /^~ is dealt (\d+) or more damage$/i.exec(t))) return { on: "damaged", minAmount: parseInt(m[1]!, 10) };
   if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
