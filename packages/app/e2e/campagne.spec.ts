@@ -73,7 +73,6 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await page.setViewportSize({ width: 1280, height: 900 }).catch(() => undefined);
     await page.evaluate(
       ([r]) => {
-        localStorage.setItem("magic-trims.campagne", "1");
         localStorage.setItem("magic-trims.espace", "campagne");
         localStorage.setItem("magic-trims.central", JSON.stringify(r));
         localStorage.setItem("magic-trims.animations", "off");
@@ -234,7 +233,6 @@ test("Campagne : Elo, classement du groupe et niveau de bot conseillé", async (
     await page.setViewportSize({ width: 1280, height: 900 }).catch(() => undefined);
     await page.evaluate(
       ([r]) => {
-        localStorage.setItem("magic-trims.campagne", "1");
         localStorage.setItem("magic-trims.espace", "campagne");
         localStorage.setItem("magic-trims.central", JSON.stringify(r));
         localStorage.setItem("magic-trims.animations", "off");

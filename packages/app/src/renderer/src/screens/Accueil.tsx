@@ -1,16 +1,11 @@
 import { useState } from "react";
 import { Home } from "./Home";
 import { Campagne } from "./Campagne";
-import { campagneVisible, espaceMemorise, memoriserEspace, type Espace } from "../espaces";
+import { espaceMemorise, memoriserEspace, type Espace } from "../espaces";
 
-/**
- * Accueil de l'appli : choix de l'espace. Si la Campagne est cachée, c'est exactement l'ancien accueil
- * (Partie libre), sans sélecteur. Les deux espaces restent montés pour garder leur état en changeant d'onglet.
- */
+/** Accueil de l'appli : choix de l'espace. Les deux espaces gardent leur état en changeant d'onglet. */
 export function Accueil() {
-  const visible = campagneVisible();
   const [espace, setEspace] = useState<Espace>(espaceMemorise);
-  if (!visible) return <Home />;
   const choisir = (e: Espace) => {
     setEspace(e);
     memoriserEspace(e);

@@ -12,7 +12,7 @@ import { Ouverture } from "../campagne/Ouverture";
 import { compteDe, useAchats, useBoutique, useDonneesCampagne } from "../campagne/useCampagne";
 import type { Demande } from "../campagne/operations";
 
-/** Sections de la Campagne ; Decks, Parties et Classement arrivent dans des lots séparés. */
+/** Sections de la Campagne. */
 const SECTIONS = [
   { id: "depart", titre: "Départ", texte: "Ton préconstruit de départ : ses cartes entrent dans ta collection." },
   { id: "collection", titre: "Collection", texte: "Toutes les cartes que tu as débloquées, par édition, utilisables dans tous tes decks." },

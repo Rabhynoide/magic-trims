@@ -55,7 +55,6 @@ const resultat = (page: import("@playwright/test").Page, nom: string) => page.lo
 test("deck de Campagne : recherche limitée à la collection, carte absente refusée, enregistrement sur le serveur", async () => {
   appli = await lancerAccueil({ "magic-trims.central": { url: "http://127.0.0.1:9", token: "jeton", member: { id: "alice", name: "Alice" }, group: { id: "g", name: "Groupe" } } });
   const { page, app } = appli;
-  await page.evaluate(() => localStorage.setItem("magic-trims.campagne", "1"));
   await page.reload();
   const decks = await fauxServeur(app);
   await page.getByTestId("espace-campagne").click();
@@ -95,7 +94,6 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
 test("importer une liste : cartes possédées et manquantes, éditions où les trouver, deck des cartes possédées", async () => {
   appli = await lancerAccueil({ "magic-trims.central": { url: "http://127.0.0.1:9", token: "jeton", member: { id: "alice", name: "Alice" }, group: { id: "g", name: "Groupe" } } });
   const { page, app } = appli;
-  await page.evaluate(() => localStorage.setItem("magic-trims.campagne", "1"));
   await page.reload();
   const decks = await fauxServeur(app);
   const [marwyn, llanowar, forest, solRing, cultivate] = [CARTES[0]!, CARTES[1]!, CARTES[2]!, fakeCard("Sol Ring", { typeLine: "Artifact", oracleText: "{T}: Add {C}{C}." }), fakeCard("Cultivate", { typeLine: "Sorcery", oracleText: "Search your library for up to two basic land cards.", colors: ["G"] })];

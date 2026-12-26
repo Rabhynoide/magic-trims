@@ -12,7 +12,7 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 | Serveur central : collection, pièces, boutique, tirage côté serveur | **Faite** (`docs/progression-serveur.md`) |
 | Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | **Faite** côté hôte/serveur (`docs/progression-parties.md`) ; section « Parties » de l'appli branchée (PR 985) |
 | Interface : deux espaces Campagne / Partie libre | **Faite** (PR 982) |
-| Interface : Départ, Boutique, ouverture de booster, Collection | **Faite** (PR 986 ; caché derrière l'interrupteur ; decks et classement restent à faire) |
+| Interface : Départ, Boutique, ouverture de booster, Collection | **Faite** (PR 986) |
 | Éditeur de deck limité à la collection | **Fait** (section « Decks », salon Campagne : decks de Campagne seulement) ; import d'une liste avec cartes manquantes **fait** |
 | Elo et classement | **Faite** (`docs/progression-elo.md`) : Elo serveur, bonus 300/400/500, bot conseillé, section Classement, écran de fin ; Elo des niveaux de bot provisoires en attendant la série de mesure |
 | Renommage « campagne » → « benchmark » (bots) ; classement des préconstruits ; bot amélioré | À faire |
@@ -25,9 +25,9 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 
 ## Deux espaces dans l'appli (étape « deux espaces »)
 
-- `packages/app/src/renderer/src/espaces.ts` : interrupteur unique `CAMPAGNE_OUVERTE_A_TOUS` (false tant que la Campagne n'est pas jouable). Pour tester en local : `localStorage.setItem("magic-trims.campagne", "1")` puis relancer.
-- `screens/Accueil.tsx` : si l'interrupteur est éteint, rend l'ancien `Home` sans aucun sélecteur ; sinon onglets « Partie libre » / « Campagne » (dernier espace mémorisé).
-- `screens/Campagne.tsx` : structure d'accueil (Départ, Collection, Boutique, Decks, Parties, Classement), écrans vides à remplir ; « Connexion requise » sans serveur central. Les decks de la Campagne ne passent pas par `storage.getDecks()` (Partie libre).
+- **Ouverte à tous les joueurs** depuis le 2026-12-26 (décision du user ; remise à zéro de la Campagne prévue si un problème trop gênant apparaît, `docs/progression-essai.md`). Plus d'interrupteur ni de raccourci.
+- `screens/Accueil.tsx` : onglets « Partie libre » / « Campagne » (dernier espace mémorisé, « libre » au premier lancement).
+- `screens/Campagne.tsx` : structure d'accueil (Départ, Collection, Boutique, Decks, Parties, Classement), « Connexion requise » sans serveur central. Les decks de la Campagne ne passent pas par `storage.getDecks()` (Partie libre).
 
 ## Écrans Départ, Boutique, Ouverture, Collection (`app/src/renderer/src/campagne/`)
 
