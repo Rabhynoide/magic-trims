@@ -1,0 +1,1354 @@
+{
+ "lot": "lancer-gratuit-3",
+ "titre": "Lancer gratuitement, lot 3 (#N)",
+ "moteur": 247,
+ "cartes": [
+  {
+   "carte": {
+    "id": "093aa76d-2154-4e71-a2bf-461d1afb887b",
+    "oracleId": "eae3e762-dacd-4bd2-923c-3abb5ceb729a",
+    "name": "Aisha of Sparks and Smoke",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Warrior",
+    "oracleText": "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\n{R/W}: Aisha of Sparks and Smoke gains first strike until end of turn.\nWhenever Aisha deals combat damage, you may cast a sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Prowess"
+    ],
+    "commanderLegality": "legal",
+    "set": "slx",
+    "collectorNumber": "12",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Prowess",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Aisha deals combat damage, you may cast a sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "combat": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "hand",
+          "filter": {
+           "types": [
+            "sorcery"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": "event"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{R/W}: Aisha of Sparks and Smoke gains first strike until end of turn.",
+       "costText": "{R/W}",
+       "cost": {
+        "mana": "{R/W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "first strike"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "374d7383-a1a7-4eea-91f7-290180e14cc9",
+    "oracleId": "5e060d58-4d6e-425c-b7d4-727669fcce5b",
+    "name": "Buster Sword",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +3/+2.\nWhenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.\nEquip {2}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "255",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "castFree",
+          "from": "hand",
+          "filter": {
+           "mv": {
+            "cmp": "le",
+            "amount": "event"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 3,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "1427a3a1-24e1-4697-b5eb-1c0a24f89e75",
+    "oracleId": "780c9cb2-9d98-4789-87e0-cb81db477204",
+    "name": "Cho-Arrim Legate",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "If an opponent controls a Swamp and you control a Plains, you may cast this spell without paying its mana cost.\nProtection from black",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Protection"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "10",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5afbc5d3-318f-4545-88d6-fc81e5466238",
+    "oracleId": "56204530-7ab5-4610-9570-fba2673725ad",
+    "name": "Coveted Prize",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "This spell costs {1} less to cast for each creature in your party. (Your party consists of up to one each of Cleric, Rogue, Warrior, and Wizard.)\nSearch your library for a card, put it into your hand, then shuffle. If you have a full party, you may cast a spell with mana value 4 or less from your hand without paying its mana cost.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "95",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [],
+       "to": "hand",
+       "reveal": false
+      },
+      {
+       "type": "shuffle"
+      },
+      {
+       "type": "castFromHandFree",
+       "maxMv": 4,
+       "ifCond": {
+        "kind": "count",
+        "count": {
+         "kind": "party"
+        },
+        "min": 4
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "54f01925-7fd0-472d-91a4-3309e615f22f",
+    "oracleId": "414eb407-dd39-41d2-bf25-a7a77ff35cb4",
+    "name": "Deepwood Legate",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Shade",
+    "oracleText": "If an opponent controls a Forest and you control a Swamp, you may cast this spell without paying its mana cost.\n{B}: This creature gets +1/+1 until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "132",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{B}: This creature gets +1/+1 until end of turn.",
+       "costText": "{B}",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "23f2e251-1a90-433e-b63a-1a361f5dc6b3",
+    "oracleId": "0b4fa1ba-9597-4db1-a77c-975ed839f57f",
+    "name": "Galvanoth",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Beast",
+    "oracleText": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddj",
+    "collectorNumber": "10",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": 1,
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5c678643-6640-49e1-a5b0-2954123bcabc",
+    "oracleId": "463fc699-f4fc-4112-a6b3-6dcb642203e6",
+    "name": "Howltooth Hollow",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {B}.\n{B}, {T}: You may play the exiled card without paying its mana cost if each player has no cards in hand.",
+    "colors": [],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Hideaway"
+    ],
+    "commanderLegality": "legal",
+    "set": "lrw",
+    "collectorNumber": "269",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Hideaway 4",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "hideaway",
+          "count": 4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{B}, {T}: You may play the exiled card without paying its mana cost if each player has no cards in hand.",
+       "costText": "{B}, {T}",
+       "cost": {
+        "mana": "{B}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "playHideaway",
+          "ifCond": {
+           "kind": "player",
+           "whose": "everyone",
+           "stat": "hand",
+           "max": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e769b1b2-c2a9-4db1-bf1f-01863aa2cd0b",
+    "oracleId": "05ad7ec4-f48d-4cbe-be58-f871dc19702b",
+    "name": "Isleback Spawn",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7,
+    "typeLine": "Creature — Kraken",
+    "oracleText": "Shroud (This creature can't be the target of spells or abilities.)\nThis creature gets +4/+8 as long as a library has twenty or fewer cards in it.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Shroud"
+    ],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "40",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "8"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "player",
+        "whose": "someone",
+        "stat": "library",
+        "max": 20
+       },
+       "power": 4,
+       "toughness": 8,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7a5ad263-6b0d-4eaa-bc5a-16f5077206e1",
+    "oracleId": "395a7bd6-7c2d-448e-842c-ca53256d7008",
+    "name": "Kaho, Minamo Historian",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "When Kaho enters, search your library for up to three instant cards, exile them, then shuffle.\n{X}, {T}: You may cast a spell with mana value X from among cards exiled with Kaho without paying its mana cost.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "101",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Kaho enters, search your library for up to three instant cards, exile them, then shuffle.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topSearch",
+          "who": "you",
+          "zones": [
+           "library"
+          ],
+          "lots": [
+           {
+            "filtre": [
+             {
+              "mots": [
+               "instant"
+              ]
+             }
+            ],
+            "max": 3
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "exile"
+         },
+         {
+          "type": "topShuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{X}, {T}: You may cast a spell with mana value X from among cards exiled with Kaho without paying its mana cost.",
+       "costText": "{X}, {T}",
+       "cost": {
+        "mana": "{X}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "exiledWith",
+          "filter": {
+           "mv": {
+            "cmp": "eq",
+            "amount": "X"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6f0e9806-be8c-4b88-a4be-0111d1be81d9",
+    "oracleId": "41b46aa5-6091-4bc4-8d17-d2c6b5fe1c5e",
+    "name": "Kyren Legate",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Goblin",
+    "oracleText": "If an opponent controls a Plains and you control a Mountain, you may cast this spell without paying its mana cost.\nHaste",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "197",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f05f5d93-50d1-4aa6-af05-383a6808345b",
+    "oracleId": "ce1866e9-28de-4bcc-9999-11958e6c13a6",
+    "name": "Massacre",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "If an opponent controls a Plains and you control a Swamp, you may cast this spell without paying its mana cost.\nAll creatures get -2/-2 until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "58",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [],
+       "power": -2,
+       "toughness": -2
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "all",
+      "conds": [
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "opponents",
+          "subtype": "Plains"
+         }
+        },
+        "min": 1
+       },
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Swamp"
+         }
+        },
+        "min": 1
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2b93e65e-8a10-444f-8b0a-9327dd30cce2",
+    "oracleId": "0923ad85-2ea4-4463-8f71-b7d0a162b486",
+    "name": "Mogg Salvage",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "If an opponent controls an Island and you control a Mountain, you may cast this spell without paying its mana cost.\nDestroy target artifact.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "282",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact",
+       "permanent": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "all",
+      "conds": [
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "opponents",
+          "subtype": "Island"
+         }
+        },
+        "min": 1
+       },
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Mountain"
+         }
+        },
+        "min": 1
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4edfd70c-2923-4813-bf14-04194518163c",
+    "oracleId": "0dc9acfb-3f8b-4a34-b44c-5cc62689904b",
+    "name": "Patrician's Scorn",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "If you've cast another white spell this turn, you may cast this spell without paying its mana cost.\nDestroy all enchantments.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fut",
+    "collectorNumber": "29",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "castOther",
+      "color": "W"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c5e24850-bd9b-40ab-878f-b8a554da1956",
+    "oracleId": "c6f69168-71c2-41a2-ab95-cfd7baf0ba68",
+    "name": "Refreshing Rain",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "If an opponent controls a Swamp and you control a Forest, you may cast this spell without paying its mana cost.\nTarget player gains 6 life.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "110",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "life",
+       "who": {
+        "target": 0
+       },
+       "amount": 6
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "all",
+      "conds": [
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "opponents",
+          "subtype": "Swamp"
+         }
+        },
+        "min": 1
+       },
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Forest"
+         }
+        },
+        "min": 1
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "827b9c99-87d7-493c-9dc3-0c6aa4a61b49",
+    "oracleId": "f3623759-bf3a-4846-9ef7-1b732ad4355f",
+    "name": "Rushwood Legate",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Dryad",
+    "oracleText": "If an opponent controls an Island and you control a Forest, you may cast this spell without paying its mana cost.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "266",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "db9adf84-ee7e-472b-bd96-9abf853afa83",
+    "oracleId": "d20b62fc-e248-4c84-87ac-7319b92531d4",
+    "name": "Saprazzan Legate",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Merfolk Soldier",
+    "oracleText": "If an opponent controls a Mountain and you control an Island, you may cast this spell without paying its mana cost.\nFlying",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "100",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4216656e-90e8-45fc-a0f6-0d0d79d0a021",
+    "oracleId": "f748b2fb-6c2a-400a-8e96-fa4e4a1dfe80",
+    "name": "Shelldock Isle",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {U}.\n{U}, {T}: You may play the exiled card without paying its mana cost if a library has twenty or fewer cards in it.",
+    "colors": [],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Hideaway"
+    ],
+    "commanderLegality": "legal",
+    "set": "lrw",
+    "collectorNumber": "272",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Hideaway 4",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "hideaway",
+          "count": 4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{U}, {T}: You may play the exiled card without paying its mana cost if a library has twenty or fewer cards in it.",
+       "costText": "{U}, {T}",
+       "cost": {
+        "mana": "{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "playHideaway",
+          "ifCond": {
+           "kind": "player",
+           "whose": "someone",
+           "stat": "library",
+           "max": 20
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "132112a0-0fb0-4a80-927d-39d34cf10159",
+    "oracleId": "c5edfaae-3ecd-41ad-970f-8cecb09bf1e4",
+    "name": "Sivvi's Ruse",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "If an opponent controls a Mountain and you control a Plains, you may cast this spell without paying its mana cost.\nPrevent all damage that would be dealt this turn to creatures you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "21",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "to": {
+        "creatures": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "all",
+      "conds": [
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "opponents",
+          "subtype": "Mountain"
+         }
+        },
+        "min": 1
+       },
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Plains"
+         }
+        },
+        "min": 1
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d2741fe4-37fe-427f-ae85-5107991d4eee",
+    "oracleId": "99427ebe-c00d-4206-84ca-9764f6e952c6",
+    "name": "Submerge",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "If an opponent controls a Forest and you control an Island, you may cast this spell without paying its mana cost.\nPut target creature on top of its owner's library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "48",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "permanentToLibrary",
+       "target": 0,
+       "position": "top"
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "all",
+      "conds": [
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "opponents",
+          "subtype": "Forest"
+         }
+        },
+        "min": 1
+       },
+       {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Island"
+         }
+        },
+        "min": 1
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

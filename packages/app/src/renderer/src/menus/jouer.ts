@@ -567,6 +567,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       else if (alt && altEffects?.alternativeTap) items.push({ label: `Lancer ${f.name} en payant ${alt} et en engageant ${altEffects.alternativeTap.count} ${permanentLabel(altEffects.alternativeTap.filter)} (coût alternatif)`, onClick: cast(true) });
       else if (alt && altEffects?.alternativeSacrifice) items.push({ label: `Lancer ${f.name} en sacrifiant ${permanentLabel(altEffects.alternativeSacrifice)} (coût alternatif)`, onClick: cast(true) });
       else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
+      // Legates, Mogg Salvage, Patrician's Scorn : gratuit si la condition de la carte tient (vérifiée par le moteur).
+      else if (alt && altEffects?.alternativeIfCond) items.push({ label: `Lancer ${f.name} sans payer son coût de mana (si la condition de la carte tient)`, onClick: cast(true) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Omniscience, One with the Multiverse, Demon of Fate's Design : coût alternatif donné par un permanent.
       if (!topPayLife) {

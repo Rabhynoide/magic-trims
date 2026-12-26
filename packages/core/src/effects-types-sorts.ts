@@ -136,6 +136,8 @@ export interface SpellEffects {
   /** Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost » (coût alternatif en PV, sous condition). */
   alternativeLife?: number;
   alternativeIfControls?: PermanentFilter;
+  /** Legates, Mogg Salvage, Patrician's Scorn : « If an opponent controls an Island and you control a Mountain, you may cast ~ without paying its mana cost » (118.9 : coût alternatif de {0}, permis seulement si la condition de `parseStaticCondition` tient au lancement). */
+  alternativeIfCond?: StaticCondition;
   /** Blasphemous Edict : « You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield » (tous les joueurs). */
   alternativeIfOnBattlefield?: { filter: PermanentFilter; atLeast: number };
   /** Invigorate : « you may have an opponent gain 3 life » (coût alternatif : un adversaire choisi par le lanceur gagne ces PV). */

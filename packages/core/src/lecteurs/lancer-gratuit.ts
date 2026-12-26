@@ -44,6 +44,11 @@ function borne(text: string, x: Amount | undefined, spellTarget: number | undefi
     const a = quantite(m[1]!, x, spellTarget);
     return a === null || (typeof a === "number" && Number.isNaN(a)) ? null : { cmp: "le", amount: a };
   }
+  // Kaho, Minamo Historian : « a spell with mana value X » (valeur exacte, X de la capacité).
+  if ((m = /^(?:with )?mana value (X|\d+)$/.exec(text))) {
+    const a = quantite(m[1]!, x, spellTarget);
+    return a === null ? null : { cmp: "eq", amount: a };
+  }
   if ((m = /^(?:with )?mana value (?:less than or equal to|equal to or less than) (.+)$/i.exec(text))) {
     const a = quantite(m[1]!, x, spellTarget);
     return a === null ? null : { cmp: "le", amount: a };
@@ -69,6 +74,11 @@ function conditionFinale(text: string, filter: FiltreLancerGratuit, x: Amount | 
     const b = borne(`mana value ${m[1]!.replace(/^equal to or less than /i, "less than or equal to ")}`, x, undefined);
     if (!b) return false;
     filter.mv = b;
+    return true;
+  }
+  // Galvanoth : « You may cast it without paying its mana cost if it's an instant or sorcery spell. »
+  if ((m = /^it's an? ((?:[a-z]+(?:,? (?:or|and) |, ))*[a-z]+) spell$/i.exec(text)) && typesOf(m[1]!)) {
+    filter.types = typesOf(m[1]!)!;
     return true;
   }
   if ((m = /^it's a spell (with .+)$/i.exec(text))) {
@@ -142,7 +152,9 @@ export function lireLancer(s: string, x: Amount | undefined, spellTarget: number
   } else if ((k = /^an? ((?:[a-z]+(?:,? (?:or|and) |, ))*[a-z]+ )?spell\b\s*/i.exec(rest)) || (k = /^an? ([A-Z][a-z]+ )spell\b\s*/.exec(rest))) {
     if (k[1]) {
       const t = typesOf(k[1].trim());
+      const non = /^non(artifact|creature|enchantment|instant|sorcery|planeswalker|battle|land)$/i.exec(k[1].trim());
       if (t) filter.types = t;
+      else if (non) filter.notTypes = [non[1]!.toLowerCase()];
       else if (/^[A-Z][a-z]+$/.test(k[1].trim())) filter.subtype = k[1].trim();
       else return null;
     }
@@ -160,7 +172,7 @@ export function lireLancer(s: string, x: Amount | undefined, spellTarget: number
     } else if ((k = /^from among (?:them|those cards|(?:the )?cards revealed this way|those nonland cards|(?:the )?cards exiled this way|the exiled cards|those exiled cards|the milled cards)(?=\s|$)\s*/i.exec(rest))) from = from === undefined ? "among" : null!;
     else if ((k = /^from among cards exiled with (?:~|this (?:artifact|creature|enchantment|Vehicle|Saga))(?=\s|$)\s*/i.exec(rest))) from = from === undefined ? "exiledWith" : null!;
     else if ((k = /^that shares a card type with it\b\s*/i.exec(rest))) filter.sharesTypeWith = spellTarget ?? "event";
-    else if ((k = /^(with (?:lesser|equal or lesser) mana value|with mana value (?:\w+ or less|(?:less than or equal to|less than) .+?))(?=\s+(?:from|that)\b|$)\s*/i.exec(rest))) {
+    else if ((k = /^(with (?:lesser|equal or lesser) mana value|with mana value (?:\w+ or less|X|\d+|(?:less than or equal to|less than) .+?))(?=\s+(?:from|that)\b|$)\s*/i.exec(rest))) {
       const b = borne(k[1]!, xa, spellTarget);
       if (!b || filter.mv) return null;
       filter.mv = b;
