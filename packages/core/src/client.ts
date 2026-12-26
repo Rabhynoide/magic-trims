@@ -65,6 +65,8 @@ interface ClientEvents {
   disconnected: { willReconnect: boolean };
   /** Vote « attendre / mettre fin » quand un joueur est déconnecté (tables en ligne). */
   vote: { vote: DisconnectVote | null; decided?: DisconnectChoice };
+  /** Partie Campagne finie : pièces gagnées par chaque joueur. */
+  campaignGains: Extract<ServerMessage, { type: "campaignGains" }>;
   /** Tables en ligne : c'est à un bot que cette appli pilote de jouer (répondre par `sendBotAction`). */
   botTurn: Extract<ServerMessage, { type: "botTurn" }>;
 }
@@ -328,6 +330,9 @@ export class GameClient {
         break;
       case "botTurn":
         this.emit("botTurn", msg);
+        break;
+      case "campaignGains":
+        this.emit("campaignGains", msg);
         break;
       case "pong":
         break;
