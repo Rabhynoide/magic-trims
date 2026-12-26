@@ -109,7 +109,7 @@ export type EffectPart1 =
   /** Myr Battlesphere : « you may tap X untapped Myr you control » : X choisi à la résolution (les permanents engagés) ; « If you do » suit (`ifPaid`). */
   | { type: "tapUntappedX"; filter: PermanentFilter }
   /** Myr Battlesphere : « deals X damage to the player or planeswalker it's attacking » (la source attaque ; 506.3). */
-  | { type: "damageAttacked"; amount: Amount; /** Mage Slayer : « it deals damage equal to its power to the player or planeswalker it's attacking » (la créature de l'événement attaque et inflige). */ fromEvent?: boolean }
+  | { type: "damageAttacked"; amount: Amount; /** Mage Slayer : « it deals damage equal to its power to the player or planeswalker it's attacking » (la créature de l'événement attaque et inflige). */ fromEvent?: boolean; /** Hellrider, Scorch Spitter : « it deals N damage to the player or planeswalker it's attacking » : c'est la créature de l'événement qui attaque, la source des blessures reste ~. */ attackerFromEvent?: boolean }
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
   | { type: "grantJumpStart"; target: number }
   /** Desdemona : « … gains escape until end of turn. The escape cost is equal to its mana cost plus exile N other cards from your graveyard » (702.138). */

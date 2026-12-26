@@ -317,7 +317,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "damageAttacked": {
       // Myr Battlesphere : le joueur, le planeswalker ou la bataille qu'attaque la source.
       const ev = effect.fromEvent && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-      const attacker = ev?.instanceId ?? ability?.sourceId ?? source.instanceId;
+      const attackerEv = effect.attackerFromEvent && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const attacker = attackerEv?.instanceId ?? ev?.instanceId ?? ability?.sourceId ?? source.instanceId;
       const pw = g.combat?.attackTargets?.[attacker];
       const defender = g.combat?.attackers[attacker];
       const t: Target | undefined = pw && g.cards[pw]?.zone === "battlefield" ? { kind: "card", id: pw } : defender && !g.players[defender]?.hasConceded ? { kind: "player", id: defender } : undefined;

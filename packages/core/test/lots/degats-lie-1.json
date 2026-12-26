@@ -1,0 +1,1494 @@
+{
+ "lot": "degats-lie-1",
+ "titre": "Dégâts au joueur ou contrôleur lié, lot 1",
+ "moteur": 255,
+ "cartes": [
+  {
+   "carte": {
+    "id": "a6f86a32-8863-45da-99be-ef886c89f2c5",
+    "oracleId": "63c1eda1-3e6f-4e9c-adf3-a43164df98bb",
+    "name": "Ankh of Mishra",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "Whenever a land enters, this artifact deals 2 damage to that land's controller.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vma",
+    "collectorNumber": "263",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a land enters, this artifact deals 2 damage to that land's controller.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8603c493-afb0-47a1-b4e3-9848b3824840",
+    "oracleId": "151a681d-a350-4d1d-86cd-b80d58602810",
+    "name": "Assembled Alphas",
+    "manaCost": "{5}{R}",
+    "manaValue": 6,
+    "typeLine": "Creature — Wolf",
+    "oracleText": "Whenever this creature blocks or becomes blocked by a creature, this creature deals 3 damage to that creature and 3 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "emn",
+    "collectorNumber": "117",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature blocks or becomes blocked by a creature, this creature deals 3 damage to that creature and 3 damage to that creature's controller.",
+       "condition": {
+        "on": "combat",
+        "attacks": false,
+        "blocks": true,
+        "orBecomesBlockedBy": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damage",
+          "target": "eventCard",
+          "amount": 3
+         },
+         {
+          "type": "damageGroup",
+          "amount": 3,
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2b0962d7-d797-4f07-bd73-9cd7a11ffad8",
+    "oracleId": "37331d0e-edda-4791-8bcc-fb457f984877",
+    "name": "Bellowing Fiend",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "Flying\nWhenever this creature deals damage to a creature, this creature deals 3 damage to that creature's controller and 3 damage to you.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "7ed",
+    "collectorNumber": "119",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals damage to a creature, this creature deals 3 damage to that creature's controller and 3 damage to you.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "to": "creature"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 3,
+          "permanents": [],
+          "players": "eventController"
+         },
+         {
+          "type": "damage",
+          "target": "you",
+          "amount": 3
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0cd92a83-cec3-4085-a929-3f204e3e0140",
+    "oracleId": "2e5b8973-4f6e-4abe-bbbe-81fdca784997",
+    "name": "Blooming Blast",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Gift a Treasure (You may promise an opponent a gift as you cast this spell. If you do, they create a Treasure token before its other effects. It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nBlooming Blast deals 2 damage to target creature. If the gift was promised, Blooming Blast also deals 3 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Gift",
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "126",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "namedToken",
+       "name": "Treasure",
+       "count": 1,
+       "tapped": false,
+       "who": "gift",
+       "ifGift": true
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2
+      },
+      {
+       "type": "damageGroup",
+       "amount": 3,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifGift": true,
+       "suite": true
+      }
+     ],
+     "unknown": [],
+     "gift": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b5641730-428d-4484-866e-ec1ac669537f",
+    "oracleId": "9503c801-eb6f-4f34-9062-c56105509b7b",
+    "name": "Burn the Impure",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Burn the Impure deals 3 damage to target creature. If that creature has infect, Burn the Impure deals 3 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mbs",
+    "collectorNumber": "59",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "damageGroup",
+       "amount": 3,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifTargetIs": {
+        "target": 0,
+        "keyword": "Infect"
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8a81e889-490b-4aeb-8e84-ea9a390bb8fe",
+    "oracleId": "e29be33c-e5b0-428d-a057-b1cd61127557",
+    "name": "Cavalcade of Calamity",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a creature you control with power 1 or less attacks, this enchantment deals 1 damage to the player or planeswalker that creature is attacking.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rna",
+    "collectorNumber": "95",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature you control with power 1 or less attacks, this enchantment deals 1 damage to the player or planeswalker that creature is attacking.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "anyCreature": true,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "maxPower": 1
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageAttacked",
+          "amount": 1,
+          "attackerFromEvent": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "30d893a2-400c-459d-a26d-31f1f3b0642e",
+    "oracleId": "1973f1e9-aa14-49dc-bafe-be17b30ba288",
+    "name": "Dingus Egg",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 damage to that land's controller.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "8ed",
+    "collectorNumber": "297",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 damage to that land's controller.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "53c267b7-dbd6-43c5-9741-10f635bff4b1",
+    "oracleId": "77828ebf-58d2-4aca-ae6f-0efa50d5d640",
+    "name": "Fathom Fleet Swordjack",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Orc Pirate",
+    "oracleText": "Whenever this creature attacks, it deals damage to the player or planeswalker it's attacking equal to the number of artifacts you control.\nEncore {5}{R} ({5}{R}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Encore"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "177",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, it deals damage to the player or planeswalker it's attacking equal to the number of artifacts you control.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageAttacked",
+          "amount": {
+           "perPermanent": {
+            "types": [
+             "artifact"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           }
+          },
+          "attackerFromEvent": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Encore {5}{R}",
+       "costText": "{5}{R}",
+       "cost": {
+        "mana": "{5}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "exileSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "encore"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0038d212-3d95-4f98-8c2e-7b2404d0ced7",
+    "oracleId": "329f6434-8f1b-4a10-8feb-2a9dc5f2712b",
+    "name": "Heated Argument",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Heated Argument deals 6 damage to target creature. You may exile a card from your graveyard. If you do, Heated Argument also deals 2 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "118",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 6
+      },
+      {
+       "type": "mayPayCost",
+       "cost": {
+        "text": "exile a card from your graveyard",
+        "exileFromGraveyard": {
+         "filter": {
+          "types": [],
+          "whose": "you"
+         },
+         "count": 1
+        }
+       }
+      },
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifPaid": true,
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7bbfd905-8c71-4389-9174-6e84bcbcf05c",
+    "oracleId": "f02557b0-f422-48cb-875e-2c814c39967d",
+    "name": "Hellrider",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Devil",
+    "oracleText": "Haste\nWhenever a creature you control attacks, this creature deals 1 damage to the player or planeswalker it's attacking.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "jmp",
+    "collectorNumber": "334",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature you control attacks, this creature deals 1 damage to the player or planeswalker it's attacking.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "anyCreature": true,
+        "yours": {}
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageAttacked",
+          "amount": 1,
+          "attackerFromEvent": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "550880ba-26a0-463d-9da2-0160d224cda1",
+    "oracleId": "8c0a6ac1-b1cc-405a-95fb-f06b7fecbb54",
+    "name": "Icequake",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target land. If that land was a snow land, Icequake deals 1 damage to that land's controller.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "94",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "damageGroup",
+       "amount": 1,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifTargetIs": {
+        "target": 0,
+        "cardType": "snow"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5ed2f7dc-3ada-4490-8c1f-1d03bd4840f5",
+    "oracleId": "bbb50cf5-cd07-4ae8-bfa8-d747e44fb1ef",
+    "name": "Magnetic Mine",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "Whenever another artifact is put into a graveyard from the battlefield, this artifact deals 2 damage to that artifact's controller.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mbs",
+    "collectorNumber": "113",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another artifact is put into a graveyard from the battlefield, this artifact deals 2 damage to that artifact's controller.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": []
+        },
+        "another": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e34a45ab-793e-4198-8327-e13287e0b74c",
+    "oracleId": "e99c088e-1326-4844-b932-fb51802656f5",
+    "name": "Misthios's Fury",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Misthios's Fury deals 3 damage to target creature. If you control an Equipment, Misthios's Fury also deals 2 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "291",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifControls": {
+        "filter": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "subtype": "Equipment",
+         "controller": "you"
+        },
+        "atLeast": 1
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ecdd414b-3d9d-4347-acce-289209d09fc4",
+    "oracleId": "e9774695-b2f1-4014-8504-04b2339be568",
+    "name": "Molten Rain",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target land. If that land was nonbasic, Molten Rain deals 2 damage to the land's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mm3",
+    "collectorNumber": "103",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifTargetIs": {
+        "target": 0,
+        "subtype": "nonbasic"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1d623e71-05bd-46d6-b831-2c8dcff7ab45",
+    "oracleId": "721aeedc-1de5-40d0-a04c-a2ebc056d06a",
+    "name": "Neonate's Rush",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "This spell costs {1} less to cast if you control a Vampire.\nNeonate's Rush deals 1 damage to target creature and 1 damage to its controller. Draw a card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "166",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 1
+      },
+      {
+       "type": "damageGroup",
+       "amount": 1,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       }
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "984ae881-9b43-42ce-885e-2eb5e683eed7",
+    "oracleId": "a60422e8-f2f4-4c37-a0f4-eedad27eb08c",
+    "name": "Psychic Venom",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nWhenever enchanted land becomes tapped, this Aura deals 2 damage to that land's controller.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "me1",
+    "collectorNumber": "46",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted land becomes tapped, this Aura deals 2 damage to that land's controller.",
+       "condition": {
+        "on": "tapped",
+        "whose": "any",
+        "types": [],
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ca75d458-4947-4075-89b6-e93936c67370",
+    "oracleId": "1734e777-d34a-4526-ae24-ef034f147cc5",
+    "name": "Raid Bombardment",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever a creature you control with power 2 or less attacks, this enchantment deals 1 damage to the player or planeswalker that creature is attacking.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "uma",
+    "collectorNumber": "142",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature you control with power 2 or less attacks, this enchantment deals 1 damage to the player or planeswalker that creature is attacking.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "anyCreature": true,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "maxPower": 2
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageAttacked",
+          "amount": 1,
+          "attackerFromEvent": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5ed534af-e16a-4d1d-8884-938fc7e13ca8",
+    "oracleId": "c696d82e-6dee-4766-bc08-33af00f61717",
+    "name": "Rakdos Roustabout",
+    "manaCost": "{1}{B}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Ogre Warrior",
+    "oracleText": "Whenever this creature becomes blocked, it deals 1 damage to the player or planeswalker it's attacking.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rna",
+    "collectorNumber": "198",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature becomes blocked, it deals 1 damage to the player or planeswalker it's attacking.",
+       "condition": {
+        "on": "becomesBlocked"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageAttacked",
+          "amount": 1,
+          "attackerFromEvent": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ae28c04c-d208-4949-a3ec-7d549f5740c3",
+    "oracleId": "a41760a2-d359-4581-b8d3-c1b572ac15c2",
+    "name": "Ravaging Blaze",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Ravaging Blaze deals X damage to target creature.\nSpell mastery — If there are two or more instant and/or sorcery cards in your graveyard, Ravaging Blaze also deals X damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Spell mastery"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "250",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": "X"
+      },
+      {
+       "type": "damageGroup",
+       "amount": "X",
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifGraveyard": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "atLeast": 2,
+        "anyOf": true
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "51332c31-41df-4379-aa63-6a734a4df618",
+    "oracleId": "24ac7e7e-b60d-4965-91c1-7ea7e6387737",
+    "name": "Rending Flame",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Rending Flame deals 5 damage to target creature or planeswalker. If that permanent is a Spirit, Rending Flame also deals 2 damage to that permanent's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vow",
+    "collectorNumber": "175",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifTargetIs": {
+        "target": 0,
+        "subtype": "Spirit"
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bb701a84-24bd-41ed-9f06-25c8338902a5",
+    "oracleId": "4cdc2120-7051-45b8-b877-87ffaf396ee7",
+    "name": "Scorch Spitter",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Elemental Lizard",
+    "oracleText": "Whenever this creature attacks, it deals 1 damage to the player or planeswalker it's attacking.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m20",
+    "collectorNumber": "159",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, it deals 1 damage to the player or planeswalker it's attacking.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageAttacked",
+          "amount": 1,
+          "attackerFromEvent": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "13921f0d-f163-4275-b025-045c1ccd99e5",
+    "oracleId": "b2c840a7-24b4-4ae3-a13f-ed524e18d488",
+    "name": "Starfall",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Starfall deals 3 damage to target creature. If that creature is an enchantment, Starfall deals 3 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jou",
+    "collectorNumber": "114",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "damageGroup",
+       "amount": 3,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifTargetIs": {
+        "target": 0,
+        "cardType": "enchantment"
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e7c927d6-911d-4a37-89a2-6c500edf4dd7",
+    "oracleId": "0e412b68-9179-4094-960a-95692428855b",
+    "name": "Zo-Zu the Punisher",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Goblin Warrior",
+    "oracleText": "Whenever a land enters, Zo-Zu deals 2 damage to that land's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dds",
+    "collectorNumber": "41",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a land enters, Zo-Zu deals 2 damage to that land's controller.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

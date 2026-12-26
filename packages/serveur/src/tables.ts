@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ENGINE_VERSION, evaluateOutcome, type AppVersion, type CardVerifier, type GameLogFile } from "@magic-trims/core";
-import { attachSocket, debouncedSaver, GameHost, type ConnectionIdentity, type GameReport, type HostSnapshot, type HostSummary } from "@magic-trims/host";
+import { attachSocket, debouncedSaver, GameHost, type OptionsCampagne, type ConnectionIdentity, type GameReport, type HostSnapshot, type HostSummary } from "@magic-trims/host";
 import type { WebSocket } from "ws";
 import type { Journal } from "./journal.js";
 
@@ -36,6 +36,8 @@ export interface TableInfo extends HostSummary {
   connected: number;
   started: boolean;
   finished: boolean;
+  /** Table de partie Campagne (decks de la collection, gains versés à la fin). */
+  campagne: boolean;
 }
 
 interface Table {
@@ -44,6 +46,7 @@ interface Table {
   creatorId: string;
   creatorName: string;
   createdAt: number;
+  campagne: boolean;
   host: GameHost;
   saver: ReturnType<typeof debouncedSaver<TableFile>>;
   sockets: Set<WebSocket>;
@@ -65,6 +68,10 @@ export interface TableManagerOptions {
   finishedMs?: number;
   /** Connexions au plus par table (5 joueurs, reconnexions et onglets en trop compris). */
   maxSocketsPerTable?: number;
+  /** Parties Campagne : vérification des decks et versement des gains (absent : le mode Campagne est indisponible). */
+  campaign?: OptionsCampagne;
+  /** Délai avant de réessayer de verser des gains (tests). */
+  campaignRetryMs?: number;
   /** Vérifie le texte des cartes de chaque deck envoyé (Scryfall) ; absent : pas de vérification (tests). */
   cardVerifier?: CardVerifier;
   /** Partie terminée entre vrais joueurs : historique du groupe. */
@@ -75,6 +82,8 @@ export interface TableManagerOptions {
 }
 
 export class TableFullError extends Error {}
+/** Le membre a déjà une table ouverte d'un autre type (Campagne / Partie libre), ou la Campagne est indisponible. */
+export class TableConflictError extends Error {}
 
 const ID = /^[0-9a-f]{16}$/;
 
@@ -125,7 +134,7 @@ export class TableManager {
         continue;
       }
       const creatorName = file.creatorName ?? file.snapshot.players.find((p) => p.isHost)?.name ?? "?";
-      const table = this.open(file.id, file.groupId, { id: file.creatorId, name: creatorName }, file.createdAt, file.snapshot);
+      const table = this.open(file.id, file.groupId, { id: file.creatorId, name: creatorName }, file.createdAt, file.snapshot, file.snapshot.config.campagne === true);
       const game = table.host.state;
       if (game && evaluateOutcome(game).winners) table.finishedAt = this.now();
       this.options.log("info", "Table reprise", { table: table.id, joueurs: file.snapshot.players.length, commencee: !!game });
@@ -137,9 +146,13 @@ export class TableManager {
    * créateur. Un membre n'a qu'une table à la fois : s'il en a déjà une en cours, elle est rendue
    * (`existing`) au lieu d'en ouvrir une deuxième.
    */
-  create(groupId: string, creator: { id: string; name: string }): { id: string; hostKey: string; existing: boolean } {
+  create(groupId: string, creator: { id: string; name: string }, campagne = false): { id: string; hostKey: string; existing: boolean } {
     this.sweep();
+    if (campagne && !this.options.campaign) throw new TableConflictError("Le mode Campagne n'est pas disponible sur ce serveur.");
     const mine = [...this.tables.values()].find((t) => t.groupId === groupId && t.creatorId === creator.id && t.finishedAt === null);
+    if (mine && mine.campagne !== campagne) {
+      throw new TableConflictError(mine.campagne ? "Tu as déjà une table de Campagne ouverte : termine-la avant d'ouvrir une partie libre." : "Tu as déjà une partie libre ouverte : termine-la avant d'ouvrir une partie de Campagne.");
+    }
     if (mine) return { id: mine.id, hostKey: mine.host.hostKey, existing: true };
     if (this.tables.size >= this.options.maxTables) {
       throw new TableFullError(
@@ -151,7 +164,7 @@ export class TableManager {
     let id: string;
     do id = randomBytes(8).toString("hex");
     while (this.tables.has(id));
-    const table = this.open(id, groupId, creator, this.now(), null);
+    const table = this.open(id, groupId, creator, this.now(), null, campagne);
     this.save(table);
     this.options.log("info", "Table ouverte", { table: id, tables: this.tables.size, max: this.options.maxTables });
     return { id, hostKey: table.host.hostKey, existing: false };
@@ -210,6 +223,8 @@ export class TableManager {
     for (const table of [...this.tables.values()]) {
       if (table.sockets.size > 0) continue;
       const idle = now - table.lastActivity;
+      // Gains Campagne pas encore versés : on garde la table jusqu'à une heure de plus.
+      if (table.finishedAt !== null && table.host.campaignPending && now - table.finishedAt < 3_600_000) continue;
       let reason: string | null = null;
       if (table.finishedAt !== null && now - table.finishedAt >= (this.options.finishedMs ?? 60_000) && idle >= (this.options.finishedMs ?? 60_000)) {
         reason = "partie terminée";
@@ -248,16 +263,18 @@ export class TableManager {
       connected: t.sockets.size,
       started: t.host.started,
       finished: t.finishedAt !== null,
+      campagne: t.campagne,
     };
   }
 
-  private open(id: string, groupId: string, creator: { id: string; name: string }, createdAt: number, snapshot: HostSnapshot | null): Table {
+  private open(id: string, groupId: string, creator: { id: string; name: string }, createdAt: number, snapshot: HostSnapshot | null, campagne = false): Table {
     const table: Table = {
       id,
       groupId,
       creatorId: creator.id,
       creatorName: creator.name,
       createdAt,
+      campagne,
       saver: debouncedSaver<TableFile>(join(this.options.dir, `${id}.json`)),
       sockets: new Set(),
       lastActivity: this.now(),
@@ -270,6 +287,8 @@ export class TableManager {
       remoteBots: {},
       hostAccount: creator.id,
       verifyHostDeck: true,
+      ...(campagne && this.options.campaign ? { campaign: this.options.campaign } : {}),
+      ...(this.options.campaignRetryMs !== undefined ? { campaignRetryMs: this.options.campaignRetryMs } : {}),
       ...(this.options.app ? { app: this.options.app } : {}),
       ...(this.options.cardVerifier ? { cardVerifier: this.options.cardVerifier } : {}),
       onChange: (s: HostSnapshot) => {

@@ -515,7 +515,7 @@ ipcMain.handle("central:campagne", (_e, conn: CentralConnection, appel: unknown)
 ipcMain.handle("central:listGames", (_e, conn: CentralConnection) => central(() => centralClient(conn).listGames()));
 ipcMain.handle("central:heartbeatMembers", (_e, conn: CentralConnection, active: boolean) => central(() => centralClient(conn).heartbeatMembers(active)));
 ipcMain.handle("central:listTables", (_e, conn: CentralConnection) => central(() => centralClient(conn).listTables()));
-ipcMain.handle("central:createTable", (_e, conn: CentralConnection) => central(() => centralClient(conn).createTable()));
+ipcMain.handle("central:createTable", (_e, conn: CentralConnection, campagne?: boolean) => central(() => centralClient(conn).createTable(campagne === true)));
 ipcMain.handle("central:gameLog", (_e, conn: CentralConnection, id: string) => central(async () => unpackGameLog(await centralClient(conn).gameLog(String(id)))));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>
   central(async () => {

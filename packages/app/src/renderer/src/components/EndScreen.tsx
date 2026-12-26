@@ -10,7 +10,7 @@ export function EndScreen(props: { view: GameView }) {
   const level = useSyncExternalStore(animationPrefs.subscribe, animationPrefs.getLevel);
   const [closed, setClosed] = useState(false);
   useEffect(() => setClosed(false), [view.id, winners === null]);
-  const { lobby, playerId } = useSession();
+  const { lobby, playerId, campaignGains } = useSession();
   if (!winners) return null;
   // Revanche : même salon, mêmes joueurs, mêmes decks ; la partie repart quand tous les joueurs humains l'ont demandée.
   const asked = lobby?.rematch ?? [];
@@ -44,6 +44,7 @@ export function EndScreen(props: { view: GameView }) {
         <h2>{title}</h2>
         <p>{detail}</p>
         {result === "victory" && winners.length > 1 && <p>Avec {names}.</p>}
+        {lobby?.config.campagne && !view.spectator && <Gains gains={campaignGains?.gameId === view.id ? campaignGains.gains : null} playerId={playerId} />}
         {view.recap && <Recap recap={view.recap} />}
         <div className="end-actions">
           {rematchButton}
@@ -53,6 +54,16 @@ export function EndScreen(props: { view: GameView }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Partie de Campagne : pièces gagnées (versées par le serveur ; « en cours » tant qu'il n'a pas répondu). */
+function Gains(props: { gains: { playerId: string; pieces: number; issue: string }[] | null; playerId: string | null }) {
+  const mine = props.gains?.find((g) => g.playerId === props.playerId);
+  return (
+    <p data-testid="gains-campagne">
+      {!props.gains ? "Pièces : versement en cours…" : !mine ? "Aucune pièce pour cette partie." : mine.issue === "abandon" ? "Abandon : aucune pièce." : `+${mine.pieces} pièces`}
+    </p>
   );
 }
 

@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { ResultatAchat } from "@magic-trims/core";
+import { OnlineTables } from "../components/OnlineTables";
+import { useCommunity } from "../community";
 import { storage } from "../storage";
 import { Boutique } from "../campagne/Boutique";
 import { Collection } from "../campagne/Collection";
@@ -46,6 +48,7 @@ export function Campagne() {
 function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.getCentral>> }) {
   const { conn } = props;
   const donnees = useDonneesCampagne(conn);
+  const community = useCommunity();
   const [section, setSection] = useState<SectionId>("depart");
   const [ouverture, setOuverture] = useState<{ resultat: ResultatAchat; demande: Demande } | null>(null);
   const { appliquer } = donnees;
@@ -97,7 +100,19 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
         {etat && collection && section === "depart" && <Depart etat={etat} achats={achats} />}
         {etat && collection && section === "collection" && (commence ? <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} /> : <Verrou onDepart={() => setSection("depart")} />)}
         {etat && collection && section === "boutique" && (commence ? <Boutique boutique={boutique} etat={etat} achats={achats} /> : <Verrou onDepart={() => setSection("depart")} />)}
-        {(section === "decks" || section === "parties" || section === "classement") && <p className="hint">Cet écran arrive bientôt.</p>}
+        {section === "parties" &&
+          (community.status === "ok" ? (
+            <>
+              <OnlineTables community={community} campagne />
+              <p className="hint">
+                Tes decks doivent venir de ta collection : le serveur vérifie chaque deck. Les gains (pièces) sont versés à la fin de la partie,
+                contre des bots comme entre joueurs ; abandonner ne rapporte rien.
+              </p>
+            </>
+          ) : (
+            <p className="hint">Connexion au groupe en cours…</p>
+          ))}
+        {(section === "decks" || section === "classement") && <p className="hint">Cet écran arrive bientôt.</p>}
       </section>
       {ouverture && <Ouverture resultat={ouverture.resultat} demande={ouverture.demande} noms={noms} onFermer={() => setOuverture(null)} />}
     </>
