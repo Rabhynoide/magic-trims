@@ -1,6 +1,6 @@
-// Banc des parties sans vainqueur (#456) : rejoue avec le code actuel les parties « limite » d'une ou plusieurs campagnes
+// Banc des parties sans vainqueur (#456) : rejoue avec le code actuel les parties « limite » d'une ou plusieurs benchmarks
 // (mêmes decks, même ordre, même graine, bot « test »), et compte celles qui se terminent maintenant.
-//   npx tsx scripts/bots/banc-limites.mts <dossier de campagne>[ …] [--fils N] [--max-tours 100] [--bilan] [--echantillon N]
+//   npx tsx scripts/bots/banc-limites.mts <dossier de benchmark>[ …] [--fils N] [--max-tours 100] [--bilan] [--echantillon N]
 // Les replays (`replays/*-limite.jsonl.gz`) portent les decks : aucun deck importé n'est nécessaire. Les actions enregistrées ne
 // sont pas rejouées (le code a changé depuis) : seule la donne de départ est la même. --bilan : plateaux de fin des parties encore à la limite.
 import { readdirSync, readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { creatureStats, isCreature, playBotGame, type SimDeck } from "../../packages/core/src/index.ts";
-import { newSlot, runGame, type GameLine, type Header } from "./commun.mts";
+import { fichierResultat, newSlot, runGame, type GameLine, type Header } from "./commun.mts";
 
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => {
@@ -21,7 +21,7 @@ const bilan = args.includes("--bilan");
 
 interface Cas { nom: string; decks: SimDeck[]; seed: number }
 const cas: Cas[] = [];
-// Tous les decks rencontrés dans les replays (ils portent leurs listes) : de quoi refaire n'importe quelle partie de campagne.
+// Tous les decks rencontrés dans les replays (ils portent leurs listes) : de quoi refaire n'importe quelle partie de benchmark.
 const bibliotheque = new Map<string, SimDeck>();
 const echantillon = opt("echantillon") === undefined ? 0 : Number(opt("echantillon"));
 for (const d of dossiers) {
@@ -35,10 +35,10 @@ for (const d of dossiers) {
     cas.push({ nom: f.replace(/-limite\.jsonl\.gz$/, ""), decks: partie.ordre.map((i) => header.decks[i]!), seed: partie.seed });
   }
 }
-// --echantillon N : N parties de chaque campagne, toutes fins confondues (une sur k de campagne.jsonl), pour vérifier qu'un
+// --echantillon N : N parties de chaque benchmark, toutes fins confondues (une sur k de benchmark.jsonl), pour vérifier qu'un
 // changement du bot ne rallonge pas les parties qui se terminaient déjà.
 if (echantillon) for (const d of dossiers) {
-  const lignes = readFileSync(join(d, "campagne.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { cle: string; deck: string; siege: number; adversaires: string[]; graine: number });
+  const lignes = readFileSync(fichierResultat(d, "jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { cle: string; deck: string; siege: number; adversaires: string[]; graine: number });
   const pas = Math.max(1, Math.floor(lignes.length / echantillon));
   for (let i = 0, pris = 0; i < lignes.length && pris < echantillon; i += pas) {
     const e = lignes[i]!;

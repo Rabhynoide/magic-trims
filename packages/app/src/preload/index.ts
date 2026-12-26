@@ -3,7 +3,7 @@ import type { MagicApi, TranslationsProgress, UpdateStatus } from "../shared/api
 
 const api: MagicApi = {
   startHost: (options) => ipcRenderer.invoke("host:start", options),
-  writeCampaignMirror: (contenu) => ipcRenderer.invoke("campagne:miroir", contenu),
+  writeBenchmarkMirror: (contenu) => ipcRenderer.invoke("benchmark:miroir", contenu),
   thinkBot: (state, botId, level) => ipcRenderer.invoke("bots:think", state, botId, level),
   secrets: {
     encrypt: (clair) => ipcRenderer.invoke("secrets:encrypt", clair) as Promise<string | null>,

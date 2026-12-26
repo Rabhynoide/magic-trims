@@ -5,7 +5,7 @@
  * (deux créatures, un artefact et un enchantement chez chaque joueur ; deux créatures, un éphémère, un rituel et un terrain dans chaque cimetière) et du mana
  * de chaque couleur. Alice lance la carte (ou la joue comme terrain) avec le premier coup légal du moteur, les bots
  * répondent aux choix et la pile se résout ; puis elle active la première capacité légale de la carte, et les bots
- * jouent encore un tour de table (bot de test des campagnes, qui lance et active au hasard).
+ * jouent encore un tour de table (bot de test des benchmarks, qui lance et active au hasard).
  *
  * Ce que le test vérifie : aucune exception, aucune incohérence de l'état (`checkInvariants`), aucun effet de la carte
  * laissé « à la main », et les faits relevés (`lancee`, `activee`) identiques à ceux du fichier du lot : une carte qui

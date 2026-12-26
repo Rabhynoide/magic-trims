@@ -127,12 +127,12 @@ const sameDeck = (a: SavedDeck, b: SavedDeck) =>
 export const deckTime = (d: SavedDeck) => d.updatedAt ?? d.importedAt;
 
 /**
- * Copie des decks importés et de la connexion au groupe dans un fichier du dossier de données (voir `campagne:miroir`),
- * pour que `scripts/bots/campagne.mts` joue aussi les decks importés et ceux de la communauté. Sans effet hors Electron.
+ * Copie des decks importés et de la connexion au groupe dans un fichier du dossier de données (voir `benchmark:miroir`),
+ * pour que `scripts/bots/benchmark.mts` joue aussi les decks importés et ceux de la communauté. Sans effet hors Electron.
  */
 let miroirTimer: ReturnType<typeof setTimeout> | undefined;
-function mirrorForCampaign(): void {
-  if (!window.magic?.writeCampaignMirror) return;
+function mirrorForBenchmark(): void {
+  if (!window.magic?.writeBenchmarkMirror) return;
   clearTimeout(miroirTimer);
   miroirTimer = setTimeout(() => {
     const central = storage.getCentral();
@@ -141,10 +141,10 @@ function mirrorForCampaign(): void {
       decks: read<SavedDeck[]>(KEYS.decks, []),
       central: central ? { url: central.url, token: central.token, groupe: central.group.name } : null,
     });
-    void window.magic?.writeCampaignMirror(contenu).catch(() => undefined);
+    void window.magic?.writeBenchmarkMirror(contenu).catch(() => undefined);
   }, 2000);
 }
-if (typeof window !== "undefined") window.addEventListener("load", mirrorForCampaign);
+if (typeof window !== "undefined") window.addEventListener("load", mirrorForBenchmark);
 
 export const storage = {
   getName: () => read<string>(KEYS.name, ""),
@@ -169,7 +169,7 @@ export const storage = {
     if (!write(KEYS.decks, next)) return false;
     write(KEYS.deletedDecks, deletions.slice(-500));
     window.dispatchEvent(new Event(DECKS_CHANGED));
-    mirrorForCampaign();
+    mirrorForBenchmark();
     return true;
   },
   getBuilderDraft: () => read<BuilderDraft | null>(KEYS.builderDraft, null),
@@ -183,7 +183,7 @@ export const storage = {
     const settled = new Set(settledDeletions);
     write(KEYS.deletedDecks, read<DeckDeletion[]>(KEYS.deletedDecks, []).filter((x) => !settled.has(x.id)));
     window.dispatchEvent(new Event(DECKS_SYNCED));
-    mirrorForCampaign();
+    mirrorForBenchmark();
   },
   getSession: () => read<LastSession | null>(KEYS.session, null),
   setSession: (session: LastSession | null) => void write(KEYS.session, session),
@@ -234,6 +234,6 @@ export const storage = {
   setCentral: (central: CentralSettings | null) => {
     centralMemoire = central;
     ecrireCentral(central);
-    mirrorForCampaign();
+    mirrorForBenchmark();
   },
 };

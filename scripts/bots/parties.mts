@@ -1,4 +1,4 @@
-// Parties de bots contre bots, sans interface ni délai (étape 1 de docs/etudes/bots.md). Campagne de recherche de bugs sur tous les decks : campagne.mts.
+// Parties de bots contre bots, sans interface ni délai (étape 1 de docs/etudes/bots.md). Benchmark de recherche de bugs sur tous les decks : benchmark.mts.
 //   npm run bots -- --decks Sheoldred,Zedruu --parties 200
 //   npm run bots -- --rejouer <fichier.jsonl.gz> --partie 3        (rejoue un replay et affiche la fin du journal)
 // Decks : sous-chaîne du nom d'un préconstruit (packages/app/src/renderer/src/data/precons.json), ou `@liste.txt`

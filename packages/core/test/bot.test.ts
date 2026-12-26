@@ -528,7 +528,7 @@ describe("choix de commandant avant choix de mana (#669, #720)", () => {
   });
 });
 
-describe("campagne 1163682609 : interblocages du mana et de la provocation", () => {
+describe("benchmark 1163682609 : interblocages du mana et de la provocation", () => {
   it("mana « any combination » en attente et ordre de capacités en attente (Culling Ritual + Butcher of Malakir) : le mana se choisit d'abord", () => {
     const g = structuredClone(newTestGame(3));
     g.pendingMana = { playerId: "p3", count: 2, allowed: ["B", "G"], sourceName: "Culling Ritual" };

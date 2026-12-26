@@ -565,7 +565,7 @@ function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { c
   // Une attaque contre un adversaire : les créatures qu'on peut y engager, et si elle est mortelle pour lui.
   const attackOn = (defender: PlayerId) => {
     const blockers = untappedCreatures(g, defender);
-    // Sans fin de partie en vue (campagne de bots : 13 parties sur 440 à 60 tours, deux bots prudents face à face) : quand les
+    // Sans fin de partie en vue (benchmark de bots : 13 parties sur 440 à 60 tours, deux bots prudents face à face) : quand les
     // blocages ne peuvent plus empêcher les dégâts mortels, ou très tard dans la partie, il attaque avec tout ce qu'il peut sans se mettre en danger.
     const powers = ready.filter((c) => !cantAttackPlayer(g, c, defender)).map((c) => creatureStats(g, c).power).filter((p) => p > 0).sort((a, b) => b - a);
     const unblocked = powers.slice(blockers.length).reduce((a, b) => a + b, 0);

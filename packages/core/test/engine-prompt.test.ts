@@ -65,14 +65,14 @@ describe("prompt moteur : modèle, vérification, règles", () => {
     expect(isDelicateGap("Ward {2}")).toBe(false);
   });
 
-  it("propose la répartition par modèle, la campagne, la version et les règles", () => {
+  it("propose la répartition par modèle, le benchmark, la version et les règles", () => {
     const text = enginePrompt({ name: "Mon Deck", commanders: "", entries });
     expect(text).toContain("## Modèle conseillé");
     expect(text).toContain("Opus");
     expect(text).toContain("deux fils séparés");
     expect(text).toContain('--decks "Mon Deck" --adversaires 3');
     expect(text).not.toMatch(/<dossier>|<3 autres/);
-    expect(text).toContain("D:/campagne-mon-deck");
+    expect(text).toContain("D:/benchmark-mon-deck");
     expect(text).toContain("ENGINE_VERSION");
     // Un seul groupe de modèle ? Non ici : simples et délicates se partagent la version (seule la dernière PR fusionnée la monte).
     expect(text).toContain("dernière PR fusionnée");

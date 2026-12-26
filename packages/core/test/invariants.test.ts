@@ -3,7 +3,7 @@ import { checkInvariants, deckBaseline } from "../src/invariants.js";
 import { playBotGame } from "../src/simulation.js";
 import { fakeDeck, newTestGame } from "./helpers.js";
 
-describe("invariants de l'état (campagne de bugs)", () => {
+describe("invariants de l'état (benchmark de bots)", () => {
   it("une partie neuve est cohérente", () => {
     const g = newTestGame(3, 5);
     expect(checkInvariants(g, deckBaseline(g))).toEqual([]);

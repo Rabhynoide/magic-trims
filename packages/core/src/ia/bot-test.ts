@@ -1,8 +1,8 @@
 /**
- * Bot « test » des campagnes de bugs : le bot simple, plus des lancers d'éphémères et de rituels et des activations de
+ * Bot « test » des benchmarks de bugs : le bot simple, plus des lancers d'éphémères et de rituels et des activations de
  * capacités à des moments et avec des cibles variés (choisis au hasard parmi les coups que le moteur accepte). Le bot
  * simple ne lance que des permanents ; sans ce mode, Swords to Plowshares, Harmonize, Blasphemous Act… ne sont jamais
- * exercés par les campagnes. Ce n'est pas un bot pour jouer : il ne sert qu'à faire passer les cartes dans le moteur.
+ * exercés par les benchmarks. Ce n'est pas un bot pour jouer : il ne sert qu'à faire passer les cartes dans le moteur.
  * Le bot simple et les autres bots ne sont pas touchés (le coût n'existe qu'avec `--ia test`).
  */
 import type { GameAction } from "../actions.js";
@@ -38,7 +38,7 @@ const RE_BALAYAGE = /\b(destroy|exile) all\b|\ball (creatures|nonland permanents
 const PV_MINIMUM_CAPACITE = 25;
 
 /**
- * Le bot test ne doit pas se saboter lui-même au point de fausser les campagnes (Child of Alara : 0 victoire sur 40
+ * Le bot test ne doit pas se saboter lui-même au point de fausser les benchmarks (Child of Alara : 0 victoire sur 40
  * parce que Swords to Plowshares visait son propre Archon, Damnation et Toxic Deluge tombaient sur un plateau vide,
  * Necropotence payait toute la vie…). Il reste au hasard pour couvrir les cartes, mais écarte ces coups-là :
  * 1. un effet hostile (détruire, exiler, dégâts, contrer…) qui vise son propre permanent, sa propre pile ou lui-même ;
@@ -134,7 +134,7 @@ const REPONSE = 0.6;
 /**
  * Réponse à un sort ou une capacité d'un autre joueur au sommet de la pile (Swan Song, Negate, Force of Will, Bolt Bend…) :
  * un sort de sa main, de préférence un qui vise un objet de la pile. Seulement s'il a en main un éphémère ou une carte
- * à flash (sinon le calcul des coups est inutile : les campagnes restent rapides).
+ * à flash (sinon le calcul des coups est inutile : les benchmarks restent rapides).
  */
 function reponse(g: GameState, botId: PlayerId): GameAction | null {
   if (g.priority?.playerId !== botId) return null;

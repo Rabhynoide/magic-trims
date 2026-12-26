@@ -1,23 +1,23 @@
 /**
- * Taux de victoire mesuré en campagne de bots contre bots (4 joueurs, donc
+ * Taux de victoire mesuré en benchmark de bots contre bots (4 joueurs, donc
  * 25 % = à égalité), par nom de deck. INDICATIF : le bot joue certains decks
  * mieux que d'autres.
  *
  * FICHIER GÉNÉRÉ par `scripts/bots/taux-victoire.mts` (appelé à la fin de
- * chaque campagne complète) : ne pas l'éditer à la main. Chaque deck garde la
- * mesure de la dernière campagne qui l'a joué.
+ * chaque benchmark complet) : ne pas l'éditer à la main. Chaque deck garde la
+ * mesure du dernier benchmark qui l'a joué.
  */
 export interface MesureDeck {
   /** Taux de victoire en %. */
   taux: number;
   parties: number;
-  /** Date de la campagne (AAAA-MM-JJ). */
+  /** Date du benchmark (AAAA-MM-JJ). */
   date: string;
-  /** Version du moteur de la campagne. */
+  /** Version du moteur du benchmark. */
   moteur: number;
 }
 
-export const MESURE_CAMPAGNE: { decks: Record<string, MesureDeck> } = {
+export const MESURE_BENCHMARK: { decks: Record<string, MesureDeck> } = {
   decks: {
     "Ahoy Mateys": { taux: 42.5, parties: 40, date: "2026-12-20", moteur: 165 },
     "Aminatou, Veil Piercer (S3phir0th)": { taux: 22.5, parties: 40, date: "2026-12-20", moteur: 165 },
@@ -80,7 +80,7 @@ export const MESURE_CAMPAGNE: { decks: Record<string, MesureDeck> } = {
 };
 
 export function mesureVictoire(deckName: string): MesureDeck | null {
-  return MESURE_CAMPAGNE.decks[deckName] ?? null;
+  return MESURE_BENCHMARK.decks[deckName] ?? null;
 }
 
 export function tauxVictoireMesure(deckName: string): number | null {

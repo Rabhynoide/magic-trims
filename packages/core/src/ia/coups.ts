@@ -539,7 +539,7 @@ function oracleOf(g: GameState, card: CardInstance): string {
 }
 
 /**
- * Pour le bot de test des campagnes (`ia/bot-test.ts`) : les lancers d'éphémères et de rituels depuis la main, et les
+ * Pour le bot de test des benchmarks (`ia/bot-test.ts`) : les lancers d'éphémères et de rituels depuis la main, et les
  * activations de capacités de ses permanents (ou de son cimetière), que le bot simple ne tente jamais. `limit` borne
  * les variantes par carte (cibles, modes, X).
  */

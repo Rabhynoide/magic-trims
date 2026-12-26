@@ -217,10 +217,10 @@ ipcMain.handle("replay:openFile", async (e): Promise<GameLogFile | null> => {
   return JSON.parse(await readFile(filePaths[0], "utf8")) as GameLogFile;
 });
 
-/** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/campagne.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
-ipcMain.handle("campagne:miroir", async (_e, contenu: string) => {
+/** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/benchmark.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
+ipcMain.handle("benchmark:miroir", async (_e, contenu: string) => {
   if (typeof contenu !== "string" || contenu.length > 200_000_000) return;
-  await writeFile(join(userData, "miroir-campagne.json"), contenu, { mode: 0o600 });
+  await writeFile(join(userData, "miroir-benchmark.json"), contenu, { mode: 0o600 });
 });
 
 /** Chiffrement des secrets du stockage de l'interface (jeton du serveur central) par `safeStorage` : DPAPI sous Windows, clé liée à la session de l'utilisateur. Versions asynchrones (les synchrones sont obsolètes) ; le format est le même, les jetons déjà chiffrés restent lisibles. */

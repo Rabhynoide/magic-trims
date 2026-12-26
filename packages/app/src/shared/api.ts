@@ -192,8 +192,8 @@ export interface MagicApi {
    * (`null` : introuvable). Sert aux commandants des préconstruits.
    */
   resolveCards(lines: string[]): Promise<(CardData | null)[]>;
-  /** Écrit `miroir-campagne.json` dans le dossier de données de l'appli (lu par la campagne de bugs en ligne de commande). */
-  writeCampaignMirror(contenu: string): Promise<void>;
+  /** Écrit `miroir-benchmark.json` dans le dossier de données de l'appli (lu par le benchmark de bots en ligne de commande). */
+  writeBenchmarkMirror(contenu: string): Promise<void>;
   /** Chiffrement local (`safeStorage` d'Electron : DPAPI sous Windows) des secrets gardés dans le stockage de l'interface. Renvoie `null` si le chiffrement n'est pas disponible. Asynchrone : l'interface charge les secrets au démarrage (`storage.init`). */
   secrets: {
     encrypt(clair: string): Promise<string | null>;

@@ -11,7 +11,7 @@ import { fakeCard, newTestGame } from "./helpers.js";
 import { applyAction, type GameAction } from "./preparation.js";
 import deck from "./jodah-oracle.json" with { type: "json" };
 
-// Bugs trouvés par la campagne de bots du 2026-12-20 (moteur 165) : #874, #875, #876, #877.
+// Bugs trouvés par le benchmark de bots du 2026-12-20 (moteur 165) : #874, #875, #876, #877.
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
@@ -30,7 +30,7 @@ function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState,
 const bear = fakeCard("Bear", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}" });
 const coat = fakeCard("Coat", { typeLine: "Artifact — Equipment", oracleText: "Equipped creature has indestructible.\nEquip {3}", manaCost: "{3}" });
 
-describe("campagne moteur 165", () => {
+describe("benchmark moteur 165", () => {
   it("#874 : le jeton d'un joueur qui perd n'est plus relu par l'annulation des marqueurs +1/+1 et -1/-1 (704.5q, 800.4a)", () => {
     let g = newTestGame(3);
     let primo: string;
