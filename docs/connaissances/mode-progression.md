@@ -13,7 +13,7 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 | Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | **Faite** côté hôte/serveur (`docs/progression-parties.md`) ; section « Parties » de l'appli branchée (PR 985) |
 | Interface : deux espaces Campagne / Partie libre | **Faite** (PR 982) |
 | Interface : Départ, Boutique, ouverture de booster, Collection | **Faite** (PR 986 ; caché derrière l'interrupteur ; decks et classement restent à faire) |
-| Éditeur de deck limité à la collection | **Fait** (section « Decks », salon Campagne : decks de Campagne seulement) ; import d'une liste avec cartes manquantes : à faire |
+| Éditeur de deck limité à la collection | **Fait** (section « Decks », salon Campagne : decks de Campagne seulement) ; import d'une liste avec cartes manquantes **fait** |
 | Elo et classement | À faire |
 | Renommage « campagne » → « benchmark » (bots) ; classement des préconstruits ; bot amélioré | À faire |
 
@@ -42,4 +42,5 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 - `app/renderer/src/campagne-decks.ts` (`useCampagneDecks`) charge collection et decks par IPC (`central:campagne*`, `CentralClient.*CampagneDeck`) ; rien n'est gardé dans les decks de la Partie libre.
 - `components/CampagneDecks.tsx` : liste (`DeckBrowser` avec `single`, hauteur des lignes inchangée) + `DeckBuilder` avec la prop `campagne` : la recherche masque les cartes hors collection (case « Ma collection seulement » ; jusqu'à 8 pages Scryfall enchaînées d'office), l'ajout d'une carte absente est refusé, « À corriger » les liste, l'enregistrement passe par `PUT /api/campagne/decks/:id` (pas de brouillon local).
 - `Lobby.tsx` : à une table `config.campagne`, seuls les decks de Campagne se choisissent (pas d'import ni de communauté, pas de mémorisation du dernier deck).
+- **Import d'une liste** (`components/CampagneImport.tsx`, bouton « Importer une liste ») : lecture par `window.magic.importDeck` (Moxfield, Archidekt, deckstats, texte), puis `analyserImport` (`core/src/progression/collection.ts`, testé) : possédées / manquantes, pour chaque manquante éditions à boosters et préconstruits (`RechercheCartes.ouTrouver`), éditions et préconstruits classés par nombre de cartes manquantes. Le deck créé ne garde que les cartes possédées (commandant absent : avertissement). Les cartes à l'unité s'achètent depuis la Collection (boutons de navigation, pas d'achat direct depuis l'import).
 - Test : `packages/app/e2e/campagne-decks.spec.ts` (faux serveur par IPC).

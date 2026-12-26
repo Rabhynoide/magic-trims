@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { DeckBrowser } from "./DeckBrowser";
+import { CampagneImport } from "./CampagneImport";
 import { DeckBuilder } from "../screens/DeckBuilder";
 import { cartesAbsentes, clesPossedees } from "@magic-trims/core";
 import { useCampagneDecks } from "../campagne-decks";
@@ -10,9 +11,10 @@ import type { SavedDeck } from "../storage";
  * Section « Decks » de la Campagne : decks construits uniquement avec la collection du compte. Une carte possédée (dans
  * n'importe quelle édition ou illustration) sert dans autant de decks que voulu ; les terrains de base sont gratuits.
  */
-export function CampagneDecks() {
+export function CampagneDecks(props: { onSection: (section: "collection" | "boutique") => void }) {
   const prog = useCampagneDecks();
   const [building, setBuilding] = useState<{ initial?: SavedDeck } | null>(null);
+  const [importing, setImporting] = useState(false);
   const owned = useMemo(() => clesPossedees(prog.collection ?? []), [prog.collection]);
 
   if (prog.error) {
@@ -30,6 +32,9 @@ export function CampagneDecks() {
       <div className="row">
         <button className="primary" data-testid="creer-deck-campagne" onClick={() => setBuilding({})}>
           Créer un deck
+        </button>
+        <button data-testid="importer-liste-campagne" onClick={() => setImporting(true)}>
+          Importer une liste
         </button>
         <span className="hint">
           {prog.collection.length === 0
@@ -66,6 +71,7 @@ export function CampagneDecks() {
           );
         }}
       />
+      {importing && <CampagneImport collection={prog.collection} save={prog.save} onSection={props.onSection} onClose={() => setImporting(false)} />}
       {building && (
         <DeckBuilder
           {...building}
