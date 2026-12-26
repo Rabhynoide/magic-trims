@@ -22,6 +22,34 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   let m: RegExpExecArray | null;
   let dig: RegExpExecArray | null;
   let picked: ReturnType<typeof parseDigPicks>;
+  // Silent Gravestone : « Exile this artifact and all cards from all graveyards. » (la source part d'abord, puis le reste lu à part).
+  if ((m = /^exile (?:~|this (?:artifact|creature|enchantment|permanent)) and (all .+)$/i.exec(s))) {
+    const reste = c.readAlone(`Exile ${m[1]!}`);
+    if (reste && reste.targets.length === 0) {
+      result.effects.push({ type: "exileSelfPermanent" }, ...reste.effects);
+      return true;
+    }
+  }
+  // Soulquake : « Return all creatures on the battlefield and all creature cards in graveyards to their owners' hands. », Shadows' Verdict, Decree of Annihilation :
+  // « Exile all artifacts, creatures, and lands from the battlefield, all cards from all graveyards, and all cards from all hands. », Worldfire : « Exile all cards from all hands and graveyards. »
+  // Plusieurs morceaux lus chacun à part (aucune cible), dans l'ordre de la phrase.
+  {
+    const morceaux: string[] | null =
+      (m = /^(exile|return) (all .+?) (?:on|from) the battlefield and (all .+? cards?) (?:in|from) (?:all )?graveyards( to their owners' hands)?$/i.exec(s))
+        ? [`${m[1]!} ${m[2]!}${m[4] ?? ""}`, `${m[1]!} ${m[3]!} from all graveyards${m[4] ?? ""}`]
+        : (m = /^exile (all .+?) from the battlefield, (all cards from all graveyards), and (all cards from all hands)$/i.exec(s))
+          ? [`Exile ${m[1]!}`, `Exile ${m[2]!}`, `Exile ${m[3]!}`]
+          : /^exile all cards from all hands and graveyards$/i.test(s)
+            ? ["Exile all cards from all hands", "Exile all cards from all graveyards"]
+            : null;
+    if (morceaux) {
+      const lus = morceaux.map((x) => c.readAlone(x));
+      if (lus.every((r) => r && r.targets.length === 0)) {
+        for (const r of lus) result.effects.push(...r!.effects);
+        return true;
+      }
+    }
+  }
   // King Narfi's Betrayal : « Each player mills four cards. Then you may exile a creature or planeswalker card from each graveyard. »
   // (choix à la résolution, au plus une carte par cimetière ; liée à la source pour « cards exiled with this Saga », 607.2a).
   if ((m = /^(?:then )?you may exile an? ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?:(?:,| or|, or) (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))*) card from each graveyard$/i.exec(s))) {

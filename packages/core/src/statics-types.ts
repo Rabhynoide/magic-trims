@@ -940,7 +940,7 @@ export type CountSpec =
   /** « cards in your hand » */
   | { kind: "hand" }
   /** « (creature) cards in your graveyard » */
-  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[]; /** Boneyard Mycodrax : « other creature cards in your graveyard » (la source elle-même exclue). */ other?: boolean }
+  | { kind: "graveyard"; types: string[]; /** `single` : Swimmer in Nightmares, « ten or more cards in a single graveyard » (le plus rempli des cimetières). */ whose: "you" | "all" | "single"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[]; /** Boneyard Mycodrax : « other creature cards in your graveyard » (la source elle-même exclue). */ other?: boolean }
   /** Oskar : « different mana value among cards in your graveyard » ; Eris : « … among instant and sorcery cards in your graveyard » (`types` : l'un de ces types). */
   | { kind: "graveyardManaValues"; types?: string[] }
   /** Sentry Bot : « creature attacking you » (créatures qui attaquent le contrôleur lui-même). */

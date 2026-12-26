@@ -237,6 +237,10 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^there are (\w+) or more ((?:creature|artifact|enchantment|land|instant|sorcery) )?cards total in all graveyards$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
     return { kind: "count", count: { kind: "graveyard", types: m[2] ? [m[2].trim().toLowerCase()] : [], whose: "all" }, min: numberOf(m[1]!)! };
   }
+  // Swimmer in Nightmares : « there are ten or more cards in a single graveyard » (le cimetière le plus rempli).
+  if ((m = /^there are (\w+) or more ((?:creature|artifact|enchantment|land|instant|sorcery) )?cards in a single graveyard$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    return { kind: "count", count: { kind: "graveyard", types: m[2] ? [m[2].trim().toLowerCase()] : [], whose: "single" }, min: numberOf(m[1]!)! };
+  }
   // Octavia, Living Thesis : « you have eight or more instant and/or sorcery cards in your graveyard » (= « there are … »).
   if ((m = /^you have (\w+ or more (?:[a-z]+(?: and\/or [a-z]+)? )?cards in your graveyard)$/i.exec(t))) return parseStaticCondition(`there are ${m[1]!}`);
   // Seuil : « there are seven or more cards in your graveyard », « there is a land card in your graveyard », « there are no cards in your graveyard ».

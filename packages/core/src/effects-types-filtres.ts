@@ -416,6 +416,8 @@ export interface SpellFilter {
   youControl?: boolean;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
   opponentControls?: boolean;
+  /** Laquatus's Disdain : « target spell cast from a graveyard » (le sort a été lancé depuis un cimetière). */
+  fromGraveyard?: boolean;
 }
 
 /** Seuil variable d'un filtre : caractéristique, comparaison, quantité (`PermanentFilter.threshold`). */

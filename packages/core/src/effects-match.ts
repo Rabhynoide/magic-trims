@@ -569,6 +569,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
+    if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.multicolored && colorsOf(g, card).length < 2) return false;
@@ -600,6 +601,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       }
       return true;
     }
+    if (spec.exiledFaceUp) return !card.faceDown;
     if (spec.exiledOfOpponent) return !card.faceDown && !areTeammates(g, card.ownerId, casterId);
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).
     const src = sourceId ? g.cards[sourceId] : undefined;

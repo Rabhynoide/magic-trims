@@ -250,8 +250,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return me.zones.hand.length;
     case "graveyard": {
       const players = spec.whose === "you" ? [me] : g.turnOrder.map((id) => g.players[id]!);
-      return players
-        .flatMap((p) => p.zones.graveyard)
+      const nombre = (ids: string[]) => ids
         .filter((id) => {
           const tl = g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
           const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(tl);
@@ -259,6 +258,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         })
         .filter((id) => !spec.subtype || hasCreatureType(g, g.cards[id]!, spec.subtype))
         .filter((id) => !spec.other || id !== source.instanceId).length;
+      // Swimmer in Nightmares : « in a single graveyard » : le cimetière le plus rempli.
+      return spec.whose === "single" ? Math.max(0, ...players.map((p) => nombre(p.zones.graveyard))) : nombre(players.flatMap((p) => p.zones.graveyard));
     }
     case "exiledWith":
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;

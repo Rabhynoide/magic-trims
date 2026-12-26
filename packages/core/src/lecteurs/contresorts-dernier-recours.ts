@@ -90,6 +90,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: t, ifTargetIs: { target: t, color: COLORS[m[1]!.toLowerCase()]! } });
     return true;
   }
+  // Laquatus's Disdain : « Counter target spell cast from a graveyard. »
+  if (/^counter target spell cast from a graveyard$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "sort lancé depuis un cimetière", spell: { types: [], notTypes: [], fromGraveyard: true } }) });
+    return true;
+  }
   // Dawn Charm : « Counter target spell that targets you. »
   if (/^counter target spell that targets you$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "sort qui vous cible", spell: { types: [], notTypes: [] }, targetsYouPlayer: true }) });
