@@ -184,10 +184,9 @@ describe("gains de partie", () => {
     const { prog } = nouveau();
     prog.choisirDepart("d1", op(), DEPART);
     const partie = { id: "partie-1", joueurs: [{ discordId: "d1", issue: "victoire" as const }, { discordId: "d2", issue: "defaite" as const }] };
-    expect(prog.verserGains(partie)).toEqual([
-      { discordId: "d1", pieces: 300, deja: false, sansCompte: false },
-      { discordId: "d2", pieces: 0, deja: false, sansCompte: true },
-    ]);
+    const gains = prog.verserGains(partie);
+    expect(gains[0]).toMatchObject({ discordId: "d1", pieces: 300, deja: false, sansCompte: false });
+    expect(gains[1]).toEqual({ discordId: "d2", pieces: 0, deja: false, sansCompte: true });
     expect(prog.verserGains(partie)[0]).toMatchObject({ pieces: 0, deja: true });
     expect(prog.etat("d1").pieces).toBe(300);
     expect(prog.mouvements("d1").length).toBe(1);

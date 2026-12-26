@@ -3,6 +3,7 @@ import {
   deckFullySupported,
   BOT_LEVELS,
   type BotLevel,
+  niveauConseille,
   formatAppVersion,
   GAME_MODES,
   drawSchemeDeck,
@@ -26,6 +27,7 @@ import { supportOf } from "../cards";
 import { localizer } from "../localization";
 import { session, useSession } from "../session";
 import { storage, type SavedDeck } from "../storage";
+import { useEtatSalon } from "../campagne/useCampagne";
 import { DeckImport } from "./DeckImport";
 import { SchemePicker } from "../components/SchemePicker";
 import { DeckBrowser } from "../components/DeckBrowser";
@@ -48,6 +50,13 @@ export function Lobby() {
   const [picking, setPicking] = useState(false);
   const [botLevel, setBotLevel] = useState<BotLevel>("moyen");
   const selectedDeck = decks.find((d) => d.id === selected);
+  // Partie Campagne : niveau de bot conseillé d'après l'Elo (jamais imposé).
+  const etatCampagne = useEtatSalon(!!lobby.config.campagne);
+  const conseille = etatCampagne ? niveauConseille(etatCampagne.elo.elo, etatCampagne.niveauxBot) : null;
+  const [niveauChoisi, setNiveauChoisi] = useState(false);
+  useEffect(() => {
+    if (conseille && !niveauChoisi) setBotLevel(conseille);
+  }, [conseille, niveauChoisi]);
   const [loadingExtras, setLoadingExtras] = useState(false);
   /** Archenemy : toutes les machinations de Scryfall, pour les choisir une par une (fenêtre ouverte tant que non nul). */
   const [schemePool, setSchemePool] = useState<CardData[] | null>(null);
@@ -348,11 +357,12 @@ export function Lobby() {
                 value={botLevel}
                 aria-label="Niveau du bot"
                 title={BOT_LEVELS[botLevel].description}
-                onChange={(e) => setBotLevel(e.target.value as BotLevel)}
+                onChange={(e) => (setNiveauChoisi(true), setBotLevel(e.target.value as BotLevel))}
               >
                 {(Object.keys(BOT_LEVELS) as BotLevel[]).map((l) => (
                   <option key={l} value={l}>
                     Bot {BOT_LEVELS[l].label.toLowerCase()}
+                    {etatCampagne ? ` · ${etatCampagne.gainsContreBot[l]} 🪙${l === conseille ? " · conseillé" : ""}` : ""}
                   </option>
                 ))}
               </select>
@@ -377,6 +387,13 @@ export function Lobby() {
                 ))}
               </select>
             </div>
+          )}
+          {s.isHost && etatCampagne && conseille && (
+            <p className="hint" data-testid="bot-conseille">
+              Niveau conseillé : <strong>{BOT_LEVELS[conseille].label}</strong> (ton Elo {etatCampagne.elo.elo}
+              {etatCampagne.elo.provisoire ? ", provisoire" : ""} ; ce bot ≈ {etatCampagne.niveauxBot[conseille]}). C'est un conseil : tu peux choisir n'importe quel niveau. Une victoire contre des bots rapporte plus
+              quand leur niveau est plus fort.
+            </p>
           )}
 
           <h3>Mon deck</h3>

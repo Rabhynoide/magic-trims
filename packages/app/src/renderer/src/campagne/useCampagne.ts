@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CarteCollection, CatalogueBoutique, EtatCampagne, ResultatAchat } from "@magic-trims/core";
 import type { CentralResult } from "../../../shared/api";
-import type { CentralSettings } from "../storage";
+import { storage, type CentralSettings } from "../storage";
+
+const storageCentral = () => storage.getCentral();
 import { appelerServeur, envoyer, nouvelIdentifiant, operationEnAttente, oublierOperation, type Demande, type Operation } from "./operations";
 
 /** Message clair pour une erreur du serveur central. */
@@ -65,6 +67,23 @@ export function useDonneesCampagne(conn: CentralSettings): DonneesCampagne {
     });
   }, []);
   return { etat, collection, erreur, chargement, recharger: () => setEssai((n) => n + 1), appliquer };
+}
+
+/** Pièces, Elo et niveaux de bot du joueur pour le salon d'une partie Campagne (rien tant que `actif` est faux). */
+export function useEtatSalon(actif: boolean): EtatCampagne | null {
+  const [etat, setEtat] = useState<EtatCampagne | null>(null);
+  useEffect(() => {
+    const conn = storageCentral();
+    if (!actif || !conn) return;
+    let vivant = true;
+    void window.magic?.central.campagneEtat(conn).then((r) => {
+      if (vivant && r.ok) setEtat(r.value);
+    });
+    return () => {
+      vivant = false;
+    };
+  }, [actif]);
+  return etat;
 }
 
 /** Catalogue de la boutique, chargé à la première ouverture de la Boutique. */

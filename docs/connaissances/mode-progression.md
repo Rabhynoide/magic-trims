@@ -14,7 +14,7 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 | Interface : deux espaces Campagne / Partie libre | **Faite** (PR 982) |
 | Interface : Départ, Boutique, ouverture de booster, Collection | **Faite** (PR 986 ; caché derrière l'interrupteur ; decks et classement restent à faire) |
 | Éditeur de deck limité à la collection | À faire |
-| Elo et classement | À faire |
+| Elo et classement | **Faite** (`docs/progression-elo.md`) : Elo serveur, bonus 300/400/500, bot conseillé, section Classement, écran de fin ; Elo des niveaux de bot provisoires en attendant la série de mesure |
 | Renommage « campagne » → « benchmark » (bots) ; classement des préconstruits ; bot amélioré | À faire |
 
 ## À retenir pour la suite

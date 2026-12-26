@@ -9,6 +9,7 @@ import type {
   CarteCollection,
   CatalogueBoutique,
   EtatCampagne,
+  LigneClassement,
   ResultatAchat,
   CardSearchRequest,
   CentralConnection,
@@ -93,6 +94,8 @@ export interface CentralApi {
   onTranslationsProgress(listener: (progress: TranslationsProgress) => void): () => void;
   /** Mode Campagne : pièces et tarifs du joueur. */
   campagneEtat(conn: CentralConnection): Promise<CentralResult<EtatCampagne>>;
+  /** Classement Elo du groupe (Campagne). */
+  campagneClassement(conn: CentralConnection): Promise<CentralResult<LigneClassement[]>>;
   campagneCollection(conn: CentralConnection): Promise<CentralResult<CarteCollection[]>>;
   campagneBoutique(conn: CentralConnection): Promise<CentralResult<CatalogueBoutique>>;
   /** Les achats portent un `opId` choisi par l'appli : le renvoyer après une coupure ne débite jamais deux fois. */

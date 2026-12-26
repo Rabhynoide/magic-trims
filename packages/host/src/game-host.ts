@@ -1618,6 +1618,7 @@ export class GameHost {
         playerId: j.playerId,
         issue: j.issue,
         pieces: paiements.find((p) => p.account === j.account)?.pieces ?? 0,
+        ...(paiements.find((p) => p.account === j.account)?.elo ? { elo: paiements.find((p) => p.account === j.account)!.elo! } : {}),
       }));
     } catch {
       this.campaignTimer = setTimeout(() => {

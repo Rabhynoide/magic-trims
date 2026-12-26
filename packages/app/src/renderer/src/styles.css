@@ -3723,6 +3723,21 @@ textarea:focus {
 .camp-solde span {
   color: var(--text-dim);
 }
+.camp-classement {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 560px;
+}
+.camp-classement th,
+.camp-classement td {
+  text-align: left;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border, #444);
+}
+.camp-classement tr.moi {
+  background: color-mix(in srgb, var(--accent, #c9a227) 16%, transparent);
+  font-weight: 600;
+}
 .camp-alerte {
   border: 1px solid var(--danger, #c0504d);
   background: color-mix(in srgb, var(--danger, #c0504d) 12%, transparent);

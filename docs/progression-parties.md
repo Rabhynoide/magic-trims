@@ -30,8 +30,8 @@ Le tarif « entre joueurs » vaut dès qu'il y a **deux humains** à la table, a
 ## Réessai
 Si `verserGains` échoue (base indisponible), le résultat reste dans la sauvegarde de la table (`record.campagne`), l'hôte réessaie toutes les 30 s et à la reprise après redémarrage, et la table n'est pas supprimée avant une heure de plus. Les gains sont envoyés (`campaignGains`) dès qu'ils sont versés.
 
-## Elo (étape suivante)
-`EntreeGain.ecartElo` existe déjà côté serveur ; `serveur.ts` (`declarer`) ne le renseigne pas encore (tarif de base 300). L'Elo se calculera au même endroit, avec les issues ci-dessus, sans changer le protocole.
+## Elo
+Calculé par `verserGains` avec les mêmes issues (abandon = défaite d'Elo) : voir `docs/progression-elo.md`. Il règle le bonus de victoire entre joueurs ; `ResultatCampagne.botsVainqueurs` dit quels bots ont gagné.
 
 ## Approximations et abus connus
 Pas de durée minimale : un abandon volontaire d'un ami déconnecté laisse l'autre gagner 300 ; les revanches enchaînées paient à chaque fois ; si le serveur plante entre le versement et la sauvegarde, l'écran de fin peut montrer 0 pièce alors que le solde est juste. À surveiller en jouant.

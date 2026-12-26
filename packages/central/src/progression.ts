@@ -6,16 +6,21 @@ import {
   type CarteCollection,
   type CarteObtenue,
   type CatalogueBoutique,
+  type EloJoueur,
   type EtatCampagne,
   type IndexBoosters,
+  type LigneClassement,
+  type VariationElo,
   type PreconPourRecherche,
   type PreconPropose,
   type Rarete,
   type ResultatAchat,
   type TarifsCampagne,
 } from "@magic-trims/core";
+import { calculerElo, ecartElo, estProvisoire, eloDuBot, type ParticipantElo } from "./elo.js";
 import {
   DOUBLON,
+  ELO,
   GAINS,
   PIECES_DE_DEPART,
   PRECONS_DE_DEPART,
@@ -81,9 +86,24 @@ CREATE TABLE IF NOT EXISTS prog_paiements (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (partie_id, discord_id)
 );
+-- Elo des parties Campagne (docs/progression-elo.md) : un score par compte, et une ligne par (partie, joueur) déjà comptée.
+CREATE TABLE IF NOT EXISTS prog_elo (
+  discord_id TEXT PRIMARY KEY,
+  elo INTEGER NOT NULL,
+  parties INTEGER NOT NULL,
+  victoires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS prog_elo_parties (
+  partie_id TEXT NOT NULL,
+  discord_id TEXT NOT NULL,
+  avant INTEGER NOT NULL,
+  apres INTEGER NOT NULL,
+  provisoire INTEGER NOT NULL,
+  PRIMARY KEY (partie_id, discord_id)
+);
 `;
 
-export const PROGRESSION_TABLES = ["prog_paiements", "prog_operations", "prog_mouvements", "prog_collection", "prog_joueurs"];
+export const PROGRESSION_TABLES = ["prog_elo_parties", "prog_elo", "prog_paiements", "prog_operations", "prog_mouvements", "prog_collection", "prog_joueurs"];
 
 /** Données du mode Campagne chargées par le serveur (jamais importées par `core`). */
 export interface DonneesProgression {
@@ -135,6 +155,8 @@ export interface PartieTerminee {
   joueurs: EntreeGain[];
   /** Niveaux des bots de la partie (utile seulement avec un seul joueur humain). */
   bots?: BotLevel[];
+  /** Niveaux des bots qui ont gagné (sous-ensemble de `bots`) : un bot battu ou vainqueur compte comme adversaire de l'Elo. */
+  botsVainqueurs?: BotLevel[];
 }
 
 export interface GainVerse {
@@ -144,6 +166,8 @@ export interface GainVerse {
   deja: boolean;
   /** Vrai si ce joueur n'a pas de compte Campagne (rien versé). */
   sansCompte: boolean;
+  /** Variation d'Elo de la partie (absente : pas de compte). */
+  elo?: VariationElo;
 }
 
 /** Gain d'un joueur pour une partie, d'après les barèmes de `progression-reglages.ts`. */
@@ -288,7 +312,35 @@ export class ProgressionStore {
       cartesEnCollection: n,
       departs: this.departs.map((id) => this.propose(this.preconParId.get(id)!)),
       tarifs: this.tarifs(),
+      elo: this.eloDe(discordId),
+      niveauxBot: { ...ELO.niveauxBot },
+      gainsContreBot: { ...GAINS.contreBot.victoire },
     };
+  }
+
+  // ───────────── Elo ─────────────
+
+  private eloDe(discordId: string): EloJoueur {
+    const r = this.sql.all<{ elo: number; parties: number; victoires: number }>("SELECT elo, parties, victoires FROM prog_elo WHERE discord_id = ?", discordId)[0];
+    const parties = r?.parties ?? 0;
+    return { elo: r?.elo ?? ELO.depart, parties, victoires: r?.victoires ?? 0, provisoire: estProvisoire(parties) };
+  }
+
+  /**
+   * Classement d'un groupe : les comptes donnés (`nom` = nom du membre) qui ont commencé la Campagne et joué au moins une partie
+   * (le joueur qui demande figure toujours), du plus fort au plus faible ; à Elo égal, plus de victoires puis ordre alphabétique.
+   */
+  classement(membres: { discordId: string; nom: string }[], moi: string): LigneClassement[] {
+    const vus = new Set<string>();
+    const lignes: LigneClassement[] = [];
+    for (const m of membres) {
+      if (vus.has(m.discordId) || !this.joueur(m.discordId)) continue;
+      vus.add(m.discordId);
+      const e = this.eloDe(m.discordId);
+      if (e.parties === 0 && m.discordId !== moi) continue;
+      lignes.push({ ...e, nom: m.nom, moi: m.discordId === moi });
+    }
+    return lignes.sort((a, b) => b.elo - a.elo || b.victoires - a.victoires || a.nom.localeCompare(b.nom));
   }
 
   collection(discordId: string): CarteCollection[] {
@@ -491,18 +543,47 @@ export class ProgressionStore {
 
   // ───────────── gains de partie ─────────────
 
-  /** Verse les gains d'une partie terminée, au plus une fois par (partie, joueur). Appelé par le serveur, jamais par l'appli. */
+  /**
+   * Verse les gains d'une partie terminée, au plus une fois par (partie, joueur), et met l'Elo à jour dans la même
+   * transaction. Appelé par le serveur, jamais par l'appli.
+   */
   verserGains(partie: PartieTerminee): GainVerse[] {
-    return this.tx(() =>
-      partie.joueurs.map((entree) => {
-        const deja = this.sql.all<{ n: number }>("SELECT 1 AS n FROM prog_paiements WHERE partie_id = ? AND discord_id = ?", partie.id, entree.discordId).length > 0;
-        if (deja) return { discordId: entree.discordId, pieces: 0, deja: true, sansCompte: false };
+    return this.tx(() => {
+      const dejaPaye = (id: string) => this.sql.all<{ n: number }>("SELECT 1 AS n FROM prog_paiements WHERE partie_id = ? AND discord_id = ?", partie.id, id).length > 0;
+      const nouveaux = partie.joueurs.filter((e) => !dejaPaye(e.discordId) && this.joueur(e.discordId));
+      // Elo d'avant la partie de tous les participants classés : humains à payer et bots (Elo fixe).
+      const participants: ParticipantElo[] = nouveaux.map((e) => {
+        const x = this.eloDe(e.discordId);
+        return { id: e.discordId, elo: x.elo, parties: x.parties, gagnant: e.issue === "victoire", bot: false };
+      });
+      const gagnants = [...(partie.botsVainqueurs ?? [])];
+      (partie.bots ?? []).forEach((niveau, i) => {
+        const k = gagnants.indexOf(niveau);
+        if (k >= 0) gagnants.splice(k, 1);
+        participants.push({ id: `bot:${niveau}:${i}`, elo: eloDuBot(niveau), parties: 0, gagnant: k >= 0, bot: true });
+      });
+      const apres = calculerElo(participants);
+      return partie.joueurs.map((entree): GainVerse => {
+        if (dejaPaye(entree.discordId)) {
+          const v = this.sql.all<{ avant: number; apres: number; provisoire: number }>("SELECT avant, apres, provisoire FROM prog_elo_parties WHERE partie_id = ? AND discord_id = ?", partie.id, entree.discordId)[0];
+          return { discordId: entree.discordId, pieces: 0, deja: true, sansCompte: false, ...(v ? { elo: { avant: v.avant, apres: v.apres, provisoire: v.provisoire === 1 } } : {}) };
+        }
         if (!this.joueur(entree.discordId)) return { discordId: entree.discordId, pieces: 0, deja: false, sansCompte: true };
-        const pieces = calculerGain(entree, partie.joueurs.length, partie.bots);
+        const moi = participants.find((p) => p.id === entree.discordId)!;
+        const ecart = entree.ecartElo ?? (moi.gagnant ? ecartElo(moi, participants) : 0);
+        const pieces = calculerGain({ ...entree, ecartElo: ecart }, partie.joueurs.length, partie.bots);
         this.sql.run("INSERT INTO prog_paiements (partie_id, discord_id, pieces, created_at) VALUES (?, ?, ?, ?)", partie.id, entree.discordId, pieces, Date.now());
         if (pieces > 0) this.mouvement(entree.discordId, pieces, `partie-${entree.issue}`, partie.id);
-        return { discordId: entree.discordId, pieces, deja: false, sansCompte: false };
-      }),
-    );
+        const nouvelElo = apres.get(entree.discordId) ?? moi.elo;
+        const parties = moi.parties + 1;
+        this.sql.run(
+          "INSERT INTO prog_elo (discord_id, elo, parties, victoires) VALUES (?, ?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET elo = excluded.elo, parties = excluded.parties, victoires = prog_elo.victoires + ?",
+          entree.discordId, nouvelElo, parties, moi.gagnant ? 1 : 0, moi.gagnant ? 1 : 0,
+        );
+        const provisoire = estProvisoire(parties);
+        this.sql.run("INSERT INTO prog_elo_parties (partie_id, discord_id, avant, apres, provisoire) VALUES (?, ?, ?, ?, ?)", partie.id, entree.discordId, moi.elo, nouvelElo, provisoire ? 1 : 0);
+        return { discordId: entree.discordId, pieces, deja: false, sansCompte: false, elo: { avant: moi.elo, apres: nouvelElo, provisoire } };
+      });
+    });
   }
 }

@@ -185,3 +185,77 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await rm(dossier, { recursive: true, force: true });
   }
 });
+
+test("Campagne : Elo, classement du groupe et niveau de bot conseillé", async () => {
+  test.setTimeout(120_000);
+  await mkdir(CAPTURES, { recursive: true });
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-elo-"));
+  const serveur = await startServeur({
+    port: 0,
+    hostname: "127.0.0.1",
+    dataDir: dossier,
+    maxTables: 1,
+    languesCartes: [],
+    traductionsDeFond: false,
+    trustProxy: false,
+    version: "test",
+    adminKey: "cle-admin-assez-longue-pour-le-test",
+    discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord },
+    progression: donneesProgression(),
+  });
+  const url = `http://127.0.0.1:${serveur.port}`;
+  const groupe = serveur.store.createGroup("Les amis", { guildId: "G1" });
+  const rejoindre = async (code: string, nom: string) => {
+    const anonyme = new CentralClient({ url });
+    const debut = await anonyme.authStart();
+    await fetch(`${url}/api/auth/callback?state=${new URL(debut.url).searchParams.get("state")}&code=code-${code}`);
+    return anonyme.join(groupe.id, nom, { auth: { state: debut.state, secret: debut.secret } });
+  };
+  const alice = await rejoindre("1", "Alice");
+  const bob = await rejoindre("2", "Bob");
+  const prog = serveur.store.progression!;
+  const idAlice = serveur.store.discordIdOf(alice.member.id)!;
+  const idBob = serveur.store.discordIdOf(bob.member.id)!;
+  const depart = prog.etat(idAlice).departs[0]!.id;
+  prog.choisirDepart(idAlice, "op-a", depart);
+  prog.choisirDepart(idBob, "op-b", depart);
+  // Alice (provisoire) bat Bob deux fois, puis Bob gagne une partie contre un bot expert.
+  for (const id of ["p1", "p2"]) prog.verserGains({ id, joueurs: [{ discordId: idAlice, issue: "victoire" }, { discordId: idBob, issue: "defaite" }] });
+  prog.verserGains({ id: "p3", joueurs: [{ discordId: idBob, issue: "victoire" }], bots: ["expert"] });
+  const reglages = { url, token: alice.token, member: alice.member, group: alice.group };
+
+  const app = await electron.launch({ args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${join(dossier, "app")}`, "--no-sandbox"] });
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1280, height: 900 }).catch(() => undefined);
+    await page.evaluate(
+      ([r]) => {
+        localStorage.setItem("magic-trims.campagne", "1");
+        localStorage.setItem("magic-trims.espace", "campagne");
+        localStorage.setItem("magic-trims.central", JSON.stringify(r));
+        localStorage.setItem("magic-trims.animations", "off");
+      },
+      [reglages],
+    );
+    await page.reload();
+    await expect(page.getByTestId("solde-elo")).toContainText(String(prog.etat(idAlice).elo.elo));
+    await page.getByTestId("campagne-classement").click();
+    await expect(page.getByTestId("classement-ligne")).toHaveCount(2);
+    await expect(page.getByTestId("classement-ligne").first()).toContainText("Alice");
+    await expect(page.getByTestId("classement-ligne").nth(1)).toContainText("Bob");
+    await expect(page.getByTestId("mon-elo")).toContainText("Niveau de bot conseillé");
+    await capture(page, "11-classement");
+
+    // Salon d'une partie Campagne : niveau de bot conseillé (jamais imposé) et gain par niveau.
+    await page.getByTestId("campagne-parties").click();
+    await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
+    await expect(page.getByTestId("bot-conseille")).toContainText("Niveau conseillé : Moyen");
+    await expect(page.getByLabel("Niveau du bot")).toHaveValue("moyen");
+    await expect(page.getByLabel("Niveau du bot")).toContainText("conseillé");
+    await capture(page, "12-salon-bot-conseille");
+  } finally {
+    await app.close();
+    await serveur.close();
+    await rm(dossier, { recursive: true, force: true });
+  }
+});

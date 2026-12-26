@@ -5,6 +5,7 @@ import { useCommunity } from "../community";
 import { storage } from "../storage";
 import { Boutique } from "../campagne/Boutique";
 import { Collection } from "../campagne/Collection";
+import { Classement } from "../campagne/Classement";
 import { Depart } from "../campagne/Depart";
 import { Ouverture } from "../campagne/Ouverture";
 import { compteDe, useAchats, useBoutique, useDonneesCampagne } from "../campagne/useCampagne";
@@ -17,7 +18,7 @@ const SECTIONS = [
   { id: "boutique", titre: "Boutique", texte: "Boosters, cartes à l'unité et préconstruits, payés avec tes pièces." },
   { id: "decks", titre: "Decks", texte: "Les decks de campagne, construits uniquement avec ta collection." },
   { id: "parties", titre: "Parties", texte: "Le salon de la Campagne : parties entre joueurs ou contre des bots." },
-  { id: "classement", titre: "Classement", texte: "Ton Elo et celui du groupe." },
+  { id: "classement", titre: "Classement", texte: "Ton Elo et le classement du groupe." },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 
@@ -77,7 +78,7 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
     <>
       {etat && (
         <div className="camp-solde" data-testid="solde">
-          <span>Pièces</span> <strong>{etat.pieces} 🪙</strong>
+          <span>Elo</span> <strong data-testid="solde-elo">{etat.elo.elo}{etat.elo.provisoire ? "?" : ""}</strong> · <span>Pièces</span> <strong>{etat.pieces} 🪙</strong>
         </div>
       )}
       <div className="deck-tabs" role="tablist">
@@ -112,7 +113,8 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
           ) : (
             <p className="hint">Connexion au groupe en cours…</p>
           ))}
-        {(section === "decks" || section === "classement") && <p className="hint">Cet écran arrive bientôt.</p>}
+        {etat && section === "classement" && <Classement conn={conn} etat={etat} />}
+        {section === "decks" && <p className="hint">Cet écran arrive bientôt.</p>}
       </section>
       {ouverture && <Ouverture resultat={ouverture.resultat} demande={ouverture.demande} noms={noms} onFermer={() => setOuverture(null)} />}
     </>

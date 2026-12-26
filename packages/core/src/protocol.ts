@@ -6,6 +6,7 @@ import type { ResolvedDeck } from "./deck/resolve.js";
 import type { RandomDecksConfig } from "./deck/random-decks.js";
 import type { CardData, CardInstanceId, GameModeType, GameSettings, GameState, PlayerId } from "./types.js";
 import type { GameView } from "./view.js";
+import type { VariationElo } from "./progression/compte.js";
 import type { SharedTranslations } from "./translations.js";
 
 /**
@@ -122,6 +123,8 @@ export interface GainCampagne {
   issue: IssueCampagne;
   /** Pièces versées (0 : abandon, ou déjà versées, ou pas de compte). */
   pieces: number;
+  /** Variation d'Elo (absente : pas de compte Campagne, ou partie sans adversaire classé). */
+  elo?: VariationElo;
 }
 
 /** Identifiant du spectateur dans `GameView.viewerId` : ce n'est le nom d'aucun joueur, il ne voit donc que ce que tout le monde voit. */

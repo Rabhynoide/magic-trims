@@ -65,3 +65,19 @@ export const GAINS = {
   /** Abandon : rien (celui qui reste est payé normalement). */
   abandon: 0,
 } as const;
+
+/**
+ * Elo de la Campagne (docs/progression-elo.md). Calculé sur les parties Campagne seulement.
+ * Les Elo des niveaux de bot sont FIXES et provisoires : à remplacer par les résultats de la série de mesure
+ * (`scripts/bots/classement.mts niveaux`).
+ */
+export const ELO = {
+  depart: 1000,
+  /** Plancher : un Elo ne descend jamais plus bas. */
+  plancher: 100,
+  /** Jusqu'à ce nombre de parties jouées, l'Elo est « provisoire » et bouge plus vite. */
+  partiesProvisoires: 10,
+  kProvisoire: 40,
+  k: 20,
+  niveauxBot: { facile: 800, moyen: 1000, difficile: 1200, expert: 1400 } as Record<"facile" | "moyen" | "difficile" | "expert", number>,
+};
