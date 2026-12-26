@@ -635,6 +635,14 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           }
           if (s.everyCreatureType) out.push({ id: `${id}:tousTypes`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, allCreatureTypes: true }) });
           if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
+          if (s.colors) {
+            const couleurs = s.colors;
+            out.push({ id: `${id}:colors`, layer: 5, timestamp, exists, affects: applies, apply: (o) => ({ ...o, colors: couleurs }) });
+          }
+          if (s.grantText) {
+            const texts = s.grantText;
+            out.push({ id: `${id}:text`, layer: 6, timestamp, exists, affects: applies, donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((x) => !o.abilities.includes(x))] }) });
+          }
           if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
         }
       } else if (s.kind === "selfPump") {

@@ -1,0 +1,3938 @@
+{
+ "lot": "cimetiere-seuil-1",
+ "titre": "Conditions de cimetière, lot 1 (seuil, délire, maîtrise des sorts)",
+ "moteur": 247,
+ "cartes": [
+  {
+   "carte": {
+    "id": "137b701e-6140-463e-84b5-58d8a728df40",
+    "oracleId": "95db05eb-2c25-43f2-8e18-dfc64f490634",
+    "name": "Aboshan's Desire",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature has flying.\nThreshold — Enchanted creature has shroud as long as there are seven or more cards in your graveyard. (It can't be the target of spells or abilities.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "59",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 0,
+       "toughness": 0
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "shroud"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "ifHost": {
+        "cond": {
+         "kind": "count",
+         "count": {
+          "kind": "graveyard",
+          "types": [],
+          "whose": "you"
+         },
+         "min": 7
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "acef329c-61e6-41c1-8d89-ff2417949839",
+    "oracleId": "fee73267-b0ef-4f43-a0bd-7728691d6f17",
+    "name": "Aven Heartstabber",
+    "manaCost": "{U}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Bird Assassin",
+    "oracleText": "Flying\nAs long as there are five or more mana values among cards in your graveyard, this creature gets +2/+2 and has deathtouch.\nWhen this creature dies, mill two cards, then draw a card.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "166",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, mill two cards, then draw a card.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "cards",
+         "zones": [
+          "graveyard"
+         ],
+         "whose": "you",
+         "card": {},
+         "measure": "distinctMv"
+        },
+        "min": 5
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": [
+        "deathtouch"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dd1452ff-cec6-4df3-8bdc-bfb7869553a1",
+    "oracleId": "3f53fd3e-9116-4599-81df-a9390461b549",
+    "name": "Bloodcurdler",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Horror",
+    "oracleText": "Flying\nAt the beginning of your upkeep, mill a card.\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and has \"At the beginning of your end step, exile two cards from your graveyard.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Threshold",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "116",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, mill a card.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [],
+       "grantText": [
+        "At the beginning of your end step, exile two cards from your graveyard."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "27201370-32cc-4b90-890d-8c3f5362ad70",
+    "oracleId": "1098ff82-8cad-4283-8493-5492f12ea200",
+    "name": "Boneshard Slasher",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Horror",
+    "oracleText": "Flying\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +2/+2 and has \"When this creature becomes the target of a spell or ability, sacrifice it.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "50",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": [],
+       "grantText": [
+        "When ~ becomes the target of a spell or ability, sacrifice it."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a5d85875-22da-4054-ae42-e85b472a6d5d",
+    "oracleId": "5b5bf1fa-6502-4790-b66b-f0f8504ebc7c",
+    "name": "Cabal Ritual",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Add {B}{B}{B}.\nThreshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "vma",
+    "collectorNumber": "106",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "mana",
+       "mana": [
+        "B",
+        "B",
+        "B"
+       ],
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7,
+        "not": true
+       }
+      },
+      {
+       "type": "mana",
+       "mana": [
+        "B",
+        "B",
+        "B",
+        "B",
+        "B"
+       ],
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cb106dd9-32f4-4716-9578-8e7164cc704a",
+    "oracleId": "3010ff0c-8ee6-4df3-96c1-a58096586469",
+    "name": "Centaur Chieftain",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Centaur",
+    "oracleText": "Haste\nThreshold — As long as there are seven or more cards in your graveyard, this creature has \"When this creature enters, creatures you control get +1/+1 and gain trample until end of turn.\"",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Haste",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ema",
+    "collectorNumber": "160",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "When ~ enters, creatures you control get +1/+1 and gain trample until end of turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f4186eb4-5c79-4616-9a20-c48a6c3f5a82",
+    "oracleId": "29182a24-3bdb-4fd0-8a1d-a196340c0858",
+    "name": "Cephalid Sage",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Octopus",
+    "oracleText": "Threshold — As long as there are seven or more cards in your graveyard, this creature has \"When this creature enters, draw three cards, then discard two cards.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ema",
+    "collectorNumber": "41",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "When ~ enters, draw three cards, then discard two cards."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "98392aac-2c1c-4cff-ad14-0e2f51439012",
+    "oracleId": "12c57ebe-35a7-4cb3-936b-99c148a3cfed",
+    "name": "Chakra Meditation",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, return up to one target instant or sorcery card from your graveyard to your hand.\nWhenever you cast an instant or sorcery spell, draw a card. Then discard a card unless there are three or more Lesson cards in your graveyard.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tle",
+    "collectorNumber": "91",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, return up to one target instant or sorcery card from your graveyard to your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de éphémère ou rituel de ton cimetière",
+          "graveyard": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "you"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you cast an instant or sorcery spell, draw a card. Then discard a card unless there are three or more Lesson cards in your graveyard.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1,
+          "ifGraveyard": {
+           "types": [
+            "lesson"
+           ],
+           "atLeast": 3,
+           "not": true
+          },
+          "drawFirst": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ace249fc-0d05-4132-8c0c-4abdc3b42119",
+    "oracleId": "2ee46c98-aee7-459a-80fa-4ed9d8a3acda",
+    "name": "Demon of Wailing Agonies",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Demon",
+    "oracleText": "Flying\nLieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature deals combat damage to a player, that player sacrifices a creature of their choice.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Lieutenant"
+    ],
+    "commanderLegality": "legal",
+    "set": "c14",
+    "collectorNumber": "21",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "commander": true,
+          "owned": true
+         }
+        },
+        "min": 1
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": [],
+       "grantText": [
+        "Whenever ~ deals combat damage to a player, that player sacrifices a creature of their choice."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "83245e11-a020-4d81-9d83-e1505f1d125e",
+    "oracleId": "9cbf95f4-3510-420b-9355-645450f4493d",
+    "name": "Descend upon the Sinful",
+    "manaCost": "{4}{W}{W}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile all creatures.\nDelirium — Create a 4/4 white Angel creature token with flying if there are four or more card types among cards in your graveyard.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "80",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "4",
+        "toughness": "4",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Angel"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "354af7fc-fd15-4209-b3e8-8729a401b6a6",
+    "oracleId": "bbf07bec-9c02-455b-885d-7cb5fc77b5de",
+    "name": "Descendant of Kiyomaro",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "As long as you have more cards in hand than each opponent, this creature gets +1/+2 and has \"Whenever this creature deals combat damage, you gain 3 life.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "7",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "plusQue",
+        "stat": "hand",
+        "que": "eachOpponent"
+       },
+       "power": 1,
+       "toughness": 2,
+       "keywords": [],
+       "grantText": [
+        "Whenever ~ deals combat damage, you gain 3 life."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a77d4044-f2bd-470a-8468-a319e0a21d8d",
+    "oracleId": "92bd7fe2-bb70-40fb-984b-26e461347c56",
+    "name": "Divine Sacrament",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment",
+    "oracleText": "White creatures get +1/+1.\nThreshold — White creatures get an additional +1/+1 as long as there are seven or more cards in your graveyard.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "5",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "all",
+         "colors": [
+          "W"
+         ]
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "all",
+         "colors": [
+          "W"
+         ]
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1,
+       "when": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1a9232ae-9f32-4bbc-a020-554b3f9cbbd3",
+    "oracleId": "264cb7f6-6d36-4e58-87f4-83ccaa998a32",
+    "name": "Epicenter",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Target player sacrifices a land of their choice.\nThreshold — Each player sacrifices all lands they control instead if there are seven or more cards in your graveyard.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "192",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "sacrificeMany",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7,
+        "not": true
+       }
+      },
+      {
+       "type": "sacrificeAll",
+       "who": "all",
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "71bb1c17-a68c-465f-9383-315eebcee813",
+    "oracleId": "bd6bc87d-fc75-43bc-a7d7-49d89dabcd3a",
+    "name": "Expedition Diviner",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Merfolk Wizard",
+    "oracleText": "Flying\nAs long as you control another Wizard, this creature has \"When this creature dies, draw a card.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "307",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "others": true,
+          "subtype": "Wizard"
+         }
+        },
+        "min": 1
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "When ~ dies, draw a card."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5b81a589-44bf-4441-9079-1ae66d067519",
+    "oracleId": "27c84ad1-1491-459b-bf8a-0146062084dc",
+    "name": "Fiery Impulse",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Fiery Impulse deals 2 damage to target creature.\nSpell mastery — If there are two or more instant and/or sorcery cards in your graveyard, Fiery Impulse deals 3 damage instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Spell mastery"
+    ],
+    "commanderLegality": "legal",
+    "set": "ori",
+    "collectorNumber": "145",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2,
+       "ifGraveyard": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "atLeast": 2,
+        "anyOf": true,
+        "not": true
+       }
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifGraveyard": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "atLeast": 2,
+        "anyOf": true
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c1b9e213-992a-45f8-8c4d-3ca0250a2061",
+    "oracleId": "be007706-3da7-4dd3-84db-dbb5d8831bba",
+    "name": "Fledgling Dragon",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +3/+3 and has \"{R}: This creature gets +1/+0 until end of turn.\"",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "280",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 3,
+       "toughness": 3,
+       "keywords": [],
+       "grantText": [
+        "{R}: ~ gets +1/+0 until end of turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "28fd10fc-11de-4fd9-a8af-855f116d71d0",
+    "oracleId": "028335db-58f6-47fe-8c6a-f336d0d91fb1",
+    "name": "Freewind Equenaut",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Archer",
+    "oracleText": "Flying\nAs long as this creature is enchanted, it has \"{T}: This creature deals 2 damage to target attacking or blocking creature.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "ddl",
+    "collectorNumber": "10",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "self",
+        "state": "enchanted"
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "{T}: ~ deals 2 damage to target attacking or blocking creature."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "baaf8c24-3f5e-4ea5-941b-40ad1299af39",
+    "oracleId": "cfc1156c-b787-4212-96e0-a8e3609069b7",
+    "name": "Gloomdrifter",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Zombie Minion",
+    "oracleText": "Flying\nThreshold — As long as there are seven or more cards in your graveyard, this creature has \"When this creature enters, nonblack creatures get -2/-2 until end of turn.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "61",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "When ~ enters, nonblack creatures get -2/-2 until end of turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "649bd603-5686-42e8-bb31-8578d6a245fe",
+    "oracleId": "aa254e74-583d-4681-8169-5ac0dbdb10e5",
+    "name": "Gobhobbler Rats",
+    "manaCost": "{B}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Rat",
+    "oracleText": "Hellbent — As long as you have no cards in hand, this creature gets +1/+0 and has \"{B}: Regenerate this creature.\" (The next time it would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Heal",
+     "Regenerate",
+     "Hellbent"
+    ],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "185",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "hand",
+        "max": 0
+       },
+       "power": 1,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "{B}: Regenerate ~."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "004e1457-d951-4029-8bb6-17a290793e79",
+    "oracleId": "f3073e4f-ca7e-4fde-88a4-bd7b6ebfbc8c",
+    "name": "Grizzly Fate",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Create two 2/2 green Bear creature tokens.\nThreshold — Create four 2/2 green Bear creature tokens instead if there are seven or more cards in your graveyard.\nFlashback {5}{G}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Threshold",
+     "Flashback"
+    ],
+    "commanderLegality": "legal",
+    "set": "vma",
+    "collectorNumber": "215",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 2,
+       "token": {
+        "power": "2",
+        "toughness": "2",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Bear"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7,
+        "not": true
+       }
+      },
+      {
+       "type": "token",
+       "count": 4,
+       "token": {
+        "power": "2",
+        "toughness": "2",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Bear"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "769d0447-2c8f-41ef-a950-3a3022161c7f",
+    "oracleId": "ae42fa8a-b0f6-43dc-a4c6-e2531890ca3a",
+    "name": "Honored Hierarch",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Creature — Human Druid",
+    "oracleText": "Renown 1 (When this creature deals combat damage to a player, if it isn't renowned, put a +1/+1 counter on it and it becomes renowned.)\nAs long as this creature is renowned, it has vigilance and \"{T}: Add one mana of any color.\"",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Renown"
+    ],
+    "commanderLegality": "legal",
+    "set": "ori",
+    "collectorNumber": "182",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player, if it isn't renowned, put a +1/+1 counter on it and it becomes renowned.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "becomeRenowned"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "notRenowned": true
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "etatSource",
+        "etat": "renowned"
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "vigilance"
+       ],
+       "grantText": [
+        "{T}: Add one mana of any color."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6e544772-5ab8-47dd-8a6e-686d385a6ee7",
+    "oracleId": "2f3fec87-3dd2-4e5d-835c-eae535da4ecb",
+    "name": "Hunting Grounds",
+    "manaCost": "{G}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Threshold — As long as there are seven or more cards in your graveyard, this enchantment has \"Whenever an opponent casts a spell, you may put a creature card from your hand onto the battlefield.\"",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "191",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "Whenever an opponent casts a spell, you may put a creature card from your hand onto the battlefield."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a35248f9-9a4e-4758-a4c1-0e0c83e3fd75",
+    "oracleId": "fa7c8092-94da-4147-aa90-0a951d2a8be8",
+    "name": "Impossible Inferno",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Impossible Inferno deals 6 damage to target creature.\nDelirium — If there are four or more card types among cards in your graveyard, exile the top card of your library. You may play it until the end of your next turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "140",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 6
+      },
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 1,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       }
+      },
+      {
+       "type": "permissionExil",
+       "from": "thisWay",
+       "until": "nextTurnEnd"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c99e1ded-7440-40a6-846b-7450a9b7d2a8",
+    "oracleId": "6cbe54e0-5d62-4aad-ad9c-98b70defbf96",
+    "name": "Kamahl's Desire",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature has first strike.\nThreshold — Enchanted creature gets +3/+0 as long as there are seven or more cards in your graveyard.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "199",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "first strike"
+       ],
+       "power": 0,
+       "toughness": 0
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 3,
+       "toughness": 0,
+       "ifHost": {
+        "cond": {
+         "kind": "count",
+         "count": {
+          "kind": "graveyard",
+          "types": [],
+          "whose": "you"
+         },
+         "min": 7
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7f1e36fe-ecbe-46aa-9ee8-2ba4daba7d31",
+    "oracleId": "4f21a664-96e3-49be-ba9f-4af4b6bd7475",
+    "name": "Kirtar's Desire",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature can't attack.\nThreshold — Enchanted creature can't block as long as there are seven or more cards in your graveyard.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "27",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "can't attack"
+       ],
+       "power": 0,
+       "toughness": 0
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "can't block"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "ifHost": {
+        "cond": {
+         "kind": "count",
+         "count": {
+          "kind": "graveyard",
+          "types": [],
+          "whose": "you"
+         },
+         "min": 7
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5a274689-82f1-488a-baf8-cd8ef3477b72",
+    "oracleId": "563a8e37-b90e-4ea1-9366-8502b403e13e",
+    "name": "Might Beyond Reason",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Put two +1/+1 counters on target creature.\nDelirium — Put three +1/+1 counters on that creature instead if there are four or more card types among cards in your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "soi",
+    "collectorNumber": "217",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 2,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes",
+        "not": true
+       }
+      },
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 3,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b804cb9c-349e-4143-a372-cf65470d5b46",
+    "oracleId": "3dda8d3d-89e2-4600-be8d-9b76b4f36e33",
+    "name": "Mindwrack Demon",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Demon",
+    "oracleText": "Flying, trample\nWhen this creature enters, mill four cards.\nDelirium — At the beginning of your upkeep, you lose 4 life unless there are four or more card types among cards in your graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Delirium",
+     "Trample",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "soi",
+    "collectorNumber": "124",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, mill four cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Delirium — At the beginning of your upkeep, you lose 4 life unless there are four or more card types among cards in your graveyard.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -4,
+          "ifGraveyard": {
+           "types": [],
+           "atLeast": 4,
+           "distinct": "cardTypes",
+           "not": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "752420dc-d69a-4c9d-b563-f8928a4a0920",
+    "oracleId": "c19f79bb-a608-4455-98ef-aac129cea8c5",
+    "name": "Otarian Juggernaut",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Juggernaut",
+    "oracleText": "This creature can't be blocked by Walls.\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +3/+0 and attacks each combat if able.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "305",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBeBlocked",
+       "by": {
+        "match": {
+         "filter": {
+          "types": [],
+          "whose": "all",
+          "subtype": "Wall"
+         }
+        }
+       }
+      },
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 3,
+       "toughness": 0,
+       "keywords": [
+        "attacks each combat if able"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1c2538fa-2eb7-47ca-a1cf-e5546e26e584",
+    "oracleId": "9ece4b78-9554-4e4e-8491-68a6091f9c6a",
+    "name": "Pardic Arsonist",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Barbarian",
+    "oracleText": "Threshold — As long as there are seven or more cards in your graveyard, this creature has \"When this creature enters, it deals 3 damage to any target.\"",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "105",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "When ~ enters, it deals 3 damage to any target."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "309bc2e7-bece-493d-b7ab-0e08a9f40909",
+    "oracleId": "23b518ab-561f-4551-8270-082cde99b993",
+    "name": "Patriarch's Desire",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/-2.\nThreshold — Enchanted creature gets an additional +2/-2 as long as there are seven or more cards in your graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "156",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": -2
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": -2,
+       "ifHost": {
+        "cond": {
+         "kind": "count",
+         "count": {
+          "kind": "graveyard",
+          "types": [],
+          "whose": "you"
+         },
+         "min": 7
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "997c56c7-c625-4209-b4b6-d274dee2db48",
+    "oracleId": "1a5f1670-3e71-4379-90ee-a883c8dc6070",
+    "name": "Possessed Aven",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Bird Soldier Horror",
+    "oracleText": "Flying\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has \"{2}{B}, {T}: Destroy target blue creature.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "45",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [],
+       "grantText": [
+        "{2}{B}, {T}: Destroy target blue creature."
+       ],
+       "colors": [
+        "B"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "57e79610-8cfe-4711-bc71-8c25d68036da",
+    "oracleId": "ee51365b-9f36-44a7-8706-ae5b2f86bd29",
+    "name": "Possessed Barbarian",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Barbarian Horror",
+    "oracleText": "First strike\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has \"{2}{B}, {T}: Destroy target red creature.\"",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "First strike",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "111",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [],
+       "grantText": [
+        "{2}{B}, {T}: Destroy target red creature."
+       ],
+       "colors": [
+        "B"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "608e11b2-9636-48a0-8705-f5ce3bc98117",
+    "oracleId": "2fd1707b-917c-4842-a5c6-dfffbedcf918",
+    "name": "Possessed Centaur",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Centaur Horror",
+    "oracleText": "Trample\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has \"{2}{B}, {T}: Destroy target green creature.\"",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Trample",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "137",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [],
+       "grantText": [
+        "{2}{B}, {T}: Destroy target green creature."
+       ],
+       "colors": [
+        "B"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5d9dfae5-63f6-401a-9dec-afe838190824",
+    "oracleId": "9bf9870e-32a3-494c-bd42-f9f013463619",
+    "name": "Possessed Nomad",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Nomad Horror",
+    "oracleText": "Vigilance\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has \"{2}{B}, {T}: Destroy target white creature.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Vigilance",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "13",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [],
+       "grantText": [
+        "{2}{B}, {T}: Destroy target white creature."
+       ],
+       "colors": [
+        "B"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4b9ae607-e0bc-4415-ad58-65944848bbe9",
+    "oracleId": "7e86d4a6-e4cd-418a-8bbc-72cdad753e3a",
+    "name": "Relic Vial",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "{2}, {T}, Sacrifice a creature: Draw a card.\nAs long as you control a Cleric, this artifact has \"Whenever a creature you control dies, each opponent loses 1 life and you gain 1 life.\"",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "250",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}, Sacrifice a creature: Draw a card.",
+       "costText": "{2}, {T}, Sacrifice a creature",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Cleric"
+         }
+        },
+        "min": 1
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "Whenever a creature you control dies, each opponent loses 1 life and you gain 1 life."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "2c1dbad4-1105-4426-8d4d-a30f6fa95ce8",
+    "oracleId": "a5dabc98-0db9-4b4f-b2d2-f74dbd022d22",
+    "name": "Repentant Vampire",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Vampire",
+    "oracleText": "Flying\nWhenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature.\nThreshold — As long as there are seven or more cards in your graveyard, this creature is white and has \"{T}: Destroy target black creature.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "157",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "damagedBySelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "{T}: Destroy target black creature."
+       ],
+       "colors": [
+        "W"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2d52ea1e-5b66-47c7-9a6d-95f5996565d8",
+    "oracleId": "03af4b10-900e-4013-bd5d-dd8d132d50fb",
+    "name": "Sanguine Spy",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Vampire Rogue",
+    "oracleText": "Menace, lifelink\n{1}, Sacrifice another creature: Surveil 1. (Look at the top card of your library. You may put that card into your graveyard.)\nAt the beginning of your end step, if there are five or more mana values among cards in your graveyard, you may pay 2 life. If you do, draw a card.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Surveil",
+     "Lifelink",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "93",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, if there are five or more mana values among cards in your graveyard, you may pay 2 life. If you do, draw a card.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payLife": 2,
+       "ifState": {
+        "condition": {
+         "kind": "count",
+         "count": {
+          "kind": "cards",
+          "zones": [
+           "graveyard"
+          ],
+          "whose": "you",
+          "card": {},
+          "measure": "distinctMv"
+         },
+         "min": 5
+        }
+       }
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}, Sacrifice another creature: Surveil 1.",
+       "costText": "{1}, Sacrifice another creature",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 1,
+          "surveil": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d5bf8cf0-419a-4dc9-9342-aad55c1af05a",
+    "oracleId": "c15cad77-e70f-42cc-a9f5-50e1fd8c9c96",
+    "name": "Shoreline Looter",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Rat Rogue",
+    "oracleText": "This creature can't be blocked.\nThreshold — Whenever this creature deals combat damage to a player, draw a card. Then discard a card unless there are seven or more cards in your graveyard.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "70",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Threshold — Whenever this creature deals combat damage to a player, draw a card. Then discard a card unless there are seven or more cards in your graveyard.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1,
+          "ifGraveyard": {
+           "types": [],
+           "atLeast": 7,
+           "not": true
+          },
+          "drawFirst": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBeBlocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bed1e957-3df1-4640-9980-783817826602",
+    "oracleId": "347a5faa-5656-4a36-af44-ab5a3ed267f4",
+    "name": "Snooping Newsie",
+    "manaCost": "{U}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Rogue",
+    "oracleText": "When this creature enters, mill two cards. (Put the top two cards of your library into your graveyard.)\nAs long as there are five or more mana values among cards in your graveyard, this creature gets +1/+1 and has lifelink.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "222",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, mill two cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "cards",
+         "zones": [
+          "graveyard"
+         ],
+         "whose": "you",
+         "card": {},
+         "measure": "distinctMv"
+        },
+        "min": 5
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [
+        "lifelink"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "525d742f-dadb-4a59-b70d-3b328bf99cca",
+    "oracleId": "72bdc7ba-2906-436d-8405-6a8a3335fdae",
+    "name": "Stormsurge Kraken",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Kraken",
+    "oracleText": "Hexproof\nLieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature becomes blocked, you may draw two cards.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Hexproof",
+     "Lieutenant"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "122",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "commander": true,
+          "owned": true
+         }
+        },
+        "min": 1
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": [],
+       "grantText": [
+        "Whenever ~ becomes blocked, you may draw two cards."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8d9b9847-7ef7-4fcc-ba16-8f2859d53fe6",
+    "oracleId": "5a499546-eab4-40e7-8f7b-4d318aa25810",
+    "name": "Strange Augmentation",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+1.\nDelirium — Enchanted creature gets an additional +2/+2 as long as there are four or more card types among cards in your graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Delirium",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "emn",
+    "collectorNumber": "105",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": 2,
+       "ifHost": {
+        "cond": {
+         "kind": "count",
+         "count": {
+          "kind": "graveyardTypes"
+         },
+         "min": 4
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4d757ec3-c15f-4d6e-8e18-36ebae985448",
+    "oracleId": "dc5cb229-82c9-4a87-9a10-490350cbdfc0",
+    "name": "Swirling Sandstorm",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Threshold — Swirling Sandstorm deals 5 damage to each creature without flying if there are seven or more cards in your graveyard.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "102",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "damageGroup",
+       "amount": 5,
+       "permanents": [
+        {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "withoutKeyword": "flying"
+        }
+       ],
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bf86c5f2-0caf-48ca-b7ad-a1cdcd014539",
+    "oracleId": "0d6be8a4-b05b-40fb-a653-5aabf71809e0",
+    "name": "Syndicate Infiltrator",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Vampire Wizard",
+    "oracleText": "Flying\nAs long as there are five or more mana values among cards in your graveyard, this creature gets +2/+2.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "226",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "cards",
+         "zones": [
+          "graveyard"
+         ],
+         "whose": "you",
+         "card": {},
+         "measure": "distinctMv"
+        },
+        "min": 5
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "347d883c-84ab-4547-813b-f4385366fbce",
+    "oracleId": "6944092f-22c6-4b65-840d-8c1b70883127",
+    "name": "Tainted Indulgence",
+    "manaCost": "{U}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Draw two cards. Then discard a card unless there are five or more mana values among cards in your graveyard.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "227",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "discardChoose",
+       "count": 1,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 5,
+        "distinct": "manaValues",
+        "not": true
+       },
+       "drawFirst": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e3426d58-ff4d-482d-bc78-99b67c55c6d1",
+    "oracleId": "60e7517f-7cc5-4073-9f2c-3e6acb891128",
+    "name": "Taste for Mayhem",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+0.\nHellbent — Enchanted creature gets an additional +2/+0 as long as you have no cards in hand.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant",
+     "Hellbent"
+    ],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "127",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": 0
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": 0,
+       "ifHost": {
+        "cond": {
+         "kind": "player",
+         "whose": "you",
+         "stat": "hand",
+         "max": 0
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1a39f909-7114-4482-8302-b2a56ca9f556",
+    "oracleId": "32b0fc43-b5ce-4869-a780-946289305e5a",
+    "name": "Teroh's Vanguard",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Human Nomad",
+    "oracleText": "Flash\nThreshold — As long as there are seven or more cards in your graveyard, this creature has \"When this creature enters, creatures you control gain protection from black until end of turn.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Threshold",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "tor",
+    "collectorNumber": "19",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "When ~ enters, creatures you control gain protection from black until end of turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "623cc141-0f75-4e67-b852-6c144d98e619",
+    "oracleId": "52ad1a31-3ad8-4ead-ba77-675cad7e4a14",
+    "name": "Thermal Blast",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Thermal Blast deals 3 damage to target creature.\nThreshold — Thermal Blast deals 5 damage instead if there are seven or more cards in your graveyard.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "224",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7,
+        "not": true
+       }
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 7
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "44b0d83b-cc41-4f82-892c-ef6d3293228a",
+    "oracleId": "33f4fcd5-4eea-4146-a564-da5511a8ee0a",
+    "name": "Thought Shucker",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Rat Rogue",
+    "oracleText": "Threshold — {1}{U}: Put a +1/+1 counter on this creature and draw a card. Activate only if there are seven or more cards in your graveyard and only once.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "77",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Threshold — {1}{U}: Put a +1/+1 counter on this creature and draw a card. Activate only if there are seven or more cards in your graveyard and only once.",
+       "costText": "{1}{U}",
+       "cost": {
+        "mana": "{1}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "onlyOnce": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "77b459cb-994c-430d-b0a6-59a8dd20adbd",
+    "oracleId": "c9dd2bf5-32e0-47f7-9a49-501c262d745b",
+    "name": "Traverse the Ulvenwald",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\nDelirium — If there are four or more card types among cards in your graveyard, instead search your library for a creature or land card, reveal it, put it into your hand, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "inr",
+    "collectorNumber": "221",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [
+        "land"
+       ],
+       "to": "hand",
+       "reveal": true,
+       "basic": true,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes",
+        "not": true
+       }
+      },
+      {
+       "type": "shuffle",
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes",
+        "not": true
+       }
+      },
+      {
+       "type": "search",
+       "types": [
+        "creature",
+        "land"
+       ],
+       "to": "hand",
+       "reveal": true,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       }
+      },
+      {
+       "type": "shuffle"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a00562ae-b8b4-4f8f-8ea8-15d20568997d",
+    "oracleId": "1d33d49f-ba12-4bf6-878b-04cee5d5b48d",
+    "name": "Treacherous Vampire",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Vampire",
+    "oracleText": "Flying\nWhenever this creature attacks or blocks, sacrifice it unless you exile a card from your graveyard.\nThreshold — As long as there are seven or more cards in your graveyard, this creature gets +2/+2 and has \"When this creature dies, you lose 6 life.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "75",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks or blocks, sacrifice it unless you exile a card from your graveyard.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "exileGraveyard": {}
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": [],
+       "grantText": [
+        "When ~ dies, you lose 6 life."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c9647726-302b-4fc4-91d7-2aa0bba0b653",
+    "oracleId": "59681998-c395-4d37-a419-2a78cf894506",
+    "name": "Treacherous Werewolf",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Werewolf Minion",
+    "oracleText": "Threshold — As long as there are seven or more cards in your graveyard, this creature gets +2/+2 and has \"When this creature dies, you lose 4 life.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "76",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": [],
+       "grantText": [
+        "When ~ dies, you lose 4 life."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "08076c82-edb6-4c3c-abda-3d3ad7bdd78f",
+    "oracleId": "63394e24-a456-4cc6-9885-8c62447b050a",
+    "name": "Tyrant's Familiar",
+    "manaCost": "{5}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying, haste\nLieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature attacks, it deals 7 damage to target creature defending player controls.\"",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying",
+     "Haste",
+     "Lieutenant"
+    ],
+    "commanderLegality": "legal",
+    "set": "cm2",
+    "collectorNumber": "125",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "commander": true,
+          "owned": true
+         }
+        },
+        "min": 1
+       },
+       "power": 2,
+       "toughness": 2,
+       "keywords": [],
+       "grantText": [
+        "Whenever ~ attacks, it deals 7 damage to target creature defending player controls."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4e879386-b1f8-4f2a-9820-6e1291746f88",
+    "oracleId": "b23cba46-6ed2-442d-bc39-7c4933f6b083",
+    "name": "Unholy Heat",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Unholy Heat deals 2 damage to target creature or planeswalker.\nDelirium — Unholy Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "182",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes",
+        "not": true
+       }
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 6,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       },
+       "suite": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c75772e5-257e-4b08-90a4-492a43f229b3",
+    "oracleId": "9bb66d53-a83c-4313-91c3-4df09c248558",
+    "name": "Vigilant Sentry",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Nomad",
+    "oracleText": "Threshold — As long as there are seven or more cards in your graveyard, this creature gets +1/+1 and has \"{T}: Target attacking or blocking creature gets +3/+3 until end of turn.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Threshold"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "33",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [],
+         "whose": "you"
+        },
+        "min": 7
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [],
+       "grantText": [
+        "{T}: Target attacking or blocking creature gets +3/+3 until end of turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0277c1ba-eae4-442b-8b80-20869ba20568",
+    "oracleId": "30b54308-73c7-4352-a62c-10f69ab6ff22",
+    "name": "Villainous Ogre",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Ogre Warrior",
+    "oracleText": "This creature can't block.\nAs long as you control a Demon, this creature has \"{B}: Regenerate this creature.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Regenerate"
+    ],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "148",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "block": true
+      },
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "you",
+          "subtype": "Demon"
+         }
+        },
+        "min": 1
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "grantText": [
+        "{B}: Regenerate ~."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a47c968b-1edd-45ac-a67c-311647e7e2fc",
+    "oracleId": "0ef80a38-f464-4d1f-9e81-d4087d6ecc9b",
+    "name": "Violent Urge",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gets +1/+0 and gains first strike until end of turn.\nDelirium — If there are four or more card types among cards in your graveyard, that creature gains double strike until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "164",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 1,
+       "toughness": 0,
+       "keywords": [
+        "first strike"
+       ]
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "double strike"
+       ],
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0b7ba428-5a35-4062-8e16-39eb927cb316",
+    "oracleId": "cf8bc2e3-2f22-45d3-9810-bc039202f41c",
+    "name": "Whispers of Emrakul",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Target opponent discards a card at random.\nDelirium — If there are four or more card types among cards in your graveyard, that player discards two cards at random instead.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "emn",
+    "collectorNumber": "114",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "random": true,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes",
+        "not": true
+       }
+      },
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 2,
+       "random": true,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3a419ba1-7bd3-48e3-8f88-d9f833b25d6d",
+    "oracleId": "79ab207f-e7ff-4236-b260-5a109a73fbed",
+    "name": "Zealot's Conviction",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature\nEnchanted creature gets +1/+1.\nCorrupted — As long as an opponent has three or more poison counters, enchanted creature gets an additional +1/+0 and has first strike.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant",
+     "Corrupted",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "one",
+    "collectorNumber": "39",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "first strike"
+       ],
+       "power": 1,
+       "toughness": 0,
+       "ifHost": {
+        "cond": {
+         "kind": "player",
+         "whose": "opponent",
+         "stat": "playerCounter",
+         "counter": "poison",
+         "min": 3
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -80,10 +80,10 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damageSelf", each: parsePermanentFilter(m[1]!)! });
     return true;
   }
-  if (((c.pendingKicked !== null && c.pendingKicked === result.effects.length) || (c.pendingDesignation && c.pendingDesignation.from === result.effects.length)) &&
+  if (((c.pendingKicked !== null && c.pendingKicked === result.effects.length) || (c.pendingDesignation && c.pendingDesignation.from === result.effects.length) || (c.pendingGraveyard && c.pendingGraveyard.from === result.effects.length)) &&
     (m = new RegExp(`^(?:~|it|this \\w+) deals ${NUM} damage(?: to that (?:creature|permanent|player))?$`, "i").exec(s)) &&
     result.effects.slice(c.previousStart, c.sentenceStart).some((e) => e.type === "damage" && (typeof e.target === "number" || e.target === "you"))) {
-    // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » : mêmes victimes que la phrase remplacée.
+    // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » ; Thermal Blast, Fiery Impulse (seuil, maîtrise des sorts) : « ~ deals 5 damage instead » : mêmes victimes que la phrase remplacée.
     const old = result.effects.slice(c.previousStart, c.sentenceStart).find((e) => e.type === "damage")! as Extract<Effect, { type: "damage" }>;
     result.effects.push({ type: "damage", target: old.target, amount: amount(m[1]!) });
     return true;

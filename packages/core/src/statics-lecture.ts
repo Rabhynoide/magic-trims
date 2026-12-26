@@ -1015,7 +1015,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // The Fourth Doctor : « Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token. »
   // The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." »
   if ((m = /^once (each turn|during each of your turns), you may play an? historic land or cast an? historic (permanent )?spell from (the top of your library|your graveyard)(?:\. (when you do, .+?|if you do, it gains "if (?:this permanent|~) would leave the battlefield, exile it instead of putting it anywhere else\.?"))?$/i.exec(l))) {
-    const once = /your turns/i.test(m[1]!) ? ("yourTurn" as const) : ("turn" as const);
+    const once = /your turns/i.test(m[1]!) ? ("yourTurn" as const) : ("turn");
     const rider = m[4];
     if (/top/i.test(m[3]!)) {
       if (m[2] || (rider && !/^when you do, /i.test(rider))) return null;
@@ -1267,12 +1267,20 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const condition = parseStaticCondition(m[1]!);
     return condition ? { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: [], notCreature: true } : null;
   }
+  // Possessed Aven, Repentant Vampire : « As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has "…" » (couche 5 pour la couleur).
+  if ((m = /^as long as ([^,]+), (?:~|it) (?:(gets [+-]\d+\/[+-]\d+)(?:,| and) )?is (white|blue|black|red|green)(?:,? and (has .+))?$/i.exec(l))) {
+    const condition = parseStaticCondition(m[1]!);
+    const reste = [m[2], m[4]].filter(Boolean).join(" and ");
+    const inner = !condition ? null : reste ? parseStaticLine(`as long as ${m[1]!}, ~ ${reste}`, opts) : ({ kind: "conditionalSelf" as const, condition, power: 0, toughness: 0, keywords: [] as string[] });
+    if (inner?.kind === "conditionalSelf") return { ...inner, colors: [COLOR_WORDS[m[3]!.toLowerCase()]!] };
+  }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
-  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't|can attack) .+)?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't) .+?|attacks each combat if able))?|has .+?|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't|can attack) .+|attacks each combat if able))?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
-    const gr = grant(grantText);
-    if (condition && gr && !gr.perCount) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.addTypes ? { addTypes: gr.addTypes } : {}) };
+    const q = /"$/.test(grantText) ? quotedGrants(grantText) : null;
+    const gr = q ? (q.rest ? grant(q.rest) : { keywords: [], power: 0, toughness: 0 }) : grant(grantText);
+    if (condition && gr && !gr.perCount) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.addTypes ? { addTypes: gr.addTypes } : {}), ...(q ? { grantText: q.quotes } : {}) };
     return null;
   }
   // Caractéristique définie (604.3, 7a) : « ~'s power and toughness are each equal to … », « ~'s power is equal to … » (Serra Avatar : « your life total » ;
@@ -1631,11 +1639,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Caduceus : « As long as you have 30 or more life, equipped creature gets +5/+5 … » ; Abzan Runemark : « Enchanted creature has vigilance as long as you
   // control a black or green permanent » ; Favorable Destiny : « … as long as it's white » (l'hôte). Le pronom « it » ne désigne que l'hôte.
   {
-    const devant = /^as long as ([^,]+), ((?:equipped|enchanted) creature (?:gets?|has|can't be blocked)\b.*)$/i.exec(l);
-    const derriere = devant ? null : /^((?:equipped|enchanted) creature (?:gets?|has|can't be blocked)\b[^."]*?) as long as ([^."]+)$/i.exec(l);
+    const devant = /^as long as ([^,]+), ((?:equipped|enchanted) creature (?:gets?|has|can't be blocked|can't block|can't attack)\b.*)$/i.exec(l);
+    const derriere = devant ? null : /^((?:equipped|enchanted) creature (?:gets?|has|can't be blocked|can't block|can't attack)\b[^."]*?) as long as ([^."]+)$/i.exec(l);
     const [corps, texte] = devant ? [devant[2]!, devant[1]!] : derriere ? [derriere[1]!, derriere[2]!] : [undefined, ""];
     const hote = !devant ? /^it's (attacking|legendary|white|blue|black|red|green|an? (?:artifact|enchantment))$/i.exec(texte)?.[1]?.toLowerCase().replace(/^an? /, "") : undefined;
-    const partie = !hote && /^(?:you|an opponent|~|this (?:equipment|aura)) /i.test(texte) && !/\b(?:its?|equipped|enchanted)\b/i.test(texte) ? parseStaticCondition(texte.replace(/^this (?:equipment|aura)\b/i, "~")) : null;
+    const partie = !hote && /^(?:you|an opponent|~|this (?:equipment|aura)|there (?:are|is)) /i.test(texte) && !/\b(?:its?|equipped|enchanted)\b/i.test(texte) ? parseStaticCondition(texte.replace(/^this (?:equipment|aura)\b/i, "~")) : null;
     const ifHost = partie ? { cond: partie } : !hote ? null : hote === "attacking" ? { attacking: true } : hote === "legendary" ? { supertype: "Legendary" } : COLOR_WORDS[hote] ? { color: COLOR_WORDS[hote]! } : { type: hote };
     const inner = corps && ifHost ? parseStaticLine(corps, opts) : null;
     if (inner?.kind === "attached" && ifHost && !inner.ifHost && !inner.perCount) return { ...inner, ifHost };

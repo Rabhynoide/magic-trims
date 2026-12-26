@@ -702,6 +702,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     sorcery = true;
     body = body.replace(/\s*Activate only if (?:~|this permanent) is attached to a creature and only as a sorcery\.?$/i, "");
   }
+  // Thought Shucker : « Activate only if there are seven or more cards in your graveyard and only once. » ; Battlefield Scrounger : « Activate only once each turn and only if … » : deux restrictions lues l'une après l'autre.
+  body = body.replace(/(\s*)Activate only if (.+?) and only once(?: each turn)?\.?$/i, (all, sp: string, cond: string) => `${sp}Activate only if ${cond}. Activate only once${/each turn/i.test(all) ? " each turn" : ""}.`).replace(/(\s*)Activate only once each turn and only if (.+?)\.?$/i, "$1Activate only if $2. Activate only once each turn.");
   // Gaea's Touch : « Activate only as a sorcery and only once each turn. »
   if (/\s*Activate only as a sorcery and only once each turn\.?$/i.test(body)) {
     sorcery = true;
