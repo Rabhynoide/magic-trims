@@ -32,7 +32,7 @@ async function fauxServeur(app: ElectronApplication): Promise<() => Promise<{ na
       ipcMain.handle(nom, (_e, ...a) => (f as (...x: unknown[]) => unknown)(...a));
     };
     remplacer("central:listDecks", () => ok([]));
-    remplacer("central:campagneCollection", () => ok(collection));
+    remplacer("central:campagne", (_c: unknown, appel: { type: string }) => ok(appel.type === "collection" ? collection : null));
     remplacer("central:campagneListDecks", () => ok(Object.values(g.decksCampagne).map((d) => ({ id: d.id, name: d.name, updatedAt: d.updatedAt, deleted: false }))));
     remplacer("central:campagneGetDeck", (_c: unknown, id: string) => ok({ ...g.decksCampagne[id]!, deleted: false }));
     remplacer("central:campagnePutDeck", (_c: unknown, deck: { id: string; name: string; text: string; deck: { cards: { quantity: number }[] }; updatedAt: number }) => {
@@ -59,7 +59,7 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   await page.reload();
   const decks = await fauxServeur(app);
   await page.getByTestId("espace-campagne").click();
-  await page.getByRole("tab", { name: "Decks" }).click();
+  await page.getByTestId("campagne-decks").click();
   await expect(page.getByText("Aucun deck de Campagne")).toBeVisible();
   await page.getByTestId("creer-deck-campagne").click();
 

@@ -304,6 +304,18 @@ ipcMain.handle("cards:searchPage", (_e, request: Partial<CardSearchRequest> | nu
   return cachedSearch({ query, order: order!, page: page!, ...(typeof lang === "string" && /^[a-z]{2,3}$/.test(lang) ? { lang } : {}) });
 });
 
+/** Toutes les impressions d'une édition (classeur de la Campagne) : au plus 8 pages de 175 cartes, gardées en cache. */
+ipcMain.handle("cards:edition", async (_e, code: unknown): Promise<CardData[]> => {
+  if (typeof code !== "string" || !/^[a-z0-9]{2,6}$/i.test(code)) return [];
+  const cards: CardData[] = [];
+  for (let page = 1; page <= 8; page++) {
+    const r = await cachedSearch({ query: `e:${code} include:extras`, order: "released", page, unique: "prints" });
+    cards.push(...r.cards);
+    if (!r.more) break;
+  }
+  return cards;
+});
+
 ipcMain.handle("cards:prints", async (_e, oracleId: unknown): Promise<CardData[]> => {
   if (typeof oracleId !== "string" || !/^[0-9a-f-]{36}$/i.test(oracleId)) return [];
   const cards: CardData[] = [];
@@ -426,7 +438,6 @@ ipcMain.handle(
     central(() => syncAccountDecks(centralClient(conn), local)),
 );
 ipcMain.handle("central:listDecks", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDecks()));
-ipcMain.handle("central:campagneCollection", (_e, conn: CentralConnection) => central(() => centralClient(conn).campagneCollection()));
 ipcMain.handle("central:campagneListDecks", (_e, conn: CentralConnection) => central(() => centralClient(conn).listCampagneDecks()));
 ipcMain.handle("central:campagneGetDeck", (_e, conn: CentralConnection, id: string) => central(() => centralClient(conn).getCampagneDeck(id)));
 ipcMain.handle("central:campagnePutDeck", (_e, conn: CentralConnection, deck: ShareDeckInput & { updatedAt: number }) =>
@@ -487,6 +498,28 @@ ipcMain.handle("central:uploadTranslations", (_e, conn: CentralConnection, lang:
   }),
 );
 
+/** Mode Campagne : tout passe par une seule route, avec des paramètres vérifiés ici (le serveur re-vérifie tout). */
+ipcMain.handle("central:campagne", (_e, conn: CentralConnection, appel: unknown) =>
+  central(async () => {
+    const a = (appel ?? {}) as Record<string, unknown>;
+    const texte = (k: string, max = 200) => {
+      const v = a[k];
+      if (typeof v !== "string" || v.length > max) throw new Error("Demande illisible.");
+      return v;
+    };
+    const client = centralClient(conn);
+    switch (a.type) {
+      case "etat": return client.campagneEtat();
+      case "collection": return client.campagneCollection();
+      case "boutique": return client.campagneBoutique();
+      case "depart": return client.campagneDepart(texte("opId", 100), texte("preconId"));
+      case "booster": return client.campagneAcheterBooster(texte("opId", 100), typeof a.edition === "string" && a.edition ? texte("edition", 20) : undefined);
+      case "carte": return client.campagneAcheterCarte(texte("opId", 100), texte("nom"), texte("edition", 20), texte("numero", 20));
+      case "precon": return client.campagneAcheterPrecon(texte("opId", 100), texte("preconId"));
+      default: throw new Error("Demande inconnue.");
+    }
+  }),
+);
 ipcMain.handle("central:listGames", (_e, conn: CentralConnection) => central(() => centralClient(conn).listGames()));
 ipcMain.handle("central:heartbeatMembers", (_e, conn: CentralConnection, active: boolean) => central(() => centralClient(conn).heartbeatMembers(active)));
 ipcMain.handle("central:listTables", (_e, conn: CentralConnection) => central(() => centralClient(conn).listTables()));
