@@ -87,6 +87,8 @@ export interface GameRecord {
   /** Le résultat a déjà été remis à `onGameOver` (ou à `onBotGame`). */
   reported?: boolean;
   /** Partie Campagne : résultat déclaré au serveur (`paiements` : ce qu'il a versé ; absent tant que ce n'est pas fait). */
+  /** Table Campagne : joueurs qui ont choisi de conceder (le moteur marque aussi « parti » tout joueur éliminé, ce qui n'est pas un abandon). */
+  conceders?: PlayerId[];
   campagne?: { resultat: ResultatCampagne; gains?: { playerId: PlayerId; issue: IssueCampagne; pieces: number }[] };
   /** Un instantané au début de chaque tour (analyse des parties). */
   timeline?: TurnSnapshot[];
@@ -1382,6 +1384,7 @@ export class GameHost {
     const before = this.game.version;
     this.game = result.state;
     this.recordAction(before, player.id, action);
+    if ((action as { type: string }).type === "concede" && this.record && !(this.record.conceders ??= []).includes(player.id)) this.record.conceders.push(player.id);
     reply(true);
     this.checkGameOver();
     this.broadcastState();
@@ -1600,7 +1603,7 @@ export class GameHost {
     const game = this.game;
     const record = this.record;
     if (!this.options.campaign || !this.config.campagne || !game || !record || record.campagne) return;
-    record.campagne = { resultat: resultatCampagne(this.gameId, game, this.players, vainqueurs, absents) };
+    record.campagne = { resultat: resultatCampagne(this.gameId, game, this.players, vainqueurs, absents, new Set(record.conceders ?? [])) };
     this.changed();
     this.payCampaign();
   }

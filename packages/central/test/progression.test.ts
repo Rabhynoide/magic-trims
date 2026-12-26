@@ -34,6 +34,24 @@ describe("réglages de départ", () => {
   });
 });
 
+describe("remise à zéro de la Campagne seule", () => {
+  it("efface collection, pièces, Elo et decks de Campagne, pas les groupes ni les decks de la Partie libre", () => {
+    const { store, prog } = nouveau();
+    const groupe = store.createGroup("Amis", { guildId: "G1" });
+    prog.choisirDepart("d1", op(), DEPART);
+    prog.verserGains({ id: "g1", joueurs: [{ discordId: "d1", issue: "victoire" }], bots: ["facile"] });
+    expect(prog.etat("d1")).toMatchObject({ commence: true });
+    expect(prog.etat("d1").pieces).toBeGreaterThan(0);
+    store.resetCampagne();
+    expect(prog.etat("d1")).toMatchObject({ commence: false, pieces: 0, cartesEnCollection: 0 });
+    expect(prog.etat("d1").elo.parties).toBe(0);
+    expect(store.listGroups().map((g) => g.id)).toEqual([groupe.id]);
+    // Repartir de zéro : le même compte peut rechoisir un départ, et une ancienne partie peut être payée de nouveau.
+    prog.choisirDepart("d1", op(), DEPART);
+    expect(prog.verserGains({ id: "g1", joueurs: [{ discordId: "d1", issue: "victoire" }], bots: ["facile"] })[0]).toMatchObject({ deja: false });
+  });
+});
+
 describe("compte Campagne", () => {
   it("refuse tout achat avant le départ", () => {
     const { prog } = nouveau();

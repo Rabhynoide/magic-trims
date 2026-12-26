@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type BugReportInput, type GameLogFile, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
-import { announceGame, RESET_CONFIRMATION } from "../src/handler.js";
+import { announceGame, RESET_CAMPAGNE_CONFIRMATION, RESET_CONFIRMATION } from "../src/handler.js";
 
 const servers: CentralServer[] = [];
 afterEach(async () => {
@@ -284,6 +284,16 @@ describe("administration à distance", () => {
     servers.push(server);
     const res = await fetch(`http://127.0.0.1:${server.port}/api/admin/groups`, { headers: { Authorization: "Bearer " } });
     expect(res.status).toBe(403);
+  });
+
+  it("remet la Campagne à zéro seule : decks de la Partie libre et comptes conservés", async () => {
+    const { group, url } = await start();
+    const { client } = await join(url, group.id, "1", "Rémi");
+    await client.shareDeck({ id: "d1", name: "Deck", text: "", deck: deck("A") });
+    expect((await call(url, "fausse", "POST", "reset-campagne", { confirm: RESET_CAMPAGNE_CONFIRMATION })).status).toBe(403);
+    expect((await call(url, "cle-admin", "POST", "reset-campagne", { confirm: RESET_CONFIRMATION })).status).toBe(400);
+    expect((await call(url, "cle-admin", "POST", "reset-campagne", { confirm: RESET_CAMPAGNE_CONFIRMATION })).status).toBe(200);
+    expect((await client.listDecks()).length).toBe(1);
   });
 
   it("remet tout à zéro seulement avec la clé et la phrase de confirmation", async () => {

@@ -241,6 +241,15 @@ export class CentralStore {
     this.create();
   }
 
+  /**
+   * Efface seulement les données de la Campagne (collection, pièces, Elo, parties payées, decks de Campagne) :
+   * groupes, comptes, decks de la Partie libre, historique et traductions ne bougent pas.
+   */
+  resetCampagne(): void {
+    for (const table of [...PROGRESSION_TABLES, "campagne_decks"]) this.sql.script(`DROP TABLE IF EXISTS ${table}`);
+    this.create();
+  }
+
   createGroup(name: string, discord: { guildId: string; roleId?: string }): GroupInfo {
     const group = { id: crypto.randomUUID(), name: name.trim() || "Mes amis" };
     this.sql.run(

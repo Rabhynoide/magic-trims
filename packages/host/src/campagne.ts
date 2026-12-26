@@ -50,7 +50,7 @@ interface JoueurTable {
 
 /**
  * Issue de chaque humain.
- * - Abandon (concession en jeu, ou absent quand la table arrête la partie par vote) : 0 pièce, quoi qu'il arrive ensuite.
+ * - Abandon (concession demandée par le joueur, ou absent quand la table arrête la partie par vote) : 0 pièce, quoi qu'il arrive ensuite.
  * - Partie finie avec vainqueurs : victoire pour eux (équipiers compris), défaite pour les autres.
  * - Partie finie sans vainqueur (tous éliminés ensemble) : défaite pour tous ceux qui n'ont pas abandonné.
  * - Partie arrêtée par vote (`vainqueurs` nul) : s'il ne reste qu'un humain encore en jeu (ni parti, ni éliminé), il gagne ; sinon défaite pour tous.
@@ -61,9 +61,12 @@ export function resultatCampagne(
   players: JoueurTable[],
   vainqueurs: PlayerId[] | null,
   absents: ReadonlySet<PlayerId> = new Set(),
+  conceders: ReadonlySet<PlayerId> = new Set(),
 ): ResultatCampagne {
   const humains = players.filter((p) => !p.isBot && p.account);
-  const abandon = (p: JoueurTable) => absents.has(p.id) || game.players[p.id]?.hasConceded === true;
+  // `hasConceded` est aussi posé par le moteur à tout joueur éliminé (points de vie, bibliothèque vide…) : seule une
+  // concession demandée par le joueur (`conceders`, relevée par l'hôte) est un abandon ; un joueur battu a perdu.
+  const abandon = (p: JoueurTable) => absents.has(p.id) || conceders.has(p.id);
   // Partie arrêtée par vote : le seul humain encore en jeu (ni parti ni éliminé) gagne.
   const eliminated = evaluateOutcome(game).eliminated;
   const enJeu = humains.filter((p) => !abandon(p) && !(p.id in eliminated));

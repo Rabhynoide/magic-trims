@@ -1,0 +1,140 @@
+import { readFileSync } from "node:fs";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _electron as electron, expect, test } from "@playwright/test";
+import { CentralClient, GameClient, indexerBoosters, type CardData, type DonneesBoosters, type PreconPourRecherche, type ResolvedDeck } from "@magic-trims/core";
+import { startServeur } from "../../serveur/src/serveur.js";
+
+const lire = (chemin: string) => JSON.parse(readFileSync(new URL(chemin, import.meta.url), "utf8"));
+const precons = lire("../src/renderer/src/data/precons.json").decks as (PreconPourRecherche & { id: string })[];
+const donneesProgression = () => ({
+  index: indexerBoosters(lire("../../core/src/progression/donnees/editions.json") as DonneesBoosters),
+  precons: precons.map((d) => ({ id: d.id, name: d.name, set: d.set, commanders: d.commanders, cards: d.cards })),
+});
+const CAPTURES = process.env.CAPTURES_DIR ?? "e2e-captures";
+
+const fakeDiscord = (async (url: string | URL | Request, init?: RequestInit) => {
+  const u = String(url);
+  if (u.endsWith("/oauth2/token")) return new Response(JSON.stringify({ access_token: `at-${new URLSearchParams(String(init?.body)).get("code")!.slice(5)}` }));
+  if (u.includes("/guilds/")) return new Response(JSON.stringify({ nick: null, roles: [] }));
+  const id = /Bearer at-(.+)/.exec(String((init?.headers as Record<string, string>).Authorization))![1]!;
+  return new Response(JSON.stringify({ id, username: `user${id}`, global_name: null }));
+}) as typeof fetch;
+
+const carte = (name: string, extra: Partial<CardData> = {}): CardData => ({
+  id: `id-${name}`, oracleId: `oracle-${name}`, name, manaCost: "{1}", manaValue: 1, typeLine: "Artifact", oracleText: "", colors: [], colorIdentity: [], keywords: [],
+  commanderLegality: "legal", set: "tst", collectorNumber: "1", ...extra,
+});
+/** Deck de test aux vrais noms du préconstruit (la collection est vérifiée par nom), sans texte Oracle. */
+function deckDe(id: string): ResolvedDeck {
+  const d = precons.find((x) => x.id === id)!;
+  const ligne = (l: string) => /^(\d+) (.+?)(?: \([a-z0-9]+\) \S+)?$/.exec(l)!;
+  const terrain = /^(Plains|Island|Swamp|Mountain|Forest|Wastes)$/;
+  return {
+    commanders: d.commanders.map((l) => carte(ligne(l)[2]!, { typeLine: "Legendary Creature — Test" })),
+    cards: d.cards.map((l) => {
+      const m = ligne(l);
+      return { card: carte(m[2]!, terrain.test(m[2]!) ? { typeLine: `Basic Land — ${m[2]}`, manaCost: "", manaValue: 0 } : {}), quantity: Number(m[1]) };
+    }),
+  };
+}
+
+// Partie Campagne complète : Alice dans l'appli (deck de Campagne choisi dans le salon), Bruno par le réseau ; Bruno abandonne.
+// Alice voit ses pièces et son Elo à l'écran de fin, le serveur a versé une seule fois.
+test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écran de fin", async () => {
+  test.setTimeout(180_000);
+  await mkdir(CAPTURES, { recursive: true });
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-partie-"));
+  const serveur = await startServeur({
+    port: 0, hostname: "127.0.0.1", dataDir: dossier, maxTables: 1, languesCartes: [], traductionsDeFond: false, trustProxy: false, version: "test",
+    adminKey: "cle-admin-assez-longue-pour-le-test", discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord }, progression: donneesProgression(),
+  });
+  const url = `http://127.0.0.1:${serveur.port}`;
+  const groupe = serveur.store.createGroup("Les amis", { guildId: "G1" });
+  const rejoindre = async (code: string, nom: string) => {
+    const anonyme = new CentralClient({ url });
+    const debut = await anonyme.authStart();
+    await fetch(`${url}/api/auth/callback?state=${new URL(debut.url).searchParams.get("state")}&code=code-${code}`);
+    return anonyme.join(groupe.id, nom, { auth: { state: debut.state, secret: debut.secret } });
+  };
+  const alice = await rejoindre("1", "Alice");
+  const bruno = await rejoindre("2", "Bruno");
+  const prog = serveur.store.progression!;
+  const departs = prog.etat(serveur.store.discordIdOf(alice.member.id)!).departs.map((d) => d.id);
+  const ca = new CentralClient({ url, token: alice.token });
+  const cb = new CentralClient({ url, token: bruno.token });
+  await ca.campagneDepart("a", departs[0]!);
+  await cb.campagneDepart("b", departs[1]!);
+  await ca.putCampagneDeck({ id: "deck-a", name: "Deck d'Alice", text: "", deck: deckDe(departs[0]!), updatedAt: Date.now() });
+  const reglages = { url, token: alice.token, member: alice.member, group: alice.group };
+
+  const app = await electron.launch({ args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${join(dossier, "app")}`, "--no-sandbox"] });
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1280, height: 900 }).catch(() => undefined);
+    await page.evaluate(
+      ([r]) => {
+        localStorage.setItem("magic-trims.campagne", "1");
+        localStorage.setItem("magic-trims.espace", "campagne");
+        localStorage.setItem("magic-trims.central", JSON.stringify(r));
+        localStorage.setItem("magic-trims.animations", "off");
+        localStorage.setItem("magic-trims.cardLang", JSON.stringify("en"));
+      },
+      [reglages],
+    );
+    await page.reload();
+    await page.getByTestId("campagne-parties").click();
+    await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
+    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
+    await expect(page.locator(".chosen-deck")).toContainText("Deck d'Alice");
+    await page.screenshot({ path: join(CAPTURES, "20-salon-campagne.png") });
+
+    const table = serveur.tables.list()[0]!;
+    const b = new GameClient({ url: `ws://127.0.0.1:${serveur.port}/tables/${table.id}`, name: "Bruno", autoReconnect: false, auth: bruno.token });
+    await b.connect();
+    b.setDeck(deckDe(departs[1]!));
+    b.setReady(true);
+    const lancer = page.getByRole("button", { name: "Lancer la partie" });
+    await expect(lancer).toBeEnabled({ timeout: 30_000 });
+    await lancer.click();
+    await expect.poll(() => b.view !== null, { timeout: 30_000 }).toBe(true);
+    await b.act({ type: "keepHand" });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: join(CAPTURES, "21-partie-campagne.png") });
+    await b.act({ type: "concede" });
+    await expect(page.getByTestId("fin-de-partie")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("gains-campagne")).toContainText("+300 pièces", { timeout: 15_000 });
+    await expect(page.getByTestId("elo-campagne")).toContainText("1000 → 1020");
+    await page.screenshot({ path: join(CAPTURES, "22-fin-partie-campagne.png") });
+    expect(prog.etat(serveur.store.discordIdOf(alice.member.id)!).pieces).toBe(300);
+    expect(prog.etat(serveur.store.discordIdOf(bruno.member.id)!).pieces).toBe(0);
+    b.close();
+  } finally {
+    await app.close();
+    await serveur.close();
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
+
+// Activation discrète de la Campagne pour l'essai : Ctrl+Maj+Alt+K montre puis cache l'espace, sans outils de développement.
+test("la Campagne est cachée, le raccourci l'affiche puis la cache", async () => {
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-raccourci-"));
+  const app = await electron.launch({ args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${join(dossier, "app")}`, "--no-sandbox"] });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForSelector("#root *");
+    await page.locator("body").click();
+    await expect(page.getByTestId("espace-campagne")).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+Alt+K");
+    await expect(page.getByTestId("espace-campagne")).toBeVisible({ timeout: 15_000 });
+    await page.waitForSelector("#root *");
+    await page.locator("body").click();
+    await page.keyboard.press("Control+Shift+Alt+K");
+    await expect(page.getByTestId("espace-campagne")).toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    await app.close();
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
