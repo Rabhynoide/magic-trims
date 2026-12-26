@@ -33,6 +33,11 @@ interface SearchOptions {
   weights?: EvalWeights;
   /** Temps de réflexion par décision, en millisecondes (défaut : 3 000). C'est le niveau de difficulté. */
   timeMs?: number;
+  /**
+   * Nombre de manches au plus (défaut : aucune limite, seul le temps compte). Avec `timeMs: Infinity`, la recherche fait
+   * un nombre de calculs fixe : même coup quelle que soit la machine (mesures, `scripts/bots/duel.mts`).
+   */
+  maxRounds?: number;
   /** Coups légaux examinés à un coup (défaut : 24). */
   maxCandidates?: number;
   /** Coups approfondis par des manches (défaut : 6). */
@@ -127,7 +132,8 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
   const untilTurn = g.turn.number + (options.horizonTurns ?? 2);
   const maxActions = options.rolloutActions ?? 150;
   let nextCut = 2;
-  for (let round = 0; Date.now() < deadline; round++) {
+  const maxRounds = options.maxRounds ?? Infinity;
+  for (let round = 0; round < maxRounds && Date.now() < deadline; round++) {
     const world = determinize(g, botId, (baseSeed + round * 104_729) >>> 0);
     freezeState(world);
     const results: [number, number][] = [];
