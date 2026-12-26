@@ -1,0 +1,1560 @@
+{
+ "lot": "couts-supplementaires-1",
+ "titre": "Coûts supplémentaires de lancement, lot 1",
+ "moteur": 258,
+ "cartes": [
+  {
+   "carte": {
+    "id": "cfe118f0-f727-41a6-aaaf-9638fe1dad49",
+    "oracleId": "776341cb-d2ec-423f-9250-92dc8bd8d503",
+    "name": "Bitter Triumph",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, discard a card or pay 3 life.\nDestroy target creature or planeswalker.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "trc",
+    "collectorNumber": "445",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "choice",
+       "options": [
+        {
+         "kind": "discard",
+         "count": 1
+        },
+        {
+         "kind": "payLife",
+         "amount": 3
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4beca2e7-9c6d-493b-b15f-69e483a8dfff",
+    "oracleId": "21695c70-f746-4d77-b6d3-e2713a5c929e",
+    "name": "Bogslither's Embrace",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, blight 1 or pay {3}. (To blight 1, put a -1/-1 counter on a creature you control.)\nExile target creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "94",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "blight",
+       "count": 1,
+       "orMana": "{3}"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1ee98955-4c47-4d45-9377-608dfa755337",
+    "oracleId": "6e760cfe-45b9-4a3f-b2e2-4ca6ec2bd13a",
+    "name": "Bone Shards",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a creature or discard a card.\nDestroy target creature or planeswalker.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "76",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "choice",
+       "options": [
+        {
+         "kind": "sacrificeMany",
+         "count": 1,
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         }
+        },
+        {
+         "kind": "discard",
+         "count": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "488152ce-2048-4ccb-b2d6-b9628958286f",
+    "oracleId": "c4023e1f-26e3-4225-98d0-3d33f6654616",
+    "name": "Caustic Exhale",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, behold a Dragon or pay {1}. (To behold a Dragon, choose a Dragon you control or reveal a Dragon card from your hand.)\nTarget creature gets -3/-3 until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "74",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": -3,
+       "toughness": -3,
+       "keywords": []
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "behold",
+       "subtype": "Dragon",
+       "orMana": "{1}"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dfe4f48d-179a-47d7-aed6-9751dd2f7d8c",
+    "oracleId": "5b0b6c8f-472a-4ee2-8368-3b17a2df498d",
+    "name": "Corpse Cobble",
+    "manaCost": "{U}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, sacrifice any number of creatures.\nCreate an X/X blue and black Zombie creature token with menace, where X is the total power of the sacrificed creatures.\nFlashback {3}{U}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Flashback"
+    ],
+    "commanderLegality": "legal",
+    "set": "mid",
+    "collectorNumber": "214",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "X",
+        "toughness": "X",
+        "colors": [
+         "U",
+         "B"
+        ],
+        "subtypes": [
+         "Zombie"
+        ],
+        "keywords": [
+         "Menace"
+        ],
+        "artifact": false
+       },
+       "tapped": false,
+       "sizeX": {
+        "q": {
+         "sacrificed": "power"
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "sacrificeMany",
+       "count": "any",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "eca092fc-7c67-4a73-989e-5297bbaaea76",
+    "oracleId": "c11e84a1-dbda-429b-8cd6-fd0deaefc689",
+    "name": "Demand Answers",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, sacrifice an artifact or discard a card.\nDraw two cards.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "122",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "choice",
+       "options": [
+        {
+         "kind": "sacrificeMany",
+         "count": 1,
+         "filter": {
+          "types": [
+           "artifact"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         }
+        },
+        {
+         "kind": "discard",
+         "count": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cbb9b357-30be-4239-8fe9-a64f1aed0591",
+    "oracleId": "74de3356-9779-40f9-9881-fe795a1d5bbd",
+    "name": "Dusk Mangler",
+    "manaCost": "{5}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Creature — Horror",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a creature, discard a card, or pay 4 life.\nWhen this creature enters, each opponent sacrifices a creature of their choice, discards a card, and loses 4 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "430",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, each opponent sacrifices a creature of their choice, discards a card, and loses 4 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeMany",
+          "who": "opponents",
+          "count": 1,
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "type": "discardPlayers",
+          "who": "opponents",
+          "count": 1
+         },
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": -4
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7e017ff8-2936-4a1b-bece-00004cfbad06",
+    "oracleId": "c338eedb-9b70-4b77-b5d6-8ea74b7bea3e",
+    "name": "Feed the Cycle",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, forage or pay {B}. (To forage, exile three cards from your graveyard or sacrifice a Food.)\nDestroy target creature or planeswalker.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Forage"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "94",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "choice",
+       "options": [
+        {
+         "kind": "exileGraveyard",
+         "count": 3
+        },
+        {
+         "kind": "sacrificeMany",
+         "count": 1,
+         "filter": {
+          "types": [
+           "artifact"
+          ],
+          "notTypes": [],
+          "subtype": "Food",
+          "controller": "you"
+         }
+        }
+       ],
+       "orMana": "{B}"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "49a21a8f-9c7b-4ae8-8635-f2ee2151c8de",
+    "oracleId": "e47d57dc-2e69-4939-8aec-077595f2ae05",
+    "name": "Final Payment",
+    "manaCost": "{W}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, pay 5 life or sacrifice a creature or enchantment.\nDestroy target creature.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rna",
+    "collectorNumber": "171",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "choice",
+       "options": [
+        {
+         "kind": "payLife",
+         "amount": 5
+        },
+        {
+         "kind": "sacrificeMany",
+         "count": 1,
+         "filter": {
+          "types": [
+           "creature",
+           "enchantment"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a86f3cb2-7822-4c19-bd84-cea177e5b6e9",
+    "oracleId": "18ba355d-a25f-4a5d-b734-11739b0b86af",
+    "name": "Guardian of the Great Door",
+    "manaCost": "{W}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Angel",
+    "oracleText": "As an additional cost to cast this spell, tap four untapped artifacts, creatures, and/or lands you control.\nFlying",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "lci",
+    "collectorNumber": "16",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "56dfdab1-ea3f-4663-a855-a9e72505f85e",
+    "oracleId": "845d80ee-1cd5-437a-90a5-40dcc657d3aa",
+    "name": "Kinsbaile Aspirant",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Creature — Kithkin Citizen",
+    "oracleText": "As an additional cost to cast this spell, behold a Kithkin or pay {2}. (To behold a Kithkin, choose a Kithkin you control or reveal a Kithkin card from your hand.)\nWhenever another creature you control enters, this creature gets +1/+1 until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "21",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another creature you control enters, this creature gets +1/+1 until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "eaded6bf-2db7-4b1d-93cc-4b7b571cd2de",
+    "oracleId": "464749e1-9df2-47d0-8fcd-516f566022b5",
+    "name": "Lethal Sting",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, put a -1/-1 counter on a creature you control.\nDestroy target creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "hou",
+    "collectorNumber": "67",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "blight",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "94e8d6a9-7aa3-4e93-8e4d-e50da7ff09d2",
+    "oracleId": "ce7582a2-e014-41fb-8753-00d29cffc81a",
+    "name": "Lys Alana Dignitary",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elf Advisor",
+    "oracleText": "As an additional cost to cast this spell, behold an Elf or pay {2}. (To behold an Elf, choose an Elf you control or reveal an Elf card from your hand.)\n{T}: Add {G}{G}. Activate only if there is an Elf card in your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "180",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cc8567c6-f409-44d4-a19c-480c6e4abe56",
+    "oracleId": "670cf656-5c72-4d28-b5e6-dc77781dc001",
+    "name": "Minion Missile",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a creature or discard a card.\nDestroy target creature. Minion Missile deals 2 damage to that creature's controller.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "663",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       }
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "choice",
+       "options": [
+        {
+         "kind": "sacrificeMany",
+         "count": 1,
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you"
+         }
+        },
+        {
+         "kind": "discard",
+         "count": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "35bc841a-9a21-4c17-a60a-a3ee01472fcb",
+    "oracleId": "b63e5518-61f3-4cde-a799-5f3ee6aba70b",
+    "name": "Mudbutton Cursetosser",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Creature — Goblin Warlock",
+    "oracleText": "As an additional cost to cast this spell, behold a Goblin or pay {2}. (To behold a Goblin, choose a Goblin you control or reveal a Goblin card from your hand.)\nThis creature can't block.\nWhen this creature dies, destroy target creature an opponent controls with power 2 or less.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "112",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, destroy target creature an opponent controls with power 2 or less.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire de force 2 ou moins",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent",
+           "maxPower": 2
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "block": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5e1b68a4-fb8d-4b59-b049-73505296f775",
+    "oracleId": "784108b9-dc85-4344-8c71-d527c4f850c0",
+    "name": "Necrotic Fumes",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery — Lesson",
+    "oracleText": "As an additional cost to cast this spell, exile a creature you control.\nExile target creature or planeswalker.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "78",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "exilePermanent",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "71d3f64a-ffb9-4f66-91c0-463b5d2d381b",
+    "oracleId": "367ec7c5-8c76-4af6-b941-a3a8c2ff67ff",
+    "name": "Scarscale Ritual",
+    "manaCost": "{1}{U/B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, put a -1/-1 counter on a creature you control.\nDraw two cards.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "175",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "blight",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ec0b99f1-d706-4332-a1c2-86d789919069",
+    "oracleId": "dd8e9f28-39da-4336-9259-0e34358749d9",
+    "name": "Shared Discovery",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, tap four untapped creatures you control.\nDraw three cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "roe",
+    "collectorNumber": "87",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 3
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "tapMany",
+       "count": 4,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "state": "untapped"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e6e37fe8-459c-4992-8ae9-f782cddab2fe",
+    "oracleId": "dcf07f38-422f-46c3-aee9-50540b9c9115",
+    "name": "Silvergill Mentor",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Merfolk Wizard",
+    "oracleText": "As an additional cost to cast this spell, behold a Merfolk or pay {2}. (To behold a Merfolk, choose a Merfolk you control or reveal a Merfolk card from your hand.)\nWhen this creature enters, create a 1/1 white and blue Merfolk creature token.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "69",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, create a 1/1 white and blue Merfolk creature token.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "W",
+            "U"
+           ],
+           "subtypes": [
+            "Merfolk"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "895ac890-608a-47de-8bc8-9337fd2064e8",
+    "oracleId": "762679dd-4345-43c3-929b-15959443aeb0",
+    "name": "Soulbright Seeker",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Creature — Elemental Sorcerer",
+    "oracleText": "As an additional cost to cast this spell, behold an Elemental or pay {2}. (To behold an Elemental, choose an Elemental you control or reveal an Elemental card from your hand.)\n{R}: Target creature you control gains trample until end of turn. If this is the third time this ability has resolved this turn, add {R}{R}{R}{R}.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "157",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{R}: Target creature you control gains trample until end of turn. If this is the third time this ability has resolved this turn, add {R}{R}{R}{R}.",
+       "costText": "{R}",
+       "cost": {
+        "mana": "{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "trample"
+          ]
+         },
+         {
+          "type": "mana",
+          "mana": [
+           "R",
+           "R",
+           "R",
+           "R"
+          ],
+          "ifNthResolution": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "b5c6f502-f11f-4e41-beb8-0843432fa431",
+    "oracleId": "c05d5a51-8e39-4475-9743-1adc60283c5a",
+    "name": "Souls of the Lost",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "As an additional cost to cast this spell, discard a card or sacrifice a permanent.\nFathomless descent — Souls of the Lost's power is equal to the number of permanent cards in your graveyard and its toughness is equal to that number plus 1.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Fathomless descent"
+    ],
+    "commanderLegality": "legal",
+    "set": "lci",
+    "collectorNumber": "121",
+    "duelLegality": "legal",
+    "power": "*",
+    "toughness": "*+1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "ptEquals",
+       "count": {
+        "kind": "graveyard",
+        "types": [
+         "artifact",
+         "creature",
+         "enchantment",
+         "land",
+         "planeswalker",
+         "battle"
+        ],
+        "whose": "you",
+        "anyOf": true
+       },
+       "only": "power",
+       "toughnessPlus": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "96fff700-af02-4861-b7ed-be9950e69bf1",
+    "oracleId": "bd3e55cf-ffca-402c-91ea-2420035a9dd1",
+    "name": "Surge of Strength",
+    "manaCost": "{R}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, discard a red or green card.\nTarget creature gains trample and gets +X/+0 until end of turn, where X is that creature's mana value.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "all",
+    "collectorNumber": "109",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "trample"
+       ],
+       "x": {
+        "amount": {
+         "q": {
+          "manaValueOf": 0
+         }
+        },
+        "power": true,
+        "toughness": false
+       }
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "discard",
+       "count": 1,
+       "colors": [
+        "R",
+        "G"
+       ]
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "75ca003f-dc03-4533-a245-fde836aab5eb",
+    "oracleId": "be1015a7-2ace-4b97-8884-202abae8401b",
+    "name": "Vicious Betrayal",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, sacrifice any number of creatures.\nTarget creature gets +2/+2 until end of turn for each creature sacrificed this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "60",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "x": {
+        "amount": {
+         "q": {
+          "thisWay": {
+           "from": "battlefield",
+           "to": "graveyard",
+           "types": [
+            "Creature"
+           ]
+          }
+         },
+         "times": 2
+        },
+        "power": true,
+        "toughness": true
+       }
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "sacrificeMany",
+       "count": "any",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "01522fec-9136-4fa6-91a3-370a8bb08b42",
+    "oracleId": "dd1a4219-437b-494f-ae0e-1d3181ffcd63",
+    "name": "Wild Unraveling",
+    "manaCost": "{U}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, blight 2 or pay {1}. (To blight 2, put two -1/-1 counters on a creature you control.)\nCounter target spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "84",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "blight",
+       "count": 2,
+       "orMana": "{1}"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  }
+ ]
+}

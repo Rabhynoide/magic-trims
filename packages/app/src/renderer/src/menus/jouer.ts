@@ -54,8 +54,8 @@ export function manaItems(view: GameView, card: CardView): MenuItem[] {
 }
 
 /** Les cartes choisies pour chaque coût supplémentaire (601.2b), ou « or pay {N} » à la place ; `null` si le joueur annule. */
-async function chooseExtraCosts(title: string, name: string, id: string, costs: AdditionalCost[], x: number | undefined): Promise<{ cards?: string[]; mana?: boolean }[] | null> {
-  const out: { cards?: string[]; mana?: boolean }[] = [];
+async function chooseExtraCosts(title: string, name: string, id: string, costs: AdditionalCost[], x: number | undefined): Promise<{ cards?: string[]; mana?: boolean; option?: number }[] | null> {
+  const out: { cards?: string[]; mana?: boolean; option?: number }[] = [];
   for (const cost of costs) {
     if (cost.orMana) {
       const pick = await ui.chooseModes(`${title} : coût supplémentaire`, [extraCostLabel(cost), `Payer ${cost.orMana} à la place`], 1, 1);
@@ -65,11 +65,21 @@ async function chooseExtraCosts(title: string, name: string, id: string, costs: 
         continue;
       }
     }
-    const spec = extraCostSpec(cost);
-    const times = "count" in cost ? (cost.count === "X" ? x ?? 0 : cost.count ?? 1) : 1;
-    const cards = spec ? await ui.chooseCards(name, id, spec, times, times) : [];
+    // « A ou B » : le joueur choisit d'abord l'option payée (601.2b).
+    let option: number | undefined;
+    let paid: AdditionalCost = cost;
+    if (cost.kind === "choice") {
+      const pick = await ui.chooseModes(`${title} : coût supplémentaire`, cost.options.map(extraCostLabel), 1, 1);
+      if (!pick) return null;
+      option = pick[0]!;
+      paid = cost.options[option]!;
+    }
+    const spec = extraCostSpec(paid);
+    const times = "count" in paid ? (paid.count === "X" ? x ?? 0 : paid.count === "any" ? 0 : paid.count ?? 1) : 1;
+    // « Any number of » : de zéro à tous les permanents.
+    const cards = spec ? await ui.chooseCards(name, id, spec, times, "count" in paid && paid.count === "any" ? 99 : times) : [];
     if (!cards) return null;
-    out.push({ cards });
+    out.push({ cards, ...(option !== undefined ? { option } : {}) });
   }
   return out;
 }

@@ -387,8 +387,21 @@ export function parseEscalate(line: string): NonNullable<SpellEffects["escalate"
 }
 
 /** Le coût supplémentaire lu (« exile a creature card from your graveyard », « sacrifice a creature or pay {2} ») ; `null` si non compris. */
-export function parseAdditionalCost(text: string): AdditionalCost | null {
+export function parseAdditionalCost(text: string, uneOption = false): AdditionalCost | null {
   let body = text.trim();
+  // Bone Shards, Dusk Mangler, Souls of the Lost, Final Payment : « sacrifice a creature, discard a card, or pay 4 life » : un seul de ces coûts, au choix (601.2b).
+  const VERBE = "(?:sacrifice|discard|pay|exile|tap|return|reveal|behold|put|blight)";
+  const parts = body.split(new RegExp(`,? or (?=${VERBE} )|, (?=${VERBE} )`, "i"));
+  if (parts.length > 1 && !/^pay (?:\{[^}]+\})+$/i.test(parts[parts.length - 1]!) && !/^pay (?:\{[^}]+\})+$/i.test(parts[0]!)) {
+    const options = parts.map((p) => parseAdditionalCost(p, true));
+    if (options.every((o) => o && !o.orMana && o.kind !== "choice")) return { kind: "choice", options: options as AdditionalCost[] };
+  }
+  // Feed the Cycle : « forage or pay {B} » (701.61 : exiler trois cartes de son cimetière ou sacrifier un Aliment).
+  if (/^forage or pay (?:\{[^}]+\})+$/i.test(body)) {
+    const mana = /(\{.*)$/.exec(body)![1]!;
+    const food = parsePermanentFilter("Food");
+    if (food) return { kind: "choice", options: [{ kind: "exileGraveyard", count: 3 }, { kind: "sacrificeMany", count: 1, filter: { ...food, controller: "you" } }], orMana: mana };
+  }
   let orMana: string | undefined;
   let mm: RegExpExecArray | null;
   if ((mm = /^(.+?) or pay ((?:\{[^}]+\})+)$/i.exec(body))) {
@@ -419,10 +432,14 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
     return withMana({ kind: "exileGraveyard", count: count(mm[1]!)!, ...(mm[2] ? { types: [mm[2].toLowerCase()] } : {}) });
   }
   if ((mm = /^exile (two|three|four|five|\d+) cards from your graveyard$/i.exec(body)) && count(mm[1]!)) return withMana({ kind: "exileGraveyard", count: count(mm[1]!)! });
+  // Surge of Strength : « discard a red or green card » (une carte d'au moins une de ces couleurs).
+  if ((mm = /^discard an? ((?:white|blue|black|red|green)(?: or (?:white|blue|black|red|green))*) card$/i.exec(body))) {
+    return withMana({ kind: "discard", count: 1, colors: mm[1]!.toLowerCase().split(" or ").map((c) => COLORS[c]!) });
+  }
   if ((mm = /^discard (a|an|one|two|three|\d+) (land )?cards?( at random)?$/i.exec(body)) && count(mm[1]!)) {
     const n = count(mm[1]!)!;
     // « discard a card » seul reste lu par `discardCost` (plus haut).
-    if (!(n === 1 && !mm[2] && !mm[3] && !orMana)) return withMana({ kind: "discard", count: n, ...(mm[3] ? { random: true } : {}), ...(mm[2] ? { land: true } : {}) });
+    if (!(n === 1 && !mm[2] && !mm[3] && !orMana && !uneOption)) return withMana({ kind: "discard", count: n, ...(mm[3] ? { random: true } : {}), ...(mm[2] ? { land: true } : {}) });
   }
   if ((mm = /^return (?:a|an) (.+?) you control to its owner's hand$/i.exec(body)) && parsePermanentFilter(mm[1]!)) {
     return withMana({ kind: "bounce", filter: { ...parsePermanentFilter(mm[1]!)!, controller: "you" } });
@@ -432,15 +449,29 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
     const filter = parsePermanentFilter(mm[1]!) ?? parsePermanentFilter(singular(mm[1]!));
     if (filter) return withMana({ kind: "sacrificeMany", count: "X", filter: { ...filter, controller: "you" } });
   }
+  // Corpse Cobble, Vicious Betrayal : « sacrifice any number of creatures » (de zéro à tous ; la suite compte les sacrifiés).
+  if ((mm = /^sacrifice any number of (.+)$/i.exec(body))) {
+    const filter = parsePermanentFilter(mm[1]!) ?? parsePermanentFilter(singular(mm[1]!));
+    if (filter) return withMana({ kind: "sacrificeMany", count: "any", filter: { ...filter, controller: "you" } });
+  }
   if ((mm = /^sacrifice (a|an|one|two|three|\d+) (.+)$/i.exec(body)) && count(mm[1]!)) {
     const n = count(mm[1]!)!;
     const filter = parsePermanentFilter(n > 1 ? mm[2]! : singular(mm[2]!).replace(/^(\w+) or (\w+)$/, "$1 or $2")) ?? (n > 1 ? parsePermanentFilter(singular(mm[2]!)) : null);
     if (filter) return withMana({ kind: "sacrificeMany", count: n, filter: { ...filter, controller: "you" } });
   }
-  if ((mm = /^tap (a|an|one|two|three|\d+) untapped (.+?) you control$/i.exec(body)) && count(mm[1]!)) {
-    const filter = parsePermanentFilter(mm[2]!);
+  if ((mm = /^tap (a|an|one|two|three|four|five|six|seven|eight|\d+) untapped (.+?) you control$/i.exec(body)) && count(mm[1]!)) {
+    const filter = parsePermanentFilter(mm[2]!) ?? parsePermanentFilter(singular(mm[2]!));
     if (filter) return withMana({ kind: "tapMany", count: count(mm[1]!)!, filter: { ...filter, controller: "you", state: "untapped" } });
   }
+  // Necrotic Fumes : « exile a creature you control » (coût : le permanent n'est pas lié au sort).
+  if ((mm = /^exile (?:a|an) (.+?) you control$/i.exec(body)) && parsePermanentFilter(mm[1]!)) {
+    return withMana({ kind: "exilePermanent", filter: { ...parsePermanentFilter(mm[1]!)!, controller: "you" } });
+  }
+  // Lethal Sting, Scarscale Ritual : « put a -1/-1 counter on a creature you control » ; Wild Unraveling : « blight 2 » (701.68a).
+  if ((mm = /^blight (\d+)$/i.exec(body))) return withMana({ kind: "blight", count: parseInt(mm[1]!, 10) });
+  if (/^put a -1\/-1 counter on a creature you control$/i.test(body)) return withMana({ kind: "blight", count: 1 });
+  // Mudbutton Cursetosser, Caustic Exhale, Countersculpt : « behold a Goblin » (701.4a), sans exil.
+  if ((mm = /^behold an? ([A-Z][A-Za-z]+)$/.exec(body))) return withMana({ kind: "behold", subtype: mm[1]! });
   if ((mm = /^pay (\d+) life$/i.exec(body))) return withMana({ kind: "payLife", amount: parseInt(mm[1]!, 10) });
   if ((mm = /^reveal an? ([A-Za-z]+) card from your hand$/i.exec(body))) return withMana({ kind: "reveal", subtype: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() });
   // Champion of the Path : « behold an Elemental and exile it » (701.4a : un permanent que tu contrôles ou une carte de ta main).

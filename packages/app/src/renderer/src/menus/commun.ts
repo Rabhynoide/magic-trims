@@ -56,7 +56,7 @@ export function extraCostLabel(cost: AdditionalCost): string {
     case "bounce":
       return `Renvoyer en main ${cost.count === "X" ? "X ×" : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "sacrificeMany":
-      return `Sacrifier ${cost.count === "X" ? "X ×" : cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
+      return `Sacrifier ${cost.count === "any" ? "autant que tu veux de" : cost.count === "X" ? "X ×" : cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "tapMany":
       return `Engager ${cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}`;
     case "payLife":
@@ -65,6 +65,14 @@ export function extraCostLabel(cost: AdditionalCost): string {
       return `Révéler une carte ${cost.subtype} de ta main`;
     case "beholdExile":
       return `Exiler un(e) ${cost.subtype} (permanent que tu contrôles ou carte de ta main)`;
+    case "behold":
+      return `Choisir ou révéler un(e) ${cost.subtype} (permanent que tu contrôles ou carte de ta main)`;
+    case "blight":
+      return `Mettre ${cost.count > 1 ? `${cost.count} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles`;
+    case "exilePermanent":
+      return `Exiler un(e) ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
+    case "choice":
+      return cost.options.map(extraCostLabel).join(" ou ");
   }
 }
 
@@ -82,7 +90,14 @@ export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
     case "bounce":
     case "sacrificeMany":
     case "tapMany":
+    case "exilePermanent":
       return { label: `${permanentLabel(cost.filter)}`, permanent: cost.filter, choice: true };
+    case "behold":
+      return { label: `${cost.subtype} (permanent que tu contrôles ou carte de ta main)`, hand: true, permanent: { types: [], notTypes: [], subtype: cost.subtype, controller: "you" }, choice: true };
+    case "blight":
+      return { label: "créature à qui mettre les marqueurs -1/-1", permanent: { types: ["creature"], notTypes: [], controller: "you" }, choice: true };
+    case "choice":
+      return null;
     case "payLife":
       return null;
   }
