@@ -3,6 +3,7 @@ import { ENGINE_VERSION } from "./engine-version.js";
 import type { SharedTranslations, TranslationStats, TranslationsPage } from "./translations.js";
 import type { GameHistoryEntry } from "./history.js";
 import type { BugReportResult, BugReportUpload } from "./bug-report.js";
+import type { CarteCollection, CatalogueBoutique, EtatCampagne, ResultatAchat } from "./progression/compte.js";
 
 /**
  * Serveur central facultatif : partage de decks entre amis d'un même groupe
@@ -375,6 +376,40 @@ export class CentralClient {
   /** Envoie au serveur des traductions trouvées (50 cartes au plus) ; il garde ce qui lui manque. */
   putTranslations(lang: string, cards: SharedTranslations): Promise<{ saved: number }> {
     return this.request("PUT", "/api/translations", { lang, cards }, 30_000);
+  }
+
+  // ───────────── mode Campagne (le serveur fait tous les calculs et choisit tous les tirages) ─────────────
+
+  /** Pièces, préconstruit de départ, tarifs. */
+  campagneEtat(): Promise<EtatCampagne> {
+    return this.request("GET", "/api/campagne");
+  }
+
+  /** Toute la collection du joueur : une ligne par carte précise (édition, numéro). */
+  campagneCollection(): Promise<CarteCollection[]> {
+    return this.request<{ cartes: CarteCollection[] }>("GET", "/api/campagne/collection", undefined, 30_000).then((r) => r.cartes);
+  }
+
+  campagneBoutique(): Promise<CatalogueBoutique> {
+    return this.request("GET", "/api/campagne/boutique");
+  }
+
+  /** `opId` : identifiant de la demande, choisi par l'appli ; le renvoyer après une coupure rend le même résultat sans rien débiter de plus. */
+  campagneDepart(opId: string, preconId: string): Promise<ResultatAchat> {
+    return this.request("POST", "/api/campagne/depart", { opId, preconId }, 30_000);
+  }
+
+  /** Booster d'une édition choisie, ou tiré au hasard par le serveur si `edition` est absente. */
+  campagneAcheterBooster(opId: string, edition?: string): Promise<ResultatAchat> {
+    return this.request("POST", "/api/campagne/boutique/booster", { opId, ...(edition ? { edition } : {}) }, 30_000);
+  }
+
+  campagneAcheterCarte(opId: string, nom: string, edition: string, numero: string): Promise<ResultatAchat> {
+    return this.request("POST", "/api/campagne/boutique/carte", { opId, nom, edition, numero }, 30_000);
+  }
+
+  campagneAcheterPrecon(opId: string, preconId: string): Promise<ResultatAchat> {
+    return this.request("POST", "/api/campagne/boutique/precon", { opId, preconId }, 30_000);
   }
 
   private async request<T>(method: string, path: string, body?: unknown, timeoutMs = this.timeoutMs): Promise<T> {

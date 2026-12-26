@@ -10,8 +10,9 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 |---|---|
 | Données et tirage des boosters (`core/src/progression/`) | **Faite** (voir `docs/progression-boosters.md`) |
 | Serveur central : collection, pièces, boutique, tirage côté serveur | **Faite** (`docs/progression-serveur.md`) |
-| Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | **Faite** côté hôte/serveur (`docs/progression-parties.md`) ; interface : à brancher (section « Parties » de l'appli) |
-| Interface : deux espaces Campagne / Partie libre, boutique, collection | À faire |
+| Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | **Faite** côté hôte/serveur (`docs/progression-parties.md`) ; section « Parties » de l'appli branchée (PR 985) |
+| Interface : deux espaces Campagne / Partie libre | **Faite** (PR 982) |
+| Interface : Départ, Boutique, ouverture de booster, Collection | **Faite** (PR 986 ; caché derrière l'interrupteur ; decks et classement restent à faire) |
 | Éditeur de deck limité à la collection | À faire |
 | Elo et classement | À faire |
 | Renommage « campagne » → « benchmark » (bots) ; classement des préconstruits ; bot amélioré | À faire |
@@ -27,3 +28,11 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 - `packages/app/src/renderer/src/espaces.ts` : interrupteur unique `CAMPAGNE_OUVERTE_A_TOUS` (false tant que la Campagne n'est pas jouable). Pour tester en local : `localStorage.setItem("magic-trims.campagne", "1")` puis relancer.
 - `screens/Accueil.tsx` : si l'interrupteur est éteint, rend l'ancien `Home` sans aucun sélecteur ; sinon onglets « Partie libre » / « Campagne » (dernier espace mémorisé).
 - `screens/Campagne.tsx` : structure d'accueil (Départ, Collection, Boutique, Decks, Parties, Classement), écrans vides à remplir ; « Connexion requise » sans serveur central. Les decks de la Campagne ne passent pas par `storage.getDecks()` (Partie libre).
+
+## Écrans Départ, Boutique, Ouverture, Collection (`app/src/renderer/src/campagne/`)
+
+- **Appels au serveur** : `CentralClient.campagne*` (core), route IPC unique `central:campagne` (main, paramètres vérifiés), méthodes `campagne*` de `window.magic.central`. Le client n'envoie jamais de prix ni de tirage.
+- **Achat sans double débit** (`operations.ts`) : la demande reçoit un `opId` et est gardée dans le `localStorage` (clé par compte) avant l'envoi ; oubliée seulement quand le serveur répond pour de bon (réponse ou 4xx). Sans réponse (coupure, délai, 5xx), un bandeau propose « Renvoyer l'achat » avec le MÊME `opId` (le serveur rend `rejoue: true` sans débiter) ; une seule demande à la fois.
+- **Données** : `editions.json` (2 Mo) est chargé à la première ouverture de la Collection (`donnees.ts`, import dynamique, fichier à part) ; les images, noms traduits, types, « commandant possible » et « géré par le moteur » viennent de Scryfall **par édition** (`cards:edition`, IPC main, 8 pages de 175 au plus, en cache) et du moteur (`supportOf`). Filtres de couleur, rareté, possession et nom : sans Scryfall (`logique.ts`, testé). Les filtres de type, commandant et moteur n'affichent rien tant que l'édition n'est pas chargée.
+- **Pièges** : Scryfall est interrogé à petit débit (≈ 2 requêtes/s, une file) : une seule demande groupée pour tous les commandants d'un écran (`useCommandants`), préconstruits de la boutique affichés par 12, tuiles de la collection par 60. Les terrains de base n'entrent jamais en collection ni dans les totaux. « Nouveau » dans le classeur = carte entrée depuis la dernière fermeture de l'écran Collection (mémorisé par compte).
+- **Test** : `app/e2e/campagne.spec.ts` (vrai serveur local, faux Discord) : `npm run build -w @magic-trims/app` puis `xvfb-run -a npx playwright test -c e2e/playwright.config.ts campagne` ; `CAPTURES_DIR=…` écrit les captures, `IMAGES_VIA_CURL=1` fait passer les images par curl quand Chromium n'a pas d'accès direct (proxy de l'environnement cloud).

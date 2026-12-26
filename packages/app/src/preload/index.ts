@@ -21,6 +21,7 @@ const api: MagicApi = {
   importDeck: (text) => ipcRenderer.invoke("deck:import", text),
   searchCards: (query) => ipcRenderer.invoke("cards:search", query),
   searchCardsPage: (request) => ipcRenderer.invoke("cards:searchPage", request),
+  editionCards: (code) => ipcRenderer.invoke("cards:edition", code),
   cardPrints: (oracleId) => ipcRenderer.invoke("cards:prints", oracleId),
   localizeCards: (cards, lang) => ipcRenderer.invoke("cards:localize", cards, lang),
   storeLocalizedCards: (lang, cards) => ipcRenderer.invoke("cards:storeLocalized", lang, cards),
@@ -44,6 +45,13 @@ const api: MagicApi = {
       ipcRenderer.on("central:translationsProgress", handler);
       return () => ipcRenderer.off("central:translationsProgress", handler);
     },
+    campagneEtat: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "etat" }),
+    campagneCollection: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "collection" }),
+    campagneBoutique: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "boutique" }),
+    campagneDepart: (conn, opId, preconId) => ipcRenderer.invoke("central:campagne", conn, { type: "depart", opId, preconId }),
+    campagneAcheterBooster: (conn, opId, edition) => ipcRenderer.invoke("central:campagne", conn, { type: "booster", opId, edition }),
+    campagneAcheterCarte: (conn, opId, nom, edition, numero) => ipcRenderer.invoke("central:campagne", conn, { type: "carte", opId, nom, edition, numero }),
+    campagneAcheterPrecon: (conn, opId, preconId) => ipcRenderer.invoke("central:campagne", conn, { type: "precon", opId, preconId }),
     gameLog: (conn, id) => ipcRenderer.invoke("central:gameLog", conn, id),
     downloadGameLog: (conn, id, fileName) => ipcRenderer.invoke("central:downloadGameLog", conn, id, fileName),
   },
