@@ -116,6 +116,8 @@ interface Props {
   preconLabel?: string;
   /** Seuls les decks gérés à 100 % se jouent : les autres sont grisés et ne se choisissent pas. */
   playableOnly?: boolean;
+  /** Une seule liste (les decks reçus), sans préconstruits ni communauté : decks de Campagne. */
+  single?: { label: string; empty: string };
 }
 
 export function DeckBrowser(props: Props) {
@@ -138,7 +140,8 @@ export function DeckBrowser(props: Props) {
   const setAutoSort = sortBy("auto");
   /** Deck dont on regarde les cartes (clic sur son nom). */
   const [viewing, setViewing] = useState<{ deck: DeckLike; onSelect?: () => void } | null>(null);
-  const current = CATEGORIES.find((c) => c.id === category)!;
+  const categories = props.single ? [{ ...CATEGORIES[1]!, label: props.single.label, empty: props.single.empty }] : CATEGORIES;
+  const current = categories.find((c) => c.id === category)!;
   const rows: { deck: DeckLike; subtitle?: string; actions?: ReactNode; onSelect?: () => void }[] =
     category === "imported"
       ? props.decks.map((d) => ({
@@ -200,7 +203,7 @@ export function DeckBrowser(props: Props) {
   return (
     <div className="deck-browser">
       <div className="deck-tabs" role="tablist">
-        {CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <button
             key={c.id}
             role="tab"

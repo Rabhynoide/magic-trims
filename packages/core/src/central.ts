@@ -315,6 +315,24 @@ export class CentralClient {
     return this.request("DELETE", `/api/my-decks/${encodeURIComponent(id)}?updatedAt=${Math.round(updatedAt)}`);
   }
 
+  /** Decks de Campagne du compte (sans leur contenu), suppressions comprises. */
+  listCampagneDecks(): Promise<AccountDeckInfo[]> {
+    return this.request<{ decks: AccountDeckInfo[] }>("GET", "/api/campagne/decks").then((r) => r.decks);
+  }
+
+  getCampagneDeck(id: string): Promise<AccountDeck> {
+    return this.request("GET", `/api/campagne/decks/${encodeURIComponent(id)}`, undefined, 30_000);
+  }
+
+  /** Enregistre un deck de Campagne ; refusé (422) si une carte n'est pas dans la collection. */
+  putCampagneDeck(deck: ShareDeckInput & { updatedAt: number }): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("PUT", `/api/campagne/decks/${encodeURIComponent(deck.id)}`, deck, 30_000);
+  }
+
+  deleteCampagneDeck(id: string, updatedAt: number): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("DELETE", `/api/campagne/decks/${encodeURIComponent(id)}?updatedAt=${Math.round(updatedAt)}`);
+  }
+
   /** Partage un deck (ou met à jour un deck déjà partagé par ce joueur). */
   shareDeck(deck: ShareDeckInput): Promise<SharedDeck> {
     return this.request("PUT", `/api/decks/${encodeURIComponent(deck.id)}`, {
