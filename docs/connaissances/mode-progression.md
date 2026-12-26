@@ -9,7 +9,7 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 | Étape | État |
 |---|---|
 | Données et tirage des boosters (`core/src/progression/`) | **Faite** (voir `docs/progression-boosters.md`) |
-| Serveur central : collection, pièces, boutique, tirage côté serveur | À faire |
+| Serveur central : collection, pièces, boutique, tirage côté serveur | **Faite** (`docs/progression-serveur.md`) |
 | Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | À faire |
 | Interface : deux espaces Campagne / Partie libre, boutique, collection | À faire |
 | Éditeur de deck limité à la collection | À faire |

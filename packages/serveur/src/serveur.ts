@@ -52,6 +52,8 @@ export interface ServeurOptions extends ServeurConfig {
    * Tâche de fond des traductions : absente = non lancée (essais). `main.ts` la fournit avec Scryfall et
    * les préconstruits livrés avec l'image.
    */
+  /** Données du mode Campagne (boosters, préconstruits) : `main.ts` les fournit ; absentes, la Campagne répond 503. */
+  progression?: HandlerOptions["progression"];
   traductions?: { source: SourceCartes; precons?: ListePrecons; reposMs?: number };
   /** Fichier SQLite (`:memory:` pour les tests ; `<dataDir>/central.sqlite` par défaut). */
   dbPath?: string;
@@ -94,6 +96,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     decksWebhookUrl: options.decksWebhookUrl,
     bugsWebhookUrl: options.bugsWebhookUrl,
     bugsTagIds: options.bugsTagIds,
+    progression: options.progression,
     // Rapport de bug depuis une table en ligne : le journal complet est pris ici, jamais envoyé par l'appli.
     bugSnapshot: (tableId, groupId, memberId) => tables.bugSnapshot(tableId, groupId, memberId),
   };

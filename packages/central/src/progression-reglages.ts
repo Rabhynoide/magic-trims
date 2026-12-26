@@ -1,0 +1,67 @@
+/**
+ * Réglages du mode Campagne côté serveur : TOUS les prix et gains sont ici (valeurs de départ, à ajuster en jouant).
+ * Les réglages du tirage des boosters sont dans `core/src/progression/reglages.ts`.
+ */
+
+/** Raretés payantes (un terrain de base est gratuit et ne compte jamais comme doublon). */
+export type RaretePayante = "c" | "u" | "r" | "m";
+
+/** Les raretés « spéciales » (bonus, etc.) se paient comme des rares. */
+export const RARETE_SPECIALE_COMME: RaretePayante = "r";
+
+/** Rareté d'une carte qu'aucune édition à boosters ne connaît (préconstruits anciens) : prix et doublon de cette rareté. */
+export const RARETE_SANS_EDITION: RaretePayante = "r";
+
+/** Pièces du joueur à son entrée dans la Campagne. */
+export const PIECES_DE_DEPART = 0;
+
+/** Préconstruits proposés au départ (provisoire : decks 100 % gérés, liste finale d'après le classement de force). */
+export const PRECONS_DE_DEPART: string[] = [
+  "msc/wakanda-forever-collectors-edition",
+  "soc/quandrix-unlimited",
+  "m3c/creative-energy-collectors-edition",
+  "otc/grand-larceny",
+  "pip/hail-caesar",
+  "mkc/blame-game",
+  "lcc/ahoy-mateys",
+  "who/blast-from-the-past",
+  "who/timey-wimey",
+  "cmm/planeswalker-party",
+  "40k/tyranid-swarm-collectors-edition",
+  "nec/buckle-up",
+  "mic/undead-unleashed",
+  "khc/elven-empire",
+  "znc/lands-wrath",
+  "sld/from-cute-to-brute",
+];
+
+export const PRIX = {
+  boosterAuHasard: 100,
+  boosterChoisi: 150,
+  preconstruit: 1000,
+  carte: { c: 50, u: 100, r: 500, m: 1000 } as Record<RaretePayante, number>,
+};
+
+/** Pièces rendues pour un doublon, selon la rareté de l'exemplaire. */
+export const DOUBLON: Record<RaretePayante, number> = { c: 2, u: 5, r: 20, m: 40 };
+
+/** Gains d'une partie. */
+export const GAINS = {
+  /** Partie avec au moins deux joueurs humains (les bots éventuels ne changent pas le tarif). */
+  entreJoueurs: {
+    /** Victoire : 300 de base (écart de moins de 100), 400 de 100 à 200, 500 au-delà de 200 points Elo de plus chez les adversaires (moyenne). */
+    victoire: 300,
+    victoireEcartElo: [
+      { ecartMin: 200, strict: true, pieces: 500 },
+      { ecartMin: 100, strict: false, pieces: 400 },
+    ],
+    defaite: 100,
+  },
+  /** Partie d'un seul joueur humain contre des bots, selon le niveau du bot. */
+  contreBot: {
+    victoire: { facile: 100, moyen: 150, difficile: 200, expert: 250 },
+    defaite: 50,
+  },
+  /** Abandon : rien (celui qui reste est payé normalement). */
+  abandon: 0,
+} as const;

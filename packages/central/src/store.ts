@@ -1,5 +1,6 @@
 import { CARD_LANGUAGES } from "@magic-trims/core";
 import { TRANSLATION_TABLES, TranslationStore } from "./traductions.js";
+import { PROGRESSION_SCHEMA, PROGRESSION_TABLES, ProgressionStore, type DonneesProgression } from "./progression.js";
 import type { AccountDeck, AccountDeckInfo, CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
 
 /**
@@ -21,7 +22,7 @@ export interface Sql {
 }
 
 /** Version du schéma, gardée dans `meta`. */
-const SCHEMA_VERSION = "3";
+const SCHEMA_VERSION = "4";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (
@@ -57,6 +58,17 @@ CREATE TABLE IF NOT EXISTS decks (
 -- Decks importés privés d'un compte Discord, synchronisés entre ses appareils (jamais visibles du groupe).
 -- Une suppression reste en base (deleted = 1) pour se propager aux autres appareils.
 CREATE TABLE IF NOT EXISTS account_decks (
+  discord_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  text TEXT NOT NULL,
+  deck_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (discord_id, id)
+);
+-- Decks du mode Campagne : séparés des decks importés, mêmes règles de synchronisation entre appareils.
+CREATE TABLE IF NOT EXISTS campagne_decks (
   discord_id TEXT NOT NULL,
   id TEXT NOT NULL,
   name TEXT NOT NULL,
@@ -107,7 +119,7 @@ CREATE TABLE IF NOT EXISTS game_logs (
 `;
 
 /** Tables à vider, enfants d'abord. */
-const TABLES_TO_DROP = [...TRANSLATION_TABLES, "game_logs", "games", "account_decks", "decks", "devices", "auth_states", "members", "groups", "meta"];
+const TABLES_TO_DROP = [...TRANSLATION_TABLES, ...PROGRESSION_TABLES, "game_logs", "games", "campagne_decks", "account_decks", "decks", "devices", "auth_states", "members", "groups", "meta"];
 
 /** Taille d'un morceau de journal (caractères base64). */
 const LOG_CHUNK = 1_000_000;
@@ -116,6 +128,9 @@ const TOKEN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123
 /** Durée de validité d'une connexion Discord en attente. */
 const AUTH_TTL_MS = 15 * 60_000;
 const MAX_PENDING_AUTH = 200;
+
+/** Tables de decks synchronisés par compte. */
+export type DeckTable = "account_decks" | "campagne_decks";
 
 /** Nombre maximal de decks (suppressions comprises) gardés par compte. */
 const MAX_ACCOUNT_DECKS = 300;
@@ -179,6 +194,13 @@ interface DeckRow {
 export class CentralStore {
   /** Traductions de cartes et catalogue des cartes à traduire (lot 5). */
   translations!: TranslationStore;
+  /** Mode Campagne (pièces, collection, boutique) : présent seulement si le serveur a chargé les données de boosters. */
+  progression: ProgressionStore | null = null;
+
+  /** Active le mode Campagne avec les données chargées par le serveur. */
+  enableProgression(data: DonneesProgression): ProgressionStore {
+    return (this.progression = new ProgressionStore(this.sql, data));
+  }
 
   constructor(private readonly sql: Sql) {
     this.create();
@@ -186,6 +208,7 @@ export class CentralStore {
 
   private create(): void {
     this.sql.script(SCHEMA);
+    this.sql.script(PROGRESSION_SCHEMA);
     this.sql.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)", SCHEMA_VERSION);
     this.translations = new TranslationStore(this.sql);
   }
@@ -548,18 +571,18 @@ export class CentralStore {
     return this.sql.all<{ discord_id: string }>("SELECT discord_id FROM members WHERE id = ?", memberId)[0]?.discord_id;
   }
 
-  listAccountDecks(discordId: string): AccountDeckInfo[] {
+  listAccountDecks(discordId: string, table: DeckTable = "account_decks"): AccountDeckInfo[] {
     return this.sql
       .all<{ id: string; name: string; updated_at: number; deleted: number }>(
-        "SELECT id, name, updated_at, deleted FROM account_decks WHERE discord_id = ? ORDER BY updated_at DESC",
+        `SELECT id, name, updated_at, deleted FROM ${table} WHERE discord_id = ? ORDER BY updated_at DESC`,
         discordId,
       )
       .map((r) => ({ id: r.id, name: r.name, updatedAt: r.updated_at, deleted: r.deleted === 1 }));
   }
 
-  getAccountDeck(discordId: string, id: string): AccountDeck | undefined {
+  getAccountDeck(discordId: string, id: string, table: DeckTable = "account_decks"): AccountDeck | undefined {
     const r = this.sql.all<{ name: string; text: string; deck_json: string; updated_at: number; deleted: number }>(
-      "SELECT name, text, deck_json, updated_at, deleted FROM account_decks WHERE discord_id = ? AND id = ?",
+      `SELECT name, text, deck_json, updated_at, deleted FROM ${table} WHERE discord_id = ? AND id = ?`,
       discordId,
       id,
     )[0];
@@ -575,21 +598,22 @@ export class CentralStore {
   syncAccountDeck(
     discordId: string,
     input: { id: string; updatedAt: number; deck?: { name: string; text: string; deck: ResolvedDeck } },
+    table: DeckTable = "account_decks",
   ): { applied: boolean; updatedAt: number } | "full" {
     const updatedAt = Math.min(Math.round(input.updatedAt), Date.now() + MAX_CLOCK_SKEW_MS);
     const existing = this.sql.all<{ updated_at: number }>(
-      "SELECT updated_at FROM account_decks WHERE discord_id = ? AND id = ?",
+      `SELECT updated_at FROM ${table} WHERE discord_id = ? AND id = ?`,
       discordId,
       input.id,
     )[0];
     if (existing && existing.updated_at >= updatedAt) return { applied: false, updatedAt: existing.updated_at };
     if (!existing) {
-      const count = this.sql.all<{ n: number }>("SELECT COUNT(*) AS n FROM account_decks WHERE discord_id = ?", discordId)[0]!.n;
+      const count = this.sql.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE discord_id = ?`, discordId)[0]!.n;
       if (count >= MAX_ACCOUNT_DECKS) return "full";
     }
     const d = input.deck;
     this.sql.run(
-      `INSERT INTO account_decks (discord_id, id, name, text, deck_json, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO ${table} (discord_id, id, name, text, deck_json, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (discord_id, id) DO UPDATE SET name = excluded.name, text = excluded.text,
          deck_json = excluded.deck_json, updated_at = excluded.updated_at, deleted = excluded.deleted`,
       discordId,
