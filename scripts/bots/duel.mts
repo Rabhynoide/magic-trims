@@ -1,11 +1,12 @@
 // Duel : le bot du code présent (« nouveau ») contre le bot d'une autre version du dépôt (« ancien »), pour savoir vite si un
 // changement du bot le rend meilleur.
 //   npx tsx scripts/bots/duel.mts --sortie E:/duel --ancien origin/main
-// - Calculs fixes au lieu d'un temps de réflexion (--manches, défaut 4) : parties courtes, résultat indépendant de la charge du PC.
+// - Calculs fixes au lieu d'un temps de réflexion : parties plus courtes, résultat indépendant de la charge du PC.
+//   --bot evalue (défaut : un coup d'avance, tous les coups examinés, le plus rapide) ou recherche (--manches N, défaut 2, environ 3 fois plus lent).
 // - Paires : mêmes decks et mêmes tirages joués deux fois, les bots échangeant leurs places (la chance s'annule en partie).
 // - Arrêt automatique quand l'écart est net (test séquentiel, 5 % de risque), sinon à --paires (défaut 1000).
 // Le bot de l'ancienne version joue avec le moteur de règles présent : seul le bot diffère (bot*.ts et ia/).
-// Options : --ancien REF (défaut origin/main) · --bot recherche|evalue · --manches N · --joueurs 2..5 (défaut 2) · --gain 5 (points
+// Options : --ancien REF (défaut origin/main) · --joueurs 2..5 (défaut 2) · --gain 5 (points
 //   de victoire en plus à détecter) · --paires N · --decks A,B / --exclure C (préconstruits à 100 % auto) · --graine S · --fils N ·
 //   --delai S · --duree-partie S · --max-tours N · --max-actions N · --duree-max MINUTES · --rapport-seul
 // Reprise : relancer la même commande (même --sortie).
@@ -29,7 +30,7 @@ const outDir: string = outDirOpt;
 mkdirSync(outDir, { recursive: true });
 const fichierJsonl = join(outDir, "duel.jsonl"), fichierConfig = join(outDir, "duel.json");
 
-const reglages: Reglages = { bot: (opt("bot") ?? "recherche") as Reglages["bot"], manches: num("manches", 4) };
+const reglages: Reglages = { bot: (opt("bot") ?? "evalue") as Reglages["bot"], manches: num("manches", 2) };
 if (!["recherche", "evalue"].includes(reglages.bot)) throw new Error("--bot attend recherche ou evalue.");
 const joueurs = num("joueurs", 2), graine = num("graine", 1234), paires = num("paires", 1000), gain = num("gain", 5) / 100;
 if (joueurs < 2 || joueurs > 5) throw new Error("--joueurs : de 2 à 5.");

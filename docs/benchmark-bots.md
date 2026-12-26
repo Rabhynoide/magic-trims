@@ -98,3 +98,21 @@ npx tsx scripts/bots/classement.mts niveaux --sortie E:/classement-niveaux --par
 `--decks "Elven,Rohan"` limite les decks ; `--echelle-temps 0.25` raccourcit le temps de réflexion de chaque niveau (plus rapide, mais ce ne sont plus tout à fait les niveaux de l'appli : à dire dans le résultat).
 
 **Limite à garder en tête** : le bot sous-évalue les decks de contrôle et de combo (il attaque, ne garde pas d'éphémères, n'assemble pas de combo). Le classement mesure la force **face à ce bot**, pas la force réelle ; il faudra le refaire quand le bot progressera.
+
+## Duel : le nouveau bot est-il meilleur que l'ancien ?
+
+Script : `scripts/bots/duel.mts` (logique testée : `scripts/bots/duel-logique.mts`, `packages/core/test/duel.test.ts`). Pour juger un changement du bot sans passer par une série à temps réel.
+
+```powershell
+git fetch
+npx tsx scripts/bots/duel.mts --sortie E:/duel --ancien origin/main
+```
+
+- **Nouveau** = le bot du code présent (dossier de travail) ; **ancien** = le bot (`bot*.ts`, `ia/`) de `--ancien` (branche ou commit), recopié dans `packages/core/.duel/`. Les deux jouent avec le moteur de règles présent. Après la fusion d'un changement du bot, donner à `--ancien` le commit d'avant.
+- **Calculs fixes** au lieu d'un temps de réflexion : le résultat ne dépend ni de la machine ni de sa charge. `--bot evalue` (défaut : la note des positions à un coup d'avance) ; `--bot recherche --manches 2` pour juger un changement de la recherche (environ 3 fois plus lent).
+- **Paires** : mêmes decks, même graine, deux parties où les bots échangent leurs places. Deux bots identiques jouent deux fois la même partie (50 % pile). 2 joueurs par défaut (`--joueurs 4` : deux sièges chacun).
+- **Arrêt automatique** (test séquentiel, 5 % de risque) : « meilleur » (gain d'au moins `--gain` points, 5 par défaut) ou « pas de gain », après 40 paires au moins ; sinon jusqu'à `--paires` (1000). Un gain réel plus petit que le seuil peut être jugé « pas de gain ».
+- Résultat : `duel.md` dans le dossier de sortie. Un dossier = un duel (autre code du bot ou autres réglages : autre dossier) ; la même commande reprend.
+- Durée mesurée dans le cloud (4 cœurs virtuels, 2026-12-26) : 8 parties à 2 joueurs en 6 min 30 (`evalue`), 8 min 30 (`recherche` à 4 manches). 80 parties (le minimum pour conclure) ≈ 1 h sur cette machine, moins sur un PC plus puissant.
+- **Limite** : le duel mesure le jugement du bot à calculs égaux, pas sa vitesse : un changement qui ralentit le bot doit aussi être essayé à temps réel (`classement.mts niveaux`).
+
