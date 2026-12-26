@@ -456,11 +456,16 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             !(c.yourTurn && !isActivePlayer(g, src.controllerId));
           return c.not ? !ok : ok;
         };
+        if (s.addCardTypes && s.addCardTypes.length > 0) {
+          const add = s.addCardTypes;
+          out.push({ id: `${id}:cardTypes`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, types: [...new Set([...o.types, ...add])] }) });
+        }
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
         if (s.everyCreatureType) out.push({ id: `${id}:tousTypes`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, allCreatureTypes: true }) });
+        if (s.loseAll) out.push({ id: `${id}:loseAll`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.lose && s.lose.length > 0) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: loseKeywords(s.lose) });
         if (s.grantText) {
@@ -642,6 +647,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           if (s.grantText) {
             const texts = s.grantText;
             out.push({ id: `${id}:text`, layer: 6, timestamp, exists, affects: applies, donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((x) => !o.abilities.includes(x))] }) });
+          }
+          if (s.basePT) {
+            const { power, toughness } = s.basePT;
+            out.push({ id: `${id}:base`, layer: "7b", timestamp, exists, affects: applies, apply: (o) => ({ ...o, power, toughness }) });
           }
           if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
         }

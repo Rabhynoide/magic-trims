@@ -1262,9 +1262,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Fervent Champion… : « During your turn, ~ has first strike. », « During your turn, ~ gets +2/+0 and has trample. » (conditionnel à son contrôleur actif).
   if ((m = /^during (your turn|each opponent's turn|an opponent's turn), ~ (gets [+-]\d+\/[+-]\d+(?: and has .+)?|has .+)$/i.exec(l))) {
-    const gr = grant(m[2]!);
-    if (gr && !gr.perCount && !gr.addTypes) {
-      return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
+    const gr = grant(m[2]!, false, true);
+    if (gr && !gr.perCount && !gr.addTypes && !gr.loseAll) {
+      return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.basePT ? { basePT: gr.basePT } : {}) };
     }
   }
   // Imminence (702.176a) : « As long as this permanent's impending cost was paid and it has a time counter on it, it's not a creature. »
@@ -1293,8 +1293,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
     const q = /"$/.test(grantText) ? quotedGrants(grantText) : null;
-    const gr = q ? (q.rest ? grant(q.rest) : { keywords: [], power: 0, toughness: 0 }) : grant(grantText);
-    if (condition && gr && !gr.perCount) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.addTypes ? { addTypes: gr.addTypes } : {}), ...(q ? { grantText: q.quotes } : {}) };
+    const gr = q ? (q.rest ? grant(q.rest) : { keywords: [], power: 0, toughness: 0 }) : grant(grantText, false, true);
+    if (condition && gr && !gr.perCount && !("loseAll" in gr)) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...("basePT" in gr && gr.basePT ? { basePT: gr.basePT } : {}), ...(gr.addTypes ? { addTypes: gr.addTypes } : {}), ...(q ? { grantText: q.quotes } : {}) };
     return null;
   }
   // Caractéristique définie (604.3, 7a) : « ~'s power and toughness are each equal to … », « ~'s power is equal to … » (Serra Avatar : « your life total » ;
@@ -1633,19 +1633,26 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const count = parseCount(m[3]!);
     if (count) return { kind: "attached", keywords: [], power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), perCount: count, ifCreature: true };
   }
-  if ((m = /^enchanted creature (?:loses all abilities and )?is an? (?:(white|blue|black|red|green)(?: and (white|blue|black|red|green))? )?(\w+) (artifact )?creature with base power and toughness (\d+)\/(\d+)(?: named (.+?))?(?: and has (\w+))?(, and it loses all other abilities, card types, and creature types)?$/i.exec(l))) {
-    if (!/loses all abilities/i.test(l) && !m[9]) return null;
+  // Ichthyomorphosis, Noggle the Mind : « Enchanted creature loses all abilities and is a blue Fish with base power and toughness 0/1. » (sans « creature » : seuls ses types de créature changent).
+  if ((m = /^enchanted creature (?:loses all abilities and )?is an? (?:(white|blue|black|red|green|colorless)(?: and (white|blue|black|red|green))? )?(\w+) (artifact )?(creature )?with base power and toughness (\d+)\/(\d+)(?: named (.+?))?(?: and has (\w+))?(, and it loses all other abilities, card types, and creature types)?$/i.exec(l))) {
+    if (!/loses all abilities/i.test(l) && !m[10]) return null;
+    if (!m[5] && (m[4] || !/loses all abilities/i.test(l))) return null;
     const subtype = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
-    const keyword = m[8] ? m[8].charAt(0).toUpperCase() + m[8].slice(1).toLowerCase() : null;
+    const keyword = m[9] ? m[9].charAt(0).toUpperCase() + m[9].slice(1).toLowerCase() : null;
     return {
       kind: "becomes",
       typeLine: `${m[4] ? "Artifact " : ""}Creature — ${subtype}`,
-      power: m[5]!,
-      toughness: m[6]!,
+      power: m[6]!,
+      toughness: m[7]!,
       keywords: keyword ? [keyword] : [],
-      ...(m[1] ? { colors: [COLOR_WORDS[m[1].toLowerCase()]!, ...(m[2] ? [COLOR_WORDS[m[2].toLowerCase()]!] : [])] } : {}),
-      ...(m[7] ? { name: m[7] } : {}),
+      ...(!m[5] ? { keepTypes: true } : {}),
+      ...(m[1] ? { colors: /^colorless$/i.test(m[1]) ? [] : [COLOR_WORDS[m[1].toLowerCase()]!, ...(m[2] ? [COLOR_WORDS[m[2].toLowerCase()]!] : [])] } : {}),
+      ...(m[8] ? { name: m[8] } : {}),
     };
+  }
+  // Tezzeret's Touch, Mightstone's Animation, Puppet Crafting : « Enchanted artifact is a [Construct] creature with base power and toughness 5/5 in addition to its other types. » (couches 4 et 7b).
+  if ((m = /^enchanted (?:artifact|permanent) is an? (?:([A-Za-z]+) )?creature with base power and toughness (\d+)\/(\d+) in addition to its other types$/i.exec(l))) {
+    return { kind: "attached", keywords: [], power: 0, toughness: 0, basePT: { power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) }, addCardTypes: ["Creature"], ...(m[1] ? { addTypes: [capitalize(m[1])] } : {}) };
   }
   // Cursed Role (111.10j) : « Enchanted creature has base power and toughness 1/1. »
   if ((m = /^enchanted creature has base power and toughness (\d+)\/(\d+)$/i.exec(l))) {
@@ -1815,7 +1822,7 @@ function parseLayered(l: string): StaticAbility | null {
     return { kind: "layered", filters, addSubtypes: "chosen", ...(m[2] ? {} : { remplaceTypesCreature: true }), ...(m[3] ? { sortsAussi: true } : {}) };
   }
   // « … are Forest lands in addition to their other types », « Each land is a Swamp in addition to its other land types ».
-  if ((m = /^(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {
+  if ((m = /^(?!.* base power and toughness )(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {
     // Roaming Throne : « This creature is the chosen type in addition to its other types » (la source seule, couche 4).
     const filter: PermFilter | null = /^~$/.test(m[1]!) ? { types: [], whose: "all", self: true } : parsePermanentSubject(m[1]!);
     if (!filter) return null;
@@ -1826,7 +1833,7 @@ function parseLayered(l: string): StaticAbility | null {
     return { kind: "layered", filters: [filter], ...(words.types.length > 0 ? { addTypes: words.types } : {}), ...(words.subtypes.length > 0 ? { addSubtypes: words.subtypes } : {}) };
   }
   // « Non-Archon creatures have base power and toughness 3/3 (and are Juggernauts in addition to their other creature types) ».
-  if ((m = /^(.+?) have base power and toughness (\d+)\/(\d+)(?: and are (.+?) in addition to their other creature types)?$/i.exec(l))) {
+  if ((m = /^(.+?) have base power and toughness (\d+)\/(\d+)(?: and are (.+?) in addition to their other (?:creature )?types)?$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
     if (!filter) return null;
     const words = m[4] ? parseTypeWords(m[4]) : { types: [], subtypes: [] };

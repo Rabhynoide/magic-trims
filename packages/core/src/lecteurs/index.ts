@@ -22,6 +22,7 @@ import { lireDessus } from "./dessus.js";
 import { lireRegardMelange } from "./regard-melange.js";
 import { lireSuspensionRevelation } from "./suspension-revelation.js";
 import { lireAnimation } from "./animation.js";
+import { lireForceEnduranceBase } from "./force-endurance-base.js";
 import { lireCopies } from "./copies.js";
 import { lirePreventionFinTour } from "./prevention-fin-tour.js";
 import { lireBlessuresAuLieu, lirePreventionBlessures } from "./prevention-blessures.js";
@@ -68,6 +69,7 @@ export const LECTEURS: Lecteur[] = [
   lireRegardMelange,
   lireSuspensionRevelation,
   lireAnimation,
+  lireForceEnduranceBase,
   lireCopies,
   lirePreventionFinTour,
   lirePreventionBlessures,

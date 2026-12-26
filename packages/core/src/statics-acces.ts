@@ -101,7 +101,7 @@ const stripFlagsCache = new WeakMap<StaticAbility[], { becomes: boolean; strip: 
 function stripFlags(statics: StaticAbility[]): { becomes: boolean; strip: boolean } {
   let f = stripFlagsCache.get(statics);
   if (!f) {
-    f = { becomes: statics.some((s) => s.kind === "becomes"), strip: statics.some((s) => s.kind === "layered" && !!(s.loseAbilities || s.setSubtypes)) };
+    f = { becomes: statics.some((s) => s.kind === "becomes" || (s.kind === "attached" && !!s.loseAll)), strip: statics.some((s) => s.kind === "layered" && !!(s.loseAbilities || s.setSubtypes)) };
     stripFlagsCache.set(statics, f);
   }
   return f;
