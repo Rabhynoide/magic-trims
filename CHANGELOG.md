@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Coûts alternatifs conditionnels : les pièges (Archive Trap, Arrow Volley Trap…), Gush, Daze, Snag, Fireblast, Sunscour, Hand of Emrakul, les Shoals, les Bringers et les Borderposts se lancent à leur coût alternatif (cartes à renvoyer, défausser, exiler ou sacrifier, PV, mana) ; 70 cartes de plus gérées (PR 977).
 - Cimetière d'un autre joueur : dessus/dessous du cimetière, exil de toutes les mains (Worldfire, Decree of Annihilation), Repopulate, Mimic Vat, Pull from Eternity, Laquatus's Disdain ; 20 cartes de plus gérées (PR 976).
 - 19 cartes gérées en plus : « autant que l'événement » avec un joueur précis (Grollub, Coalhauler Swine, Repercussion, Needle Specter, Dreamstealer, Flayed Nim), blessures hors combat (Smaug), « sacrifice that many » (Phyrexian Negator), marqueurs « that many » sur une cible (Treebeard, Nykthos Paragon), « if that spell's mana value is N or greater » (Tellah, Psychic Spiral) (PR 975).
 - 18 cartes gérées en plus : recherche d'un nom dans le cimetière, la main et la bibliothèque (Slaughter Games, Lost Legacy, The End…), Sweep (Plow Through Reito), Rabid Attack, Launch the Fleet, Living Inferno, Orca (PR 974).
