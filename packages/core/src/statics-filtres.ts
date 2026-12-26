@@ -415,7 +415,7 @@ export function quotedGrants(text: string): { rest: string; quotes: string[] } |
  * « gets +1/+1 », « has flying », « gets +1/+1 and has flying », « gets +1/+1 for each artifact you control »,
  * « get +X/+X, where X is the number of legendary creatures you control ».
  */
-export function grant(text: string, allowLose = false): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[]; grantText?: string[]; lose?: string[] } | null {
+export function grant(text: string, allowLose = false, allowBase = allowLose): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[]; grantText?: string[]; lose?: string[]; basePT?: { power: number; toughness: number }; loseAll?: true } | null {
   let power = 0;
   let lose: string[] | undefined;
   let toughness = 0;
@@ -423,6 +423,22 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
   let perCount: CountSpec | undefined;
   // « gets an additional +1/+1 » (Divine Sacrament, Patriarch's Desire) : le bonus s'ajoute de toute façon (613.4c).
   let rest = text.trim().replace(/\ban additional (?=[+-]\d)/i, "");
+  // Gigantiform, Stasis Field, Kasmina's Transmutation (hôte seulement, `allowLose`) : « [loses all abilities and] has base power and toughness 8/8 [and has trample] [, and loses all other abilities] » (couches 6 et 7b).
+  let basePT: { power: number; toughness: number } | undefined;
+  let loseAll = false;
+  if (allowBase) {
+    const bp = /^(loses all abilities and )?has base power and toughness (\d+)\/(\d+)(?:,? and (?=ha(?:s|ve) )|, (?=ha(?:s|ve) )|$)(.*)$/i.exec(rest);
+    if (bp) {
+      basePT = { power: parseInt(bp[2]!, 10), toughness: parseInt(bp[3]!, 10) };
+      loseAll = !!bp[1];
+      rest = bp[4]!.trim();
+      const lost = /,?(?: and)? loses all other abilities$/i.exec(rest);
+      if (lost) {
+        loseAll = true;
+        rest = rest.slice(0, lost.index).trim();
+      }
+    }
+  }
   // Faith's Fetters, Gelid Shackles : « …, and its activated abilities can't be activated (unless they're mana abilities) » (fin de phrase).
   const noActivate = /,?(?: and)? its activated abilities can't be activated( unless they're mana abilities)?$/i.exec(rest);
   if (noActivate) {
@@ -542,7 +558,7 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
     if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
   }
-  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}) };
+  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }
 
 
