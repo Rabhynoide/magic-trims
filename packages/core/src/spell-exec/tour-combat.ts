@@ -5,6 +5,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
+import { arriveAttaquant } from "../reducer-combat.js";
 import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import { repriseDe, type EffectContext } from "./context.js";
@@ -391,11 +392,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       if (!ninja || (ninja.zone !== "hand" && ninja.zone !== "command")) break;
       const entered = moveCardTo(g, ninja.instanceId, "battlefield", "top", { controllerId: caster.id, tapped: true });
       const as = ability?.attackAs;
-      if (as && g.combat && entered.zone === "battlefield") {
-        g.combat.attackers[entered.instanceId] = as.player;
-        if (as.target) (g.combat.attackTargets ??= {})[entered.instanceId] = as.target;
-      }
-      log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille (ninjutsu)${as && g.combat ? `, engagé(e) et attaquant ${g.players[as.player]!.name}` : ""}.`);
+      const attaque = !!as && arriveAttaquant(g, entered, as);
+      log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille (ninjutsu)${as && attaque ? `, engagé(e) et attaquant ${g.players[as.player]!.name}` : ""}.`);
       break;
     }
     case "saddled":

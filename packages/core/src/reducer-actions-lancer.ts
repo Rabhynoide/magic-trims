@@ -26,6 +26,8 @@ import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { emit, samePriorityUnit } from "./reducer-instances.js";
 import { checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
+import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
+import type { AltPart } from "./effects-types-sorts.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
@@ -40,14 +42,17 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
-    const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary) || (card.zone === "command" && card.castPermission?.fromCommand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
+    // Chaos (702.187b), Ninja Teen : la carte se lance depuis le cimetière pour ce mot-clé, sans autre permission.
+    const altGy = isAltKeyword(castAlt) && altKeywordFromGraveyard(g, actor.id, card, face ?? 0, castAlt);
+    const permission = !altGy && (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary) || (card.zone === "command" && card.castPermission?.fromCommand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission, grantedCost);
     // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
     const topCast = card.zone === "library" ? topPlayOption(g, card, actor.id) : null;
     // The Eighth Doctor : un sort de permanent historique de son cimetière, une fois pendant chacun de ses tours.
-    const gyPlay = card.zone === "graveyard" && !permission && !gyCast ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
-    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay)) {
+    const gyPlay = card.zone === "graveyard" && !permission && !gyCast && !altGy ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay && !altGy)) {
+      if (castAlt === "mayhem") throw new ActionError(altKeywordError(g, actor.id, card, castAlt) ?? "Chaos : cette carte n'est pas dans ton cimetière.");
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
       if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting && !expired.untilNextTurnEnd && !expired.until && !expired.when && !expired.whileControls && !expired.untilNextEndStep && !expired.whileOnBattlefield) {
@@ -69,12 +74,20 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // Précipitation, blitz, spectacle, déferlement : un seul coût alternatif à la fois (118.9a).
     let altCost: string | undefined;
+    let altParts: AltPart[] = [];
     if (castAlt) {
       // Prototype (702.160) : d'autres caractéristiques, pas un coût alternatif ; il se combine avec « sans payer son coût ».
       if ((permission && !(castAlt === "prototype" && permission.free)) || gyCast || evoke || alternative) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
-      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
-      altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)", ...ALT_KEYWORD_FR } as const;
+      if (isAltKeyword(castAlt)) {
+        const costs = altKeywordCosts(g, actor.id, card, face ?? 0, castAlt);
+        const chosenCost = costs[grantedCost && costs.length > 1 ? 1 : 0];
+        altCost = chosenCost?.mana;
+        altParts = chosenCost?.parts ?? [];
+      } else altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
+      const blocked = isAltKeyword(castAlt) ? altKeywordError(g, actor.id, card, castAlt) : null;
+      if (blocked) throw new ActionError(blocked);
       // Grâce (702.103b) : lancée comme une Aura avec « Enchant creature », sans être une créature (même coût de mana).
       if (castAlt === "bestow") {
         card.originalCardId = card.cardId;
@@ -133,7 +146,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     } else if (permission?.plotted) {
       // Complot (702.170d) : pendant sa phase principale, pile vide, même pour un éphémère.
       assertSorceryTiming(g, actor, "lancer une carte complotée");
-    } else if (fast || permission?.ignoreTiming) {
+    } else if (fast || permission?.ignoreTiming || castAlt === "sneak") {
       if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
         throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
       }
@@ -141,7 +154,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       assertSorceryTiming(g, actor, "lancer ce sort");
     }
     // 107.3b : sans payer le coût de mana, le {X} de ce coût vaut 0 ; un X annoncé pour un coût supplémentaire (Toxic Deluge, Skeletal Scrying) reste au choix.
-    const xValue = permission?.free && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
+    // 107.3b : X vaut 0 quand le coût payé (sans payer, ou un mot-clé à coût alternatif) n'en contient pas.
+    const xValue = (permission?.free || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
     const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
@@ -292,7 +306,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       throw new ActionError(`X doit valoir la valeur de mana de la carte exilée (${g.cardData[exiled.cardId]?.manaValue ?? 0}).`);
     }
     // Gush, Sunscour, Snag, Fireblast… : les parties du coût alternatif composé, vérifiées avant tout paiement.
-    const altPaid = alternative && effects?.alternativeParts ? verifierCoutAlternatif(g, actor, card, effects.alternativeParts, altPay, cardName(g, card)) : undefined;
+    const altPartsDue = alternative && effects?.alternativeParts ? effects.alternativeParts : altParts;
+    const altPaid = altPartsDue.length > 0 ? verifierCoutAlternatif(g, actor, card, altPartsDue, altPay, cardName(g, card)) : undefined;
+    // Sournoiserie (702.190b), lancer de toile (Ben Reilly : « the mana value of the returned creature ») : la créature renvoyée, telle qu'elle était avant de partir.
+    const returned = isAltKeyword(castAlt) ? altPaid?.[0]?.[0] : undefined;
+    const returnedAttack = returned && castAlt === "sneak" && g.combat?.attackers[returned.instanceId] ? { player: g.combat.attackers[returned.instanceId]!, ...(g.combat.attackTargets?.[returned.instanceId] ? { target: g.combat.attackTargets[returned.instanceId]! } : {}) } : undefined;
     // Omniscience, One with the Multiverse, Demon of Fate's Design : un coût alternatif donné par un permanent (118.9a : un seul à la fois).
     let grant: { source: CardInstance; cost: "free" | "lifeForMv" } | undefined;
     if (grantedAlt) {
@@ -724,7 +742,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (coût alternatif de ${name}).`);
     }
-    if (altPaid && effects?.alternativeParts) payerCoutAlternatif(g, actor, effects.alternativeParts, altPaid, name);
+    const returnedStats = returned ? sacrificedInfo(g, returned) : undefined;
+    if (altPaid) payerCoutAlternatif(g, actor, altPartsDue, altPaid, name);
     for (const c of escalateTapped) {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
@@ -839,7 +858,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       delete cast.prepareCopyOf;
     }
     if (alternative) cast.alternative = true;
-    if (castAlt) cast.castAlt = castAlt;
+    if (castAlt) {
+      cast.castAlt = castAlt;
+      cast.castAltTurn = g.turn.number;
+    }
+    if (returnedAttack) cast.sneakAttack = returnedAttack;
     if (castAlt === "warp") noteFait(g, { k: "distorsion", p: actor.id });
     // Prototype (702.160b) : sur la pile et sur le champ de bataille, coût de mana, couleur, force et endurance du prototype.
     if (castAlt === "prototype") {
@@ -856,7 +879,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       cast.giftTo = gift;
       log(g, actor.id, `${actor.name} promet un cadeau à ${g.players[gift]!.name}.`);
     }
-    if (sacrificedStats) cast.sacrificedStats = sacrificedStats;
+    if (sacrificedStats ?? returnedStats) cast.sacrificedStats = sacrificedStats ?? returnedStats;
     if (bargained) cast.bargained = true;
     if (permission?.foretell) cast.foretold = true;
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
@@ -900,6 +923,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       x !== undefined ? `X = ${xValue}` : "",
       alternative ? (effects?.overload ? "surcharge" : effects?.awaken ? "éveil" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
+      isAltKeyword(castAlt) ? `${ALT_KEYWORD_FR[castAlt]} ${altCost}${altGy ? ", depuis le cimetière" : ""}` : "",
       kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.squad ? `escouade${kickInfo.mana ? ` ${kickInfo.mana}` : ""} × ${kicks}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
       fromCommand ? "depuis la zone de commandement" : "",
       permission ? `${permission.reason}${permission.free ? ", sans payer son coût" : permission.foretell ? ` pour ${permission.foretell}` : ""}` : "",

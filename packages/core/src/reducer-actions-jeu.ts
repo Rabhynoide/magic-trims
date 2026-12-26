@@ -6,6 +6,7 @@ import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { checkChosenType, payLife, sacrificePermanent, untap } from "./reducer-permanents.js";
 import { askReplacementChoice } from "./replacement.js";
+import { discardedThisTurn, hasPlainMayhem } from "./statics-cout-mot-cle.js";
 import { matchesPermanent } from "./effects-match.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
@@ -24,7 +25,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     // Kethis : un terrain qu'on peut jouer depuis son cimetière ce tour-ci.
     // Conduit of Worlds : tous ses terrains du cimetière.
     const fromGraveyard =
-      card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (landsFromGraveyard(g, actor.id)));
+      card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (landsFromGraveyard(g, actor.id)) || (discardedThisTurn(g, card, actor.id) && hasPlainMayhem(g.cardData[card.cardId], face ?? 0)));
     // Gix : un terrain exilé de la bibliothèque d'un adversaire, que l'on peut jouer.
     const fromExile = card.zone === "exile" && (card.castPermission?.caster ?? card.ownerId) === actor.id && card.castPermission?.lands === true && exilePermissionHolds(g, card);
     // Bolas's Citadel : un terrain du dessus de sa bibliothèque.

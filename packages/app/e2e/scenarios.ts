@@ -29,6 +29,11 @@ export const CARTES = {
   deflectingSwat: oracle("Deflecting Swat", "Instant", "{2}{R}", "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability.", { manaValue: 3, colors: ["R"] }),
   bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
   gush: oracle("Gush", "Instant", "{4}{U}", "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nDraw two cards.", { manaValue: 5, colors: ["U"] }),
+  karai: oracle("Karai, Future of the Foot", "Legendary Creature — Human Ninja", "{1}{W}{B}", "Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)\nWhenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.", { power: "3", toughness: "3", manaValue: 3, colors: ["W", "B"] }),
+  electroBolt: oracle("Electro's Bolt", "Sorcery", "{2}{R}", "Electro's Bolt deals 4 damage to target creature.\nMayhem {1}{R} (You may cast this card from your graveyard for {1}{R} if you discarded it this turn. Timing rules still apply.)", { manaValue: 3, colors: ["R"] }),
+  oscorp: oracle("Oscorp Industries", "Land", "", "This land enters tapped.\nWhen this land enters from a graveyard, you lose 2 life.\n{T}: Add {U}, {B}, or {R}.\nMayhem (You may play this card from your graveyard if you discarded it this turn. Timing rules still apply.)", { manaValue: 0 }),
+  benReilly: oracle("Scarlet Spider, Ben Reilly", "Legendary Creature — Spider Human Hero", "{1}{R}{G}", "Web-slinging {R}{G} (You may cast this spell for {R}{G} if you also return a tapped creature you control to its owner's hand.)\nTrample\nSensational Save — If Scarlet Spider was cast using web-slinging, he enters with X +1/+1 counters on him, where X is the mana value of the returned creature.", { power: "4", toughness: "3", manaValue: 3, colors: ["R", "G"] }),
+  escapeDetection: oracle("Escape Detection", "Instant", "{1}{U}{U}", "Freerunning—Return a blue creature you control to its owner's hand. (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nReturn target creature to its owner's hand.\nDraw a card.", { manaValue: 3, colors: ["U"] }),
   ile: fakeCard("Island", { typeLine: "Basic Land — Island", manaCost: "", manaValue: 0, oracleText: "({T}: Add {U}.)" }),
   cantripNoir: oracle("Sondage", "Instant", "{1}{B}", "Draw a card.", { manaValue: 2, colors: ["B"] }),
   criDeGuerre: oracle("Cri de guerre", "Sorcery", "{1}{R}", "Creatures you control get +2/+2 and gain flying until end of turn.", { manaValue: 2, colors: ["R"] }),
@@ -133,6 +138,24 @@ export function coutAlternatifCompose(): Scenario {
   ({ g } = enJeu(g, "p1", CARTES.ile, 1));
   ({ g } = enJeu(g, "p1", CARTES.ile, 1));
   return { game: g, ids: { sort } };
+}
+
+/** Sneak, web-slinging et freerunning en main, mayhem au cimetière (sort et terrain défaussés ce tour), un Ours engagé en jeu. */
+export function motsClesCoutAlternatif(): Scenario {
+  let g = base(2);
+  let ours: string;
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
+  g.cards[ours]!.tapped = true;
+  const defausses: string[] = [];
+  for (const carte of [CARTES.electroBolt, CARTES.oscorp]) {
+    const id = enMain(g, "p1", carte);
+    g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard" });
+    g.cards[id]!.graveyardCause = { turn: g.turn.number, kind: "discard" };
+    defausses.push(id);
+  }
+  const [karai, spider, detection] = [CARTES.karai, CARTES.benReilly, CARTES.escapeDetection].map((carte, n) => enMain(g, "p1", carte, n));
+  g = mana(g, "p1", "RG");
+  return { game: g, ids: { ours, bolt: defausses[0]!, oscorp: defausses[1]!, karai: karai!, spider: spider!, detection: detection! } };
 }
 
 /** Bolas's Citadel en jeu et un sort au-dessus de la bibliothèque : « en PV ». */

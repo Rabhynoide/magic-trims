@@ -1,5 +1,5 @@
 import { comptesDeJoueurs, expandTargetSpecs, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
-import { exilePermissionHolds, foretellCostFor, miracleCostFor, unlockCost, mayStayTapped, plotCost, faceUpCost, suspendInfo, stateFromView, landsFromGraveyard, topPlayOption, graveyardPlayOption } from "@magic-trims/core";
+import { ALT_KEYWORD_FR, discardedThisTurn, hasPlainMayhem, exilePermissionHolds, foretellCostFor, miracleCostFor, unlockCost, mayStayTapped, plotCost, faceUpCost, suspendInfo, stateFromView, landsFromGraveyard, topPlayOption, graveyardPlayOption } from "@magic-trims/core";
 import { cardData, cardName } from "../cards";
 import { ui, type MenuItem } from "../ui-store";
 import { act } from "./commun";
@@ -118,6 +118,19 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   if (zone === "graveyard" && card.ownerId === me && !card.hidden) {
     const gy = graveyardCastItems(view, card);
     if (gy.length > 0) items.push(...gy, { separator: true, label: "" });
+  }
+
+  // Chaos (mayhem) : sa carte défaussée ce tour ; Ninja Teen : ses créatures avec sournoiserie (sneak).
+  if (zone === "graveyard" && card.ownerId === me && !card.hidden) {
+    const state = stateFromView(view);
+    const instance = state.cards[id];
+    const data = cardData(view, card);
+    // Oscorp Industries (702.187c) : « Mayhem » sans coût, le terrain se joue depuis le cimetière.
+    const terrain = instance && hasPlainMayhem(data) && discardedThisTurn(state, instance, me);
+    const play = terrain
+      ? playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (${ALT_KEYWORD_FR.mayhem}, depuis le cimetière)` }))
+      : playItems(view, card, undefined, undefined, true);
+    if (play.length > 0) items.push(...play, { separator: true, label: "" });
   }
 
   // Présage : {2} pendant son tour, la carte part en exil face cachée.

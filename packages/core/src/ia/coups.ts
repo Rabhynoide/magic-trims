@@ -29,6 +29,8 @@ import type { ManaType } from "../mana.js";
 import { comptesDeJoueurs, isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
 import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction, tryActionThrough } from "../reducer.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
+import { paiementsAltPay } from "../cout-mot-cle-paiement.js";
+import { ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword, type AltKeyword, type AltKeywordCost } from "../statics-cout-mot-cle.js";
 import { typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
@@ -519,7 +521,7 @@ export function availableManaUpperBound(g: GameState, playerId: PlayerId): numbe
 
 // --- Sorts, capacités, actions spéciales --------------------------------------------------------
 
-const ALT_KEYWORDS: Record<NonNullable<Extract<GameAction, { type: "castSpell" }>["castAlt"]>, RegExp> = {
+const ALT_KEYWORDS_SIMPLES: Record<Exclude<NonNullable<Extract<GameAction, { type: "castSpell" }>["castAlt"]>, AltKeyword>, RegExp> = {
   dash: /^Dash\b/m,
   blitz: /^Blitz\b/m,
   spectacle: /^Spectacle\b/m,
@@ -659,7 +661,12 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   }
   if (/\bEvoke\b/.test(text)) ways.push({ evoke: true });
   if (/\bKicker\b|\bMultikicker\b/.test(text)) ways.push({ kicked: true });
-  for (const [alt, re] of Object.entries(ALT_KEYWORDS)) if (re.test(text)) ways.push({ castAlt: alt as Cast["castAlt"] });
+  for (const [alt, re] of Object.entries(ALT_KEYWORDS_SIMPLES)) if (re.test(text)) ways.push({ castAlt: alt as Cast["castAlt"] });
+  // Sneak, mayhem, freerunning, web-slinging : coût imprimé, puis coût donné par un permanent, si la condition tient maintenant.
+  for (const kind of ALT_KEYWORDS) {
+    if ((card.zone === "graveyard" && !altKeywordFromGraveyard(g, playerId, card, card.faceIndex, kind)) || altKeywordError(g, playerId, card, kind)) continue;
+    altKeywordCosts(g, playerId, card, card.faceIndex, kind).slice(0, 2).forEach((_, rang) => ways.push({ castAlt: kind, ...(rang > 0 ? { grantedCost: true } : {}) }));
+  }
   if (/rather than pay (this spell's|its) mana cost/i.test(text)) ways.push({ alternative: true });
   if (/\bFuse\b/.test(text)) ways.push({ fuse: true });
 
@@ -705,7 +712,10 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
         if (way.castAlt === "mutate") specs = [mutateTarget()];
         // Kicker {X} (Verdeloth, Thieving Skydiver) : X se choisit seulement si le kicker est payé, petit et non nul.
         const kickX = !!way.kicked && !hasX && /\{X\}/.test(kickerInfo(data, faceIndex)?.mana ?? "");
-        for (const x of kickX ? Array.from({ length: Math.min(3, availableManaUpperBound(g, playerId)) }, (_, i) => i + 1) : xs) {
+        // Monastery Raid : X est dans le coût de course libre, pas dans le coût de mana.
+        const altMana = coutMotCle(g, playerId, card, way, faceIndex)?.mana;
+        const altX = altMana !== undefined && !hasX && /\{X\}/.test(altMana);
+        for (const x of altMana !== undefined && !lifeX && !/\{X\}/.test(altMana) ? [undefined] : kickX || altX ? Array.from({ length: Math.min(3, availableManaUpperBound(g, playerId)) }, (_, i) => i + 1) : xs) {
           const seqs = targetSequences(ctx, expand(g, specs, playerId), playerId, card.instanceId, x);
           for (const targets of seqs) {
             const action: Cast = {
@@ -729,10 +739,21 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   }
 }
 
+/** Le coût de sneak, mayhem, freerunning ou web-slinging que paie ce lancer. */
+function coutMotCle(g: GameState, playerId: PlayerId, card: CardInstance, action: Partial<Cast>, faceIndex: number): AltKeywordCost | undefined {
+  return isAltKeyword(action.castAlt) ? altKeywordCosts(g, playerId, card, faceIndex, action.castAlt)[action.grantedCost ? 1 : 0] : undefined;
+}
+
 /** Coûts supplémentaires d'un sort : sacrifier ou engager un permanent (choix parmi les siens), sinon le sort tel quel. */
 function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof spellEffectsOf>, action: Cast): void {
   const { g, playerId } = ctx;
   const mine = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => g.cards[id]!.controllerId === playerId && id !== card.instanceId);
+  // Sneak, web-slinging : la créature à renvoyer (une variante par créature), puis les autres coûts du sort.
+  const motCle = action.altPay ? undefined : coutMotCle(g, playerId, card, action, action.face ?? card.faceIndex);
+  if (motCle && motCle.parts.length > 0) {
+    for (const altPay of paiementsAltPay(g, playerId, card, motCle.parts, ctx.limit)) costVariants(ctx, card, effects, { ...action, altPay });
+    return;
+  }
   // Sephara : coût alternatif « engager N créatures dégagées » : les N premières qui conviennent (pas toutes les combinaisons).
   if (action.alternative && effects?.alternativeTap) {
     const { filter, count } = effects.alternativeTap;

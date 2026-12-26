@@ -26,6 +26,7 @@ export * from "./effects.js";
 export * from "./triggers.js";
 export * from "./activated.js";
 export * from "./statics.js";
+export { ALT_KEYWORDS, ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, hasPlainMayhem, discardedThisTurn, type AltKeyword, type AltKeywordCost } from "./statics-cout-mot-cle.js";
 export * from "./choices.js";
 export * from "./bot.js";
 export * from "./simulation.js";

@@ -413,7 +413,7 @@ export function finishSpell(g: GameState, card: CardInstance): void {
  * cesse d'exister en quittant la pile. `newTargets` : son contrôleur peut lui choisir de nouvelles cibles.
  */
 /** Coûts alternatifs (`castAlt`) qu'une copie de sort reprend tels quels (707.10). */
-const COPIED_CAST_ALT = new Set<NonNullable<CardInstance["castAlt"]>>(["dash", "blitz", "spectacle", "surge", "emerge", "prowl"]);
+const COPIED_CAST_ALT = new Set<NonNullable<CardInstance["castAlt"]>>(["dash", "blitz", "spectacle", "surge", "emerge", "prowl", "sneak", "mayhem", "freerunning", "web-slinging"]);
 
 export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean, except?: CopyExcept, targetsOverride?: Target[]): CardInstance {
   // 707.9 : « except the copy isn't legendary » (Storm of Saruman) : une donnée de carte modifiée, à une seule face.
@@ -443,7 +443,11 @@ export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId
   if (spell.escaped) copy.escaped = true;
   if (spell.foretold) copy.foretold = true;
   // Pas les coûts qui changent les données ou l'objet (mutation, prototype, grâce…), gérés à part.
-  if (spell.castAlt && COPIED_CAST_ALT.has(spell.castAlt)) copy.castAlt = spell.castAlt;
+  if (spell.castAlt && COPIED_CAST_ALT.has(spell.castAlt)) {
+    copy.castAlt = spell.castAlt;
+    copy.castAltTurn = spell.castAltTurn;
+  }
+  if (spell.sneakAttack) copy.sneakAttack = { ...spell.sneakAttack };
   g.stack.push(copy.instanceId);
   const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;
   if (newTargets && specs && specs.length > 0) copy.newTargets = true;

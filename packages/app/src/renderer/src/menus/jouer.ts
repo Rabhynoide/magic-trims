@@ -1,4 +1,5 @@
-import { type CardView, type GameView, type Target } from "@magic-trims/core";
+import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
+import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
 import { areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
@@ -166,8 +167,9 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
 /**
  * Jouer la carte avec les règles : « Jouer » pour un terrain, « Lancer » pour
  * un sort (une entrée par face jouable d'une carte scindée ou modale).
+ * `seulementMotCle` : seulement les lancers pour sneak, mayhem, freerunning ou web-slinging (carte de son cimetière).
  */
-export function playItems(view: GameView, card: CardView, topPayLife?: boolean, onlyFace?: number): MenuItem[] {
+export function playItems(view: GameView, card: CardView, topPayLife?: boolean, onlyFace?: number, seulementMotCle?: boolean): MenuItem[] {
   const id = card.instanceId;
   const data = cardData(view, card);
   if (!id || !data) return [];
@@ -243,13 +245,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
       const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }) => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
           // Shoals : X est la valeur de mana de la carte exilée, déduite plus bas.
           const shoal = alternative && !!exileColor && /mana value X from your hand rather than pay/i.test((faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "");
-          if ((hasX(f.manaCost) && !shoal) || kickX) {
+          // Sournoiserie, course libre… : le X du coût payé (107.3b : sans X dans ce coût, X vaut 0).
+          if ((hasX(motCle ? motCle.cout.mana : f.manaCost) && !shoal) || kickX) {
             const value = await ui.ask("Valeur de X", "1", "number");
             if (value === null) return;
             x = Math.max(0, Math.floor(Number(value) || 0));
@@ -416,8 +419,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Coût alternatif composé (Gush, Sunscour, Snag, Fireblast…) : les cartes qui paient chaque partie, dans l'ordre.
           const altPay: string[] = [];
-          if (alternative && effects?.alternativeParts) {
-            for (const part of effects.alternativeParts) {
+          const partiesDues = motCle?.cout.parts ?? (alternative ? effects?.alternativeParts : undefined);
+          if (partiesDues) {
+            for (const part of partiesDues) {
               const n = altPartChoix(part);
               if (n === 0) continue;
               const chosen = await ui.chooseCards(cardName(view, card), id, altPartSpec(part), n, n);
@@ -554,6 +558,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(castAlt ? { castAlt } : {}),
+            ...(motCle && motCle.rang > 0 ? { grantedCost: true } : {}),
             ...(assist ? { assist } : {}),
             ...(splice.length > 0 ? { splice } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
@@ -582,6 +587,21 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           if (payWith === null) return;
           void act(payWith ? { ...castAction, payWith } : castAction);
       };
+      // Sneak, mayhem, freerunning, web-slinging (118.9) : le coût imprimé et celui que donne un permanent ; grisé quand la condition manque.
+      const motsCles = (): MenuItem[] => {
+        const state = stateFromView(view);
+        const instance = state.cards[id];
+        if (!instance || (topPayLife ?? false)) return [];
+        return ALT_KEYWORDS.flatMap((kind) => {
+          if (card.zone === "graveyard" ? !altKeywordFromGraveyard(state, view.viewerId, instance, f.face ?? 0, kind) : kind === "mayhem") return [];
+          return altKeywordCosts(state, view.viewerId, instance, f.face ?? 0, kind).slice(0, 2).map((cout, rang) => ({
+            label: `Lancer ${f.name} avec ${ALT_KEYWORD_FR[kind]}${[cout.mana !== "{0}" || cout.parts.length === 0 ? ` ${cout.mana}` : "", ...cout.parts.map((p) => ` ${libelleAltPart(p)}`)].filter(Boolean).join(" et")}${card.zone === "graveyard" ? " (depuis le cimetière)" : ""}`,
+            disabled: altKeywordError(state, view.viewerId, instance, kind) !== null,
+            onClick: cast(false, undefined, undefined, undefined, kind, undefined, undefined, { cout, rang }),
+          }));
+        });
+      };
+      if (seulementMotCle) return f.fuse ? [] : motsCles();
       if (f.fuse) return [{ label: `Lancer ${f.name} fusionnée ${f.manaCost}`, onClick: cast(false) }];
       const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
       // Coût alternatif (Baleful Mastery) : une seconde entrée.
@@ -648,6 +668,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         const cost = keywordAltCost(data, f.face ?? 0, kind);
         if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
       }
+      items.push(...motsCles());
       // Morph, mégamorphe : lancée face cachée pour {3}.
       if (card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
         items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.disguise ? "déguisement" : morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });

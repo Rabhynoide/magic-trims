@@ -492,7 +492,11 @@ export interface CardInstance {
   startingLoyalty?: number;
   /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
   renowned?: boolean;
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending";
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | "sneak" | "mayhem" | "freerunning" | "web-slinging";
+  /** Tour où le sort a été lancé pour `castAlt` (Karai : « If her sneak cost was paid this turn »). */
+  castAltTurn?: number;
+  /** Sournoiserie (702.190b) : ce qu'attaquait la créature renvoyée ; le permanent arrive engagé et attaquant la même chose. */
+  sneakAttack?: { player: PlayerId; target?: CardInstanceId };
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
    * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
@@ -936,7 +940,7 @@ export interface PlayerState {
   /** Points de vie perdus ce tour (Wound Reflection). */
   lifeLost?: { turn: number; amount: number };
   /** Rôder (702.76) : types de créature des sources de ce joueur qui ont infligé des blessures de combat à un joueur ce tour (« * » : changelin). */
-  combatDamageTypes?: { turn: number; types: string[] };
+  combatDamageTypes?: { turn: number; types: string[]; /** Course libre (702.173a) : l'une d'elles était un Assassin ou un commandant. */ freerunning?: boolean };
   /** Avengers Assemble! : types de créature des créatures de ce joueur qui ont attaqué / sont arrivées sous son contrôle ce tour (« * » : changelin). */
   turnSeen?: { turn: number; attacked: string[]; entered: string[] };
   /** Aide (assist, 702.132) : un autre joueur accepte de payer jusqu'à `amount` mana générique d'un sort avec l'aide. */

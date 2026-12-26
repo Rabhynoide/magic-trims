@@ -52,7 +52,7 @@ export interface Unless {
 }
 
 /** Coûts alternatifs qu'une condition « if ~'s … cost was paid » peut nommer. */
-export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
+export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | "sneak" | "mayhem" | "freerunning" | "web-slinging";
 
 /** Condition sur le mana dépensé pour lancer un sort : au moins `min` mana (au total, de la couleur `color` ou de la même couleur) ; ou ces symboles ; ou aucun. */
 export type ManaSpentCond = { of?: "event" | "ability"; /** Mana venu d'une sorte de source : « if mana from a Treasure was spent », « three or more mana from creatures » (601.2h) ; `min` : au moins ce nombre. */ from?: ManaOrigin; symbols?: string; color?: string; sameColor?: true; /** Steel Exemplar : « two or more colors of mana were spent » (couleurs distinctes). */ colors?: number; min?: number; none?: true; snow?: true; not?: true };
@@ -137,6 +137,8 @@ export type Effect = EffectBase & {
   ifEscaped?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût ; `{ not }` : la phrase précédente remplacée par « … instead » n'a lieu que sans ce coût (Rix Maadi Reveler). */
   ifCastAlt?: CastAltKind | { not: CastAltKind };
+  /** Karai : « If her sneak cost was paid this turn » : ce coût a été payé ce tour-ci (avec `ifCastAlt`). */
+  ifCastAltThisTurn?: true;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */

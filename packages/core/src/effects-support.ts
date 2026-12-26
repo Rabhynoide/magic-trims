@@ -9,6 +9,7 @@ import { escapeCost, flashbackCompose, foretellCost, kickerInfo, morphInfo, pars
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
+import { ALT_KEYWORDS, ALT_KEYWORD_TITRE, printedAltKeyword } from "./statics-cout-mot-cle.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
@@ -158,6 +159,9 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Impending \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Imminence", status: "auto" };
   const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp) (?:\{[^}]+\})+$/i.exec(line);
   if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce", warp: "Distorsion" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
+  // Sournoiserie, chaos, course libre, lancer de toile (`statics-cout-mot-cle.ts`) ; « Mayhem » seul : terrain joué depuis le cimetière.
+  for (const kind of ALT_KEYWORDS) if (printedAltKeyword(line, kind)) return { title: ALT_KEYWORD_TITRE[kind], status: "auto" };
+  if (/\bLand\b/.test(typeLine) && /^Mayhem$/.test(line)) return { title: ALT_KEYWORD_TITRE.mayhem, status: "auto" };
   if (/^Prototype (?:\{[^}]+\})+\s*[—–-]\s*\d+\/\d+$/i.test(line)) return { title: "Prototype", status: "auto" };
   if (/^Plot (?:\{[^}]+\})+$/i.test(line)) return { title: "Complot", status: "auto" };
   // Sage of the Beyond : « Foretell {4}{U} » sur une créature (702.143 : action spéciale `foretell`, lancer plus tard pour le coût de présage).
@@ -503,7 +507,7 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
         items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
         continue;
       }
-      const keywordLine = /^(?:Flashback|Disturb|Harmonize|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp|Prototype|Plot|Casualty|Replicate|Conspire)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      const keywordLine = /^(?:Flashback|Disturb|Harmonize|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp|Prototype|Plot|Casualty|Replicate|Conspire|Sneak|Mayhem|Freerunning|Web-slinging)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
       if (keywordLine && keywordLine.status !== "manual") {
         items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
         continue;

@@ -781,12 +781,13 @@ export function moveCardTo(
     if (!card.faceDown && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown) {
-      for (const { counter: printed, count, per, condition, kickedWith, keywords, abilities, each, when, manaSpent } of entersWithCounters(data, card.faceIndex)) {
+      for (const { counter: printed, count, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ifCastAlt } of entersWithCounters(data, card.faceIndex)) {
         // Sunburst (702.44a) : +1/+1 s'il arrive en tant que créature, charge sinon.
         const counter = printed === "sunburst" ? (/\bCreature\b/.test(currentTypeLine(g, card)) ? "+1/+1" : "charge") : printed;
         if (when && !staticConditionHolds(g, when, card)) continue;
         if (manaSpent && !(from === "stack" && manaSpentCondHolds(card.manaSpentCast, card.snowSpentCast, manaSpent, card.originSpentCast))) continue;
         if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
+        if (ifCastAlt && !(from === "stack" && card.castAlt === ifCastAlt)) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
         if (condition === "castFromHand" && !(from === "stack" && card.castFromHand)) continue;
@@ -807,7 +808,7 @@ export function moveCardTo(
             continue;
           }
         }
-        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count === "colorsSpent" ? (from === "stack" ? (card.colorsSpent ?? 0) * (each ?? 1) : 0) : count;
+        let n = count === "returnedMv" ? (from === "stack" ? (card.sacrificedStats?.manaValue ?? 0) : 0) : count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count === "colorsSpent" ? (from === "stack" ? (card.colorsSpent ?? 0) * (each ?? 1) : 0) : count;
         // Volvers : « … and with flying / "Pay 3 life: Regenerate this creature." » : il arrive avec ces capacités (614.1c), tant qu'il reste là.
         if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
         for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
@@ -952,7 +953,7 @@ export function moveCardTo(
     delete card.castWithCommander;
     delete card.alternative;
     delete card.castFromHand;
-    delete card.castFromGraveyard;
+    if (to !== "battlefield") delete card.castFromGraveyard;
     delete card.bargained;
     delete card.gainsRebound;
     delete card.foretold;
@@ -960,6 +961,8 @@ export function moveCardTo(
     if (to !== "battlefield") {
       delete card.evoked;
       delete card.castAlt;
+      delete card.castAltTurn;
+      delete card.sneakAttack;
       delete card.escaped;
       delete card.kicked;
       delete card.kickCount;
@@ -971,6 +974,7 @@ export function moveCardTo(
     }
   }
   if (from === "battlefield" && to !== "battlefield") {
+    delete card.castFromGraveyard;
     delete card.imprinted;
     delete card.chosenPlayers;
     delete card.goadedBy;
@@ -992,6 +996,8 @@ export function moveCardTo(
     // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
     for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
     delete card.castAlt;
+    delete card.castAltTurn;
+    delete card.sneakAttack;
     delete card.escaped;
     delete card.kicked;
     delete card.kickCount;

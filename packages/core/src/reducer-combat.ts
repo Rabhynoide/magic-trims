@@ -1,6 +1,6 @@
 import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
-import { lifeSharers, poisonSharers, teamOf } from "./modes.js";
+import { isActivePlayer, lifeSharers, poisonSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
 import { colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -408,7 +408,9 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
       const ctrl = g.players[source.controllerId]!;
       const known = ctrl.combatDamageTypes?.turn === g.turn.number ? ctrl.combatDamageTypes.types : [];
       const types = isChangeling(g, source) ? ["*"] : subtypesOf(currentTypeLine(g, source));
-      ctrl.combatDamageTypes = { turn: g.turn.number, types: [...new Set([...known, ...types])] };
+      // Course libre (702.173a) : un Assassin (ou changelin) ou un commandant, au moment des blessures.
+      const libre = source.isCommander || types.includes("*") || types.includes("Assassin") || (ctrl.combatDamageTypes?.turn === g.turn.number && ctrl.combatDamageTypes.freerunning);
+      ctrl.combatDamageTypes = { turn: g.turn.number, types: [...new Set([...known, ...types])], ...(libre ? { freerunning: true } : {}) };
     }
     if (sharers.length > 0 && hit.amount > 0) noteDamagedPlayer(g, source, hit.player, true);
     if (sharers.length > 0) noteDamageStat(g, sourceName, source.controllerId, hit.player, hit.amount);
@@ -446,4 +448,18 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     emit(g, { type: "lifeGain", playerId: source.controllerId, amount: hit.amount });
     log(g, null, `${names(gainers)} ${gainers.length > 1 ? "gagnent" : "gagne"} ${hit.amount} PV (lien de vie).`);
   }
+}
+
+
+/**
+ * Ninjutsu (702.49c), sournoiserie (702.190b) : la créature arrivée attaque ce qu'attaquait la créature renvoyée, sans avoir été déclarée attaquante.
+ * 506.3a : un permanent qui n'est pas une créature n'attaque pas ; 506.3c : un joueur parti ou un planeswalker disparu n'est plus attaqué, la créature arrive seulement engagée.
+ */
+export function arriveAttaquant(g: GameState, entered: CardInstance, as: { player: PlayerId; target?: CardInstanceId }): boolean {
+  if (!g.combat || entered.zone !== "battlefield" || !isCreature(g, entered) || !g.players[as.player] || g.players[as.player]!.hasConceded) return false;
+  if (as.target && g.cards[as.target]?.zone !== "battlefield") return false;
+  if (!isActivePlayer(g, entered.controllerId)) return false;
+  g.combat.attackers[entered.instanceId] = as.player;
+  if (as.target) (g.combat.attackTargets ??= {})[entered.instanceId] = as.target;
+  return true;
 }

@@ -54,6 +54,11 @@ export function lireRecherche(c: Lecture): boolean {
     if (putNext) followUps.push(/^then put those cards onto the battlefield under your control$/i);
     return true;
   }
+  // Raphael's Technique, Sail into the West : « Each player may discard their hand and draw seven cards. » (chacun choisit).
+  if ((m = new RegExp(`^each player may discard their hand and draw ${NUM} cards$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "discardHandDraw", who: "all", minus: 0, optional: true, pioche: amount(m[1]!) as number });
+    return true;
+  }
   // Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one. »
   // Sycorax Commander : « That opponent discards all the cards in their hand, then draws that many cards minus one » (choix scélérat).
   // Heartwarming Redemption : « Discard all the cards in your hand, then draw that many cards plus one. » ; Wheel of Fortune-like : « …, then draws that many cards ».

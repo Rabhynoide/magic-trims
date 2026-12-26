@@ -9,6 +9,7 @@ import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { damageTarget } from "../effects-helpers.js";
 import { offsetTargets, parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Amount, ChosenSource, Effect, PreventBy, PreventTo, SpellEffects, TargetSpec, ThisWay } from "../effects-types.js";
+import type { CastAltKind } from "../effects-types-condition.js";
 import type { ConditionDessus } from "../effects-types-effets-9.js";
 import { parseSpellEffects } from "../effects.js";
 import { quantityOf } from "../effects-variable.js";
@@ -56,7 +57,7 @@ interface EtatLecture {
   pendingFromGraveyard: number | null;
   /** Adamant, Opus, « if {W} was spent to cast ~ » (`ifManaSpent`). */
   pendingManaSpent: { from: number; cond: NonNullable<Effect["ifManaSpent"]> } | null;
-  pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" } | null;
+  pendingCastAlt: { from: number; kind: CastAltKind; /** « … cost was paid this turn ». */ ceTour?: boolean } | null;
   pendingFlip: { from: number; result: "win" | "lose"; /** Fiery Gambit : « If you win two or more flips » (au moins N tirages gagnés, aucun perdu). */ minWins?: number } | null;
   pendingPrevented: { from: number; prevention: Extract<Effect, { type: "preventDamage" }>; from_?: ChosenSource } | null;
   pendingClash: { from: number; result: "win" | "lose" } | null;
@@ -467,7 +468,10 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingFromGraveyard = null;
     if (c.pendingManaSpent) for (const e of result.effects.slice(c.pendingManaSpent.from)) e.ifManaSpent = c.pendingManaSpent.cond;
     c.pendingManaSpent = null;
-    if (c.pendingCastAlt) for (const e of result.effects.slice(c.pendingCastAlt.from)) e.ifCastAlt = c.pendingCastAlt.kind;
+    if (c.pendingCastAlt) for (const e of result.effects.slice(c.pendingCastAlt.from)) {
+      e.ifCastAlt = c.pendingCastAlt.kind;
+      if (c.pendingCastAlt.ceTour) e.ifCastAltThisTurn = true;
+    }
     c.pendingCastAlt = null;
     if (c.pendingFlip) for (const e of result.effects.slice(c.pendingFlip.from)) { if (c.pendingFlip.minWins !== undefined) e.ifFlipsWon = c.pendingFlip.minWins; else e.ifFlip = c.pendingFlip.result; }
     c.pendingFlip = null;

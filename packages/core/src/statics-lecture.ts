@@ -11,6 +11,7 @@ import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";
+import { parseAltKeywordGrant } from "./statics-lecture-mots-cles-cout.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -393,6 +394,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^each (artifact|creature|enchantment|instant|sorcery|planeswalker|nonland) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}$/i.exec(l))) {
     return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: parseInt(m[2]!, 10) };
   }
+  // Ezio, Amazing Spider-Man, Green Goblin, Ninja Teen : un mot-clé à coût alternatif donné à des sorts ou à des cartes du cimetière.
+  const altGrant = parseAltKeywordGrant(l);
+  if (altGrant) return altGrant;
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
   // Lier, Disciple of the Drowned ; Return the Past (« During your turn, … Its flashback cost is equal to its mana cost »).
   if ((m = /^(during your turn, )?each (instant and sorcery|instant|sorcery) card in your graveyard has flashback\. (?:the|its) flashback cost is equal to (?:its|that card's) mana cost$/i.exec(l))) {
@@ -556,6 +560,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "escaped" };
   }
+  // Scarlet Spider, Ben Reilly : « If ~ was cast using web-slinging, he enters with X +1/+1 counters on him, where X is the mana value of the returned creature. »
+  if ((m = /^(?:[^—]+ — )?if ~ was cast using web-slinging, (?:he|she|it|they) enters? with X (\+1\/\+1) counters on (?:him|her|it|them), where X is the mana value of the returned creature$/i.exec(l))) return { kind: "entersWithCounters", counter: m[1]!, count: "returnedMv", ifCastAlt: "web-slinging" };
   if ((m = /^toxic (\d+)$/i.exec(l))) return { kind: "toxic", n: parseInt(m[1]!, 10) };
   if ((m = /^~ can't block as long as it has an? (\+1\/\+1) counter on it$/i.exec(l))) return { kind: "restriction", block: true, whileCounter: m[1]! };
   // Narnam Renegade : « Revolt — ~ enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn. »

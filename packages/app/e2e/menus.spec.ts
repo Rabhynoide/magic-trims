@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, journalReplay } from "./scenarios.js";
+import { activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -39,6 +39,42 @@ test("menu du coût alternatif composé (Gush : renvoyer deux Îles dans sa main
   appli = await lancer(coutAlternatifCompose());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.some((e) => /renvoyer 2 × .* dans ta main.*coût alternatif/.test(e))).toBe(true);
+});
+
+test("menu des mots-clés à coût alternatif : sneak, web-slinging, freerunning, puis mayhem depuis le cimetière", async () => {
+  appli = await lancer(motsClesCoutAlternatif());
+  const { page, ids } = appli;
+  const entree = (texte: RegExp) => page.getByTestId("menu-entree").filter({ hasText: texte });
+  // Hors de l'étape de déclaration des bloqueurs, sans blessures d'un Assassin : entrées présentes mais grisées.
+  await menuDeCarte(page, ids.karai!);
+  await expect(entree(/avec sournoiserie \(sneak\).*renvoyer 1 × .*non bloqué/)).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await menuDeCarte(page, ids.detection!);
+  await expect(entree(/avec course libre \(freerunning\) renvoyer 1 ×/)).toBeDisabled();
+  await page.keyboard.press("Escape");
+  // Sort et terrain défaussés ce tour : lancés ou joués depuis le cimetière.
+  await page.locator('[data-zone="graveyard"][data-owner="p1"]').click();
+  await menuDeCarte(page, ids.oscorp!);
+  await expect(entree(/Jouer Oscorp Industries.*mayhem/)).toBeEnabled();
+  // Échap ferme aussi la fenêtre du cimetière : on la rouvre.
+  await page.keyboard.press("Escape");
+  await page.locator('[data-zone="graveyard"][data-owner="p1"]').click();
+  await menuDeCarte(page, ids.bolt!);
+  await expect(entree(/avec chaos \(mayhem\).*depuis le cimetière/)).toBeEnabled();
+  await page.screenshot({ path: "e2e-captures/menu-mayhem.png" });
+});
+
+test("lancer pour le coût de web-slinging : la créature engagée à renvoyer se choisit, puis le sort part sur la pile", async () => {
+  appli = await lancer(motsClesCoutAlternatif());
+  const { page, ids } = appli;
+  await menuDeCarte(page, ids.spider!);
+  await page.screenshot({ path: "e2e-captures/menu-web-slinging.png" });
+  await page.getByTestId("menu-entree").filter({ hasText: /avec lancer de toile \(web-slinging\)/ }).click();
+  await expect(page.getByText(/renvoyer 1 × .* dans ta main/).first()).toBeVisible();
+  await page.screenshot({ path: "e2e-captures/choix-web-slinging.png" });
+  await page.locator(`[data-instance-id="${ids.ours}"]`).first().click();
+  await expect(page.getByText(/lancer de toile \(web-slinging\) \{?R/).or(page.getByText(/lance.*Scarlet Spider, Ben Reilly/)).first()).toBeVisible();
+  await expect(page.getByText(/MAIN \(4\)/i)).toBeVisible();
 });
 
 test("menu « en PV » depuis le dessus de la bibliothèque (Bolas's Citadel)", async () => {

@@ -14,7 +14,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 5 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 6 | d | M | 4 |
-| 7 | Mana, coûts, réserve | 8 | d | S | 4 |
+| 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
 | 9 | Divers (cartes isolées) | 19 | d | S | 5 |
 
@@ -90,6 +90,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
+- 106.6 Brotherhood Headquarters : le mana réservé paie les sorts d'Assassin, pas « a spell that has freerunning » ni les capacités des Assassins (PR 992).
 - Réductions de coût filtrées, lot 1 (PR 972) : « Spells you cast that target … » (Killian, Esior) ne regarde que les cibles sur le champ de bataille (pas un sort sur la pile) ; « ~ costs {R} more » (hausse colorée du sort lui-même) pas lue ; « the next spell » : la réduction est retirée au lancer du premier sort qui correspond, même s'il est ensuite contrecarré (conforme).
 - Opal Palace, Study Hall : « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).

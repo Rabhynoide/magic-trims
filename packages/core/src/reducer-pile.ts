@@ -20,7 +20,7 @@ import { BLITZ_TRIGGER, EVOKE_TRIGGER, payLife, sacrificePermanent } from "./red
 import { V } from "./reducer-variables.js";
 import { ActionError } from "./reducer-types.js";
 import { handlers } from "./reducer.js";
-import { removeAttacker } from "./reducer-combat.js";
+import { arriveAttaquant, removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
@@ -155,13 +155,16 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     const evoked = card.evoked;
     const castAlt = card.castAlt;
     const gains = card.enterGains;
+    // Sournoiserie (702.190b) : arrive engagé, et attaque ce qu'attaquait la créature renvoyée.
+    const sneakAttack = card.sneakAttack;
     // Imminence (702.176a) : il arrive avec N marqueurs de temps (remplacement, avant toute capacité d'arrivée).
     const impending = castAlt === "impending" ? impendingInfo(g.cardData[card.cardId], card.faceIndex) : null;
     if (impending) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "time", n: impending.count }];
     // Évoquée : elle se sacrifie en arrivant (une capacité déclenchée, en même temps que les siennes).
     // Blitz (702.152a) : « When this creature dies, draw a card » tant qu'elle reste sur le champ de bataille.
     const granted = [...(evoked ? [EVOKE_TRIGGER] : []), ...(castAlt === "blitz" ? [BLITZ_TRIGGER] : [])];
-    const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...(asCopy?.tapped && copyDataId ? { tapped: true } : {}), ...(granted.length > 0 ? { grantAbilities: granted } : {}), ...(card.faceDown ? { faceDown: true } : {}) });
+    const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: card.controllerId, copyDataId, ...((asCopy?.tapped && copyDataId) || castAlt === "sneak" ? { tapped: true } : {}), ...(granted.length > 0 ? { grantAbilities: granted } : {}), ...(card.faceDown ? { faceDown: true } : {}) });
+    if (sneakAttack) arriveAttaquant(g, entered, sneakAttack);
     // Cursed Mirror : la copie dure jusqu'à la fin du tour (redevient elle-même au nettoyage, comme `becomeCopy`).
     if (asCopy?.untilEndOfTurn && copyDataId && entered.zone === "battlefield" && entered.copyBaseId) entered.tempCopyRevert ??= entered.copyBaseId;
     // Précipitation (702.109a) et blitz (702.152a) : célérité, puis renvoyée en main (ou sacrifiée) au début de la prochaine étape de fin.
