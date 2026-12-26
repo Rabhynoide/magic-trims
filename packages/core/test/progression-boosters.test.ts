@@ -202,3 +202,23 @@ function exclusives0() {
   if (!x) throw new Error("aucune exclusive de MKC dans les préconstruits");
   return x;
 }
+
+describe("numéros de collection", () => {
+  it("chaque carte d'une édition a son numéro ; une illustration alternative est une entrée distincte ; les terrains de base restent une seule entrée", () => {
+    for (const e of index.donnees.editions) {
+      expect(e.c.length, e.code).toBe(e.n.length);
+      e.n.forEach((_, i) => {
+        if (e.r[i] === "b") expect(e.c[i], `${e.code} terrain`).toBe("");
+      });
+    }
+    const dmr = index.edition("dmr")!;
+    const nbParNom = new Map<number, number>();
+    for (const n of dmr.n) nbParNom.set(n, (nbParNom.get(n) ?? 0) + 1);
+    expect([...nbParNom.values()].some((v) => v >= 2)).toBe(true);
+  });
+
+  it("un booster tiré donne le numéro de chaque carte", () => {
+    const b = tirerBooster(index, "mkm", 7);
+    for (const c of b.cartes) if (c.rarete !== "b") expect(c.numero, c.nom).not.toBe("");
+  });
+});

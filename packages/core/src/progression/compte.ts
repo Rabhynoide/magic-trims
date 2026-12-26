@@ -53,6 +53,8 @@ export interface CarteCollection {
   nom: string;
   /** Édition (code en minuscules) : la même carte d'une autre édition est une autre entrée. */
   edition: string;
+  /** Numéro de collection dans l'édition : une illustration alternative est une autre entrée. */
+  numero: string;
   /** Moment de l'entrée en collection (ms). */
   depuis: number;
 }
@@ -62,6 +64,7 @@ export interface CarteObtenue {
   nom: string;
   rarete: Rarete;
   edition: string;
+  numero: string;
   nouvelle: boolean;
   /** Pièces rendues pour un doublon (0 pour une carte nouvelle). */
   pieces: number;

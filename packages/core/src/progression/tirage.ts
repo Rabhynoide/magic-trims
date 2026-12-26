@@ -95,7 +95,7 @@ export function tirerBooster(index: IndexBoosters, codeEdition: string, graine: 
     const f = ed.feuilles[nomFeuille];
     if (!f) continue;
     for (const i of tirerDansFeuille(ed, f, nombre, alea)) {
-      cartes.push({ nom: noms[ed.n[i]!] ?? "", rarete: (ed.r[i] ?? "s") as Rarete, edition: ed.code });
+      cartes.push({ nom: noms[ed.n[i]!] ?? "", rarete: (ed.r[i] ?? "s") as Rarete, edition: ed.code, numero: ed.c[i] ?? "" });
     }
   }
   // Carte exclusive d'un préconstruit : remplace une carte du booster.
@@ -112,7 +112,7 @@ export function tirerBooster(index: IndexBoosters, codeEdition: string, graine: 
       const candidats = memeRarete.length > 0 ? memeRarete : autres;
       if (candidats.length > 0) {
         const pos = candidats[alea.entier(candidats.length)]!;
-        cartes[pos] = { nom: exclusive.nom, rarete: exclusive.rarete, edition: exclusive.precon, exclusivePrecon: true };
+        cartes[pos] = { nom: exclusive.nom, rarete: exclusive.rarete, edition: exclusive.precon, numero: exclusive.numero, exclusivePrecon: true };
       }
     }
   }

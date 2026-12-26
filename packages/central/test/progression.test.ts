@@ -105,31 +105,41 @@ describe("compte Campagne", () => {
     expect(prog.etat("d1").pieces).toBe(2000);
     const possedees = new Set(prog.collection("d1").map((c) => c.nom));
     const cible = donnees.precons.find((p) => p.id === PRECONS_DE_DEPART[1])!.cards.map((l) => l.replace(/^\d+\s+/, "").replace(/\s+\(\w+\)\s+\S+$/, "")).find((nom) => !possedees.has(nom) && !estTerrainDeBase(nom))!;
-    const { edition, rarete } = prog.editionsDe(cible)[0]!;
-    expect(prog.rareteDans(cible, edition)).toBe(rarete);
-    const r = prog.acheterCarte("d1", op(), cible.toLowerCase(), edition);
+    const { edition, numero, rarete } = prog.editionsDe(cible)[0]!;
+    expect(prog.rareteDe(cible, edition, numero)).toBe(rarete);
+    const r = prog.acheterCarte("d1", op(), cible.toLowerCase(), edition, numero);
     expect(r).toMatchObject({ prix: PRIX.carte[rarete], pieces: 2000 - PRIX.carte[rarete] });
-    expect(r.cartes[0]).toMatchObject({ nom: cible, nouvelle: true, edition });
-    expect(() => prog.acheterCarte("d1", op(), cible, edition)).toThrow(/déjà/);
-    expect(() => prog.acheterCarte("d1", op(), cible, "zzz")).toThrow(/pas en vente/);
-    expect(() => prog.acheterCarte("d1", op(), "Plains", "mkm")).toThrow(/gratuits/);
-    expect(() => prog.acheterCarte("d1", op(), "Carte qui n'existe pas", "mkm")).toThrow(/pas en vente/);
+    expect(r.cartes[0]).toMatchObject({ nom: cible, nouvelle: true, edition, numero });
+    expect(() => prog.acheterCarte("d1", op(), cible, edition, numero)).toThrow(/déjà/);
+    expect(() => prog.acheterCarte("d1", op(), cible, "zzz", numero)).toThrow(/pas en vente/);
+    expect(() => prog.acheterCarte("d1", op(), cible, edition, "99999")).toThrow(/pas en vente/);
+    expect(() => prog.acheterCarte("d1", op(), "Plains", "mkm", "1")).toThrow(/gratuits/);
+    expect(() => prog.acheterCarte("d1", op(), "Carte qui n'existe pas", "mkm", "1")).toThrow(/pas en vente/);
   });
 
-  it("la même carte d'une autre édition n'est pas un doublon, la même édition l'est", () => {
+  it("collection par carte : autre édition ou autre illustration = autre entrée, même numéro = doublon", () => {
     const { prog } = nouveau();
     prog.choisirDepart("d1", op(), DEPART);
     for (let i = 0; i < 6; i++) prog.verserGains({ id: `g${i}`, joueurs: [{ discordId: "d1", issue: "victoire", ecartElo: 500 }, { discordId: "d2", issue: "defaite" }] });
-    const dejaPrises = prog.collection("d1");
-    // une carte du départ aussi vendue dans une autre édition
-    const exemple = dejaPrises.find((c) => prog.editionsDe(c.nom).some((e) => e.edition !== c.edition))!;
+    const possedee = prog.collection("d1");
+    const exemple = possedee.find((c) => prog.editionsDe(c.nom).some((e) => e.edition !== c.edition))!;
     const autre = prog.editionsDe(exemple.nom).find((e) => e.edition !== exemple.edition)!;
-    const r = prog.acheterCarte("d1", op(), exemple.nom, autre.edition);
+    const r = prog.acheterCarte("d1", op(), exemple.nom, autre.edition, autre.numero);
     expect(r.cartes[0]).toMatchObject({ nouvelle: true, pieces: 0 });
-    expect(prog.collection("d1").filter((c) => c.nom === exemple.nom).map((c) => c.edition).sort()).toEqual([exemple.edition, autre.edition].sort());
-    // pour un deck, une édition suffit
+    expect(prog.collection("d1").filter((c) => c.nom === exemple.nom).length).toBe(2);
+    // pour un deck, n'importe quelle édition suffit
     expect(prog.cartesManquantes("d1", [exemple.nom])).toEqual([]);
-    expect(() => prog.acheterCarte("d1", op(), exemple.nom, exemple.edition)).toThrow(/déjà/);
+    expect(() => prog.acheterCarte("d1", op(), exemple.nom, exemple.edition, exemple.numero)).toThrow(/déjà/);
+    // une illustration alternative de la même édition (autre numéro) est une carte distincte
+    const variante = ["inr", "dmr", "cmm"].flatMap((ed) => {
+      const noms = donnees.index.edition(ed)!;
+      return noms.n.map((idNom, i) => ({ nom: donnees.index.donnees.noms[idNom]!, ed, numero: noms.c[i]! }));
+    }).find((x, _i, l) => l.some((y) => y.nom === x.nom && y.ed === x.ed && y.numero !== x.numero))!;
+    const deux = prog.editionsDe(variante.nom).filter((e) => e.edition === variante.ed);
+    expect(deux.length).toBeGreaterThanOrEqual(2);
+    const p1 = prog.acheterCarte("d1", op(), variante.nom, deux[0]!.edition, deux[0]!.numero);
+    const p2 = prog.acheterCarte("d1", op(), variante.nom, deux[1]!.edition, deux[1]!.numero);
+    expect([p1.cartes[0]!.nouvelle, p2.cartes[0]!.nouvelle]).toEqual([true, true]);
   });
 
   it("achète un préconstruit : doublons convertis, refus s'il est déjà complet", () => {

@@ -48,9 +48,10 @@ CREATE TABLE IF NOT EXISTS prog_collection (
   discord_id TEXT NOT NULL,
   cle TEXT NOT NULL,
   edition TEXT NOT NULL,
+  numero TEXT NOT NULL,
   nom TEXT NOT NULL,
   depuis INTEGER NOT NULL,
-  PRIMARY KEY (discord_id, cle, edition)
+  PRIMARY KEY (discord_id, cle, edition, numero)
 );
 -- Journal des mouvements de pièces (audit) : un mouvement par opération.
 CREATE TABLE IF NOT EXISTS prog_mouvements (
@@ -162,9 +163,9 @@ export function calculerGain(entree: EntreeGain, nbHumains: number, bots: BotLev
 export class ProgressionStore {
   private readonly departs: string[];
   private noms: Map<string, string> | null = null;
-  private editionsCarte: Map<string, Map<string, { rarete: RaretePayante; connue: boolean }>> | null = null;
+  private entreesCarte: Map<string, Map<string, { edition: string; numero: string; rarete: RaretePayante; connue: boolean }>> | null = null;
   private preconParId = new Map<string, PreconPourRecherche>();
-  private cartesDePrecon = new Map<string, string[]>();
+  private cartesDePrecon = new Map<string, { nom: string; edition: string; numero: string }[]>();
   private enTransaction = false;
 
   constructor(
@@ -180,8 +181,8 @@ export class ProgressionStore {
   private construireCatalogue(): void {
     if (this.noms) return;
     const noms = new Map<string, string>();
-    const parCarte = new Map<string, Map<string, { rarete: RaretePayante; connue: boolean }>>();
-    const noter = (nom: string, edition: string, r: Rarete | string | null) => {
+    const parCarte = new Map<string, Map<string, { edition: string; numero: string; rarete: RaretePayante; connue: boolean }>>();
+    const noter = (nom: string, edition: string, numero: string, r: Rarete | string | null) => {
       const p = r === null ? RARETE_SANS_EDITION : payante(r);
       if (!p || !nom) return;
       const cle = cleNomCarte(nom);
@@ -189,22 +190,26 @@ export class ProgressionStore {
       let m = parCarte.get(cle);
       if (!m) parCarte.set(cle, (m = new Map()));
       const ed = edition.toLowerCase();
-      const avant = m.get(ed);
+      const id = `${ed}|${numero}`;
+      const avant = m.get(id);
       // Une rareté lue dans les données l'emporte sur la rareté par défaut d'une carte de préconstruit.
-      if (!avant || (r !== null && !avant.connue)) m.set(ed, { rarete: p, connue: r !== null });
+      if (!avant || (r !== null && !avant.connue)) m.set(id, { edition: ed, numero, rarete: p, connue: r !== null });
     };
     const d = this.data.index.donnees;
     for (const e of d.editions) {
-      e.n.forEach((idNom, i) => noter(d.noms[idNom] ?? "", e.code, e.r[i] ?? "s"));
+      e.n.forEach((idNom, i) => noter(d.noms[idNom] ?? "", e.code, e.c[i] ?? "", e.r[i] ?? "s"));
     }
-    for (const liste of Object.values(d.exclusives)) for (const [n, r, precon] of liste) noter(d.noms[n] ?? "", precon, r);
-    for (const p of this.data.precons) for (const nom of this.nomsDuPrecon(p)) noter(nom, p.set, null);
+    for (const liste of Object.values(d.exclusives)) for (const [n, r, precon, numero] of liste) noter(d.noms[n] ?? "", precon, numero, r);
+    for (const p of this.data.precons) for (const c of this.cartesDuPrecon(p)) noter(c.nom, c.edition, c.numero, null);
     this.noms = noms;
-    this.editionsCarte = parCarte;
+    this.entreesCarte = parCarte;
   }
 
-  /** Cartes (une fois chacune, terrains de base exclus) d'un préconstruit. */
-  private nomsDuPrecon(p: PreconPourRecherche): string[] {
+  /**
+   * Cartes (une fois chacune, terrains de base exclus) d'un préconstruit, avec leur identité : l'édition et le numéro de
+   * collection de la ligne (« 1 Sol Ring (c21) 263 »), à défaut l'édition du préconstruit.
+   */
+  private cartesDuPrecon(p: PreconPourRecherche): { nom: string; edition: string; numero: string }[] {
     let l = this.cartesDePrecon.get(p.id);
     if (!l) {
       const vus = new Set<string>();
@@ -214,23 +219,24 @@ export class ProgressionStore {
         const cle = cleNomCarte(nom);
         if (!nom || estTerrainDeBase(nom) || vus.has(cle)) continue;
         vus.add(cle);
-        l.push(nom);
+        const m = /\(([A-Za-z0-9]+)\)\s+(\S+)\s*$/.exec(ligne);
+        l.push({ nom, edition: (m?.[1] ?? p.set).toLowerCase(), numero: (m?.[2] ?? "").replace(/★$/, "") });
       }
       this.cartesDePrecon.set(p.id, l);
     }
     return l;
   }
 
-  /** Rareté payante d'une carte dans une édition précise, ou `null` si la carte n'y existe pas. */
-  rareteDans(nom: string, edition: string): RaretePayante | null {
+  /** Rareté payante d'une carte précise (édition + numéro), ou `null` si cette carte n'existe pas. */
+  rareteDe(nom: string, edition: string, numero: string): RaretePayante | null {
     this.construireCatalogue();
-    return this.editionsCarte!.get(cleNomCarte(nom))?.get(edition.toLowerCase())?.rarete ?? null;
+    return this.entreesCarte!.get(cleNomCarte(nom))?.get(`${edition.toLowerCase()}|${numero}`)?.rarete ?? null;
   }
 
-  /** Éditions où une carte est en vente (booster ou préconstruit), avec sa rareté dans chacune. */
-  editionsDe(nom: string): { edition: string; rarete: RaretePayante }[] {
+  /** Cartes en vente de ce nom : une par (édition, numéro), une illustration alternative est une autre carte. */
+  editionsDe(nom: string): { edition: string; numero: string; rarete: RaretePayante }[] {
     this.construireCatalogue();
-    return [...(this.editionsCarte!.get(cleNomCarte(nom)) ?? [])].map(([edition, v]) => ({ edition, rarete: v.rarete }));
+    return [...(this.entreesCarte!.get(cleNomCarte(nom))?.values() ?? [])].map(({ edition, numero, rarete }) => ({ edition, numero, rarete }));
   }
 
   private nomCanonique(nom: string): string | null {
@@ -244,7 +250,7 @@ export class ProgressionStore {
       nom: p.name,
       edition: p.set,
       commandants: p.commanders.map(nomDansLigneDeDeck),
-      cartes: this.nomsDuPrecon(p).length,
+      cartes: this.cartesDuPrecon(p).length,
     };
   }
 
@@ -287,8 +293,8 @@ export class ProgressionStore {
 
   collection(discordId: string): CarteCollection[] {
     return this.sql
-      .all<{ nom: string; edition: string; depuis: number }>("SELECT nom, edition, depuis FROM prog_collection WHERE discord_id = ? ORDER BY nom, edition", discordId)
-      .map((r) => ({ nom: r.nom, edition: r.edition, depuis: r.depuis }));
+      .all<{ nom: string; edition: string; numero: string; depuis: number }>("SELECT nom, edition, numero, depuis FROM prog_collection WHERE discord_id = ? ORDER BY nom, edition, numero", discordId)
+      .map((r) => ({ nom: r.nom, edition: r.edition, numero: r.numero, depuis: r.depuis }));
   }
 
   /** Cartes d'un deck absentes de la collection (terrains de base gratuits exclus). */
@@ -351,25 +357,31 @@ export class ProgressionStore {
     return solde;
   }
 
-  /** Collection par carte ET par édition : la même carte d'une autre édition n'est pas un doublon. */
-  private possede(discordId: string, nom: string, edition: string): boolean {
+  /** Une carte = (édition, numéro de collection) : la même carte d'une autre édition ou une autre illustration n'est pas un doublon. */
+  private possede(discordId: string, nom: string, edition: string, numero: string): boolean {
     return (
-      this.sql.all<{ n: number }>("SELECT 1 AS n FROM prog_collection WHERE discord_id = ? AND cle = ? AND edition = ?", discordId, cleNomCarte(nom), edition.toLowerCase()).length > 0
+      this.sql.all<{ n: number }>(
+        "SELECT 1 AS n FROM prog_collection WHERE discord_id = ? AND cle = ? AND edition = ? AND numero = ?",
+        discordId,
+        cleNomCarte(nom),
+        edition.toLowerCase(),
+        numero,
+      ).length > 0
     );
   }
 
-  private ajouter(discordId: string, nom: string, edition: string): void {
-    this.sql.run("INSERT INTO prog_collection (discord_id, cle, edition, nom, depuis) VALUES (?, ?, ?, ?, ?)", discordId, cleNomCarte(nom), edition.toLowerCase(), nom, Date.now());
+  private ajouter(discordId: string, nom: string, edition: string, numero: string): void {
+    this.sql.run("INSERT INTO prog_collection (discord_id, cle, edition, numero, nom, depuis) VALUES (?, ?, ?, ?, ?, ?)", discordId, cleNomCarte(nom), edition.toLowerCase(), numero, nom, Date.now());
   }
 
   /** Verse une carte obtenue : nouvelle (entre en collection) ou doublon, même carte de la même édition (convertie en pièces). */
-  private recevoir(discordId: string, nom: string, rarete: Rarete | string, edition: string, exclusive?: true): CarteObtenue {
+  private recevoir(discordId: string, nom: string, rarete: Rarete | string, edition: string, numero: string, exclusive?: true): CarteObtenue {
     edition = edition.toLowerCase();
-    const base = { nom, rarete: rarete as Rarete, edition, ...(exclusive ? { exclusivePrecon: true as const } : {}) };
+    const base = { nom, rarete: rarete as Rarete, edition, numero, ...(exclusive ? { exclusivePrecon: true as const } : {}) };
     const p = payante(rarete);
     if (!p || estTerrainDeBase(nom)) return { ...base, nouvelle: false, pieces: 0 };
-    if (this.possede(discordId, nom, edition)) return { ...base, nouvelle: false, pieces: DOUBLON[p] };
-    this.ajouter(discordId, nom, edition);
+    if (this.possede(discordId, nom, edition, numero)) return { ...base, nouvelle: false, pieces: DOUBLON[p] };
+    this.ajouter(discordId, nom, edition, numero);
     return { ...base, nouvelle: true, pieces: 0 };
   }
 
@@ -417,7 +429,7 @@ export class ProgressionStore {
       if (PIECES_DE_DEPART > 0) {
         this.sql.run("INSERT INTO prog_mouvements (discord_id, delta, solde, motif, ref, created_at) VALUES (?, ?, ?, 'depart', ?, ?)", discordId, PIECES_DE_DEPART, PIECES_DE_DEPART, preconId, Date.now());
       }
-      const cartes = this.nomsDuPrecon(precon).map((nom) => this.recevoir(discordId, nom, this.rareteDans(nom, precon.set) ?? RARETE_SANS_EDITION, precon.set));
+      const cartes = this.recevoirPrecon(discordId, precon);
       return { rejoue: false, type: "depart", prix: 0, source: preconId, cartes, piecesDoublons: 0, pieces: PIECES_DE_DEPART };
     });
   }
@@ -438,22 +450,22 @@ export class ProgressionStore {
       const prix = edition ? PRIX.boosterChoisi : PRIX.boosterAuHasard;
       // Le serveur choisit la graine : jamais le client.
       const tire = tirerBooster(this.data.index, code, alea32());
-      const cartes = tire.cartes.map((c) => this.recevoir(discordId, c.nom, c.rarete, c.edition, c.exclusivePrecon));
+      const cartes = tire.cartes.map((c) => this.recevoir(discordId, c.nom, c.rarete, c.edition, c.numero, c.exclusivePrecon));
       return this.conclure(discordId, "booster", prix, code, cartes);
     });
   }
 
-  /** Carte précise d'une édition précise, au prix de sa rareté dans cette édition. */
-  acheterCarte(discordId: string, opId: string, nom: string, edition: string): ResultatAchat {
-    return this.operer(discordId, opId, { t: "carte", cle: cleNomCarte(nom), edition: edition.toLowerCase() }, () => {
+  /** Carte précise (édition + numéro de collection), au prix de sa rareté. */
+  acheterCarte(discordId: string, opId: string, nom: string, edition: string, numero: string): ResultatAchat {
+    return this.operer(discordId, opId, { t: "carte", cle: cleNomCarte(nom), edition: edition.toLowerCase(), numero }, () => {
       this.exigerCompte(discordId);
       if (estTerrainDeBase(nom)) throw new ErreurProgression(400, "Les terrains de base sont gratuits : rien à acheter.");
       const canon = this.nomCanonique(nom);
-      const rarete = canon ? this.rareteDans(canon, edition) : null;
-      if (!canon || !rarete) throw new ErreurProgression(404, "Cette carte n'est pas en vente dans cette édition.");
-      if (this.possede(discordId, canon, edition)) throw new ErreurProgression(409, "Tu possèdes déjà cette carte de cette édition.");
-      const carte = this.recevoir(discordId, canon, rarete, edition);
-      return this.conclure(discordId, "carte", PRIX.carte[rarete], `${canon} (${edition.toLowerCase()})`, [carte]);
+      const rarete = canon ? this.rareteDe(canon, edition, numero) : null;
+      if (!canon || !rarete) throw new ErreurProgression(404, "Cette carte n'est pas en vente (édition ou numéro inconnus).");
+      if (this.possede(discordId, canon, edition, numero)) throw new ErreurProgression(409, "Tu possèdes déjà cette carte.");
+      const carte = this.recevoir(discordId, canon, rarete, edition, numero);
+      return this.conclure(discordId, "carte", PRIX.carte[rarete], `${canon} (${edition.toLowerCase()} ${numero})`, [carte]);
     });
   }
 
@@ -463,10 +475,14 @@ export class ProgressionStore {
       this.exigerCompte(discordId);
       const precon = this.preconParId.get(preconId);
       if (!precon) throw new ErreurProgression(404, "Préconstruit inconnu.");
-      const cartes = this.nomsDuPrecon(precon).map((nom) => this.recevoir(discordId, nom, this.rareteDans(nom, precon.set) ?? RARETE_SANS_EDITION, precon.set));
+      const cartes = this.recevoirPrecon(discordId, precon);
       if (!cartes.some((c) => c.nouvelle)) throw new ErreurProgression(409, "Tu possèdes déjà toutes les cartes de ce préconstruit.");
       return this.conclure(discordId, "preconstruit", PRIX.preconstruit, preconId, cartes);
     });
+  }
+
+  private recevoirPrecon(discordId: string, precon: PreconPourRecherche): CarteObtenue[] {
+    return this.cartesDuPrecon(precon).map((c) => this.recevoir(discordId, c.nom, this.rareteDe(c.nom, c.edition, c.numero) ?? RARETE_SANS_EDITION, c.edition, c.numero));
   }
 
   private exigerCompte(discordId: string): void {

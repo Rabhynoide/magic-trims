@@ -362,7 +362,7 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         }
         if (path === "/api/campagne/boutique/carte") {
           const body = await readJson(request);
-          return json(200, prog.acheterCarte(account, opId(body), stringField(body, "nom", 200), stringField(body, "edition", 20)));
+          return json(200, prog.acheterCarte(account, opId(body), stringField(body, "nom", 200), stringField(body, "edition", 20), stringField(body, "numero", 20, true)));
         }
         if (path === "/api/campagne/boutique/precon") {
           const body = await readJson(request);

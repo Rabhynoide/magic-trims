@@ -55,8 +55,10 @@ export function creerRecherche(index: IndexBoosters, precons: PreconPourRecherch
     ouTrouver(nom) {
       const cle = cleNomCarte(nom);
       return {
+        // Une édition une seule fois, même si la carte y a des illustrations alternatives.
         editions: index
           .editionsDeLaCarte(nom)
+          .filter((x, i, l) => l.findIndex((y) => y.edition.code === x.edition.code) === i)
           .map(({ edition, rarete }) => ({ code: edition.code, nom: edition.nom, date: edition.date, rarete })),
         precons: parCarte.get(cle) ?? [],
         exclusiveDe: exclusives.get(cle) ?? [],

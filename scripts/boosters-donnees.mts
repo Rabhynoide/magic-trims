@@ -153,6 +153,12 @@ function rareteCode(c: CarteMj): string {
 }
 const ORDRE_COULEURS = "WUBRG";
 const BASE32 = "0123456789abcdefghijklmnopqrstuv";
+/** Numéro de collection de la carte dans son édition (une face de carte double partage le numéro de la carte). */
+function numeroDe(c: CarteMj): string {
+  const n = c.number ?? "";
+  const sansEtoile = n.replace(/★$/, ""); // la version « premium » foil garde le même numéro
+  return c.side ? sansEtoile.replace(/[a-z]$/, "") : sansEtoile;
+}
 function couleurs(c: CarteMj): string {
   return ORDRE_COULEURS.split("").filter((x) => (c.colors ?? []).includes(x)).join("");
 }
@@ -184,7 +190,7 @@ function nomId(nom: string): number {
   return i;
 }
 
-type Carte = [nom: number, rarete: string, couleurs: string];
+type Carte = [nom: number, rarete: string, couleurs: string, numero: string];
 interface FeuilleOut {
   /** [indexCarte, poids, …] à plat. */
   p: number[];
@@ -200,6 +206,8 @@ interface EditionOut {
   produit: string;
   /** Indices (dans `noms`) des cartes de l'édition qui sortent en booster. */
   n: number[];
+  /** Numéro de collection de chaque carte (vide pour un terrain de base : toutes ses versions comptent pour une). */
+  c: string[];
   /** Une lettre de rareté par carte : b terrain de base, c, u, r, m, s (autre). */
   r: string;
   /** Un caractère par carte : couleurs en bits (W=1, U=2, B=4, R=8, G=16), en base 32. */
@@ -231,11 +239,15 @@ for (const s of candidats) {
   const cartes: Carte[] = [];
   const idLocal = new Map<string, number>();
   function carteId(c: CarteMj): number {
-    let i = idLocal.get(c.name);
+    // Une illustration alternative (autre numéro) est une carte distincte ; les terrains de base restent regroupés.
+    const rarete = rareteCode(c);
+    const numero = rarete === "b" ? "" : numeroDe(c);
+    const cle = `${c.name}|${numero}`;
+    let i = idLocal.get(cle);
     if (i === undefined) {
       i = cartes.length;
-      cartes.push([nomId(c.name), rareteCode(c), couleurs(c)]);
-      idLocal.set(c.name, i);
+      cartes.push([nomId(c.name), rarete, couleurs(c), numero]);
+      idLocal.set(cle, i);
     }
     return i;
   }
@@ -353,6 +365,7 @@ for (const s of candidats) {
     date: s.released_at,
     produit,
     n: cartesFinales.map((c) => c[0]),
+    c: cartesFinales.map((c) => c[3]),
     r: cartesFinales.map((c) => c[1]).join(""),
     k: cartesFinales.map((c) => BASE32[[...c[2]].reduce((m, x) => m | (1 << ORDRE_COULEURS.indexOf(x)), 0)]).join(""),
     feuilles,
@@ -365,7 +378,7 @@ for (const s of candidats) {
 const precons = JSON.parse(await readFile(PRECONS, "utf8")) as { decks: { set: string }[] };
 const codesPrecons = [...new Set(precons.decks.map((d) => d.set.toLowerCase()))].sort();
 const codesEditions = new Set(editions.map((e) => e.code));
-const exclusives: Record<string, [nom: number, rarete: string, edition: string][]> = {};
+const exclusives: Record<string, [nom: number, rarete: string, edition: string, numero: string][]> = {};
 const parentsDesPrecons: Record<string, string> = {};
 for (const code of codesPrecons) {
   if (codesEditions.has(code)) continue; // l'édition a son propre booster
@@ -378,7 +391,7 @@ for (const code of codesPrecons) {
   for (const c of mj.cards) {
     if (!estCarteDeJeu(c) || (c.supertypes ?? []).includes("Basic") || nomsEnBooster.has(c.name) || vus.has(c.name)) continue;
     vus.add(c.name);
-    (exclusives[parent] ??= []).push([nomId(c.name), rareteCode(c), code]);
+    (exclusives[parent] ??= []).push([nomId(c.name), rareteCode(c), code, numeroDe(c)]);
   }
 }
 for (const l of Object.values(exclusives)) l.sort((a, b) => a[0] - b[0]);
