@@ -13,7 +13,7 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 | Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | **Faite** côté hôte/serveur (`docs/progression-parties.md`) ; section « Parties » de l'appli branchée (PR 985) |
 | Interface : deux espaces Campagne / Partie libre | **Faite** (PR 982) |
 | Interface : Départ, Boutique, ouverture de booster, Collection | **Faite** (PR 986 ; caché derrière l'interrupteur ; decks et classement restent à faire) |
-| Éditeur de deck limité à la collection | À faire |
+| Éditeur de deck limité à la collection | **Fait** (section « Decks », salon Campagne : decks de Campagne seulement) ; import d'une liste avec cartes manquantes : à faire |
 | Elo et classement | À faire |
 | Renommage « campagne » → « benchmark » (bots) ; classement des préconstruits ; bot amélioré | À faire |
 
@@ -36,3 +36,10 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 - **Données** : `editions.json` (2 Mo) est chargé à la première ouverture de la Collection (`donnees.ts`, import dynamique, fichier à part) ; les images, noms traduits, types, « commandant possible » et « géré par le moteur » viennent de Scryfall **par édition** (`cards:edition`, IPC main, 8 pages de 175 au plus, en cache) et du moteur (`supportOf`). Filtres de couleur, rareté, possession et nom : sans Scryfall (`logique.ts`, testé). Les filtres de type, commandant et moteur n'affichent rien tant que l'édition n'est pas chargée.
 - **Pièges** : Scryfall est interrogé à petit débit (≈ 2 requêtes/s, une file) : une seule demande groupée pour tous les commandants d'un écran (`useCommandants`), préconstruits de la boutique affichés par 12, tuiles de la collection par 60. Les terrains de base n'entrent jamais en collection ni dans les totaux. « Nouveau » dans le classeur = carte entrée depuis la dernière fermeture de l'écran Collection (mémorisé par compte).
 - **Test** : `app/e2e/campagne.spec.ts` (vrai serveur local, faux Discord) : `npm run build -w @magic-trims/app` puis `xvfb-run -a npx playwright test -c e2e/playwright.config.ts campagne` ; `CAPTURES_DIR=…` écrit les captures, `IMAGES_VIA_CURL=1` fait passer les images par curl quand Chromium n'a pas d'accès direct (proxy de l'environnement cloud).
+
+## Decks de Campagne (interface)
+- `core/src/progression/collection.ts` : `clesPossedees`, `estPossedee`, `cartesAbsentes` (même règle que le serveur : nom de face avant en minuscules, n'importe quelle impression, terrains de base gratuits).
+- `app/renderer/src/campagne-decks.ts` (`useCampagneDecks`) charge collection et decks par IPC (`central:campagne*`, `CentralClient.*CampagneDeck`) ; rien n'est gardé dans les decks de la Partie libre.
+- `components/CampagneDecks.tsx` : liste (`DeckBrowser` avec `single`, hauteur des lignes inchangée) + `DeckBuilder` avec la prop `campagne` : la recherche masque les cartes hors collection (case « Ma collection seulement » ; jusqu'à 8 pages Scryfall enchaînées d'office), l'ajout d'une carte absente est refusé, « À corriger » les liste, l'enregistrement passe par `PUT /api/campagne/decks/:id` (pas de brouillon local).
+- `Lobby.tsx` : à une table `config.campagne`, seuls les decks de Campagne se choisissent (pas d'import ni de communauté, pas de mémorisation du dernier deck).
+- Test : `packages/app/e2e/campagne-decks.spec.ts` (faux serveur par IPC).

@@ -7,6 +7,8 @@ import {
   bracketTitle,
   builderText,
   canBeCommander,
+  cartesAbsentes,
+  estPossedee,
   CARD_ROLES,
   cleanCategory,
   deckBracket,
@@ -103,6 +105,11 @@ export function DeckBuilder(props: {
   draft?: BuilderDraft | undefined;
   onClose: () => void;
   onSaved: (deck: SavedDeck) => void;
+  /**
+   * Deck de Campagne : la recherche se limite à la collection (`owned`, noms de face avant en minuscules), et
+   * l'enregistrement passe par le serveur (`save` renvoie son message d'erreur) au lieu des decks de la Partie libre.
+   */
+  campagne?: { owned: Set<string>; save: (deck: SavedDeck) => Promise<string | null> };
 }) {
   useLocalized();
   const [saved, setSaved] = useState<SavedDeck | null>(props.initial ?? null);
@@ -157,7 +164,7 @@ export function DeckBuilder(props: {
 
   // Brouillon : gardé pendant l'édition, effacé une fois le deck enregistré ou abandonné.
   useEffect(() => {
-    if (loading) return;
+    if (loading || props.campagne) return;
     const timer = setTimeout(() => storage.setBuilderDraft(dirty ? { deckId: saved?.id ?? null, name: deck.name, text: builderText(deck) } : null), 400);
     return () => clearTimeout(timer);
   }, [content, dirty, loading, saved, deck]);
@@ -179,7 +186,9 @@ export function DeckBuilder(props: {
   }, [deck.entries]);
   const total = deckCount(deck);
 
-  const save = (): boolean => {
+  const absentes = useMemo(() => (props.campagne ? cartesAbsentes(resolved, props.campagne.owned) : []), [resolved, props.campagne]);
+
+  const save = async (): Promise<boolean> => {
     const name = deck.name.trim() || commanders.map(shownName).join(" & ") || "Deck sans nom";
     const named = { ...deck, name };
     const next: SavedDeck = {
@@ -189,26 +198,37 @@ export function DeckBuilder(props: {
       deck: resolved,
       edited: !synced,
     };
-    // Le deck a pu être modifié ou supprimé ailleurs entre-temps (synchronisation) : seul le nôtre est remplacé.
-    const all = storage.getDecks();
-    const ok = storage.setDecks(all.some((d) => d.id === next.id) ? all.map((d) => (d.id === next.id ? next : d)) : [...all, next]);
-    if (!ok) {
-      session.toast("Enregistrement impossible : l'espace de l'appli est plein. Supprime un deck dont tu ne te sers plus, puis réessaie.");
-      return false;
+    if (props.campagne) {
+      const error = await props.campagne.save(next);
+      if (error) {
+        session.toast(`Enregistrement impossible : ${error}`);
+        return false;
+      }
+    } else {
+      // Le deck a pu être modifié ou supprimé ailleurs entre-temps (synchronisation) : seul le nôtre est remplacé.
+      const all = storage.getDecks();
+      const ok = storage.setDecks(all.some((d) => d.id === next.id) ? all.map((d) => (d.id === next.id ? next : d)) : [...all, next]);
+      if (!ok) {
+        session.toast("Enregistrement impossible : l'espace de l'appli est plein. Supprime un deck dont tu ne te sers plus, puis réessaie.");
+        return false;
+      }
     }
     type({ name });
     setSaved(next);
     setSavedContent(contentOf(named));
-    storage.setBuilderDraft(null);
+    if (!props.campagne) storage.setBuilderDraft(null);
     props.onSaved(next);
     session.toast(`« ${name} » est enregistré.`, "info");
     return true;
   };
   /** Enregistre l'état actuel comme un nouveau deck ; l'éditeur reste sur le deck d'origine. */
-  const saveCopy = () => {
+  const saveCopy = async () => {
     const name = `${(deck.name.trim() || commanders.map(shownName).join(" & ") || "Deck sans nom").slice(0, 50)} (copie)`;
     const copy: SavedDeck = { id: crypto.randomUUID(), name, text: builderText(deck), deck: resolved, importedAt: Date.now(), edited: true };
-    if (!storage.setDecks([...storage.getDecks(), copy])) return session.toast("Copie impossible : l'espace de l'appli est plein.");
+    if (props.campagne) {
+      const error = await props.campagne.save(copy);
+      if (error) return session.toast(`Copie impossible : ${error}`);
+    } else if (!storage.setDecks([...storage.getDecks(), copy])) return session.toast("Copie impossible : l'espace de l'appli est plein.");
     props.onSaved(copy);
     session.toast(`« ${name} » est dans tes decks.`, "info");
   };
@@ -227,7 +247,7 @@ export function DeckBuilder(props: {
       const key = e.key.toLowerCase();
       if (key === "s") {
         e.preventDefault();
-        if (keys.current.dirty) keys.current.save();
+        if (keys.current.dirty) void keys.current.save();
       }
       const el = e.target as HTMLElement | null;
       if (el && ["INPUT", "TEXTAREA"].includes(el.tagName) && (el as HTMLInputElement).type !== "checkbox") return;
@@ -239,6 +259,8 @@ export function DeckBuilder(props: {
   }, []);
 
   const onDrop = (d: Dragged, zone: BuilderZone, category?: string | null) => {
+    if (d.from === "search" && props.campagne && !estPossedee(d.card.name, props.campagne.owned))
+      return session.toast("Cette carte n'est pas dans ta collection : obtiens-la à la boutique.");
     if (d.from === "search") return edit((x) => addCard(x, d.card, zone, 1, category ? [category] : []));
     const entry = deck.entries.find((e) => entryKey(e) === d.key);
     if (!entry) return;
@@ -291,7 +313,7 @@ export function DeckBuilder(props: {
   const statEntries = (list: BuilderEntry[]) => list.map((e) => ({ support: e.card, quantity: e.quantity, data: e.card as CardData }));
   const mains = useMemo(() => statEntries(deck.entries.filter((e) => e.zone === "main")), [deck.entries]);
   const leaders = useMemo(() => statEntries(deck.entries.filter((e) => e.zone === "commander")), [deck.entries]);
-  const alerts = issues.length + notFull.length;
+  const alerts = issues.length + notFull.length + (absentes.length > 0 ? 1 : 0);
   const tabs: [Tab, string][] = [
     ["deck", "Cartes"],
     ["ideas", "Suggestions"],
@@ -333,7 +355,7 @@ export function DeckBuilder(props: {
         <button data-testid="exporter-deck" disabled={total === 0} onClick={() => setDialog("export")}>
           Exporter
         </button>
-        <button className="primary" data-testid="enregistrer-deck" disabled={!dirty} title="Ctrl+S" onClick={save}>
+        <button className="primary" data-testid="enregistrer-deck" disabled={!dirty || absentes.length > 0} title={absentes.length > 0 ? "Retire d'abord les cartes absentes de ta collection" : "Ctrl+S"} onClick={() => void save()}>
           {dirty || !saved ? "Enregistrer" : "Enregistré"}
         </button>
       </header>
@@ -342,7 +364,7 @@ export function DeckBuilder(props: {
         <p className="hint builder-loading">Chargement des cartes…</p>
       ) : (
         <div className="builder-body">
-          <SearchPane preset={preset} identity={identity} counts={counts} onlyFull={prefs.onlyFull} onOnlyFull={(onlyFull) => patchPrefs({ onlyFull })} onAdd={(card, zone) => edit((d) => addCard(d, card, zone))} />
+          <SearchPane owned={props.campagne?.owned ?? null} preset={preset} identity={identity} counts={counts} onlyFull={prefs.onlyFull} onOnlyFull={(onlyFull) => patchPrefs({ onlyFull })} onAdd={(card, zone) => edit((d) => addCard(d, card, zone))} />
           <main className="builder-main">
             <div className="deck-tabs" role="tablist">
               {tabs.map(([id, label]) => (
@@ -381,6 +403,16 @@ export function DeckBuilder(props: {
               {tab === "check" && (
                 <div data-testid="liste-problemes">
                   {alerts === 0 && <div className="issue issue-ok">Deck légal et entièrement géré : il est prêt à jouer.</div>}
+                  {absentes.length > 0 && (
+                    <div className="issue issue-error" data-testid="cartes-absentes">
+                      Pas dans ta collection (le deck ne peut pas être enregistré tant qu'elles y sont) :
+                      <ul>
+                        {absentes.map((n) => (
+                          <li key={n}>{n}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {issues.map((i) => (
                     <div key={i.message} className={`issue issue-${i.level}`}>
                       {i.message}
@@ -438,11 +470,11 @@ export function DeckBuilder(props: {
           }}
         />
       )}
-      {dialog === "export" && <ExportModal deck={deck} onClose={() => setDialog(null)} onCopy={() => { setDialog(null); saveCopy(); }} />}
+      {dialog === "export" && <ExportModal deck={deck} onClose={() => setDialog(null)} onCopy={() => { setDialog(null); void saveCopy(); }} />}
       {dialog === "leave" && (
         <Modal title="Enregistrer les modifications ?" onClose={() => setDialog(null)}>
           <div className="row">
-            <button className="primary" data-testid="quitter-enregistrer" onClick={() => save() && props.onClose()}>
+            <button className="primary" data-testid="quitter-enregistrer" onClick={() => void save().then((ok) => ok && props.onClose())}>
               Enregistrer
             </button>
             <button
