@@ -118,7 +118,7 @@ export async function loadDecks(specs: DeckSpec[], tolerant = false): Promise<{ 
 
 // --- Threads de parties ----------------------------------------------------------------------------
 export interface PartieDemande {
-  decks: SimDeck[]; seed: number; maxActions: number; maxTurns: number; bots?: BotKind[]; botTimeMs?: number;
+  decks: SimDeck[]; seed: number; maxActions: number; maxTurns: number; bots?: BotKind[]; botTimeMs?: number; botTimesMs?: (number | undefined)[];
   checkInvariants?: boolean; collectStats?: boolean;
 }
 export interface Slot { worker: Worker }

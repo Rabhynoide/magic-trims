@@ -78,3 +78,23 @@ Méthode (à suivre par Claude à la réception du zip) :
 ## Premier essai (2026-12-08, moteur de la PR de cette procédure)
 
 179 préconstruits × 2 parties (bots simples, 4 joueurs, ≈ 5 min sur 4 cœurs, 358 parties) : 1 plantage (`TypeError … reading 'ability'` dans `resolveTop`, Cavalry Charge#1), 2 états impossibles (cartes du deck perdues : Aura of Courage#1, Riders of Rohan#1), 27 blocages dont la plupart viennent d'actions refusées du bot (`chooseTargets : Nombre de cibles invalide`, `chooseCards`, `nextStep : Carte introuvable`, `chooseModes : Ce mode a déjà été choisi`), 5 parties sans fin. Ces cas ne sont **pas corrigés** ici : à traiter après la vraie benchmark.
+
+## Classer la force des decks et des niveaux de bot (mode Campagne)
+
+Script : `scripts/bots/classement.mts` (logique pure testée : `scripts/bots/classement-logique.mts`, `packages/core/test/classement.test.ts`). Il ne touche ni aux règles ni au bot. Comme le benchmark : seuls les préconstruits à 100 % auto jouent, une partie par cœur, reprise en relançant **la même commande** (même `--sortie`), `Ctrl+C` pour s'arrêter proprement, `--duree-max MINUTES`. Sortie : un dossier à zipper et à renvoyer à Claude.
+
+**1. Force des decks** : à chaque ronde, tous les decks sont mélangés puis répartis en tables de 4 ; chaque deck joue donc une fois par ronde, contre des adversaires tirés au sort (plan reproductible).
+```powershell
+npx tsx scripts/bots/classement.mts decks --sortie E:/classement-decks --rondes 200
+```
+**Durée mesurée** (bot simple, 17 decks à 100 % auto au 2026-12-26, 4 cœurs) : ≈ 4,5 s par partie, ≈ 48 parties par minute ; une ronde = 5 parties, donc 200 rondes (1 000 parties, ≈ 235 parties par deck, intervalle d'environ ± 6 points) ≈ 21 minutes sur 4 cœurs, moins avec plus de cœurs.
+Résultat : `classement-decks.md` (taux de victoire de chaque deck avec son intervalle à 95 % ; 25 % = à égalité), `classement-decks.csv`, et une **proposition de 5 à 10 decks de départ** de niveau proche (leur intervalle recouvre celui du deck médian) et de couleurs variées. `--lister` affiche les decks retenus. `--ia evalue` ou `recherche` pour un bot plus fort (bien plus lent).
+
+**2. Elo des quatre niveaux du bot** : facile (`simple`), moyen (`evalue`, 1 s), difficile (`recherche`, 2,5 s), expert (`recherche`, 6 s) jouent à quatre, **le même deck pour tous** (tiré au hasard), places tirées au sort. Elo par maximum de vraisemblance, facile = 1000, avec intervalle à 95 % (rééchantillonnage).
+```powershell
+npx tsx scripts/bots/classement.mts niveaux --sortie E:/classement-niveaux --parties 150
+```
+**Durée mesurée** : une partie aux temps réels des niveaux dure ≈ 9 minutes sur un cœur (553 s, 41 tours : les niveaux difficile et expert épuisent leur temps à chaque décision). 150 parties ≈ 22 heures de calcul, soit ≈ 3 h sur 8 cœurs ou ≈ 1 h 40 sur 16 (garder un cœur de libre : la recherche est limitée par le temps, trop de parties en parallèle dégradent les niveaux). Pour un premier essai de 30 parties : `--parties 30 --echelle-temps 0.25` (parties environ 4 fois plus courtes ; à 0,1 sur 4 cœurs, 4 parties ont pris de 50 à 143 s chacune).
+`--decks "Elven,Rohan"` limite les decks ; `--echelle-temps 0.25` raccourcit le temps de réflexion de chaque niveau (plus rapide, mais ce ne sont plus tout à fait les niveaux de l'appli : à dire dans le résultat).
+
+**Limite à garder en tête** : le bot sous-évalue les decks de contrôle et de combo (il attaque, ne garde pas d'éphémères, n'assemble pas de combo). Le classement mesure la force **face à ce bot**, pas la force réelle ; il faudra le refaire quand le bot progressera.
