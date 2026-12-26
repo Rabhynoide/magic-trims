@@ -49,6 +49,8 @@ interface EtatLecture {
   pendingKicked: number | null;
   pendingKickedWith: { with?: string; times?: number; /** « if it wasn't kicked ». */ not?: boolean };
   pendingGift: { from: number; not: boolean } | null;
+  /** Coût supplémentaire facultatif payé (`ifExtra`) : « If this spell's additional cost was paid, … » (`not` : « … unless … »). */
+  pendingExtra: { from: number; not: boolean } | null;
   pendingPaid: number | null;
   pendingFromHand: number | null;
   /** Delayed Blast Fireball : « If this spell was cast from exile, … » (`ifCastFromExile`). */
@@ -113,6 +115,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     pendingKicked: null,
     pendingKickedWith: {},
     pendingGift: null,
+    pendingExtra: null,
     pendingPaid: null,
     pendingFromHand: null,
     pendingFromExile: null,
@@ -458,6 +461,8 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingKickedWith = {};
     if (c.pendingGift) for (const e of result.effects.slice(c.pendingGift.from)) e.ifGift = !c.pendingGift.not;
     c.pendingGift = null;
+    if (c.pendingExtra) for (const e of result.effects.slice(c.pendingExtra.from)) e.ifExtra = !c.pendingExtra.not;
+    c.pendingExtra = null;
     if (c.pendingPaid !== null) for (const e of result.effects.slice(c.pendingPaid)) e.ifPaid = true;
     c.pendingPaid = null;
     if (c.pendingFromHand !== null) for (const e of result.effects.slice(c.pendingFromHand)) e.ifCastFromHand = true;
@@ -519,7 +524,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingIf = c.pendingGraveyard = c.pendingTargetIs = c.pendingNoCounters = c.pendingSelfCounters = c.pendingXAtLeast = c.pendingCastAlt = c.pendingFlip = c.pendingClash = c.pendingVote = c.pendingPerVote = c.pendingThisWay = null;
     c.pendingPrevented = null;
     c.pendingMainPhaseInstead = null;
-    c.pendingMainPhase = c.pendingCond = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingPaid = c.pendingFromHand = c.pendingFromExile = c.pendingFromGraveyard = c.pendingManaSpent = null;
+    c.pendingMainPhase = c.pendingCond = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingExtra = c.pendingPaid = c.pendingFromHand = c.pendingFromExile = c.pendingFromGraveyard = c.pendingManaSpent = null;
     c.pendingKickedWith = {};
   };
   // Quantité en facteur (effects-quantities.ts) : une phrase relue sans sa quantité, hors contexte (même carte, contexte neuf).

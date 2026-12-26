@@ -831,7 +831,12 @@ function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCos
     case "beholdExile":
       return pick([...mine, ...me.zones.hand].filter((id) => id !== card.instanceId && typeLineHasCreatureType(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "", g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", cost.subtype)), 1);
     case "payLife":
+    case "payMana":
       return [{}];
+    // Coûts facultatifs : le bot ne les paie pas (jamais proposés ici).
+    case "collectEvidence":
+    case "tapPower":
+      return [];
   }
 }
 

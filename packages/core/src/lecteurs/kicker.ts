@@ -9,6 +9,9 @@ import { BLOCKS_EACH_COMBAT, CANT_BE_REGENERATED, keywordList, NUMBER_WORDS } fr
 import type { Effect } from "../effects-types.js";
 import type { Lecture } from "./contexte.js";
 
+/** Les conditions d'un coût supplémentaire facultatif payé (`ifExtra`). */
+const COND_EXTRA = "(?:(?:this spell's|~'s|its) additional cost was paid|evidence was collected|an? [a-z]+ was beheld|you revealed an? [a-z]+ card or controlled an? [a-z]+ as you cast (?:this spell|~)|(?:this spell|~) was cast using teamwork)";
+
 export function lireKicker(c: Lecture): boolean {
   const { result } = c;
   let s = c.s;
@@ -39,6 +42,30 @@ export function lireKicker(c: Lecture): boolean {
     c.s = s.charAt(0).toUpperCase() + s.slice(1);
     return suiteDuKicker(c, s);
   }
+  // Coût supplémentaire facultatif (601.2b) : « If this spell's additional cost was paid, … », « If evidence was collected, … », « If a Dragon was beheld, … »,
+  // « If you revealed a Dragon card or controlled a Dragon as you cast this spell, … », « If this spell was cast using teamwork, … » ; suffixes « … instead if … », « … if … », « … unless … ».
+  {
+    let mx: RegExpExecArray | null;
+    let not = false;
+    if ((mx = new RegExp(`^(.+?),? instead if ${COND_EXTRA}$`, "i").exec(s))) s = `instead, ${mx[1]!}`;
+    else if (!/^if\b/i.test(s) && (mx = new RegExp(`^(.+?),? if ${COND_EXTRA}$`, "i").exec(s))) s = mx[1]!.replace(/^also /i, "");
+    else if ((mx = new RegExp(`^(.+?),? unless ${COND_EXTRA}$`, "i").exec(s))) {
+      not = true;
+      s = mx[1]!;
+    } else if ((mx = new RegExp(`^if ${COND_EXTRA}, (.+)$`, "i").exec(s))) s = mx[1]!;
+    else mx = null;
+    if (mx) {
+      c.pendingExtra = { from: result.effects.length, not };
+      const instead = not ? null : /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
+      if (instead) {
+        s = instead[1]!;
+        for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifExtra = false;
+      }
+      s = s.replace(/^it (?=(?:also )?deals \d+ damage\b)/i, "~ ");
+      c.s = s.charAt(0).toUpperCase() + s.slice(1);
+      return suiteDuKicker(c, s);
+    }
+  }
   // Sphinx of Lost Truths, Skizzik : « (Then) if it wasn't kicked, … » : seulement sans le kicker (702.33d).
   if ((m = /^(?:then )?if (?:~|it|this creature) wasn't kicked, (.+)$/i.exec(s))) {
     c.pendingKicked = result.effects.length;
@@ -59,14 +86,29 @@ function suiteDuKicker(c: Lecture, s: string): boolean {
     result.effects.push({ type: "damageGroup", amount: { q: { objet: { ref: creature, value: "power" } } }, permanents: [], players: { controllerOf: creature } });
     return true;
   }
+  // Voltage Surge, Helicarrier Strike : « ~ deals 4 damage (to that creature) instead » : la même cible, plus de blessures.
+  if ((m = /^~ deals (\d+) damage(?: to that (?:creature|permanent|creature or planeswalker))?$/i.exec(s)) && last?.type === "damage") {
+    result.effects.push({ ...last, ifKicked: undefined, ifExtra: undefined, amount: parseInt(m[1]!, 10) });
+    return true;
+  }
+  // We Say Thee Nay, Dispelling Exhale : « counter that spell unless its controller pays {4} instead » : le même contresort, un autre prix.
+  if ((m = /^counter that spell unless its controller pays ((?:\{[^}]+\})+)$/i.exec(s)) && last?.type === "counter" && last.unless) {
+    result.effects.push({ ...last, ifKicked: undefined, ifExtra: undefined, unless: { ...last.unless, mana: m[1]! } });
+    return true;
+  }
+  // Burning Curiosity : « exile the top three cards instead ».
+  if ((m = /^exile the top (\w+) cards?$/i.exec(s)) && last?.type === "exileTop" && NUMBER_WORDS[m[1]!.toLowerCase()]) {
+    result.effects.push({ ...last, ifKicked: undefined, ifExtra: undefined, count: NUMBER_WORDS[m[1]!.toLowerCase()]! });
+    return true;
+  }
   // Urza's Rage : « it deals 10 damage to that permanent or player and the damage can't be prevented » (615.12).
   if ((m = /^~ deals (\d+) damage to that permanent or player and the damage can't be prevented$/i.exec(s)) && last?.type === "damage") {
-    result.effects.push({ ...last, ifKicked: undefined, amount: parseInt(m[1]!, 10), unpreventable: true });
+    result.effects.push({ ...last, ifKicked: undefined, ifExtra: undefined, amount: parseInt(m[1]!, 10), unpreventable: true });
     return true;
   }
   // Chocobo Kick : « the creature you control deals twice that much damage » (la morsure remplacée, doublée).
   if (/^the creature you control deals twice that much damage$/i.test(s) && last?.type === "bite") {
-    result.effects.push({ ...last, ifKicked: undefined, times: 2 });
+    result.effects.push({ ...last, ifKicked: undefined, ifExtra: undefined, times: 2 });
     return true;
   }
   // Falling Timber : « prevent all combat damage another target creature would deal this turn ».
@@ -102,7 +144,7 @@ function suiteDuKicker(c: Lecture, s: string): boolean {
   }
   // Rite of Replication : « create five of those tokens instead » (le même jeton copie, cinq à la fois).
   if ((m = /^create (\w+) of those tokens$/i.exec(s)) && last?.type === "copyTarget" && NUMBER_WORDS[m[1]!.toLowerCase()]) {
-    result.effects.push({ ...last, ifKicked: undefined, count: NUMBER_WORDS[m[1]!.toLowerCase()]! });
+    result.effects.push({ ...last, ifKicked: undefined, ifExtra: undefined, count: NUMBER_WORDS[m[1]!.toLowerCase()]! });
     return true;
   }
   // Reclaim the Wastes : « search your library for two basic land cards instead of one » (701.23b : « two » se lit « jusqu'à deux »).
@@ -112,13 +154,13 @@ function suiteDuKicker(c: Lecture, s: string): boolean {
       const tail = result.effects.slice(result.effects.indexOf(found));
       for (const e of tail) e.ifKicked = false;
       const count = NUMBER_WORDS[m[1]!.toLowerCase()]!;
-      result.effects.push(...tail.map((e): Effect => (e.type === "search" ? { ...e, count, ifKicked: undefined } : { ...e, ifKicked: undefined })));
+      result.effects.push(...tail.map((e): Effect => (e.type === "search" ? { ...e, count, ifKicked: undefined, ifExtra: undefined } : { ...e, ifKicked: undefined, ifExtra: undefined })));
       return true;
     }
   }
   // Orim's Touch : « prevent the next 4 damage that would be dealt to that permanent or player this turn » (la même cible).
   if ((m = /^prevent the next (\d+) damage that would be dealt to that (?:permanent or player|creature or player|creature) this turn$/i.exec(s)) && last?.type === "preventDamage") {
-    result.effects.push({ ...last, ifKicked: undefined, next: parseInt(m[1]!, 10) });
+    result.effects.push({ ...last, ifKicked: undefined, ifExtra: undefined, next: parseInt(m[1]!, 10) });
     return true;
   }
   // Galadriel's Dismissal : « each creature target player controls phases out ».

@@ -116,6 +116,12 @@ export type AdditionalCost = (
   | { kind: "exilePermanent"; filter: PermanentFilter }
   /** Bone Shards, Dusk Mangler, Souls of the Lost, Final Payment : « sacrifice a creature or discard a card » : le joueur choisit UN des coûts (601.2b) ; `option` de l'action, puis les cartes de ce coût. Feed the Cycle : « forage » (701.61) = exiler trois cartes de son cimetière ou sacrifier un Aliment. */
   | { kind: "choice"; options: AdditionalCost[] }
+  /** Enquête (701.59a, « collect evidence N ») : exiler de son cimetière des cartes de valeur de mana totale N ou plus. */
+  | { kind: "collectEvidence"; count: number }
+  /** Collaboration (« Teamwork N ») : engager des créatures dégagées de force totale N ou plus. */
+  | { kind: "tapPower"; power: number }
+  /** Coût facultatif en mana (« waterbend {5} », « pay {2}{R} ») : ajouté au coût du sort (la maîtrise de l'eau, 701.67, se paie aussi en engageant des artefacts et créatures : approximée par du mana). */
+  | { kind: "payMana"; mana: string }
 ) & { orMana?: string };
 
 
@@ -128,6 +134,8 @@ export interface SpellEffects {
   gift?: boolean;
   /** Coûts supplémentaires autres que le sacrifice, l'engagement ou la défausse d'une seule carte (voir `AdditionalCost`). */
   additionalCosts?: AdditionalCost[];
+  /** Coût supplémentaire facultatif (601.2b : « As an additional cost to cast this spell, you may blight 1 », Collaboration, « reveal a Dragon card from your hand »). Payé, il pose `extraPaid` sur le sort (effets `ifExtra`). `alsoControls` : « if you revealed a Dragon card or controlled a Dragon as you cast this spell » (le sous-type contrôlé compte aussi). */
+  optionalCost?: { cost: AdditionalCost; alsoControls?: string };
   targets: TargetSpec[];
   /** Coût supplémentaire : sacrifier un permanent (« As an additional cost to cast this spell, sacrifice a creature »). */
   sacrifice?: PermanentFilter;

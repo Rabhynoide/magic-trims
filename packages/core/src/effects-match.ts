@@ -789,7 +789,7 @@ export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffe
 }
 
 /** Le kicker payé d'un sort (702.33d) : s'il l'a été, combien de fois, et avec quels coûts (702.33b). */
-export type KickState = Pick<CardInstance, "kicked" | "kickCount" | "kickedWith">;
+export type KickState = Pick<CardInstance, "kicked" | "kickCount" | "kickedWith" | "extraPaid">;
 
 /**
  * Kicker (702.33g, 601.2c) : les effets du sort selon le kicker payé. Les cibles d'une partie qui n'a d'effet que si le sort a été kické
@@ -797,8 +797,9 @@ export type KickState = Pick<CardInstance, "kicked" | "kickCount" | "kickedWith"
  * par « If ~ was kicked, … instead » que s'il ne l'a pas été (Tear Asunder). Les effets et les cibles qui n'auront pas lieu sont retirés.
  */
 export function kickerEffects(effects: SpellEffects, kick: KickState): SpellEffects {
-  if (!effects.effects.some((e) => e.ifKicked !== undefined || e.ifKickedWith)) return effects;
+  if (!effects.effects.some((e) => e.ifKicked !== undefined || e.ifKickedWith || e.ifExtra !== undefined)) return effects;
   const holds = (e: SpellEffects["effects"][number]) => {
+    if (e.ifExtra !== undefined && !!kick.extraPaid !== e.ifExtra) return false;
     if (e.ifKicked === false && kick.kicked) return false;
     if (!e.ifKicked && !e.ifKickedWith) return true;
     if (!kick.kicked) return false;

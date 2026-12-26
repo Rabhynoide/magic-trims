@@ -479,6 +479,25 @@ export function parseAdditionalCost(text: string, uneOption = false): Additional
   return null;
 }
 
+/** Un coût supplémentaire facultatif (601.2b) : « you may blight 1 », « collect evidence 6 », « waterbend {5} », « reveal a Dragon card from your hand », « Teamwork 3 » ; `null` si non compris. */
+export function parseOptionalCost(text: string): NonNullable<SpellEffects["optionalCost"]> | null {
+  const body = text.trim().replace(/\.$/, "");
+  let mm: RegExpExecArray | null;
+  if ((mm = /^collect evidence (\d+)$/i.exec(body))) return { cost: { kind: "collectEvidence", count: parseInt(mm[1]!, 10) } };
+  if ((mm = /^teamwork (\d+)$/i.exec(body))) return { cost: { kind: "tapPower", power: parseInt(mm[1]!, 10) } };
+  if ((mm = /^(?:waterbend|pay) ((?:\{[^}]+\})+)$/i.exec(body))) return { cost: { kind: "payMana", mana: mm[1]! } };
+  // Silumgar's Scorn, Orator of Ojutai : « If you revealed a Dragon card or controlled a Dragon as you cast this spell » : le sous-type contrôlé compte aussi.
+  if ((mm = /^reveal an? ([A-Za-z]+) card from your hand$/i.exec(body))) {
+    const subtype = mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase();
+    return { cost: { kind: "reveal", subtype }, alsoControls: subtype };
+  }
+  // Hulk's Thunderclap : « behold a Gamma creature » = behold un permanent ou une carte de ce sous-type.
+  if ((mm = /^behold an? ([A-Z][A-Za-z]+) creature$/.exec(body))) return { cost: { kind: "behold", subtype: mm[1]! } };
+  const cost = parseAdditionalCost(body);
+  if (!cost || cost.orMana || cost.kind === "choice" || (cost.kind === "sacrificeMany" && cost.count !== 1)) return null;
+  return { cost };
+}
+
 /** Le X d'un sort est-il annoncé pour un coût supplémentaire (« discard X cards ») et non pour du mana (107.3a) ? */
 export function coutSupplementaireEnX(costs: AdditionalCost[] | undefined): boolean {
   return !!costs?.some((c) => "count" in c && c.count === "X");

@@ -265,6 +265,8 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
   if (effect.ifGift === true && !giftTo) return false;
   if (effect.ifGift === false && giftTo) return false;
+  // Coût supplémentaire facultatif payé en lançant le sort (ou le permanent source de la capacité).
+  if (effect.ifExtra !== undefined && !!(source.ability ? g.cards[source.ability.sourceId]?.extraPaid : source.extraPaid) !== effect.ifExtra) return false;
   // Le sort lui-même, ou le permanent source d'une capacité (« if this creature's spectacle cost was paid »).
   const lance = source.ability ? g.cards[source.ability.sourceId] : source;
   const castAltOf = effect.ifCastAltThisTurn && lance?.castAltTurn !== g.turn.number ? undefined : lance?.castAlt;

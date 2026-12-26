@@ -1,0 +1,1809 @@
+{
+ "lot": "cout-facultatif-1",
+ "titre": "Coûts supplémentaires facultatifs, lot 1",
+ "moteur": 260,
+ "cartes": [
+  {
+   "carte": {
+    "id": "5563967f-09fd-4ccf-8892-4dd0c2544c98",
+    "oracleId": "ec7d550b-9e13-4249-89c7-6ad43f71ea11",
+    "name": "Analyze the Pollen",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may collect evidence 8. (Exile cards with total mana value 8 or greater from your graveyard.)\nSearch your library for a basic land card. If evidence was collected, instead search your library for a creature or land card. Reveal that card, put it into your hand, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Collect evidence"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "150",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "basic",
+            "land"
+           ]
+          }
+         ],
+         "max": 1
+        }
+       ],
+       "ifExtra": false
+      },
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "creature"
+           ]
+          },
+          {
+           "mots": [
+            "land"
+           ]
+          }
+         ],
+         "max": 1
+        }
+       ],
+       "ifExtra": true,
+       "reveal": true
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "hand"
+      },
+      {
+       "type": "topShuffle"
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "collectEvidence",
+       "count": 8
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "39191f85-7698-487e-afad-07648a7cb695",
+    "oracleId": "a465f8a9-d5aa-4dfa-b674-7aa1798cb0bd",
+    "name": "Beast Mode",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 1 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 1 or more.)\nTarget creature gets +2/+2 and gains trample until end of turn. Also put a +1/+1 counter on that creature if this spell was cast using teamwork.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "713",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 2,
+       "keywords": [
+        "trample"
+       ]
+      },
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 1,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 1
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e522b043-fbd8-48a4-9f20-39e2a66a35ec",
+    "oracleId": "85ac3efc-5e19-4661-b52f-116f57e39581",
+    "name": "Behind the Mask",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may collect evidence 6. (Exile cards with total mana value 6 or greater from your graveyard.)\nUntil end of turn, target artifact or creature becomes an artifact creature with base power and toughness 4/3. If evidence was collected, it has base power and toughness 1/1 until end of turn instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Collect evidence"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "39",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou créature",
+       "permanent": {
+        "types": [
+         "artifact",
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "animate",
+       "target": 0,
+       "keywords": [],
+       "power": 4,
+       "toughness": 3,
+       "types": [
+        "Artifact"
+       ],
+       "ifExtra": false
+      },
+      {
+       "type": "setBasePT",
+       "target": 0,
+       "power": 1,
+       "toughness": 1,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "collectEvidence",
+       "count": 6
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "689ed288-6228-4d7e-b198-56a12b8be299",
+    "oracleId": "7f420633-901d-47f9-ae0f-0f5b0ea8359c",
+    "name": "Burning Curiosity",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nExile the top two cards of your library. If this spell's additional cost was paid, exile the top three cards instead. Until the end of your next turn, you may play those cards.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "129",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 2,
+       "ifExtra": false
+      },
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 3,
+       "ifExtra": true
+      },
+      {
+       "type": "playExiledThisTurn",
+       "duration": "untilEndOfYourNextTurn"
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "blight",
+       "count": 1
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6fb6faa4-236c-4cae-9140-0981c44d2392",
+    "oracleId": "54421e69-d79e-4c2e-8ce6-96994d168835",
+    "name": "Cinder Strike",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nCinder Strike deals 2 damage to target creature. It deals 4 damage to that creature instead if this spell's additional cost was paid.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "131",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2,
+       "ifExtra": false
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4,
+       "ifExtra": true,
+       "suite": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "blight",
+       "count": 1
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1d632bef-ee93-4690-9c6d-07f70d18572a",
+    "oracleId": "150cefd2-061d-43b2-8470-c17be0144021",
+    "name": "Crossover Collaboration",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)\nExile the top two cards of your library. Until the end of your next turn, you may play those cards. If this spell was cast using teamwork, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Treasure",
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "684",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 2
+      },
+      {
+       "type": "playExiledThisTurn",
+       "duration": "untilEndOfYourNextTurn"
+      },
+      {
+       "type": "namedToken",
+       "name": "Treasure",
+       "count": 1,
+       "tapped": false,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d895d5a1-d382-438b-8551-e142bb5142af",
+    "oracleId": "6897f9e0-f654-4c0a-9fda-2ad4e264bf9a",
+    "name": "Cruel Alliance",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)\nExile target creature with mana value 3 or less. If this spell was cast using teamwork, instead exile target creature and you gain 3 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "92",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature de valeur de mana 3 ou moins",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "maxManaValue": 3
+       }
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0,
+       "ifExtra": false
+      },
+      {
+       "type": "exile",
+       "target": 1,
+       "ifExtra": true
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 3,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1c9af3f1-711e-42ae-803a-1100eba3fb13",
+    "oracleId": "dd3a4b64-0987-4e9b-a18d-c54365438857",
+    "name": "Dispelling Exhale",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may behold a Dragon. (You may choose a Dragon you control or reveal a Dragon card from your hand.)\nCounter target spell unless its controller pays {2}. If a Dragon was beheld, counter that spell unless its controller pays {4} instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "41",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{2}"
+       },
+       "ifExtra": false
+      },
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{4}"
+       },
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "behold",
+       "subtype": "Dragon"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d8a0ec06-7c48-4334-ac50-c249e7e91dbe",
+    "oracleId": "843af5d3-447e-40e4-a562-f5a7ed09ca3e",
+    "name": "Draconic Roar",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nDraconic Roar deals 3 damage to target creature. If you revealed a Dragon card or controlled a Dragon as you cast this spell, Draconic Roar deals 3 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jmp",
+    "collectorNumber": "308",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "damageGroup",
+       "amount": 3,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifExtra": true,
+       "suite": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "reveal",
+       "subtype": "Dragon"
+      },
+      "alsoControls": "Dragon"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b38b9bd6-1dd7-4bbc-8a82-ce391c1172e1",
+    "oracleId": "2b87bcac-ec64-4012-9e75-f459d3640eb3",
+    "name": "Earth's Mightiest Heroes",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Teamwork 5 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 5 or more.)\nReveal the top eight cards of your library. You may put a creature card from among them onto the battlefield. If this spell was cast using teamwork, put any number of creature cards from among them onto the battlefield instead. Put the rest into your graveyard.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "165",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 8,
+       "how": "reveal"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        }
+       ],
+       "max": 1,
+       "may": true,
+       "to": "battlefield",
+       "ifExtra": false
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        }
+       ],
+       "max": "any",
+       "may": true,
+       "to": "battlefield",
+       "ifExtra": true
+      },
+      {
+       "type": "topRest",
+       "to": "graveyard"
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 5
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "256c8b6e-4031-458b-8eb9-bbfe58405a0c",
+    "oracleId": "96480e86-70a8-401d-abf8-a7d509311b73",
+    "name": "Extract a Confession",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may collect evidence 6. (Exile cards with total mana value 6 or greater from your graveyard.)\nEach opponent sacrifices a creature of their choice. If evidence was collected, instead each opponent sacrifices a creature with the greatest power among creatures they control.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Collect evidence"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "84",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "sacrificeMany",
+       "who": "opponents",
+       "count": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "ifExtra": false
+      },
+      {
+       "type": "sacrificeMany",
+       "who": "opponents",
+       "count": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "greatestPower": true,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "collectEvidence",
+       "count": 6
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0b77ed75-05d4-4eb3-8c19-dada6b8bb116",
+    "oracleId": "fbf27d1b-2b2a-49f3-abcd-20a6c79c44ee",
+    "name": "Foul-Tongue Invocation",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nTarget player sacrifices a creature of their choice. If you revealed a Dragon card or controlled a Dragon as you cast this spell, you gain 4 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ima",
+    "collectorNumber": "91",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "sacrificeMany",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 4,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "reveal",
+       "subtype": "Dragon"
+      },
+      "alsoControls": "Dragon"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6e518842-ce44-4af2-8f38-89869828294a",
+    "oracleId": "ca3cda24-0ecd-4edf-b1b3-54311ad58a51",
+    "name": "Helicarrier Strike",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)\nHelicarrier Strike deals 2 damage to target attacking or blocking creature. If this spell was cast using teamwork, it deals 4 damage to that creature instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "15",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature attaquant(e) ou bloqueur(se)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attackingOrBlocking"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2,
+       "ifExtra": false
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4,
+       "ifExtra": true,
+       "suite": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8705e5a4-8a62-40fa-a649-270557c382ce",
+    "oracleId": "8025313d-048d-4a43-bc01-22398939a7e7",
+    "name": "Heroic Teamwork",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 3 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 3 or more.)\nOne or two target creatures each get +2/+1 until end of turn. If this spell was cast using teamwork, draw a card.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "597",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 1,
+       "keywords": []
+      },
+      {
+       "type": "pumpTarget",
+       "target": 1,
+       "power": 2,
+       "toughness": 1,
+       "keywords": []
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 3
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ddd8d212-dc93-4986-9907-c7d37092f68f",
+    "oracleId": "e377059d-a918-462f-920a-6b062bd5fcfd",
+    "name": "Hulk's Thunderclap",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may behold a Gamma creature. (You may choose a Gamma creature you control or reveal a Gamma creature card from your hand.)\nTarget creature you control deals damage equal to its power to another target creature. If this spell's additional cost was paid, destroy target noncreature artifact or noncreature enchantment.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "725",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "distinct": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true,
+       "otherThanPrevious": true
+      },
+      {
+       "label": "artefact ou enchantement non-créature, non-créature",
+       "permanent": {
+        "types": [
+         "artifact",
+         "enchantment"
+        ],
+        "notTypes": [
+         "creature",
+         "creature"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bite",
+       "a": 0,
+       "b": 1
+      },
+      {
+       "type": "destroy",
+       "target": 2,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "behold",
+       "subtype": "Gamma"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "13940d64-16f6-473b-9b6c-80a187c3d4fa",
+    "oracleId": "e1e82283-01ec-447f-b0d4-5bd4619ab3d8",
+    "name": "Hyperion's Atomic Vision",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may behold a Hero. (You may choose a Hero you control or reveal a Hero card from your hand.)\nDestroy target tapped creature. If a Hero was beheld, scry 2. (Look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Behold",
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "600",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature engagé(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "tapped"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "after": true,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "behold",
+       "subtype": "Hero"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2300da2f-2297-4c2f-90c1-11ce2b42d91f",
+    "oracleId": "8d84a706-080c-4fb2-b1b9-3dbb3294fb7b",
+    "name": "Osseous Exhale",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may behold a Dragon. (You may choose a Dragon you control or reveal a Dragon card from your hand.)\nOsseous Exhale deals 5 damage to target attacking or blocking creature. If a Dragon was beheld, you gain 2 life.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "17",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature attaquant(e) ou bloqueur(se)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attackingOrBlocking"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 2,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "behold",
+       "subtype": "Dragon"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b2a0deb9-5bc3-42d5-9e1e-5f463d176aef",
+    "oracleId": "ea96fe35-88ed-432b-a495-08e787d23d0b",
+    "name": "Piercing Exhale",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may behold a Dragon. (You may choose a Dragon you control or reveal a Dragon card from your hand.)\nTarget creature you control deals damage equal to its power to target creature or planeswalker. If a Dragon was beheld, surveil 2.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Surveil",
+     "Behold"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "151",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bite",
+       "a": 0,
+       "b": 1
+      },
+      {
+       "type": "scry",
+       "count": 2,
+       "surveil": true,
+       "after": true,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "behold",
+       "subtype": "Dragon"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "837265b0-fc15-4d96-9d6b-fd1c78534262",
+    "oracleId": "150f920c-c942-4feb-824f-79dd9b531687",
+    "name": "Repulsor Blast",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)\nRepulsor Blast deals 5 damage to target creature. If this spell was cast using teamwork, it also deals 2 damage to that creature's controller.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "150",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [],
+       "players": {
+        "controllerOf": 0
+       },
+       "ifExtra": true,
+       "suite": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f21b0fb7-91b6-403f-a81a-562665961276",
+    "oracleId": "eda16b31-33db-4ad2-901a-80fbe6273733",
+    "name": "Requiting Hex",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may blight 1. (You may put a -1/-1 counter on a creature you control.)\nDestroy target creature with mana value 2 or less. If this spell's additional cost was paid, you gain 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "116",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature de valeur de mana 2 ou moins",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "maxManaValue": 2
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 2,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "blight",
+       "count": 1
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "53161747-c82b-41e8-90ea-7791ea262a85",
+    "oracleId": "7d3a0216-871b-4c1b-adb1-de99b832f577",
+    "name": "Ruinous Waterbending",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery — Lesson",
+    "oracleText": "As an additional cost to cast this spell, you may waterbend {4}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)\nAll creatures get -2/-2 until end of turn. If this spell's additional cost was paid, whenever a creature dies this turn, you gain 1 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Waterbend"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "118",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [],
+       "power": -2,
+       "toughness": -2
+      },
+      {
+       "type": "delayedTrigger",
+       "text": "Whenever a creature dies, you gain 1 life.",
+       "once": false,
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "payMana",
+       "mana": "{4}"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "077bee72-62f6-4d90-8557-ff9cac42ec9a",
+    "oracleId": "1fb3b5a3-ca4b-4cbf-ab58-71c960f3efd0",
+    "name": "Silumgar's Scorn",
+    "manaCost": "{U}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nCounter target spell unless its controller pays {1}. If you revealed a Dragon card or controlled a Dragon as you cast this spell, counter that spell instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dtk",
+    "collectorNumber": "78",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{1}"
+       },
+       "ifExtra": false
+      },
+      {
+       "type": "counterTriggering",
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "reveal",
+       "subtype": "Dragon"
+      },
+      "alsoControls": "Dragon"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "db1c7a71-3d01-4f2a-9b25-2a19bb0d1a56",
+    "oracleId": "98b99d7c-d006-471a-8583-0468743c1597",
+    "name": "Team Tactics",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 1 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 1 or more.)\nTarget creature gains double strike until end of turn. If this spell was cast using teamwork, that creature also gains trample until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "155",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "double strike"
+       ]
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "trample"
+       ],
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 1
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "30a0db77-4427-42e5-b009-a1564cbe64c0",
+    "oracleId": "74a478c8-7498-43a6-ae0b-3964c5815b3d",
+    "name": "Timeline Inquiry",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)\nDraw three cards. Then discard a card unless this spell was cast using teamwork.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "641",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 3
+      },
+      {
+       "type": "discardChoose",
+       "count": 1,
+       "ifExtra": false
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5a9b7141-45b9-4629-a4e4-b50f93929717",
+    "oracleId": "1779af8e-38fc-4043-b5fa-ee16a7ea840c",
+    "name": "Voltage Surge",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may sacrifice an artifact.\nVoltage Surge deals 2 damage to target creature or planeswalker. If this spell's additional cost was paid, Voltage Surge deals 4 damage instead.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "171",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2,
+       "ifExtra": false
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4,
+       "ifExtra": true,
+       "suite": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "sacrificeMany",
+       "count": 1,
+       "filter": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "13b70321-75bd-4d44-b9f6-5f062a5dda0f",
+    "oracleId": "1abe8246-d2f9-407b-8c16-83da0a6b7de3",
+    "name": "We Say Thee Nay!",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)\nCounter target spell unless its controller pays {2}. Counter that spell unless its controller pays {4} instead if this spell was cast using teamwork.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "82",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{2}"
+       },
+       "ifExtra": false
+      },
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{4}"
+       },
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  }
+ ]
+}
