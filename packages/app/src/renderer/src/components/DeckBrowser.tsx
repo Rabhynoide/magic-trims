@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   bracketTitle,
+  cartesAbsentes,
+  estPossedee,
   deckBracket,
   tauxVictoireMesure,
   type DeckBracket,
@@ -118,6 +120,11 @@ interface Props {
   playableOnly?: boolean;
   /** Une seule liste (les decks reçus), sans préconstruits ni communauté : decks de Campagne. */
   single?: { label: string; empty: string };
+  /**
+   * Collection du compte (decks de Campagne, noms de face avant en minuscules) : un deck dont une carte manque est grisé,
+   * ne se choisit pas, et ses cartes manquantes sont grisées quand on le regarde.
+   */
+  owned?: Set<string>;
 }
 
 export function DeckBrowser(props: Props) {
@@ -268,20 +275,26 @@ export function DeckBrowser(props: Props) {
               </tr>
             </thead>
             <tbody>
-              {sortedRows.map((r) => (
+              {sortedRows.map((r) => {
+                const manquantes = props.owned ? cartesAbsentes(r.deck.deck, props.owned) : [];
+                const locked = manquantes.length > 0 || (Boolean(props.playableOnly) && !isPlayable(r.deck.deck));
+                const onSelect = locked ? undefined : r.onSelect;
+                return (
                 <DeckRow
                   key={r.deck.id}
                   deck={r.deck}
                   subtitle={r.subtitle}
                   actions={r.actions}
                   hasActions={hasActions}
-                  onSelect={props.playableOnly && !isPlayable(r.deck.deck) ? undefined : r.onSelect}
-                  locked={Boolean(props.playableOnly) && !isPlayable(r.deck.deck)}
-                  onView={() => setViewing({ deck: r.deck, ...(r.onSelect ? { onSelect: r.onSelect } : {}) })}
+                  onSelect={onSelect}
+                  locked={locked}
+                  missing={manquantes}
+                  onView={() => setViewing({ deck: r.deck, ...(onSelect ? { onSelect } : {}) })}
                   currentMode={props.currentMode}
                   selected={category === "imported" && r.deck.id === props.selectedId}
                 />
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -289,6 +302,7 @@ export function DeckBrowser(props: Props) {
       {viewing && (
         <DeckCardsModal
           title={viewing.deck.name}
+          {...(props.owned ? { isMissing: (name: string) => !estPossedee(name, props.owned!) } : {})}
           load={() =>
             Promise.resolve({
               commanders: viewing.deck.deck.commanders.map((c) => ({ support: c, quantity: 1, data: c })),
@@ -323,8 +337,10 @@ function DeckRow(props: {
   onView: () => void;
   currentMode?: GameModeType | undefined;
   selected: boolean;
-  /** Deck non géré à 100 % dans un choix de deck à jouer : ligne grisée. */
+  /** Deck qu'on ne peut pas jouer (incomplet en Campagne, ou non géré à 100 % dans un choix de deck) : ligne grisée. */
   locked?: boolean;
+  /** Cartes pas encore possédées (Campagne). */
+  missing?: string[];
 }) {
   const { deck, onSelect } = props;
   const legality = useMemo(() => deckLegalityByMode(deck.deck, MODES), [deck.deck]);
@@ -338,7 +354,9 @@ function DeckRow(props: {
   return (
     <tr
       className={`${props.selected ? "selected" : ""} ${onSelect ? "selectable" : ""} ${props.locked ? "locked" : ""}`}
-      title={!props.locked ? undefined : deck.deck.commanders.length === 0 ? "Deck sans commandant : il ne peut pas être joué" : "Deck non géré à 100 % par le moteur : il ne peut pas être joué"}
+      data-testid="ligne-deck"
+      data-jouable={props.locked ? "non" : "oui"}
+      title={!props.locked ? undefined : props.missing?.length ? `Deck non jouable : il te manque\n${nameList(props.missing)}` : deck.deck.commanders.length === 0 ? "Deck sans commandant : il ne peut pas être joué" : "Deck non géré à 100 % par le moteur : il ne peut pas être joué"}
       onClick={onSelect}
     >
       <td

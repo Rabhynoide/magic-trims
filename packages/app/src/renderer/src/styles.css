@@ -2030,6 +2030,16 @@ textarea:focus {
 .deck-table tr.locked {
   opacity: 0.5;
 }
+/* Campagne : carte pas encore dans la collection. */
+.deck-card.non-possedee > img,
+.deck-card.non-possedee > .deck-card-text {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+.builder-line.non-possedee {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
 .deck-table tbody tr:hover {
   background: rgba(255, 255, 255, 0.03);
 }

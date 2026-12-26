@@ -386,7 +386,8 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
           return json(200, prog.acheterPrecon(account, opId(body), stringField(body, "preconId", 200)));
         }
       }
-      // Decks de campagne : composés de cartes de la collection seulement (terrains de base gratuits).
+      // Decks de campagne : un deck peut contenir des cartes pas encore possédées (liste importée). Il ne se joue pas
+      // tant que la collection ne les a pas toutes : c'est l'hôte de la table qui le refuse (`assertCampaignDeck`).
       if (path === "/api/campagne/decks" && method === "GET") {
         return json(200, { decks: store.listAccountDecks(account, "campagne_decks") });
       }
@@ -405,10 +406,6 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
           const name = cleanName(stringField(body, "name", MAX_NAME));
           const text = stringField(body, "text", MAX_TEXT, true);
           const deck = deckField(body);
-          const manquantes = prog.cartesManquantes(account, [...deck.commanders, ...deck.cards.map((c) => c.card)].map((c) => c.name));
-          if (manquantes.length > 0) {
-            return json(422, { error: `Cartes absentes de ta collection : ${manquantes.slice(0, 10).join(", ")}${manquantes.length > 10 ? "…" : ""}`, manquantes });
-          }
           return syncResult(store.syncAccountDeck(account, { id, updatedAt, deck: { name, text, deck } }, "campagne_decks"));
         }
         if (method === "DELETE") {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { analyserImport, clesPossedees, estPossedee, type AnalyseImport, type CarteCollection, type SourceDeCartes } from "@magic-trims/core";
+import { analyserImport, cartesAbsentes, clesPossedees, type AnalyseImport, type CarteCollection, type SourceDeCartes } from "@magic-trims/core";
 import { Modal } from "./Modal";
 import { chargerDonnees, type DonneesCollection } from "../campagne/donnees";
 import { session } from "../session";
@@ -19,8 +19,8 @@ const TOP = 8;
 
 /**
  * Importer une liste (Moxfield, deckstats, Archidekt, texte) pour un deck de Campagne : cartes possédées et manquantes,
- * et pour chaque manquante les éditions à boosters et préconstruits où la trouver. Le deck enregistré ne garde que les
- * cartes possédées : le joueur complète ensuite en jouant, en achetant et en modifiant le deck.
+ * et pour chaque manquante les éditions à boosters et préconstruits où la trouver. Le deck enregistré garde toute la
+ * liste : les cartes manquantes y sont grisées et le deck ne se joue que lorsqu'elles sont toutes dans la collection.
  */
 export function CampagneImport(props: {
   collection: CarteCollection[];
@@ -41,7 +41,6 @@ export function CampagneImport(props: {
   }, []);
 
   const analyse = useMemo(() => (result && donnees ? analyserImport(result.deck, owned, donnees.recherche) : null), [result, donnees, owned]);
-  const commanderOwned = result ? result.deck.commanders.some((c) => estPossedee(c.name, owned)) : false;
 
   const run = async () => {
     if (!window.magic) return session.toast("L'import de deck n'est possible que dans l'appli Windows.");
@@ -63,17 +62,14 @@ export function CampagneImport(props: {
       id: crypto.randomUUID(),
       name: name.trim() || "Deck sans nom",
       text: result.text ?? text,
-      deck: {
-        ...result.deck,
-        commanders: result.deck.commanders.filter((c) => estPossedee(c.name, owned)),
-        cards: result.deck.cards.filter((x) => estPossedee(x.card.name, owned)),
-      },
+      deck: result.deck,
       importedAt: Date.now(),
       ...(result.sourceUrl ? { sourceUrl: result.sourceUrl } : {}),
     };
     const error = await props.save(deck);
     if (error) return session.toast(`Enregistrement impossible : ${error}`);
-    session.toast(`« ${deck.name} » est dans tes decks de Campagne (cartes possédées seulement).`, "info");
+    const manque = cartesAbsentes(deck.deck, owned).length;
+    session.toast(`« ${deck.name} » est dans tes decks de Campagne${manque > 0 ? ` : jouable quand tu auras les ${manque} cartes manquantes` : ""}.`, "info");
     props.onClose();
   };
 
@@ -81,7 +77,7 @@ export function CampagneImport(props: {
     <Modal title="Importer une liste de deck" onClose={props.onClose} wide>
       <p className="hint">
         Colle une liste (Moxfield : Export → Copy for Moxfield) ou le lien d'un deck Archidekt ou deckstats. Le commandant doit être dans une section « Commander ».
-        Les cartes que tu possèdes entrent dans le deck ; les autres sont listées avec l'endroit où les trouver.
+        Toute la liste entre dans le deck. Les cartes que tu n'as pas encore sont grisées et listées avec l'endroit où les trouver : le deck se jouera quand tu les auras toutes.
       </p>
       <textarea
         className="deck-text"
@@ -112,9 +108,6 @@ export function CampagneImport(props: {
               <p data-testid="import-campagne-bilan">
                 <strong>{analyse.possedees}</strong> cartes possédées sur {analyse.differentes} différentes ; <strong>{analyse.manquantes.length}</strong> manquante{analyse.manquantes.length > 1 ? "s" : ""} (terrains de base gratuits).
               </p>
-              {result.deck.commanders.length > 0 && !commanderOwned && (
-                <div className="issue issue-warning">Aucun commandant de cette liste n'est dans ta collection : le deck ne pourra pas se jouer tant que tu n'en as pas un.</div>
-              )}
               {analyse.manquantes.length > 0 && <Manquantes analyse={analyse} donnees={donnees} onSection={props.onSection} />}
             </>
           )}
@@ -123,10 +116,9 @@ export function CampagneImport(props: {
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
           </label>
           <div className="row">
-            <button className="primary" data-testid="import-campagne-enregistrer" disabled={!analyse || analyse.possedees === 0} onClick={() => void save()}>
-              Créer le deck avec les cartes possédées
+            <button className="primary" data-testid="import-campagne-enregistrer" disabled={!analyse || analyse.differentes === 0} onClick={() => void save()}>
+              Créer le deck
             </button>
-            {analyse && analyse.possedees === 0 && <span className="hint">Aucune carte de cette liste n'est dans ta collection.</span>}
           </div>
         </div>
       )}

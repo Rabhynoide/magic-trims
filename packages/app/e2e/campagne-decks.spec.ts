@@ -91,7 +91,7 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]"))).toHaveLength(0);
 });
 
-test("importer une liste : cartes possédées et manquantes, éditions où les trouver, deck des cartes possédées", async () => {
+test("importer une liste : cartes possédées et manquantes, éditions où les trouver, deck complet non jouable tant qu'il manque des cartes", async () => {
   appli = await lancerAccueil({ "magic-trims.central": { url: "http://127.0.0.1:9", token: "jeton", member: { id: "alice", name: "Alice" }, group: { id: "g", name: "Groupe" } } });
   const { page, app } = appli;
   await page.reload();
@@ -112,5 +112,34 @@ test("importer une liste : cartes possédées et manquantes, éditions où les t
   await expect(page.getByTestId("import-campagne-editions").locator("li").first()).toContainText("carte");
   await page.screenshot({ path: "e2e-captures/campagne-import.png" });
   await page.getByTestId("import-campagne-enregistrer").click();
-  await expect.poll(decks).toEqual([{ name: "Elfes importés", cards: 31 }]);
+  // Toute la liste est enregistrée (33 cartes hors commandant), pas seulement les cartes possédées.
+  await expect.poll(decks).toEqual([{ name: "Elfes importés", cards: 33 }]);
+
+  // Deck grisé, non jouable ; les deux cartes manquantes sont grisées quand on le regarde.
+  const ligne = page.getByTestId("ligne-deck");
+  await expect(ligne).toHaveAttribute("data-jouable", "non");
+  await expect(page.getByTestId("deck-manquantes")).toContainText("2");
+  await ligne.locator(".deck-name").click();
+  await expect(page.getByTestId("carte-non-possedee")).toHaveCount(2);
+  await page.screenshot({ path: "e2e-captures/campagne-deck-incomplet.png" });
+  await page.keyboard.press("Escape");
+
+  // Dans l'éditeur, elles restent dans le deck, grisées, et le deck s'enregistre.
+  await page.getByRole("button", { name: "Modifier" }).click();
+  await expect(page.locator('[data-testid="carte-deck"][data-possedee="non"]')).toHaveCount(2);
+  await page.getByTestId("nom-deck").fill("Elfes à compléter");
+  await page.getByTestId("enregistrer-deck").click();
+  await expect.poll(decks).toEqual([{ name: "Elfes à compléter", cards: 33 }]);
+  await page.screenshot({ path: "e2e-captures/campagne-editeur-incomplet.png" });
+  await page.getByTestId("quitter-editeur").click();
+
+  // Les dernières cartes obtenues : le deck devient jouable sans rien refaire.
+  await app.evaluate(({ ipcMain }, collection) => {
+    ipcMain.removeHandler("central:campagne");
+    ipcMain.handle("central:campagne", (_e, _c, appel: { type: string }) => ({ ok: true, value: appel.type === "collection" ? collection : null }));
+  }, [...COLLECTION, { nom: "Sol Ring", edition: "cmm", numero: "1", depuis: 3 }, { nom: "Cultivate", edition: "cmm", numero: "2", depuis: 4 }]);
+  await page.getByTestId("campagne-boutique").click();
+  await page.getByTestId("campagne-decks").click();
+  await expect(ligne).toHaveAttribute("data-jouable", "oui");
+  await expect(page.getByTestId("deck-manquantes")).toHaveCount(0);
 });

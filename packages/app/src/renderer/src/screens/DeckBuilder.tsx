@@ -355,7 +355,7 @@ export function DeckBuilder(props: {
         <button data-testid="exporter-deck" disabled={total === 0} onClick={() => setDialog("export")}>
           Exporter
         </button>
-        <button className="primary" data-testid="enregistrer-deck" disabled={!dirty || absentes.length > 0} title={absentes.length > 0 ? "Retire d'abord les cartes absentes de ta collection" : "Ctrl+S"} onClick={() => void save()}>
+        <button className="primary" data-testid="enregistrer-deck" disabled={!dirty} title="Ctrl+S" onClick={() => void save()}>
           {dirty || !saved ? "Enregistrer" : "Enregistré"}
         </button>
       </header>
@@ -378,6 +378,7 @@ export function DeckBuilder(props: {
                 <DeckPane
                   entries={deck.entries}
                   problems={problems}
+                  {...(props.campagne ? { isMissing: (card: CardData) => !estPossedee(card.name, props.campagne!.owned) } : {})}
                   supportFor={supportFor}
                   prefs={prefs}
                   onPrefs={patchPrefs}
@@ -405,7 +406,7 @@ export function DeckBuilder(props: {
                   {alerts === 0 && <div className="issue issue-ok">Deck légal et entièrement géré : il est prêt à jouer.</div>}
                   {absentes.length > 0 && (
                     <div className="issue issue-error" data-testid="cartes-absentes">
-                      Pas dans ta collection (le deck ne peut pas être enregistré tant qu'elles y sont) :
+                      Pas encore dans ta collection (grisées : le deck ne pourra pas être joué tant que tu ne les as pas) :
                       <ul>
                         {absentes.map((n) => (
                           <li key={n}>{n}</li>

@@ -41,6 +41,8 @@ export function DeckCardsModal(props: {
   onSelect?: (() => void) | undefined;
   /** Autre libellé pour ce bouton (achat en boutique). */
   selectLabel?: string;
+  /** Campagne : carte pas encore possédée, affichée grisée. */
+  isMissing?: (name: string) => boolean;
 }) {
   const [content, setContent] = useState<DeckCardsContent | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +85,11 @@ export function DeckCardsModal(props: {
     })).filter((g) => g.entries.length > 0);
   }, [content, onlyGaps, levels]);
 
+  const missingCount = useMemo(
+    () => (content && props.isMissing ? [...content.commanders, ...content.cards].filter((e) => props.isMissing!(e.support.name)).length : 0),
+    [content, props.isMissing],
+  );
+
   const commanders = content?.commanders.filter((e) => !onlyGaps || levels.get(e.support.name)?.level !== "full") ?? [];
 
   return (
@@ -106,6 +113,7 @@ export function DeckCardsModal(props: {
               {summary!.percent !== null && ` · ${summary!.percent} % gérées par le moteur`}
               {summary!.partial > 0 && ` · ½ ${summary!.partial}`}
               {summary!.manual > 0 && ` · ✋ ${summary!.manual}`}
+              {missingCount > 0 && ` · ${missingCount} pas dans ta collection (grisées)`}
             </span>
             {view === "cards" && <label>
               <input type="checkbox" checked={onlyGaps} onChange={(e) => setOnlyGaps(e.target.checked)} /> Seulement les cartes non gérées
@@ -118,9 +126,9 @@ export function DeckCardsModal(props: {
           </div>
           {view === "stats" && <DeckStatsPanel commanders={content.commanders} cards={content.cards} />}
           {view === "hand" && <TestHandPanel cards={content.cards} />}
-          {view === "cards" && commanders.length > 0 && <Section label={commanders.length > 1 ? "Commandants" : "Commandant"} entries={commanders} levels={levels} />}
+          {view === "cards" && commanders.length > 0 && <Section label={commanders.length > 1 ? "Commandants" : "Commandant"} entries={commanders} levels={levels} isMissing={props.isMissing} />}
           {view === "cards" && groups.map((g) => (
-            <Section key={g.id} label={g.label} entries={g.entries} levels={levels} />
+            <Section key={g.id} label={g.label} entries={g.entries} levels={levels} isMissing={props.isMissing} />
           ))}
           {view === "cards" && commanders.length === 0 && groups.length === 0 && <p className="hint">Toutes les cartes sont gérées.</p>}
         </div>
@@ -129,7 +137,7 @@ export function DeckCardsModal(props: {
   );
 }
 
-function Section(props: { label: string; entries: DeckCardEntry[]; levels: Map<string, CardSupport> }) {
+function Section(props: { label: string; entries: DeckCardEntry[]; levels: Map<string, CardSupport>; isMissing?: ((name: string) => boolean) | undefined }) {
   const count = props.entries.reduce((n, e) => n + e.quantity, 0);
   return (
     <section className="deck-cards-section">
@@ -138,14 +146,14 @@ function Section(props: { label: string; entries: DeckCardEntry[]; levels: Map<s
       </h3>
       <div className="deck-cards-grid">
         {props.entries.map((e) => (
-          <CardTile key={e.support.name} entry={e} support={props.levels.get(e.support.name)!} />
+          <CardTile key={e.support.name} entry={e} support={props.levels.get(e.support.name)!} missing={props.isMissing?.(e.support.name) ?? false} />
         ))}
       </div>
     </section>
   );
 }
 
-function CardTile(props: { entry: DeckCardEntry; support: CardSupport }) {
+function CardTile(props: { entry: DeckCardEntry; support: CardSupport; missing: boolean }) {
   const { entry, support } = props;
   const data = entry.data ? localizer.card(entry.data) : undefined;
   const img = data ? dataImage(data, "normal") : null;
@@ -155,7 +163,8 @@ function CardTile(props: { entry: DeckCardEntry; support: CardSupport }) {
   const zoom = useHoverZoom(data);
   return (
     <div
-      className="deck-card"
+      className={`deck-card ${props.missing ? "non-possedee" : ""}`}
+      {...(props.missing ? { "data-testid": "carte-non-possedee", "data-card-name": entry.support.name, title: "Pas dans ta collection" } : {})}
       {...zoom.handlers}
     >
       {zoom.portal}

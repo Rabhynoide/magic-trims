@@ -5,8 +5,8 @@ import { storage, type CentralSettings, type SavedDeck } from "./storage";
 
 /**
  * Collection et decks du mode Campagne. Tout vit sur le serveur du groupe (en ligne obligatoire) : rien n'est gardé
- * dans les decks de la Partie libre. Le serveur refuse l'enregistrement d'un deck qui contient une carte absente de la
- * collection ; l'appli le signale avant, pour que le joueur voie quoi retirer.
+ * dans les decks de la Partie libre. Un deck peut contenir des cartes pas encore possédées : il est enregistré mais ne
+ * se joue pas (refus de l'hôte de la table). Un serveur pas à jour refuse encore de l'enregistrer.
  */
 
 export interface CampagneDecks {
@@ -97,7 +97,10 @@ export function useCampagneDecks(actif = true): CampagneDecks {
     const api = window.magic?.central;
     if (!conn || !api) return "Connexion au serveur du groupe impossible.";
     const r = await api.campagnePutDeck(conn, { id: deck.id, name: deck.name, text: deck.text, deck: deck.deck, updatedAt: Date.now() });
-    if (!r.ok) return r.error;
+    if (!r.ok) {
+      // Ancien serveur : il refusait tout deck contenant une carte hors collection.
+      return r.error.includes("Cartes absentes de ta collection") ? `${r.error} (le serveur du groupe doit être mis à jour pour garder un deck incomplet)` : r.error;
+    }
     if (!r.value.applied) return "Ce deck a été modifié ailleurs depuis : recharge-le avant de l'enregistrer.";
     setDecks((old) => (old ? [...old.filter((d) => d.id !== deck.id), { ...deck, updatedAt: r.value.updatedAt }].sort((a, b) => a.name.localeCompare(b.name, "fr")) : old));
     return null;
