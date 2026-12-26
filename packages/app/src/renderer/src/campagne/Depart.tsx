@@ -1,21 +1,45 @@
 import type { EtatCampagne, PreconPropose } from "@magic-trims/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CardData } from "@magic-trims/core";
-import { nomAffiche, imageCarte, useCommandants, useLangueCartes } from "./cartes-edition";
+import { DeckCardsModal } from "../components/DeckCardsModal";
+import { useHoverZoom } from "../components/useHoverZoom";
+import { loadPreconCards, loadPrecons } from "../precons";
+import { nomAffiche, imageCarte, traduite, useCommandants, useLangueCartes } from "./cartes-edition";
 import type { Achats } from "./useCampagne";
 
-/** Vignette d'un préconstruit : commandants (traduits, avec image), édition, nombre de cartes. */
+/** Image d'un commandant, agrandie au survol avec ses capacités, comme sur la table. */
+function ImageCommandant(props: { carte: CardData; image: string; nom: string }) {
+  const zoom = useHoverZoom(traduite(props.carte));
+  return (
+    <>
+      <img src={props.image} alt={props.nom} loading="lazy" draggable={false} {...zoom.handlers} />
+      {zoom.portal}
+    </>
+  );
+}
+
+/** Cartes d'un préconstruit proposé par le serveur (même liste que l'onglet des préconstruits). */
+async function cartesDuPrecon(id: string) {
+  const precon = (await loadPrecons()).decks.find((p) => p.id === id);
+  if (!precon) throw new Error("Ce préconstruit n'est pas connu de cette version de l'appli : mets-la à jour.");
+  return loadPreconCards(precon);
+}
+
+/** Vignette d'un préconstruit : commandants (traduits, avec image), édition, nombre de cartes, liste complète. */
 export function FichePrecon(props: { precon: PreconPropose; commandants: Map<string, CardData>; prix?: number; pieces?: number; achats: Achats; action: string; onAction(): void; testid: string }) {
   useLangueCartes();
   const commandants = props.commandants;
   const insuffisant = props.prix !== undefined && props.pieces !== undefined && props.pieces < props.prix;
+  const bloque = props.achats.enCours || !!props.achats.enAttente || insuffisant;
+  const [voir, setVoir] = useState(false);
   return (
     <article className="camp-precon" data-testid={props.testid} data-precon-id={props.precon.id}>
       <div className="camp-precon-images">
         {props.precon.commandants.map((n) => {
           const c = commandants.get(n);
           const image = imageCarte(c, "normal");
-          return image ? <img key={n} src={image} alt={nomAffiche(c, n)} loading="lazy" draggable={false} /> : null;
+          return c && image ? <ImageCommandant key={n} carte={c} image={image} nom={nomAffiche(c, n)} /> : null;
         })}
       </div>
       <h3>{props.precon.nom}</h3>
@@ -24,14 +48,30 @@ export function FichePrecon(props: { precon: PreconPropose; commandants: Map<str
         {props.precon.edition.toUpperCase()} · {props.precon.cartes} cartes
         {props.prix !== undefined ? ` · ${props.prix} 🪙` : ""}
       </p>
-      <button
-        className="primary"
-        disabled={props.achats.enCours || !!props.achats.enAttente || insuffisant}
-        title={insuffisant ? "Pas assez de pièces" : undefined}
-        onClick={props.onAction}
-      >
+      <button className="camp-precon-voir" onClick={() => setVoir(true)} data-testid="precon-voir">
+        Voir les cartes
+      </button>
+      <button className="primary" disabled={bloque} title={insuffisant ? "Pas assez de pièces" : undefined} onClick={props.onAction} data-testid="precon-action">
         {props.action}
       </button>
+      {voir &&
+        createPortal(
+          <DeckCardsModal
+            title={props.precon.nom}
+            load={() => cartesDuPrecon(props.precon.id)}
+            onClose={() => setVoir(false)}
+            selectLabel={props.action}
+            onSelect={
+              bloque
+                ? undefined
+                : () => {
+                    setVoir(false);
+                    props.onAction();
+                  }
+            }
+          />,
+          document.body,
+        )}
     </article>
   );
 }
@@ -61,6 +101,12 @@ export function MessagesAchat(props: { achats: Achats }) {
 export function Depart(props: { etat: EtatCampagne; achats: Achats }) {
   const [choisi, setChoisi] = useState<PreconPropose | null>(null);
   const { etat, achats } = props;
+  // La confirmation est en haut de page : on l'amène sous les yeux du joueur, qui a pu défiler.
+  const confirmation = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Accolades voulues : Chrome renvoie une promesse, que React prendrait pour une fonction de nettoyage.
+    void confirmation.current?.scrollIntoView({ block: "nearest" });
+  }, [choisi]);
   // Une seule demande pour tous les commandants : Scryfall est interrogé à petit débit, une demande par deck serait lente.
   const commandants = useCommandants(etat.departs.flatMap((p) => p.commandants));
   if (etat.commence) {
@@ -79,7 +125,7 @@ export function Depart(props: { etat: EtatCampagne; achats: Achats }) {
       <p>Choisis le préconstruit avec lequel tu commences : ses cartes entrent dans ta collection, tu pourras ensuite en acquérir d'autres à la Boutique. Ce choix est définitif.</p>
       <MessagesAchat achats={achats} />
       {choisi && (
-        <div className="camp-confirmer" role="alertdialog" data-testid="depart-confirmation">
+        <div ref={confirmation} className="camp-confirmer" role="alertdialog" data-testid="depart-confirmation">
           <p>
             Commencer avec <strong>{choisi.nom}</strong> ? Tu ne pourras plus changer ce choix.
           </p>

@@ -37,8 +37,10 @@ export function DeckCardsModal(props: {
   /** Contenu direct, ou chargement (préconstruits : les images sont cherchées sur Scryfall). */
   load: () => Promise<DeckCardsContent>;
   onClose: () => void;
-  /** Bouton « Choisir ce deck » (liste des decks importés). */
-  onSelect?: () => void;
+  /** Bouton « Choisir ce deck » (decks importés, préconstruits de la Campagne). */
+  onSelect?: (() => void) | undefined;
+  /** Autre libellé pour ce bouton (achat en boutique). */
+  selectLabel?: string;
 }) {
   const [content, setContent] = useState<DeckCardsContent | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +112,7 @@ export function DeckCardsModal(props: {
             </label>}
             {props.onSelect && (
               <button className="primary" onClick={props.onSelect}>
-                Choisir ce deck
+                {props.selectLabel ?? "Choisir ce deck"}
               </button>
             )}
           </div>

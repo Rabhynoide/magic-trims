@@ -4,12 +4,14 @@ import {
   cardsSupport,
   formatForMode,
   parseDeckList,
+  type CardData,
   type CardSupport,
   type DeckIssue,
   type DeckSupport,
   type GameModeType,
   type SupportCardData,
 } from "@magic-trims/core";
+import type { DeckCardEntry, DeckCardsContent } from "./components/DeckCardsModal";
 import type { Precon, PreconFile, PreconOracle, PreconOracleCard } from "./data/precon-types";
 import { storage, type SavedDeck } from "./storage";
 
@@ -76,6 +78,23 @@ export function preconEntries(p: Precon, oracle: PreconOracle): { card: SupportC
     levels.set(e.name, "manual");
     return { card: { name: e.name, typeLine: "", oracleText: "" }, quantity: e.quantity };
   });
+}
+
+/** Contenu de la fenêtre « cartes du deck » : texte Oracle embarqué, images cherchées sur Scryfall (une requête groupée). */
+export async function loadPreconCards(p: Precon): Promise<DeckCardsContent> {
+  const oracle = await loadPreconOracle();
+  const resolved = new Map<string, CardData>();
+  if (window.magic) {
+    try {
+      const found = await window.magic.resolveCards([...p.commanders, ...p.cards]);
+      for (const c of found) if (c) resolved.set(c.name, c);
+    } catch (err) {
+      console.warn("Cartes du préconstruit introuvables", err);
+    }
+  }
+  const entries = preconEntries(p, oracle).map((e): DeckCardEntry => ({ support: e.card, quantity: e.quantity, data: resolved.get(e.card.name) }));
+  const nc = p.commanders.length;
+  return { commanders: entries.slice(0, nc), cards: entries.slice(nc) };
 }
 
 /** Liste texte du deck, lue par l'import habituel (Scryfall). */

@@ -12,6 +12,7 @@ import {
   preconSupport,
   savedPrecon,
   type Precon,
+  loadPreconCards,
 } from "../precons";
 import { session } from "../session";
 import type { SavedDeck } from "../storage";
@@ -21,7 +22,7 @@ import { AutoHeader, BracketHeader, BracketMark, LegalityMark, MODES, MODE_SHORT
 import { matchesFilters, SortableHeader, sortByValue, type DeckFilters, type SortKey, type SortState } from "./DeckFilters";
 import { isDeckLegal } from "@magic-trims/core";
 import { ManaText } from "./ManaText";
-import { DeckCardsModal, type DeckCardEntry } from "./DeckCardsModal";
+import { DeckCardsModal } from "./DeckCardsModal";
 
 /**
  * Onglet « Préconstruits officiels » : tous les decks Commander vendus par
@@ -147,23 +148,6 @@ export function PreconTable(props: {
     await openEnginePromptIssue(p.name, preconCommanders(p), preconEntries(p, oracle));
   };
 
-  /** Cartes du préconstruit : texte Oracle embarqué, images cherchées sur Scryfall (une requête groupée). */
-  const loadCards = async (p: Precon) => {
-    const oracle = await loadPreconOracle();
-    const resolved = new Map<string, CardData>();
-    if (window.magic) {
-      try {
-        const found = await window.magic.resolveCards([...p.commanders, ...p.cards]);
-        for (const c of found) if (c) resolved.set(c.name, c);
-      } catch (err) {
-        console.warn("Cartes du préconstruit introuvables", err);
-      }
-    }
-    const entries = preconEntries(p, oracle).map((e): DeckCardEntry => ({ support: e.card, quantity: e.quantity, data: resolved.get(e.card.name) }));
-    const nc = p.commanders.length;
-    return { commanders: entries.slice(0, nc), cards: entries.slice(nc) };
-  };
-
   if (!precons) return <p className="hint deck-empty">Chargement des préconstruits…</p>;
 
   return (
@@ -267,7 +251,7 @@ export function PreconTable(props: {
           </table>
         </div>
       )}
-      {viewing && <DeckCardsModal title={viewing.name} load={() => loadCards(viewing)} onClose={() => setViewing(null)} />}
+      {viewing && <DeckCardsModal title={viewing.name} load={() => loadPreconCards(viewing)} onClose={() => setViewing(null)} />}
     </>
   );
 }

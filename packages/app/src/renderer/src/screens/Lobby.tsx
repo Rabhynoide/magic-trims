@@ -21,7 +21,7 @@ import {
   RANDOM_DECK_POOLS,
   type RandomDeckPool,
 } from "@magic-trims/core";
-import { drawDecksFor, randomCandidates, type RandomCandidate } from "../random-table";
+import { drawBotDeck, drawDecksFor, randomCandidates, type RandomCandidate } from "../random-table";
 import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
 import { localizer } from "../localization";
@@ -63,6 +63,21 @@ export function Lobby() {
     if (conseille && !niveauChoisi) setBotLevel(conseille);
   }, [conseille, niveauChoisi]);
   const [loadingExtras, setLoadingExtras] = useState(false);
+  const [addingBot, setAddingBot] = useState(false);
+  /** Campagne : le bot reçoit un préconstruit tiré au hasard, différent de ceux des bots déjà à table. */
+  const addRandomBot = async () => {
+    setAddingBot(true);
+    try {
+      const pris = lobby.players.flatMap((p) => (p.deck ? [p.deck.commanders.join(" & ")] : []));
+      const deck = await drawBotDeck(config.mode, config.maxBracket, pris);
+      session.client?.addBot(deck, botLevel);
+      localizer.shareDeck(deck);
+    } catch (err) {
+      session.toast(`Impossible d'ajouter un bot : ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setAddingBot(false);
+    }
+  };
   /** Archenemy : toutes les machinations de Scryfall, pour les choisir une par une (fenêtre ouverte tant que non nul). */
   const [schemePool, setSchemePool] = useState<CardData[] | null>(null);
   const config = lobby.config;
@@ -219,7 +234,9 @@ export function Lobby() {
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
   const notDrawn = random ? lobby.players.filter((p) => p.drawnDeck === undefined) : [];
   const noSchemes = rumble ? lobby.players.filter((p) => p.schemeCount === 0) : [];
-  const canStart = s.isHost && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
+  // Campagne : pas de partie seul (et pas de départ pendant que le deck du bot se prépare).
+  const sansAdversaire = campagne && lobby.players.length < 2;
+  const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
   const amArchenemy = archenemies.some((p) => p.id === s.playerId);
 
@@ -371,6 +388,11 @@ export function Lobby() {
                   </option>
                 ))}
               </select>
+              {campagne ? (
+                <button data-testid="ajouter-bot" disabled={addingBot} title="Il joue un préconstruit tiré au hasard" onClick={() => void addRandomBot()}>
+                  {addingBot ? "Ajout du bot…" : "Ajouter un bot"}
+                </button>
+              ) : (
               <select
                 value=""
                 aria-label="Ajouter un bot"
@@ -391,6 +413,7 @@ export function Lobby() {
                   </option>
                 ))}
               </select>
+              )}
             </div>
           )}
           {s.isHost && etatCampagne && conseille && (
@@ -657,6 +680,7 @@ export function Lobby() {
               <p className="hint">L'hôte lancera la partie quand tout le monde sera prêt.</p>
             </>
           )}
+          {s.isHost && sansAdversaire && <p className="hint">Ajoute un bot, ou attends qu'un ami te rejoigne.</p>}
           {s.isHost && allDecks && notReady.length > 0 && (
             <p className="hint">En attente que {notReady.map((p) => p.name).join(", ")} se déclare(nt) prêt(s).</p>
           )}
@@ -686,7 +710,12 @@ export function Lobby() {
 
       {picking && (
         <Modal title="Choisir mon deck" wide onClose={() => setPicking(false)}>
-          {campagne && prog.error && <p className="issue issue-warning">{prog.error}</p>}
+          {campagne && (prog.error ?? prog.avertissement) && (
+            <p className="issue issue-warning">
+              {prog.error ?? prog.avertissement} <button className="link" onClick={prog.reload}>Réessayer</button>
+            </p>
+          )}
+          {campagne && !prog.error && !prog.decks && <p className="hint">Préparation de tes decks de Campagne…</p>}
           <DeckBrowser
             decks={decks}
             {...(campagne ? { single: { label: "Mes decks de Campagne", empty: "Aucun deck de Campagne : construis-en un avec ta collection dans l'espace Campagne, section « Decks »." } } : {})}

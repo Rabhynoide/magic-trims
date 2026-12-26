@@ -117,6 +117,73 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
   }
 });
 
+// Parcours d'un joueur, à la souris : compte neuf → préconstruit de départ → table → son deck de départ (prêt d'office)
+// → un bot (préconstruit tiré au hasard) → partie lancée. Les cartes viennent de Scryfall : réseau nécessaire.
+test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () => {
+  test.setTimeout(240_000);
+  await mkdir(CAPTURES, { recursive: true });
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-solo-"));
+  const serveur = await startServeur({
+    port: 0, hostname: "127.0.0.1", dataDir: dossier, maxTables: 1, languesCartes: [], traductionsDeFond: false, trustProxy: false, version: "test",
+    adminKey: "cle-admin-assez-longue-pour-le-test", discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord }, progression: donneesProgression(),
+  });
+  const url = `http://127.0.0.1:${serveur.port}`;
+  const groupe = serveur.store.createGroup("Les amis", { guildId: "G1" });
+  const anonyme = new CentralClient({ url });
+  const debut = await anonyme.authStart();
+  await fetch(`${url}/api/auth/callback?state=${new URL(debut.url).searchParams.get("state")}&code=code-1`);
+  const alice = await anonyme.join(groupe.id, "Alice", { auth: { state: debut.state, secret: debut.secret } });
+  const reglages = { url, token: alice.token, member: alice.member, group: alice.group };
+
+  const app = await electron.launch({ args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${join(dossier, "app")}`, "--no-sandbox"] });
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1280, height: 900 }).catch(() => undefined);
+    await page.evaluate(
+      ([r]) => {
+        localStorage.setItem("magic-trims.espace", "campagne");
+        localStorage.setItem("magic-trims.central", JSON.stringify(r));
+        localStorage.setItem("magic-trims.animations", "off");
+        localStorage.setItem("magic-trims.cardLang", JSON.stringify("en"));
+      },
+      [reglages],
+    );
+    await page.reload();
+    const depart = page.getByTestId("depart-precon").first();
+    const nom = (await depart.getByRole("heading").textContent())!.trim();
+    await depart.getByTestId("precon-action").click();
+    await page.getByTestId("depart-confirmer").click();
+    await page.getByTestId("ouverture-fermer").click().catch(() => page.keyboard.press("Escape"));
+    await page.getByTestId("campagne-parties").click();
+    await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
+    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("row", { name: new RegExp(nom) }).first().locator(".deck-colors").click({ timeout: 60_000 });
+    await expect(page.locator(".chosen-deck")).toContainText(nom);
+    // Seul à table : la partie ne se lance pas.
+    await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeDisabled();
+    await page.getByTestId("ajouter-bot").click();
+    await expect(page.getByRole("heading", { name: "Joueurs (2/5)" })).toBeVisible({ timeout: 90_000 });
+    const lancer = page.getByRole("button", { name: "Lancer la partie" });
+    await expect(lancer).toBeEnabled({ timeout: 90_000 });
+    await page.screenshot({ path: join(CAPTURES, "23-salon-campagne-bot.png") });
+    await lancer.click();
+    await expect(page.getByTestId("table")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: /Garder/ }).click();
+    await expect(page.getByText("Bot", { exact: true }).first()).toBeVisible();
+    await page.waitForTimeout(8_000);
+    await page.screenshot({ path: join(CAPTURES, "24-partie-campagne-bot.png") });
+
+    // Le deck de départ supprimé par le joueur n'est pas recréé.
+    const ca = new CentralClient({ url, token: alice.token });
+    const decks = await ca.listCampagneDecks();
+    expect(decks.filter((d) => !d.deleted).map((d) => d.name)).toEqual([nom]);
+  } finally {
+    await app.close();
+    await serveur.close();
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
+
 // La Campagne est ouverte à tous : l'onglet est là au premier lancement, la Partie libre reste l'espace par défaut.
 test("la Campagne est proposée à côté de la Partie libre", async () => {
   const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-espaces-"));

@@ -1,5 +1,5 @@
-import { deckBracket, deckFullySupported, drawRandomDecks, type PlayerId, type RandomDecksConfig, type ResolvedDeck, type SharedDeck } from "@magic-trims/core";
-import { loadPreconOracle, loadPrecons, preconBracket, preconSupport, preconText, savedPrecon, type Precon } from "./precons";
+import { deckBracket, deckFullySupported, drawRandomDecks, type GameModeType, type PlayerId, type RandomDecksConfig, type ResolvedDeck, type SharedDeck } from "@magic-trims/core";
+import { loadPreconOracle, loadPrecons, preconBracket, preconCommanders, preconIssues, preconSupport, preconText, savedPrecon, type Precon } from "./precons";
 
 /** Un deck que le tirage peut donner : préconstruit (cartes cherchées au tirage) ou deck de la communauté. */
 export type RandomCandidate = { kind: "precon"; id: string; name: string; precon: Precon } | { kind: "community"; id: string; name: string; deck: ResolvedDeck };
@@ -70,4 +70,26 @@ export async function drawDecksFor(
     i++;
   }
   return out.map(({ id: _id, ...rest }) => rest);
+}
+
+/**
+ * Préconstruit au hasard pour un bot (salon de Campagne) : géré à 100 %, légal dans le mode, dans la limite de tranche
+ * de la table, et de préférence pas déjà à table (`pris` : commandants, comme dans le salon).
+ */
+export async function drawBotDeck(mode: GameModeType, maxBracket: number | undefined, pris: string[]): Promise<ResolvedDeck> {
+  const [file, oracle] = await Promise.all([loadPrecons(), loadPreconOracle()]);
+  const max = maxBracket ?? 5;
+  const possibles = file.decks.filter((p) => {
+    const s = preconSupport(p, oracle);
+    return s.total > 0 && s.full === s.total && preconBracket(p, oracle).bracket <= max && !preconIssues(p, mode).some((i) => i.level === "error");
+  });
+  const libres = possibles.filter((p) => !pris.includes(preconCommanders(p)));
+  const pool = libres.length > 0 ? libres : possibles;
+  // Quelques essais : le deck réel (cartes de Scryfall) peut différer du texte embarqué.
+  for (let essai = 0; essai < 5 && pool.length > 0; essai++) {
+    const [precon] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+    const deck = await resolveCandidate({ kind: "precon", id: precon!.id, name: precon!.name, precon: precon! }).catch(() => null);
+    if (deck && deckFullySupported(deck) && deckBracket(deck).bracket <= max) return deck;
+  }
+  throw new Error("aucun préconstruit jouable n'a pu être préparé (vérifie ta connexion à Internet).");
 }
