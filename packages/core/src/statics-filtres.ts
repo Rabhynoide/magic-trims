@@ -689,7 +689,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
 }
 
 
-export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean };
+export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean; multicolored?: boolean; faceDown?: boolean };
 
 
 /**
@@ -716,6 +716,8 @@ export function parseSpellClass(text: string): SpellClass | null {
     const low = w.toLowerCase();
     if (COLOR_WORDS[low] && out.colors.length === 0) out.colors.push(COLOR_WORDS[low]!);
     else if (low === "colorless") out.colorless = true;
+    else if (low === "multicolored") out.multicolored = true;
+    else if (low === "face-down") out.faceDown = true;
     else if (low === "legendary") out.legendary = true;
     else if (SPELL_TYPES.includes(low) && out.types.length === 0) out.types.push(low);
     else if (low.startsWith("non") && SPELL_TYPES.includes(low.slice(3))) out.notTypes.push(low.slice(3));
@@ -747,6 +749,7 @@ export function spellClassMatches(c: SpellClass, spell: { typeLine: string; colo
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   if (c.colors.length > 0 && !c.colors.some((x) => spell.colors.includes(x))) return false;
   if (c.colorless && spell.colors.length > 0) return false;
+  if (c.multicolored && spell.colors.length < 2) return false;
   if (c.types.length > 0 && !c.types.some(has)) return false;
   if (c.notTypes.some(has)) return false;
   if (c.legendary && !has("legendary")) return false;

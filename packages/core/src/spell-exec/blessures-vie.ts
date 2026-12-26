@@ -11,7 +11,7 @@ import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
 import { flipCoin } from "../pile-ou-face.js";
-import { extraDiceFor, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
+import { countValue, extraDiceFor, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import { typeFr } from "../reducer-effets.js";
@@ -32,8 +32,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "costReductionTurn": {
       const p = g.players[caster.id]!;
       const list = p.costReductionsTurn?.turn === g.turn.number ? p.costReductionsTurn.list : [];
-      p.costReductionsTurn = { turn: g.turn.number, list: [...list, effect.reduction] };
-      const r = effect.reduction;
+      // Rowan, Will : le X est celui de la résolution (610.3 : une valeur fixée une fois).
+      const r = effect.reduction.x ? { ...effect.reduction, amount: effect.reduction.amount * Math.max(0, countValue(g, effect.reduction.x, { ...(self ?? source), controllerId: caster.id })), x: undefined } : effect.reduction;
+      p.costReductionsTurn = { turn: g.turn.number, list: [...list, r] };
       log(g, null, `${sourceName} : ce tour, les sorts${r.types.length ? ` (${r.types.map(typeFr).join(", ")})` : ""} de ${caster.name} coûtent {${r.amount}} de moins à lancer.`);
       break;
     }

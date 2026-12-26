@@ -126,6 +126,23 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you control three or more creatures with different powers$/i.test(t)) return { kind: "coven" };
   // Mosswort Bridge, Ferocity : « creatures you control have total power 10 or greater ».
   if ((m = /^creatures you control have total power (\d+) or greater$/i.exec(t))) return { kind: "count", count: { kind: "power", filter: { types: ["creature"], whose: "you" }, total: true }, min: parseInt(m[1]!, 10) };
+  // Orysa, Tide Choreographer : « creatures you control have total toughness 10 or greater ».
+  if ((m = /^creatures you control have total toughness (\d+) or greater$/i.exec(t))) return { kind: "count", count: { kind: "power", filter: { types: ["creature"], whose: "you" }, total: true, toughness: true }, min: parseInt(m[1]!, 10) };
+  // Lashwhip Predator : « your opponents control three or more creatures » (le total chez tous les adversaires).
+  if ((m = /^your opponents control (\w+ or more|no) (.+)$/i.exec(t))) {
+    const filter = parsePermanentSubject(`${m[2]!.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 ")} your opponents control`);
+    const n = /^no$/i.test(m[1]!) ? 0 : numberOf(m[1]!.split(" ")[0]!.toLowerCase());
+    if (filter && n !== undefined) return /^no$/i.test(m[1]!) ? { kind: "count", count: { kind: "permanents", filter }, max: 0 } : { kind: "count", count: { kind: "permanents", filter }, min: n };
+  }
+  // Of One Mind : « you control a Human creature and a non-Human creature » (deux permanents distincts : « and » sépare deux conditions « you control »).
+  if ((m = /^you control (an? [^,]+?) and (an? [^,]+)$/i.exec(t)) && !/ with | or /i.test(t)) {
+    const a = parseStaticCondition(`you control ${m[1]!}`);
+    const b = parseStaticCondition(`you control ${m[2]!}`);
+    if (a && b) return { kind: "all", conds: [a, b] };
+  }
+  // Moonrager's Slash : « it's night » / « it's day » (702.145) ; Closing Statement : « it's your end step ».
+  if ((m = /^it(?:'s| is) (night|day)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() === "night" ? "night" : "day" };
+  if (/^it(?:'s| is) your end step$/i.test(t)) return { kind: "self", state: "yourEndStep" };
   if (/^you(?:'ve| have) cast another spell this turn$/i.test(t)) return { kind: "castOther" };
   if ((m = /^you(?:'ve| have) cast another (white|blue|black|red|green) spell this turn$/i.exec(t))) return { kind: "castOther", color: COLOR_WORDS[m[1]!.toLowerCase()] };
   // Hour of Revelation : « there are ten or more nonland permanents on the battlefield ».
@@ -163,7 +180,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^your speed is 4$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if (/^it(?:'s| is) attacking alone$/i.test(t)) return { kind: "self", state: "attackingAlone" };
-  if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
+  if ((m = /^(?:it|~|this creature)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   // Ascendant Spirit : « ~ is a Warrior », « ~ is an Angel » (sous-type de créature de la source).
   if ((m = /^(?:~|it|this creature) is an? ([A-Z][a-z]+)$/.exec(t)) && isCreatureSubtype(m[1]!)) return { kind: "selfSubtype", subtype: m[1]! };
   if (/^you control a creature with power greater than its base power$/i.test(t)) return { kind: "controlsPowerAboveBase" };
@@ -260,7 +277,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const phrase = `${q === "another" ? "another " : ""}${m[2]!}`;
     const base = phrase.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 ");
     // « a creature with flying » : le complément « with … » se place après « you control » (« creatures you control with flying »).
-    const withTail = /^(.+?) (with (?:decayed|flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|first strike|power .+|toughness .+))$/i.exec(base);
+    const withTail = /^(.+?) (with (?:decayed|flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|first strike|power .+|toughness .+|an? [^ ]+ counter on it))$/i.exec(base);
     const filter = parsePermanentSubject(withTail ? `${pluralize(withTail[1]!)} you control ${withTail[2]!}` : `${pluralize(base)} you control`);
     if (!filter) return null;
     const count: CountSpec = { kind: "permanents", filter };
@@ -490,6 +507,11 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         }
         case "yourTurn":
           return isActivePlayer(g, source.controllerId);
+        case "night":
+        case "day":
+          return g.dayNight === cond.state;
+        case "yourEndStep":
+          return isActivePlayer(g, source.controllerId) && g.turn.step === "end";
         case "firstCombatPhase":
           return (g.turn.combats ?? 0) <= 1;
         case "firstCombatPhaseYourTurn":

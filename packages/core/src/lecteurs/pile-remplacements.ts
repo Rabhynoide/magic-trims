@@ -9,8 +9,10 @@ import { parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import type { Effect } from "../effects-types.js";
 import { graveyardLabel, parseGraveyardTarget } from "../effects-types-filtres.js";
 import { parseSpellEffects } from "../effects.js";
-import { parseGraveyardReplace, parseStaticLine } from "../statics.js";
+import { parseCount, parseGraveyardReplace, parseStaticLine, parseXValue } from "../statics.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
+import { COLOR_WORDS, parseSpellClass } from "../statics-filtres.js";
+import type { CountSpec } from "../statics-types.js";
 import type { Lecture } from "./contexte.js";
 import { DRAW_SHIELD_SAFE, drawShieldLabel, stackObjectSpec } from "./outils.js";
 
@@ -150,6 +152,25 @@ export function lirePileRemplacements(c: Lecture): boolean {
     const aimedTarget = aimed?.type === "fightSelf" || aimed?.type === "fight" ? aimed.b : aimed && "target" in aimed && typeof aimed.target === "number" ? aimed.target : undefined;
     if (!/dealt damage/i.test(s) && aimedTarget !== undefined) {
       result.effects.push({ type: "exileIfDies", target: aimedTarget });
+      return true;
+    }
+  }
+  // Hardened Berserker, Peerless Samurai : « The next spell you cast this turn costs {1} less to cast » ; Kaza, Roil Chaser, Maelstrom Muse : « The next instant or sorcery spell you cast
+  // this turn costs {X} less to cast, where X is the number of Wizards you control / this creature's power as this ability resolves » (601.2f : la réduction s'applique au prochain sort qui correspond).
+  if ((m = /^the next (?:(.+?) )?spell you cast this turn costs \{(\d+|X)\} less to cast(?:, where X is (.+?)(?: as this ability resolves)?)?$/i.exec(s))) {
+    const filter = m[1] ? parseSpellClass(m[1]) : { colors: [], types: [], notTypes: [] };
+    const x = m[2] !== "X" ? undefined : /^(?:this creature|~)'s power$/i.test(m[3] ?? "") ? ({ kind: "power", filter: { types: [], whose: "all", self: true }, total: true } satisfies CountSpec) : m[3] ? (parseXValue(m[3]) ?? parseCount(m[3])) : null;
+    if (filter && x !== null && !filter.legendary && !filter.subtypes && !filter.colorless && !filter.multicolored && !filter.faceDown) {
+      result.effects.push({ type: "costReductionTurn", reduction: { amount: m[2] === "X" ? 1 : parseInt(m[2]!, 10), colors: filter.colors, types: filter.types, notTypes: filter.notTypes, ...(x ? { x } : {}), next: true } });
+      return true;
+    }
+  }
+  // Rowan, Scion of War, Will, Scion of Peace : « Spells you cast this turn that are black and/or red cost {X} less to cast, where X is the amount of life you lost this turn. »
+  if ((m = /^spells you cast this turn that are (white|blue|black|red|green)(?: and\/or (white|blue|black|red|green))? cost \{X\} less to cast, where X is (.+)$/i.exec(s))) {
+    const x = parseXValue(m[3]!) ?? parseCount(m[3]!);
+    if (x) {
+      const colors = [m[1]!, m[2]].filter((w): w is string => !!w).map((w) => COLOR_WORDS[w.toLowerCase()]!);
+      result.effects.push({ type: "costReductionTurn", reduction: { amount: 1, colors, types: [], notTypes: [], x } });
       return true;
     }
   }

@@ -77,6 +77,10 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if (/^you haven't cast a spell from your hand this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", deLaMain: true, max: 0 };
   if (/^you didn't cast a creature spell this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", types: ["creature"], max: 0 };
   if ((m = /^you(?:'ve| have) cast (an?|\w+ or more) instant (?:or|and|and\/or) sorcery spells? this turn$/i.exec(t)) && nombre(m[1]!.replace(/ or more$/i, "")) !== undefined) return { kind: "sortsLances", qui: "you", types: ["instant", "sorcery"], min: nombre(m[1]!.replace(/ or more$/i, ""))! };
+  // Mage Duel : « you've cast another instant or sorcery spell this turn » (le sort lancé n'est pas encore dans l'historique : tout autre sort compte).
+  if ((m = /^you(?:'ve| have) cast another (instant (?:or|and|and\/or) sorcery|creature|noncreature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", types: /instant/i.test(m[1]!) && /sorcery/i.test(m[1]!) ? ["instant", "sorcery"] : /^noncreature$/i.test(m[1]!) ? ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "land"] : [m[1]!.toLowerCase()], min: 1 };
+  // Ertai's Scorn : « an opponent cast two or more spells this turn » (un même adversaire).
+  if ((m = /^an opponent (?:has )?cast (\w+) or more spells this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "sortsLances", qui: "opponent", min: nombre(m[1]!)!, parJoueur: true };
   if ((m = /^you(?:'ve| have) cast a spell with mana value (\d+) or greater this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", minMv: parseInt(m[1]!, 10), min: 1 };
   if ((m = /^an opponent (?:has )?cast an? (white|blue|black|red|green)(?: (?:and\/or|or) (white|blue|black|red|green))? spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "opponent", couleurs: [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COULEURS[c.toLowerCase()]!), min: 1 };
 
@@ -243,14 +247,17 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
       return borne(comptJournal(g, cond, source), cond);
     case "sortsLances": {
       const joueurs = cond.qui === "you" ? [moi] : adversaires;
-      const sorts = joueurs.flatMap((id) => (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells : []));
-      const n = sorts.filter(
+      const sortsDe = (ids: PlayerId[]) => ids.flatMap((id) => (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells : []));
+      const sorts = sortsDe(joueurs);
+      const compte = (liste: typeof sorts) =>
+        liste.filter(
         (r) =>
           (!cond.deLaMain || r.fromHand) &&
           (!cond.types || cond.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(r.typeLine))) &&
           (cond.minMv === undefined || r.manaValue >= cond.minMv) &&
           (!cond.couleurs || cond.couleurs.some((c) => r.colors.includes(c))),
       ).length;
+      const n = cond.parJoueur ? Math.max(0, ...joueurs.map((id) => compte(sortsDe([id])))) : compte(sorts);
       return borne(n, cond);
     }
     case "forceAttaque":

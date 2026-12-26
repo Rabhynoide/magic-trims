@@ -12,6 +12,10 @@ export interface TurnCostReduction {
   types: string[];
   notTypes: string[];
   colors: string[];
+  /** Rowan, Scion of War, Will, Scion of Peace : « cost {X} less to cast, where X is … » : le décompte, évalué à la résolution (`amount` le multiplie). */
+  x?: import("./statics-types.js").CountSpec;
+  /** Hardened Berserker, Kaza, Maelstrom Muse : « the next spell you cast this turn costs … less » : retirée dès qu'un sort qui correspond est lancé. */
+  next?: true;
 }
 
 export type EffectPart3 =
