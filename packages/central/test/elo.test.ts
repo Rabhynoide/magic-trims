@@ -50,8 +50,8 @@ describe("calcul de l'Elo", () => {
   it("niveau de bot conseillé : le plus proche", () => {
     const n = ELO.niveauxBot;
     expect(niveauConseille(1000, n)).toBe("moyen");
-    expect(niveauConseille(850, n)).toBe("facile");
-    expect(niveauConseille(1290, n)).toBe("difficile");
+    expect(niveauConseille(700, n)).toBe("facile");
+    expect(niveauConseille(1085, n)).toBe("difficile");
     expect(niveauConseille(3000, n)).toBe("expert");
   });
 });
@@ -103,7 +103,7 @@ describe("Elo dans les gains de partie", () => {
     const prog = table("a");
     const [g] = prog.verserGains({ id: "g5", joueurs: [{ discordId: "a", issue: "defaite" }], bots: ["expert"], botsVainqueurs: ["expert"] });
     expect(g!.elo!.apres).toBeLessThan(1000);
-    expect(g!.elo!.apres).toBeGreaterThan(990); // battu par plus fort : perte faible
+    expect(g!.elo!.apres).toBeGreaterThan(970); // battu par un peu plus fort : perte modérée
     const [v] = prog.verserGains({ id: "g6", joueurs: [{ discordId: "a", issue: "victoire" }], bots: ["facile", "expert"] });
     expect(v!.elo!.apres).toBeGreaterThan(g!.elo!.apres);
   });
