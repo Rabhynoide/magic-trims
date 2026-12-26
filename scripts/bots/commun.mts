@@ -7,6 +7,7 @@ import {
   ENGINE_VERSION, foldName, parseDeckList, toCardData,
   type BotKind, type ResolvedDeck, type ScryfallCard, type SimAction, type SimDeck, type SimResult,
 } from "../../packages/core/src/index.ts";
+import type { Reglages } from "./duel-bots.mts";
 import { oracleCards } from "../photo-moteur/oracle-cache.mts";
 
 export const root = resolve(import.meta.dirname, "../..");
@@ -120,6 +121,8 @@ export async function loadDecks(specs: DeckSpec[], tolerant = false): Promise<{ 
 export interface PartieDemande {
   decks: SimDeck[]; seed: number; maxActions: number; maxTurns: number; bots?: BotKind[]; botTimeMs?: number; botTimesMs?: (number | undefined)[];
   checkInvariants?: boolean; collectStats?: boolean;
+  /** Duel ancien bot contre nouveau (duel.mts) : dossier de l'ancien bot et places du nouveau. */
+  duel?: Reglages & { ancien: string; nouveau: boolean[] };
 }
 export interface Slot { worker: Worker }
 export const newSlot = (): Slot => ({ worker: new Worker(new URL("./partie-worker.mts", import.meta.url), { execArgv: ["--import", "tsx"] }) });

@@ -38,6 +38,8 @@ interface SimOptions {
    * ou `recherche` (manches jouées jusqu'à quelques tours plus loin, `ia/recherche.ts`).
    */
   bots?: BotKind[];
+  /** Bot fourni par l'appelant, par joueur (même ordre que `decks`) : l'emporte sur `bots` (duel ancien bot contre nouveau, `scripts/bots/duel.mts`). */
+  choosers?: (((g: GameState, botId: PlayerId) => GameAction | null) | undefined)[];
   /** Temps de réflexion par décision des bots `evalue` et `recherche`, en millisecondes (défaut : celui de chaque bot). */
   botTimeMs?: number;
   /** Temps de réflexion propre à chaque joueur (même ordre que `decks`), qui l'emporte sur `botTimeMs` : parties entre niveaux de difficulté différents (classement des bots). */
@@ -148,8 +150,10 @@ export function playBotGame(options: SimOptions): SimGame {
       try {
         const kind = options.bots?.[ids.indexOf(id)] ?? "simple";
         const timeMs = options.botTimesMs?.[ids.indexOf(id)] ?? options.botTimeMs;
+        const chooser = options.choosers?.[ids.indexOf(id)];
         action =
-          kind === "evalue" ? chooseEvaluatedAction(g, id, { timeMs })
+          chooser ? chooser(g, id)
+          : kind === "evalue" ? chooseEvaluatedAction(g, id, { timeMs })
           : kind === "recherche" ? chooseSearchAction(g, id, { timeMs })
           : kind === "test" ? chooseTestAction(g, id)
           : chooseBotAction(g, id);
