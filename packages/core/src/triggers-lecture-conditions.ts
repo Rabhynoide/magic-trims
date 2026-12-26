@@ -343,10 +343,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^~ and at least (one|two|three|four|five) other creatures attack$/i.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, withOthers: NUMBER_WORDS[m[1]!.toLowerCase()]! };
   }
+  // Lairwatch Giant : « ~ blocks two or more creatures » (509.3e).
+  if ((m = /^~ blocks (two|three|four|five) or more creatures$/i.exec(t))) return { on: "combat", attacks: false, blocks: true, blocksMin: NUMBER_WORDS[m[1]!.toLowerCase()]! };
   // « ~ blocks a creature with flying » (Welkin Tern…).
   if ((m = /^~ blocks an? (?:creature|(flying|first strike|trample|haste|menace|vigilance|deathtouch|lifelink|reach|shadow|fear|intimidate|horsemanship) creature)(?: with (flying|first strike|trample|haste|menace|vigilance|deathtouch|lifelink|reach|shadow|fear|intimidate|horsemanship))?$/i.exec(t))) {
     const kw = (m[1] ?? m[2])?.toLowerCase();
-    return { on: "combat", attacks: false, blocks: true, ...(kw ? { blocksKeyword: kw } : {}) };
+    return { on: "combat", attacks: false, blocks: true, ...(kw ? { blocksKeyword: kw } : { blocksOne: true as const }) };
   }
   if (/^~ attacks for the first time each turn$/i.test(t)) return { on: "combat", attacks: true, blocks: false, first: true };
   if ((m = /^~ (attacks|blocks|attacks or blocks)$/i.exec(t))) {

@@ -2,7 +2,7 @@ import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
-import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { blockMoreKeyword, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
@@ -826,6 +826,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (filter) return { kind: "preventDamageGroup", filter, amount: n, ...(m[1] ? { others: true } : {}) };
   }
   if ((m = /^if a source would deal damage to you, prevent that damage and put an? (\w+) counter on ~$/i.exec(l))) return { kind: "preventToYou", counter: m[1]!.toLowerCase() };
+  // Hundred-Handed One : « …, it has reach and can block an additional ninety-nine creatures each combat ».
+  if ((m = /^as long as ~ is monstrous, it (has .+ and can block .+)$/i.exec(l))) {
+    const gr = grant(m[1]!);
+    if (gr && gr.keywords.length > 1 && !gr.power && !gr.toughness && !gr.grantText && !gr.addTypes) return { kind: "monstrousKeywords", keywords: gr.keywords.map((k) => k.toLowerCase()) };
+  }
   if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
   if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
@@ -1289,7 +1294,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (inner?.kind === "conditionalSelf") return { ...inner, colors: [COLOR_WORDS[m[3]!.toLowerCase()]!] };
   }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
-  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't) .+?|attacks each combat if able))?|has .+?|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't|can attack) .+|attacks each combat if able))?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't) .+?|attacks each combat if able))?|has .+?|can attack as though it didn't have defender|can block .+? each combat|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't|can attack) .+|attacks each combat if able))?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
     const q = /"$/.test(grantText) ? quotedGrants(grantText) : null;
@@ -1678,6 +1683,18 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^each creature you control with defender assigns combat damage equal to its toughness rather than its power and can attack as though it didn't have defender$/i.exec(l))) {
     const filter = parsePermanentSubject("creatures you control with defender");
     if (filter) return { kind: "anthem", filters: [filter], keywords: [ASSIGNS_TOUGHNESS, CAN_ATTACK_DESPITE_DEFENDER], power: 0, toughness: 0 };
+  }
+  // Palace Guard, Night Market Guard : « ~ can block any number of creatures », « ~ can block an additional creature each combat » (509.1a, `blockLimit`).
+  // Foriysian Totem : « As long as ~ is a creature, it can block … » : seule une créature bloque, la condition est toujours remplie.
+  if ((m = /^(?:~|as long as ~ is a creature, it) (can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures))(?: each combat)?$/i.exec(l))) {
+    const k = blockMoreKeyword(m[1]!);
+    if (k) return { kind: "anthem", filters: [{ types: [], whose: "all", self: true }], keywords: [k], power: 0, toughness: 0 };
+  }
+  // Kemba's Legion : « … for each Equipment attached to this creature ».
+  if ((m = /^~ (can block an additional (?:[a-z-]+ )?creatures?) each combat for each (.+)$/i.exec(l))) {
+    const n = extraBlocksOf(blockMoreKeyword(m[1]!) ?? "");
+    const per = parseCount(m[2]!);
+    if (n && per) return { kind: "extraBlocks", n, per };
   }
   const layered = parseLayered(l);
   if (layered) return layered;

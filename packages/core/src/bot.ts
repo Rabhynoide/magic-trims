@@ -8,12 +8,13 @@
  * encore) : il lance donc surtout des permanents.
  */
 import type { GameAction } from "./actions.js";
-import { canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { blockLimit, canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
 import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
+import { assignsDamageOf } from "./reducer-combat.js";
 import { payXMax } from "./reducer-effets.js";
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
@@ -124,23 +125,21 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
     const wanted: GameAction = { type: "declareBlockers", blocks };
     return blocks.length === 0 || accepted(g, botId, wanted) ? wanted : { type: "declareBlockers", blocks: [] };
   }
+  // Répartition des blessures de combat (510.1c-d) : le bot garde la répartition proposée par le moteur.
+  const assign = g.turn.step === "combatDamage" ? damageToAssign(g, botId) : undefined;
+  // Une répartition périmée (un bloqueur est parti du combat) est refusée : le moteur retire ce qui n'est plus à répartir.
+  if (assign && accepted(g, botId, assign)) return assign;
   if (!isActivePlayer(g, botId)) {
     // 800.4j : le joueur actif est parti pendant son tour et le bot le remplace pour faire avancer les étapes (il ne joue rien de plus).
     if (!g.players[g.turn.activePlayerId]!.hasConceded || turnDriverId(g) !== botId) return null;
     if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
+    if (g.turn.step === "combatDamage" && waitingForDamage(g)) return null;
     return g.turn.step === "cleanup" ? { type: "passTurn" } : { type: "nextStep" };
   }
 
-  // Répartition des blessures de combat : le bot garde la répartition proposée par le moteur.
-  const pendingDamage = g.combat?.damagePending?.[0];
-  if (pendingDamage && g.turn.step === "combatDamage") {
-    const split = g.combat!.damageSplit?.[pendingDamage];
-    if (split) {
-      const assign: GameAction = { type: "assignCombatDamage", attackerId: pendingDamage, blockers: split.blockers, defender: split.defender };
-      // Une répartition périmée (un bloqueur est parti du combat) est refusée : on laisse le moteur retirer ce qui n'est plus à répartir.
-      return accepted(g, botId, assign) ? assign : { type: "nextStep" };
-    }
-  }
+  if (assign) return { type: "nextStep" };
+  // Un bloqueur de plusieurs attaquants : son contrôleur répartit ses blessures (510.1d).
+  if (g.turn.step === "combatDamage" && waitingForDamage(g)) return null;
 
   // Tant que d'autres joueurs doivent finir leur mulligan ou bloquer, on attend.
   if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
@@ -630,6 +629,18 @@ export function mustDeclareBlockers(g: GameState, botId: PlayerId): boolean {
   );
 }
 
+/** La répartition des blessures que ce joueur doit faire maintenant (510.1c-d), telle que le moteur la propose. */
+export function damageToAssign(g: GameState, playerId: PlayerId): Extract<GameAction, { type: "assignCombatDamage" }> | undefined {
+  const id = g.combat?.damagePending?.find((c) => assignsDamageOf(g, c, playerId) && g.combat!.damageSplit?.[c]);
+  const split = id ? g.combat!.damageSplit![id]! : undefined;
+  return id && split ? { type: "assignCombatDamage", attackerId: id, blockers: split.blockers, defender: split.defender } : undefined;
+}
+
+/** Les blessures attendent-elles la répartition d'un joueur encore en jeu ? */
+export function waitingForDamage(g: GameState): boolean {
+  return (g.combat?.damagePending ?? []).some((id) => g.cards[id]?.zone === "battlefield" && !g.players[g.cards[id]!.controllerId]?.hasConceded);
+}
+
 export function waitingForBlockers(g: GameState): boolean {
   const combat = g.combat;
   if (!combat) return false;
@@ -655,10 +666,14 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
   const available = untappedCreatures(g, botId).filter((c) => !cantBlock(g, c));
   const blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] = [];
   const canBlock = (blocker: CardInstance, attacker: CardInstance) => canBlockAttacker(g, blocker, attacker);
+  // « can block an additional creature » (509.1a) : la créature reste disponible tant qu'il lui reste un blocage.
+  const taken = (blocker: CardInstance) => blocks.filter((b) => b.cardId === blocker.instanceId).map((b) => g.cards[b.attackerId]!);
   const take = (blocker: CardInstance, attacker: CardInstance) => {
     blocks.push({ cardId: blocker.instanceId, attackerId: attacker.instanceId });
-    available.splice(available.indexOf(blocker), 1);
+    if (taken(blocker).length >= blockLimit(g, blocker)) available.splice(available.indexOf(blocker), 1);
   };
+  /** Ce que lui infligent déjà les attaquants qu'elle bloque, et ce qu'il faut de force pour les tuer. */
+  const loadOf = (blocker: CardInstance) => taken(blocker).map((x) => creatureStats(g, x)).reduce((n, x) => ({ power: n.power + Math.max(0, x.power), toughness: n.toughness + x.toughness }), { power: 0, toughness: 0 });
 
   // Exigences de blocage (509.1c : Tangle Angler, Lure…) : on respecte le maximum, et ces créatures ne bloquent rien d'autre.
   const required = requiredBlocks(g, botId);
@@ -677,9 +692,10 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
     const good =
       available.find((b) => {
         const s = creatureStats(g, b);
-        return canBlock(b, attacker) && s.toughness > a.power && s.power >= a.toughness && !hasKeyword(g, attacker, "Deathtouch");
+        const load = loadOf(b);
+        return canBlock(b, attacker) && s.toughness > a.power + load.power && s.power >= a.toughness + load.toughness && !hasKeyword(g, attacker, "Deathtouch");
       }) ??
-      available.find((b) => canBlock(b, attacker) && creatureStats(g, b).toughness > a.power && !hasKeyword(g, attacker, "Deathtouch"));
+      available.find((b) => canBlock(b, attacker) && creatureStats(g, b).toughness > a.power + loadOf(b).power && !hasKeyword(g, attacker, "Deathtouch"));
     if (good) {
       take(good, attacker);
       if (!hasKeyword(g, attacker, "Trample")) incoming -= a.power;

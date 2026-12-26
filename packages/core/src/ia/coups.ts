@@ -19,7 +19,8 @@
 import type { GameAction } from "../actions.js";
 import { coutEnX } from "../activated.js";
 import { activeTurnControl } from "../clock.js";
-import { canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
+import { blockLimit, blockersOf, canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
+import { attackersBlockedBy } from "../reducer-combat.js";
 import { coutSupplementaireEnX, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
 import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type TargetSpec } from "../effects-types.js";
@@ -33,7 +34,7 @@ import { paiementsAltPay } from "../cout-mot-cle-paiement.js";
 import { ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword, type AltKeyword, type AltKeywordCost } from "../statics-cout-mot-cle.js";
 import { typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
-import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
+import { damageToAssign, defaultNameType, waitingForDamage, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import { RE_TYPE_PERMANENT_NON_TERRAIN } from "../motifs-types.js";
 import { copieDePileExcessive } from "./garde-copies.js";
@@ -349,11 +350,11 @@ function collect(ctx: Ctx): void {
   }
 
   if (mustDeclareBlockers(g, playerId)) return blockChoices(ctx);
+  const pendingDamage = g.turn.step === "combatDamage" ? damageToAssign(g, playerId)?.attackerId : undefined;
+  if (pendingDamage) return damageChoices(ctx, pendingDamage);
   if (!isActivePlayer(g, playerId)) return;
   if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return;
-
-  const pendingDamage = g.combat?.damagePending?.[0];
-  if (pendingDamage && g.turn.step === "combatDamage") return damageChoices(ctx, pendingDamage);
+  if (g.turn.step === "combatDamage" && waitingForDamage(g)) return;
   if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return;
 
   if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared) return attackChoices(ctx);
@@ -1015,18 +1016,24 @@ function blockChoices(ctx: Ctx): void {
     .map((id) => g.cards[id]!)
     .filter((c) => c.controllerId === playerId && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
   type Block = { cardId: CardInstanceId; attackerId: CardInstanceId };
-  const options = blockers.map((b) => [null, ...attackers.filter((a) => canBlockFree(g, b, a)).map((a) => ({ cardId: b.instanceId, attackerId: a.instanceId }))] as (Block | null)[]);
+  const options = blockers.map((b) => {
+    const singles = attackers.filter((a) => canBlockFree(g, b, a)).map((a) => [{ cardId: b.instanceId, attackerId: a.instanceId }]);
+    // « can block an additional creature » (509.1a) : les groupes d'attaquants aussi (tous essayés jusqu'à quatre, sinon le plus grand).
+    const limit = singles.length > 1 ? Math.min(blockLimit(g, b), singles.length) : 1;
+    const groups = limit < 2 ? [] : singles.length > 4 ? [singles.slice(0, limit).flat()] : Array.from({ length: 1 << singles.length }, (_, mask) => singles.filter((_, k) => mask & (1 << k)).flat()).filter((x) => x.length > 1 && x.length <= limit);
+    return [null, ...singles, ...groups] as (Block[] | null)[];
+  });
   const total = options.reduce((n, o) => n * o.length, 1);
-  const combos: (Block | null)[][] = [];
+  const combos: (Block[] | null)[][] = [];
   if (total <= ctx.limit) combos.push(...product(options, ctx.limit, ctx));
   else {
     ctx.complete = false;
     combos.push(blockers.map(() => null));
     // Chaque bloqueur seul sur chaque attaquant, puis chaque attaquant bloqué par tous ceux qui le peuvent.
     options.forEach((o, i) => o.slice(1).forEach((b) => combos.push(options.map((_, j) => (j === i ? b : null)))));
-    for (const a of attackers) combos.push(options.map((o) => o.find((b) => b?.attackerId === a.instanceId) ?? null));
+    for (const a of attackers) combos.push(options.map((o) => o.find((b) => b?.[0]!.attackerId === a.instanceId) ?? null));
   }
-  for (const combo of combos) offer(ctx, { type: "declareBlockers", blocks: combo.filter((b): b is Block => b !== null) });
+  for (const combo of combos) offer(ctx, { type: "declareBlockers", blocks: combo.flatMap((b) => b ?? []) });
 }
 
 /**
@@ -1039,8 +1046,9 @@ function damageChoices(ctx: Ctx, attackerId: CardInstanceId): void {
   if (split) offer(ctx, { type: "assignCombatDamage", attackerId, blockers: split.blockers, defender: split.defender });
   const attacker = g.cards[attackerId]!;
   const power = Math.max(0, creatureStats(g, attacker).power);
-  const blockerIds = Object.entries(g.combat!.blockers).filter(([, a]) => a === attackerId).map(([b]) => b);
-  const trample = split ? split.defender !== undefined : false;
+  const attacks = g.combat!.attackers[attackerId] !== undefined;
+  const blockerIds = attacks ? blockersOf(g.combat, attackerId) : attackersBlockedBy(g, attackerId);
+  const trample = attacks && (split ? split.defender !== undefined : false);
   for (const order of permutations(blockerIds, ctx.limit, ctx)) {
     let left = power;
     const blockers: Record<CardInstanceId, number> = {};

@@ -4,14 +4,14 @@ import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
 import { goadersOf, attackTaxPerCreature, attackTaxFor, combatTaxOn, blockTaxFor, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
 import { withLayerScope } from "./layers.js";
-import { blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, canAttackFree, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { blockersOf, blockLimit, blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, canAttackFree, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertActive, currentTypeLine } from "./reducer-mana.js";
 import { assertStackEmpty, emit } from "./reducer-instances.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, log, names } from "./reducer-divers.js";
-import { continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
+import { assignsDamageOf, proposedSplit, continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
 import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
 import { payMana } from "./reducer-pile.js";
 import { payLife, tapCard } from "./reducer-permanents.js";
@@ -252,7 +252,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       throw new ActionError("Aucune répartition de blessures n'est attendue pour cette créature.");
     }
     const attacker = getCard(g, attackerId);
-    if (!isActivePlayer(g, actor.id)) throw new ActionError("Seul l'attaquant répartit les blessures de ses créatures.");
+    if (!assignsDamageOf(g, attackerId, actor.id)) throw new ActionError(combat.attackers[attackerId] !== undefined ? "Seul l'attaquant répartit les blessures de ses créatures." : "Seul le contrôleur de ce bloqueur répartit ses blessures.");
     const error = damageSplitError(g, attackerId, { blockers, defender });
     if (error) throw new ActionError(error);
     (combat.damageSplit ??= {})[attackerId] = { blockers: { ...blockers }, defender };
@@ -261,6 +261,8 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     log(g, actor.id, `${actor.name} répartit les blessures de ${cardName(g, attacker)} : ${parts.join(", ")}.`);
     combat.damagePending = combat.damagePending.filter((id) => id !== attackerId);
     (combat.damageConfirmed ??= []).push(attackerId);
+    // 702.19b : les blessures mortelles restantes d'un bloqueur commun à plusieurs attaquants dépendent de ce qui vient d'être assigné.
+    for (const id of combat.damagePending) (combat.damageSplit ??= {})[id] = proposedSplit(g, id);
     if (combat.damagePending.length === 0) {
       delete combat.damagePending;
       continueCombatDamage(g);
@@ -285,12 +287,18 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const solo = g.cards[blocks[0]!.cardId];
       if (solo && cantBlockAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas bloquer seule.`);
     }
-    const seen = new Set<CardInstanceId>();
+    // 509.1a : un attaquant par bloqueur, sauf « can block an additional creature » (`blockLimit`).
+    const seen = new Map<CardInstanceId, CardInstanceId[]>();
     for (const { cardId, attackerId } of blocks) {
       const card = getCard(g, cardId);
       const name = cardName(g, card);
-      if (seen.has(cardId)) throw new ActionError(`${name} ne peut bloquer qu'une créature.`);
-      seen.add(cardId);
+      const already = seen.get(cardId) ?? [];
+      if (already.includes(attackerId)) throw new ActionError(`${name} bloque déjà cette créature.`);
+      if (already.length > 0) {
+        const limit = blockLimit(g, card);
+        if (already.length >= limit) throw new ActionError(`${name} ne peut bloquer ${limit === 1 ? "qu'une créature" : `que ${limit} créatures`}.`);
+      }
+      seen.set(cardId, [...already, attackerId]);
       if (card.zone !== "battlefield" || card.controllerId !== actor.id) {
         throw new ActionError(`${name} n'est pas une de tes créatures sur le champ de bataille.`);
       }
@@ -309,12 +317,13 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     // Taxes de blocage (509.1d, 509.1h) : « ~ can't block unless you pay … » (Qal Sisma Behemoth), Archangel of Tithes, Heat Wave. Payées d'office.
     let blockTax = 0;
     let blockLife = 0;
-    for (const { cardId, attackerId } of blocks) {
+    for (const [cardId, bloques] of seen) {
+      // Une fois par bloqueur, même s'il bloque plusieurs attaquants (« for each blocking creature »).
       const blocker = g.cards[cardId]!;
       const own = combatTaxOn(g, blocker, "block");
-      const t = blockTaxFor(g, blocker, g.cards[attackerId]!);
-      blockTax += own.generic + t.generic;
-      blockLife += t.life;
+      const taxes = bloques.map((a) => blockTaxFor(g, blocker, g.cards[a]!));
+      blockTax += own.generic + Math.max(...taxes.map((t) => t.generic));
+      blockLife += Math.max(...taxes.map((t) => t.life));
     }
     if (blockLife > 0 && actor.life < blockLife) throw new ActionError(`Tu n'as que ${actor.life} PV : tu ne peux pas payer ${blockLife} PV pour la taxe de blocage.`);
     if (blockTax > 0) {
@@ -325,9 +334,10 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       payLife(g, actor, blockLife);
       log(g, actor.id, `${actor.name} paie ${blockLife} PV pour bloquer.`);
     }
+    for (const [cardId, bloques] of seen) combat.blockers[cardId] = bloques;
     for (const { cardId, attackerId } of blocks) {
-      combat.blockers[cardId] = attackerId;
-      emit(g, { type: "blocks", cardId });
+      const bloques = seen.get(cardId)!;
+      emit(g, { type: "blocks", cardId, attackerId, ...(bloques[0] !== attackerId ? { suite: true as const } : {}), bloques: bloques.length });
       // 509.3d : « becomes blocked by a creature » se déclenche une fois par bloqueur.
       emit(g, { type: "blockedBy", cardId: attackerId, blockerId: cardId });
     }
@@ -335,7 +345,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     // Seulement les attaquants de son camp : ailleurs, un autre joueur a déjà bloqué, ou un jeton est arrivé en bloquant (Nature Shields Its Own, 509.4).
     for (const [attackerId, defender] of Object.entries(combat.attackers)) {
       if (!defendingSide(g, defender).includes(actor.id)) continue;
-      const count = Object.values(combat.blockers).filter((a) => a === attackerId).length;
+      const count = blockersOf(combat, attackerId).length;
       const attacker = g.cards[attackerId]!;
       const min = minBlockersOf(g, attacker);
       if (count > 0 && count < min) {
@@ -346,10 +356,10 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     // Exigences de blocage (509.1c) : la déclaration est illégale si elle en respecte moins que le maximum possible sans enfreindre de restriction.
     const requirements = blockRequirementsOf(g, actor.id);
     if (requirements.length > 0) {
-      const obeyed = requirements.filter((r) => requirementObeyed(g, combat.blockers, r)).length;
+      const obeyed = requirements.filter((r) => requirementObeyed(g, combat, r)).length;
       const best = planBlockRequirements(g, actor.id, requirements, maxOneCreature(g, false)).best;
       if (obeyed < best) {
-        const missing = requirements.find((r) => !requirementObeyed(g, combat.blockers, r))!;
+        const missing = requirements.find((r) => !requirementObeyed(g, combat, r))!;
         const who = missing.blockerId ? cardName(g, g.cards[missing.blockerId]!) : "";
         const what = missing.attackerId ? cardName(g, g.cards[missing.attackerId]!) : "";
         const why = missing.blockerId && missing.attackerId ? `${who} doit bloquer ${what} si elle le peut` : missing.blockerId ? `${who} doit bloquer à ce combat si elle le peut` : missing.bySubtype ? `${what} doit être bloqué(e) par un ${missing.bySubtype} si possible` : `${what} doit être bloqué(e) si possible`;
@@ -365,7 +375,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     if (blocks.length === 0) {
       log(g, actor.id, `${actor.name} ne bloque pas.`);
     } else {
-      const list = blocks.map((b) => `${cardName(g, g.cards[b.cardId]!)} bloque ${cardName(g, g.cards[b.attackerId]!)}`);
+      const list = [...seen].map(([b, bloques]) => `${cardName(g, g.cards[b]!)} bloque ${bloques.map((a) => cardName(g, g.cards[a]!)).join(" et ")}`);
       log(g, actor.id, `${actor.name} : ${list.join(", ")}.`);
     }
   }

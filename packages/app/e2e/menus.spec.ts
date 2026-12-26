@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif } from "./scenarios.js";
+import { blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -132,6 +132,22 @@ test("case « Épuiser » en déclarant les attaquants (Clockwork Droid)", async
   await appli.page.locator(`[data-instance-id="${appli.ids.droid}"]`).first().click();
   await expect(appli.page.getByLabel("Épuiser Clockwork Droid")).toBeVisible();
   await appli.page.screenshot({ path: "e2e-captures/case-epuiser.png" });
+});
+
+test("blocage de deux attaquants par la même créature (Night Market Guard) : les deux blocages prévus, puis déclarés", async () => {
+  appli = await lancer(blocageMultiple());
+  const { page, ids } = appli;
+  const carte = (id: string) => page.locator(`[data-instance-id="${id}"]`).first();
+  await carte(ids.garde!).click();
+  await carte(ids.a!).click();
+  await expect(page.getByTestId("blocage-prevu")).toHaveCount(1);
+  // Elle reste choisie : le second attaquant s'ajoute, sans remplacer le premier.
+  await expect(page.locator(".combat-panel")).toContainText("encore 1");
+  await carte(ids.b!).click();
+  await expect(page.getByTestId("blocage-prevu")).toHaveCount(2);
+  await page.screenshot({ path: "e2e-captures/blocage-multiple.png" });
+  await page.getByRole("button", { name: "Bloquer (2)" }).click();
+  await expect(carte(ids.garde!)).toContainText("bloque Ours et Ours");
 });
 
 test("menu « avec conspiration » donnée par Rassilon (sort exilé)", async () => {

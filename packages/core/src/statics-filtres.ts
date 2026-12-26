@@ -1,4 +1,4 @@
-import { ATTACKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
+import { blockMoreKeyword, CAN_BLOCK_ANY, extraBlocksOf, ATTACKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
 import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility } from "./statics-types.js";
 import { numberOf, parseStaticCondition } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
@@ -476,6 +476,13 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     keywords.push(mustBeBlockedBy(mustBlockedBy[1]!));
     rest = rest.slice(0, mustBlockedBy.index).trim();
   }
+  // High Ground, Iona's Blessing : « [gets +2/+2, has vigilance, and] can block an additional creature each combat » (509.1a, `blockLimit`).
+  const blockMore = /(?:^|,?(?: and)? )(can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures))(?: each combat)?$/i.exec(rest);
+  const blockMoreKw = blockMore ? blockMoreKeyword(blockMore[1]!) : null;
+  if (blockMore && blockMoreKw) {
+    keywords.push(blockMoreKw);
+    rest = rest.slice(0, blockMore.index).trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
+  }
   // Predatory Impetus : « gets +3/+3, must be blocked if able, and is goaded ».
   const mustBlocked = /,?(?: and)? must be blocked if able$/i.exec(rest);
   if (mustBlocked) {
@@ -556,7 +563,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }
@@ -631,7 +638,7 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
 
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with (?:an? )?(?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+|can't be blocked|can attack as though .+)$/i.exec(l);
+  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with (?:an? )?(?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+|can't be blocked|can attack as though .+|can block .+)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.

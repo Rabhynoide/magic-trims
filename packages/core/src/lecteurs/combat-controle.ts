@@ -9,7 +9,7 @@ import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP, knownKeyword } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
-import { ALL_MUST_BLOCK, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
+import { ALL_MUST_BLOCK, blockMoreKeyword, BLOCKS_EACH_ATTACKER, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
 import type { PlayerBan } from "../types.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";
@@ -221,6 +221,20 @@ export function lireCombatControle(c: Lecture): boolean {
     const t = target({ label: permanentLabel(f), permanent: f, upTo: true });
     result.effects.push({ type: "untapTarget", target: t }, { type: "forceBlock", target: t });
     return true;
+  }
+  const visee = result.targets.at(-1)?.permanent?.types.includes("creature") ? result.targets.length - 1 : -1;
+  // Blaze of Glory : « It blocks each attacking creature this turn if able » (une exigence par attaquant, 509.1c).
+  if (visee >= 0 && /^(?:it|that creature) blocks each attacking creature this turn if able$/i.test(s)) {
+    result.effects.push({ type: "pumpTarget", target: visee, power: 0, toughness: 0, keywords: [BLOCKS_EACH_ATTACKER] });
+    return true;
+  }
+  // Act of Heroism : « Untap target creature. It gets +2/+2 until end of turn and can block an additional creature this turn » (509.1a).
+  if (visee >= 0 && (m = /^it gets ([+-]\d+)\/([+-]\d+) until end of turn and (can block .+) this turn$/i.exec(s))) {
+    const k = blockMoreKeyword(m[3]!);
+    if (k) {
+      result.effects.push({ type: "pumpTarget", target: visee, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), keywords: [k] });
+      return true;
+    }
   }
   if ((m = /^target (creature) blocks ~ this turn if able$/i.exec(s))) {
     // Tangle Angler : une exigence de blocage (509.1c).

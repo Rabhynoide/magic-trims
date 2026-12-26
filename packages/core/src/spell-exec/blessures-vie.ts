@@ -3,7 +3,7 @@ import { withDamageEvent } from "../reducer-effets.js";
 import { editCard } from "../etat-copie.js";
 import { V } from "../reducer-variables.js";
 import { askReplacementChoice } from "../replacement.js";
-import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
+import { blockedBy, colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers, teamOf } from "../modes.js";
 import { addCounters, emitMilled, WORD_OPTION, NO_CREATURE_VOTE, annoncerDes, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
@@ -552,7 +552,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "sacrificeBlockCreatures": {
       // Chaque créature est sacrifiée par son contrôleur (701.21) ; la liste est établie avant : un sacrifice ne change pas les autres.
-      const ids = effect.which === "blocking" ? Object.keys(g.combat?.blockers ?? {}) : [...new Set(Object.values(g.combat?.blockers ?? {}))];
+      const ids = effect.which === "blocking" ? Object.keys(g.combat?.blockers ?? {}) : [...new Set(Object.keys(g.combat?.blockers ?? {}).flatMap((b) => blockedBy(g.combat, b)))];
       for (const id of ids) {
         const p = g.cards[id];
         if (p && p.zone === "battlefield") sacrificePermanent(g, p);

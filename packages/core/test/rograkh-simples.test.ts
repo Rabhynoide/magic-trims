@@ -526,6 +526,6 @@ describe("Deck Rograkh & Ardenn : cartes simples", () => {
     g = act(g, "p1", { type: "nextStep" });
     expect(refuse(g, "p2", { type: "declareBlockers", blocks: [] })).toMatch(/bloq/i);
     g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: bearId }] });
-    expect(g.combat?.blockers?.[blocker]).toBe(bearId);
+    expect(g.combat?.blockers?.[blocker]).toEqual([bearId]);
   });
 });

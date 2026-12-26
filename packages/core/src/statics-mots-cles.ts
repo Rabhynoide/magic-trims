@@ -1,7 +1,7 @@
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
 import { isCreature } from "./combat.js";
 import { RE_TYPE_PERMANENT } from "./motifs-types.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
@@ -35,7 +35,7 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
     out.add(ATTACKS_EACH_COMBAT);
     out.add(BLOCKS_EACH_COMBAT);
   }
-  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === ATTACKS_EACH_COMBAT || mustBeBlockedBySubtype(k)) out.add(k);
+  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === BLOCKS_EACH_ATTACKER || k === ATTACKS_EACH_COMBAT || mustBeBlockedBySubtype(k)) out.add(k);
   return out;
 }
 

@@ -217,6 +217,9 @@ export function conditionMatches(
     case "blocks":
       if (c.on !== "combat" || !(event.type === "attacks" ? c.attacks : c.blocks)) return false;
       if (c.first && !(event.type === "attacks" && event.first)) return false;
+      // 509.3a : « blocks » une seule fois, 509.3b : « blocks a creature » une fois par attaquant bloqué, 509.3e : « blocks two or more creatures ».
+      if (event.type === "blocks" && event.suite && !c.blocksOne && !c.blocksKeyword && !c.orBecomesBlockedBy) return false;
+      if (c.blocksMin !== undefined && !(event.type === "blocks" && event.bloques >= c.blocksMin)) return false;
       if (c.enlisted && !g.combat?.enlisted?.[event.cardId]) return false;
       if (c.defender) {
         const attacked = g.combat?.attackers[event.cardId];
@@ -239,7 +242,7 @@ export function conditionMatches(
         if (event.cardId !== source.instanceId || Object.keys(g.combat?.attackers ?? {}).length < c.withOthers + 1) return false;
       }
       if (c.blocksKeyword) {
-        const blocked = g.cards[g.combat?.blockers[event.cardId] ?? ""];
+        const blocked = event.type === "blocks" ? g.cards[event.attackerId] : undefined;
         if (!blocked || !hasKeyword(g, blocked, c.blocksKeyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
       }
       if (c.saddled && !(event.cardId === source.instanceId && g.cards[source.instanceId]?.saddled)) return false;

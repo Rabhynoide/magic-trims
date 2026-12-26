@@ -2,7 +2,7 @@ import { characteristics, withLayerScope } from "./layers.js";
 import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 
 export { withLayerScope };
-import { canAttack, creatureStats, isCreature } from "./combat.js";
+import { blockLimit, canAttack, creatureStats, isCreature } from "./combat.js";
 import { attackTaxFor, cardTypeLine, handGrantedAbilities, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { buildRecap, type GameRecap } from "./recap.js";
 import { areTeammates, evaluateOutcome, type Outcome } from "./modes.js";
@@ -31,6 +31,8 @@ export interface VisibleCardView extends CardInstance {
   layered?: { noPrinted: boolean; abilities: string[]; textBox?: string[]; name?: string; typeLine?: string };
   /** Pendant la déclaration des attaquants : la créature du joueur actif peut-elle attaquer (mal d'invocation, défenseur, effets) ? */
   canAttack?: boolean;
+  /** Pendant la déclaration des bloqueurs : combien d'attaquants cette créature peut bloquer, si c'est plus d'un (« can block an additional creature »). */
+  blockLimit?: number;
 }
 
 /** Une carte dont le joueur ne connaît pas l'identité. */
@@ -193,6 +195,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       // L'interface ne propose comme attaquants que les créatures qui le peuvent (information publique : mal d'invocation, défenseur…).
       if (g.turn.step === "declareAttackers" && card.zone === "battlefield" && isCreature(g, card) && (card.controllerId === g.turn.activePlayerId || areTeammates(g, card.controllerId, g.turn.activePlayerId))) {
         view.canAttack = canAttack(g, card);
+      }
+      // Borné au nombre d'attaquants (« any number of creatures » n'a pas de limite, et l'infini ne passe pas en JSON).
+      if (g.turn.step === "declareBlockers" && g.combat && card.zone === "battlefield" && !g.combat.attackers[card.instanceId] && isCreature(g, card)) {
+        const limit = Math.min(blockLimit(g, card), Object.keys(g.combat.attackers).length);
+        if (limit > 1) view.blockLimit = limit;
       }
       return view;
     }

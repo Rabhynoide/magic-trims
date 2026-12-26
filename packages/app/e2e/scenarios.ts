@@ -11,7 +11,7 @@ import { applyAction, type GameAction } from "../../core/test/preparation.js";
 import { parseSpellEffects } from "../../core/src/effects.js";
 import { dealDamage } from "../../core/src/reducer-degats.js";
 import { applyAction as applyCoreAction, applySpellEffects } from "../../core/src/reducer.js";
-import { fakeCard, fakeDeck, keepAllHands, newTestGame, openingTestGame } from "../../core/test/helpers.js";
+import { endTurn, fakeCard, fakeDeck, keepAllHands, newTestGame, openingTestGame } from "../../core/test/helpers.js";
 import { createGame } from "../../core/src/setup.js";
 
 export interface Scenario {
@@ -66,6 +66,7 @@ export const CARTES = {
       { name: "Fertile Footsteps", typeLine: "Sorcery — Adventure", manaCost: "{2}{G}", oracleText: "Search your library for a basic land card, put it onto the battlefield, then shuffle. (Then exile this card. You may cast the creature later from exile.)" },
     ],
   }),
+  nightMarketGuard: oracle("Night Market Guard", "Artifact Creature — Construct", "{3}", "This creature can block an additional creature each combat.", { manaValue: 3, power: "3", toughness: "1" }),
   oculus: oracle("Oculus du caveau", "Artifact", "{2}", "Exile three cards from your graveyard: Draw a card.", { manaValue: 2 }),
   lanceur: oracle("Pièce du caveau", "Artifact", "{2}", "{T}: Flip a coin. If you win the flip, you gain 1 life.", { manaValue: 2 }),
   rouleur: oracle("Dé du caveau", "Artifact", "{2}", "{T}: Roll a d20.", { manaValue: 2 }),
@@ -230,6 +231,20 @@ export function epuiser(): Scenario {
   ({ g, id: droid } = enJeu(g, "p1", CARTES.clockworkDroid));
   g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
   return { game: g, ids: { droid } };
+}
+
+/** Bruno attaque Alice avec deux Ours ; Alice a une créature qui peut en bloquer deux (Night Market Guard) : elle déclare ses bloqueurs. */
+export function blocageMultiple(): Scenario {
+  let g = base(2);
+  let garde: string, a: string, b: string;
+  ({ g, id: garde } = enJeu(g, "p1", CARTES.nightMarketGuard));
+  ({ g, id: a } = enJeu(g, "p2", CARTES.ours));
+  ({ g, id: b } = enJeu(g, "p2", CARTES.ours));
+  g = endTurn(g, "p1");
+  g = act(g, "p2", { type: "nextStep", to: "declareAttackers" });
+  g = act(g, "p2", { type: "declareAttackers", attackers: [a, b].map((cardId) => ({ cardId, defender: "p1" })) });
+  g = act(g, "p2", { type: "nextStep", to: "declareBlockers" });
+  return { game: g, ids: { garde, a, b } };
 }
 
 /** Rassilon en jeu et un sort noir exilé jouable : menu « avec conspiration ». */

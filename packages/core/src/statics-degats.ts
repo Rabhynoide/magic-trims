@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, type DamageModify, type DamagePrevent } from "./damage-modify.js";
-import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
+import { blockedBy, colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
 import type { ChosenSource, PermanentFilter } from "./effects-types.js";
 import { typeLineOf } from "./statics-restrictions.js";
@@ -335,8 +335,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       if (s.attached && (!holder?.attachedTo || source.spell || srcPerm?.instanceId !== holder.attachedTo)) return false;
       if (s.other && holder && srcPerm?.instanceId === holder.instanceId) return false;
       if (s.combatAvec) {
-        const b = g.combat?.blockers;
-        if (!holder || !srcPerm || source.spell || (s.combatAvec === "leBloque" ? b?.[srcPerm.instanceId] !== holder.instanceId : b?.[holder.instanceId] !== srcPerm.instanceId)) return false;
+        if (!holder || !srcPerm || source.spell || !(s.combatAvec === "leBloque" ? blockedBy(g.combat, srcPerm.instanceId).includes(holder.instanceId) : blockedBy(g.combat, holder.instanceId).includes(srcPerm.instanceId))) return false;
       }
       if ("memeCouleur" in mod && mod.memeCouleur && (!target.card || target.card.instanceId === srcPerm?.instanceId || !colorsOf(g, target.card).some((x) => srcColors.includes(x)))) return false;
       if (s.withCounter && (!srcPerm || source.spell || (s.withCounter === "any" ? Object.values(srcCounters).every((n) => n <= 0) : (srcCounters[s.withCounter] ?? 0) <= 0))) return false;

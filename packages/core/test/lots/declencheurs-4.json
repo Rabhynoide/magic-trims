@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-4",
  "titre": "Déclencheurs, lot 4 (effets non lus)",
- "moteur": 231,
+ "moteur": 261,
  "cartes": [
   {
    "carte": {
@@ -3735,7 +3735,8 @@
        "condition": {
         "on": "combat",
         "attacks": false,
-        "blocks": true
+        "blocks": true,
+        "blocksOne": true
        },
        "effects": {
         "targets": [],

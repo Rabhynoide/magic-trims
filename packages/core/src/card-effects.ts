@@ -4,7 +4,7 @@
  * et mots-clés conférés par un effet statique d'un autre permanent. Lecture seule : rien ici ne change la partie.
  */
 import { characteristics } from "./layers.js";
-import { CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, extraBlocksOf, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardInstance, ContinuousEffect, EffectDuration, GameState } from "./types.js";
 
 /** Un effet affiché sur une carte. */
@@ -50,6 +50,8 @@ const KEYWORDS_FR: Record<string, string> = {
   prowess: "Prouesse",
   [CANT_BE_BLOCKED]: "Ne peut pas être bloquée",
   [CANT_ATTACK]: "Ne peut pas attaquer",
+  [CAN_BLOCK_ANY]: "Bloque autant de créatures que voulu",
+  [BLOCKS_EACH_ATTACKER]: "Bloque chaque attaquant si possible",
   [CANT_BLOCK]: "Ne peut pas bloquer",
   [CANT_BLOCK_THIS]: "Ne peut pas bloquer cette créature",
   [DETAINED]: "Détenue",
@@ -59,6 +61,8 @@ const KEYWORDS_FR: Record<string, string> = {
 function keywordLabelFr(keyword: string): string {
   const k = keyword.toLowerCase();
   if (KEYWORDS_FR[k]) return KEYWORDS_FR[k]!;
+  const plus = extraBlocksOf(k);
+  if (plus > 0) return `Bloque ${plus} créature${plus > 1 ? "s" : ""} de plus`;
   if (k.startsWith(GOADED_BY)) return "Provoquée";
   if (k.startsWith(CANT_ATTACK_ONLY_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura";
   if (k.startsWith(CANT_ATTACK_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura ni ses planeswalkers";

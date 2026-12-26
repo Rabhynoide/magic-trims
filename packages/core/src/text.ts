@@ -213,6 +213,23 @@ export const CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX = "can't be blocked except by ty
 export const CANT_BE_REGENERATED = "can't be regenerated";
 /** « ~ can attack this turn as though it didn't have defender » (Krotiq Nestguard) : le défenseur (702.3) n'empêche plus d'attaquer. */
 export const CAN_ATTACK_DESPITE_DEFENDER = "can attack as though it didn't have defender";
+/** « ~ can block any number of creatures » (Palace Guard, Valor Made Real) : 509.1a, `blockLimit`. */
+export const CAN_BLOCK_ANY = "can block any number of creatures";
+/** « ~ can block an additional creature each combat » : N attaquants de plus (cumulatif : deux fois l'effet, deux de plus). */
+export const canBlockExtra = (n: number): string => `can block ${n} additional creature${n > 1 ? "s" : ""}`;
+/** Le nombre d'attaquants de plus que donne ce pseudo-mot-clé (0 si ce n'en est pas un). */
+export const extraBlocksOf = (keyword: string): number => Number(/^can block (\d+) additional creatures?$/.exec(keyword)?.[1] ?? 0);
+/** Blaze of Glory : « It blocks each attacking creature this turn if able » : une exigence de blocage par attaquant (509.1c). */
+export const BLOCKS_EACH_ATTACKER = "blocks each attacking creature if able";
+/** « can block an additional creature », « … an additional seven creatures », « … any number of creatures » → le pseudo-mot-clé. */
+export function blockMoreKeyword(text: string): string | null {
+  const m = /^can block (?:an additional (?:([a-z-]+) )?creatures?|(any number of creatures))$/i.exec(text.trim());
+  if (!m) return null;
+  if (m[2]) return CAN_BLOCK_ANY;
+  const n = m[1] ? (m[1].toLowerCase() === "ninety-nine" ? 99 : NUMBER_WORDS[m[1].toLowerCase()]) : 1;
+  return n ? canBlockExtra(n) : null;
+}
+
 /** Baldin, Bill the Pony : « ~ assigns combat damage equal to its toughness rather than its power » (510.1a : l'endurance remplace la force). */
 export const ASSIGNS_TOUGHNESS = "assigns combat damage equal to its toughness rather than its power";
 /** Master of Cruelties : « This creature assigns no combat damage this combat » (510.1a : elle n'assigne aucune blessure ; ce n'est pas une prévention). */

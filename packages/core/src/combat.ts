@@ -3,7 +3,7 @@
  * Fonctions pures, sans modification de la partie.
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
-import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER } from "./text.js";
+import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature } from "./statics.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -16,8 +16,8 @@ export interface CombatState {
   attackers: Record<CardInstanceId, PlayerId>;
   /** Attaquants retirés du combat → le joueur qu'ils attaquaient (508.5a : « defending player » reste ce joueur). */
   formerAttackers?: Record<CardInstanceId, PlayerId>;
-  /** Bloqueurs retirés du combat → l'attaquant qu'ils bloquaient (Brimaz mort en réponse : « that creature » reste cet attaquant, 608.2h). */
-  formerBlockers?: Record<CardInstanceId, CardInstanceId>;
+  /** Bloqueurs retirés du combat → les attaquants qu'ils bloquaient (Brimaz mort en réponse : « that creature » reste cet attaquant, 608.2h). */
+  formerBlockers?: Record<CardInstanceId, CardInstanceId[]>;
   /** Créatures déclarées attaquantes pendant ce combat (508.1), même retirées ensuite (Kytheon : « attacked this combat »). */
   declared?: CardInstanceId[];
   /** Force totale des créatures déclarées attaquantes par chaque joueur, au moment de la déclaration (meute : « creatures with total power 6 or greater »). */
@@ -30,9 +30,10 @@ export interface CombatState {
    * Répartition des blessures d'un attaquant bloqué par plusieurs créatures, ou qui a le piétinement (règle 510.1c) :
    * blessures pour chaque bloqueur, et pour le joueur / planeswalker / bataille attaqué (piétinement seulement).
    * Proposée par le moteur à la déclaration des bloqueurs ; l'attaquant peut la modifier avant les blessures.
+   * Un bloqueur qui bloque plusieurs attaquants (510.1d) y a aussi sa répartition : `blockers` désigne alors ces attaquants.
    */
   damageSplit?: Record<CardInstanceId, { blockers: Record<CardInstanceId, number>; defender: number; /** Thorn Elemental, Zilortha : la répartition « comme si elle n'était pas bloquée » est permise (tout au joueur ou permanent attaqué). */ asUnblocked?: true }>;
-  /** Attaquants dont le contrôleur doit encore répartir les blessures (étape des blessures de combat) : les blessures attendent. */
+  /** Attaquants, puis bloqueurs de plusieurs attaquants (510.1), dont le contrôleur doit encore répartir les blessures : les blessures attendent. */
   damagePending?: CardInstanceId[];
   /** Attaquants dont la répartition est faite pour le passage en cours. */
   damageConfirmed?: CardInstanceId[];
@@ -43,12 +44,34 @@ export interface CombatState {
   damagePasses?: ("first" | "regular")[];
   /** Attaquants et bloqueurs qui avaient l'initiative ou la double initiative au début de la première étape des blessures (510.4). */
   firstStrikers?: CardInstanceId[];
-  /** Bloqueur → attaquant bloqué. */
-  blockers: Record<CardInstanceId, CardInstanceId>;
+  /**
+   * Bloqueur → les attaquants qu'il bloque, dans l'ordre de la déclaration (un seul, sauf « can block an additional creature » : `blockLimit`).
+   * À lire par `blockedBy` et `blockersOf` : une partie enregistrée avant le moteur 261 y garde un identifiant seul.
+   */
+  blockers: Record<CardInstanceId, CardInstanceId[]>;
   /** Attaquants bloqués au moment de la déclaration (restent bloqués même si le bloqueur disparaît). */
   blocked: CardInstanceId[];
   /** Joueurs attaqués qui ont déclaré leurs bloqueurs (même aucun). */
   blocksDeclared: PlayerId[];
+}
+
+/** Les attaquants que bloque cette créature ([] si elle ne bloque pas). */
+export function blockedBy(combat: Pick<CombatState, "blockers"> | null | undefined, blockerId: CardInstanceId): CardInstanceId[] {
+  return listeBloques(combat?.blockers[blockerId]);
+}
+
+/** Les attaquants que bloquait une créature retirée du combat (608.2h). */
+export function formerlyBlockedBy(combat: Pick<CombatState, "formerBlockers"> | null | undefined, blockerId: CardInstanceId): CardInstanceId[] {
+  return listeBloques(combat?.formerBlockers?.[blockerId]);
+}
+
+function listeBloques(a: CardInstanceId[] | string | undefined): CardInstanceId[] {
+  return a === undefined ? [] : typeof a === "string" ? [a] : a;
+}
+
+/** Les bloqueurs de cet attaquant, dans l'ordre de la déclaration. */
+export function blockersOf(combat: Pick<CombatState, "blockers"> | null | undefined, attackerId: CardInstanceId): CardInstanceId[] {
+  return Object.keys(combat?.blockers ?? {}).filter((b) => blockedBy(combat, b).includes(attackerId));
 }
 
 /** Avec l'initiative, laquelle des deux étapes des blessures de combat est en cours (510.4) ; `null` s'il n'y en a qu'une. */
@@ -417,6 +440,21 @@ export function maxBlockersOf(g: GameState, attacker: CardInstance): number {
     const source = g.cards[p]!;
     for (const s of staticsOf(g, source)) if (s.kind === "maxBlockers" && s.subject && matchesFilter(g, attacker, s.subject, source)) n = Math.min(n, s.n);
   }
+  return n;
+}
+
+/**
+ * Combien d'attaquants cette créature peut bloquer (509.1a : un seul) : « can block an additional creature each combat » s'ajoutent
+ * (High Ground deux fois : trois attaquants), « can block any number of creatures » : `Infinity`.
+ */
+export function blockLimit(g: GameState, card: CardInstance): number {
+  let n = 1;
+  for (const k of grantedTo(g, card).keywords) {
+    if (k === CAN_BLOCK_ANY) return Infinity;
+    n += extraBlocksOf(k);
+  }
+  // Kemba's Legion : « … for each Equipment attached to this creature ».
+  for (const s of staticsOfKind(g, card, "extraBlocks")) if (s.kind === "extraBlocks") n += s.n * countValue(g, s.per, card);
   return n;
 }
 

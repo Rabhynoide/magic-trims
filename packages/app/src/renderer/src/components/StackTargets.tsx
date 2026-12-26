@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { GameView, VisibleCardView } from "@magic-trims/core";
+import { blockedBy, type GameView, type VisibleCardView } from "@magic-trims/core";
 
 /**
  * Cibles des sorts et capacités qui sont sur la pile, montrées sur le plateau :
@@ -131,8 +131,8 @@ function combatArrowSpecs(view: GameView): { key: string; from: string; to: { ki
   if (!combat) return [];
   const specs: { key: string; from: string; to: { kind: "card" | "player"; id: string }; blocked: boolean }[] = [];
   const blockersOf = new Map<string, string[]>();
-  for (const [blocker, attacker] of Object.entries(combat.blockers)) {
-    blockersOf.set(attacker, [...(blockersOf.get(attacker) ?? []), blocker]);
+  for (const blocker of Object.keys(combat.blockers)) {
+    for (const attacker of blockedBy(combat, blocker)) blockersOf.set(attacker, [...(blockersOf.get(attacker) ?? []), blocker]);
   }
   for (const [attacker, defender] of Object.entries(combat.attackers)) {
     const blockers = blockersOf.get(attacker);
