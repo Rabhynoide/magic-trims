@@ -7,7 +7,7 @@
 import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget, quantiteDeSeuil } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
 import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
-import type { Effect, PermanentFilter, Who } from "../effects-types.js";
+import type { Amount, Effect, PermanentFilter, Who } from "../effects-types.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { DamageRecipient, Lecture } from "./contexte.js";
 
@@ -97,7 +97,15 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: "eventController", fromEvent: true });
     return true;
   }
-  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that (?:creature|permanent)'s controller$`, "i").exec(s)) && result.targets.length === 0) {
+  // Hellrider, Raid Bombardment, Scorch Spitter, Fathom Fleet Swordjack : « ~ deals N damage to the player or planeswalker it's attacking » (la créature de l'événement attaque, 506.3).
+  if ((m = new RegExp(`^(?:~|it) deals (?:${NUM} damage|damage equal to (the number of .+?)) to the player or planeswalker (?:it's|that creature is|it is) attacking$|^(?:~|it) deals damage to the player or planeswalker (?:it's|that creature is|it is) attacking equal to (the number of .+)$`, "i").exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
+    const n = m[1] ? amount(m[1]) : m[2] || m[3] ? quantityOf((m[2] ?? m[3])!, -1) : null;
+    if (n !== null && n !== undefined) {
+      result.effects.push({ type: "damageAttacked", amount: n as Amount, attackerFromEvent: true });
+      return true;
+    }
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that (?:creature|permanent|land|artifact|enchantment|planeswalker)'s controller$`, "i").exec(s)) && result.targets.length === 0) {
     // Heat of Battle, Dingus Staff, Lust for War : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille).
     result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: "eventController" });
     return true;
@@ -117,6 +125,17 @@ export function lireDegats(c: Lecture): boolean {
   // Ghyrson Starn : « ~ deals 2 damage to that permanent or player » (le destinataire des blessures de l'événement).
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that permanent or player$`, "i").exec(s)) && result.targets.length === 0) {
     result.effects.push({ type: "damage", target: "eventRecipient", amount: amount(m[1]!) });
+    return true;
+  }
+  // Assembled Alphas : « this creature deals 3 damage to that creature and 3 damage to that creature's controller » ; Bellowing Fiend : « … to that creature's controller and 3 damage to you »
+  // (la créature de l'événement et son contrôleur ou toi, dans l'ordre du texte).
+  if ((m = new RegExp(`^~ deals ${NUM} damage to that creature and ${NUM} damage to (that creature's controller|you)$`, "i").exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
+    result.effects.push({ type: "damage", target: "eventCard", amount: amount(m[1]!) });
+    result.effects.push(/^you$/i.test(m[3]!) ? { type: "damage", target: "you", amount: amount(m[2]!) } : { type: "damageGroup", amount: amount(m[2]!), permanents: [], players: "eventController" });
+    return true;
+  }
+  if ((m = new RegExp(`^~ deals ${NUM} damage to that creature's controller and ${NUM} damage to you$`, "i").exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
+    result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: "eventController" }, { type: "damage", target: "you", amount: amount(m[2]!) });
     return true;
   }
   if (((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that creature$`, "i").exec(s)) || (m = new RegExp(`^~ deals ${NUM} damage to it$`, "i").exec(s))) && result.targets.length === 0) {
@@ -164,7 +183,7 @@ export function lireDegats(c: Lecture): boolean {
     });
     return true;
   }
-  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
+  if ((m = new RegExp(`^(?:~|it) (?:also )?deals ${NUM} damage to (?:that|the|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
     // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
     result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: { controllerOf: result.targets.length - 1 } });
     return true;

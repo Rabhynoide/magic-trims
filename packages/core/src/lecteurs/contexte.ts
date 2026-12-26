@@ -317,7 +317,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
   const damageRecipient = (text: string, second: boolean): DamageRecipient | null => {
     const t = text.trim();
     if (/^you$/i.test(t)) return { you: true };
-    if (second && /^(?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact)'s controller$/i.test(t)) return { controllerOfPrev: true };
+    if (second && /^(?:(?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|enchantment)'s controller|its controller)$/i.test(t)) return { controllerOfPrev: true };
     const up = /^up to one (target .+)$/i.exec(t);
     const other = /^any other target$/i.test(t);
     const spec = damageTarget(other ? "any target" : up ? up[1]! : t);

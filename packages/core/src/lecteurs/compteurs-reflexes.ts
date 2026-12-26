@@ -353,6 +353,22 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, cardType: m[1]!.toLowerCase() } };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
+  // Burn the Impure : « If that creature has infect, ~ deals 3 damage to that creature's controller » ; Starfall : « If that creature is an enchantment, … » ;
+  // Rending Flame : « If that permanent is a Spirit, … » ; Icequake : « If that land was a snow land, … » ; Molten Rain : « If that land was nonbasic, … »
+  // (la cible de la phrase précédente, telle qu'elle est à la résolution, 608.2b ; seulement devant des blessures au contrôleur de cette cible).
+  if ((m = /^if that (creature|permanent|land|artifact) (?:(?:is|was) (?:an? )?(enchantment|artifact|planeswalker|snow land|nonbasic land|[A-Z][a-z]+)|has (infect|flying|deathtouch|trample|haste|lifelink|menace|vigilance|reach|defender)), (~ (?:also )?deals \d+ damage to (?:that|the) (?:creature|permanent|land|artifact)'s controller)$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent) {
+    const mot = m[2] ?? "";
+    const low = mot.toLowerCase();
+    const cond: NonNullable<Effect["ifTargetIs"]> | null = m[3] ? { target: result.targets.length - 1, keyword: m[3].charAt(0).toUpperCase() + m[3].slice(1).toLowerCase() }
+      : low === "nonbasic land" ? { target: result.targets.length - 1, cardType: "basic", not: true }
+      : low === "snow land" ? { target: result.targets.length - 1, cardType: "snow" }
+      : /^(enchantment|artifact|planeswalker)$/.test(low) ? { target: result.targets.length - 1, cardType: low }
+      : isCreatureSubtype(mot) ? { target: result.targets.length - 1, subtype: mot } : null;
+    if (cond) {
+      c.pendingTargetIs = { from: result.effects.length, cond };
+      s = c.s = m[4]!;
+    }
+  }
   // Deathbringer Liege : « Destroy target creature if it's tapped » : la cible lue par la phrase (la prochaine) doit être engagée à la résolution.
   // Pyroblast : « Destroy target permanent if it's blue » (couleur actuelle de la cible à la résolution).
   if ((m = /^((?:destroy|exile) target [^,]+?) if (?:it's|that (?:creature|permanent) is) (tapped|white|blue|black|red|green)$/i.exec(s))) {
