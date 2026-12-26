@@ -51,6 +51,8 @@ type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la biblio
 function lireTexte(oracleText: string, cardName: string, options: { alternative?: boolean; dessus?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
   // « you get {E}{E} (two energy counters). » : le rappel s'en va avec l'espace qui le précède (sinon « {E}{E} . »).
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
+  // Intrépidité (702.125a) : « This spell costs {1} less to cast for each opponent » (le rappel de la règle, lu comme la réduction ordinaire).
+  oracleText = oracleText.replace(/^Undaunted(?: \([^)]*\))?$/gim, "This spell costs {1} less to cast for each opponent.");
   if (/^A deck can have /im.test(oracleText)) oracleText = oracleText.split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).join("\n");
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));

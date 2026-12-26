@@ -231,6 +231,11 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
           if (u.permanent.action === "sacrifice") {
             sacrificePermanent(g, chosen);
             log(g, actor.id, `${actor.name} sacrifie ${name}.`);
+          } else if (u.permanent.action === "exile") {
+            // Champion (702.72a) : la carte exilée est liée à la source, qui la rendra en quittant le champ de bataille.
+            const moved = moveCardTo(g, chosen.instanceId, "exile", "top");
+            if (moved.zone === "exile") editCardOf(g, moved).exiledWith = ability.sourceId;
+            log(g, actor.id, `${actor.name} exile ${name}.`);
           } else {
             moveCardTo(g, chosen.instanceId, "hand", "top");
             log(g, actor.id, `${actor.name} remet ${name} dans sa main.`);

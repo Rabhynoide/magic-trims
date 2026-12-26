@@ -43,6 +43,10 @@ Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lir
 - 700.2 Inscriptions kickées (« choose any number instead ») : au moins un mode reste obligatoire ; choisir zéro mode devrait être permis (lot kicker 2).
 - 601.2d « divided … among any number of target …, where X is Q [as you cast] » (Ureni, Undergrowth, Seers de blessures) : le nombre maximal de cibles est fixé au ciblage, mais la quantité Q est relue à la résolution au lieu d'être figée au lancement (lot « any number of » 2, PR 957).
 - 702.33 kicker, effets encore non lus (54 cartes au 24/12, souvent à cause d'une autre ligne) : « if its mana value is N or less » au sort (Overload, Prohibit), « choose another target for each time » (Comet Storm, Strength of the Tajuru), « choose both instead » d'un déclencheur au lancement (Depth Defiler), « As ~ enters … mill » (Monstrous War-Leech, Urborg Lhurgoyf), Dralnu's Pet, Pollen Remedy.
+- 702.52 Dredge (lot mots-clés 1) : la question « dredge ? » se pose à chaque pioche tant qu'une carte à Dredge N est au cimetière avec assez de cartes en bibliothèque (réponse par défaut des bots : piocher normalement, ils ne dredgent jamais).
+- 702.39 Provoke (lot mots-clés 1) : le « you may » est le choix de la cible (cible facultative, comme Fighter Class) ; la créature provoquée est dégagée puis doit bloquer si elle le peut ce combat.
+- 702.72 Champion (lot mots-clés 1) : le champion et la carte exilée sont liés par `exiledWith` ; le bot ne choisit jamais d'exiler (il sacrifie le champion).
+- Firebending X (4 cartes : X = force, nombre de créatures, marqueurs d'expérience) non lu ; Firebending N lu (mana rouge gardé jusqu'à la fin du combat, `PlayerState.manaCombat`).
 - 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem) : le paiement ne sait pas imposer des couleurs différentes pour X.
 - 702.34 rétrospective donnée : l'appli ne propose qu'un des deux coûts quand ils sont identiques (même résultat).
 - 702.37 morph : « turn face down » et les hausses de coût de mue (Exiled Doomsayer, Backslide) non lus.

@@ -44,7 +44,7 @@ export interface Unless {
   /** Champions of Minas Tirith : « {X}, where X is the number of cards in their hand » : la main du payeur au moment de payer. */
   xHand?: boolean;
   /** Darigaaz's Caldera : « unless you return a non-Lair land you control to its owner's hand » ; Rogue Elephant : « unless you sacrifice a Forest » (un permanent choisi par le payeur). */
-  permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean; /** Ulamog, the Defiler : « Ward—Sacrifice two permanents » (plusieurs permanents, choisis un par un à la résolution du paiement). */ count?: number };
+  permanent?: { /** `exile` : Champion (702.72a), la carte exilée est liée à la source (607.2a). */ action: "return" | "sacrifice" | "exile"; filter: PermanentFilter; another?: boolean; /** Ulamog, the Defiler : « Ward—Sacrifice two permanents » (plusieurs permanents, choisis un par un à la résolution du paiement). */ count?: number };
   /** Rotting Giant : « unless you exile a card from your graveyard » (choix) ; `top` : Barrow Ghoul, « the top creature card of your graveyard » (automatique). */
   exileGraveyard?: { type?: string; top?: boolean };
   /** Junk Golem : « unless you remove a +1/+1 counter from it » (la source). */
