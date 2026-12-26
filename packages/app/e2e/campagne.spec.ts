@@ -90,10 +90,23 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await expect(page.getByTestId("depart-precon").first()).toBeVisible();
     await attendreImages(page, ".camp-precon");
     await capture(page, "1-depart");
-    await page.getByTestId("depart-precon").first().getByRole("button").click();
+    // Avant de choisir : le commandant en grand au survol et la liste complète du deck.
+    await page.getByTestId("depart-precon").first().getByTestId("precon-voir").click();
+    await expect(page.locator(".deck-cards-section").first()).toContainText("Commandant", { timeout: 90_000 });
+    await attendreImages(page, ".deck-cards");
+    await capture(page, "1b-depart-cartes");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".deck-cards")).toHaveCount(0);
+    await page.locator(".camp-precon-images img").first().hover();
+    await expect(page.locator(".card-zoom")).toBeVisible();
+    await capture(page, "1c-depart-commandant");
+    await page.mouse.move(0, 0);
+    // Le bouton « Choisir ce deck » de la fenêtre mène à la même confirmation.
+    await page.getByTestId("depart-precon").first().getByTestId("precon-voir").click();
+    await page.locator(".deck-cards-bar").getByRole("button", { name: "Choisir ce deck" }).click({ timeout: 90_000 });
     await expect(page.getByTestId("depart-confirmation")).toBeVisible();
     await page.getByTestId("depart-confirmer").click();
-    await expect(page.getByTestId("ouverture")).toBeVisible();
+    await expect(page.getByTestId("ouverture")).toBeVisible({ timeout: 60_000 });
     const bilan = await page.getByTestId("ouverture-bilan").innerText();
     expect(bilan).toMatch(/\d+ nouvelles cartes/);
     await attendreImages(page, "[data-testid=ouverture]");
