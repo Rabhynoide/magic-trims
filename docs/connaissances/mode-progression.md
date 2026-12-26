@@ -10,7 +10,7 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 |---|---|
 | Données et tirage des boosters (`core/src/progression/`) | **Faite** (voir `docs/progression-boosters.md`) |
 | Serveur central : collection, pièces, boutique, tirage côté serveur | **Faite** (`docs/progression-serveur.md`) |
-| Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | À faire |
+| Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | **Faite** côté hôte/serveur (`docs/progression-parties.md`) ; interface : à brancher (section « Parties » de l'appli) |
 | Interface : deux espaces Campagne / Partie libre, boutique, collection | À faire |
 | Éditeur de deck limité à la collection | À faire |
 | Elo et classement | À faire |

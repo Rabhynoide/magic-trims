@@ -8,6 +8,7 @@ import { CentralClient, chooseBotAction, ENGINE_VERSION, GameClient, type LobbyS
 import { fakeDeck } from "../../host/test/helpers.js";
 import { ConfigError, configFromEnv } from "../src/config.js";
 import { journalConsole } from "../src/journal.js";
+import { donneesProgression } from "../src/progression.js";
 import { startServeur, type Serveur, type ServeurOptions } from "../src/serveur.js";
 
 const serveurs: Serveur[] = [];
@@ -161,6 +162,30 @@ describe("serveur unique", () => {
     serveur.store.createGroup("Les amis", { guildId: "G1" });
     const apres = await (await fetch(`${url}/api/admin/groups`, { headers: { Authorization: "Bearer cle-admin-assez-longue-pour-le-test" } })).json();
     expect(JSON.stringify(apres)).toContain("Les amis");
+  });
+
+  it("ouvre une table de Campagne seulement après le préconstruit de départ, une table à la fois", async () => {
+    const { serveur, url } = await start({ progression: donneesProgression() });
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const jeton = await membre(url, group.id, "1");
+    const auth = { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" };
+    const ouvrirCampagne = () => fetch(`${url}/api/tables`, { method: "POST", headers: auth, body: JSON.stringify({ campagne: true }) });
+    const refus = await ouvrirCampagne();
+    expect(refus.status).toBe(409);
+    expect(((await refus.json()) as { error: string }).error).toContain("préconstruit de départ");
+    const depart = serveur.store.progression!.etat("1").departs[0]!.id;
+    const dep = await fetch(`${url}/api/campagne/depart`, { method: "POST", headers: auth, body: JSON.stringify({ opId: "d1", preconId: depart }) });
+    expect(dep.status).toBe(200);
+    const ouverte = await ouvrirCampagne();
+    expect(ouverte.status).toBe(201);
+    expect(await ouverte.json()).toMatchObject({ campagne: true, existing: false });
+    expect(serveur.tables.list()[0]).toMatchObject({ campagne: true });
+    // Même membre, autre type de partie : refusé tant que la table de Campagne est ouverte.
+    const libre = await ouvrir(url, jeton);
+    expect(libre.status).toBe(409);
+    expect((await ouvrirCampagne()).status).toBe(200);
+    const liste = (await (await fetch(`${url}/api/tables`, { headers: auth })).json()) as { tables: { campagne: boolean }[] };
+    expect(liste.tables[0]!.campagne).toBe(true);
   });
 
   it("n'ouvre une table qu'à un membre du groupe, une par membre, dans la limite des tables, avec un message Discord", async () => {
