@@ -118,10 +118,10 @@ export function cadeau(): Scenario {
 /** Voltage Surge en main et un artefact en jeu : menu « en payant le coût supplémentaire facultatif ». */
 export function coutFacultatif(): Scenario {
   let g = base(2);
-  const sort = enMain(g, "p1", CARTES.voltageSurge);
-  g = mana(g, "p1", "RR");
   let artefact: string;
   ({ g, id: artefact } = enJeu(g, "p1", fakeCard("Bibelot", { typeLine: "Artifact" })));
+  const sort = enMain(g, "p1", CARTES.voltageSurge);
+  g = mana(g, "p1", "RR");
   return { game: g, ids: { sort, artefact } };
 }
 
