@@ -13,6 +13,8 @@ import { askReplacementChoice } from "../replacement.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
+import { noteFait } from "../statics-conditions-tour.js";
+import { descriptionFait } from "../reducer-instances.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
@@ -625,9 +627,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const name = cardName(g, c);
     // Le journal dit la destruction avant ses suites (aura qui tombe, capacités « dies ») : c'est l'ordre réel.
     log(g, null, `${name} est détruit(e).`);
+    const fait = { p: c.controllerId, ...descriptionFait(g, c) };
     moveCardTo(g, c.instanceId, "graveyard", "top");
     const move = [...(V.moveJournal ?? [])].reverse().find((m) => m.cardId === c.instanceId && m.from === "battlefield");
     if (move) move.destroyed = true;
+    // Cobra Trap : « a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled ».
+    noteFait(g, { k: "detruit", par: caster.id, ...fait });
     return true;
   };
   // Gary Clone : « each creature you control named ~ » : le nom de la source (201.5 : celui qu'elle a maintenant, ou en dernier).

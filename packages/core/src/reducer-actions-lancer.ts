@@ -25,12 +25,13 @@ import { TYPE_FR } from "./reducer-effets.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { emit, samePriorityUnit } from "./reducer-instances.js";
 import { checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
+import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -274,6 +275,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       // 119.7 : un coût qui fait gagner des PV à un joueur qui ne peut pas en gagner ne peut pas être payé.
       if (cantGainLife(g, lifeFoe.id) || lifeLocked(g, lifeFoe.id)) throw new ActionError(`${lifeFoe.name} ne peut pas gagner de points de vie : ce coût alternatif ne peut pas être payé.`);
     }
+    // Reverent Silence : les autres joueurs gagnent des PV ; 119.7, aucun ne doit en être empêché.
+    if (alternative && effects?.alternativeOthersLife) {
+      const bloque = g.turnOrder.map((id) => g.players[id]!).find((p) => p.id !== actor.id && !p.hasConceded && (cantGainLife(g, p.id) || lifeLocked(g, p.id)));
+      if (bloque) throw new ActionError(`${bloque.name} ne peut pas gagner de points de vie : ce coût alternatif ne peut pas être payé.`);
+    }
     if (exileColor) {
       exiled = evokeExile ? g.cards[evokeExile] : undefined;
       const colorName = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" }[exileColor] ?? exileColor;
@@ -281,6 +287,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         throw new ActionError(`Choisis une carte ${colorName} de ta main à exiler.`);
       }
     }
+    // Shoals : X est la valeur de mana de la carte exilée (« exile a blue card with mana value X from your hand »).
+    if (alternative && effects?.alternativeExileMvX && exiled && (x ?? 0) !== (g.cardData[exiled.cardId]?.manaValue ?? 0)) {
+      throw new ActionError(`X doit valoir la valeur de mana de la carte exilée (${g.cardData[exiled.cardId]?.manaValue ?? 0}).`);
+    }
+    // Gush, Sunscour, Snag, Fireblast… : les parties du coût alternatif composé, vérifiées avant tout paiement.
+    const altPaid = alternative && effects?.alternativeParts ? verifierCoutAlternatif(g, actor, card, effects.alternativeParts, altPay, cardName(g, card)) : undefined;
     // Omniscience, One with the Multiverse, Demon of Fate's Design : un coût alternatif donné par un permanent (118.9a : un seul à la fois).
     let grant: { source: CardInstance; cost: "free" | "lifeForMv" } | undefined;
     if (grantedAlt) {
@@ -712,6 +724,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (coût alternatif de ${name}).`);
     }
+    if (altPaid && effects?.alternativeParts) payerCoutAlternatif(g, actor, effects.alternativeParts, altPaid, name);
     for (const c of escalateTapped) {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
@@ -747,6 +760,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       const exiledName = cardName(g, exiled);
       moveCardTo(g, exiled.instanceId, "exile", "top");
       log(g, actor.id, `${actor.name} exile ${exiledName} de sa main ${evokeCost ? "pour l'évocation" : `(coût alternatif de ${name})`}.`);
+    }
+    if (alternative && effects?.alternativeOthersLife) {
+      for (const pid of g.turnOrder) {
+        if (pid === actor.id || g.players[pid]!.hasConceded) continue;
+        log(g, actor.id, `${actor.name} fait gagner ${effects.alternativeOthersLife} PV à ${g.players[pid]!.name} (coût alternatif de ${name}).`);
+        changeLife(g, pid, effects.alternativeOthersLife);
+      }
     }
     if (lifeFoe && effects?.alternativeOpponentLife) {
       log(g, actor.id, `${actor.name} fait gagner ${effects.alternativeOpponentLife} PV à ${lifeFoe.name} (coût alternatif de ${name}).`);

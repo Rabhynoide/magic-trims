@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -22,6 +22,23 @@ export async function chooseManaSources(view: GameView, title: string, action: G
   const picked = await ui.chooseManaSources({ title, cost: plan.cost, sources, initial: plan.sources });
   if (picked === null) return null;
   return picked.length > 0 ? picked : undefined;
+}
+
+/** Les cartes à désigner pour une partie d'un coût alternatif composé : dans la main, le cimetière ou parmi ses permanents. */
+function altPartSpec(part: AltPart): Parameters<typeof ui.chooseCards>[2] {
+  const label = `${libelleAltPart(part)} (coût alternatif)`;
+  switch (part.kind) {
+    case "exileHand":
+    case "discard":
+      return { label, hand: true, choice: true };
+    case "exileGraveyard":
+      return { label, graveyard: { types: part.type ? [part.type.toLowerCase()] : [], whose: "you" }, choice: true };
+    case "sacrifice":
+    case "bounce":
+      return { label, permanent: { ...part.filter, controller: "you" }, choice: true };
+    case "revealHand":
+      return { label, hand: true, choice: true };
+  }
 }
 
 /** « Engager pour {G} », un choix par sorte de mana que la carte peut produire. */
@@ -230,7 +247,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
-          if (hasX(f.manaCost) || kickX) {
+          // Shoals : X est la valeur de mana de la carte exilée, déduite plus bas.
+          const shoal = alternative && !!exileColor && /mana value X from your hand rather than pay/i.test((faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "");
+          if ((hasX(f.manaCost) && !shoal) || kickX) {
             const value = await ui.ask("Valeur de X", "1", "number");
             if (value === null) return;
             x = Math.max(0, Math.floor(Number(value) || 0));
@@ -390,6 +409,21 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "carte de ta main à exiler (de la bonne couleur)", hand: true, choice: true }]);
             if (!chosen) return;
             evokeExile = chosen[0]!.id;
+            if (shoal) {
+              const exiled = view.players[view.viewerId]?.zones.hand.find((c) => c.instanceId === evokeExile);
+              x = (exiled ? cardData(view, exiled)?.manaValue : undefined) ?? 0;
+            }
+          }
+          // Coût alternatif composé (Gush, Sunscour, Snag, Fireblast…) : les cartes qui paient chaque partie, dans l'ordre.
+          const altPay: string[] = [];
+          if (alternative && effects?.alternativeParts) {
+            for (const part of effects.alternativeParts) {
+              const n = altPartChoix(part);
+              if (n === 0) continue;
+              const chosen = await ui.chooseCards(cardName(view, card), id, altPartSpec(part), n, n);
+              if (!chosen) return;
+              altPay.push(...chosen);
+            }
           }
           // Invigorate : l'adversaire qui gagne les PV du coût alternatif.
           let lifeOpponent: string | undefined;
@@ -516,6 +550,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(tapCost ? { tapCost } : {}),
             ...(extraCosts.length > 0 ? { extraCosts } : {}),
             ...(altTap.length > 0 ? { altTap } : {}),
+            ...(altPay.length > 0 ? { altPay } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(castAlt ? { castAlt } : {}),
@@ -558,10 +593,13 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       else if (alt && altEffects?.overload) items.push({ label: `Lancer ${f.name} avec surcharge ${alt}`, onClick: cast(true) });
       // Éveil (Planar Outburst) : le terrain ciblé devient une créature 0/0 avec N marqueurs +1/+1.
       else if (alt && altEffects?.awaken) items.push({ label: `Lancer ${f.name} avec éveil ${altEffects.awaken} ${alt}`, onClick: cast(true) });
+      // Gush, Sunscour, Snag, Fireblast, Land Grant… : un coût alternatif composé (mana, PV, cartes à exiler, défausser, sacrifier ou renvoyer).
+      else if (alt && altEffects?.alternativeParts) items.push({ label: `Lancer ${f.name} en ${[alt !== "{0}" ? `payant ${alt}` : "", altEffects.alternativeLife ? `payant ${altEffects.alternativeLife} PV` : "", ...altEffects.alternativeParts.map(libelleAltPart)].filter(Boolean).join(" et ")} (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       // Snuff Out : 4 PV à la place du coût de mana, si l'on contrôle un Marais.
       else if (alt && altEffects?.alternativeLife) items.push({ label: `Lancer ${f.name} en payant ${altEffects.alternativeLife} PV (coût alternatif)`, onClick: cast(true) });
       // Invigorate : un adversaire gagne des PV à la place du coût de mana.
       else if (alt && altEffects?.alternativeOpponentLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOpponentLife} PV à un adversaire (coût alternatif)`, onClick: cast(true) });
+      else if (alt && altEffects?.alternativeOthersLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOthersLife} PV à chaque autre joueur (coût alternatif)`, onClick: cast(true) });
       // Force of Vigor : exiler une carte de la couleur demandée de sa main à la place du coût de mana.
       // Flare of Fortitude : sacrifier une créature à la place du coût de mana.
       else if (alt && altEffects?.alternativeTap) items.push({ label: `Lancer ${f.name} en payant ${alt} et en engageant ${altEffects.alternativeTap.count} ${permanentLabel(altEffects.alternativeTap.filter)} (coût alternatif)`, onClick: cast(true) });

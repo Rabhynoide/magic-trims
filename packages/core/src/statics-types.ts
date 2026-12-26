@@ -1031,9 +1031,11 @@ export type ConditionTour =
    * « a permanent you controlled left the battlefield this turn » (`part`, `vers` : la zone d'arrivée), « a card left your graveyard » (`cimetiere`),
    * « you sacrificed a Food » (`sacrifie`), « you put a counter on a creature » (`marqueur`)… `autre` : « another » (pas la source).
    */
-  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; min?: number; max?: number }
+  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
   /** « you've cast three or more instant and sorcery spells this turn », « you haven't cast a spell from your hand this turn », « an opponent cast a blue and/or black spell this turn ». */
   | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number; /** Ertai's Scorn : « an opponent cast two or more spells » : un seul adversaire doit atteindre le seuil. */ parJoueur?: true }
+  /** Land Grant : « you have no land cards in hand » (sous un `not`) : une carte de ce type dans la main du contrôleur. */
+  | { kind: "handHas"; cardType: string }
   /** Meute (Battle Cry Goblin) : « you attacked with creatures with total power 6 or greater this combat ». */
   | { kind: "forceAttaque"; min: number }
   /** « you have more life than an opponent », « you have more cards in hand than each opponent », « you have the most life or are tied for most life ». */

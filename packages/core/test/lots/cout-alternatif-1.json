@@ -1,0 +1,4134 @@
+{
+ "lot": "cout-alternatif-1",
+ "titre": "Coûts alternatifs conditionnels, lot 1",
+ "moteur": 254,
+ "cartes": [
+  {
+   "carte": {
+    "id": "842e7e6a-c89a-463d-a6e8-743a953c827c",
+    "oracleId": "d6d7faa8-ecc9-408b-9c46-a0f62c74f567",
+    "name": "Abolish",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "You may discard a Plains card rather than pay this spell's mana cost.\nDestroy target artifact or enchantment.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddf",
+    "collectorNumber": "29",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou enchantement",
+       "permanent": {
+        "types": [
+         "artifact",
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "discard",
+       "count": 1,
+       "subtype": "Plains"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "80dc0310-afd9-49b4-b58f-a0e91120c38c",
+    "oracleId": "ae4fe5e0-408d-4398-84d7-a901b836df2a",
+    "name": "Admiral's Order",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Raid — If you attacked this turn, you may pay {U} rather than pay this spell's mana cost.\nCounter target spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Raid"
+    ],
+    "commanderLegality": "legal",
+    "set": "rix",
+    "collectorNumber": "31",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{U}",
+     "alternativeIfCond": {
+      "kind": "player",
+      "whose": "you",
+      "stat": "attackedThisTurn",
+      "min": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8fdaedf0-c4d2-4c2c-a183-026f06f3c360",
+    "oracleId": "176508ba-c107-4694-8dd7-ea34fca3b299",
+    "name": "Allosaurus Rider",
+    "manaCost": "{5}{G}{G}",
+    "manaValue": 7,
+    "typeLine": "Creature — Elf Warrior",
+    "oracleText": "You may exile two green cards from your hand rather than pay this spell's mana cost.\nAllosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "evg",
+    "collectorNumber": "2",
+    "duelLegality": "legal",
+    "power": "1+*",
+    "toughness": "1+*"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "ptEquals",
+       "count": {
+        "kind": "sum",
+        "parts": [
+         {
+          "kind": "fixed",
+          "n": 1
+         },
+         {
+          "kind": "permanents",
+          "filter": {
+           "types": [
+            "land"
+           ],
+           "whose": "you"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "871ad2f3-1dd2-45ea-881d-529aad3b76ec",
+    "oracleId": "37162c6e-ac31-4386-9d1e-76aa66070b35",
+    "name": "Angelic Favor",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nCast this spell only during combat.\nCreate a 4/4 white Angel creature token with flying. Exile it at the beginning of the next end step.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "1",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "4",
+        "toughness": "4",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Angel"
+        ],
+        "keywords": [
+         "Flying"
+        ],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "delayedAtEnd",
+       "action": "exile"
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeTap": {
+      "filter": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [],
+       "controller": "you"
+      },
+      "count": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "67bb2ca9-32b8-442d-b6a0-d624a87f5af8",
+    "oracleId": "d412b175-2365-4b2c-a8f5-3e4e9d06280d",
+    "name": "Archive Trap",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent searched their library this turn, you may pay {0} rather than pay this spell's mana cost.\nTarget opponent mills thirteen cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "41",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": 13
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "cherche",
+      "min": 1,
+      "qui": "opponent"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b8b3ea52-2338-4499-9100-c4be73cdfc32",
+    "oracleId": "131dc114-cd48-43d9-93b3-88df85640e09",
+    "name": "Arrow Volley Trap",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If four or more creatures are attacking, you may pay {1}{W} rather than pay this spell's mana cost.\nArrow Volley Trap deals 5 damage divided as you choose among any number of target attacking creatures.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddn",
+    "collectorNumber": "71",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature attaquant(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attacking"
+       },
+       "max": 5,
+       "anyNumber": true,
+       "repeatable": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "damageDivided",
+       "from": 0,
+       "amount": 5
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{1}{W}",
+     "alternativeIfCond": {
+      "kind": "count",
+      "count": {
+       "kind": "permanents",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "attacking": true
+       }
+      },
+      "min": 4
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7f9c0792-1ff6-4c8c-b3d5-ff32644c366b",
+    "oracleId": "1221bef9-5947-4c32-a74b-b60279bb79bf",
+    "name": "Baloth Cage Trap",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent had an artifact enter the battlefield under their control this turn, you may pay {1}{G} rather than pay this spell's mana cost.\nCreate a 4/4 green Beast creature token.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mm3",
+    "collectorNumber": "120",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "4",
+        "toughness": "4",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Beast"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{1}{G}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "arrive",
+      "min": 1,
+      "filtre": {
+       "types": [
+        "artifact"
+       ],
+       "notTypes": []
+      },
+      "qui": "opponent"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8b915daa-d239-4460-bd6b-e1327fdf7f51",
+    "oracleId": "ccba143d-ed9b-4044-bdad-f010a0e38e47",
+    "name": "Blazing Shoal",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "You may exile a red card with mana value X from your hand rather than pay this spell's mana cost.\nTarget creature gets +X/+0 until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bok",
+    "collectorNumber": "96",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "x": {
+        "amount": "X",
+        "power": true,
+        "toughness": false
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeExileColor": "R",
+     "alternativeExileMvX": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "54e5e882-02d4-4d69-aabf-ae9bf31f2923",
+    "oracleId": "a9f98ad5-e8d4-4142-a19f-3368b85d1c95",
+    "name": "Bringer of the Black Dawn",
+    "manaCost": "{7}{B}{B}",
+    "manaValue": 9,
+    "typeLine": "Creature — Bringer",
+    "oracleText": "You may pay {W}{U}{B}{R}{G} rather than pay this spell's mana cost.\nTrample\nAt the beginning of your upkeep, you may pay 2 life. If you do, search your library for a card, then shuffle and put that card on top.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "43",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may pay 2 life. If you do, search your library for a card, then shuffle and put that card on top.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "search",
+          "types": [],
+          "to": "libraryTop",
+          "reveal": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payLife": 2
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "45dc82a0-f054-4614-a7b9-4c5a7c9d2a77",
+    "oracleId": "7d4676fa-4bfe-43b4-9241-c2a33214852a",
+    "name": "Bringer of the Blue Dawn",
+    "manaCost": "{7}{U}{U}",
+    "manaValue": 9,
+    "typeLine": "Creature — Bringer",
+    "oracleText": "You may pay {W}{U}{B}{R}{G} rather than pay this spell's mana cost.\nTrample\nAt the beginning of your upkeep, you may draw two cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "26",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may draw two cards.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bc208f3e-5a6a-4fae-8a7c-2bed28ad0c41",
+    "oracleId": "f0548af1-d1cc-44d1-b5a0-f013563f29de",
+    "name": "Bringer of the Green Dawn",
+    "manaCost": "{7}{G}{G}",
+    "manaValue": 9,
+    "typeLine": "Creature — Bringer",
+    "oracleText": "You may pay {W}{U}{B}{R}{G} rather than pay this spell's mana cost.\nTrample\nAt the beginning of your upkeep, you may create a 3/3 green Beast creature token.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "83",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may create a 3/3 green Beast creature token.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "3",
+           "toughness": "3",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Beast"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "16a58bb1-4c4d-41f2-9c69-d3c3a8a8ab09",
+    "oracleId": "2ac11645-1290-4026-af19-e47e59c277b2",
+    "name": "Bringer of the Red Dawn",
+    "manaCost": "{7}{R}{R}",
+    "manaValue": 9,
+    "typeLine": "Creature — Bringer",
+    "oracleText": "You may pay {W}{U}{B}{R}{G} rather than pay this spell's mana cost.\nTrample\nAt the beginning of your upkeep, you may untap target creature and gain control of it until end of turn. That creature gains haste until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "62",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may untap target creature and gain control of it until end of turn. That creature gains haste until end of turn.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "takeControl",
+          "target": 0,
+          "untap": true
+         },
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "haste"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9e5a7117-b1e2-46bd-873e-baf9d9fac009",
+    "oracleId": "d6ee95a9-e518-49fd-bc11-02453c3220cd",
+    "name": "Bringer of the White Dawn",
+    "manaCost": "{7}{W}{W}",
+    "manaValue": 9,
+    "typeLine": "Creature — Bringer",
+    "oracleText": "You may pay {W}{U}{B}{R}{G} rather than pay this spell's mana cost.\nTrample\nAt the beginning of your upkeep, you may return target artifact card from your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "5dn",
+    "collectorNumber": "7",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may return target artifact card from your graveyard to the battlefield.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de artefact de ton cimetière",
+          "graveyard": {
+           "types": [
+            "artifact"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a8954f5e-9904-426f-9b66-8cdf86438f6a",
+    "oracleId": "f3953f48-01c0-4647-9e4a-d70708d01e33",
+    "name": "Cobra Trap",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled, you may pay {G} rather than pay this spell's mana cost.\nCreate four 1/1 green Snake creature tokens.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c15",
+    "collectorNumber": "180",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 4,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Snake"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{G}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "detruit",
+      "min": 1,
+      "filtre": {
+       "types": [],
+       "notTypes": [
+        "creature"
+       ]
+      },
+      "qui": "you",
+      "par": "opponent"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "794657cd-b292-41d7-a4a6-3f3dd20dc07a",
+    "oracleId": "885630a8-c43b-4804-acd6-14a7c7321d73",
+    "name": "Dark Triumph",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "If you control a Swamp, you may sacrifice a creature rather than pay this spell's mana cost.\nCreatures you control get +2/+0 until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "55",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 2,
+       "toughness": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeSacrifice": {
+      "types": [
+       "creature"
+      ],
+      "notTypes": [],
+      "controller": "you"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f05e9a3e-8a35-4687-85cb-e31b3927a5e2",
+    "oracleId": "70486bee-6ee7-41ea-b834-8caf4699302b",
+    "name": "Daze",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "You may return an Island you control to its owner's hand rather than pay this spell's mana cost.\nCounter target spell unless its controller pays {1}.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ema",
+    "collectorNumber": "44",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0,
+       "unless": {
+        "payer": "targetController",
+        "mana": "{1}"
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "bounce",
+       "count": 1,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Island"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "da64094f-df6e-4c43-b4ae-03aab6b92816",
+    "oracleId": "38f9e766-a2ad-437b-a38c-d6f3ffd261fb",
+    "name": "Delraich",
+    "manaCost": "{6}{B}",
+    "manaValue": 7,
+    "typeLine": "Creature — Horror",
+    "oracleText": "You may sacrifice three black creatures rather than pay this spell's mana cost.\nTrample",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "133",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "57fab4fc-c8de-47ef-a717-3adb58c2f5b6",
+    "oracleId": "be465805-1a37-4212-acf1-5dfec890b338",
+    "name": "Demon of Death's Gate",
+    "manaCost": "{6}{B}{B}{B}",
+    "manaValue": 9,
+    "typeLine": "Creature — Demon",
+    "oracleText": "You may pay 6 life and sacrifice three black creatures rather than pay this spell's mana cost.\nFlying, trample",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "m11",
+    "collectorNumber": "92",
+    "duelLegality": "legal",
+    "power": "9",
+    "toughness": "9"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "055b344a-4eb1-4579-ac50-973b18e12fad",
+    "oracleId": "df197279-ddb2-4237-8bb1-8df41d3bed9e",
+    "name": "Ensnare",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nTap all creatures.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "32",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "tapAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "bounce",
+       "count": 2,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Island"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bd652205-192c-4cad-a7c9-2433d5a4febb",
+    "oracleId": "a292ca5b-2472-4b02-a26b-d1b5b717a34b",
+    "name": "Fieldmist Borderpost",
+    "manaCost": "{1}{W}{U}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "You may pay {1} and return a basic land you control to its owner's hand rather than pay this spell's mana cost.\nThis artifact enters tapped.\n{T}: Add {W} or {U}.",
+    "colors": [
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "arc",
+    "collectorNumber": "85",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a0ab67cc-b553-4451-9cda-0e5fe3303940",
+    "oracleId": "9dd7f27a-e862-47d7-9158-034cf4d353b8",
+    "name": "Fireblast",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "You may sacrifice two Mountains rather than pay this spell's mana cost.\nFireblast deals 4 damage to any target.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "119",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "sacrifice",
+       "count": 2,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Mountain"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "eb37a8bd-6b6c-47f3-b7a0-5a20fa2d507c",
+    "oracleId": "312a5a75-9b68-4e4b-97fe-3ab644e3e493",
+    "name": "Firewild Borderpost",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "You may pay {1} and return a basic land you control to its owner's hand rather than pay this spell's mana cost.\nThis artifact enters tapped.\n{T}: Add {R} or {G}.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "arb",
+    "collectorNumber": "54",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3f7b61a8-a1ff-4e2a-bc24-8990c61a5e5b",
+    "oracleId": "26640648-6400-4b80-a78b-f519ab9cd09e",
+    "name": "Flameshot",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "You may discard a Mountain card rather than pay this spell's mana cost.\nFlameshot deals 3 damage divided as you choose among one, two, or three target creatures.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "pcy",
+    "collectorNumber": "90",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damageDivided",
+       "from": 0,
+       "amount": 3
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "discard",
+       "count": 1,
+       "subtype": "Mountain"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e8b39fd6-9240-4f76-b12c-e7d9aa88f061",
+    "oracleId": "7dde4eb6-e9d7-4259-abc2-3af738e0f00f",
+    "name": "Foil",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "You may discard an Island card and another card rather than pay this spell's mana cost.\nCounter target spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "uma",
+    "collectorNumber": "55",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "discard",
+       "count": 1,
+       "subtype": "Island"
+      },
+      {
+       "kind": "discard",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9736d6f4-5ff6-4006-b45d-8e630382d160",
+    "oracleId": "4262893c-8cbe-4854-9762-b3b6b75c0e35",
+    "name": "Force of Virtue",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment",
+    "oracleText": "If it's not your turn, you may exile a white card from your hand rather than pay this spell's mana cost.\nFlash\nCreatures you control get +1/+1.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh1",
+    "collectorNumber": "10",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "52dd1712-6937-4630-b44c-952699307da4",
+    "oracleId": "c90e2db7-6973-4243-9645-265fd3bc8546",
+    "name": "Fury of the Horde",
+    "manaCost": "{5}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "You may exile two red cards from your hand rather than pay this spell's mana cost.\nUntap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddn",
+    "collectorNumber": "30",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "untapAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "attackedThisTurn": true
+       }
+      },
+      {
+       "type": "extraPhases",
+       "phases": [
+        "combat",
+        "main"
+       ],
+       "during": "main"
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "exileHand",
+       "count": 2,
+       "color": "R"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d4a3a921-3b7f-474c-b8c3-67a1a6ba5cc1",
+    "oracleId": "16d8ee99-8ec8-429f-9ba7-818a74b6f910",
+    "name": "Gush",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nDraw two cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jvc",
+    "collectorNumber": "27",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "bounce",
+       "count": 2,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Island"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "84d602f4-5876-416a-95e5-821a285358bf",
+    "oracleId": "b206d3bc-1203-4f00-997e-5da706346a24",
+    "name": "Hand of Emrakul",
+    "manaCost": "{9}",
+    "manaValue": 9,
+    "typeLine": "Creature — Eldrazi",
+    "oracleText": "You may sacrifice four Eldrazi Spawn rather than pay this spell's mana cost.\nAnnihilator 1 (Whenever this creature attacks, defending player sacrifices a permanent of their choice.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Annihilator"
+    ],
+    "commanderLegality": "legal",
+    "set": "roe",
+    "collectorNumber": "5",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Annihilator 1",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "defenderSacrifices",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8c8e6ca4-9678-4032-aca5-c74aac7cd897",
+    "oracleId": "83a71000-942b-4472-9521-0e1070a3343b",
+    "name": "Inferno Trap",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If you've been dealt damage by two or more creatures this turn, you may pay {R} rather than pay this spell's mana cost.\nInferno Trap deals 4 damage to target creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddn",
+    "collectorNumber": "67",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{R}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "degats",
+      "min": 2,
+      "qui": "you"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d6862005-32d1-473e-a28b-5dfc4b7782cd",
+    "oracleId": "e36f4649-934d-4e8a-bd5f-39f164ea6937",
+    "name": "Land Grant",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "If you have no land cards in hand, you may reveal your hand rather than pay this spell's mana cost.\nSearch your library for a Forest card, reveal that card, put it into your hand, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "255",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [
+        "forest"
+       ],
+       "to": "hand",
+       "reveal": true
+      },
+      {
+       "type": "shuffle"
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "revealHand"
+      }
+     ],
+     "alternativeIfCond": {
+      "kind": "not",
+      "cond": {
+       "kind": "handHas",
+       "cardType": "land"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fd7451cc-4126-4518-a103-2558fa81323f",
+    "oracleId": "98d790c0-985f-44a4-b247-0951beea7637",
+    "name": "Lashknife",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nEnchant creature\nEnchanted creature has first strike.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "9",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "first strike"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c0d411e1-5488-4818-95a4-9f637efb9be6",
+    "oracleId": "a9cdfb6c-6087-4b0d-b8a5-175f3546b23a",
+    "name": "Lavaball Trap",
+    "manaCost": "{6}{R}{R}",
+    "manaValue": 8,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent had two or more lands enter the battlefield under their control this turn, you may pay {3}{R}{R} rather than pay this spell's mana cost.\nDestroy two target lands. Lavaball Trap deals 4 damage to each creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "135",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       },
+       "distinct": true
+      },
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       },
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "destroy",
+       "target": 1
+      },
+      {
+       "type": "damageGroup",
+       "amount": 4,
+       "permanents": [
+        {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       ]
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{3}{R}{R}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "arrive",
+      "min": 2,
+      "filtre": {
+       "types": [
+        "land"
+       ],
+       "notTypes": []
+      },
+      "qui": "opponent"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "351aa3f2-864a-4921-a01c-8712560087bb",
+    "oracleId": "7356319d-1485-426b-80a7-9700d6684ac9",
+    "name": "Lethargy Trap",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If three or more creatures are attacking, you may pay {U} rather than pay this spell's mana cost.\nAttacking creatures get -3/-0 until end of turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "51",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attacking"
+       },
+       "keywords": [],
+       "power": -3,
+       "toughness": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{U}",
+     "alternativeIfCond": {
+      "kind": "count",
+      "count": {
+       "kind": "permanents",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "attacking": true
+       }
+      },
+      "min": 3
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3d6d91df-008b-48f2-a84f-550702fbcdb3",
+    "oracleId": "4af20f8c-2ba0-49d5-a64e-d3668cec30cd",
+    "name": "Mind Swords",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "If you control a Swamp, you may sacrifice a creature rather than pay this spell's mana cost.\nEach player exiles two cards from their hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "60",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "discardPlayers",
+       "who": "all",
+       "count": 2,
+       "exile": true
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeSacrifice": {
+      "types": [
+       "creature"
+      ],
+      "notTypes": [],
+      "controller": "you"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "56e2e8b5-660d-4469-a4fe-2367dfadb709",
+    "oracleId": "83df0f44-86ca-4adb-9f3a-da1ba6dd7a6d",
+    "name": "Mine Collapse",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "If it's your turn, you may sacrifice a Mountain rather than pay this spell's mana cost.\nMine Collapse deals 5 damage to target creature or planeswalker.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "135",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeSacrifice": {
+      "types": [
+       "land"
+      ],
+      "notTypes": [],
+      "controller": "you",
+      "subtype": "Mountain"
+     },
+     "alternativeIfCond": {
+      "kind": "self",
+      "state": "yourTurn"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5d0588a8-6039-42d6-98ee-8fea16f63e88",
+    "oracleId": "1499af11-274f-4f8d-b0b6-20e1693ebab7",
+    "name": "Mistvein Borderpost",
+    "manaCost": "{1}{U}{B}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "You may pay {1} and return a basic land you control to its owner's hand rather than pay this spell's mana cost.\nThis artifact enters tapped.\n{T}: Add {U} or {B}.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "arc",
+    "collectorNumber": "90",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f246e128-0a43-478a-a232-51020fab76d5",
+    "oracleId": "1c2117d5-4600-489c-be5b-dc0ed69b30ca",
+    "name": "Mogg Alarm",
+    "manaCost": "{1}{R}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "You may sacrifice two Mountains rather than pay this spell's mana cost.\nCreate two 1/1 red Goblin creature tokens.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "93",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 2,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "R"
+        ],
+        "subtypes": [
+         "Goblin"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "sacrifice",
+       "count": 2,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Mountain"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8dee4c4e-9505-43e5-88af-db5f9e56a749",
+    "oracleId": "c8fedb0e-27d5-4fae-8058-3e9666a9661d",
+    "name": "Needlebite Trap",
+    "manaCost": "{5}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent gained life this turn, you may pay {B} rather than pay this spell's mana cost.\nTarget player loses 5 life and you gain 5 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "105",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "life",
+       "who": {
+        "target": 0
+       },
+       "amount": -5
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 5
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{B}",
+     "alternativeIfCond": {
+      "kind": "player",
+      "whose": "opponent",
+      "stat": "lifeGainedThisTurn",
+      "min": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a05215bb-dbf8-4b11-9dbd-dcd3caa167b4",
+    "oracleId": "1c6f95fd-f8d0-4d22-aa21-29e5c70b2f85",
+    "name": "Nemesis Trap",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If a white creature is attacking, you may pay {B}{B} rather than pay this spell's mana cost.\nExile target attacking creature. Create a token that's a copy of that creature. Exile it at the beginning of the next end step.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmd",
+    "collectorNumber": "91",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature attaquant(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attacking"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "copyEventCard"
+      },
+      {
+       "type": "delayedAtEnd",
+       "action": "exile"
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{B}{B}",
+     "alternativeIfCond": {
+      "kind": "count",
+      "count": {
+       "kind": "permanents",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "attacking": true,
+        "colors": [
+         "W"
+        ]
+       }
+      },
+      "min": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9472cd09-0b0a-49c9-ab10-ec5b73ddb74b",
+    "oracleId": "2aa0e0e5-cb6d-4518-8eff-d29f935486e0",
+    "name": "Nourishing Shoal",
+    "manaCost": "{X}{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.\nYou gain X life.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "uma",
+    "collectorNumber": "175",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "life",
+       "who": "you",
+       "amount": "X"
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeExileColor": "G",
+     "alternativeExileMvX": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "754ae359-363b-456a-bbca-52fbfbaa86b8",
+    "oracleId": "61eacaab-625b-499c-8602-f37ad5dda138",
+    "name": "Orim's Cure",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nPrevent the next 4 damage that would be dealt to any target this turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "33",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "next": 4,
+       "to": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeTap": {
+      "filter": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [],
+       "controller": "you"
+      },
+      "count": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f43c30d9-23a5-4872-925d-3427f5f57995",
+    "oracleId": "05079cee-b190-42d7-b59f-130cb545cab7",
+    "name": "Outbreak",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "You may discard a Swamp card rather than pay this spell's mana cost.\nChoose a creature type. All creatures of that type get -1/-1 until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "pcy",
+    "collectorNumber": "71",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "chosenType": "is"
+       },
+       "keywords": [],
+       "power": -1,
+       "toughness": -1
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "discard",
+       "count": 1,
+       "subtype": "Swamp"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "03b6dc43-62d3-4572-a2e1-b0e67dcc21c7",
+    "oracleId": "f037b319-e559-42ad-bcfe-d43d07ce05e7",
+    "name": "Permafrost Trap",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent had a green creature enter the battlefield under their control this turn, you may pay {U} rather than pay this spell's mana cost.\nTap up to two target creatures. Those creatures don't untap during their controller's next untap step.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "34",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "tap",
+       "target": 1
+      },
+      {
+       "type": "noUntap",
+       "on": {
+        "target": 0
+       }
+      },
+      {
+       "type": "noUntap",
+       "on": {
+        "target": 1
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{U}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "arrive",
+      "min": 1,
+      "filtre": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [],
+       "colors": [
+        "G"
+       ]
+      },
+      "qui": "opponent"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "109a4596-552a-45dc-88a6-41810d078d66",
+    "oracleId": "26e75f0b-3a02-4989-8429-b6276e98ac33",
+    "name": "Pitfall Trap",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If exactly one creature is attacking, you may pay {W} rather than pay this spell's mana cost.\nDestroy target attacking creature without flying.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mm3",
+    "collectorNumber": "18",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature attaquant(e) sans vol",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "withoutKeyword": "flying",
+        "state": "attacking"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{W}",
+     "alternativeIfCond": {
+      "kind": "count",
+      "count": {
+       "kind": "permanents",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "attacking": true
+       }
+      },
+      "min": 1,
+      "max": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "afbbc44d-60fb-45fc-a588-14aab0340134",
+    "oracleId": "d403d1f3-5a92-4f4c-aff2-cff6a0b3b1ec",
+    "name": "Pulverize",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "You may sacrifice two Mountains rather than pay this spell's mana cost.\nDestroy all artifacts.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "207",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "sacrifice",
+       "count": 2,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Mountain"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7fc0ff04-43e7-4a0d-b7e2-8bab72cc6cc0",
+    "oracleId": "2731c237-eda1-4b74-a294-502d574f4435",
+    "name": "Ramosian Rally",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nCreatures you control get +1/+1 until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "38",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeTap": {
+      "filter": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [],
+       "controller": "you"
+      },
+      "count": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ce0fae06-1a93-43ac-a349-f3719e60076e",
+    "oracleId": "e0bea449-7601-48ee-a522-f1bbe6905f6d",
+    "name": "Ravenous Trap",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent had three or more cards put into their graveyard from anywhere this turn, you may pay {0} rather than pay this spell's mana cost.\nExile target player's graveyard.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "2xm",
+    "collectorNumber": "103",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileGraveyard",
+       "who": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "player",
+      "whose": "opponent",
+      "stat": "cardsToGraveyardThisTurn",
+      "min": 3
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bcdceb36-fd36-4315-8ebe-9b8fc3777428",
+    "oracleId": "0fc0554d-da45-49d2-941b-3f6c6458e823",
+    "name": "Refraction Trap",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent cast a red instant or sorcery spell this turn, you may pay {W} rather than pay this spell's mana cost.\nPrevent the next 3 damage that a source of your choice would deal to you and/or permanents you control this turn. If damage is prevented this way, Refraction Trap deals that much damage to any target.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "17",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "next": 3,
+       "to": {
+        "you": true,
+        "creatures": {
+         "types": [],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "by": {
+        "chosen": {}
+       },
+       "then": [
+        {
+         "type": "damage",
+         "target": 0,
+         "amount": "event"
+        }
+       ]
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{W}",
+     "alternativeIfCond": {
+      "kind": "sortsLances",
+      "qui": "opponent",
+      "couleurs": [
+       "R"
+      ],
+      "types": [
+       "instant",
+       "sorcery"
+      ],
+      "min": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b82d3432-2167-4a65-8221-cb7b338e60d0",
+    "oracleId": "e670d1c9-5e28-4df8-aad9-d08d19dc74e9",
+    "name": "Reverent Silence",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "If you control a Forest, rather than pay this spell's mana cost, you may have each other player gain 6 life.\nDestroy all enchantments.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "111",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeOthersLife": 6,
+     "alternativeIfControls": {
+      "types": [
+       "land"
+      ],
+      "notTypes": [],
+      "controller": "you",
+      "subtype": "Forest"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5d782375-9192-4ed0-bd79-f3404e5a1b01",
+    "oracleId": "15df3467-c67e-4ae2-9e6f-ffb6ad288a5a",
+    "name": "Ricochet Trap",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent cast a blue spell this turn, you may pay {R} rather than pay this spell's mana cost.\nChange the target of target spell with a single target.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "87",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort à cible unique",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       },
+       "singleTarget": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "changeTargets",
+       "target": 0,
+       "mustChange": true
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{R}",
+     "alternativeIfCond": {
+      "kind": "sortsLances",
+      "qui": "opponent",
+      "couleurs": [
+       "U"
+      ],
+      "min": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e2ceff22-0270-4c9d-9ae2-f40a7047335b",
+    "oracleId": "259efd92-416e-42d9-b501-ac1338fd35fc",
+    "name": "Runeflare Trap",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent drew three or more cards this turn, you may pay {R} rather than pay this spell's mana cost.\nRuneflare Trap deals damage to target player equal to the number of cards in that player's hand.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "146",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": {
+        "q": {
+         "handOf": 0
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{R}",
+     "alternativeIfCond": {
+      "kind": "player",
+      "whose": "opponent",
+      "stat": "drawnThisTurn",
+      "min": 3
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7175febd-ae8e-4945-91ab-b6c67c40f04b",
+    "oracleId": "823cd586-92db-4e44-ba1f-394b2404cafc",
+    "name": "Salvage Titan",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Artifact Creature — Golem",
+    "oracleText": "You may sacrifice three artifacts rather than pay this spell's mana cost.\nExile three artifact cards from your graveyard: Return this card from your graveyard to your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "2xm",
+    "collectorNumber": "104",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Exile three artifact cards from your graveyard: Return this card from your graveyard to your hand.",
+       "costText": "Exile three artifact cards from your graveyard",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "exileFromGraveyard": {
+         "count": 3,
+         "filter": {
+          "types": [
+           "artifact"
+          ],
+          "whose": "you"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "78ca16f8-336a-444b-9f78-e97a3f20a3bc",
+    "oracleId": "9937dae8-e639-46ad-849b-7e7be93bbbad",
+    "name": "Shining Shoal",
+    "manaCost": "{X}{W}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "You may exile a white card with mana value X from your hand rather than pay this spell's mana cost.\nThe next X damage that a source of your choice would deal to you and/or creatures you control this turn is dealt to any target instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bok",
+    "collectorNumber": "21",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "redirectDamage",
+       "spec": {
+        "next": "X",
+        "to": {
+         "you": true,
+         "creatures": true
+        },
+        "by": {
+         "chosen": {}
+        },
+        "dest": {
+         "target": 0
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeExileColor": "W",
+     "alternativeExileMvX": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d92f4129-19fc-4ee9-9e3d-77fcf1563e4b",
+    "oracleId": "2da8e9d6-e8a8-46a5-a478-3e81098d2a08",
+    "name": "Sickening Shoal",
+    "manaCost": "{X}{B}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "You may exile a black card with mana value X from your hand rather than pay this spell's mana cost.\nTarget creature gets -X/-X until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "bok",
+    "collectorNumber": "82",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "x": {
+        "amount": "-X",
+        "power": true,
+        "toughness": true
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeExileColor": "B",
+     "alternativeExileMvX": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9d15f7b5-5070-4742-a05c-623822d874fb",
+    "oracleId": "e02164ba-34f8-4a5f-a05b-dd3ef3f8ceae",
+    "name": "Sivvi's Valor",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "If you control a Plains, you may tap an untapped creature you control rather than pay this spell's mana cost.\nAll damage that would be dealt to target creature this turn is dealt to you instead.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "22",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "redirectDamage",
+       "spec": {
+        "to": {
+         "target": 0
+        },
+        "dest": {
+         "you": true
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeTap": {
+      "filter": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [],
+       "controller": "you"
+      },
+      "count": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a558c4f5-a716-4e46-9234-5f84f1bd57aa",
+    "oracleId": "fbd71691-d0fd-4842-913b-fe6096d509a3",
+    "name": "Skyshroud Cutter",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Beast",
+    "oracleText": "If you control a Forest, rather than pay this spell's mana cost, you may have each other player gain 5 life.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nem",
+    "collectorNumber": "118",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "def592b9-9d8b-4e2d-9b52-e1bc9f4bd019",
+    "oracleId": "66ce0ae5-7000-4e4a-891f-f571f0e58cd7",
+    "name": "Slingbow Trap",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If a black creature with flying is attacking, you may pay {G} rather than pay this spell's mana cost.\nDestroy target attacking creature with flying.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "111",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature attaquant(e) avec vol",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "withKeyword": "flying",
+        "state": "attacking"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{G}",
+     "alternativeIfCond": {
+      "kind": "count",
+      "count": {
+       "kind": "permanents",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "all",
+        "attacking": true,
+        "colors": [
+         "B"
+        ],
+        "withKeyword": {
+         "keywords": [
+          "Flying"
+         ]
+        }
+       }
+      },
+      "min": 1
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7401df8b-23e7-4485-9ed4-70118a66feed",
+    "oracleId": "feb5e9a9-500a-4f20-881d-c97d052953ce",
+    "name": "Snag",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "You may discard a Forest card rather than pay this spell's mana cost.\nPrevent all combat damage that would be dealt by unblocked creatures this turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "pcy",
+    "collectorNumber": "124",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "combat": true,
+       "by": {
+        "creatures": {
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "state": "unblocked"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "discard",
+       "count": 1,
+       "subtype": "Forest"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4b14b97d-122b-453a-9e5f-129404f96440",
+    "oracleId": "be979bfc-998d-43d5-a7a4-44548d9a14c4",
+    "name": "Soul Spike",
+    "manaCost": "{5}{B}{B}",
+    "manaValue": 7,
+    "typeLine": "Instant",
+    "oracleText": "You may exile two black cards from your hand rather than pay this spell's mana cost.\nSoul Spike deals 4 damage to any target and you gain 4 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "csp",
+    "collectorNumber": "70",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 4
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "exileHand",
+       "count": 2,
+       "color": "B"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "58e64a8e-84b1-416c-9fa7-8b10130dc9e9",
+    "oracleId": "69eeee95-cc69-41d1-833b-8895ef72df82",
+    "name": "Spinning Darkness",
+    "manaCost": "{4}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "You may exile the top three black cards of your graveyard rather than pay this spell's mana cost.\nSpinning Darkness deals 3 damage to target nonblack creature. You gain 3 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wth",
+    "collectorNumber": "81",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature non-noire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "notColors": [
+         "B"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 3
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 3
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "exileGraveyard",
+       "count": 3,
+       "top": true,
+       "color": "B"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0af326f4-2eaa-44d1-b8d6-2e835f3850b7",
+    "oracleId": "b6b4c459-9c8b-4b95-8706-05d972b8daea",
+    "name": "Stalwart Valkyrie",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Angel Warrior",
+    "oracleText": "You may pay {1}{W} and exile a creature card from your graveyard rather than pay this spell's mana cost.\nFlying",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "258",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "55b71fb4-27ea-4846-87e4-efd2190faf36",
+    "oracleId": "2faa8dc1-0370-458c-9aef-44f81a9b5cd5",
+    "name": "Summoning Trap",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If a creature spell you cast this turn was countered by a spell or ability an opponent controlled, you may pay {0} rather than pay this spell's mana cost.\nLook at the top seven cards of your library. You may put a creature card from among them onto the battlefield. Put the rest on the bottom of your library in any order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mm3",
+    "collectorNumber": "139",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "digPicks",
+       "count": 7,
+       "reveal": false,
+       "picks": [
+        {
+         "types": [
+          "creature"
+         ],
+         "to": "battlefield"
+        }
+       ],
+       "rest": "bottom"
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "contre",
+      "min": 1,
+      "filtre": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": []
+      },
+      "qui": "you",
+      "par": "opponent"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "44c726db-a30a-4e76-9fbf-ec6d5cd7a1ba",
+    "oracleId": "155f14dd-1516-4b9f-ae39-0a6172c69a66",
+    "name": "Sunscour",
+    "manaCost": "{5}{W}{W}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "You may exile two white cards from your hand rather than pay this spell's mana cost.\nDestroy all creatures.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "csp",
+    "collectorNumber": "19",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "exileHand",
+       "count": 2,
+       "color": "W"
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c12a0717-e9ea-4be3-a29f-179671ed4489",
+    "oracleId": "615a149a-2869-4b18-bbbe-9ec1825049d7",
+    "name": "Thwart",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "You may return three Islands you control to their owner's hand rather than pay this spell's mana cost.\nCounter target spell.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "108",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "bounce",
+       "count": 3,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Island"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f68fd547-59fb-41e6-be55-1ec17fe2840b",
+    "oracleId": "513ad32a-2887-4825-adad-86a87cf1d2cb",
+    "name": "Tidal Bore",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "You may return an Island you control to its owner's hand rather than pay this spell's mana cost.\nYou may tap or untap target creature.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "109",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "tapOrUntap",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{0}",
+     "alternativeParts": [
+      {
+       "kind": "bounce",
+       "count": 1,
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "subtype": "Island"
+       }
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "75ad0cc1-66bd-43c3-a296-c36cf9a64e85",
+    "oracleId": "3f65d1f8-3e46-4e3d-b087-5496a4106e4e",
+    "name": "Veinfire Borderpost",
+    "manaCost": "{1}{B}{R}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "You may pay {1} and return a basic land you control to its owner's hand rather than pay this spell's mana cost.\nThis artifact enters tapped.\n{T}: Add {B} or {R}.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "arb",
+    "collectorNumber": "48",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fc9c9158-faed-42ae-9f6b-71dee49ff79f",
+    "oracleId": "990cd7de-66a2-4def-bf00-390b2682e995",
+    "name": "Vine Dryad",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Dryad",
+    "oracleText": "You may exile a green card from your hand rather than pay this spell's mana cost.\nFlash\nForestwalk (This creature can't be blocked as long as defending player controls a Forest.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Landwalk",
+     "Forestwalk",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "284",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0d828c7c-4e55-40be-a96f-48101e407aef",
+    "oracleId": "1bd26692-c030-4493-883e-2d26b3a1d025",
+    "name": "Whiplash Trap",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Instant — Trap",
+    "oracleText": "If an opponent had two or more creatures enter the battlefield under their control this turn, you may pay {U} rather than pay this spell's mana cost.\nReturn two target creatures to their owners' hands.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c20",
+    "collectorNumber": "127",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "bounce",
+       "target": 1
+      }
+     ],
+     "unknown": [],
+     "alternativeCost": "{U}",
+     "alternativeIfCond": {
+      "kind": "journal",
+      "fait": "arrive",
+      "min": 2,
+      "filtre": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": []
+      },
+      "qui": "opponent"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "90a788e7-f3c8-41cc-9f1a-2e9f58aabc0e",
+    "oracleId": "b8141489-00fa-4aba-85d0-4c883196fece",
+    "name": "Wildfield Borderpost",
+    "manaCost": "{1}{G}{W}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "You may pay {1} and return a basic land you control to its owner's hand rather than pay this spell's mana cost.\nThis artifact enters tapped.\n{T}: Add {G} or {W}.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "arb",
+    "collectorNumber": "80",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "880fc139-4200-483f-bdb1-dc9ef32d63a5",
+    "oracleId": "89b07037-64df-4e66-acd8-87d97df61e3a",
+    "name": "Zahid, Djinn of the Lamp",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Djinn",
+    "oracleText": "You may pay {3}{U} and tap an untapped artifact you control rather than pay this spell's mana cost.\nFlying",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "136",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}
