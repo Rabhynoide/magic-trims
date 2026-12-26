@@ -37,6 +37,7 @@ import {
   type AppVersion,
   randomSeed,
   type CardData,
+  type IssueCampagne,
   type CardVerifier,
   type ClientMessage,
   type GameActionRecord,
@@ -60,6 +61,7 @@ import {
   TranslationPool,
   type SignalTarget,
 } from "@magic-trims/core";
+import { resultatCampagne, type OptionsCampagne, type ResultatCampagne } from "./campagne.js";
 
 /** Nombre d'entrées du journal envoyées à chaque mise à jour (tout le journal au premier envoi d'une connexion). */
 const LOG_WINDOW = 150;
@@ -84,6 +86,8 @@ export interface GameRecord {
   elapsedMs: number;
   /** Le résultat a déjà été remis à `onGameOver` (ou à `onBotGame`). */
   reported?: boolean;
+  /** Partie Campagne : résultat déclaré au serveur (`paiements` : ce qu'il a versé ; absent tant que ce n'est pas fait). */
+  campagne?: { resultat: ResultatCampagne; gains?: { playerId: PlayerId; issue: IssueCampagne; pieces: number }[] };
   /** Un instantané au début de chaque tour (analyse des parties). */
   timeline?: TurnSnapshot[];
   /** État juste après la mise en place et version du moteur : de quoi revoir la partie (`GameLogFile.start`). */
@@ -191,8 +195,15 @@ export interface GameHostOptions {
    * vérification (tests, serveur en ligne de commande). Jamais appliqué au deck de l'hôte ni à ses bots.
    */
   cardVerifier?: CardVerifier;
+  /**
+   * Table Campagne du serveur en ligne : vérification des decks contre la collection et déclaration du résultat
+   * (`campagne.ts`). La table est alors créée avec `config.campagne`.
+   */
+  campaign?: OptionsCampagne;
   /** Tables du serveur en ligne : le deck de l'hôte de la table est vérifié comme les autres (personne n'y est l'arbitre). */
   verifyHostDeck?: boolean;
+  /** Délai avant de réessayer de verser les gains Campagne (30 s par défaut ; tests). */
+  campaignRetryMs?: number;
   /**
    * Tables du serveur en ligne : le serveur ne fait pas réfléchir les bots (décision du user, trop de CPU). Chaque
    * fois que la partie attend un bot, il envoie à l'appli d'un joueur connecté (le pilote : le créateur de la table
@@ -284,6 +295,7 @@ export class GameHost {
   private voteTimer: ReturnType<typeof setTimeout> | null = null;
   /** Partie arrêtée par vote : plus rien n'est accepté. */
   private endedByVote = false;
+  private campaignTimer: ReturnType<typeof setTimeout> | null = null;
   /** Fin de partie : joueurs qui ont demandé la revanche. */
   private readonly rematchVotes = new Set<PlayerId>();
   /** Membres retirés du salon par l'hôte (tables en ligne) : ils ne peuvent pas revenir. */
@@ -294,6 +306,7 @@ export class GameHost {
   constructor(private readonly options: GameHostOptions) {
     this.hostKey = options.hostKey;
     this.currentGameId = options.gameId ?? randomUUID();
+    if (options.campaign) this.config = { mode: "freeForAll", campagne: true, allowIllegalDecks: false };
   }
 
   /** Identifiant de la partie en cours (une revanche en ouvre une nouvelle). */
@@ -316,6 +329,7 @@ export class GameHost {
     host.scheduleBots();
     host.updateClock(null);
     host.reviewAbsences();
+    host.retryCampaign();
     return host;
   }
 
@@ -513,6 +527,8 @@ export class GameHost {
     conn.send({ type: "welcome", playerId: player.id, token: player.token, isHost: player.isHost });
     this.broadcastLobby();
     if (this.game) this.sendState(player);
+    const gains = this.record?.campagne?.gains;
+    if (gains) this.sendTo(player, { type: "campaignGains", gameId: this.record!.campagne!.resultat.id, gains });
     if (this.deadline !== null) this.sendTo(player, { type: "clock", clock: this.clockState() });
     for (const [lang, cards] of this.translations.byLang()) {
       for (const chunk of chunkTranslations(cards)) this.sendTo(player, { type: "translations", lang, cards: chunk });
@@ -585,6 +601,7 @@ export class GameHost {
     if (schemeProblem) throw new HostError(schemeProblem);
     assertPlayable(deck);
     this.assertBracket(deck);
+    this.assertCampaignDeck(player, [...deck.commanders, ...deck.cards.map((e) => e.card), ...(schemes ?? [])]);
     const verifier = this.options.cardVerifier;
     if (!verifier || (player.isHost && !this.options.verifyHostDeck)) return this.storeDeck(player, deck, schemes);
     // Les cartes d'un autre joueur sont comparées à Scryfall avant d'être acceptées ; une seule
@@ -695,6 +712,17 @@ export class GameHost {
       });
   }
 
+  /** Table Campagne : les cartes d'un humain doivent être dans sa collection (vérifié par le serveur central). */
+  private assertCampaignDeck(player: HostedPlayer, cards: CardData[]): void {
+    const campaign = this.options.campaign;
+    if (!campaign || !this.config.campagne || player.isBot || !player.account) return;
+    const manquantes = campaign.cartesManquantes(player.account, cards.map((c) => c.name));
+    if (manquantes === null) throw new HostError("Choisis d'abord ton préconstruit de départ dans la Campagne.");
+    if (manquantes.length > 0) {
+      throw new HostError(`Cartes absentes de ta collection : ${manquantes.slice(0, 10).join(", ")}${manquantes.length > 10 ? "…" : ""}`);
+    }
+  }
+
   /** Refuse un deck estimé au-dessus de la tranche maximale de la table. */
   private assertBracket(deck: ResolvedDeck): void {
     const problem = bracketLimitProblem(deckBracket(deck).bracket, this.config.maxBracket);
@@ -714,6 +742,14 @@ export class GameHost {
     this.assertHost(player);
     this.assertLobby();
     if (!config || !(config.mode in GAME_MODES)) throw new HostError("Mode de jeu inconnu.");
+    // Table Campagne : le type de partie ne se change pas, les decks non légaux et le tirage au sort restent refusés.
+    config = { ...config };
+    delete config.campagne;
+    if (this.options.campaign) {
+      config.campagne = true;
+      config.allowIllegalDecks = false;
+      delete config.randomDecks;
+    }
     if (config.turnTimerSeconds !== undefined && !isValidTurnTimer(config.turnTimerSeconds)) {
       throw new HostError("Chrono de réflexion invalide.");
     }
@@ -1099,6 +1135,8 @@ export class GameHost {
     this.voteTimer = null;
     if (this.clockTimer) clearTimeout(this.clockTimer);
     this.clockTimer = null;
+    if (this.campaignTimer) clearTimeout(this.campaignTimer);
+    this.campaignTimer = null;
   }
 
   // -------------------------------------------------------------------------
@@ -1186,6 +1224,7 @@ export class GameHost {
     const decided: DisconnectChoice | null = count("terminer") * 2 > voters ? "terminer" : count("attendre") * 2 >= voters ? "attendre" : null;
     if (!decided) return false;
     const absentNames = vote.absent.map((id) => this.player(id)?.name ?? id);
+    const absentIds = new Set(vote.absent);
     this.vote = null;
     this.broadcast({ type: "vote", vote: null, decided });
     if (decided === "attendre") {
@@ -1197,6 +1236,7 @@ export class GameHost {
     this.stopBots();
     this.deadline = null;
     this.broadcast({ type: "clock", clock: null });
+    this.settleCampaign(null, absentIds);
     this.options.disconnectVote?.onEnd(absentNames);
     return true;
   }
@@ -1552,12 +1592,63 @@ export class GameHost {
     }
   }
 
+  /**
+   * Table Campagne : déclare le résultat au serveur (une seule fois par partie) et verse les gains. `vainqueurs`
+   * nul : partie arrêtée par vote, `absents` = joueurs partis. Voir `resultatCampagne` pour les issues.
+   */
+  private settleCampaign(vainqueurs: PlayerId[] | null, absents: ReadonlySet<PlayerId> = new Set()): void {
+    const game = this.game;
+    const record = this.record;
+    if (!this.options.campaign || !this.config.campagne || !game || !record || record.campagne) return;
+    record.campagne = { resultat: resultatCampagne(this.gameId, game, this.players, vainqueurs, absents) };
+    this.changed();
+    this.payCampaign();
+  }
+
+  /** Verse les gains ; si le serveur est momentanément injoignable, réessaie toutes les 30 s (et à la reprise de la table). */
+  private payCampaign(): void {
+    const campaign = this.options.campaign;
+    const state = this.record?.campagne;
+    if (!campaign || !state || state.gains) return;
+    if (this.campaignTimer) clearTimeout(this.campaignTimer);
+    this.campaignTimer = null;
+    try {
+      const paiements = campaign.declarer(state.resultat);
+      state.gains = state.resultat.joueurs.map((j) => ({
+        playerId: j.playerId,
+        issue: j.issue,
+        pieces: paiements.find((p) => p.account === j.account)?.pieces ?? 0,
+      }));
+    } catch {
+      this.campaignTimer = setTimeout(() => {
+        this.campaignTimer = null;
+        this.payCampaign();
+      }, this.options.campaignRetryMs ?? 30_000);
+      this.campaignTimer.unref?.();
+      return;
+    }
+    this.broadcast({ type: "campaignGains", gameId: state.resultat.id, gains: state.gains });
+    this.changed();
+  }
+
+  /** Gains pas encore versés (serveur injoignable) : la table ne doit pas être supprimée. */
+  get campaignPending(): boolean {
+    const state = this.record?.campagne;
+    return !!state && !state.gains;
+  }
+
+  private retryCampaign(): void {
+    if (this.campaignPending) this.payCampaign();
+  }
+
   /** Quand la partie a un vainqueur, remet le résultat et le journal à `onGameOver` (une seule fois). */
   private checkGameOver(): void {
     const game = this.game;
     const record = this.record;
-    if (!game || !record || record.reported) return;
+    if (!game || !record) return;
     const outcome = evaluateOutcome(game);
+    if (outcome.winners) this.settleCampaign(outcome.winners);
+    if (record.reported) return;
     if (!outcome.winners) return;
     // Contre des bots : journal local pour l'analyse, jamais dans l'historique du groupe.
     if (this.players.some((p) => p.isBot)) {

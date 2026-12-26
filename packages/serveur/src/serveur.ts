@@ -3,13 +3,13 @@ import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { announceGame, announceTable, CentralStore, createHandler, nodeSql, serveCentral, type HandlerOptions } from "@magic-trims/central";
 import { ENGINE_VERSION, PROTOCOL_VERSION, type CardVerifier } from "@magic-trims/core";
-import { packGameLog, startHeartbeat, WS_SERVER_OPTIONS, type GameReport } from "@magic-trims/host";
+import { packGameLog, startHeartbeat, WS_SERVER_OPTIONS, type GameReport, type OptionsCampagne } from "@magic-trims/host";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { ServeurConfig } from "./config.js";
 import { journalMuet, type Journal } from "./journal.js";
 import { scryfallDeFond, TraductionsDeFond, type SourceCartes } from "./traductions.js";
 import type { ListePrecons } from "./precons.js";
-import { TableFullError, TableManager, type TableInfo, type TableManagerOptions } from "./tables.js";
+import { TableConflictError, TableFullError, TableManager, type TableInfo, type TableManagerOptions } from "./tables.js";
 import { createAdmin } from "./admin.js";
 import { MiseAJour, registreGhcr, watchtower, type Declencheur, type MiseAJourOptions, type SourceVersions } from "./mise-a-jour.js";
 import { RelaisGithub } from "./relais-github.js";
@@ -111,7 +111,32 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     if (isNew) void announceGame(handlerOptions, groupName(table.groupId), report.summary);
   };
 
+  /** Parties Campagne : les decks sont vérifiés contre la collection et les gains versés par le serveur central (même processus). */
+  const campaign: OptionsCampagne | undefined = store.progression
+    ? {
+        cartesManquantes: (membre, noms) => {
+          const compte = store.discordIdOf(membre);
+          const prog = store.progression!;
+          if (!compte || !prog.etat(compte).commence) return null;
+          return prog.cartesManquantes(compte, noms);
+        },
+        declarer: (resultat) => {
+          const prog = store.progression!;
+          const comptes = new Map(resultat.joueurs.map((j) => [j.account, store.discordIdOf(j.account)]));
+          const gains = prog.verserGains({
+            id: resultat.id,
+            // L'écart Elo viendra avec l'Elo (étape suivante) : sans lui, le tarif de base.
+            joueurs: resultat.joueurs.flatMap((j) => (comptes.get(j.account) ? [{ discordId: comptes.get(j.account)!, issue: j.issue }] : [])),
+            bots: resultat.bots,
+          });
+          log("info", "Gains de Campagne versés", { partie: resultat.id, joueurs: gains.length });
+          return resultat.joueurs.map((j) => ({ account: j.account, pieces: gains.find((g) => g.discordId === comptes.get(j.account))?.pieces ?? 0 }));
+        },
+      }
+    : undefined;
+
   const tables = new TableManager({
+    ...(campaign ? { campaign } : {}),
     dir: join(options.dataDir, "tables"),
     maxTables: options.maxTables,
     log,
@@ -172,18 +197,18 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     return token ? store.authenticate(token) : null;
   };
 
-  /** Version du moteur annoncée par l'appli dans le corps de `POST /api/tables` (absente d'une appli ancienne). */
-  async function readEngine(req: IncomingMessage): Promise<number | undefined> {
+  /** Corps de `POST /api/tables` : version du moteur de l'appli (absente d'une appli ancienne) et type de partie. */
+  async function readTableRequest(req: IncomingMessage): Promise<{ engine: number | undefined; campagne: boolean }> {
     let raw = "";
     for await (const chunk of req) {
       raw += String(chunk);
-      if (raw.length > 4096) return undefined;
+      if (raw.length > 4096) return { engine: undefined, campagne: false };
     }
     try {
-      const engine = (JSON.parse(raw) as { engine?: unknown })?.engine;
-      return typeof engine === "number" && Number.isInteger(engine) ? engine : undefined;
+      const body = JSON.parse(raw) as { engine?: unknown; campagne?: unknown };
+      return { engine: typeof body?.engine === "number" && Number.isInteger(body.engine) ? body.engine : undefined, campagne: body?.campagne === true };
     } catch {
-      return undefined;
+      return { engine: undefined, campagne: false };
     }
   }
 
@@ -233,6 +258,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
           ...(t.maxBracket !== undefined ? { maxBracket: t.maxBracket } : {}),
           started: t.started,
           finished: t.finished,
+          campagne: t.campagne,
           spectators: t.spectators,
           mine: t.creatorId === auth.member.id,
           seated: t.players.some((p) => p.account === auth.member.id),
@@ -240,20 +266,26 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
       });
     }
     if (req.method === "POST") {
-      const versionProblem = engineProblem(await readEngine(req));
+      const request = await readTableRequest(req);
+      const versionProblem = engineProblem(request.engine);
       if (versionProblem) return sendJson(res, 409, { error: versionProblem, engine: ENGINE_VERSION });
       const own = tables.list(auth.group.id).find((t) => t.creatorId === auth.member.id && !t.finished);
       const blocked = miseAJour.creationBloquee;
       if (blocked && (!own || miseAJour.entreeBloquee)) return sendJson(res, 503, { error: blocked, maintenance: true });
       try {
-        const { id, existing } = tables.create(auth.group.id, auth.member);
+        if (request.campagne) {
+          const compte = store.discordIdOf(auth.member.id);
+          if (!compte || !store.progression?.etat(compte).commence) return sendJson(res, 409, { error: "Choisis d'abord ton préconstruit de départ dans la Campagne." });
+        }
+        const { id, existing } = tables.create(auth.group.id, auth.member, request.campagne);
         if (!existing) {
           log("info", "Table demandée", { table: id, groupe: auth.group.id });
           void announceTable(handlerOptions, auth.member.name, auth.group.name);
         }
-        return sendJson(res, existing ? 200 : 201, { id, path: `/tables/${id}`, engine: ENGINE_VERSION, protocol: PROTOCOL_VERSION, existing });
+        return sendJson(res, existing ? 200 : 201, { id, path: `/tables/${id}`, engine: ENGINE_VERSION, protocol: PROTOCOL_VERSION, existing, campagne: request.campagne });
       } catch (err) {
         if (err instanceof TableFullError) return sendJson(res, 503, { error: err.message });
+        if (err instanceof TableConflictError) return sendJson(res, 409, { error: err.message });
         throw err;
       }
     }

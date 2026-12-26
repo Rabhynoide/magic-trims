@@ -105,6 +105,23 @@ export interface LobbyConfig {
    * joueurs ne choisissent plus leur deck : l'hôte tire celui de chacun (`assignDecks`).
    */
   randomDecks?: RandomDecksConfig;
+  /**
+   * Partie Campagne (tables du serveur en ligne seulement) : fixé à l'ouverture de la table, jamais par un client
+   * (`configure` le conserve). Les decks doivent venir de la collection du joueur (vérifié par le serveur central),
+   * les decks non légaux sont refusés, et le résultat est déclaré au serveur pour verser les pièces.
+   */
+  campagne?: true;
+}
+
+/** Issue d'un joueur humain dans une partie Campagne (voir docs/progression-parties.md). */
+export type IssueCampagne = "victoire" | "defaite" | "abandon";
+
+/** Gains d'un joueur à la fin d'une partie Campagne, tels que le serveur les a versés. */
+export interface GainCampagne {
+  playerId: PlayerId;
+  issue: IssueCampagne;
+  /** Pièces versées (0 : abandon, ou déjà versées, ou pas de compte). */
+  pieces: number;
 }
 
 /** Identifiant du spectateur dans `GameView.viewerId` : ce n'est le nom d'aucun joueur, il ne voit donc que ce que tout le monde voit. */
@@ -215,6 +232,8 @@ export type ServerMessage =
    * jamais l'état complet. Réponse attendue : `botAction` avec la même `version`.
    */
   | { type: "botTurn"; botId: PlayerId; level: BotLevel; version: number; state: GameState }
+  /** Partie Campagne finie : pièces gagnées par chaque joueur (écran de fin). Renvoyé à une reconnexion. */
+  | { type: "campaignGains"; gameId: string; gains: GainCampagne[] }
   | { type: "pong" };
 
 /** Réponse au vote d'un joueur déconnecté. */
