@@ -124,7 +124,7 @@ describe("Coût des capacités activées", () => {
     [g, a] = put(g, "p1", armure, 0);
     [g, o] = put(g, "p1", ours, 1);
     [g] = put(g, "p1", autre, 2);
-    const equip = { type: "activateAbility", cardId: a, index: 0, targets: [{ kind: "card", id: o }] } as const;
+    const equip: GameAction = { type: "activateAbility", cardId: a, index: 0, targets: [{ kind: "card", id: o }] };
     expect(fails(mana(g, "p1", "C"), "p1", equip)).toMatch(/mana/i);
     const r = act(mana(g, "p1", "CC"), "p1", equip);
     expect(r.players["p1"]!.manaPool.C).toBe(0);
@@ -148,7 +148,7 @@ describe("Coût des capacités activées", () => {
     [g, e] = put(g, "p1", epee, 0);
     [g, m] = put(g, "p1", mauler, 1);
     [g, o] = put(g, "p1", ours, 2);
-    const vers = (id: string) => ({ type: "activateAbility", cardId: e, index: 0, targets: [{ kind: "card", id }] }) as const;
+    const vers = (id: string): GameAction => ({ type: "activateAbility", cardId: e, index: 0, targets: [{ kind: "card", id }] });
     // Sur l'ours : coût normal ({3}) ; sur le Mauler : {1}.
     expect(fails(mana(g, "p1", "CC"), "p1", vers(o))).toMatch(/mana/i);
     expect(act(mana(g, "p1", "C"), "p1", vers(m)).players["p1"]!.manaPool.C).toBe(0);
@@ -163,7 +163,7 @@ describe("Coût des capacités activées", () => {
     [g, o] = put(g, "p1", officier, 0);
     [g, p] = put(g, "p1", petit, 1);
     [g, b] = put(g, "p1", gros, 2);
-    const vers = (id: string) => ({ type: "activateAbility", cardId: o, index: 0, targets: [{ kind: "card", id }] }) as const;
+    const vers = (id: string): GameAction => ({ type: "activateAbility", cardId: o, index: 0, targets: [{ kind: "card", id }] });
     expect(fails(mana(g, "p1", "C"), "p1", vers(b))).toMatch(/mana/i);
     expect(act(mana(g, "p1", "C"), "p1", vers(p)).players["p2"]!.manaPool.C).toBe(0);
   });
