@@ -1,0 +1,4647 @@
+{
+ "lot": "mots-cles-cout-1",
+ "titre": "Sneak, mayhem, freerunning et web-slinging, lot 1",
+ "moteur": 257,
+ "cartes": [
+  {
+   "carte": {
+    "id": "fddd2e68-8e1e-4162-a2c7-49da2c86d471",
+    "oracleId": "e0b12c48-7234-40b5-a84c-6901d2b4e5b0",
+    "name": "Abomination, World Ravager",
+    "manaCost": "{7}{R}",
+    "manaValue": 8,
+    "typeLine": "Legendary Creature — Gamma Berserker Villain",
+    "oracleText": "Menace, trample\nMayhem {4}{R} (You may cast this card from your graveyard for {4}{R} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Mayhem",
+     "Trample",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "47",
+    "duelLegality": "legal",
+    "power": "10",
+    "toughness": "10"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f8ead24c-dd4a-40cd-839e-de08017a7c29",
+    "oracleId": "b921a672-721e-4bd8-a10b-a6de8c13c7d8",
+    "name": "Achilles Davenport",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Assassin",
+    "oracleText": "Freerunning {U}{B} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nMenace (This creature can't be blocked except by two or more creatures.)\nOther Assassins you control get +1/+1.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Freerunning",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "294",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "others": true,
+         "subtype": "Assassin"
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "794dda34-8bc5-4cb9-8460-07f93426dd34",
+    "oracleId": "7a6c4216-7aff-41d4-8d79-bd1ac0b263ae",
+    "name": "Amazing Spider-Girl",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Web-slinging {2}{W} (You may cast this spell for {2}{W} if you also return a tapped creature you control to its owner's hand.)\nFlying, vigilance",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Vigilance",
+     "Web-slinging"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "583",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "91ef922e-81b4-47e6-bd37-8ec0cb29700a",
+    "oracleId": "aea65f96-3c76-4761-9a7a-2d5c10d75ca0",
+    "name": "Brotherhood Ambushers",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Human Assassin",
+    "oracleText": "Freerunning {3}{B} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "285",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "31184dd0-4080-44c1-a3e0-f6d10a4d1fcb",
+    "oracleId": "54530a84-8278-4c93-a2cb-f5c86619a053",
+    "name": "Cut Your Losses",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Casualty 2 (As you cast this spell, you may sacrifice a creature with power 2 or greater. When you do, copy this spell and you may choose a new target for the copy.)\nTarget player mills half their library, rounded down.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Casualty",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "38",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": {
+        "q": {
+         "libraryOf": 0
+        },
+        "half": "down"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bab93474-2f98-49a1-874f-b794bf81bd0c",
+    "oracleId": "c3ea6af5-48b9-45d2-9576-46cacb2db5b0",
+    "name": "Dark Leo & Shredder",
+    "manaCost": "{W}{B}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle Human",
+    "oracleText": "Sneak {W}{B}\nAttacking Ninjas you control have deathtouch.\nWhenever Dark Leo & Shredder deal combat damage to a player, create a 1/1 black Ninja creature token. Then if you control five or more Ninjas, that player loses half their life, rounded up.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "142",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Dark Leo & Shredder deal combat damage to a player, create a 1/1 black Ninja creature token. Then if you control five or more Ninjas, that player loses half their life, rounded up.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Ninja"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         },
+         {
+          "type": "life",
+          "who": "event",
+          "amount": {
+           "perPlayer": {
+            "lifeFraction": 2
+           },
+           "negative": true
+          },
+          "ifControls": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Ninja"
+           },
+           "atLeast": 5
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Ninja",
+         "attacking": true
+        }
+       ],
+       "keywords": [
+        "deathtouch"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "666aefc2-44e0-4c27-88d5-7906f245a71f",
+    "oracleId": "07634620-a83a-4ca0-8a60-2a21368a2661",
+    "name": "Dewdrop Cure",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nReturn up to two target creature cards each with mana value 2 or less from your graveyard to the battlefield. If the gift was promised, instead return up to three target creature cards each with mana value 2 or less from your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Gift"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "10",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature (valeur de mana 2 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 2,
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      },
+      {
+       "label": "carte de créature (valeur de mana 2 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 2,
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      },
+      {
+       "label": "carte de créature (valeur de mana 2 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 2,
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      },
+      {
+       "label": "carte de créature (valeur de mana 2 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 2,
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      },
+      {
+       "label": "carte de créature (valeur de mana 2 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 2,
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "gift",
+       "count": 1,
+       "ifGift": true
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield",
+       "ifGift": false
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 1,
+       "to": "battlefield",
+       "ifGift": false
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 2,
+       "to": "battlefield",
+       "ifGift": true
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 3,
+       "to": "battlefield",
+       "ifGift": true
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 4,
+       "to": "battlefield",
+       "ifGift": true
+      }
+     ],
+     "unknown": [],
+     "gift": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5554433e-0dee-4960-a58c-c4a24e01a989",
+    "oracleId": "5b3687e5-546f-4a70-aa5c-b7db3300a3f4",
+    "name": "Distract the Guards",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Freerunning {1}{W} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nCreate three 1/1 white Human Rogue creature tokens.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "3",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 3,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Human",
+         "Rogue"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8b5dd830-dab8-4628-845f-3d17973f9ffa",
+    "oracleId": "bb6aef0d-052b-44e6-b4cd-2d2eafd84969",
+    "name": "Donatello, Gadget Master",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle",
+    "oracleText": "Sneak {1}{U} (You may cast this spell for {1}{U} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nWhenever Donatello deals combat damage to a player, create a token that's a copy of target artifact you control.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "35",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Donatello deals combat damage to a player, create a token that's a copy of target artifact you control.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact que tu contrôles",
+          "permanent": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "copyTarget",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e570082f-8129-44d2-b471-ec7f46a98dbd",
+    "oracleId": "194284f7-cf92-4d9f-a8ce-e4dc3505ab7a",
+    "name": "Donatello's Technique",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Sneak {U} (You may cast this spell for {U} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nDraw two cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "39",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5197e8d6-cbfe-4469-95e1-f17eeb4715f1",
+    "oracleId": "f96f1b4c-f06a-4374-8d8f-aaa06c6108c3",
+    "name": "Eagle Vision",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Freerunning {1}{U} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nDraw three cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "17",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "25fe063f-35e4-4fca-9889-06834a8ef9b9",
+    "oracleId": "e9222f89-e495-4502-bb0c-f5e802686b01",
+    "name": "Electro's Bolt",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Electro's Bolt deals 4 damage to target creature.\nMayhem {1}{R} (You may cast this card from your graveyard for {1}{R} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Mayhem"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "77",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ac3e586c-d654-4631-beda-a5e29cf04717",
+    "oracleId": "b46647a1-0c91-451b-8c0b-be8fe02faee2",
+    "name": "Elektra, Daughter of the Hand",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Ninja Villain",
+    "oracleText": "Sneak {1}{B}{B} (You may cast this spell for {1}{B}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)\nWhen Elektra enters, destroy target creature an opponent controls with power 3 or less.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "97",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Elektra enters, destroy target creature an opponent controls with power 3 or less.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire de force 3 ou moins",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent",
+           "maxPower": 3
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ec676a8f-612d-4ef4-a370-6208407a86af",
+    "oracleId": "e16c5516-f73c-40c4-9ffa-39c6b2e92ab7",
+    "name": "Escape Detection",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Freerunning—Return a blue creature you control to its owner's hand. (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nReturn target creature to its owner's hand.\nDraw a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "18",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7edbde38-1653-4eb5-b196-8881375781cb",
+    "oracleId": "52d349e7-4bd2-468a-ab26-df8cd262f6f6",
+    "name": "Fleet Swallower",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7,
+    "typeLine": "Creature — Fish",
+    "oracleText": "Whenever this creature attacks, target player mills half their library, rounded up.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "xln",
+    "collectorNumber": "57",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, target player mills half their library, rounded up.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "target": 0
+          },
+          "count": {
+           "q": {
+            "libraryOf": 0
+           },
+           "half": "up"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "abb1ab9c-b067-4b75-8e5b-a893b7948df1",
+    "oracleId": "306652a8-9a9c-4b33-96d7-b59234d148e9",
+    "name": "Foot Ninjas",
+    "manaCost": "{4}{W/B}{W/B}",
+    "manaValue": 6,
+    "typeLine": "Creature — Human Ninja",
+    "oracleText": "Sneak {3}{W/B} (You may cast this spell for {3}{W/B} if you also return an unblocked attacker you control to hand during the declare blockers step. It enters tapped and attacking.)\nWhen this creature enters, you gain 3 life.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "147",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you gain 3 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 3
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5a1d3cb7-cd6a-4a81-b2b1-8fb5eeb49595",
+    "oracleId": "622fbc01-9099-4b6c-b2ce-e41247fc7355",
+    "name": "Green Goblin, Back for More",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Goblin Human Villain",
+    "oracleText": "Flying, menace\nAt the beginning of combat on your turn, you may discard a card. If you do, each opponent discards a card.\nMayhem {3}{B}{B} (You may cast this card from your graveyard for {3}{B}{B} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Mayhem",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "657",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, you may discard a card. If you do, each opponent discards a card.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1
+         },
+         {
+          "type": "discardPlayers",
+          "who": "opponents",
+          "count": 1,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "df559199-c8b9-455b-aa07-0a042348de96",
+    "oracleId": "90b1226f-4c90-47fd-98f3-ad4edd3b3518",
+    "name": "Jennika's Technique",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Sneak {R} (You may cast this spell for {R} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nJennika's Technique deals 2 damage to each creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "93",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "damageGroup",
+       "amount": 2,
+       "permanents": [
+        {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "98b2d5b5-f85b-4c42-a0f5-a76f6af304ba",
+    "oracleId": "bd513d9d-5aa2-4860-bd86-8b5d9430f133",
+    "name": "Jidoor, Aristocratic Capital // Overture",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 0,
+    "typeLine": "Land — Town // Sorcery — Adventure",
+    "oracleText": "This land enters tapped.\n{T}: Add {U}.\n//\nTarget opponent mills half their library, rounded down. (Then exile this card. You may play the land later from exile.)",
+    "colors": [],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "284",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Jidoor, Aristocratic Capital",
+      "manaCost": "",
+      "typeLine": "Land — Town",
+      "oracleText": "This land enters tapped.\n{T}: Add {U}.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548",
+       "normal": "https://cards.scryfall.io/normal/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548",
+       "large": "https://cards.scryfall.io/large/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548"
+      }
+     },
+     {
+      "name": "Overture",
+      "manaCost": "{4}{U}{U}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Target opponent mills half their library, rounded down. (Then exile this card. You may play the land later from exile.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548",
+       "normal": "https://cards.scryfall.io/normal/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548",
+       "large": "https://cards.scryfall.io/large/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/9/8/98b2d5b5-f85b-4c42-a0f5-a76f6af304ba.jpg?1783906548"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": {
+        "q": {
+         "libraryOf": 0
+        },
+        "half": "down"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0dded2d4-1640-4431-809e-403b51b27db6",
+    "oracleId": "7246638e-0361-40e3-8019-3c10210a593e",
+    "name": "Karai, Future of the Foot",
+    "manaCost": "{1}{W}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Ninja",
+    "oracleText": "Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)\nWhenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "151",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand",
+          "ifCastAlt": {
+           "not": "sneak"
+          },
+          "ifCastAltThisTurn": true
+         },
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield",
+          "ifCastAlt": "sneak",
+          "ifCastAltThisTurn": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "037fe188-3355-4724-b2eb-e2448fc55607",
+    "oracleId": "e53fb128-bf90-4af6-b998-ef9c250001cb",
+    "name": "Karai's Technique",
+    "manaCost": "{1}{W}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Sneak {W}{B} (You may cast this spell for {W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nChoose one or both —\n• Target creature gets +3/+3 until end of turn.\n• Target creature gets -3/-3 until end of turn.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "152",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 2,
+      "list": [
+       {
+        "label": "Target creature gets +3/+3 until end of turn.",
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 3,
+          "toughness": 3,
+          "keywords": []
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Target creature gets -3/-3 until end of turn.",
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": -3,
+          "toughness": -3,
+          "keywords": []
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9ca5327e-df90-483c-875f-73a23781f56d",
+    "oracleId": "3e0f8ab3-75a6-49a2-a228-fa720cbde3d8",
+    "name": "Kitsune's Technique",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "Sneak {1}{U} (You may cast this spell for {1}{U} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nTarget opponent mills half their library, rounded up.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill",
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "42",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": {
+        "q": {
+         "libraryOf": 0
+        },
+        "half": "up"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e802838f-cc8c-4313-8c3b-32a6a7248e64",
+    "oracleId": "6496eea7-38f5-4428-a379-b08b0eeb5239",
+    "name": "Leonardo, Big Brother",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle",
+    "oracleText": "Sneak {W} (You may cast this spell for {W} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nLeonardo gets +1/+0 for each other creature you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "14",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfPump",
+       "power": 1,
+       "toughness": 0,
+       "count": {
+        "kind": "permanents",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "whose": "you",
+         "others": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "74c11ee3-19d1-4ad5-a727-1d74c565d6a5",
+    "oracleId": "933fe6e5-8d00-4411-aa54-7780382c1ea6",
+    "name": "Leonardo, Cutting Edge",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle",
+    "oracleText": "Sneak {W} (You may cast this spell for {W} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nLifelink\nWhenever you gain life, put a +1/+1 counter on Leonardo.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Lifelink",
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "15",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you gain life, put a +1/+1 counter on Leonardo.",
+       "condition": {
+        "on": "lifeGain",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d6eaae35-d513-43d8-be2d-b97c15e25937",
+    "oracleId": "348c7e22-2179-41b8-a5d2-8dd488e7e66d",
+    "name": "Leonardo, Leader in Blue",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle",
+    "oracleText": "Sneak {3}{W}{W} (You may cast this spell for {3}{W}{W} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nWhen Leonardo enters, if his sneak cost was paid, creatures you control get +2/+0 until end of turn.\n{1}{W}: Leonardo gains first strike until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "16",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Leonardo enters, if his sneak cost was paid, creatures you control get +2/+0 until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [],
+          "power": 2,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifCastAlt": "sneak"
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{W}: Leonardo gains first strike until end of turn.",
+       "costText": "{1}{W}",
+       "cost": {
+        "mana": "{1}{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "first strike"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "405e4057-e26c-4882-89a9-706868548c37",
+    "oracleId": "e98c2af9-1393-487d-b8e9-f49a67bb7296",
+    "name": "Leonardo's Technique",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Sneak {1}{W} (You may cast this spell for {1}{W} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nReturn one or two target creature cards each with mana value 3 or less from your graveyard to the battlefield.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "18",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature (valeur de mana 3 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 3,
+        "whose": "you"
+       },
+       "distinct": true
+      },
+      {
+       "label": "carte de créature (valeur de mana 3 ou moins) de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "maxManaValue": 3,
+        "whose": "you"
+       },
+       "upTo": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield"
+      },
+      {
+       "type": "fromGraveyard",
+       "target": 1,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1bb19a35-7224-4fe2-a0c0-17b93d2837ad",
+    "oracleId": "10e0ccdf-9a31-402a-9fbf-f501ce63fa52",
+    "name": "Merciless Harlequin",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Assassin",
+    "oracleText": "Freerunning {1}{B} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nWhen this creature enters, you draw a card and you lose 1 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "287",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you draw a card and you lose 1 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3a63c06a-7c59-4b72-b916-e5b6ad78c684",
+    "oracleId": "42f12942-9ac1-497e-a8b7-9f66a5afd0ae",
+    "name": "Michelangelo's Technique",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Sneak {3}{G} (You may cast this spell for {3}{G} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nLook at the top eight cards of your library. Put up to two creature cards with total mana value 6 or less from among them onto the battlefield and the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "122",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topLook",
+       "who": "you",
+       "count": 8,
+       "how": "look"
+      },
+      {
+       "type": "topTake",
+       "filtre": [
+        {
+         "mots": [
+          "creature"
+         ]
+        }
+       ],
+       "max": 2,
+       "may": true,
+       "totalMv": 6,
+       "to": "battlefield"
+      },
+      {
+       "type": "topRest",
+       "to": "bottom",
+       "random": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3e2e91f0-3a4e-4388-9460-6756f758316b",
+    "oracleId": "62f4a2db-6d7c-487b-be37-22f06c1e779e",
+    "name": "Monastery Raid",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Freerunning {X}{R} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nExile the top two cards of your library. If this spell's freerunning cost was paid, exile the top X cards of your library instead. You may play the exiled cards until the end of your next turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "35",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 2,
+       "ifCastAlt": {
+        "not": "freerunning"
+       }
+      },
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": "X",
+       "ifCastAlt": "freerunning"
+      },
+      {
+       "type": "playExiledThisTurn",
+       "duration": "untilEndOfYourNextTurn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f1616a07-e4a1-4574-b341-d6b31d76b3c5",
+    "oracleId": "e7ae3ee7-824f-4dcb-8f28-7de99e4d8c3e",
+    "name": "New Generation's Technique",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Sneak {2}{G} (You may cast this spell for {2}{G} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nSearch your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "126",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [
+        "land"
+       ],
+       "to": "battlefield",
+       "reveal": false,
+       "tapped": true,
+       "basic": true,
+       "count": 2
+      },
+      {
+       "type": "shuffle"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0825a28f-f60b-4f80-83e3-cad6f9b266ce",
+    "oracleId": "2c5044ff-a303-4276-8e23-7caac30a275b",
+    "name": "Ninja Teen",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Class",
+    "oracleText": "(Gain the next level as a sorcery to add its ability.)\nWhenever a creature you control leaves the battlefield, each opponent loses 1 life.\n{1}{B}: Level 2\nCreatures you control get +1/+0 and have menace.\n{B}: Level 3\nCreature cards in your graveyard have sneak {3}{B}.\nYou may cast creature spells from your graveyard using their sneak abilities.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "67",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature you control leaves the battlefield, each opponent loses 1 life.",
+       "condition": {
+        "on": "leaves",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{B}: Level 2",
+       "costText": "{1}{B}",
+       "cost": {
+        "mana": "{1}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "classLevel",
+          "level": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{B}: Level 3",
+       "costText": "{B}",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "classLevel",
+          "level": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you"
+        }
+       ],
+       "keywords": [
+        "menace"
+       ],
+       "power": 1,
+       "toughness": 0
+      },
+      {
+       "kind": "grantAltKeyword",
+       "keyword": "sneak",
+       "cost": "{3}{B}",
+       "type": "creature",
+       "graveyard": true
+      },
+      {
+       "kind": "graveyardAltKeyword",
+       "keyword": "sneak",
+       "type": "creature"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d5c53af9-7150-4e78-8771-2de7980aa307",
+    "oracleId": "aa5b06a4-90c3-45e7-ab83-cb5c96ded21d",
+    "name": "Norman Osborn // Green Goblin",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Scientist Villain // Legendary Creature — Goblin Human Villain",
+    "oracleText": "Norman Osborn can't be blocked.\nWhenever Norman Osborn deals combat damage to a player, he connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)\n{1}{U}{B}{R}: Transform Norman Osborn. Activate only as a sorcery.\n//\nFlying, menace\nSpells you cast from your graveyard cost {2} less to cast.\nGoblin Formula — Each nonland card in your graveyard has mayhem. The mayhem cost is equal to its mana cost. (You may cast a card from your graveyard for its mayhem cost if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Goblin Formula",
+     "Transform",
+     "Menace",
+     "Connive"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "39",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Norman Osborn",
+      "manaCost": "{1}{U}",
+      "typeLine": "Legendary Creature — Human Scientist Villain",
+      "oracleText": "Norman Osborn can't be blocked.\nWhenever Norman Osborn deals combat damage to a player, he connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)\n{1}{U}{B}{R}: Transform Norman Osborn. Activate only as a sorcery.",
+      "power": "1",
+      "toughness": "1",
+      "colors": [
+       "U"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356",
+       "normal": "https://cards.scryfall.io/normal/front/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356",
+       "large": "https://cards.scryfall.io/large/front/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356"
+      }
+     },
+     {
+      "name": "Green Goblin",
+      "manaCost": "{1}{U}{B}{R}",
+      "typeLine": "Legendary Creature — Goblin Human Villain",
+      "oracleText": "Flying, menace\nSpells you cast from your graveyard cost {2} less to cast.\nGoblin Formula — Each nonland card in your graveyard has mayhem. The mayhem cost is equal to its mana cost. (You may cast a card from your graveyard for its mayhem cost if you discarded it this turn. Timing rules still apply.)",
+      "power": "3",
+      "toughness": "3",
+      "colors": [
+       "B",
+       "R",
+       "U"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356",
+       "normal": "https://cards.scryfall.io/normal/back/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356",
+       "large": "https://cards.scryfall.io/large/back/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/d/5/d5c53af9-7150-4e78-8771-2de7980aa307.jpg?1783905356"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Norman Osborn deals combat damage to a player, he connives.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "connive",
+          "on": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{U}{B}{R}: Transform Norman Osborn. Activate only as a sorcery.",
+       "costText": "{1}{U}{B}{R}",
+       "cost": {
+        "mana": "{1}{U}{B}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "transformSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "cantBeBlocked"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 2,
+       "colors": [],
+       "types": [],
+       "notTypes": [],
+       "fromZone": "graveyard"
+      },
+      {
+       "kind": "grantAltKeyword",
+       "keyword": "mayhem",
+       "graveyard": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e65ff1f4-a061-4c31-a78e-92af6e7bc56f",
+    "oracleId": "d14f620c-0fbd-485c-9fe4-34949e742147",
+    "name": "Oroku Saki, Shredder Rising",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Ninja",
+    "oracleText": "Sneak {1}{B} (You may cast this spell for {1}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nWhenever Oroku Saki deals combat damage to a player, you draw a card and lose 1 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "68",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Oroku Saki deals combat damage to a player, you draw a card and lose 1 life.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1e609d6e-9e37-45d2-87de-8c76675f7cec",
+    "oracleId": "f432eb6a-f1bf-4ce7-b915-1488dccb4bb9",
+    "name": "Oscorp Industries",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped.\nWhen this land enters from a graveyard, you lose 2 life.\n{T}: Add {U}, {B}, or {R}.\nMayhem (You may play this card from your graveyard if you discarded it this turn. Timing rules still apply.)",
+    "colors": [],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Mayhem"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "182",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this land enters from a graveyard, you lose 2 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you",
+        "fromGraveyard": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e4ad338e-88ee-4919-aec4-320071a7cfb5",
+    "oracleId": "e31235f0-1f25-4158-b46e-cacde2f58b7e",
+    "name": "Overpowering Attack",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Freerunning {2}{R} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nUntap all creatures you control that attacked this turn. If it's your main phase, there is an additional combat phase after this phase, followed by an additional main phase.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "37",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "untapAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "attackedThisTurn": true
+       }
+      },
+      {
+       "type": "extraPhases",
+       "phases": [
+        "combat",
+        "main"
+       ],
+       "during": "main",
+       "onlyIf": "yourMainPhase"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3ce33422-5dba-4a42-8375-dd8ccc692a7b",
+    "oracleId": "f1b7488c-c675-42e9-818a-24a50347ec2c",
+    "name": "Peter Parker // Amazing Spider-Man",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Human Scientist Hero // Legendary Creature — Spider Human Hero",
+    "oracleText": "When Peter Parker enters, create a 2/1 green Spider creature token with reach.\n{1}{G}{W}{U}: Transform Peter Parker. Activate only as a sorcery.\n//\nVigilance, reach\nEach legendary spell you cast that's one or more colors has web-slinging {G}{W}{U}. (You may cast a spell for its web-slinging cost if you also return a tapped creature you control to its owner's hand.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Reach",
+     "Vigilance",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "10",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Peter Parker",
+      "manaCost": "{1}{W}",
+      "typeLine": "Legendary Creature — Human Scientist Hero",
+      "oracleText": "When Peter Parker enters, create a 2/1 green Spider creature token with reach.\n{1}{G}{W}{U}: Transform Peter Parker. Activate only as a sorcery.",
+      "power": "0",
+      "toughness": "1",
+      "colors": [
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367",
+       "normal": "https://cards.scryfall.io/normal/front/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367",
+       "large": "https://cards.scryfall.io/large/front/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367"
+      }
+     },
+     {
+      "name": "Amazing Spider-Man",
+      "manaCost": "{1}{G}{W}{U}",
+      "typeLine": "Legendary Creature — Spider Human Hero",
+      "oracleText": "Vigilance, reach\nEach legendary spell you cast that's one or more colors has web-slinging {G}{W}{U}. (You may cast a spell for its web-slinging cost if you also return a tapped creature you control to its owner's hand.)",
+      "power": "4",
+      "toughness": "4",
+      "colors": [
+       "G",
+       "U",
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367",
+       "normal": "https://cards.scryfall.io/normal/back/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367",
+       "large": "https://cards.scryfall.io/large/back/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/3/c/3ce33422-5dba-4a42-8375-dd8ccc692a7b.jpg?1783905367"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Peter Parker enters, create a 2/1 green Spider creature token with reach.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "1",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Spider"
+           ],
+           "keywords": [
+            "Reach"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{G}{W}{U}: Transform Peter Parker. Activate only as a sorcery.",
+       "costText": "{1}{G}{W}{U}",
+       "cost": {
+        "mana": "{1}{G}{W}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "transformSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "grantAltKeyword",
+       "keyword": "web-slinging",
+       "cost": "{G}{W}{U}",
+       "type": "legendary",
+       "colored": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6c45a5df-048e-4b73-89c6-5cdaa330319e",
+    "oracleId": "9c6a6332-37f0-4d7d-a86f-478cf0eeec91",
+    "name": "Prison Break",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Return target creature card from your graveyard to the battlefield with an additional +1/+1 counter on it.\nMayhem {3}{B} (You may cast this card from your graveyard for {3}{B} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Mayhem"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "61",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield",
+       "counters": {
+        "kind": "+1/+1",
+        "n": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8519598f-ab7f-49b0-90cc-c0b6422ebdf8",
+    "oracleId": "c807b53f-2917-41a0-812c-57240b623365",
+    "name": "Raging Goblinoids",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Goblin Berserker Villain",
+    "oracleText": "Haste\nMayhem {2}{R} (You may cast this card from your graveyard for {2}{R} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Mayhem",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "85",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6af50b50-3776-4383-b493-7c5dd732c965",
+    "oracleId": "8c1e5b25-ee5a-4ea9-a715-08dd1a4f51c4",
+    "name": "Raphael, the Nightwatcher",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle",
+    "oracleText": "Sneak {1}{R}{R} (You may cast this spell for {1}{R}{R} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nAttacking creatures you control have double strike.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "103",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you",
+         "attacking": true
+        }
+       ],
+       "keywords": [
+        "double strike"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7ce8b00f-5a4f-4206-8eb3-e79308e91f47",
+    "oracleId": "f58a5f8b-254c-4206-bdbe-55a23798ed2d",
+    "name": "Raphael's Technique",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "Sneak {2}{R} (You may cast this spell for {2}{R} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nEach player may discard their hand and draw seven cards.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "105",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "discardHandDraw",
+       "who": "all",
+       "minus": 0,
+       "optional": true,
+       "pioche": 7
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9a2b1b20-e5fd-4ccb-8529-12dbde0e0811",
+    "oracleId": "c415bfdd-3d42-4f94-9f93-7e310becbc8b",
+    "name": "Restart Sequence",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Freerunning {1}{B} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nReturn target creature card from your graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "30",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "fromGraveyard",
+       "target": 0,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0ef5f6c4-04af-47ff-ba50-8343166aa12b",
+    "oracleId": "5db9121d-934a-44f1-b178-b389c6595af7",
+    "name": "Rocket-Powered Goblin Glider",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "When this Equipment enters, if it was cast from your graveyard, attach it to target creature you control.\nEquipped creature gets +2/+0 and has flying and haste.\nEquip {2}\nMayhem {2}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Mayhem",
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "825",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Equipment enters, if it was cast from your graveyard, attach it to target creature you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifCastFromGraveyard": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying",
+        "haste"
+       ],
+       "power": 2,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c4bb1185-2ba1-42e8-908d-a249b70dcef9",
+    "oracleId": "0e471b6d-4ba4-46aa-a802-81e401cbfa56",
+    "name": "Sadistic Slash",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gets -5/-5 until end of turn.\nMayhem {1}{B} (You may cast this card from your graveyard for {1}{B} if you discarded it this turn.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Mayhem"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "666",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": -5,
+       "toughness": -5,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b7795e17-6717-464c-9ae3-20da52ba005a",
+    "oracleId": "f2b376d2-a2f4-4d23-a1fb-eb7b6ebd0b7a",
+    "name": "Sandman's Quicksand",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Mayhem {3}{B} (You may cast this card from your graveyard for {3}{B} if you discarded it this turn. Timing rules still apply.)\nAll creatures get -2/-2 until end of turn. If this spell's mayhem cost was paid, creatures your opponents control get -2/-2 until end of turn instead.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Mayhem"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "63",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [],
+       "power": -2,
+       "toughness": -2,
+       "ifCastAlt": {
+        "not": "mayhem"
+       }
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "opponent"
+       },
+       "keywords": [],
+       "power": -2,
+       "toughness": -2,
+       "ifCastAlt": "mayhem"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ee771581-f867-48d7-9ddb-897a1ffcdf0a",
+    "oracleId": "13ab2f3f-f65e-42b5-b743-39b30a4c4751",
+    "name": "Scarlet Spider, Ben Reilly",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Web-slinging {R}{G} (You may cast this spell for {R}{G} if you also return a tapped creature you control to its owner's hand.)\nTrample\nSensational Save — If Scarlet Spider was cast using web-slinging, he enters with X +1/+1 counters on him, where X is the mana value of the returned creature.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Trample",
+     "Web-slinging",
+     "Sensational Save"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "142",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": "returnedMv",
+       "ifCastAlt": "web-slinging"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2cb00060-8cc5-42dc-bcbf-affd9e59f8fd",
+    "oracleId": "4ec8a5ea-b750-4711-8843-2bc98f4ce060",
+    "name": "Scarlet Spider, Kaine",
+    "manaCost": "{B}{R}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nWhen Scarlet Spider enters, you may discard a card. If you do, put a +1/+1 counter on him.\nMayhem {B/R} (You may cast this card from your graveyard for {B/R} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Mayhem",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "143",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Scarlet Spider enters, you may discard a card. If you do, put a +1/+1 counter on him.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1
+         },
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "88a48867-5c65-483c-92b0-f70c53ea2a9e",
+    "oracleId": "59d96fc0-6580-43c2-8c6a-dcf983644561",
+    "name": "Shredder, Unrelenting",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Ninja",
+    "oracleText": "Sneak {3}{B} (You may cast this spell for {3}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nDeathtouch\nWhenever Shredder enters or attacks, another target creature you control gains deathtouch until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Sneak",
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "74",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Shredder enters or attacks, another target creature you control gains deathtouch until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "deathtouch"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Shredder enters or attacks, another target creature you control gains deathtouch until end of turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "deathtouch"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "99a24349-7d11-421b-a161-c1edbb8f53b1",
+    "oracleId": "d92714c0-4e22-47f9-a4d4-405894e734d0",
+    "name": "Shredder's Technique",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Sneak {B} (You may cast this spell for {B} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nDestroy target creature or enchantment. If an enchantment was destroyed this way, you lose 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "77",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou enchantement",
+       "permanent": {
+        "types": [
+         "creature",
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": -2,
+       "ifThisWay": {
+        "from": "battlefield",
+        "destroyed": true,
+        "types": [
+         "Enchantment"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "588dc8d9-6ce0-4bd7-afbd-84bb251fdcb1",
+    "oracleId": "50477dc8-9a2a-41eb-984d-c9e1e78e08a2",
+    "name": "Silk, Web Weaver",
+    "manaCost": "{2}{G}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Web-slinging {1}{G}{W} (You may cast this spell for {1}{G}{W} if you also return a tapped creature you control to its owner's hand.)\nWhenever you cast a creature spell, create a 1/1 green and white Human Citizen creature token.\n{3}{G}{W}: Creatures you control get +2/+2 and gain vigilance until end of turn.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Web-slinging"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "145",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a creature spell, create a 1/1 green and white Human Citizen creature token.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "G",
+            "W"
+           ],
+           "subtypes": [
+            "Human",
+            "Citizen"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{3}{G}{W}: Creatures you control get +2/+2 and gain vigilance until end of turn.",
+       "costText": "{3}{G}{W}",
+       "cost": {
+        "mana": "{3}{G}{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [
+           "vigilance"
+          ],
+          "power": 2,
+          "toughness": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c9132e45-4ddb-4565-ac45-86f1ecc6230d",
+    "oracleId": "2d1a15dc-3123-4425-b036-a3b5a83fcdf8",
+    "name": "Spider-Islanders",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Spider Horror Citizen",
+    "oracleText": "Mayhem {1}{R} (You may cast this card from your graveyard for {1}{R} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Mayhem"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "91",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65b8af30-559b-43a9-8526-62c28c378339",
+    "oracleId": "8933297c-62f1-4df9-91b8-2d3481db77e5",
+    "name": "Spider-Man India",
+    "manaCost": "{3}{G}{W}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Web-slinging {1}{G}{W} (You may cast this spell for {1}{G}{W} if you also return a tapped creature you control to its owner's hand.)\nPavitr's Sevā — Whenever you cast a creature spell, put a +1/+1 counter on target creature you control. It gains flying until end of turn.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Web-slinging",
+     "Pavitr's Sevā"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "151",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Pavitr's Sevā — Whenever you cast a creature spell, put a +1/+1 counter on target creature you control. It gains flying until end of turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "flying"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e19929bc-cbe1-4970-952d-8e9d0193ddce",
+    "oracleId": "2ca85872-9436-4515-af50-c13e59605627",
+    "name": "Spider-Man, Brooklyn Visionary",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Web-slinging {2}{G} (You may cast this spell for {2}{G} if you also return a tapped creature you control to its owner's hand.)\nWhen Spider-Man enters, search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Web-slinging"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "115",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Spider-Man enters, search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "search",
+          "types": [
+           "land"
+          ],
+          "to": "battlefield",
+          "reveal": false,
+          "tapped": true,
+          "basic": true
+         },
+         {
+          "type": "shuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b93628ad-5fdf-4f8f-982b-51921113d09d",
+    "oracleId": "505231d8-714f-4c5b-a635-d1662bd18a78",
+    "name": "Spider-Man, Web-Slinger",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Web-slinging {W} (You may cast this spell for {W} if you also return a tapped creature you control to its owner's hand.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Web-slinging"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "776",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4499a25b-f4a5-4f2c-9ebd-bc68c7840b39",
+    "oracleId": "c4485bf9-e7ff-48b5-a983-02900939ee9d",
+    "name": "Spider-Sense",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Web-slinging {U} (You may cast this spell for {U} if you also return a tapped creature you control to its owner's hand.)\nCounter target instant spell, sorcery spell, or triggered ability.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Web-slinging"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "46",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "capacité déclenchée ou sort sort de rituel",
+       "stackAbility": {
+        "triggered": true
+       },
+       "spell": {
+        "types": [
+         "sorcery"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9a042cbb-a101-47f9-ae32-423121541f6c",
+    "oracleId": "ebf8d006-2997-431b-b4cb-9692741b45ca",
+    "name": "Spider-UK",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Web-slinging {2}{W} (You may cast this spell for {2}{W} if you also return a tapped creature you control to its owner's hand.)\nAt the beginning of your end step, if two or more creatures entered the battlefield under your control this turn, you draw a card and gain 2 life.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Web-slinging"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "777",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, if two or more creatures entered the battlefield under your control this turn, you draw a card and gain 2 life.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "player",
+          "whose": "you",
+          "stat": "creaturesEnteredThisTurn",
+          "min": 2
+         }
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1183262e-1f02-46b3-8cfa-fe30e0016c11",
+    "oracleId": "d21d7557-9702-46c1-8277-42a3442084c2",
+    "name": "Spiders-Man, Heroic Horde",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Spider Hero",
+    "oracleText": "Web-slinging {4}{G}{G} (You may cast this spell for {4}{G}{G} if you also return a tapped creature you control to its owner's hand.)\nWhen Spiders-Man enters, if they were cast using web-slinging, you gain 3 life and create two 2/1 green Spider creature tokens with reach.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Web-slinging"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "117",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Spiders-Man enters, if they were cast using web-slinging, you gain 3 life and create two 2/1 green Spider creature tokens with reach.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 3
+         },
+         {
+          "type": "token",
+          "count": 2,
+          "token": {
+           "power": "2",
+           "toughness": "1",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Spider"
+           ],
+           "keywords": [
+            "Reach"
+           ],
+           "artifact": false
+          },
+          "tapped": false,
+          "who": "you"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifCastAlt": "web-slinging"
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9ea9d072-aa98-405e-a475-26f93cc37e53",
+    "oracleId": "41fbdaa2-7a7a-44d5-a8f4-77624350eedd",
+    "name": "Splinter, Hamato Yoshi",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Mutant Ninja Rat",
+    "oracleText": "Sneak {B} (You may cast this spell for {B} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nMenace (This creature can't be blocked except by two or more creatures.)\nOther Ninjas you control get +1/+1.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Menace",
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "79",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "others": true,
+         "subtype": "Ninja"
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fd3a5465-074a-4688-b79b-68e232076581",
+    "oracleId": "532ee9c3-391c-44db-8ed5-a1d28fd7f876",
+    "name": "Splinter's Technique",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Sneak {1}{B} (You may cast this spell for {1}{B} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nSearch your library for a card, put that card into your hand, then shuffle.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "80",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [],
+       "to": "hand",
+       "reveal": false
+      },
+      {
+       "type": "shuffle"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8a89d8ca-d084-415a-9247-90902f8bb541",
+    "oracleId": "10c8cf3b-2530-49e7-b38e-95cdaae8a6e7",
+    "name": "Swarm, Being of Bees",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Insect Villain",
+    "oracleText": "Flash\nFlying\nMayhem {B} (You may cast this card from your graveyard for {B} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Mayhem",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "799",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dfb18239-d373-4795-8598-c82abae2cb62",
+    "oracleId": "6a51bb21-0c01-4ad8-99d7-17685db90b69",
+    "name": "The Last Ronin's Technique",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Sneak {1}{W} (You may cast this spell for {1}{W} if you also return an unblocked attacker you control to hand during the declare blockers step.)\nCreate three 1/1 white Ninja Turtle Spirit creature tokens. If this spell's sneak cost was paid, they enter tapped and attacking.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "12",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 3,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Ninja",
+         "Turtle",
+         "Spirit"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false,
+       "ifCastAlt": {
+        "not": "sneak"
+       }
+      },
+      {
+       "type": "token",
+       "count": 3,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Ninja",
+         "Turtle",
+         "Spirit"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": true,
+       "attacking": true,
+       "ifCastAlt": "sneak"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "96714d95-baef-45e3-a2b0-00a8bdb3a76d",
+    "oracleId": "3b7352e6-6508-491c-9935-426a6eebb429",
+    "name": "The Squadron Sinister",
+    "manaCost": "{5}{U}{R}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Human Villain",
+    "oracleText": "Flying, haste\nOther Villains you control get +2/+2 and have flying and haste.\nMayhem {3}{U}{R} (You may cast this card from your graveyard for {3}{U}{R} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Mayhem",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "96",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "others": true,
+         "subtype": "Villain"
+        }
+       ],
+       "keywords": [
+        "flying",
+        "haste"
+       ],
+       "power": 2,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9b8784dd-83f9-41f8-aedc-f0f81073ffcb",
+    "oracleId": "e2ea7d01-6564-4a7f-b935-49a5e3978dac",
+    "name": "Traumatize",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Target player mills half their library, rounded down.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "m14",
+    "collectorNumber": "77",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": {
+        "target": 0
+       },
+       "count": {
+        "q": {
+         "libraryOf": 0
+        },
+        "half": "down"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3ae61336-a4ee-40cd-9a18-392d96b873a4",
+    "oracleId": "0f35cf85-6783-4d69-b5e6-a81f7c1f21e7",
+    "name": "Turncoat Kunoichi",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Mutant Ninja Fox",
+    "oracleText": "Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. It enters tapped and attacking.)\nWhen this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Sneak"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "26",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, exile target creature an opponent controls until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile that creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "exile",
+          "target": 0,
+          "untilLeaves": true,
+          "ifCastAlt": {
+           "not": "sneak"
+          }
+         },
+         {
+          "type": "exile",
+          "target": 0,
+          "ifCastAlt": "sneak"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e82d3f71-8404-40e7-b7fa-35713d1b384e",
+    "oracleId": "b5b43d01-fce6-4a00-9c19-7a7e2a09d833",
+    "name": "Ultimate Green Goblin",
+    "manaCost": "{1}{B/R}{B/R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Goblin Villain",
+    "oracleText": "At the beginning of your upkeep, discard a card, then create a Treasure token.\nMayhem {2}{B/R} (You may cast this card from your graveyard for {2}{B/R} if you discarded it this turn. Timing rules still apply.)",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Mayhem",
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "157",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, discard a card, then create a Treasure token.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1
+         },
+         {
+          "type": "namedToken",
+          "name": "Treasure",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e3afedb1-bf9d-4e31-9700-433514cc29b1",
+    "oracleId": "67c603cc-ad66-4a1c-8386-5901c9c01bfb",
+    "name": "Variable Chaser // Arc of Fortune",
+    "manaCost": "{2}{U} // {2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard // Sorcery",
+    "oracleText": "Flying, prowess\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n//\nEach player may discard their hand and draw seven cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Prowess",
+     "Prepared"
+    ],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "47",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3",
+    "faces": [
+     {
+      "name": "Variable Chaser",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Human Wizard",
+      "oracleText": "Flying, prowess\nThis creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)",
+      "power": "2",
+      "toughness": "3",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807",
+       "normal": "https://cards.scryfall.io/normal/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807",
+       "large": "https://cards.scryfall.io/large/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807"
+      }
+     },
+     {
+      "name": "Arc of Fortune",
+      "manaCost": "{2}{U}",
+      "typeLine": "Sorcery",
+      "oracleText": "Each player may discard their hand and draw seven cards.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807",
+       "normal": "https://cards.scryfall.io/normal/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807",
+       "large": "https://cards.scryfall.io/large/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/e/3/e3afedb1-bf9d-4e31-9700-433514cc29b1.jpg?1789470807"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Prowess",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersPrepared"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "discardHandDraw",
+       "who": "all",
+       "minus": 0,
+       "optional": true,
+       "pioche": 7
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b0f10999-c7c2-462e-bd75-e3710f7a3364",
+    "oracleId": "2e338e09-5758-4cc2-9143-21f050a28677",
+    "name": "Viewpoint Synchronization",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Freerunning {2}{G} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nSearch your library for up to three basic land cards and reveal them. Put two of them onto the battlefield tapped and the other into your hand, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Freerunning"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "43",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "basic",
+            "land"
+           ]
+          }
+         ],
+         "max": 3
+        }
+       ],
+       "reveal": true
+      },
+      {
+       "type": "topTake",
+       "max": 2,
+       "to": "battlefield",
+       "tapped": true
+      },
+      {
+       "type": "topRest",
+       "to": "hand"
+      },
+      {
+       "type": "topShuffle"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d05bac1f-d455-4528-93b2-a94c29b5dc2c",
+    "oracleId": "2c3e6377-d09c-46b6-8a83-ada4a2930b14",
+    "name": "Will of the Jeskai",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Each player may discard their hand and draw five cards.\n• Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "40",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Each player may discard their hand and draw five cards.",
+        "effects": [
+         {
+          "type": "discardHandDraw",
+          "who": "all",
+          "minus": 0,
+          "optional": true,
+          "pioche": 5
+         }
+        ]
+       },
+       {
+        "label": "Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.",
+        "effects": [
+         {
+          "type": "grantFlashbackAll",
+          "types": [
+           "instant",
+           "sorcery"
+          ]
+         }
+        ]
+       }
+      ],
+      "maxWithCommander": 2
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

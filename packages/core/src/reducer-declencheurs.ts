@@ -274,6 +274,7 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
           if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
           if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
+          if (trigger.ifCastFromGraveyard && !g.cards[card.instanceId]?.castFromGraveyard) return;
           if (trigger.ifManaSpent && !manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaSpent)) return;
           if (trigger.ifManaSpentCond) {
             // Un déclencheur « quand vous lancez » regarde le sort de l'événement ; « quand ~ arrive », la source.

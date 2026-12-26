@@ -247,14 +247,32 @@ export function lireConditions(c: Lecture): boolean {
     return true;
   }
   // Déferlement, spectacle : « If ~'s surge cost was paid, … » ; « … instead … » : la phrase précédente n'a lieu que sans ce coût.
-  if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash|prowl|emerge) cost was paid, (.+)$/i.exec(s))) {
+  if ((m = /^if (?:~'s|this spell's|this creature's|its|his|her|their) (surge|spectacle|blitz|dash|prowl|emerge|sneak|mayhem|freerunning|web-slinging) cost was paid( this turn)?, (.+)$/i.exec(s))) {
     const kind = m[1]!.toLowerCase() as "surge";
-    c.pendingCastAlt = { from: result.effects.length, kind };
-    s = c.s = m[2]!;
+    const ceTour = !!m[2];
+    c.pendingCastAlt = { from: result.effects.length, kind, ...(ceTour ? { ceTour } : {}) };
+    s = c.s = m[3]!;
     const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
     if (instead) {
       s = c.s = instead[1]!;
-      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifCastAlt = { not: kind };
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) {
+        e.ifCastAlt = { not: kind };
+        if (ceTour) e.ifCastAltThisTurn = true;
+      }
+      // Karai : « return target creature card … to your hand. If …, instead return that card to the battlefield » : la même carte ciblée.
+      const retour = result.effects.at(-1);
+      if (retour?.type === "fromGraveyard" && /^return (?:that card|it) to the battlefield$/i.test(s)) {
+        result.effects.push({ type: "fromGraveyard", target: retour.target, to: "battlefield" });
+        return true;
+      }
+    }
+    // The Last Ronin's Technique : « Create three … tokens. If …, they enter tapped and attacking » : les mêmes jetons, engagés et attaquants dans ce cas seulement.
+    const jetons = result.effects.at(-1);
+    if (jetons?.type === "token" && /^they enter tapped and attacking$/i.test(s)) {
+      const { ifCastAlt: _condition, ...memes } = jetons;
+      jetons.ifCastAlt = { not: kind };
+      result.effects.push({ ...memes, tapped: true, attacking: true, ifCastAlt: kind });
+      return true;
     }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
@@ -358,9 +376,10 @@ export function lireConditions(c: Lecture): boolean {
   // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
   // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
   // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).
-  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "mayPayMana" || result.effects.at(-1)?.type === "eventCardToHand" || (["exileGraveyardCard", "graveyardPick", "exileToGraveyard", "exileEventCard"].includes(result.effects.at(-1)?.type ?? "") && !/\bcopy of\b/i.test(m[1]!) && !(result.effects.at(-1)?.type === "exileEventCard" && /\b(?:play|cast)\b/i.test(m[1]!))) || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
+  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "mayPayMana" || result.effects.at(-1)?.type === "eventCardToHand" || (["exileGraveyardCard", "graveyardPick", "exileToGraveyard", "exileEventCard"].includes(result.effects.at(-1)?.type ?? "") && !/\bcopy of\b/i.test(m[1]!) && !(result.effects.at(-1)?.type === "exileEventCard" && /\b(?:play|cast)\b/i.test(m[1]!))) || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$|put an? \+1\/\+1 counter on (?:~|him|her)$|each opponent discards a card$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
     c.pendingPaid = result.effects.length;
-    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    // Scarlet Spider, Kaine : « If you do, put a +1/+1 counter on him » : la source (seul un objet non nommé serait « it »).
+    s = c.s = (m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1)).replace(/^(Put an? \+1\/\+1 counter on) (?:him|her)$/, "$1 ~");
   }
   // Giant Opportunity : « You may sacrifice two Foods. If you do, … Otherwise, create three Food tokens. » (seulement si le coût facultatif n'a pas été payé).
   if ((m = /^otherwise, (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "mayPayCost") && result.effects.at(-1)?.ifPaid) {

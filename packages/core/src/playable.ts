@@ -1,4 +1,6 @@
 import type { GameAction } from "./actions.js";
+import { ALT_KEYWORDS, altKeywordCosts, altKeywordError } from "./statics-cout-mot-cle.js";
+import { paiementsAltPay } from "./cout-mot-cle-paiement.js";
 import { cloneState, freezeState } from "./etat-copie.js";
 import { withLayerScope } from "./layers.js";
 import { tryAction } from "./reducer.js";
@@ -66,6 +68,18 @@ export function playableIds(view: GameView): Set<string> {
   return ids;
 }
 
+/** Un mot-clé à coût alternatif de cette carte serait-il accepté maintenant ? Une première créature à renvoyer qui convient suffit. */
+function motCleJouable(state: GameState, playerId: string, id: string): boolean {
+  const card = state.cards[id]!;
+  return ALT_KEYWORDS.some((kind) =>
+    altKeywordCosts(state, playerId, card, 0, kind).slice(0, 2).some((cout, rang) => {
+      if (altKeywordError(state, playerId, card, kind)) return false;
+      const altPay = paiementsAltPay(state, playerId, card, cout.parts, 1)[0];
+      return !!altPay && acceptable(state, playerId, { type: "castSpell", cardId: id, castAlt: kind, ...(rang > 0 ? { grantedCost: true } : {}), ...(altPay.length > 0 ? { altPay } : {}) });
+    }),
+  );
+}
+
 function collect(view: GameView, state: GameState, me: GameView["players"][string], ids: Set<string>, blocked: Set<string>): void {
   const mine = (c: CardView): c is VisibleCardView => !c.hidden && Boolean(c.instanceId);
   const candidates = [...me.zones.hand, ...(me.zones.command ?? []), ...me.zones.battlefield].filter(mine);
@@ -87,6 +101,11 @@ function collect(view: GameView, state: GameState, me: GameView["players"][strin
       const isLand = data && /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine);
       const action: GameAction = isLand ? { type: "playLand", cardId: id } : { type: "castSpell", cardId: id };
       if (acceptable(state, view.viewerId, action, blocked, id)) ids.add(id);
+      // Sournoiserie (702.190a), lancer de toile, course libre : la carte se lance aussi pour ce coût, à un autre moment ou pour moins de mana.
+      else if (!isLand && motCleJouable(state, view.viewerId, id)) {
+        ids.add(id);
+        blocked.delete(id);
+      }
     }
   }
 }

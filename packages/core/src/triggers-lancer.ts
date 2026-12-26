@@ -1,4 +1,4 @@
-import type { ManaSpentCond } from "./effects-types-condition.js";
+import type { CastAltKind, ManaSpentCond } from "./effects-types-condition.js";
 import { type Amount } from "./effects-types-quantites.js";
 import { type ActivatedAbility } from "./activated.js";
 import { parsePermanentFilterText, type PermanentFilter, type SpellEffects } from "./effects.js";
@@ -350,7 +350,9 @@ export interface TriggeredAbility {
   /** Boreal Outrider : « if {S} of any of that spell's colors was spent to cast it » : du mana de neige d'une couleur du sort de l'événement. */
   ifEventSnowColor?: boolean;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
-  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
+  ifCastAlt?: CastAltKind;
+  /** Rocket-Powered Goblin Glider : « When this Equipment enters, if it was cast from your graveyard, … ». */
+  ifCastFromGraveyard?: boolean;
   onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "opponentMoreCreatures" | "opponentMoreLife" | "uniqueName" | "noMonarch" | "wasMonarchAtStart" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact" | "defenderYou" | "opponentsSilent" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";
 }
 

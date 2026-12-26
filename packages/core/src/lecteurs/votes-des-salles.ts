@@ -171,10 +171,6 @@ function lireVotes(c: Lecture): boolean {
       result.effects.push({ type: "exilerCeSort" });
       return true;
     }
-    if ((m = new RegExp(`^each player may discard their hand and draw ${NUM} cards$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
-      result.effects.push({ type: "discardHandDraw", who: "all", minus: 0, optional: true, pioche: amount(m[1]!) as number });
-      return true;
-    }
     // Magister of Worth : « destroy all creatures other than ~ ».
     if ((m = /^destroy all (.+?) other than ~$/i.exec(s))) {
       const filter = parsePermanentFilter(m[1]!);

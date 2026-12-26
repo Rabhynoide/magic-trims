@@ -1,4 +1,4 @@
-import type { ManaSpentCond } from "./effects-types-condition.js";
+import type { CastAltKind, ManaSpentCond } from "./effects-types-condition.js";
 import { conditionManaDepense } from "./lecteurs/mana-depense.js";
 import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
@@ -752,8 +752,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifEventSnowColor = true;
         body = snowColor[1]!;
       }
-      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | undefined;
-      const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
+      let ifCastAlt: CastAltKind | undefined;
+      // Rocket-Powered Goblin Glider : « When this Equipment enters, if it was cast from your graveyard, … » (603.4).
+      let ifCastFromGraveyard = false;
+      const duCimetiere = /^if (?:it|he|she) was cast from your graveyard, (.+)$/i.exec(body);
+      if (duCimetiere && condition?.on === "enters" && condition.self) {
+        ifCastFromGraveyard = true;
+        body = duCimetiere[1]!;
+      }
+      const altPaid = /^if (?:its|his|her|their) (surge|spectacle|blitz|dash|prowl|sneak|mayhem|freerunning|web-slinging) cost was paid, (.+)$/i.exec(body) ?? /^if (?:it was|he was|she was|they were) cast using (web-slinging|mayhem|sneak|freerunning), (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
         ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
         body = altPaid[2]!;
@@ -884,6 +891,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifKickedWith ? { ifKickedWith } : {}),
         ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
+        ...(ifCastFromGraveyard ? { ifCastFromGraveyard } : {}),
         ...(ifManaSpent ? { ifManaSpent } : {}),
         ...(ifManaSpentCond ? { ifManaSpentCond } : {}),
         ...(ifManaNotSpent ? { ifManaNotSpent } : {}),

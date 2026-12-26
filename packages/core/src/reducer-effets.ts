@@ -266,7 +266,8 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifGift === true && !giftTo) return false;
   if (effect.ifGift === false && giftTo) return false;
   // Le sort lui-même, ou le permanent source d'une capacité (« if this creature's spectacle cost was paid »).
-  const castAltOf = source.ability ? g.cards[source.ability.sourceId]?.castAlt : source.castAlt;
+  const lance = source.ability ? g.cards[source.ability.sourceId] : source;
+  const castAltOf = effect.ifCastAltThisTurn && lance?.castAltTurn !== g.turn.number ? undefined : lance?.castAlt;
   if (typeof effect.ifCastAlt === "string" && castAltOf !== effect.ifCastAlt) return false;
   if (typeof effect.ifCastAlt === "object" && castAltOf === effect.ifCastAlt.not) return false;
   // Addendum (« if you cast this spell during your main phase ») : la pile ne change pas d'étape, l'étape de la résolution est celle du lancement.

@@ -51,6 +51,14 @@ export const LINE_SYNONYMS: Synonym[] = [
     force: true,
   },
   {
+    // Turncoat Kunoichi : « choose target creature an opponent controls. Exile that creature until ~ leaves the battlefield. … instead exile the chosen creature. » = « exile target creature … until … ».
+    id: "choisir-cible-puis-exiler",
+    example: "When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature.",
+    from: /^(When [^,."]+ enters), choose (target [^.,"]+)\. Exile that creature until (~|this creature) leaves the battlefield\.( If (?:~|this creature)'s \w+ cost was paid, instead exile) the chosen creature\.$/i,
+    to: "$1, exile $2 until $3 leaves the battlefield.$4 that creature.",
+    force: true,
+  },
+  {
     // Un déclencheur d'arrivée sans cible : « its mana value » est celle du permanent arrivé (603.2, l'objet de l'événement).
     id: "arrivee-sa-valeur-de-mana",
     example: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value.",
@@ -249,6 +257,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
   // Soul's Grace : « equal to target creature's power » = choisir la cible, puis lire sa force.
   { id: "gain-valeur-de-la-cible", example: "You gain life equal to target creature's power.", from: /^You gain life equal to (target creature)'s (power|toughness|mana value)\.?$/i, to: "Choose $1. You gain life equal to that creature's $2." },
+  // Leonardo's Technique : « one or two target creature cards each with mana value 3 or less » = « … cards with mana value 3 or less ».
+  { id: "cartes-chacune-de-valeur", example: "Return two target creature cards each with mana value 3 or less from your graveyard to the battlefield.", from: /\b(target (?:[a-z]+ )?cards) each (with mana value \d+ or (?:less|greater))\b/gi, to: "$1 $2" },
 ];
 
 /** Les lignes qui remplacent `line` (une seule si aucun synonyme ne s'applique). */
