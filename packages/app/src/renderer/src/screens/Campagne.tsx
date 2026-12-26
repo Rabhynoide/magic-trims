@@ -114,7 +114,7 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
           ) : (
             <p className="hint">Connexion au groupe en cours…</p>
           ))}
-        {section === "decks" && <CampagneDecks />}
+        {section === "decks" && <CampagneDecks onSection={setSection} />}
         {etat && section === "classement" && <Classement conn={conn} etat={etat} />}
       </section>
       {ouverture && <Ouverture resultat={ouverture.resultat} demande={ouverture.demande} noms={noms} onFermer={() => setOuverture(null)} />}

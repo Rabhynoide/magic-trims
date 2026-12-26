@@ -91,3 +91,28 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   // Rien dans les decks de la Partie libre.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]"))).toHaveLength(0);
 });
+
+test("importer une liste : cartes possédées et manquantes, éditions où les trouver, deck des cartes possédées", async () => {
+  appli = await lancerAccueil({ "magic-trims.central": { url: "http://127.0.0.1:9", token: "jeton", member: { id: "alice", name: "Alice" }, group: { id: "g", name: "Groupe" } } });
+  const { page, app } = appli;
+  await page.evaluate(() => localStorage.setItem("magic-trims.campagne", "1"));
+  await page.reload();
+  const decks = await fauxServeur(app);
+  const [marwyn, llanowar, forest, solRing, cultivate] = [CARTES[0]!, CARTES[1]!, CARTES[2]!, fakeCard("Sol Ring", { typeLine: "Artifact", oracleText: "{T}: Add {C}{C}." }), fakeCard("Cultivate", { typeLine: "Sorcery", oracleText: "Search your library for up to two basic land cards.", colors: ["G"] })];
+  await app.evaluate(({ ipcMain }, deck) => {
+    ipcMain.removeHandler("deck:import");
+    ipcMain.handle("deck:import", () => ({ deck, unresolved: [], parseErrors: [], issues: [], name: "Elfes importés" }));
+  }, { commanders: [marwyn], cards: [{ card: llanowar, quantity: 1 }, { card: forest, quantity: 30 }, { card: solRing, quantity: 1 }, { card: cultivate, quantity: 1 }] });
+  await page.getByTestId("espace-campagne").click();
+  await page.getByTestId("campagne-decks").click();
+  await page.getByTestId("importer-liste-campagne").click();
+  await page.getByTestId("import-campagne-texte").fill("Commander\n1 Marwyn, the Nurturer\n\nDeck\n1 Llanowar Elves\n1 Sol Ring\n1 Cultivate\n30 Forest");
+  await page.getByTestId("import-campagne-verifier").click();
+  await expect(page.getByTestId("import-campagne-bilan")).toContainText("2 cartes possédées sur 4 différentes");
+  await expect(page.getByTestId("carte-manquante")).toHaveCount(2);
+  await expect(page.getByTestId("carte-manquante").filter({ hasText: "Sol Ring" })).toContainText("boosters :");
+  await expect(page.getByTestId("import-campagne-editions").locator("li").first()).toContainText("carte");
+  await page.screenshot({ path: "e2e-captures/campagne-import.png" });
+  await page.getByTestId("import-campagne-enregistrer").click();
+  await expect.poll(decks).toEqual([{ name: "Elfes importés", cards: 31 }]);
+});
