@@ -10,6 +10,7 @@ import type { SavedDeck } from "../storage";
 /**
  * Section « Decks » de la Campagne : decks construits uniquement avec la collection du compte. Une carte possédée (dans
  * n'importe quelle édition ou illustration) sert dans autant de decks que voulu ; les terrains de base sont gratuits.
+ * Un deck peut garder des cartes pas encore possédées (liste importée) : il est grisé et non jouable jusque-là.
  */
 export function CampagneDecks(props: { onSection: (section: "collection" | "boutique") => void }) {
   const prog = useCampagneDecks();
@@ -49,13 +50,14 @@ export function CampagneDecks(props: { onSection: (section: "collection" | "bout
       </div>
       <DeckBrowser
         decks={prog.decks}
+        owned={owned}
         single={{ label: "Mes decks de Campagne", empty: "Aucun deck de Campagne. Crée-en un avec les cartes de ta collection." }}
         actions={(d) => {
           const absentes = cartesAbsentes(d.deck, owned);
           return (
             <>
               {absentes.length > 0 && (
-                <span className="hint" title={`Cartes absentes de ta collection : ${absentes.join(", ")}`}>
+                <span className="hint" data-testid="deck-manquantes" title={`Deck non jouable, cartes pas encore possédées : ${absentes.join(", ")}`}>
                   ⚠ {absentes.length}
                 </span>
               )}

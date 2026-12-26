@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  cartesAbsentes,
+  clesPossedees,
   deckFullySupported,
   BOT_LEVELS,
   type BotLevel,
@@ -50,6 +52,7 @@ export function Lobby() {
   const prog = useCampagneDecks(campagne);
   const [freeDecks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
   const decks = campagne ? (prog.decks ?? []) : freeDecks;
+  const owned = useMemo(() => (campagne ? clesPossedees(prog.collection ?? []) : null), [campagne, prog.collection]);
   const [selected, setSelected] = useState<string | null>(campagne ? null : storage.getSelectedDeck());
   const [importing, setImporting] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -118,6 +121,11 @@ export function Lobby() {
   const chooseDeck = (id: string) => {
     const deck = (campagne ? decks : storage.getDecks()).find((d) => d.id === id);
     if (!deck) return;
+    const manquantes = owned ? cartesAbsentes(deck.deck, owned) : [];
+    if (manquantes.length > 0) {
+      session.toast(`Deck non jouable : ${manquantes.length} carte${manquantes.length > 1 ? "s" : ""} pas encore dans ta collection (${manquantes.slice(0, 5).join(", ")}${manquantes.length > 5 ? "…" : ""}).`);
+      return;
+    }
     if (!deckFullySupported(deck.deck)) {
       session.toast("Ce deck n'est pas géré à 100 % par le moteur : il ne peut pas être joué.");
       return;
@@ -718,6 +726,7 @@ export function Lobby() {
           {campagne && !prog.error && !prog.decks && <p className="hint">Préparation de tes decks de Campagne…</p>}
           <DeckBrowser
             decks={decks}
+            {...(owned ? { owned } : {})}
             {...(campagne ? { single: { label: "Mes decks de Campagne", empty: "Aucun deck de Campagne : construis-en un avec ta collection dans l'espace Campagne, section « Decks »." } } : {})}
             selectedId={selected}
             currentMode={config.mode}

@@ -290,10 +290,11 @@ describe("API /api/campagne", () => {
     const deckDe = (...noms: string[]) => ({ commanders: [carte(noms[0]!, "c")], cards: noms.slice(1).map((n, i) => ({ card: carte(n, `k${i}`), quantity: 1 })) }) as unknown as ResolvedDeck;
     const ok = await appel("PUT", "/api/campagne/decks/a", { name: "Mon deck", text: "t", updatedAt: 10, deck: deckDe(pris, "Forest") });
     expect(ok.status).toBe(200);
-    const non = await appel("PUT", "/api/campagne/decks/b", { name: "Triche", text: "t", updatedAt: 10, deck: deckDe(pris, "Black Lotus") });
-    expect(non.status).toBe(422);
-    expect(non.body.manquantes).toEqual(["Black Lotus"]);
-    expect((await appel("GET", "/api/campagne/decks")).body.decks.map((d: any) => d.id)).toEqual(["a"]);
+    // Deck incomplet (liste importée) : enregistré avec toutes ses cartes ; c'est la table qui refuse de le jouer.
+    const incomplet = await appel("PUT", "/api/campagne/decks/b", { name: "À compléter", text: "t", updatedAt: 10, deck: deckDe(pris, "Black Lotus") });
+    expect(incomplet.status).toBe(200);
+    expect((await appel("GET", "/api/campagne/decks/b")).body.deck.cards.map((c: any) => c.card.name)).toEqual(["Black Lotus"]);
+    expect((await appel("GET", "/api/campagne/decks")).body.decks.map((d: any) => d.id).sort()).toEqual(["a", "b"]);
     // les decks importés ne sont pas touchés
     expect((await appel("GET", "/api/my-decks")).body.decks).toEqual([]);
     expect(cleNomCarte("Fire // Ice")).toBe("fire");

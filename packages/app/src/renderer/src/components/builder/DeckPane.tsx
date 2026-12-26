@@ -24,6 +24,8 @@ export interface DeckPaneActions {
 export function DeckPane(props: {
   entries: BuilderEntry[];
   problems: Map<string, string[]>;
+  /** Campagne : carte pas encore possédée, affichée grisée. */
+  isMissing?: (card: CardData) => boolean;
   supportFor: (card: CardData) => CardSupport | undefined;
   prefs: BuilderPrefs;
   onPrefs: (patch: Partial<BuilderPrefs>) => void;
@@ -36,7 +38,7 @@ export function DeckPane(props: {
     const wanted = foldName(filter);
     const keep = (e: BuilderEntry) =>
       (!wanted || foldName(e.card.name).includes(wanted) || foldName(shownName(e.card)).includes(wanted)) &&
-      (!onlyIssues || props.problems.has(entryKey(e)) || (props.supportFor(e.card)?.level ?? "full") !== "full");
+      (!onlyIssues || props.problems.has(entryKey(e)) || Boolean(props.isMissing?.(e.card)) || (props.supportFor(e.card)?.level ?? "full") !== "full");
     const of = (zone: BuilderEntry["zone"]) => props.entries.filter((e) => e.zone === zone && keep(e));
     return {
       commander: of("commander"),
@@ -46,7 +48,7 @@ export function DeckPane(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.entries, props.problems, props.supportFor, filter, onlyIssues, prefs.group, prefs.sort, localizer.version]);
 
-  const cards = (entries: BuilderEntry[], category: string | null) => <Entries entries={entries} category={category} view={prefs.view} problems={props.problems} supportFor={props.supportFor} actions={actions} />;
+  const cards = (entries: BuilderEntry[], category: string | null) => <Entries entries={entries} category={category} view={prefs.view} problems={props.problems} isMissing={props.isMissing} supportFor={props.supportFor} actions={actions} />;
   const empty = props.entries.length === 0;
 
   return (
@@ -127,6 +129,7 @@ function Entries(props: {
   category: string | null;
   view: BuilderPrefs["view"];
   problems: Map<string, string[]>;
+  isMissing: ((card: CardData) => boolean) | undefined;
   supportFor: (card: CardData) => CardSupport | undefined;
   actions: DeckPaneActions;
 }) {
@@ -135,7 +138,7 @@ function Entries(props: {
     <div className={list ? "builder-list" : props.view === "stacks" ? "builder-stack" : "deck-cards-grid"}>
       {props.entries.map((e) => {
         const Row = list ? ListRow : ImageRow;
-        return <Row key={entryKey(e)} entry={e} category={props.category} problems={props.problems.get(entryKey(e))} support={props.supportFor(e.card)} actions={props.actions} />;
+        return <Row key={entryKey(e)} entry={e} category={props.category} problems={props.problems.get(entryKey(e))} support={props.supportFor(e.card)} missing={props.isMissing?.(e.card) ?? false} actions={props.actions} />;
       })}
     </div>
   );
@@ -146,6 +149,7 @@ interface RowProps {
   category: string | null;
   problems: string[] | undefined;
   support: CardSupport | undefined;
+  missing: boolean;
   actions: DeckPaneActions;
 }
 
@@ -154,6 +158,7 @@ const rowProps = (p: RowProps) => ({
   "data-card-name": p.entry.card.name,
   "data-quantity": p.entry.quantity,
   "data-zone": p.entry.zone,
+  "data-possedee": p.missing ? "non" : undefined,
   onContextMenu: (e: MouseEvent) => menuAt(e, (x, y) => p.actions.onMenu(p.entry, x, y)),
   onClick: (e: MouseEvent) => menuAt(e, (x, y) => p.actions.onMenu(p.entry, x, y)),
   ...dragProps(() => ({ from: "deck", key: entryKey(p.entry), category: p.category })),
@@ -182,7 +187,7 @@ function QuantityButtons(props: RowProps) {
 function ImageRow(props: RowProps) {
   const { entry, problems } = props;
   return (
-    <CardImageTile card={entry.card} className={`clickable ${problems ? "has-problem" : ""}`} {...rowProps(props)}>
+    <CardImageTile card={entry.card} className={`clickable ${problems ? "has-problem" : ""} ${props.missing ? "non-possedee" : ""}`} {...rowProps(props)}>
       <SupportBadge support={props.support} onlyGaps />
       {entry.quantity > 1 && <span className="deck-card-qty">×{entry.quantity}</span>}
       {problems && (
@@ -202,7 +207,7 @@ function ListRow(props: RowProps) {
   const data = localizer.card(entry.card);
   const zoom = useHoverZoom(data);
   return (
-    <div className={`builder-line ${problems ? "has-problem" : ""}`} {...rowProps(props)} {...zoom.handlers}>
+    <div className={`builder-line ${problems ? "has-problem" : ""} ${props.missing ? "non-possedee" : ""}`} {...rowProps(props)} {...zoom.handlers}>
       {zoom.portal}
       <span className="builder-line-qty">{entry.quantity}</span>
       <span className="builder-line-name">{data.localized?.name ?? entry.card.name}</span>
