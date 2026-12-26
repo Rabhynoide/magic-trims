@@ -1,0 +1,249 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  buildCardQuery,
+  canBeCommander,
+  CARD_ROLES,
+  NO_SEARCH,
+  SEARCH_ORDERS,
+  type BuilderZone,
+  type CardData,
+  type CardRole,
+  type CardSearchFilters,
+  type SearchOrder,
+} from "@magic-trims/core";
+import { localizer } from "../../localization";
+import { ManaText } from "../ManaText";
+import { CardImageTile, dragProps, SupportBadge, useLocalized, useSupports } from "./common";
+
+const TYPES = [
+  ["Creature", "Créature"],
+  ["Instant", "Éphémère"],
+  ["Sorcery", "Rituel"],
+  ["Artifact", "Artefact"],
+  ["Enchantment", "Enchantement"],
+  ["Planeswalker", "Planeswalker"],
+  ["Land", "Terrain"],
+] as const;
+const RARITIES = [["", "Toutes les raretés"], ["common", "Commune"], ["uncommon", "Inhabituelle"], ["rare", "Rare"], ["mythic", "Mythique"]] as const;
+/** Attente après la dernière frappe avant de chercher (Scryfall : 2 recherches par seconde au plus). */
+const TYPING_MS = 450;
+/** Cartes montrées à la fois : leurs traductions sont demandées au fil du défilement. */
+const STEP = 30;
+
+type Results = { cards: CardData[]; total: number; page: number; more: boolean };
+
+/** Colonne de recherche : filtres, résultats avec ce que le moteur gère, ajout au deck d'un clic ou en glissant. */
+export function SearchPane(props: {
+  identity: string[] | null;
+  /** Exemplaires déjà dans le deck, par identifiant Oracle. */
+  counts: Map<string, number>;
+  onAdd: (card: CardData, zone: BuilderZone) => void;
+  onlyFull: boolean;
+  onOnlyFull: (on: boolean) => void;
+  /** Recherche demandée par les suggestions (`id` change à chaque demande) : elle remplace les filtres. */
+  preset?: ({ id: number } & Partial<CardSearchFilters>) | null;
+}) {
+  useLocalized();
+  const needsCommander = props.identity === null;
+  const [filters, setFilters] = useState<CardSearchFilters>({ ...NO_SEARCH, commander: needsCommander });
+  const [inIdentity, setInIdentity] = useState(true);
+  const [order, setOrder] = useState<SearchOrder>("edhrec");
+  const [advanced, setAdvanced] = useState(false);
+  const [results, setResults] = useState<Results | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState(STEP);
+  const asked = useRef(0);
+  const set = (patch: Partial<CardSearchFilters>) => setFilters((f) => ({ ...f, ...patch }));
+
+  // Un commandant vient d'être choisi (ou retiré) : on passe à la recherche des autres cartes (ou l'inverse).
+  useEffect(() => set({ commander: needsCommander }), [needsCommander]);
+
+  useEffect(() => {
+    if (!props.preset) return;
+    const { id: _id, ...filtersAsked } = props.preset;
+    setFilters({ ...NO_SEARCH, ...filtersAsked });
+    setInIdentity(true);
+    setOrder("edhrec");
+  }, [props.preset]);
+
+  const identityKey = inIdentity && !filters.commander ? (props.identity?.join("") ?? null) : null;
+  const query = useMemo(() => buildCardQuery({ ...filters, identity: identityKey === null ? null : identityKey.split("") }), [filters, identityKey]);
+
+  const load = async (page: number) => {
+    const api = window.magic;
+    const id = ++asked.current;
+    if (!api) return setError("La recherche n'est possible que dans l'appli.");
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.searchCardsPage({ query, order, page, ...(filters.text.trim() ? { lang: localizer.lang } : {}) });
+      if (id !== asked.current) return;
+      setResults((old) => ({ cards: page > 1 && old ? [...old.cards, ...r.cards] : r.cards, total: page > 1 && old ? old.total : r.total, page, more: r.more }));
+    } catch (err) {
+      if (id === asked.current) setError(`Scryfall ne répond pas : ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      if (id === asked.current) setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    setShown(STEP);
+    if (!query) {
+      asked.current++;
+      setBusy(false);
+      return setResults(null);
+    }
+    const timer = setTimeout(() => void load(1), TYPING_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, order]);
+
+  const cards = results?.cards ?? [];
+  const supportFor = useSupports(cards);
+  const kept = props.onlyFull ? cards.filter((c) => (supportFor(c)?.level ?? "full") === "full") : cards;
+  const hidden = cards.length - kept.length;
+  const visible = kept.slice(0, shown);
+  const more = kept.length > shown || Boolean(results?.more);
+  const showMore = () => {
+    if (busy) return;
+    if (kept.length <= shown + STEP && results?.more) void load(results.page + 1);
+    setShown((n) => n + STEP);
+  };
+
+  const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  const number = (value: string) => (value === "" ? null : Math.max(0, Math.floor(Number(value)) || 0));
+
+  return (
+    <aside className="builder-search" data-testid="recherche-cartes">
+      <div className="builder-search-form">
+        <input
+          type="search"
+          data-testid="recherche-texte"
+          value={filters.text}
+          onChange={(e) => set({ text: e.target.value })}
+          placeholder="Nom de la carte (français ou anglais)"
+          title={"La syntaxe de Scryfall est acceptée aussi, par exemple : t:elf mv<=3 o:draw"}
+          spellCheck={false}
+          autoFocus
+        />
+        <div className="builder-chips">
+          {TYPES.map(([id, label]) => (
+            <button key={id} className={`chip ${filters.types.includes(id) ? "on" : ""}`} aria-pressed={filters.types.includes(id)} data-testid={`type-${id}`} onClick={() => set({ types: toggle(filters.types, id) })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="builder-search-line">
+          <select value={filters.role} onChange={(e) => set({ role: e.target.value as CardRole | "" })} aria-label="Rôle" data-testid="recherche-role">
+            <option value="">Tous les rôles</option>
+            {CARD_ROLES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <select value={order} onChange={(e) => setOrder(e.target.value as SearchOrder)} aria-label="Trier les résultats">
+            {SEARCH_ORDERS.map((o) => (
+              <option key={o.id} value={o.id}>
+                Tri : {o.label}
+              </option>
+            ))}
+          </select>
+          <button className="link" aria-expanded={advanced} data-testid="plus-de-filtres" onClick={() => setAdvanced(!advanced)}>
+            {advanced ? "Moins de filtres" : "Plus de filtres"}
+          </button>
+        </div>
+        {advanced && (
+          <div className="builder-advanced">
+            <div className="builder-chips" title="Couleurs exactes de la carte">
+              {["W", "U", "B", "R", "G", "C"].map((c) => (
+                <button key={c} className={`chip mana ${filters.colors.includes(c) ? "on" : ""}`} aria-pressed={filters.colors.includes(c)} onClick={() => set({ colors: toggle(filters.colors, c) })}>
+                  <ManaText text={`{${c}}`} />
+                </button>
+              ))}
+            </div>
+            <div className="builder-search-line">
+              <input value={filters.oracle} onChange={(e) => set({ oracle: e.target.value })} placeholder="Texte de règles (anglais)" spellCheck={false} />
+              <input value={filters.subtype} onChange={(e) => set({ subtype: e.target.value })} placeholder="Sous-type (Elf, Equipment…)" spellCheck={false} />
+            </div>
+            <div className="builder-search-line">
+              <span>Valeur de mana</span>
+              <input type="number" min={0} aria-label="Valeur de mana minimale" placeholder="min" value={filters.mvMin ?? ""} onChange={(e) => set({ mvMin: number(e.target.value) })} />
+              <input type="number" min={0} aria-label="Valeur de mana maximale" placeholder="max" value={filters.mvMax ?? ""} onChange={(e) => set({ mvMax: number(e.target.value) })} />
+              <select value={filters.rarity} onChange={(e) => set({ rarity: e.target.value })} aria-label="Rareté">
+                {RARITIES.map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+        <div className="builder-search-line builder-checks">
+          <label>
+            <input type="checkbox" data-testid="recherche-commandant" checked={filters.commander} onChange={(e) => set({ commander: e.target.checked })} /> Commandants
+          </label>
+          {props.identity !== null && !filters.commander && (
+            <label>
+              <input type="checkbox" checked={inIdentity} onChange={(e) => setInIdentity(e.target.checked)} /> Dans l'identité du deck
+            </label>
+          )}
+          <label title="Seuls les decks gérés à 100 % par le moteur peuvent être joués">
+            <input type="checkbox" data-testid="recherche-gerees" checked={props.onlyFull} onChange={(e) => props.onOnlyFull(e.target.checked)} /> Gérées à 100 %
+          </label>
+        </div>
+      </div>
+
+      <div
+        className="builder-results"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (more && el.scrollTop + el.clientHeight > el.scrollHeight - 400) showMore();
+        }}
+      >
+        <p className="hint" data-testid="recherche-etat">
+          {error ??
+            (!query
+              ? "Tape un nom ou choisis un filtre."
+              : !results
+                ? "Recherche…"
+                : `${results.total.toLocaleString("fr-FR")} carte${results.total > 1 ? "s" : ""}${hidden > 0 ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""} (pas encore gérée${hidden > 1 ? "s" : ""} à 100 %)` : ""}${busy ? " · recherche…" : ""}`)}
+        </p>
+        {needsCommander && filters.commander && <p className="hint">Commence par choisir ton commandant : la recherche se limitera ensuite à ses couleurs.</p>}
+        <div className="deck-cards-grid builder-results-grid">
+          {visible.map((card) => {
+            const count = props.counts.get(card.oracleId) ?? 0;
+            const leader = canBeCommander(card);
+            const main: BuilderZone = filters.commander && leader && needsCommander ? "commander" : "main";
+            return (
+              <CardImageTile key={card.id} card={card} data-testid="resultat" title={main === "commander" ? "Clic : choisir comme commandant" : "Clic : ajouter au deck"} className="clickable" onClick={() => props.onAdd(card, main)} {...dragProps(() => ({ from: "search", card }))}>
+                <SupportBadge support={supportFor(card)} onlyGaps={props.onlyFull} />
+                {count > 0 && <span className="deck-card-qty">×{count}</span>}
+                <div className="builder-card-actions" onClick={(e) => e.stopPropagation()}>
+                  <button data-testid="ajouter" title="Ajouter au deck" onClick={() => props.onAdd(card, "main")}>
+                    +
+                  </button>
+                  <button data-testid="ajouter-reserve" title="Mettre dans la réserve" onClick={() => props.onAdd(card, "maybe")}>
+                    ☆
+                  </button>
+                  {leader && (
+                    <button data-testid="ajouter-commandant" title="Choisir comme commandant" onClick={() => props.onAdd(card, "commander")}>
+                      ♛
+                    </button>
+                  )}
+                </div>
+              </CardImageTile>
+            );
+          })}
+        </div>
+        {more && (
+          <button className="builder-more" disabled={busy} onClick={showMore}>
+            {busy ? "Recherche…" : "Afficher plus de cartes"}
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+}

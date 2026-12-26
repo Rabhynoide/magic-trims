@@ -1,6 +1,6 @@
 /**
  * Invariants d'un état de partie : ce qui doit être vrai à tout instant, quoi que fassent les cartes.
- * Sert à la campagne de recherche de bugs (`scripts/bots/campagne.mts`, `simulation.ts`) ; le moteur ne l'appelle pas
+ * Sert au benchmark de recherche de bugs (`scripts/bots/benchmark.mts`, `simulation.ts`) ; le moteur ne l'appelle pas
  * en jeu normal. Chaque message commence par une famille stable (avant « : ») pour regrouper les cas.
  */
 import { PLAYER_ZONES, type CardInstanceId, type GameState } from "./types.js";

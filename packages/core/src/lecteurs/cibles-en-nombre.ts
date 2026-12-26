@@ -9,7 +9,7 @@
  * « …, where X is Q » : `TargetSpec.maxOf`, la quantité fixée quand les cibles sont choisies (601.2c, 603.3d).
  * Effets produits : ceux de la phrase au singulier (`each` / `fromIndex`), `graveyardCards`.
  */
-import { quantiteDeSeuil } from "../effects-filters.js";
+import { parsePermanentFilter, permanentLabel, quantiteDeSeuil } from "../effects-filters.js";
 import { offsetTargets } from "../effects-match.js";
 import type { Effect, TargetSpec } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
@@ -20,12 +20,15 @@ const NOMBRE_DE_CIBLES = /\b(?:each of )?(up to X|X|any number of) ((?:other )?)
 
 /** Le nom (et le verbe) qui suit « target », ramené au singulier : « creatures each get +1/+1 » → « creature gets +1/+1 ». */
 export function auSingulier(texte: string): string {
+  // Un texte entre guillemets (capacité donnée) reste tel quel.
+  if (texte.includes('"')) return texte.split('"').map((morceau, i) => (i % 2 === 0 ? auSingulier(morceau) : morceau)).join('"');
   return texte
     .replace(/\band\/or\b/g, "or")
     .replace(/,? and (?=(?:creature|artifact|enchantment|land|planeswalker)s\b)/g, " or ")
     .replace(/\b(creature|artifact|enchantment|land|permanent|planeswalker|card|spell|token|battle|player|opponent|Vehicle|Aura|Swamp|Forest|Island|Plain|Mountain)s\b/g, "$1")
     .replace(/\b(?:to|into) their owners?'s? hands?\b/i, "to its owner's hand")
     .replace(/\b(?:each )?(get|gain|connive|explore)\b(?=[ .]|$)/g, "$1s")
+    .replace(/\bthat have (an? )?(-1\/-1|\+1\/\+1) counters on them\b/g, "that has a $2 counter on it")
     .replace(/\bthat (have|don't have)\b/g, (_, v: string) => `that ${v === "have" ? "has" : "doesn't have"}`)
     .replace(/\bdon't\b/g, "doesn't");
 }
@@ -39,6 +42,7 @@ function pourChacune(e: Effect): Effect | null {
     case "pumpTarget":
       return e.x === undefined || typeof e.x.amount !== "object" || !("q" in e.x.amount) || !("stat" in e.x.amount.q && typeof e.x.amount.q.of === "number") ? { ...e, each: true } : null;
     case "counterTarget":
+    case "grantTrigger":
       return { ...e, each: true };
     case "bounce":
     case "destroy":
@@ -130,6 +134,15 @@ function vise(e: Effect): boolean {
 export function lireCiblesEnNombre(c: Lecture): boolean {
   if (lirePourChaqueAdversaire(c) || lireSuiteDesCibles(c)) return true;
   const { result, readAlone } = c;
+  // Cauldron of Souls : « Choose any number of target creatures. Each of those creatures gains persist … » : la phrase ne fait que désigner les cibles, la suivante agit sur chacune.
+  const designe = /^choose any number of target (creatures)$/i.exec(c.s);
+  if (designe && /^each of those creatures\b/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "")) {
+    const filter = parsePermanentFilter("creature");
+    if (filter) {
+      result.targets.push({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true });
+      return true;
+    }
+  }
   let phrase = c.s;
   let maxOf: TargetSpec["maxOf"];
   const ou = /^(.+?),? where X is (.+?)(?: as you (?:cast|activate) (?:~|this (?:spell|ability)))?$/i.exec(phrase);
@@ -142,7 +155,7 @@ export function lireCiblesEnNombre(c: Lecture): boolean {
     maxOf = q;
   }
   const m = NOMBRE_DE_CIBLES.exec(phrase);
-  if (!m || (phrase.match(/\btargets?\b/gi) ?? []).length > 1 || /["•]/.test(phrase)) return false;
+  if (!m || (phrase.replace(/"[^"]*"/g, "").match(/\btargets?\b/gi) ?? []).length > 1 || /•/.test(phrase)) return false;
   const libre = /^any/i.test(m[1]!);
   const avant = phrase.slice(0, m.index);
   const apres = phrase.slice(m.index + m[0].length);

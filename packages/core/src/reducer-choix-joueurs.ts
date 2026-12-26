@@ -92,6 +92,21 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
     card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte" };
     return true;
   }
+  // Slaughter Games, Lost Legacy, Infinite Obliteration… : nommer une carte parmi celles de la partie, selon le filtre du texte (« nonland », « creature »…).
+  if (effect.type === "exileNamedAll" && "choose" in effect.name) {
+    if (card.choices?.[index]) return false;
+    const kind = effect.name.choose;
+    const names = [...new Set(Object.values(g.cardData).filter((d) => {
+      if (d.id.startsWith("token:")) return false;
+      const tl = d.faces?.[0]?.typeLine ?? d.typeLine;
+      if (kind === "creature") return /\bCreature\b/.test(tl);
+      if (kind === "notBasicLand") return !/\bBasic\b.*\bLand\b/.test(tl);
+      if (kind === "nonartifactNonland") return !/\bLand\b/.test(tl) && !/\bArtifact\b/.test(tl);
+      return !/\bLand\b/.test(tl);
+    }).map((d) => d.faces?.[0]?.name ?? d.name))].sort();
+    card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte" };
+    return true;
+  }
   // Day of the Moon : nommer une carte de créature (les noms des cartes de créature de la partie ; un autre nom ne changerait rien).
   if (effect.type === "goadChosenName") {
     if (card.choices?.[index]) return false;

@@ -4,10 +4,10 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité.
  * Effets produits : `damageCreaturesOf`, `damageGroup`, `damage`, `damageSelf`, `countersDivided`, `damageDivided`, `life`.
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget, quantiteDeSeuil } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
 import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
-import type { Amount, Effect, PermanentFilter } from "../effects-types.js";
+import type { Amount, Effect, PermanentFilter, Who } from "../effects-types.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { DamageRecipient, Lecture } from "./contexte.js";
 
@@ -21,7 +21,7 @@ function creatureFilter(text: string): { filter?: PermanentFilter } | null {
 /** Blessures : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité. */
 export function lireDegats(c: Lecture): boolean {
   const { result, target, damageRecipients, eachOfTargets, dividedTargets } = c;
-  const { s } = c;
+  let { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
   if ((m = new RegExp(`^~ deals ${NUM} damage to each creature target player controls$`, "i").exec(s))) {
@@ -80,10 +80,10 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damageSelf", each: parsePermanentFilter(m[1]!)! });
     return true;
   }
-  if (((c.pendingKicked !== null && c.pendingKicked === result.effects.length) || (c.pendingDesignation && c.pendingDesignation.from === result.effects.length)) &&
+  if (((c.pendingKicked !== null && c.pendingKicked === result.effects.length) || (c.pendingDesignation && c.pendingDesignation.from === result.effects.length) || (c.pendingGraveyard && c.pendingGraveyard.from === result.effects.length)) &&
     (m = new RegExp(`^(?:~|it|this \\w+) deals ${NUM} damage(?: to that (?:creature|permanent|player))?$`, "i").exec(s)) &&
     result.effects.slice(c.previousStart, c.sentenceStart).some((e) => e.type === "damage" && (typeof e.target === "number" || e.target === "you"))) {
-    // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » : mêmes victimes que la phrase remplacée.
+    // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » ; Thermal Blast, Fiery Impulse (seuil, maîtrise des sorts) : « ~ deals 5 damage instead » : mêmes victimes que la phrase remplacée.
     const old = result.effects.slice(c.previousStart, c.sentenceStart).find((e) => e.type === "damage")! as Extract<Effect, { type: "damage" }>;
     result.effects.push({ type: "damage", target: old.target, amount: amount(m[1]!) });
     return true;
@@ -160,6 +160,13 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: target({ label: `n'importe quelle cible, sauf ${sub}`, player: true, permanent: { types: ["creature", "planeswalker", "battle"], notTypes: [], notSubtype: sub } }), amount: "event", fromEvent: true });
     return true;
   }
+  if ((m = /^(?:~|it) deals that much damage to (each player|each opponent|that player|that opponent|that (?:creature|permanent)'s controller|its controller|you)$/i.exec(s)) && result.targets.length === 0) {
+    // Coalhauler Swine, Repercussion, Ingenious Artillerist, Leeches : autant que les blessures (ou les PV, cartes défaussées…) de l'événement, au joueur ou au groupe visé par la phrase.
+    const w = m[1]!.toLowerCase();
+    const players: Who = w === "each player" ? "all" : w === "each opponent" ? "opponents" : /^that (?:player|opponent)$/.test(w) ? "event" : w === "you" ? "you" : "eventController";
+    result.effects.push({ type: "damageGroup", amount: "event", permanents: [], players });
+    return true;
+  }
   if ((m = /^(?:~|it) deals that much damage to (any target|target .+)$/i.exec(s)) && damageTarget(m[1]!)) {
     // Boros Reckoner : « it deals that much damage to any target » (autant que les blessures subies, `eventAmount`).
     result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: "event" });
@@ -192,6 +199,27 @@ export function lireDegats(c: Lecture): boolean {
     const x = quantityOf(m[3]!, -1);
     if (x) {
       result.effects.push({ type: "distributeAmong", filter: parsePermanentFilter(m[2]!)!, kind: m[1]!, amount: x });
+      return true;
+    }
+  }
+  // Living Inferno, Orca, Polukranos : « ~ deals damage equal to its power divided as you choose among any number of target creatures » = « ~ deals X damage divided … , where X is ~'s power » (601.2d).
+  if ((m = /^(~|it) deals damage equal to (its|~'s|this creature's) (power|toughness) divided as you choose (among any number of .+)$/i.exec(s))) {
+    s = c.s = `~ deals X damage divided as you choose ${m[4]!}, where X is ~'s ${m[3]!}`;
+  }
+  // Living Inferno, Polukranos : « Each of those creatures deals damage equal to its power to ~. » (toutes les créatures visées, en même temps).
+  if (/^each of those creatures deals damage equal to its power to (?:~|this creature|it)$/i.test(s) && result.effects.at(-1)?.type === "damageDivided") {
+    result.effects.push({ type: "biteSelf", a: (result.effects.at(-1) as Extract<Effect, { type: "damageDivided" }>).from, each: true });
+    return true;
+  }
+  // Ureni, Undergrowth, Yannik : « ~ deals X damage divided as you choose among any number of target …, where X is Q [as you cast ~] », « Distribute X +1/+1 counters among any number of target …, where X is Q » :
+  // le total est la quantité Q ; le nombre d'emplacements (au plus Q cibles) est fixé en choisissant les cibles (601.2c-d, `maxOf`). Approximation : Q est relue à la résolution (ecarts.md).
+  if ((m = /^(?:undergrowth — )?(?:(?:~|it) deals X damage|distribute X (\+1\/\+1|-1\/-1) counters) (?:divided as you choose )?among (any number of .+?), where X is (.+?)(?: as you (?:cast|activate) (?:~|this (?:spell|ability)))?$/i.exec(s)) && (!!m[1] === /^(?:undergrowth — )?distribute/i.test(s))) {
+    const q = quantityOf(m[3]!, -1);
+    const d = q && quantiteDeSeuil(q) ? dividedTargets("X", m[2]!) : null;
+    if (q && d) {
+      const from = result.targets.length;
+      target({ ...d.spec, anyNumber: true, repeatable: true, maxOf: q });
+      result.effects.push(m[1] ? { type: "countersDivided", from, amount: q, kind: m[1] } : { type: "damageDivided", from, amount: q });
       return true;
     }
   }

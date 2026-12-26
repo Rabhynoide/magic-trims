@@ -718,11 +718,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // Smaug, Mastermind Plum, Marut, Hired Hexblade : « if mana from a Treasure was spent to cast it, … » (intervening if, 603.4).
       let ifManaSpentCond: ManaSpentCond | undefined;
-      const originSpent = /^if (.+? (?:was|were) spent to cast (?:it|this creature|that spell)), (.+)$/i.exec(body);
+      const originSpent = /^if (.+? (?:was|were|wasn't|was not) spent to cast (?:it|this creature|that spell)), (.+)$/i.exec(body);
       if (originSpent && (condition?.on === "cast" || (condition?.on === "enters" && condition.self))) {
-        const cond = conditionManaDepense(originSpent[1]!);
+        const cond = conditionManaDepense(originSpent[1]!) ?? conditionManaDepense(originSpent[1]!.replace(/ (?:it|this creature)$/i, " ~"));
         if (cond?.from) {
           ifManaSpentCond = { from: cond.from, ...(cond.min ? { min: cond.min } : {}) };
+          body = originSpent[2]!;
+        } else if (cond && !cond.of && (cond.symbols || cond.colors) && (cond.not || condition?.on === "cast")) {
+          // Wumpus Aberration, Drowner of Truth, Sahagin : le même contrôle sur le mana dépensé (le sort de l'événement, ou la source).
+          ifManaSpentCond = cond;
           body = originSpent[2]!;
         }
       }

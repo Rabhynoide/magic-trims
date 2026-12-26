@@ -1,5 +1,8 @@
 import { withZoneBatch } from "../reducer-effets.js";
 import { emitAttache } from "../reducer-instances.js";
+import { isLegalTarget } from "../effects-match.js";
+import { areTeammates } from "../modes.js";
+import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -7,7 +10,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo, protectedFromObject } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, auraTarget, typeLineMatches } from "../effects.js";
-import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
+import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
@@ -94,7 +97,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         if (ability) c.exiledWith = ability.sourceId;
-        if (c.zone === "exile") state.exiledThisWay.push(c.instanceId);
+        if (c.zone === "exile") (state.exiledThisWay.push(c.instanceId), (state.optionalDone = true));
         log(g, null, `${cardName(g, c)} est exilé(e).`);
       }
       break;
@@ -568,6 +571,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (!c || c.zone !== "battlefield") continue;
         const moved = moveCardTo(g, id, "exile", "top");
         state.lastExiled = { id: moved.instanceId, zone: "exile" };
+        if (moved.zone === "exile") noteObject(moved.instanceId);
         if (holder) moved.exiledWith = holder.instanceId;
         log(g, null, `${caster.name} exile ${cardName(g, moved)}${effect.untilLeaves ? ` jusqu'à ce que ${holder ? cardName(g, holder) : sourceName} quitte le champ de bataille` : ""}.`);
         // 610.3c : si la source est déjà partie, la carte revient aussitôt.
@@ -706,6 +710,98 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         log(g, null, `${p.name} ${effect.to === "exile" ? "exile" : "reprend"} ${name} de son cimetière.`);
       }
       break;
+    case "graveyardPick": {
+      // Choix à la résolution (608.2d) : chaque joueur concerné choisit lui-même, dans son cimetière (`own`) ou dans n'importe lequel ; `all` : toutes les cartes qui conviennent.
+      const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
+      const choosers = effect.who === undefined ? [caster] : whoOf(effect.who);
+      const melanges = new Set<string>();
+      for (const p of choosers) {
+        const pool = () => (effect.own ? [p] : effect.from ? whoOf(effect.from) : g.turnOrder.map((id) => g.players[id]!))
+          .flatMap((pl) => pl.zones.graveyard)
+          .filter((id) => g.cards[id]?.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id }, p.id, source.instanceId));
+        let chosen: string[] = [];
+        if (effect.all) chosen = pool();
+        else {
+          for (let i = 0; i < effect.count; i++) {
+            const options = pool().filter((id) => !chosen.includes(id));
+            if (options.length === 0) break;
+            const verbe = effect.to === "exile" ? "exiler" : effect.to === "hand" ? "reprendre en main" : "mettre sur le champ de bataille";
+            if (options.length === 1 && !effect.upTo) { chosen.push(options[0]!); continue; }
+            const choix = askReplacementChoice(p.id, `${sourceName} : choisis la carte à ${verbe}${effect.count > 1 ? ` (${i + 1}/${effect.count})` : ""}`,
+              [...options.map((id) => ({ id, label: `${cardName(g, g.cards[id]!)} (${g.players[g.cards[id]!.ownerId]!.name})` })), ...(effect.upTo ? [{ id: "aucune", label: "Aucune" }] : [])], options[0]!);
+            if (choix === "aucune") break;
+            chosen.push(choix);
+          }
+        }
+        const noms: string[] = [];
+        for (const id of chosen) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "graveyard") continue;
+          const name = cardName(g, c);
+          if (effect.to === "battlefield") {
+            const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: effect.yourControl ? caster.id : effect.own ? p.id : c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
+            if (entered.zone === "battlefield") {
+              noteObject(entered.instanceId);
+              if (effect.counters && addCounters(g, entered, effect.counters.kind, effect.counters.n) > 0) (state.counteredThisWay ??= []).push({ id: entered.instanceId, kind: effect.counters.kind, by: entered.controllerId });
+            }
+          } else {
+            const moved = moveCardTo(g, id, effect.to, "top");
+            if (effect.to === "library") melanges.add(c.ownerId);
+            if (effect.to === "exile" && moved.zone === "exile") {
+              if (ability) moved.exiledWith = ability.sourceId;
+              state.exiledThisWay.push(moved.instanceId);
+            }
+          }
+          noms.push(name);
+        }
+        if (noms.length > 0) state.optionalDone = true;
+        if (noms.length > 0) log(g, null, `${p.name} ${effect.to === "exile" ? "exile" : effect.to === "hand" ? "reprend en main" : effect.to === "library" ? "mélange dans la bibliothèque de son propriétaire" : "met sur le champ de bataille"} ${noms.join(", ")} (cimetière).`);
+        for (const id of melanges) {
+          shuffleLibrary(g, g.players[id]!);
+          log(g, null, `${g.players[id]!.name} mélange sa bibliothèque.`);
+        }
+        melanges.clear();
+      }
+      break;
+    }
+    case "exiledToGraveyard": {
+      const t = legal[effect.target] ? card(effect.target) : undefined;
+      if (!t || t.zone !== "exile") break;
+      const name = cardName(g, t);
+      const moved = moveCardTo(g, t.instanceId, "graveyard", "top");
+      log(g, null, `${name} passe de l'exil au cimetière de ${g.players[moved.ownerId]!.name} (${sourceName}).`);
+      break;
+    }
+    case "returnExiledToGraveyard": {
+      const holder = ability?.sourceId ?? source.instanceId;
+      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder && !(effect.other && state.exiledThisWay.includes(id)));
+      for (const id of ids) {
+        const name = cardName(g, g.cards[id]!);
+        moveCardTo(g, id, "graveyard", "top");
+        log(g, null, `${name} retourne de l'exil au cimetière de son propriétaire.`);
+      }
+      break;
+    }
+    case "exileToGraveyard": {
+      // Ulamog's Reclaimer : « put a card an opponent owns from exile into that player's graveyard » (face visible, 406.3 ; le propriétaire de la carte reçoit la carte).
+      const chosen: string[] = [];
+      for (let i = 0; i < effect.count; i++) {
+        const options = g.turnOrder.filter((id) => id !== caster.id && !areTeammates(g, id, caster.id)).flatMap((id) => g.players[id]!.zones.exile)
+          .filter((id) => !chosen.includes(id) && !g.cards[id]!.faceDown && !g.cards[id]!.isToken);
+        if (options.length === 0) break;
+        const pick = options.length === 1 ? options[0]! : askReplacementChoice(caster.id, `${sourceName} : choisis une carte exilée d'un adversaire à mettre dans son cimetière (${i + 1}/${effect.count})`, options.map((id) => ({ id, label: `${cardName(g, g.cards[id]!)} (${g.players[g.cards[id]!.ownerId]!.name})` })), options[0]!);
+        chosen.push(pick);
+      }
+      // « Two cards » : tout ou rien (« If you do » suppose que les deux cartes ont changé de zone).
+      if (chosen.length < effect.count) break;
+      for (const id of chosen) {
+        const c = g.cards[id]!;
+        moveCardTo(g, id, "graveyard", "top");
+        log(g, null, `${cardName(g, c)} passe de l'exil au cimetière de ${g.players[c.ownerId]!.name} (${sourceName}).`);
+      }
+      state.optionalDone = true;
+      break;
+    }
     case "exileGraveyard":
       for (const p of whoOf(effect.who)) {
         const n = p.zones.graveyard.length;
@@ -997,6 +1093,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       const tokenOwners: string[] = [];
+      const blinked: CardInstanceId[] = [];
       for (const i of rangsDepuis(targets, effect.first)) {
         const c = legal[i] ? card(i) : undefined;
         if (!c || c.zone !== "battlefield") continue;
@@ -1032,9 +1129,22 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         }
         const controllerId = c.controllerId;
         const moved = moveCardTo(g, c.instanceId, "exile", "top");
-        if (moved.zone === "exile") noteObject(moved.instanceId);
+        if (moved.zone === "exile") {
+          noteObject(moved.instanceId);
+          blinked.push(moved.instanceId);
+        }
         log(g, null, `${name} est exilé(e).`);
         if (effect.draw) drawCards(g, g.players[controllerId]!, 1);
+      }
+      // Brago : toutes les cartes exilées reviennent ensemble sous le contrôle de leur propriétaire (blink, 400.7 : de nouveaux objets).
+      if (effect.thenReturn) {
+        for (const id of blinked) {
+          const back = g.cards[id];
+          if (!back || back.zone !== "exile" || back.isToken) continue;
+          const name = cardName(g, back);
+          moveCardTo(g, id, "battlefield", "top", { controllerId: back.ownerId });
+          log(g, null, `${name} revient sur le champ de bataille.`);
+        }
       }
       // Curse of the Swine : chaque contrôleur crée un jeton par créature exilée (un jeton exilé cesse d'exister mais compte, 111.7).
       for (const pid of tokenOwners) if (!g.players[pid]!.hasConceded) makeTokens(effect.tokenForController!, [g.players[pid]!], 1, false);
@@ -1108,7 +1218,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // « cards exiled with ~ » (406.6, 607.2a) : exilée par une capacité de ce permanent (Trove Warden).
       if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
       // Dire Fleet Daredevil : « You may cast it this turn » (la carte exilée ainsi).
-      if (moved.zone === "exile") state.exiledThisWay.push(moved.instanceId);
+      if (moved.zone === "exile") (state.exiledThisWay.push(moved.instanceId), (state.optionalDone = true));
       log(g, null, `${caster.name} exile ${cardName(g, c)} du cimetière de ${g.players[c.ownerId]!.name} (${sourceName}).`);
       break;
     }

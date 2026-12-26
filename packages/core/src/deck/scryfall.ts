@@ -10,7 +10,8 @@ import type { CardData, CardFace, CardImages, LocalizedCard } from "../types.js"
 
 const SCRYFALL_API = "https://api.scryfall.com";
 const COLLECTION_BATCH = 75;
-const MIN_DELAY_MS = 110;
+/** Scryfall limite `/cards/search`, `/cards/named` et `/cards/collection` à 2 requêtes par seconde. */
+const MIN_DELAY_MS = 500;
 /** Cartes par recherche de traduction (la requête reste sous ~1 000 caractères). */
 const LOCALIZE_BATCH = 15;
 
@@ -32,9 +33,17 @@ export class MemoryCardCache implements CardCache {
   }
 }
 
+export interface CardSearchPage {
+  cards: CardData[];
+  /** Nombre total de cartes trouvées, toutes pages confondues. */
+  total: number;
+  more: boolean;
+}
+
 export type CardIdentifier =
   | { name: string }
   | { name: string; set: string }
+  | { oracle_id: string }
   | { set: string; collector_number: string };
 
 interface ScryfallClientOptions {
@@ -61,7 +70,10 @@ export class ScryfallClient {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly maxRetries: number;
   /** File des requêtes : une seule à la fois, même si plusieurs appels se chevauchent. */
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly jobs: (() => Promise<void>)[] = [];
+  /** Traductions : elles passent après les recherches que le joueur attend. */
+  private readonly backgroundJobs: (() => Promise<void>)[] = [];
+  private running = false;
   private lastRequest = 0;
 
   constructor(options: ScryfallClientOptions = {}) {
@@ -147,6 +159,35 @@ export class ScryfallClient {
       if (err instanceof ScryfallError && err.status === 404) return [];
       throw err;
     }
+  }
+
+  /**
+   * Une page de résultats (175 cartes au plus) de la recherche de l'éditeur de deck. Avec `lang`, la première page
+   * ajoute en tête les cartes trouvées par leur nom dans cette langue (« anneau solaire »), en données anglaises.
+   */
+  async searchPage(request: { query: string; order: string; page: number; lang?: string; unique?: "cards" | "prints" }): Promise<CardSearchPage> {
+    const { query, order, page, lang, unique = "cards" } = request;
+    const fetchPage = async (q: string): Promise<{ data: ScryfallCard[]; total: number; more: boolean }> => {
+      try {
+        const body = await this.request(`/cards/search?q=${encodeURIComponent(q)}&unique=${unique}&order=${order}&page=${page}`);
+        const data = (body.data ?? []) as ScryfallCard[];
+        return { data, total: Number(body.total_cards ?? data.length), more: body.has_more === true };
+      } catch (err) {
+        // 404 : aucun résultat ; 400 : requête incomprise (en cours de frappe).
+        if (err instanceof ScryfallError && (err.status === 404 || err.status === 400)) return { data: [], total: 0, more: false };
+        throw err;
+      }
+    };
+    const main = await fetchPage(query);
+    const cards = main.data.map(toCardData);
+    if (!lang || lang === "en" || page > 1 || unique === "prints") return { cards, total: main.total, more: main.more };
+    const known = new Set(cards.map((c) => c.oracleId));
+    const translated = (await fetchPage(`lang:${lang} ${query}`)).data;
+    const extra = [...new Set(translated.map(oracleIdOf))].filter((id): id is string => id !== undefined && !known.has(id)).slice(0, COLLECTION_BATCH);
+    if (extra.length === 0) return { cards, total: main.total, more: main.more };
+    const { found } = await this.getCollection(extra.map((oracle_id) => ({ oracle_id })));
+    const english = extra.flatMap((id) => found.get(identifierKey({ oracle_id: id })) ?? []);
+    return { cards: [...english, ...cards], total: main.total + english.length, more: main.more };
   }
 
   /** Recherche de jetons (« t:token name:Soldier »…). */
@@ -238,6 +279,8 @@ export class ScryfallClient {
     try {
       const body = await this.request(
         `/cards/search?q=${encodeURIComponent(query)}&unique=${unique}&include_multilingual=true`,
+        {},
+        true,
       );
       return (body.data ?? []) as ScryfallCard[];
     } catch (err) {
@@ -251,10 +294,18 @@ export class ScryfallClient {
    * moins `delayMs` entre deux, et un 429 fait attendre (Retry-After, sinon
    * 60 s) avant de réessayer un nombre borné de fois.
    */
-  private request(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
-    const run = this.queue.then(() => this.send(path, init));
-    this.queue = run.catch(() => undefined);
-    return run;
+  private request(path: string, init: RequestInit = {}, background = false): Promise<Record<string, unknown>> {
+    return new Promise((resolve, reject) => {
+      (background ? this.backgroundJobs : this.jobs).push(() => this.send(path, init).then(resolve, reject));
+      void this.pump();
+    });
+  }
+
+  private async pump(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    for (let job = this.jobs.shift() ?? this.backgroundJobs.shift(); job; job = this.jobs.shift() ?? this.backgroundJobs.shift()) await job();
+    this.running = false;
   }
 
   private async send(path: string, init: RequestInit): Promise<Record<string, unknown>> {
@@ -289,12 +340,14 @@ class ScryfallError extends Error {
 }
 
 export function identifierKey(id: CardIdentifier): string {
+  if ("oracle_id" in id) return `oracle:${id.oracle_id}`;
   if ("collector_number" in id) return `set:${id.set.toLowerCase()}#${id.collector_number.toLowerCase()}`;
   if ("set" in id) return `name:${id.name.toLowerCase()}@${id.set.toLowerCase()}`;
   return `name:${id.name.toLowerCase()}`;
 }
 
 export function matchesIdentifier(raw: ScryfallCard, id: CardIdentifier): boolean {
+  if ("oracle_id" in id) return oracleIdOf(raw) === id.oracle_id;
   if ("collector_number" in id) {
     return raw.set.toLowerCase() === id.set.toLowerCase() && raw.collector_number.toLowerCase() === id.collector_number.toLowerCase();
   }

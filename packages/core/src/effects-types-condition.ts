@@ -55,7 +55,7 @@ export interface Unless {
 export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
 
 /** Condition sur le mana dépensé pour lancer un sort : au moins `min` mana (au total, de la couleur `color` ou de la même couleur) ; ou ces symboles ; ou aucun. */
-export type ManaSpentCond = { of?: "event" | "ability"; /** Mana venu d'une sorte de source : « if mana from a Treasure was spent », « three or more mana from creatures » (601.2h) ; `min` : au moins ce nombre. */ from?: ManaOrigin; symbols?: string; color?: string; sameColor?: true; min?: number; none?: true; snow?: true; not?: true };
+export type ManaSpentCond = { of?: "event" | "ability"; /** Mana venu d'une sorte de source : « if mana from a Treasure was spent », « three or more mana from creatures » (601.2h) ; `min` : au moins ce nombre. */ from?: ManaOrigin; symbols?: string; color?: string; sameColor?: true; /** Steel Exemplar : « two or more colors of mana were spent » (couleurs distinctes). */ colors?: number; min?: number; none?: true; snow?: true; not?: true };
 
 export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep" | "endOfCombat";
 
@@ -71,7 +71,7 @@ export type Effect = EffectBase & {
   /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
   ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };
   /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
-  ifGraveyard?: { types: string[]; atLeast: number; /** Maîtrise des sorts : « instant and/or sorcery cards » : l'un ou l'autre type. */ anyOf?: boolean; /** La phrase remplacée par « If there are … in your graveyard, instead … » (seuil) : seulement sans le seuil. */ not?: boolean };
+  ifGraveyard?: { types: string[]; atLeast: number; /** Délire : « N card types among cards in your graveyard » ; « N mana values among cards in your graveyard » : nombre de types ou de valeurs de mana différents (205.2a). */ distinct?: "cardTypes" | "manaValues"; /** Maîtrise des sorts : « instant and/or sorcery cards » : l'un ou l'autre type. */ anyOf?: boolean; /** La phrase remplacée par « If there are … in your graveyard, instead … » (seuil) : seulement sans le seuil. */ not?: boolean };
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
   ifSelfNoCounters?: string;
   /** Treasure Map : « Then if there are three or more landmark counters on it, … » (la source a au moins autant de marqueurs de ce genre). */
@@ -129,6 +129,8 @@ export type Effect = EffectBase & {
   ifCastFromHand?: boolean;
   /** Delayed Blast Fireball : « If this spell was cast from exile, … » (le sort, ou le permanent source, a été lancé depuis l'exil) ; `false` : la phrase remplacée par « … instead ». */
   ifCastFromExile?: boolean;
+  /** Moment of Glory, Ruthless Negotiation, Esper Origins : « If ~ was cast from a graveyard, … » (le sort, ou le permanent source, a été lancé depuis le cimetière). */
+  ifCastFromGraveyard?: boolean;
   /** « If {W}{U} was spent to cast ~ », Adamant, Opus (601.2h, 107.4) : le mana dépensé pour lancer le sort source (ou, `of: "event"`, le sort de l'événement) ; `not` : « unless » ou la phrase remplacée par « … instead ». */
   ifManaSpent?: ManaSpentCond;
   /** Évasion (702.138c) : la source s'est échappée (« if it escaped ») ; `false` : Uro, « sacrifice it unless it escaped ». */
@@ -140,7 +142,7 @@ export type Effect = EffectBase & {
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
   ifOpponentCast?: { colors: string[] };
   /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
-  ifTargetIs?: { target: number; /** La phrase remplacée par « If it's a green creature, … instead » (Elvish Healer) : seulement si la cible ne l'est pas. */ not?: boolean; /** Pyroblast : « Counter target spell if it's blue » / « Destroy target permanent if it's blue » (couleur actuelle de la cible, 608.2b). */ color?: string; /** Deathbringer Liege : « Destroy target creature if it's tapped » (vérifié à la résolution, 608.2c). */ tapped?: boolean; subtype?: string; /** General's Enforcer : « If it was a creature card » (type imprimé de la carte visée). */ cardType?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number }; /** Burn the Impure : « If that creature has infect » (mot-clé de combat actuel de la cible, 608.2b). */ keyword?: string };
+  ifTargetIs?: { target: number; /** La phrase remplacée par « If it's a green creature, … instead » (Elvish Healer) : seulement si la cible ne l'est pas. */ not?: boolean; /** Pyroblast : « Counter target spell if it's blue » / « Destroy target permanent if it's blue » (couleur actuelle de la cible, 608.2b). */ color?: string; /** Deathbringer Liege : « Destroy target creature if it's tapped » (vérifié à la résolution, 608.2c). */ tapped?: boolean; subtype?: string; /** General's Enforcer : « If it was a creature card » (type imprimé de la carte visée). */ cardType?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number }; /** Burn the Impure : « If that creature has infect » (mot-clé de combat actuel de la cible, 608.2b). */ keyword?: string; /** Prismatic Ending, Exert Influence : « if its mana value / power is less than or equal to … » (la valeur de la cible à la résolution, comparée à la quantité). */ maxStat?: { stat: "manaValue" | "power" | "toughness"; /** Absent : « less than or equal to ». */ cmp?: "le" | "lt" | "ge" | "gt" | "eq"; amount: Amount } };
   /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon" | "citysBlessing"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
@@ -153,6 +155,8 @@ export type Effect = EffectBase & {
   ifEventPlayerRad?: "none" | "some";
   /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
   ifEventPower?: number;
+  /** Zaffai, Reject Imperfection : « If that spell's mana value is 5 or greater / was 3 or less, … » : la valeur de mana du sort de l'événement (historique de lancers du lanceur). */
+  ifEventSpellMv?: { min?: number; max?: number };
   /** Andúril, Flame of the West : « If that creature is legendary, instead … » : la créature de l'événement est (ou non, `not`) légendaire à la résolution (608.2h si elle est partie). */
   ifEventLegendary?: { not?: boolean };
 };

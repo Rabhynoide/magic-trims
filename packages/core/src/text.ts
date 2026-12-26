@@ -340,6 +340,9 @@ export function expandKeywordReminders(text: string): string {
  * jamais « Revolt — » devant autre chose qu'une capacité déclenchée (Narnam Renegade, lu par statics.ts) ni « Choose one — », ni un mot-clé suivi d'un coût (Exhaust, Power-up, Boast, Forecast, Max speed).
  */
 export function stripAbilityWord(line: string): string {
+  // Converge (Prismatic Ending, Arcane Omens…) : mot de capacité devant n'importe quel effet (« Target … », « Return up to X … », « Gain control … »).
+  const converge = /^\s*(?:Converge|Fathomless descent) — (?=\S)/.exec(line);
+  if (converge) return line.slice(converge[0].length);
   const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+ — )(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-z0-9'.!-]*|~)(?: [A-Za-z'.!-]+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }

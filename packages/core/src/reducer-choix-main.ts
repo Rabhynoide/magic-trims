@@ -38,7 +38,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }
-    const options = [...controller.zones.hand];
+    const options = controller.zones.hand.filter((id) => !effect.onlyType || (effect.onlyType === "nonland" ? !/\bLand\b/i.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "") : new RegExp(`\\b${effect.onlyType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")));
     if (count <= 0 && !effect.optional) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
@@ -61,6 +61,16 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       return true;
     }
     card.cardChoice = { index, options, min: count, max: count, label: `Choisis ${plural(count, "carte")} de ta main à ${effect.exileLinked ? "exiler" : "défausser"}` };
+    return true;
+  }
+  // Seers : « Reveal any number of red cards in your hand. » (les cartes qui correspondent, au choix du lanceur ; aucune carte : rien n'est révélé).
+  if (effect.type === "revealHandChoose") {
+    const options = controller.zones.hand.filter((id) => matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id, card.instanceId));
+    if (options.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les cartes de ta main à révéler (autant que tu veux)" };
     return true;
   }
   // Cavalier of Gales : les cartes de la main à remettre sur le dessus.
@@ -329,9 +339,9 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   if (effect.type === "bounceOwnChoose") {
     const selfId = card.ability?.sourceId ?? card.instanceId;
     const options = controller.zones.battlefield.filter((id) => (!effect.other || id !== selfId) && matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
-    const n = effect.count ?? 1;
-    const min = effect.optional || effect.upTo ? 0 : Math.min(n, options.length);
-    if (options.length === 0 || (options.length <= n && min === options.length)) {
+    const n = effect.anyNumber ? options.length : (effect.count ?? 1);
+    const min = effect.optional || effect.upTo || effect.anyNumber ? 0 : Math.min(n, options.length);
+    if (options.length === 0 || (options.length <= n && min === options.length && !effect.anyNumber)) {
       card.choices = { ...(card.choices ?? {}), [index]: options };
       return false;
     }

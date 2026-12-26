@@ -76,6 +76,8 @@ export interface TargetSpec {
   exiledOfEvent?: boolean;
   /** Void Attendant : « a card an opponent owns from exile » (carte face visible en exil appartenant à un adversaire de celui qui choisit). */
   exiledOfOpponent?: boolean;
+  /** Pull from Eternity : « target face-up exiled card » (toute carte face visible en exil). */
+  exiledFaceUp?: boolean;
   /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */
   chosenByEvent?: boolean;
   /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */

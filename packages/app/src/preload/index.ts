@@ -3,7 +3,7 @@ import type { MagicApi, TranslationsProgress, UpdateStatus } from "../shared/api
 
 const api: MagicApi = {
   startHost: (options) => ipcRenderer.invoke("host:start", options),
-  writeCampaignMirror: (contenu) => ipcRenderer.invoke("campagne:miroir", contenu),
+  writeBenchmarkMirror: (contenu) => ipcRenderer.invoke("benchmark:miroir", contenu),
   thinkBot: (state, botId, level) => ipcRenderer.invoke("bots:think", state, botId, level),
   secrets: {
     encrypt: (clair) => ipcRenderer.invoke("secrets:encrypt", clair) as Promise<string | null>,
@@ -20,6 +20,8 @@ const api: MagicApi = {
   hasSavedGame: () => ipcRenderer.invoke("host:hasSavedGame"),
   importDeck: (text) => ipcRenderer.invoke("deck:import", text),
   searchCards: (query) => ipcRenderer.invoke("cards:search", query),
+  searchCardsPage: (request) => ipcRenderer.invoke("cards:searchPage", request),
+  cardPrints: (oracleId) => ipcRenderer.invoke("cards:prints", oracleId),
   localizeCards: (cards, lang) => ipcRenderer.invoke("cards:localize", cards, lang),
   storeLocalizedCards: (lang, cards) => ipcRenderer.invoke("cards:storeLocalized", lang, cards),
   resolveCards: (lines) => ipcRenderer.invoke("cards:resolve", lines),

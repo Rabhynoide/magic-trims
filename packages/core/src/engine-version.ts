@@ -1,6 +1,6 @@
 /**
  * Version du moteur de règles : un entier, à part du numéro de l'appli (`0.1.<n>`, qui augmente à chaque
- * fusion sur `main`). Elle sert à savoir si deux parties, deux joueurs ou deux campagnes de tests
+ * fusion sur `main`). Elle sert à savoir si deux parties, deux joueurs ou deux benchmarks de tests
  * ont le même comportement des règles.
  *
  * **À augmenter de 1, à la main, dans la PR, seulement quand le comportement des règles change** :
@@ -9,4 +9,4 @@
  * plus à l'identique). **Ne pas l'augmenter** pour une retouche d'interface, de texte, de documentation,
  * de test ou d'outillage. Voir `CLAUDE.md` (« Version du moteur »).
  */
-export const ENGINE_VERSION = 235;
+export const ENGINE_VERSION = 254;

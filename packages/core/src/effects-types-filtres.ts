@@ -6,8 +6,9 @@ export interface GraveyardFilter {
   types: string[];
   maxManaValue?: number;
   /** « your graveyard », « a graveyard » ou « an opponent's graveyard » (Scavenging Ooze : carte appartenant à un adversaire). */
+  /** `event` : Skullsnatcher, « from that player\'s graveyard » (le joueur de l\'événement : le joueur blessé). */
   /** `defending` : Rakshasa Debaser, « from defending player's graveyard » (le joueur que la source attaque). */
-  whose: "you" | "any" | "opponent" | "defending";
+  whose: "you" | "any" | "opponent" | "defending" | "event";
   /** « another target creature card » : pas la source de la capacité. */
   another?: boolean;
   /** « target Elemental card » : un type de créature. */
@@ -66,6 +67,13 @@ export interface GraveyardFilter {
   adventure?: boolean;
   /** Ruxa : « creature card with no abilities » (texte de règles vide, 113.1). */
   noAbilities?: boolean;
+  /** « artifact creature card » : tous ces types en plus de `types` (la carte a les deux). */
+  alsoTypes?: string[];
+  /**
+   * « Spirit, instant, or sorcery card », « Dragon creature card or Ugin planeswalker card », « creature or Spacecraft card » :
+   * la carte doit correspondre à l'une de ces descriptions (types, sous-types, couleurs, légendaire…), en plus du reste du filtre.
+   */
+  anyOf?: GraveyardFilter[];
 }
 
 
@@ -77,16 +85,23 @@ export function libelleSeuil(t: FilterThreshold): string {
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
 export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
-  const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
+  const kind = (k: GraveyardFilter) => `${k.notSubtypes ? `non-${k.notSubtypes.join(", non-")} ` : ""}${k.legendary ? "légendaire " : ""}${[...k.types, ...(k.alsoTypes ?? [])].map((t) => FR[t] ?? t).join(" ")}${k.subtype ? ` ${k.subtype}` : ""}`.trim();
+  const type = f.anyOf ? ` (${f.anyOf.map(kind).join(" / ")})` : f.alsoTypes ? ` de ${[...f.types, ...f.alsoTypes].map((t) => FR[t] ?? t).join(" et de ")}` : f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : f.lesserThanEvent ? " (valeur de mana inférieure)" : f.threshold ? ` (${libelleSeuil(f.threshold)})` : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
-  return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${f.basic ? " de base" : ""}${type}${f.colors ? ` ${f.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ")}` : ""}${f.withKeyword ? ` avec ${f.withKeyword}` : ""}${f.noAbilities ? " sans capacité" : ""}${f.adventure ? " avec une Aventure" : ""}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : f.whose === "defending" ? "du cimetière du joueur défenseur" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
+  return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${f.basic ? " de base" : ""}${type}${f.colors ? ` ${f.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ")}` : ""}${f.withKeyword ? ` avec ${f.withKeyword}` : ""}${f.noAbilities ? " sans capacité" : ""}${f.adventure ? " avec une Aventure" : ""}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : f.whose === "defending" ? "du cimetière du joueur défenseur" : f.whose === "event" ? "du cimetière du joueur concerné" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
 
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   let m: RegExpExecArray | null;
+  // « target blue or red creature card » : l'une ou l'autre couleur.
+  if ((m = /^((?:another )?target )((?:white|blue|black|red|green)(?:,? or (?:white|blue|black|red|green))+) (.+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
+    const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    return inner && !inner.colors ? { ...inner, colors: m[2]!.toLowerCase().split(/,? or /).map((c) => letter[c]!) } : null;
+  }
   // Call to the Netherworld : « target black creature card », Nucklavee : « target red sorcery card » (couleur de la carte).
   if ((m = /^((?:another )?target )(white|blue|black|red|green) (.+)$/i.exec(text.trim()))) {
     const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
@@ -116,7 +131,7 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     return inner ? { ...inner, adventure: true } : null;
   }
   // Stir the Grave : « with mana value X or less » ; Fiendish Panda : « with mana value less than or equal to ~'s power » : seuil variable.
-  if ((m = /^(.+? card) (with (mana value|power|toughness) (?:X( or less| or greater)?|(?:less|greater) than .+?|equal to .+?))( (?:from|in) (?:your|a|an opponent's|defending player's) graveyard)$/i.exec(text.trim())) && !parseGraveyardTargetBase(text)) {
+  if ((m = /^(.+? card) (with (mana value|power|toughness) (?:X( or less| or greater)?|(?:less|greater) than .+?|equal to .+?))( (?:from|in) (?:your|a|an opponent's|defending player's|that player's) graveyard)$/i.exec(text.trim())) && !parseGraveyardTargetBase(text)) {
     const inner = parseGraveyardTarget(`${m[1]!}${m[5]!}`);
     const threshold = /^with (?:mana value|power|toughness) X\b/i.test(m[2]!)
       ? { stat: m[3]!.toLowerCase() === "mana value" ? ("manaValue" as const) : (m[3]!.toLowerCase() as "power" | "toughness"), cmp: !m[4] ? ("eq" as const) : /less/i.test(m[4]) ? ("le" as const) : ("ge" as const), amount: "X" as const }
@@ -134,7 +149,59 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     const inner = parseGraveyardTargetBase(text.replace(" card of the chosen type", " card"));
     return inner ? { ...inner, ofChosenType: true } : null;
   }
-  return parseGraveyardTargetBase(text);
+  return parseGraveyardTargetBase(text) ?? parseGraveyardKinds(text);
+}
+
+const TYPES_CARTE = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|battle";
+
+/** Une description sans « card » : « non-Human creature », « Dragon creature », « enchantment creature », « legendary », « Ugin planeswalker ». */
+function parseKind(desc: string): GraveyardFilter | null {
+  const f: GraveyardFilter = { types: [], whose: "any" };
+  const subs: string[] = [];
+  for (const w of desc.trim().split(/\s+/)) {
+    let m: RegExpExecArray | null;
+    if ((m = /^non-([A-Z][a-z]+)$/.exec(w))) (f.notSubtypes ??= []).push(m[1]!);
+    else if (/^nonlegendary$/i.test(w)) f.notLegendary = true;
+    else if (/^legendary$/i.test(w)) f.legendary = true;
+    else if (new RegExp(`^(?:${TYPES_CARTE})$`).test(w)) {
+      if (w === "permanent") {
+        if (f.types.length > 0) return null;
+        f.types = [...PERMANENT_TYPES];
+        f.permanent = "any";
+      } else if (f.types.length === 0) f.types.push(w);
+      else (f.alsoTypes ??= []).push(w);
+    } else if (/^[A-Z][a-z]+$/.test(w)) subs.push(w);
+    else return null;
+  }
+  if (subs.length > 1) return null;
+  if (subs[0]) f.subtype = subs[0];
+  if (f.alsoTypes && f.types.length !== 1) return null;
+  if (f.types.length === 0 && !f.subtype && !f.notSubtypes && !f.legendary && !f.notLegendary) return null;
+  return f;
+}
+
+/**
+ * Une description de carte que le filtre de base ne lit pas : « artifact creature card » (deux types à la fois), « non-Human creature card »,
+ * « Dragon creature card or Ugin planeswalker card », « Plant, Treefolk, or land card », « creature or Spacecraft card with mana value 5 or less ».
+ * La description est lue morceau par morceau (`parseKind`), le reste de la phrase (valeur de mana, cimetière) par le filtre de base.
+ */
+function parseGraveyardKinds(text: string): GraveyardFilter | null {
+  const m = /^((?:another )?target )(.+?) cards?((?: with .+?)? (?:from|in) (?:your|a|an opponent's|defending player's|that player's) graveyard.*)$/i.exec(text.trim());
+  if (!m || /^(?:target )?$/.test(m[2]!)) return null;
+  const rest = parseGraveyardTargetBase(`${m[1]!}card${m[3]!}`) ?? parseGraveyardTarget(`${m[1]!}card${m[3]!}`);
+  if (!rest) return null;
+  // « Dragon creature card or Ugin planeswalker card » : le mot « card » se répète entre les descriptions.
+  const alts = m[2]!.replace(/ cards?(?=,? or |,|$)/gi, "").split(/,? (?:and\/)?or |, /).map(parseKind);
+  if (alts.some((a) => !a) || alts.length === 0) return null;
+  const kinds = alts as GraveyardFilter[];
+  if (kinds.length === 1) {
+    const k = kinds[0]!;
+    if (rest.types.length > 0 || rest.subtype || rest.notSubtypes || rest.alsoTypes) return null;
+    const { whose: _, ...kind } = k;
+    return { ...rest, ...kind };
+  }
+  if (rest.types.length > 0 || rest.anyOf) return null;
+  return { ...rest, anyOf: kinds };
 }
 
 
@@ -156,7 +223,7 @@ export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
     .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
     // Invasion of Tolvada : « nonbattle permanent card ».
     .replace(/\bnon(creature|artifact|enchantment|planeswalker|battle)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
-  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X)| with lesser mana value)?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's|defending player's) graveyard( that was put there from anywhere this turn| that was put there this turn| that was discarded or put there from a library this turn| that was milled this turn| that was put there from the battlefield this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X)| with lesser mana value)?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's|defending player's|that player's) graveyard( that was put there from anywhere this turn| that was put there this turn| that was discarded or put there from a library this turn| that was milled this turn| that was put there from the battlefield this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -172,7 +239,7 @@ export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
     ...(m[12] && /discarded/.test(m[12]) ? { discardedOrMilledThisTurn: true } : {}),
     ...(m[12] && /milled/.test(m[12]) ? { milledThisTurn: true } : {}),
     ...(m[12] && /from the battlefield/.test(m[12]) ? { fromBattlefieldThisTurn: true } : {}),
-    whose: m[11]!.toLowerCase() === "your" ? "you" : m[11]!.toLowerCase() === "a" ? "any" : /^defending/i.test(m[11]!) ? "defending" : "opponent",
+    whose: m[11]!.toLowerCase() === "your" ? "you" : m[11]!.toLowerCase() === "a" ? "any" : /^defending/i.test(m[11]!) ? "defending" : /^that/i.test(m[11]!) ? "event" : "opponent",
     ...(m[1] ? { another: true } : {}),
     ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless", snow: "snow" }[m[2].trim().toLowerCase()]!]: true } : {}),
     ...(m[7] ? { manaValueX: true } : {}),
@@ -349,6 +416,8 @@ export interface SpellFilter {
   youControl?: boolean;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
   opponentControls?: boolean;
+  /** Laquatus's Disdain : « target spell cast from a graveyard » (le sort a été lancé depuis un cimetière). */
+  fromGraveyard?: boolean;
 }
 
 /** Seuil variable d'un filtre : caractéristique, comparaison, quantité (`PermanentFilter.threshold`). */

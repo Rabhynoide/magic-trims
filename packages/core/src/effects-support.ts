@@ -116,7 +116,12 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
   // Sephara, Sky's Blade : « You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost » (coût alternatif d'un permanent, `castSpell`, `altTap`).
-  if (/^you may pay .+ rather than pay (?:this spell's|~'s) mana cost\.?$/i.test(line) && parseSpellEffects(line, name, { alternative: true }).alternativeTap) return { title: "Coût alternatif", status: "auto" };
+  // Skyshroud Cutter : « If you control a Forest, rather than pay this spell's mana cost, you may have each other player gain 5 life » (coût alternatif d'un permanent).
+  if (/^if [^.]+, rather than pay (?:this spell's|~'s) mana cost, you may have each other player gain \d+ life\.?$/i.test(line) && parseSpellEffects(line, name, { alternative: true }).alternativeOthersLife) return { title: "Coût alternatif", status: "auto" };
+  // Bringers, Hand of Emrakul, Zahid, Lashknife… : tout coût alternatif composé imprimé sur un permanent (`lecteurs/cout-alternatif.ts`).
+  if (/^(?:if [^.]+?, )?you may .+ rather than pay (?:this spell's|~'s) mana cost\.?$/i.test(line) && parseSpellEffects(line, name, { alternative: true }).alternativeCost) return { title: "Coût alternatif", status: "auto" };
+  // Legates, Qasali : « If an opponent controls a Forest and you control a Swamp, you may cast this spell without paying its mana cost » (coût alternatif gratuit d'un permanent, `castSpell`, `alternativeIfCond`).
+  if (/^if [^.]+, you may cast (?:this (?:spell|creature|permanent)|~) without paying its mana cost\.?$/i.test(line) && parseSpellEffects(line, name, { alternative: true }).alternativeIfCond) return { title: "Coût alternatif", status: "auto" };
   // Hierophant Bio-Titan : retirer des marqueurs +1/+1 de ses créatures pour payer {2} de moins chacun (`castSpell`, `counterCost`).
   if (/^(?:[A-Z][\w' ]+ — )?as an additional cost to cast this spell, you may remove any number of \+1\/\+1 counters from among creatures you control\. This spell costs \{\d+\} less to cast for each counter removed this way\.?$/i.test(line)) return { title: "Coût additionnel : retirer des marqueurs", status: "auto" };
   // Gorex : exiler des cartes de créature de son cimetière pour payer {2} de moins chacune (`castSpell`, `exileCost`).

@@ -339,13 +339,25 @@ export type StaticAbility =
       targetsYours?: string[];
       /** Pursued Whale, Elderwood Scion : « spells … that target this creature » : le sort doit viser la source. */
       targetsSource?: boolean;
+      /** Gran-Gran, Racers' Scoreboard, Centaur Omenreader : « … cost {1} less to cast as long as … » : la condition, lue du côté de la source. */
+      when?: StaticCondition;
+      /** Dream Chisel : « Face-down creature spells you cast » : seulement un sort lancé face cachée (702.37c). */
+      faceDown?: boolean;
+      /** Urza's Filter : « Multicolored spells » : un sort d'au moins deux couleurs. */
+      multicolored?: boolean;
+      /** Les Leech de Planar Chaos : « Black spells you cast cost {B} more to cast » : mana coloré en plus (601.2f), en plus du générique (`amount`). */
+      extraColored?: string;
+      /** Mistform Warchief : « Creature spells you cast that share a creature type with this creature » : un type de créature en commun avec la source. */
+      sharesTypeWithSource?: boolean;
+      /** Killian, Ink Duelist ; Esior, Wardwing Familiar : « Spells you cast that target a creature » : une des cibles du sort correspond au filtre (vu du contrôleur de la source). */
+      targetsFilter?: PermanentFilter;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
    * battlefield » (`per`), « costs {X} less to cast, where X is the greatest power among creatures you control » (`x`).
    * `amount` négatif : le sort coûte plus.
    */
-  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition }
+  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition; /** Johann's Stopgap, Ice Out : « costs {2} less to cast if it's bargained » : seulement si un permanent est sacrifié en coût supplémentaire (702.166). */ bargained?: boolean; /** Ertai's Scorn, Khalni Hydra : « costs {U} less to cast » : réduit un mana coloré (118.7), `amount` vaut 0. */ colored?: string }
   /** Strive (Hour of Need, Launch the Fleet) : « ~ costs {2}{R} more to cast for each target beyond the first » (mana ajouté au coût, une fois par cible au-delà de la première). */
   | { kind: "striveCost"; cost: string }
   /** Doc Aurlock : « Plotting cards from your hand costs {2} less » (coût générique de l'action spéciale complot, 702.170a). */
@@ -378,8 +390,15 @@ export type StaticAbility =
   | { kind: "unlockReduction"; amount: number }
   /** Fear of Sleep Paralysis : « Stun counters can't be removed from permanents your opponents control. » */
   | { kind: "countersLocked"; counter: string; whose: "opponents" | "you" | "all" }
-  | { kind: "conditionalSelf"; /** Undercover Skrull : « is all creature types ». */ everyCreatureType?: boolean; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean; /** Skyknight Squire : « …, it has flying and is a Knight in addition to its other types » (couche 4 : types de créature en plus). */ addTypes?: string[] }
+  | { kind: "conditionalSelf"; /** Undercover Skrull : « is all creature types ». */ everyCreatureType?: boolean; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Seuil : « As long as there are seven or more cards in your graveyard, this creature has "When this creature enters, …" » : capacités données entre guillemets (couche 6). */ grantText?: string[]; /** Possessed Aven : « As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has … » (couche 5 : devient de cette couleur). */ colors?: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean; /** Skyknight Squire : « …, it has flying and is a Knight in addition to its other types » (couche 4 : types de créature en plus). */ addTypes?: string[] }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
+  /**
+   * Modifie le coût des capacités activées (601.2f) : Heartstone « Activated abilities of creatures cost {1} less to activate », Suppression Field « … cost {2} more … unless they're mana abilities »,
+   * Fluctuator « Cycling abilities you activate cost {2} less », Eidolon of Obstruction « Loyalty abilities of planeswalkers your opponents control cost {1} more », Baru-like « {X} less, where X is … ».
+   * `keyword` : seulement ce genre de capacité ; `activator` : qui l'active (tous par défaut) ; `source` : le permanent (ou la carte du cimetière) qui la porte ;
+   * `minOne` : « This effect can't reduce the mana in that cost to less than one mana » ; une capacité de mana n'est jamais touchée.
+   */
+  | { kind: "abilityCostMod"; amount: number; more?: boolean; keyword?: "equip" | "boast" | "cycling" | "ninjutsu" | "powerUp" | "exhaust" | "loyalty"; activator?: "you" | "opponents"; source?: PermFilter; sourceZone?: "graveyard"; enchanted?: boolean; per?: CountSpec; minOne?: boolean; turn?: "yours"; when?: StaticCondition; /** « Equip abilities you activate that target this creature » (Dwarven Mauler), « … that target enchanted creature », « … that target a Merfolk you control » (Kopala) : une cible de la capacité doit correspondre. */ targeting?: { filter?: PermanentFilter; source?: boolean; enchanted?: boolean } }
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number; /** Forensic Gadgeteer : « Activated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. » : chaque activation, jamais sous un mana. */ each?: boolean }
   /**
@@ -516,6 +535,10 @@ export type StaticAbility =
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
+  /** Grafdigger's Cage, Weathered Runestone, Soulless Jailer : « Creature cards in graveyards and libraries can't enter the battlefield. » (`types` vide : toute carte de permanent ; `notTypes` : « nonland »). */
+  | { kind: "noEnterFrom"; zones: ("graveyard" | "library")[]; types: string[]; notTypes: string[] }
+  /** Grafdigger's Cage : « Players can't cast spells from graveyards or libraries. » ; Soulless Jailer : « Players can't cast noncreature spells from graveyards or exile. » */
+  | { kind: "noCastFrom"; zones: ("graveyard" | "library" | "exile")[]; types: string[]; notTypes: string[] }
   /** Enhanced Surveillance : « You may look at an additional two cards each time you surveil. » */
   | { kind: "surveilExtra"; count: number }
   /** Conduit of Worlds : « You may play lands from your graveyard. » */
@@ -758,6 +781,8 @@ export interface PermFilter {
   commander?: boolean;
   /** « Attacking Elves you control » : seulement les créatures qui attaquent. */
   attacking?: boolean;
+  /** Márton Stromgald : « blocking creature other than ~ » : seulement les créatures qui bloquent. */
+  blocking?: boolean;
   /** Rowdy Research : « creatures that attacked this turn » (déclarées attaquantes ce tour, 508.1). */
   attackedThisTurn?: boolean;
   /** Deathleaper : « creatures you control that entered this turn » (arrivées ce tour sur le champ de bataille). */
@@ -874,7 +899,7 @@ export type CountSpec =
   /** Historique du tour du contrôleur (`all` : de tous les joueurs) : cartes défaussées, permanents sacrifiés, créatures non-jetons arrivées, attaquants déclarés, blessures reçues. */
   | { kind: "turnCount"; what: "discarded" | "sacrificed" | "sacrificedTypes" | "nontokenCreaturesEntered" | "handOrLibraryToGraveyard" | "attackedWith" | "damageTaken"; all?: boolean }
   /** Kurbis : « the amount of mana spent to cast it ». */
-  | { kind: "manaSpentOnSelf" }
+  | { kind: "manaSpentOnSelf"; /** Clay Champion : « for each {G}{G} spent to cast it » (combien de fois ces symboles sont couverts). */ symbols?: string }
   /** Sorts lancés ce tour, filtrés (« other instant and sorcery spell you've cast this turn », « spell your opponents have cast this turn ») ; `others` : sauf la source. */
   | { kind: "spellsCast"; whose: "you" | "opponents" | "all"; others?: boolean; types?: string[]; notTypes?: string[]; notFromHand?: boolean; totalMv?: boolean }
   /** Lunar Insight : « different mana value among nonland permanents you control ». */
@@ -915,7 +940,7 @@ export type CountSpec =
   /** « cards in your hand » */
   | { kind: "hand" }
   /** « (creature) cards in your graveyard » */
-  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[]; /** Boneyard Mycodrax : « other creature cards in your graveyard » (la source elle-même exclue). */ other?: boolean }
+  | { kind: "graveyard"; types: string[]; /** `single` : Swimmer in Nightmares, « ten or more cards in a single graveyard » (le plus rempli des cimetières). */ whose: "you" | "all" | "single"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[]; /** Boneyard Mycodrax : « other creature cards in your graveyard » (la source elle-même exclue). */ other?: boolean }
   /** Oskar : « different mana value among cards in your graveyard » ; Eris : « … among instant and sorcery cards in your graveyard » (`types` : l'un de ces types). */
   | { kind: "graveyardManaValues"; types?: string[] }
   /** Sentry Bot : « creature attacking you » (créatures qui attaquent le contrôleur lui-même). */
@@ -1006,9 +1031,11 @@ export type ConditionTour =
    * « a permanent you controlled left the battlefield this turn » (`part`, `vers` : la zone d'arrivée), « a card left your graveyard » (`cimetiere`),
    * « you sacrificed a Food » (`sacrifie`), « you put a counter on a creature » (`marqueur`)… `autre` : « another » (pas la source).
    */
-  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; min?: number; max?: number }
+  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
   /** « you've cast three or more instant and sorcery spells this turn », « you haven't cast a spell from your hand this turn », « an opponent cast a blue and/or black spell this turn ». */
-  | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number }
+  | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number; /** Ertai's Scorn : « an opponent cast two or more spells » : un seul adversaire doit atteindre le seuil. */ parJoueur?: true }
+  /** Land Grant : « you have no land cards in hand » (sous un `not`) : une carte de ce type dans la main du contrôleur. */
+  | { kind: "handHas"; cardType: string }
   /** Meute (Battle Cry Goblin) : « you attacked with creatures with total power 6 or greater this combat ». */
   | { kind: "forceAttaque"; min: number }
   /** « you have more life than an opponent », « you have more cards in hand than each opponent », « you have the most life or are tied for most life ». */
@@ -1035,7 +1062,7 @@ export type StaticCondition =
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */
   | { kind: "any"; conds: StaticCondition[] }
-  | { kind: "self"; state: "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
+  | { kind: "self"; state: "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | /** Moonrager's Slash : « it's night » / « it's day » (702.145). */ "night" | "day" | /** Closing Statement : « during your end step ». */ "yourEndStep" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number; /** Sab-Sunen : nombre total de marqueurs (`counter: "*"`) impair ou pair. */ parity?: "odd" | "even" }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */

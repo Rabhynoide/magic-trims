@@ -1,29 +1,29 @@
-// Campagne de recherche de bugs : chaque deck est joué N fois contre des adversaires variés (bots contre bots, sans interface),
+// Benchmark de recherche de bugs : chaque deck est joué N fois contre des adversaires variés (bots contre bots, sans interface),
 // avec détection des plantages, gels, blocages, parties sans fin, incohérences de l'état et effets laissés à la main.
-//   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --parties 12
-//   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --rapport-seul     (régénère le rapport sans jouer)
-//   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --refaire "Federation Fleet#3"   (rejoue un cas et affiche la fin du journal)
-// Procédure complète : docs/campagne-bugs.md.
+//   npx tsx scripts/bots/benchmark.mts --sortie D:/benchmark --parties 12
+//   npx tsx scripts/bots/benchmark.mts --sortie D:/benchmark --rapport-seul     (régénère le rapport sans jouer)
+//   npx tsx scripts/bots/benchmark.mts --sortie D:/benchmark --refaire "Federation Fleet#3"   (rejoue un cas et affiche la fin du journal)
+// Procédure complète : docs/benchmark-bots.md.
 // Decks : seuls les decks à 100 % auto (deckSupport) sont joués. Par défaut tous les préconstruits (packages/app/src/renderer/src/data/precons.json) ; --decks a,b : seulement ceux dont le nom ou le
 //   commandant contient a ou b ; --exclure x,y : retire ceux qui contiennent x ou y ; --lister : affiche les decks retenus et s'arrête ;
 //   --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier ;
 //   --adversaires N : avec --decks, complète avec N autres decks 100 % auto (choisis de façon répartie et stable parmi les autres), pour tester un deck contre des adversaires sans les nommer.
 // Sources : sans option, préconstruits + decks importés dans l'appli + decks partagés du groupe (tous à 100 % auto). --sources precons,importes,communaute en restreint la liste.
-//   Importés et connexion au groupe : lus dans miroir-campagne.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
-//   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, la campagne continue.
+//   Importés et connexion au groupe : lus dans miroir-benchmark.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
+//   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, le benchmark continue.
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel ») · --duree-partie S (300, durée maximale d'une partie avant « gel »)
-//   --max-tours N (100, tours de tous les joueurs confondus) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
-// Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
-// Taux de victoire : à la fin d'une campagne complète à 4 joueurs, met à jour packages/core/src/deck/mesure-campagne.ts (liste des decks de l'appli ;
+//   --max-tours N (100, tours de tous les joueurs confondus) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite) · --seuil-lente S (60 : parties finies mais lentes, signalées avec leur replay)
+// Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (benchmark.jsonl) sont sautées.
+// Taux de victoire : à la fin d'un benchmark complet à 4 joueurs, met à jour packages/core/src/deck/mesure-benchmark.ts (liste des decks de l'appli ;
 //   scripts/bots/taux-victoire.mts) : fichier à commiter ensuite. --sans-taux pour ne pas y toucher.
-// Sortie (un seul dossier à zipper) : rapport.md, problemes.csv, decks.csv, cartes.csv, campagne.jsonl (une ligne par partie), replays/ (parties fautives, rejouables avec parties.mts --rejouer).
+// Sortie (un seul dossier à zipper) : rapport.md, problemes.csv, decks.csv, cartes.csv, benchmark.jsonl (une ligne par partie), replays/ (parties fautives, rejouables avec parties.mts --rejouer).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { creatureStats, deckSupport, foldName, isCreature, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
-import { allPreconSpecs, engineCommit, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
-import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
+import { allPreconSpecs, engineCommit, fichierResultat, engineVersion, listSpec, loadDecks, newSlot, runGame, type GameLine, type Header } from "./commun.mts";
+import { construireRapport, type Enregistrement } from "./benchmark-rapport.mts";
 import { readdirSync } from "node:fs";
 import { majTauxVictoire } from "./taux-victoire.mts";
 import { chargerSources, LIBELLE_SOURCE, lireSources, type Source } from "./sources.mts";
@@ -40,10 +40,10 @@ const num = (name: string, dflt: number): number => {
   return Number(v);
 };
 
-const outDir = opt("sortie") ?? join(tmpdir(), "magic-trims-campagne");
+const outDir = opt("sortie") ?? join(tmpdir(), "magic-trims-benchmark");
 mkdirSync(join(outDir, "replays"), { recursive: true });
-const jsonl = join(outDir, "campagne.jsonl");
-const configFile = join(outDir, "campagne.json");
+const jsonl = fichierResultat(outDir, "jsonl");
+const configFile = fichierResultat(outDir, "json");
 
 const lireEnregistrements = (): Enregistrement[] =>
   existsSync(jsonl)
@@ -66,7 +66,7 @@ if (args.includes("--rapport-seul")) {
 }
 
 // --- Decks -------------------------------------------------------------------------------------------
-// Sources : preconstruits (tous), importes (decks de l'appli, via miroir-campagne.json), communaute (decks partagés du groupe, serveur central).
+// Sources : preconstruits (tous), importes (decks de l'appli, via miroir-benchmark.json), communaute (decks partagés du groupe, serveur central).
 // Sans --sources : les trois. --listes DOSSIER ajoute des listes .txt (comptées dans « importes »).
 const sources = lireSources(opt("sources"));
 const filtres = (opt("decks") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
@@ -107,7 +107,7 @@ if (adversaires > 0) {
   const cibles = decks.filter((d) => cible(d.name, d.deck.commanders.map((c) => c.name).join(" ")));
   if (!cibles.length) throw new Error("Aucun deck 100 % auto ne correspond à --decks (voir --lister : les decks écartés sont listés en fin de sortie).");
   const autres = decks.filter((d) => !cibles.includes(d));
-  // Répartis sur la liste triée par nom (stable d'une exécution à l'autre : la reprise d'une campagne reste possible).
+  // Répartis sur la liste triée par nom (stable d'une exécution à l'autre : la reprise d'un benchmark reste possible).
   const n = Math.min(adversaires, autres.length);
   const choisis = Array.from({ length: n }, (_, i) => autres[Math.floor(((i + 0.5) * autres.length) / n)]!);
   decks.splice(0, decks.length, ...cibles, ...choisis);
@@ -128,11 +128,11 @@ if (!["test", "simple", "evalue", "recherche"].includes(ia)) throw new Error("--
 const config = { graine: num("graine", (Math.random() * 2 ** 31) >>> 0), joueurs, parties, ia, decks: decks.map((d) => d.name), moteur: engineVersion(), commit: engineCommit(), date: new Date().toISOString() };
 if (existsSync(configFile)) {
   const old = JSON.parse(readFileSync(configFile, "utf8")) as typeof config;
-  if (opt("graine") !== undefined && Number(opt("graine")) !== old.graine) throw new Error(`Ce dossier contient déjà une campagne (graine ${old.graine}). Utilise un autre dossier, ou retire --graine pour la reprendre.`);
-  if (old.joueurs !== joueurs || old.ia !== ia || old.decks.join("|") !== config.decks.join("|")) throw new Error("Ce dossier contient une campagne avec d'autres réglages (decks, joueurs ou bots) : utilise un autre dossier pour une nouvelle campagne.");
+  if (opt("graine") !== undefined && Number(opt("graine")) !== old.graine) throw new Error(`Ce dossier contient déjà un benchmark (graine ${old.graine}). Utilise un autre dossier, ou retire --graine pour la reprendre.`);
+  if (old.joueurs !== joueurs || old.ia !== ia || old.decks.join("|") !== config.decks.join("|")) throw new Error("Ce dossier contient un benchmark avec d'autres réglages (decks, joueurs ou bots) : utilise un autre dossier pour une nouveau benchmark.");
   config.graine = old.graine;
-  if (old.moteur !== config.moteur) console.warn(`Attention : campagne commencée avec la version du moteur ${old.moteur}, version actuelle ${config.moteur} : les résultats se mélangent.`);
-  else if (old.commit !== config.commit) console.warn(`Note : même version du moteur (${old.moteur}) mais code différent (campagne ${old.commit ?? "?"}, actuel ${config.commit}).`);
+  if (old.moteur !== config.moteur) console.warn(`Attention : benchmark commencé avec la version du moteur ${old.moteur}, version actuelle ${config.moteur} : les résultats se mélangent.`);
+  else if (old.commit !== config.commit) console.warn(`Note : même version du moteur (${old.moteur}) mais code différent (benchmark ${old.commit ?? "?"}, actuel ${config.commit}).`);
   config.moteur = old.moteur;
   config.commit = old.commit ?? config.commit; // le commit du début ; chaque replay garde le sien
   config.parties = Math.max(old.parties, parties);
@@ -154,6 +154,7 @@ for (let k = 0; k < config.parties; k++) {
     plan.push({ cle: `${decks[d]!.name}#${k}`, graine: (config.graine + d * 100003 + k) >>> 0, ordre, siege, deck: d });
   }
 }
+const SEUIL_LENTE = num("seuil-lente", 60); // secondes : au-delà, une partie finie est signalée « lente » dans le rapport
 const maxTours = num("max-tours", 100), maxActions = num("max-actions", 20000), delai = num("delai", 60) * 1000, dureePartie = num("duree-partie", 300) * 1000;
 const botTimeMs = opt("temps-ia") === undefined ? undefined : num("temps-ia", 0);
 const demande = (j: Job) => ({ decks: j.ordre.map((i) => decks[i]!), seed: j.graine, maxActions, maxTurns: maxTours, bots: j.ordre.map(() => ia), botTimeMs, checkInvariants: true, collectStats: true });
@@ -180,11 +181,11 @@ if (refaire) {
 // --- Jeu ----------------------------------------------------------------------------------------------------
 const faits = new Set(lireEnregistrements().map((e) => e.cle));
 const restants = plan.filter((j) => !faits.has(j.cle));
-console.log(`Campagne : ${decks.length} decks × ${config.parties} parties à ${joueurs} bots (${ia}), graine ${config.graine}, version du moteur ${config.moteur} (${config.commit}). Déjà jouées : ${faits.size} ; à jouer : ${restants.length}. Dossier : ${outDir}`);
+console.log(`Benchmark : ${decks.length} decks × ${config.parties} parties à ${joueurs} bots (${ia}), graine ${config.graine}, version du moteur ${config.moteur} (${config.commit}). Déjà jouées : ${faits.size} ; à jouer : ${restants.length}. Dossier : ${outDir}`);
 const fils = Math.max(1, Math.min(num("fils", availableParallelism()), restants.length || 1));
 const finMs = opt("duree-max") === undefined ? Infinity : Date.now() + num("duree-max", 0) * 60_000;
 const slug = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80);
-let suivant = 0, termines = 0, replaysLimite = 0;
+let suivant = 0, termines = 0, replaysLimite = 0, replaysLentes = 0;
 const t0 = Date.now();
 let arret = false;
 process.on("SIGINT", () => { arret = true; console.log("\nArrêt demandé : les parties en cours se terminent, puis rapport."); });
@@ -209,12 +210,17 @@ await Promise.all(Array.from({ length: fils }, async () => {
     if (sortie.frozen) slot = newSlot();
     const { result, replay } = sortie;
     let fichier: string | undefined;
-    const fautive = ["plantage", "blocage", "incoherence"].includes(result.end) || (result.end === "limite" && replaysLimite < 100);
-    if (fautive && replay.length) {
+    const secondes = Math.round((Date.now() - t1) / 100) / 10;
+    // Une partie gelée n'a pas d'actions enregistrées : on garde ses decks, sa graine et ses réglages (« cas »), de quoi la rejouer
+    // même sans les decks de l'appli ou du groupe (parties.mts --rejouer). Une partie lente (SEUIL_LENTE) mais finie garde ses actions.
+    const lente = result.end !== "gel" && secondes >= SEUIL_LENTE && replaysLentes < 20;
+    const fautive = ["plantage", "blocage", "incoherence", "gel"].includes(result.end) || (result.end === "limite" && replaysLimite < 100) || lente;
+    if (fautive && (replay.length || result.end === "gel")) {
       if (result.end === "limite") replaysLimite++;
-      fichier = `replays/${slug(j.cle)}-${result.end}.jsonl.gz`;
+      else if (lente && !["plantage", "blocage", "incoherence"].includes(result.end)) replaysLentes++;
+      fichier = `replays/${slug(j.cle)}-${result.end === "victoire" || result.end === "nul" ? "lente" : result.end}.jsonl.gz`;
       const header: Header = { type: "entete", format: REPLAY_FORMAT, moteur: config.moteur, commit: engineCommit(), date: new Date().toISOString(), decks: j.ordre.map((i) => decks[i]!) as SimDeck[] };
-      const ligne = { type: "partie", seed: j.graine, ordre: j.ordre.map((_, i) => i), resultat: result, actions: replay.map((a) => [a.actorId, a.action]) };
+      const ligne: GameLine = { type: "partie", seed: j.graine, ordre: j.ordre.map((_, i) => i), resultat: result, actions: replay.map((a) => [a.actorId, a.action]), ...(result.end === "gel" ? { cas: { ia, maxTours, maxActions } } : {}) };
       writeFileSync(join(outDir, fichier), gzipSync(`${JSON.stringify(header)}\n${JSON.stringify(ligne)}\n`));
     }
     const refus: Record<string, number> = {};
@@ -223,7 +229,7 @@ await Promise.all(Array.from({ length: fils }, async () => {
       cle: j.cle, deck: decks[j.deck]!.name, siege: j.siege + 1, adversaires: j.ordre.filter((_, i) => i !== j.siege).map((i) => decks[i]!.name),
       graine: j.graine, fin: result.end, vainqueurs: result.winners.map((w) => decks[j.ordre[w]!]!.name), tours: result.turns, actions: result.actions,
       detail: result.detail, crash: result.crash?.slice(0, 2500), incoherences: result.violations, refus,
-      manuel: result.stats?.manual ?? {}, vues: result.stats?.seen ?? [], jouees: result.stats?.played ?? [], replay: fichier, secondes: Math.round((Date.now() - t1) / 100) / 10,
+      manuel: result.stats?.manual ?? {}, vues: result.stats?.seen ?? [], jouees: result.stats?.played ?? [], replay: fichier, secondes,
     };
     appendFileSync(jsonl, JSON.stringify(e) + "\n");
     termines++;
@@ -235,5 +241,5 @@ process.stderr.write("\n");
 const incomplet = termines < restants.length;
 ecrireRapport();
 if (!incomplet && !args.includes("--sans-taux")) console.log(majTauxVictoire(outDir));
-if (incomplet) console.log(`Campagne interrompue : ${restants.length - termines} parties restantes. Relance la même commande pour reprendre.`);
+if (incomplet) console.log(`Benchmark interrompu : ${restants.length - termines} parties restantes. Relance la même commande pour reprendre.`);
 process.exit(0);

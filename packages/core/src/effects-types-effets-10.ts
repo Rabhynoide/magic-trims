@@ -1,9 +1,28 @@
-import type { PermanentFilter } from "./effects-types-filtres.js";
+import type { GraveyardFilter, PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, Who } from "./effects-types-quantites.js";
 import type { CopyExcept } from "./effects-types-sorts.js";
 
 /** Effets des votes (701.38), des lancers de dés (706) et des portes de Salle (709.5) : exécution dans `spell-exec/votes-des-salles.ts`. */
 export type EffectPart10 =
+  /** Ulamog's Reclaimer, Ruin Processor : « put a card an opponent owns from exile into that player's graveyard » (le contrôleur choisit `count` cartes exilées d'adversaires). */
+  | { type: "exileToGraveyard"; count: number }
+  /**
+   * Phyrexian Furnace : « Exile the bottom card of target player's graveyard », Soldevi Digger : « Put the top card of your graveyard on the bottom of your library »,
+   * Bone Dancer : « put the top creature card of defending player's graveyard onto the battlefield under your control », Guiding Spirit : « If the top card of target player's graveyard
+   * is a creature card, put that card on top of that player's library » (`strict` : la carte du dessus doit elle-même convenir). Le dessus est la dernière arrivée (404.3).
+   */
+  | { type: "graveyardEdge"; who: Who; edge: "top" | "bottom"; types: string[]; strict?: boolean; to: "exile" | "battlefield" | "libraryTop" | "libraryBottom"; yourControl?: boolean }
+  /** Pull from Eternity : « Put target face-up exiled card into its owner's graveyard » (cible `exiledFaceUp`). */
+  | { type: "exiledToGraveyard"; target: number }
+  /** Gravegouger : « return the exiled cards to their owner's graveyard », Mimic Vat : « return each other card exiled with this artifact … » (`other` : pas celles exilées pendant cette résolution). */
+  | { type: "returnExiledToGraveyard"; other?: boolean }
+  /**
+   * Choix d'une carte dans un cimetière à la résolution, sans cible (608.2d) : « put a creature card from a graveyard onto the battlefield under your control »,
+   * « each player returns two land cards from their graveyard to the battlefield », « exile all creature cards from all graveyards ».
+   * `who` : les joueurs qui choisissent (absent : le contrôleur) ; `own` : chacun dans son cimetière, sinon dans n'importe lequel ; `all` : toutes les cartes qui conviennent ;
+   * `upTo` : « up to » ou « may » (aucune obligation). Les cartes reviennent sous le contrôle de leur propriétaire sauf `yourControl`.
+   */
+  | { type: "graveyardPick"; filter: GraveyardFilter; who?: Who; /** Grasping Tentacles : « from that player's graveyard » : seuls les cimetières de ces joueurs (le contrôleur choisit). */ from?: Who; own: boolean; count: number; all?: boolean; upTo?: boolean; to: "battlefield" | "hand" | "exile" | /** Repopulate : « Shuffle all creature cards from target player's graveyard into that player's library » (chaque propriétaire mélange ensuite). */ "library"; tapped?: boolean; yourControl?: boolean; counters?: { kind: string; n: number } }
   /** 709.5f-g : « Unlock a locked door of … », « Lock or unlock a door of target Room you control » (`verrouiller`) ; sans cible, une Salle du contrôleur. */
   | { type: "porteDeSalle"; target?: number; verrouiller?: true }
   /** Objets pour lesquels on a voté : ceux qui ont le plus de votes, à égalité compris (`max`), ou chacun de ceux qui en ont reçu (`tous`). */

@@ -1,0 +1,744 @@
+{
+ "lot": "filtres-quantite-1",
+ "titre": "Filtres de quantité non lus, lot 1",
+ "moteur": 245,
+ "cartes": [
+  {
+   "carte": {
+    "id": "bfa75d51-307f-45da-8fac-81bb32830ee9",
+    "oracleId": "26e92eb8-7a23-4e7e-be83-244bb6078606",
+    "name": "Captain America, Liberator",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Human Soldier Hero",
+    "oracleText": "When Captain America enters, you may search your library for an Equipment card with mana value 3 or less, put it onto the battlefield, then shuffle.\nWhenever Captain America attacks, for each Equipment attached to him, create a 1/1 white Soldier creature token.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "587",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Captain America enters, you may search your library for an Equipment card with mana value 3 or less, put it onto the battlefield, then shuffle.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topSearch",
+          "who": "you",
+          "zones": [
+           "library"
+          ],
+          "may": true,
+          "lots": [
+           {
+            "filtre": [
+             {
+              "mots": [
+               "Equipment"
+              ],
+              "mv": {
+               "cmp": "le",
+               "amount": 3
+              }
+             }
+            ],
+            "max": 1
+           }
+          ]
+         },
+         {
+          "type": "topTake",
+          "hits": true,
+          "max": "all",
+          "to": "battlefield"
+         },
+         {
+          "type": "topShuffle"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Captain America attacks, for each Equipment attached to him, create a 1/1 white Soldier creature token.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "attached",
+             "subtypes": [
+              "Equipment"
+             ]
+            }
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "W"
+           ],
+           "subtypes": [
+            "Soldier"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bd342f8b-9072-487d-8a33-b1bb149f1502",
+    "oracleId": "67601646-f906-4824-9269-3cf89766d25f",
+    "name": "Jadzia Dax, Living Legacy",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Trill Scientist",
+    "oracleText": "At the beginning of your first main phase, put a +1/+1 counter on Jadzia Dax, then add an amount of {G} equal to the number of counters on her.\nTransfer Symbiont — {2}{G}, Discard this card: Put two +1/+1 counters on target creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Transfer Symbiont"
+    ],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "204",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your first main phase, put a +1/+1 counter on Jadzia Dax, then add an amount of {G} equal to the number of counters on her.",
+       "condition": {
+        "on": "step",
+        "step": "main1",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "manaPer",
+          "mana": "G",
+          "amount": {
+           "q": {
+            "count": {
+             "kind": "selfCounters",
+             "counter": "*"
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Transfer Symbiont — {2}{G}, Discard this card: Put two +1/+1 counters on target creature.",
+       "costText": "{2}{G}, Discard ~",
+       "cost": {
+        "mana": "{2}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "hand",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1e76a75a-7125-4957-ab7a-8e7ead21d002",
+    "oracleId": "8364cf93-c323-46f4-854f-ae872e484438",
+    "name": "Márton Stromgald",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Knight",
+    "oracleText": "Whenever Márton Stromgald attacks, other attacking creatures get +1/+1 until end of turn for each attacking creature other than Márton Stromgald.\nWhenever Márton Stromgald blocks, other blocking creatures get +1/+1 until end of turn for each blocking creature other than Márton Stromgald.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me1",
+    "collectorNumber": "104",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Márton Stromgald attacks, other attacking creatures get +1/+1 until end of turn for each attacking creature other than Márton Stromgald.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "attacking"
+          },
+          "keywords": [],
+          "power": "X",
+          "toughness": "X",
+          "xFrom": {
+           "q": {
+            "count": {
+             "kind": "permanents",
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "whose": "all",
+              "attacking": true,
+              "others": true
+             }
+            }
+           },
+           "times": 1,
+           "negative": false
+          },
+          "others": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Márton Stromgald blocks, other blocking creatures get +1/+1 until end of turn for each blocking creature other than Márton Stromgald.",
+       "condition": {
+        "on": "combat",
+        "attacks": false,
+        "blocks": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "blocking"
+          },
+          "keywords": [],
+          "power": "X",
+          "toughness": "X",
+          "xFrom": {
+           "q": {
+            "count": {
+             "kind": "permanents",
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "whose": "all",
+              "blocking": true,
+              "others": true
+             }
+            }
+           },
+           "times": 1,
+           "negative": false
+          },
+          "others": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e25468e2-17c6-47b2-8eb6-fcb8ae6f4c17",
+    "oracleId": "a14a838a-49f4-45e3-9ec0-3c803af45a68",
+    "name": "Red Hulk",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Gamma Berserker Villain",
+    "oracleText": "Reach, trample\nEnrage — Whenever Red Hulk is dealt damage, put a +1/+1 counter on him. When you do, he deals damage equal to the number of +1/+1 counters on him to any other target.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Reach",
+     "Enrage",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "149",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Enrage — Whenever Red Hulk is dealt damage, put a +1/+1 counter on him. When you do, he deals damage equal to the number of +1/+1 counters on him to any other target.",
+       "condition": {
+        "on": "damaged"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [
+            {
+             "label": "n'importe quelle autre cible",
+             "player": true,
+             "permanent": {
+              "types": [
+               "creature",
+               "planeswalker",
+               "battle"
+              ],
+              "notTypes": []
+             },
+             "another": true
+            }
+           ],
+           "effects": [
+            {
+             "type": "damage",
+             "target": 0,
+             "amount": {
+              "q": {
+               "counters": "+1/+1"
+              }
+             }
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ad66392c-f117-4dfd-8ea1-86291e7e4ce5",
+    "oracleId": "002cd9b4-efce-429f-82cd-d37352d2e932",
+    "name": "Wasp, Shrinking Savior",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Hero",
+    "oracleText": "Flying\nWhenever Wasp attacks, up to one other target creature gets -3/-0 until your next turn. Then draw a card for each creature with power less than 0 on the battlefield.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "646",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Wasp attacks, up to one other target creature gets -3/-0 until your next turn. Then draw a card for each creature with power less than 0 on the battlefield.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "upTo": true,
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": -3,
+          "toughness": 0,
+          "keywords": [],
+          "duration": "untilYourNextTurn"
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": {
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "maxPower": -1
+           },
+           "all": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6f6e6767-4d20-469c-9f4b-7286b8cc1979",
+    "oracleId": "00ed7aca-b3c1-4d48-acd5-b1596daeb4c3",
+    "name": "Whiplash, Vengeful Engineer",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Legendary Creature — Human Artificer Villain",
+    "oracleText": "Whiplash enters tapped.\nWhenever Whiplash attacks, if he's equipped, each opponent loses X life and you gain X life, where X is the number of Equipment attached to him.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "121",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Whiplash attacks, if he's equipped, each opponent loses X life and you gain X life, where X is the number of Equipment attached to him.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": {
+           "q": {
+            "count": {
+             "kind": "attached",
+             "subtypes": [
+              "Equipment"
+             ]
+            }
+           },
+           "negative": true
+          }
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "q": {
+            "count": {
+             "kind": "attached",
+             "subtypes": [
+              "Equipment"
+             ]
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "self",
+          "state": "equipped"
+         }
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersTapped"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b4902c9d-0608-4a77-bfee-48703bc25c70",
+    "oracleId": "8153cd58-cb8b-461c-a2c9-aaa9e2ea1b31",
+    "name": "Worf, Still Not Merry",
+    "manaCost": "{3}{R}{W}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Klingon Warrior Officer",
+    "oracleText": "Whenever Worf attacks, for each attacking non-Faerie creature, create a tapped and attacking 1/1 blue Faerie creature token with flying.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "trc",
+    "collectorNumber": "186",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Worf attacks, for each attacking non-Faerie creature, create a tapped and attacking 1/1 blue Faerie creature token with flying.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "permanents",
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "whose": "all",
+              "attacking": true,
+              "notSubtype": "Faerie"
+             }
+            }
+           }
+          },
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "U"
+           ],
+           "subtypes": [
+            "Faerie"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": false
+          },
+          "tapped": true,
+          "attacking": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

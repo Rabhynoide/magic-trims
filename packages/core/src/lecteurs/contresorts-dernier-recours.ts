@@ -90,6 +90,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: t, ifTargetIs: { target: t, color: COLORS[m[1]!.toLowerCase()]! } });
     return true;
   }
+  // Laquatus's Disdain : « Counter target spell cast from a graveyard. »
+  if (/^counter target spell cast from a graveyard$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "sort lancé depuis un cimetière", spell: { types: [], notTypes: [], fromGraveyard: true } }) });
+    return true;
+  }
   // Dawn Charm : « Counter target spell that targets you. »
   if (/^counter target spell that targets you$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "sort qui vous cible", spell: { types: [], notTypes: [] }, targetsYouPlayer: true }) });
@@ -120,7 +125,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     }
     const t = target({ label: spellLabel(spec), spell: spec });
     // Montant variable (Oppressive Will, Spell Rupture) : « {1} for each card in your hand », « {X}, where X is the greatest power among creatures you control ».
-    const per: { amount: Amount; each: number } | null | undefined = m[4]
+    // Seers : « … pays {1} for each card revealed this way » (après « Reveal any number of … cards in your hand »).
+    const revele = result.effects.some((e) => e.type === "revealHandChoose") && m[6] && /^cards? revealed this way$/i.test(m[6]);
+    const per: { amount: Amount; each: number } | null | undefined = revele
+      ? { amount: { q: { revealedCount: true } }, each: parseInt(m[5]!, 10) }
+      : m[4]
       ? payPer(m[4], parseInt(m[3]!, 10))
       : m[6]
         ? payPer(m[6], parseInt(m[5]!, 10))
@@ -140,7 +149,9 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     for (let i = result.targets.length - 1; i >= 0; i--) if (result.targets[i]!.player && !result.targets[i]!.permanent) return i;
     return -1;
   };
-  const player = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
+  const playerLu = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
+  // « You draw X cards and lose X life, where X is … » : le « where X is » ne remplaçait que le dernier X, le premier restait le X payé (Painful Truths) : phrase relue en deux propositions.
+  const player = playerLu && /, where X is /i.test(s) && playerLu.some((e) => /"(?:count|amount)":"-?X"/.test(JSON.stringify(e))) ? null : playerLu;
   // Quantité en facteur (effects-quantities.ts) : « … for each … », « …, where X is … » : la phrase relue sans sa quantité.
   c.readAfterOther = index > 0;
   const factored = player ? null : parseFactoredQuantity(s, readAlone);

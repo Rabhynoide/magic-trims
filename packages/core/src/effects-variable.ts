@@ -1,6 +1,6 @@
 /** Lecture des quantités variables : « égal à », « pour chaque », X. */
 import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget, setThresholdQuantityParser } from "./effects-filters.js";
-import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
+import { counterKind, damageTarget, parseDamageGroup, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
 import { parseCount, parseXValue } from "./statics.js";
 import { parseChezJoueur, parseNombre } from "./statics-decomptes.js";
@@ -21,9 +21,11 @@ export function countOf(text: string): Amount | null {
   if (/^different results?$/i.test(t)) return { q: { differentDice: true } };
   let mc: RegExpExecArray | null;
   // Fountain of Cho : « for each storage counter removed this way » : le nombre retiré en payant le coût (X de la capacité).
-  if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return "X";
+  if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return { q: { countersRemoved: true } };
+  // Metalworker : « for each card revealed this way » (cartes révélées en coût).
+  if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
-  if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
+  if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~|him|her)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
   // Cradle of Vitality : « Whenever you gain life, … for each 1 life you gained » (la quantité de l'événement).
   if (/^1 life you gained$/i.test(t)) return { q: { eventAmount: true } };
   // Celeborn the Wise : « Whenever you scry, … for each card looked at while scrying this way » (la quantité de l'événement).
@@ -43,6 +45,10 @@ export function countOf(text: string): Amount | null {
   if (/^of that spell's colors$/i.test(t)) return { q: { eventSpell: "colors" } };
   // Marut, Cataclysmic Prospecting, Bat Colony, Spoils of the Hunt : « for each mana from a Treasure / a Desert spent to cast it ».
   if ((mc = /^mana from (?:an? )?(treasure|artifact source|artifact|desert|cave)s? (?:that was |that were )?spent to cast (?:it|~|this spell|them)$/i.exec(t))) return { q: { originSpent: mc[1]!.toLowerCase().startsWith("artifact") ? "artifact" : (mc[1]!.toLowerCase() as "treasure" | "desert" | "cave") } };
+  // Search for Glory, Tundra Fumarole : « for each {S} spent to cast ~ » ; Clay Champion : « for each {G}{G} spent to cast it » ; Verazol : « for each mana spent to cast it ».
+  if (/^\{S\} spent to cast (?:it|~|this (?:spell|creature))$/i.test(t)) return { q: { snowSpent: true } };
+  if ((mc = /^((?:\{[WUBRG]\})+) spent to cast (?:it|~|this (?:spell|creature))$/i.exec(t))) return { q: { symbolsSpent: [...mc[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("") } };
+  if (/^mana spent to cast (?:it|~|this (?:spell|creature))$/i.test(t)) return { q: { manaSpentOnSource: true } };
   // Unified Front (converge) : « for each color of mana spent to cast ~ ».
   if (/^colors? of mana spent to cast (?:it|~|this spell)$/i.test(t)) return { q: { colorsSpent: true } };
   // Hateful Eidolon : « for each Aura you controlled that was attached to it » (la créature morte, dernière information connue).
@@ -76,6 +82,9 @@ export function countOf(text: string): Amount | null {
 export function quantityOf(text: string, lastTarget: number): Amount | null {
   const base = quantityDeBase(text, lastTarget);
   if (base) return base;
+  // Corpseweft : « twice the number of cards exiled this way » (le X de la capacité, doublé).
+  const multiple = /^(twice|three times) (the amount of cost paid)$/i.exec(text.trim());
+  if (multiple) return { q: { xPaid: true }, times: /twice/i.test(multiple[1]!) ? 2 : 3 };
   // Karma : « the number of Swamps they control » (le joueur de l'événement, ou le joueur ciblé relié par `bindThatPlayer`).
   if (lastTarget < 0) {
     const count = parseChezJoueur(text);
@@ -92,11 +101,11 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   let m: RegExpExecArray | null;
   // Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement, ou celui d'un choix scélérat).
   if (/^the number of cards in (?:their|that player's|that opponent's) hand$/i.test(t) && lastTarget < 0) return { q: { eventHand: true } };
-  if ((m = /^(its|that creature's|~'s|this (?:creature|artifact|enchantment|Vehicle)'s|her|his) (power|toughness)$/i.exec(t))) {
+  if ((m = /^(its|(?:that|the) creature's|~'s|this (?:creature|artifact|enchantment|Vehicle)'s|her|his) (power|toughness)$/i.exec(t))) {
     const stat = m[2]!.toLowerCase() as "power" | "toughness";
     if (/^(~'s|this \w+'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
     // Sans cible : la créature de l'événement (Wolverine Riders : « gain life equal to its toughness »).
-    if (/^(?:its|that creature's)$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
+    if (/^(?:its|(?:that|the) creature's)$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   // Death's Presence : « where X is the power of the creature that died » (la créature de l'événement, même avec une cible dans la phrase).
@@ -107,12 +116,17 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   const plusDeTerrains = /^the number of (players|opponents) who control more lands than you$/i.exec(t);
   if (plusDeTerrains) return { q: { playersMoreLands: /^opp/i.test(plusDeTerrains[1]!) ? "opponents" : true } };
   // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).
-  if (/^the damage dealt$/i.test(t) && lastTarget < 0) return "event";
+  if (/^(?:the damage dealt|that damage)$/i.test(t) && lastTarget < 0) return "event";
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
   // Narset of the Ancient Way : la carte défaussée par la capacité (carte de l'événement de la capacité réflexe).
   if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };
   // Sans cible, « that permanent's mana value » : l'objet de l'événement déclencheur (Brainstealer Dragon, après le synonyme
   // « enters …, … equal to its mana value ») ; « its » ou « that card's » sans cible restent non lus (souvent une carte révélée ou exilée par l'effet).
+  // Word of Blasting, Kaervek's Purge, Cinder Cloud : « the creature's power », « that Wall's mana value » (la dernière cible, après « Destroy target … »).
+  if (lastTarget >= 0 && (m = /^(?:the|that) ([A-Za-z-]+)'s (power|toughness|mana value)$/i.exec(t)) && !/^(?:spell|card|player|opponent)$/i.test(m[1]!)) {
+    if (/^mana value$/i.test(m[2]!)) return { q: { manaValueOf: lastTarget } };
+    if (/^(?:creature|permanent)$/i.test(m[1]!) || parsePermanentFilter(m[1]!)?.types.includes("creature")) return { q: { stat: m[2]!.toLowerCase() as "power" | "toughness", of: lastTarget } };
+  }
   if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) {
     if (lastTarget >= 0) return { q: { manaValueOf: lastTarget } };
     return /^that permanent's/i.test(t) ? { q: { eventManaValue: true } } : null;
@@ -123,6 +137,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   // Toph, Earthbending Master : « the number of experience counters you have ».
   if (/^the number of experience counters you have$/i.test(t)) return { q: { playerCounter: "experience" } };
   if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
+  // Painbringer, Corpseweft : le X de la capacité (cartes exilées en coût), écrit « the amount of cost paid » par la lecture des capacités activées.
+  if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
   if (/^the number of cards put into their graveyard from anywhere this turn$/i.test(t)) return { q: { toGraveyardThisTurnOfEnchanted: true } };
   {
@@ -134,6 +150,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };
   if (RE_CARTES_PIOCHEES_CE_TOUR.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
+  // Induce Paranoia : « counter target spell … where X is the spell's mana value » (le sort ciblé) ; Dovescape : sans cible, le sort de l'événement.
+  if (/^the spell's mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : { q: { eventSpell: "manaValue" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
   // Shantotto, Grandmother Goby : « the amount of mana spent to cast that spell » (107.4).
   if (/^the amount of mana spent to cast that spell$/i.test(t)) return { q: { eventSpell: "manaSpent" } };
@@ -246,9 +264,9 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (!filter || !q) return null;
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}) }), kind: m[1]!, count: 0, x: q }];
   }
-  // Deekah, Fractal Theorist : « Put X +1/+1 counters on it, where X is that spell's mana value. » ; Lattice Library : « Put a number of +1/+1 counters
+  // Deekah, Fractal Theorist : « Put X +1/+1 counters on it, where X is that spell's mana value. » ; Snarl Song : « … on each of them » (les jetons créés juste avant) ; Lattice Library : « Put a number of +1/+1 counters
   // on it equal to the number of study counters on ~. » (« it » : le jeton créé juste avant, ou l'objet de l'événement).
-  if ((m = /^put (?:X (\+1\/\+1|-1\/-1) counters on it, where X is|a number of (\+1\/\+1|-1\/-1) counters on it equal to) (.+)$/i.exec(s)) && lastTarget() < 0) {
+  if ((m = /^put (?:X (\+1\/\+1|-1\/-1) counters on (?:it|each of them), where X is|a number of (\+1\/\+1|-1\/-1) counters on it equal to) (.+)$/i.exec(s)) && lastTarget() < 0) {
     const q = quantityOf(m[3]!, -1);
     if (!q) return null;
     return [{ type: "counterEvent", kind: (m[1] ?? m[2])!, count: 1, times: q }];
@@ -287,7 +305,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { upTo: true } : {}) }), kind: m[1]!, count: 0, x: q }];
   }
   // Garruk Relentless : « That creature deals damage equal to its power to him. » (la créature ciblée juste avant blesse la source).
-  if (/^that creature deals damage equal to its power to (?:~|him|her|it)$/i.test(s) && lastTarget() >= 0) return [{ type: "biteSelf", a: lastTarget() }];
+  // Goblin Tinkerer : « That artifact deals damage equal to its mana value to this creature » ; Form of the Dinosaur : « That creature deals damage equal to its power to you ».
+  if ((m = /^that (creature|artifact|permanent|enchantment) deals damage equal to its (power|toughness|mana value) to (~|him|her|it|you|this (?:creature|artifact|enchantment|permanent|Aura|Equipment|Vehicle|planeswalker))$/i.exec(s)) && lastTarget() >= 0) {
+    const stat = m[2]!.toLowerCase() === "mana value" ? "manaValue" : (m[2]!.toLowerCase() as "power" | "toughness");
+    if (stat !== "manaValue" && !/^creature$/i.test(m[1]!)) return null;
+    return [{ type: "biteSelf", a: lastTarget(), ...(stat !== "power" ? { stat } : {}), ...(/^you$/i.test(m[3]!) ? { toYou: true } : {}) }];
+  }
   // Nova Flame : « It deals damage equal to its power to each other creature. » (la créature ciblée par les marqueurs).
   if (/^it deals damage equal to its power to each other creature$/i.test(s) && lastTarget() >= 0) return [{ type: "biteAll", source: lastTarget() }];
   // First Family : « You draw X cards and gain X life, where X is … ».
@@ -360,6 +383,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if ((m = /^add \{([WUBRGC])\} for each (.+)$/i.exec(s))) {
     const q = countOf(m[2]!);
     return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
+  }
+  // Metalworker : « Add {C}{C} for each card revealed this way » (le même symbole répété : autant de mana par unité).
+  if ((m = /^add ((?:\{([WUBRGC])\}){2,}) for each (.+)$/i.exec(s)) && new Set(m[1]!.match(/[WUBRGC]/gi)).size === 1) {
+    const q = countOf(m[3]!);
+    const n = (m[1]!.match(/\{/g) ?? []).length;
+    return q && typeof q === "object" ? [{ type: "manaPer", mana: m[2]!.toUpperCase(), amount: { ...q, times: (q.times ?? 1) * n } }] : null;
   }
   if ((m = /^add an amount of \{([WUBRGC])\} equal to (.+)$/i.exec(s))) {
     const q = quantityOf(m[2]!, -1);
@@ -461,10 +490,10 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const d = inner?.length === 1 && inner[0]!.type === "damage" ? inner[0]! : null;
     return d && d.type === "damage" && typeof d.target === "number" ? [{ ...d, orController: true }] : null;
   }
-  if ((m = /^~ deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^~ deals damage to (.+?) equal to (.+)$/i.exec(s))) {
-    const [qText, who] = /^~ deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
+  if ((m = /^(?:~|he|she) deals damage equal to (.+?) to (.+)$/i.exec(s)) || (m = /^(?:~|he|she) deals damage to (.+?) equal to (.+)$/i.exec(s))) {
+    const [qText, who] = /^(?:~|he|she) deals damage equal to/i.test(s) ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
     // « This creature deals damage equal to its power » : « its » est la source.
-    const selfStat = /^~ deals damage equal to/i.test(s) ? /^its (power|toughness)$/i.exec(qText) : null;
+    const selfStat = /^(?:~|he|she) deals damage equal to/i.test(s) ? /^(?:its|his|her) (power|toughness)$/i.exec(qText) : null;
     // Treacherous Terrain : « to each opponent equal to the number of lands that player controls » : décompte propre à chaque adversaire.
     const perPlayer = /^each (?:opponent|player)$/i.test(who) && PER_PLAYER.test(qText) ? perPlayerCount(qText) : null;
     const q = perPlayer ?? (selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget()));
@@ -474,7 +503,21 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (/^the opponent with the (?:most life|highest life total) among your opponents$/i.test(who)) return [{ type: "damageGroup", permanents: [], players: "mostLifeOpponent", amount: q }];
     if (/^each player$/i.test(who) && perPlayer) return [{ type: "damageGroup", permanents: [], players: "all", amount: q }];
     if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
+    // Abyssal Hunter : « Tap target creature. This creature deals damage equal to its power to that creature » (la dernière cible).
+    if (/^that (?:creature|permanent|planeswalker)$/i.test(who) && lastTarget() >= 0) return [{ type: "damage", target: lastTarget(), amount: q }];
+    // Word of Blasting, Kaervek's Purge, Cinder Cloud, Boros Fury-Shield : « to that creature's controller » (le contrôleur de la dernière cible).
+    if (/^(?:its|(?:that|the) [A-Za-z-]+'s) controller$/i.test(who) && lastTarget() >= 0) return [{ type: "damageControllerOf", of: lastTarget(), amount: q }];
+    // Refuse // Cooperate, Parallectric Feedback : « to target spell's controller equal to that spell's mana value » (le sort ciblé).
+    if (/^target spell's controller$/i.test(who) && /^that spell's mana value$/i.test(qText) && lastTarget() < 0) {
+      const t = target({ label: "sort", spell: { types: [], notTypes: [] } });
+      return [{ type: "damageControllerOf", of: t, amount: { q: { manaValueOf: t } } }];
+    }
     if (/^that (?:player|opponent)$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "event", amount: q }];
+    // Creature Bond : « When enchanted creature dies, this Aura deals damage equal to that creature's toughness to the creature's controller » (le contrôleur de la créature de l'événement).
+    if (/^(?:its|(?:that|the) (?:creature|permanent|artifact|land|planeswalker)'s) controller$/i.test(who) && lastTarget() < 0 && /\b(?:its|that creature's|the creature's) (?:power|toughness)$|^(?:its|that creature's|the creature's) mana value$/i.test(qText)) return [{ type: "damage", target: "event", amount: q }];
+    // Jack of Hearts : « he deals damage equal to his power to each creature » ; Bloodfire Infusion : « to each creature » (une quantité fixée, groupe de permanents).
+    const groupe = /^each (?:other )?(?:creature|creature and each (?:opponent|player)|player)/i.test(who) && !perPlayer && lastTarget() < 0 ? parseDamageGroup(who.replace(/^each /i, "")) : null;
+    if (groupe) return [{ type: "damageGroup", amount: q, permanents: groupe.permanents, ...(groupe.players ? { players: groupe.players } : {}), ...(groupe.other ? { other: true } : {}) }];
     const spec = damageTarget(who);
     if (!spec) return null;
     const t = target(spec);
@@ -529,31 +572,46 @@ export function thisWayOf(text: string): ThisWay | null {
   if (/^cards? drawn this way$/i.test(net)) return { from: "library", to: "hand" };
   const lieu = /^([A-Z][a-z]+?)s? put into a graveyard this way$/.exec(net);
   if (lieu && !/^(?:Card|Creature|Artifact|Enchantment|Land|Permanent)$/.test(lieu[1]!)) return { from: "battlefield", to: "graveyard", types: [lieu[1]!] };
+  // Sink into Takenuma, Barrel Down Sokenzan : « each Swamp returned this way », « the number of Mountains returned this way » (un sous-type de terrain de base).
+  const bounced = /^([A-Z][a-z]+) returned this way$/.exec(net);
+  if (bounced && !/^(?:Card|Creature|Artifact|Enchantment|Land|Permanent|Cards|Creatures|Artifacts|Enchantments|Lands|Permanents)$/.test(bounced[1]!)) {
+    return { from: "battlefield", to: "hand", types: [bounced[1]! === "Plains" ? "Plains" : bounced[1]!.replace(/s$/, "")] };
+  }
   const siens = /^(\w+) you controlled that (?:was|were) put into a graveyard this way$/i.exec(net);
   if (siens) {
     const rest = thisWayOf(`${siens[1]!} put into a graveyard this way`);
     return rest ? { ...rest, from: "battlefield", controlled: true } : null;
   }
   if (net !== text.trim()) return thisWayOf(net);
-  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token|white|blue|black|red|green) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|revealed|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];
   const notTypes: string[] = [];
-  for (const w of m[1]!.trim().toLowerCase().split(/\s+/).filter(Boolean)) (w.startsWith("non") ? notTypes : types).push(w.replace(/^non/, ""));
+  const colors: string[] = [];
+  const COULEURS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  for (const w of m[1]!.trim().toLowerCase().split(/\s+/).filter(Boolean)) {
+    // Culmination of Studies : « for each blue card exiled this way » : la couleur de la carte (un seul adjectif de couleur).
+    if (COULEURS[w]) colors.push(COULEURS[w]!);
+    else (w.startsWith("non") ? notTypes : types).push(w.replace(/^non/, ""));
+  }
+  if (colors.length > 1) return null;
   const noun = m[2]!.toLowerCase().replace(/s$/, "");
   if (noun !== "card" && noun !== "permanent") types.push(noun);
   const verb = m[3]!.toLowerCase();
   const zone = m[4]?.toLowerCase() as ThisWay["from"] | undefined;
   const way: ThisWay =
-    verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
+    verb === "revealed" ? { revealed: true }
+    : verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
     : verb === "discarded" ? { from: "hand", discarded: true } // 701.9 : même envoyée ailleurs qu'au cimetière.
     : verb === "milled" ? { from: "library", to: "graveyard" }
     : verb === "returned" ? { from: "battlefield", to: "hand" } // Arid Archway : « returned this way » (renvoyé du champ de bataille dans la main).
     : /^put into (?:a|your) graveyard$/.test(verb) ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.
     : verb === "destroyed" ? { from: "battlefield", destroyed: true } // 701.8 : même envoyé ailleurs qu'au cimetière.
     : { from: "battlefield", to: "graveyard" };
+  // « the number of cards revealed this way » sans type : lu ailleurs (`revealedCount`, Seers, Madcap Experiment) ; avec type (« nonland card revealed this way »), le journal des cartes révélées.
+  if (verb === "revealed" && types.length === 0 && notTypes.length === 0) return null;
   if (verb === "died" && !types.includes("creature")) types.push("creature");
-  return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };
+  return { ...way, ...(colors.length ? { colors } : {}), ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };
 }
 
 setThresholdQuantityParser((text) => quantityOf(text, -1));

@@ -957,7 +957,7 @@ describe("Copies de capacités de loyauté", () => {
     [g] = castFree(g, "p1", real("Repeated Reverberation"));
     g = settle(g);
     g = act(g, "p1", { type: "activateAbility", cardId: saheeli, index: 0, targets: [card(g, art), card(g, b)] });
-    // État de la campagne : les copies attendent leurs cibles.
+    // État du benchmark : les copies attendent leurs cibles.
     g = { ...g, cards: { ...g.cards } };
     for (const id of g.stack) if (g.cards[id]!.ability && g.cardData[g.cards[id]!.cardId]!.name.startsWith("Saheeli")) g.cards[id] = { ...g.cards[id]!, targets: [], ability: { ...g.cards[id]!.ability!, needsTargets: true } };
     for (let i = 0; i < 3 && g.stack.some((id) => g.cards[id]!.ability?.needsTargets); i++) {

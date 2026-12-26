@@ -1,6 +1,6 @@
-// Briques communes aux scripts de parties de bots (parties.mts, campagne.mts) : version du moteur, lecture des decks, thread de partie.
+// Briques communes aux scripts de parties de bots (parties.mts, benchmark.mts) : version du moteur, lecture des decks, thread de partie.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import {
@@ -11,7 +11,16 @@ import { oracleCards } from "../photo-moteur/oracle-cache.mts";
 
 export const root = resolve(import.meta.dirname, "../..");
 
-/** Version du moteur de règles (`ENGINE_VERSION`, manuelle) : c'est elle qui compare deux replays ou deux campagnes. */
+/**
+ * Fichier de résultat d'un benchmark (`benchmark.json`, `benchmark.jsonl`). Les anciens dossiers (avant le renommage « campagne » →
+ * « benchmark ») s'appellent `campagne.json` / `campagne.jsonl` : ils restent lisibles et reprenables.
+ */
+export function fichierResultat(dossier: string, ext: "json" | "jsonl"): string {
+  const ancien = join(dossier, `campagne.${ext}`), nouveau = join(dossier, `benchmark.${ext}`);
+  return !existsSync(nouveau) && existsSync(ancien) ? ancien : nouveau;
+}
+
+/** Version du moteur de règles (`ENGINE_VERSION`, manuelle) : c'est elle qui compare deux replays ou deux benchmarks. */
 export const engineVersion = (): string => String(ENGINE_VERSION);
 
 /** Commit exact du code, en plus : identifie le code précis d'un replay (un replay ne se rejoue à l'identique qu'avec lui). */
@@ -24,7 +33,7 @@ export const engineCommit = (): string => {
 };
 
 export interface Header { type: "entete"; format: number; moteur: string; commit?: string; date: string; decks: { name: string; deck: ResolvedDeck }[] }
-export interface GameLine { type: "partie"; seed: number; ordre: number[]; resultat: SimResult; actions: [string, SimAction["action"]][] }
+export interface GameLine { type: "partie"; seed: number; ordre: number[]; resultat: SimResult; actions: [string, SimAction["action"]][]; /** Partie gelée (pas d'actions) : réglages pour la rejouer depuis la graine. */ cas?: { ia: BotKind; maxTours: number; maxActions: number } }
 
 // --- Decks ---------------------------------------------------------------------------------------
 export interface DeckSpec { name: string; commanders: { name: string; quantity: number }[]; mainboard: { name: string; quantity: number }[] }

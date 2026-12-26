@@ -14,6 +14,16 @@ import { parseSpellEffects } from "../effects.js";
 import { giftEffect } from "./outils.js";
 import { parseStaticCondition } from "../statics.js";
 
+/** « there are seven or more cards in your graveyard », « … four or more card types among cards in your graveyard » (délire), « … five or more mana values among cards in your graveyard ». */
+function parseGraveyardCond(text: string): NonNullable<Effect["ifGraveyard"]> | null {
+  const m = /^there are (\w+) or more (?:(?:([a-z]+(?: and\/or [a-z]+)?) )?cards|(card types|mana values) among cards) in your graveyard$/i.exec(text);
+  const n = m ? amount(m[1]!) : undefined;
+  if (!m || typeof n !== "number") return null;
+  if (m[3]) return { types: [], atLeast: n, distinct: m[3].toLowerCase() === "card types" ? "cardTypes" : "manaValues" };
+  const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
+  return { types: kinds, atLeast: n, ...(kinds.length > 1 ? { anyOf: true } : {}) };
+}
+
 /** Conditions en tête de phrase : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}. */
 export function lireConditions(c: Lecture): boolean {
   const { options, result, target, sentences, followUps } = c;
@@ -41,7 +51,21 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Legates (« If an opponent controls an Island and you control a Mountain, you may cast this spell without paying its mana cost. »),
+  // Patrician's Scorn (« If you've cast another white spell this turn, … ») : coût alternatif gratuit sous une condition (118.9).
+  if ((m = /^if (.+?), you may cast (?:~|this (?:spell|creature|permanent)) without paying its mana cost$/i.exec(s)) && !/\bcommander\b/i.test(m[1]!) && (cond = parseStaticCondition(m[1]!))) {
+    result.alternativeCost = "{0}";
+    result.alternativeIfCond = cond;
+    return true;
+  }
   // Invigorate : « If you control a Forest, rather than pay ~'s mana cost, you may have an opponent gain 3 life. »
+  // Reverent Silence, Skyshroud Cutter : « If you control a Forest, rather than pay this spell's mana cost, you may have each other player gain 6 life. » (tous les autres joueurs).
+  if ((m = /^if you control an? (.+?), rather than pay (?:~'s|this spell's) mana cost, you may have each other player gain (\d+) life$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
+    result.alternativeCost = "{0}";
+    result.alternativeOthersLife = parseInt(m[2]!, 10);
+    result.alternativeIfControls = { ...parsePermanentFilter(`${m[1]!} you control`)!, controller: "you" };
+    return true;
+  }
   if ((m = /^if you control an? (.+?), rather than pay ~'s mana cost, you may have an opponent gain (\d+) life$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
     result.alternativeCost = "{0}";
     result.alternativeOpponentLife = parseInt(m[2]!, 10);
@@ -75,7 +99,11 @@ export function lireConditions(c: Lecture): boolean {
     return true;
   }
   // Vohar : « If you discarded an instant or sorcery card this way, … » se lit comme « If an instant or sorcery card was discarded this way, … ».
-  s = c.s = s.replace(/^if you (discarded|exiled|sacrificed|milled) (?:an?|one or more) (.+? cards?) this way, /i, "If a $2 was $1 this way, ");
+  // Fanatic of the Harrowing : « If you discarded a card this way, … » : une carte défaussée par le joueur lui-même (`controlled`), pas par un autre joueur de la même phrase.
+  const siMoi = /^if you (discarded|exiled|sacrificed|milled) (?:(?:an?|one or more) )?(?!another\b)(.+?) this way, /i.exec(s);
+  // Ardyn, the Usurper : « If you exiled a card this way, create a token that's a copy of that card » reste lu par `copies.ts`.
+  if (siMoi && !(/^(?:exiled|milled)$/i.test(siMoi[1]!) && /^cards?$/i.test(siMoi[2]!))) s = c.s = s.replace(siMoi[0], `If a ${siMoi[2]!} was ${siMoi[1]!} this way, `);
+  const lePropre = !!siMoi && s.startsWith("If a ") && /^(?:discarded|sacrificed)$/i.test(siMoi[1]!);
   // Demonic Covenant : « If two cards that share all their card types were milled this way, … ».
   if ((m = /^if two cards that share all their card types were (milled) this way, (.+)$/i.exec(s))) {
     c.pendingThisWay = { from: result.effects.length, way: { to: "graveyard", from: "library", sharedTypes: true } };
@@ -88,6 +116,7 @@ export function lireConditions(c: Lecture): boolean {
     const way = thisWayOf(`${noun} ${m[3]!}${m[4] ?? ""} this way`);
     if (way) {
       if (/^another$/i.test(m[1]!)) way.other = true;
+      if (lePropre) way.controlled = true;
       c.pendingThisWay = { from: result.effects.length, way };
       s = c.s = m[5]!.charAt(0).toUpperCase() + m[5]!.slice(1);
       // Grist, the Hunger Tide : « If an Insect card was milled this way, put a loyalty counter on ~ and repeat this process. » (toute la capacité, sans cible).
@@ -154,16 +183,30 @@ export function lireConditions(c: Lecture): boolean {
   }
   // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
   // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
-  s = c.s = s.replace(/^spell mastery — (?=if there are )/i, "");
+  s = c.s = s.replace(/^(?:spell mastery|threshold|delirium|metalcraft|hellbent|ferocious) — (?=(?:if|then if) there are )/i, "");
+  // Seuil, délire, maîtrise des sorts, mots de capacité devant le corps : « Threshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard. »
+  s = c.s = s.replace(/^(?:spell mastery|threshold|delirium) — (?=.+ (?:instead )?(?:if|unless) there are (?:\w+ or more|no) )/i, "");
+  // Cimetière en fin de phrase : « ~ deals 5 damage instead if there are seven or more cards in your graveyard » (Thermal Blast, Cabal Ritual, Grizzly Fate) = « If …, instead ~ deals 5 damage ».
+  // « ~ deals 5 damage to each creature without flying if there are seven or more cards in your graveyard » (Swirling Sandstorm) = « If …, ~ deals 5 damage … ».
+  if ((m = /^(.+?),? (instead )?if (there are (?:\w+ or more|no) (?:[a-z]+(?: and\/or [a-z]+)? cards|cards|card types|mana values) (?:among cards )?in your graveyard)$/i.exec(s)) && !/\b(?:if|unless)\b/i.test(m[1]!)) {
+    s = c.s = `If ${m[3]!}, ${m[2] ? "instead " : ""}${m[1]!.charAt(0).toLowerCase()}${m[1]!.slice(1)}`;
+  }
+  // « Draw a card, then discard a card unless there are five or more mana values among cards in your graveyard » : l'effet n'a pas lieu quand le seuil est atteint.
+  if ((m = /^(.+?),? unless (there are (?:\w+ or more) (?:[a-z]+(?: and\/or [a-z]+)? cards|cards|card types|mana values) (?:among cards )?in your graveyard)$/i.exec(s))) {
+    const cond = parseGraveyardCond(m[2]!);
+    if (cond) {
+      c.pendingGraveyard = { from: result.effects.length, cond: { ...cond, not: true } };
+      s = c.s = m[1]!.replace(/^then /i, "").replace(/^./, (ch) => ch.toUpperCase());
+    }
+  }
   // Search for Azcanta : « Then if you have seven or more cards in your graveyard, … ».
   // Oversold Cemetery : « if you have four or more creature cards in your graveyard, … ».
   s = c.s = s.replace(/^(?:then )?if you have (\w+) or more ((?:[a-z]+(?: and\/or [a-z]+)? )?)cards in your graveyard, /i, "If there are $1 or more $2cards in your graveyard, ");
-  if ((m = /^if there are (\w+) or more (?:([a-z]+(?: and\/or [a-z]+)?) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
-    const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
-    const cond = { types: kinds, atLeast: amount(m[1]!) as number, ...(kinds.length > 1 ? { anyOf: true } : {}) };
+  if ((m = /^if (there are (?:\w+) or more (?:(?:[a-z]+(?: and\/or [a-z]+)? )?cards|card types|mana values) (?:among cards )?in your graveyard), (.+)$/i.exec(s)) && parseGraveyardCond(m[1]!)) {
+    const cond = parseGraveyardCond(m[1]!)!;
     c.pendingGraveyard = { from: result.effects.length, cond };
-    s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
-    const instead = /^instead,? (.+)$/i.exec(s);
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    const instead = /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
     if (instead) {
       s = c.s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
       const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;
@@ -315,7 +358,7 @@ export function lireConditions(c: Lecture): boolean {
   // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
   // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
   // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).
-  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "mayPayMana" || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
+  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "mayPayMana" || result.effects.at(-1)?.type === "eventCardToHand" || (["exileGraveyardCard", "graveyardPick", "exileToGraveyard", "exileEventCard"].includes(result.effects.at(-1)?.type ?? "") && !/\bcopy of\b/i.test(m[1]!) && !(result.effects.at(-1)?.type === "exileEventCard" && /\b(?:play|cast)\b/i.test(m[1]!))) || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
     c.pendingPaid = result.effects.length;
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
@@ -442,6 +485,11 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingCond = { from: result.effects.length, cond: { kind: "selfPower", min: parseInt(m[1]!, 10) } };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
+  // Coveted Prize, Cecily : « If you have a full party, you may cast a spell … without paying its mana cost. » : condition de `parseStaticCondition`, vérifiée à la résolution (`ifCond`) ; le lancer est lu par `lancer-gratuit.ts`.
+  if ((m = /^(?:then )?if (.+?), (you may (?:cast|play(?! the exiled card)) .+ without paying (?:its|their) mana costs?)$/i.exec(s)) && !/^(?:it's|that|the exiled|they're)\b/i.test(m[1]!) && (cond = parseStaticCondition(m[1]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
   // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).
   if ((m = /^(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
     c.pendingCond = { from: result.effects.length, cond };
@@ -463,6 +511,12 @@ export function lireConditions(c: Lecture): boolean {
       for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifCastFromExile = false;
     }
     s = c.s = s.replace(/^it\b/i, "~");
+    s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  // Ruthless Negotiation, Moment of Glory, Esper Origins : « If ~ was cast from a graveyard, (also) … » : seulement si le sort a été lancé depuis le cimetière (flashback, escape…).
+  if ((m = /^(?:then )?if (?:~|this spell|it) was cast from a graveyard, (?:also )?(.+)$/i.exec(s)) && !/\bcopy ~/i.test(m[1]!)) {
+    c.pendingFromGraveyard = result.effects.length;
+    s = c.s = m[1]!.replace(/^it\b/i, "~");
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
   // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).

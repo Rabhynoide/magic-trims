@@ -1,3 +1,4 @@
+import { symbolesDepenses } from "../mana.js";
 import { addContinuousEffect } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
@@ -12,6 +13,8 @@ import { askReplacementChoice } from "../replacement.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
+import { noteFait } from "../statics-conditions-tour.js";
+import { descriptionFait } from "../reducer-instances.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
@@ -158,6 +161,10 @@ export interface MoveRecord {
   destroyed?: boolean;
   /** Défaussée (701.9), même envoyée ailleurs qu'au cimetière (folie, Library of Leng). */
   discarded?: boolean;
+  /** Parley : carte révélée (sans changer de zone) par l'effet ; ne compte que pour « revealed this way ». */
+  revealed?: boolean;
+  /** Ses couleurs (W, U, B, R, G) juste avant : « for each blue card exiled this way ». */
+  colors?: string[];
   /** Ses valeurs juste avant (608.2h). */
   info: ObjectInfo;
 }
@@ -334,8 +341,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("energyPaid" in q) return state.energyPaid ?? 0;
         if ("manaSpentOnSource" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).manaSpentCast?.length ?? 0;
         if ("snowSpent" in q) return (source.snowSpentCast ?? "").length;
+        if ("symbolsSpent" in q) return symbolesDepenses(((ability ? g.cards[ability.sourceId] : undefined) ?? source).manaSpentCast, q.symbolsSpent);
         if ("originSpent" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).originSpentCast?.[q.originSpent] ?? 0;
-        if ("countersRemoved" in q) return state.countersRemoved ?? 0;
+        if ("countersRemoved" in q) return state.countersRemoved ?? (ability?.removedByCost ? x : 0);
         if ("eventManaValue" in q) {
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           return e ? (g.cardData[e.cardId]?.manaValue ?? 0) : 0;
@@ -619,9 +627,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const name = cardName(g, c);
     // Le journal dit la destruction avant ses suites (aura qui tombe, capacités « dies ») : c'est l'ordre réel.
     log(g, null, `${name} est détruit(e).`);
+    const fait = { p: c.controllerId, ...descriptionFait(g, c) };
     moveCardTo(g, c.instanceId, "graveyard", "top");
     const move = [...(V.moveJournal ?? [])].reverse().find((m) => m.cardId === c.instanceId && m.from === "battlefield");
     if (move) move.destroyed = true;
+    // Cobra Trap : « a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled ».
+    noteFait(g, { k: "detruit", par: caster.id, ...fait });
     return true;
   };
   // Gary Clone : « each creature you control named ~ » : le nom de la source (201.5 : celui qu'elle a maintenant, ou en dernier).
@@ -775,6 +786,8 @@ const fitsThisWay =
     !(w.nontoken && m.token) &&
     (!w.destroyed || !!m.destroyed) &&
     (!w.discarded || !!m.discarded) &&
+    !!w.revealed === !!m.revealed &&
+    (!w.colors || w.colors.every((x) => !!m.colors?.includes(x))) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&

@@ -61,13 +61,14 @@ export function manaSpentHolds(spent: string | undefined, needed: string): boole
 }
 
 /** Condition sur le mana dépensé pour lancer le sort (Adamant, Opus, « if {W} was spent to cast ~ », 601.2h). */
-export function manaSpentCondHolds(spent: string | undefined, snow: string | undefined, c: { symbols?: string; color?: string; sameColor?: true; min?: number; none?: true; snow?: true; from?: ManaOrigin; not?: true }, origin?: Partial<Record<ManaOrigin, number>>): boolean {
+export function manaSpentCondHolds(spent: string | undefined, snow: string | undefined, c: { symbols?: string; color?: string; sameColor?: true; colors?: number; min?: number; none?: true; snow?: true; from?: ManaOrigin; not?: true }, origin?: Partial<Record<ManaOrigin, number>>): boolean {
   const s = spent ?? "";
   let ok: boolean;
   if (c.from) ok = (origin?.[c.from] ?? 0) >= (c.min ?? 1);
   else if (c.none) ok = s.length === 0;
   else if (c.snow) ok = (snow ?? "").length >= (c.min ?? 1);
   else if (c.symbols) ok = manaSpentHolds(s, c.symbols);
+  else if (c.colors) ok = new Set([...s].filter((x) => /^[WUBRG]$/.test(x))).size >= c.colors;
   else {
     const count = c.color ? [...s].filter((x) => x === c.color).length : c.sameColor ? Math.max(0, ...["W", "U", "B", "R", "G"].map((k) => [...s].filter((x) => x === k).length)) : s.length;
     ok = count >= (c.min ?? 1);

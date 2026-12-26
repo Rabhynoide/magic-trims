@@ -95,6 +95,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${caster.name} et ses permanents ont la défense talismanique contre ${effect.colors.map((c) => names[c]).join(" et ")} jusqu'à la fin du tour.`);
       break;
     }
+    case "untapPaying": {
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield" || !c.tapped) continue;
+        untap(g, c);
+        log(g, null, `${cardName(g, liveCard(g, c))} est dégagé(e).`);
+      }
+      break;
+    }
     case "untapChosen": {
       const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((x) => x?.zone === "battlefield" && matchesPermanent(g, x, effect.filter, caster.id));
       if (!picked) break;
@@ -118,10 +127,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "grantTrigger": {
-      const c = card(effect.target);
-      if (!c || c.zone !== "battlefield") break;
-      grantAbilityText(g, c, effect.text);
-      log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      for (const c of effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]) {
+        if (!c || c.zone !== "battlefield") continue;
+        grantAbilityText(g, c, effect.text);
+        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+      }
       break;
     }
     case "redirectDamageTo": {
@@ -666,9 +676,10 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "attachAnyNumber": {
-      const t = targets[effect.to];
-      if (!t || !legal[effect.to]) break;
-      const dest = t.kind === "player" ? ({ kind: "player", id: t.id } as const) : g.cards[t.id] ? ({ kind: "card", card: g.cards[t.id]! } as const) : undefined;
+      const holder = ability ? g.cards[ability.sourceId] : self;
+      const t = effect.to !== undefined ? targets[effect.to] : undefined;
+      if (effect.to !== undefined && (!t || !legal[effect.to])) break;
+      const dest = effect.toSelf ? (holder && holder.zone === "battlefield" ? ({ kind: "card", card: holder } as const) : undefined) : t?.kind === "player" ? ({ kind: "player", id: t.id } as const) : t && g.cards[t.id] ? ({ kind: "card", card: g.cards[t.id]! } as const) : undefined;
       if (!dest) break;
       for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
         const a = g.cards[id];

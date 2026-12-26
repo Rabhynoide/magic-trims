@@ -272,6 +272,30 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^the controller of that creature sacrifices it$/i.test(s)) return [{ type: "sacrificeEvent", by: "controller" }];
   // Mindcrank : « Whenever an opponent loses life, that player mills that many cards. »
   if (/^that player mills that many cards$/i.test(s)) return [{ type: "mill", who: "event", count: "event" }];
+  // Phyrexian Negator : « sacrifice that many permanents » ; Barrowgoyf, Eivor : « you (may) mill that many cards ».
+  if (/^sacrifice that many permanents$/i.test(s)) return [{ type: "sacrificeMany", who: "you", count: 0, countEvent: true, filter: { types: [], notTypes: [], controller: "you" } }];
+  if (/^you mill that many cards$/i.test(s)) return [{ type: "mill", who: "you", count: "event" }];
+  // Brique « joueur de la phrase + autant que l'événement » : « each opponent gains that much life » (Grollub), « target player mills that many cards » (Towering-Wave Mystic),
+  // « that player discards that many cards » (Needle Specter), « that creature's controller loses that much life » (Flayed Nim) ; le nombre est la quantité de l'événement.
+  if ((m = /^(that player|that opponent|they|each opponent|each player|target player|target opponent|(?:its|that creature's|that permanent's) controller) (gains|loses|mills|discards|draws|exiles) that (much|many)(?: (life|cards?|cards from the top of their library))?$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    const verbe = m[2]!.toLowerCase();
+    const bonMot = verbe === "gains" || verbe === "loses" ? m[3]!.toLowerCase() === "much" && m[4]?.toLowerCase() === "life" : m[3]!.toLowerCase() === "many" && /^cards?$/i.test(m[4] ?? "") || (verbe === "exiles" && /from the top/i.test(m[4] ?? ""));
+    let qui: Who | null = null;
+    if (/^(that player|that opponent|they)$/.test(w)) qui = "event";
+    else if (w === "each opponent") qui = "opponents";
+    else if (w === "each player") qui = "all";
+    else if (/controller$/.test(w)) qui = lastTarget() < 0 ? "eventController" : { controllerOf: lastTarget() };
+    else if (lastTarget() < 0 && verbe !== "discards" && verbe !== "exiles") qui = { target: target(playerTarget(w)) };
+    if (bonMot && qui) {
+      if (verbe === "gains") return [{ type: "life", who: qui, amount: "event" }];
+      if (verbe === "loses") return [{ type: "life", who: qui, amount: neg("event") }];
+      if (verbe === "mills") return [{ type: "mill", who: qui, count: "event" }];
+      if (verbe === "draws") return [{ type: "draw", who: qui, count: "event" }];
+      if (verbe === "exiles") return [{ type: "exileTop", who: qui, count: "event" }];
+      return [{ type: "discardPlayers", who: qui, count: 0, countAmount: "event" }];
+    }
+  }
   // Coveted Jewel : « that player draws three cards and gains control of ~ ».
   if ((m = new RegExp(`^that player draws ${NUM} cards? and gains control of ~$`, "i").exec(s))) {
     return [
@@ -305,24 +329,30 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return Array.from({ length: n }, () => ({ type: "fromGraveyard" as const, target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, distinct: true }), to: "libraryBottom" as const }));
     }
   }
+  // Pull from Eternity : « Put target face-up exiled card into its owner's graveyard. »
+  if (/^put target face-up exiled card into its owner's graveyard$/i.test(s)) return [{ type: "exiledToGraveyard", target: target({ label: "carte exilée face visible", exiledFaceUp: true }) }];
+  // Gravegouger : « return the exiled cards to their owner's graveyard » ; Mimic Vat : « return each other card exiled with this artifact to its owner's graveyard ».
+  if ((m = /^return (?:the exiled cards|each (other )?card exiled with (?:~|this \w+)) to (?:their|its) owner's graveyard$/i.exec(s))) return [{ type: "returnExiledToGraveyard", ...(m[1] ? { other: true } : {}) }];
+  // Worldfire, Decree of Annihilation : « Exile all cards from all hands. »
+  if (/^exile all cards from all hands$/i.test(s)) return [{ type: "exileHandAll", who: "all" }];
   // Boseiju : « That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. »
   if (/^that player may search their library for a land card with a basic land type, put it onto the battlefield$/i.test(s) && lastTarget() >= 0) {
     return [{ type: "search", types: ["plains", "island", "swamp", "mountain", "forest"], to: "battlefield", reveal: true, who: { controllerOf: lastTarget() } }];
   }
   // Retour depuis le cimetière (Regenesis, Death's Duet, Yore-Tiller Nephilim, Replenish…) : voir effects-graveyard.ts.
   {
-    const returned = parseGraveyardReturn(s, target);
+    const returned = parseGraveyardReturn(s, target, lastTarget);
     if (returned) return returned;
   }
   // Scavenging Ooze, Relic of Progenitus : « Exile target card from a graveyard. », « Exile up to one target card from an opponent's graveyard. »
   // Trove Warden : « exile target permanent card with mana value 3 or less from your graveyard ».
-  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your) graveyard( that was put there(?: from anywhere)? this turn)?$/i.exec(s))) {
+  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your|that player's|defending player's) graveyard( that was put there(?: from anywhere)? this turn)?$/i.exec(s))) {
     // Abyssal Harvester : « … from a graveyard that was put there this turn ».
     const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard${m[4] ?? ""}`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
   // Quintorius : « exile target noncreature, nonland card from your graveyard », Rooting Moloch : « … card with a cycling ability … », Mizzix's Mastery : « target card that's an instant or sorcery ».
-  if ((m = /^exile (up to one )?(target (?:.+? )?card(?: with [^,.]+?| that's an? [a-z]+ or [a-z]+)?) from (a|an opponent's|your) graveyard$/i.exec(s))) {
+  if ((m = /^exile (up to one )?(target (?:.+? )?card(?: with [^,.]+?| that's an? [a-z]+ or [a-z]+)?) from (a|an opponent's|your|that player's|defending player's) graveyard$/i.exec(s))) {
     const filter = parseGraveyardTarget(`${m[2]!.replace(/^target card that's an? ([a-z]+ or [a-z]+)$/i, "target $1 card")} from ${m[3]!} graveyard`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
@@ -443,7 +473,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (equalPower && lastTarget() < 0) return [{ type: "counterEvent", kind: counterKind(equalPower[1]!), count: 1, times: { q: { stat: "power", of: "event" } } }];
   }
   // The Great Henge : « put a +1/+1 counter on it » (la créature arrivée ; « … and draw a card » : découpage en propositions).
-  if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature)$`, "i").exec(s)) && lastTarget() < 0) {
+  if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature|each of them)$`, "i").exec(s)) && lastTarget() < 0) {
     const n = amount(m[1]!);
     if (typeof n === "number") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: n }];
     if (n === "X") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: 1, times: "X" }];
@@ -486,6 +516,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile (?:all opponents' graveyards|each opponent's graveyard)$/i.test(s)) return [{ type: "exileGraveyard", who: "opponents" }];
   // Stonespeaker Crystal : « Exile any number of target players' graveyards. » (115.1 : de zéro à tous les joueurs).
   if (/^exile any number of target players' graveyards$/i.test(s)) return [{ type: "exileGraveyard", who: { targetsFrom: target({ label: "joueur", player: true, anyNumber: true, distinct: true }) } }];
+  // Go Blank, Nurgle's Conscription : « (Then) exile that player's graveyard » : le joueur visé juste avant, sinon le joueur de l'événement.
+  if (/^(?:then )?exile that player's graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: lastTarget() >= 0 ? { target: lastTarget() } : "event" }];
   if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
   // Epic Experiment : « Exile the top X cards of your library » (le X du sort).
@@ -797,6 +829,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
   // Coalition Relic : « remove all charge counters from ~ » (le nombre retiré sert à « for each … counter removed this way »).
   if ((m = /^remove all (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counters from ~$/i.exec(s))) return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 0, all: true }];
+  // Ventifact Bottle : « tap it and remove all charge counters from it » (la phrase de lecture a déjà remplacé « this artifact » par ~).
+  if ((m = /^tap (?:it|~) and remove all (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counters from (?:it|~)$/i.exec(s))) return [{ type: "tapSelf" }, { type: "counterSelf", kind: counterKind(m[1]!), count: 0, all: true }];
   // Fading (702.32a) : « remove a fade counter from ~ ».
   if ((m = /^remove an? (\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+) counter from ~$/i.exec(s)) && m[1]!.toLowerCase() !== "time") return [{ type: "counterSelf", kind: counterKind(m[1]!), count: -1 }];
   if (/^cast ~ without paying its mana cost$/i.test(s)) return [{ type: "suspendCast" }];

@@ -2,6 +2,7 @@ import { editCardOf, editCard, liveCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
+import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
@@ -20,7 +21,7 @@ import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject, player, allMatching } = c;
+  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject, player, allMatching, makeTokens } = c;
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
@@ -463,6 +464,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "revealHandChoose": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
+      state.revealedCount = chosen.length;
+      noterRevelees(g, chosen);
+      if (chosen.length > 0) {
+        for (const id of chosen) addRevealed(g, g.cards[id]!, g.turnOrder);
+        announceReveal(g, caster.id, chosen);
+      }
+      log(g, null, `${caster.name} révèle ${plural(chosen.length, "carte")} de sa main.`);
+      break;
+    }
     case "handToTop": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
       // Le premier choisi finit sur le dessus.
@@ -518,6 +530,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           names.push(cardName(g, moved));
         }
         state.revealedCount = revealed.length;
+        noterRevelees(g, revealed);
         announceReveal(g, caster.id, revealed);
         log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} : ${names.length > 0 ? names.join(", ") : "aucune carte voulue"}${names.length > 0 ? (effect.to === "hand" ? " va dans sa main" : effect.to === "graveyard" ? ` va${names.length > 1 ? "nt" : ""} au cimetière` : ` arrive${names.length > 1 ? "nt" : ""} sur le champ de bataille${effect.tapped ? " engagé(s)" : ""}`) : ""}.`);
         const rest = revealed.filter((x) => !hits.includes(x) && g.cards[x]?.zone === "library");
@@ -553,6 +566,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         }
       }
       state.revealedCount = revealed.length;
+      noterRevelees(g, revealed);
       const kind = effect.anyOf ? [...effect.anyOf.subtypes, ...(effect.anyOf.keyword ? [effect.anyOf.keyword] : [])].join(" ou ") : [effect.types.map(typeFr).join(" ou "), effect.subtype].filter(Boolean).join(" ");
       const what = effect.notTypes ? `une carte ${effect.notTypes.map((t) => `non-${t}`).join(", ")}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""}` : effect.not ? `une carte non-${kind}` : `une carte ${kind}`;
       if (hit && effect.to === "cast") {
@@ -948,8 +962,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (effect.untilLeaves && (!holder || holder.zone !== "battlefield")) break;
       for (const id of chosen) {
         const c = g.cards[id];
-        if (!c || c.zone !== "hand") continue;
+        if (!c || (c.zone !== "hand" && !(effect.orGraveyard && c.zone === "graveyard"))) continue;
         const name = cardName(g, c);
+        const depuisCimetiere = c.zone === "graveyard";
         if (effect.exile) {
           const moved = moveCardTo(g, id, "exile", "top");
           if (moved.zone === "exile") {
@@ -960,7 +975,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             }
             state.exiledThisWay.push(moved.instanceId);
           }
-          log(g, null, `${name} est exilé(e) de la main de ${g.players[c.ownerId]!.name} (${sourceName}).`);
+          log(g, null, `${name} est exilé(e) ${depuisCimetiere ? "du cimetière" : "de la main"} de ${g.players[c.ownerId]!.name} (${sourceName}).`);
           continue;
         }
         discardCard(g, id);
@@ -1155,6 +1170,40 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       } else log(g, null, `${caster.name} révèle et exile toute sa bibliothèque (${plural(revealed.length, "carte")}) sans trouver « ${said} ».`);
       break;
     }
+    case "exileNamedAll": {
+      // Slaughter Games, Lost Legacy, The End… : « Search [player]'s graveyard, hand, and library for any number of cards with that name and exile them » (701.23 : toutes les cartes de ce nom, dans les trois zones ; 701.23b : les cartes sont trouvées même sans bibliothèque à lire).
+      let said = "";
+      if ("choose" in effect.name) said = source.choices?.[effects.indexOf(effect)]?.[0]?.slice(WORD_OPTION.length) ?? "";
+      else {
+        const t = targets[effect.name.ofTarget];
+        const named = t?.kind === "card" ? g.cards[t.id] : undefined;
+        const d = named ? g.cardData[named.cardId] : undefined;
+        said = named ? (named.faceIndex !== undefined && d?.faces?.[named.faceIndex] ? d.faces[named.faceIndex]!.name : (d?.name ?? "")) : "";
+      }
+      const who = effect.player;
+      let owners: typeof caster[] = [];
+      if (typeof who === "object" && ("controllerOf" in who || "ownerOf" in who)) {
+        const t = targets[("controllerOf" in who ? who.controllerOf : who.ownerOf)];
+        const c0 = t?.kind === "card" ? g.cards[t.id] : undefined;
+        const p = c0 ? g.players["controllerOf" in who ? c0.controllerId : c0.ownerId] : undefined;
+        owners = p && !p.hasConceded ? [p] : [];
+      } else owners = whoOf(who as Parameters<typeof whoOf>[0]);
+      for (const p of owners) {
+        if (!said) continue;
+        const nameOf = (id: CardInstanceId) => {
+          const d = g.cardData[g.cards[id]!.cardId];
+          return !!d && (d.name === said || (d.faces ?? []).some((f) => f.name === said));
+        };
+        const fromHand = p.zones.hand.filter(nameOf);
+        const found = [...p.zones.graveyard.filter(nameOf), ...fromHand, ...p.zones.library.filter(nameOf)];
+        for (const id of found) moveCardTo(g, id, "exile", "top");
+        log(g, null, `${caster.name} exile ${plural(found.length, "carte")} nommée(s) « ${said} » du cimetière, de la main et de la bibliothèque de ${p.name} (${sourceName}).`);
+        shuffleLibrary(g, p);
+        if (effect.then === "draw") drawCards(g, p, fromHand.length);
+        else if (effect.then && fromHand.length > 0) makeTokens(effect.then.token, [p], fromHand.length, false);
+      }
+      break;
+    }
     case "exileUntilKeepOrPair": {
       // Tainted Pact : une carte à la fois ; le joueur peut la garder sauf si son nom est déjà parmi les cartes exilées ainsi.
       const seen = new Set<string>();
@@ -1291,6 +1340,34 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const comment = effect.top ? "du dessus du cimetière" : "tirée au hasard dans le cimetière";
         moveCardTo(g, pick, effect.to, "top", effect.to === "battlefield" ? { controllerId: caster.id } : undefined);
         log(g, null, effect.to === "battlefield" ? `${name}, ${comment} de ${caster.name}, revient sur le champ de bataille.` : `${name}, ${comment} de ${caster.name}, retourne dans sa main.`);
+      }
+      break;
+    }
+    case "graveyardEdge": {
+      for (const p of whoOf(effect.who)) {
+        const pile = p.zones.graveyard.map((id) => g.cards[id]!).filter((c) => c.zone === "graveyard");
+        const convient = (c: CardInstance) => effect.types.length === 0 || effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.typeLine ?? ""));
+        const carte = effect.strict ? (effect.edge === "top" ? pile.at(-1) : pile[0]) : effect.edge === "top" ? [...pile].reverse().find(convient) : pile.find(convient);
+        if (!carte || !convient(carte)) {
+          log(g, null, `Aucune carte ne convient dans le cimetière de ${p.name} (${sourceName}).`);
+          continue;
+        }
+        const name = cardName(g, carte);
+        if (effect.to === "exile") {
+          const moved = moveCardTo(g, carte.instanceId, "exile", "top");
+          if (ability && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability.sourceId;
+          if (moved.zone === "exile") (state.exiledThisWay.push(moved.instanceId), (state.optionalDone = true));
+          log(g, null, `${name} est exilée du cimetière de ${p.name} (${sourceName}).`);
+        } else if (effect.to === "battlefield") {
+          const entered = moveCardTo(g, carte.instanceId, "battlefield", "top", { controllerId: effect.yourControl ? caster.id : carte.ownerId });
+          if (entered.zone === "battlefield") (c_noteObject(entered.instanceId), (state.optionalDone = true));
+          log(g, null, `${name} arrive du cimetière de ${p.name} sur le champ de bataille (${sourceName}).`);
+        } else {
+          const owner = g.players[carte.ownerId]!;
+          const moved = moveCardTo(g, carte.instanceId, "library", effect.to === "libraryTop" ? "top" : "bottom");
+          if (moved.zone === "library") state.optionalDone = true;
+          log(g, null, `${name} est mise ${effect.to === "libraryTop" ? "sur le dessus" : "au-dessous"} de la bibliothèque de ${owner.name} (${sourceName}).`);
+        }
       }
       break;
     }

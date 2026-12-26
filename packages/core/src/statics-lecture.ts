@@ -2,7 +2,7 @@ import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
-import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
@@ -10,6 +10,7 @@ import { parseNombre } from "./statics-decomptes.js";
 import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
+import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -95,6 +96,8 @@ function parseCastWhen(rest: string): StaticAbility | null {
 export function parseStaticPair(line: string): StaticAbility[] | null {
   const l = line.replace(/\.$/, "").trim();
   let m: RegExpExecArray | null;
+  const coutCapacites = parseAbilityCostModPair(l, (x) => parseStaticLine(x));
+  if (coutCapacites) return coutCapacites;
   // Incarnations (Wonder) : « As long as this card is in your graveyard and you control an Island, creatures you control have flying. »
   if ((m = /^as long as ~ is in your graveyard(?: and (.+?))?, (creatures you control (?:have|get) .+)$/i.exec(l))) {
     const st = parseStaticLine(m[1] ? `As long as ${m[1]}, ${m[2]!}` : m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1));
@@ -411,9 +414,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
   }
-  if ((m = /^equip abilities you activate cost \{(\d+)\} less to activate$/i.exec(l))) return { kind: "equipCost", reduce: parseInt(m[1]!, 10) };
+  if ((m = /^equip (?:abilities you activate|costs you pay) cost \{(\d+)\} less(?: to activate)?$/i.exec(l))) return { kind: "equipCost", reduce: parseInt(m[1]!, 10) };
   if ((m = /^you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (during each of your turns|each turn)$/i.exec(l))) return { kind: "equipCost", firstFree: true, ...(/your turns/i.test(m[1]!) ? { yourTurnOnly: true } : {}) };
   if (/^during your turn, you may activate equip abilities any time you could cast an instant$/i.test(l)) return { kind: "equipCost", instant: true };
+  // Heartstone, Zirda, Fluctuator, Suppression Field, Eidolon of Obstruction, Tithe Taker : le coût des capacités activées (601.2f).
+  if (/ to activate\b/i.test(l) && !/^~ |^this ability /i.test(l)) {
+    const mod = parseAbilityCostMod(l);
+    if (mod) return mod;
+  }
   if (/^no more than one creature can attack ~ each combat$/i.test(l)) return { kind: "attackLimitSelf" };
   if ((m = /^(\w+) permanent spells you cast from your hand gain evoke ((?:\{[^}]+\})+) as you cast them$/i.exec(l))) {
     return { kind: "grantEvoke", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]! };
@@ -467,6 +475,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(?:adamant — )?if (.+?), ~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it$/i.exec(l))) {
     const manaSpent = conditionManaDepense(m[1]!);
     if (manaSpent && !manaSpent.of) return { kind: "entersWithCounters", counter: counterKey(m[3]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!, manaSpent };
+  }
+  // Steel Exemplar : « ~ enters with two +1/+1 counters on it unless two or more colors of mana were spent to cast it » (la condition niée).
+  if ((m = /^~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it unless (.+)$/i.exec(l))) {
+    const manaSpent = conditionManaDepense(m[3]!.replace(/ it$/, " ~"));
+    if (manaSpent && !manaSpent.of && !manaSpent.not) return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, manaSpent: { ...manaSpent, not: true } };
   }
   // Raid (Cruel Administrator) : « ~ enters with a +1/+1 counter on it if you attacked this turn. » ; autres conditions d'état lues de même.
   if ((m = /^~ enters with (a|an|one|two|three|four|five|\d+) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it if (.+)$/i.exec(l)) && !/^you cast it from your hand$/i.test(m[3]!)) {
@@ -722,6 +735,16 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^your opponents can't cast spells during your turn$/i.test(l)) return { kind: "opponentsCantCastOnYourTurn" };
   // Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. »
   if (/^each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells$/i.test(l)) return { kind: "oneNonartifactSpellPerTurn" };
+  // Grafdigger's Cage, Weathered Runestone, Soulless Jailer, Kunoros : « (Creature | Permanent | Nonland permanent) cards in graveyards (and libraries) can't enter the battlefield. »
+  if ((m = /^(creature|permanent|nonland permanent) cards in graveyards(?: and libraries)? can't enter the battlefield$/i.exec(l))) {
+    const t = m[1]!.toLowerCase();
+    return { kind: "noEnterFrom", zones: /and libraries/i.test(l) ? ["graveyard", "library"] : ["graveyard"], types: t === "creature" ? ["creature"] : [], notTypes: t === "nonland permanent" ? ["land"] : [] };
+  }
+  // Grafdigger's Cage, Kunoros, Soulless Jailer : « Players can't cast (noncreature) spells from graveyards (or libraries | or exile). »
+  if ((m = /^players can't cast (noncreature )?spells from graveyards(?: or (libraries|exile))?$/i.exec(l))) {
+    return { kind: "noCastFrom", zones: m[2] ? ["graveyard", m[2].toLowerCase() === "libraries" ? "library" : "exile"] : ["graveyard"], types: [], notTypes: m[1] ? ["creature"] : [] };
+  }
+  // Weathered Runestone : « Players can't cast spells from graveyards or libraries. » (déjà couvert) ; Ashes of the Abhorrent : voir l'activation.
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
   // Ghostly Prison, Propaganda, Elephant Grass, Collective Restraint, Archangel of Tithes, Nils, Sivitri : « (Nonblack) creatures can't attack you unless their controller pays {2} for each … » (508.1h).
   {
@@ -1000,7 +1023,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // The Fourth Doctor : « Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token. »
   // The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." »
   if ((m = /^once (each turn|during each of your turns), you may play an? historic land or cast an? historic (permanent )?spell from (the top of your library|your graveyard)(?:\. (when you do, .+?|if you do, it gains "if (?:this permanent|~) would leave the battlefield, exile it instead of putting it anywhere else\.?"))?$/i.exec(l))) {
-    const once = /your turns/i.test(m[1]!) ? ("yourTurn" as const) : ("turn" as const);
+    const once = /your turns/i.test(m[1]!) ? ("yourTurn" as const) : ("turn");
     const rider = m[4];
     if (/top/i.test(m[3]!)) {
       if (m[2] || (rider && !/^when you do, /i.test(rider))) return null;
@@ -1252,12 +1275,20 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const condition = parseStaticCondition(m[1]!);
     return condition ? { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: [], notCreature: true } : null;
   }
+  // Possessed Aven, Repentant Vampire : « As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has "…" » (couche 5 pour la couleur).
+  if ((m = /^as long as ([^,]+), (?:~|it) (?:(gets [+-]\d+\/[+-]\d+)(?:,| and) )?is (white|blue|black|red|green)(?:,? and (has .+))?$/i.exec(l))) {
+    const condition = parseStaticCondition(m[1]!);
+    const reste = [m[2], m[4]].filter(Boolean).join(" and ");
+    const inner = !condition ? null : reste ? parseStaticLine(`as long as ${m[1]!}, ~ ${reste}`, opts) : ({ kind: "conditionalSelf" as const, condition, power: 0, toughness: 0, keywords: [] as string[] });
+    if (inner?.kind === "conditionalSelf") return { ...inner, colors: [COLOR_WORDS[m[3]!.toLowerCase()]!] };
+  }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
-  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't|can attack) .+)?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't) .+?|attacks each combat if able))?|has .+?|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't|can attack) .+|attacks each combat if able))?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
-    const gr = grant(grantText);
-    if (condition && gr && !gr.perCount) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.addTypes ? { addTypes: gr.addTypes } : {}) };
+    const q = /"$/.test(grantText) ? quotedGrants(grantText) : null;
+    const gr = q ? (q.rest ? grant(q.rest) : { keywords: [], power: 0, toughness: 0 }) : grant(grantText);
+    if (condition && gr && !gr.perCount) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.addTypes ? { addTypes: gr.addTypes } : {}), ...(q ? { grantText: q.quotes } : {}) };
     return null;
   }
   // Caractéristique définie (604.3, 7a) : « ~'s power and toughness are each equal to … », « ~'s power is equal to … » (Serra Avatar : « your life total » ;
@@ -1388,6 +1419,19 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       ...(colored && !onlyColoredMana(line) ? { coloredToGeneric: true } : {}),
     };
   }
+  // Gran-Gran, Racers' Scoreboard : « Noncreature spells you cast cost {1} less to cast as long as … » ; Centaur Omenreader : « As long as this creature is tapped, creature spells you cast cost {2} less to cast ».
+  if (!/^(?:~|this spell|it also) /i.test(l)) {
+    const COST = "cost (?:\\{\\d+\\}|(?:\\{[WUBRG]\\})+) (?:less|more)(?: to cast)?";
+    const suffix = new RegExp(`^(.+? ${COST}) as long as (.+)$`, "i").exec(l);
+    const prefix = new RegExp(`^as long as (.+?), (.+? ${COST})$`, "i").exec(l);
+    const [spells, cond] = suffix ? [suffix[1]!, suffix[2]!] : prefix ? [prefix[2]!, prefix[1]!] : [];
+    if (spells && cond) {
+      const inner = parseStaticLine(spells, opts);
+      const when = parseStaticCondition(cond);
+      if (inner?.kind === "costReduction" && !inner.when && when) return { ...inner, when };
+      return null;
+    }
+  }
   // Rakdos, Lord of Riots : « Creature spells you cast cost {1} less to cast for each 1 life your opponents have lost this turn. »
   if ((m = /^(creature )?spells you cast cost \{(\d+)\} less to cast for each 1 life your opponents have lost this turn$/i.exec(l))) {
     return { kind: "costReduction", amount: parseInt(m[2]!, 10), colors: [], types: m[1] ? ["creature"] : [], notTypes: [], perOpponentLifeLost: true };
@@ -1417,6 +1461,25 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^each spell you cast that's an? ([A-Z][a-z]+(?:, [A-Z][a-z]+)*,? or [A-Z][a-z]+) costs (\{\d+\}) (less|more) to cast$/.exec(l.replace(/^E/, "e")))) {
     return parseStaticLine(`${m[1]!.replace(/,? or /, ", and ")} spells you cast cost ${m[2]!} ${m[3]!} to cast`, opts);
   }
+  // Defense Grid : « Each spell costs {3} more to cast except during its controller's turn. » (pendant les tours des autres joueurs, 601.2f).
+  if ((m = /^each spell costs \{(\d+)\} more to cast except during its controller's turn$/i.exec(l))) {
+    return { kind: "costReduction", amount: -parseInt(m[1]!, 10), colors: [], types: [], notTypes: [], everyone: true, turn: "others" };
+  }
+  // High Seas, Irini Sengir : « Red creature spells and green creature spells cost {1} more to cast. » (deux couleurs, un même type).
+  if ((m = /^(white|blue|black|red|green) (creature|artifact|enchantment|instant|sorcery|planeswalker|battle) spells and (white|blue|black|red|green) \2 spells (you cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[5]!, 10) * (m[6]!.toLowerCase() === "more" ? -1 : 1), colors: [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[3]!.toLowerCase()]!], types: [m[2]!.toLowerCase()], notTypes: [], ...(m[4] ? {} : { everyone: true }) };
+  }
+  // Les Leech (Planar Chaos) : « Black spells you cast cost {B} more to cast. » (un mana coloré en plus, 601.2f).
+  if ((m = /^(.*?)spells (you cast |your opponents cast )?cost ((?:\{[WUBRG]\})+) more to cast$/i.exec(l))) {
+    const filter = parseSpellClass(m[1]!.trim());
+    if (!filter) return null;
+    const who = m[2]?.trim().toLowerCase();
+    return { kind: "costReduction", amount: 0, ...filter, extraColored: m[3]!.toUpperCase(), ...(who === undefined ? { everyone: true } : who === "your opponents cast" ? { everyone: true, opponents: true } : {}) };
+  }
+  // Mistform Warchief : « Creature spells you cast that share a creature type with this creature cost {1} less to cast. »
+  if ((m = /^creature spells you cast that share a creature type with (?:this creature|~) cost \{(\d+)\} less to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10), colors: [], types: ["creature"], notTypes: [], sharesTypeWithSource: true };
+  }
   // Nightscape Familiar : « Blue spells and red spells you cast cost {1} less to cast. » (même lecture que « each spell you cast that's blue or red »).
   if ((m = /^(white|blue|black|red|green) spells and (white|blue|black|red|green) spells you cast cost \{(\d+)\} less to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: parseInt(m[3]!, 10), colors: [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!], types: [], notTypes: [] };
@@ -1434,18 +1497,31 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }
-  if ((m = /^(?:~|this spell) costs \{(\d+)\} (less|more) to cast for each (.+)$/i.exec(l))) {
-    const per = parseCount(m[3]!);
+  // Strive (702.xx) : « costs {2}{B} more to cast for each target beyond the first » (avant le « for each » général).
+  if ((m = /^(?:strive — )?~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
+  if ((m = /^(?:~|this spell) costs (?:\{(\d+)\} (less|more)|\{([WUBRG])\} (less)) to cast for each (.+)$/i.exec(l))) {
+    const per = parseCount(m[5]!);
     if (!per) return null;
+    // Khalni Hydra : « costs {G} less to cast for each green creature you control » : un mana coloré par décompte (118.7).
+    if (m[3]) return { kind: "selfCost", amount: 0, per, colored: `{${m[3].toUpperCase()}}` };
     return { kind: "selfCost", amount: parseInt(m[1]!, 10) * (m[2]!.toLowerCase() === "more" ? -1 : 1), per };
   }
   // Cactarantula, Avatar of Will : « This spell costs {1} less to cast if you control a Desert. », « If an opponent has no cards in hand, this spell costs {6} less to cast. »
-  if ((m = /^(?:~|this spell) costs \{(\d+)\} (less|more) to cast if (.+)$/i.exec(l)) || (m = /^if (.+), (?:~|this spell) costs \{(\d+)\} (less|more) to cast$/i.exec(l))) {
-    const [n, dir, cond] = /^if /i.test(l) ? [m[2]!, m[3]!, m[1]!] : [m[1]!, m[2]!, m[3]!];
-    const when = parseStaticCondition(cond);
-    return when ? { kind: "selfCost", amount: parseInt(n, 10) * (dir.toLowerCase() === "more" ? -1 : 1), when } : null;
+  // Mage Duel, Moonrager's Slash, Closing Statement, Gwaihir : « ~ costs {2} less to cast if / as long as … », « … during your turn / your end step » ; Johann's Stopgap : « if it's bargained ».
+  {
+    const sc = /^(?:~|this spell|it also) costs \{(\d+|[WUBRG])\} (less|more)(?: to cast)? (?:(?:if|as long as) (.+)|during (your turn|your end step))$/i.exec(l) ?? /^(?:if|as long as) (.+), (?:~|this spell) costs \{(\d+|[WUBRG])\} (less|more) to cast$/i.exec(l);
+    if (sc) {
+      const lead = /^(?:if|as long as) /i.test(l);
+      const [n, dir, cond] = lead ? [sc[2]!, sc[3]!, sc[1]!] : [sc[1]!, sc[2]!, sc[3] ?? `it's ${sc[4]!.toLowerCase()}`];
+      // Ertai's Scorn : « costs {U} less to cast » : un mana coloré en moins (une hausse colorée du sort lui-même n'est pas lue).
+      if (/^[WUBRG]$/i.test(n) && dir.toLowerCase() === "more") return null;
+      const amount = /^[WUBRG]$/i.test(n) ? 0 : parseInt(n, 10) * (dir.toLowerCase() === "more" ? -1 : 1);
+      const colored = /^[WUBRG]$/i.test(n) ? { colored: `{${n.toUpperCase()}}` } : {};
+      if (/^it(?:'s| is) bargained$/i.test(cond)) return { kind: "selfCost", amount, ...colored, bargained: true };
+      const when = parseStaticCondition(cond);
+      return when ? { kind: "selfCost", amount, ...colored, when } : null;
+    }
   }
-  if ((m = /^~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
     // Sproutback Trudge : « the amount of life you gained this turn » ; Cavern-Hoard Dragon : « the greatest number of artifacts an opponent controls ».
     const x = parseXValue(m[1]!) ?? parseCount(m[1]!);
@@ -1513,6 +1589,17 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^spells your opponents cast that target an? (creature|planeswalker|artifact|enchantment|land)(?: or (creature|planeswalker|artifact|enchantment|land))? you control cost \{(\d+)\} more to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: -parseInt(m[3]!, 10), colors: [], types: [], notTypes: [], everyone: true, opponents: true, targetsYours: [m[1]!.toLowerCase(), ...(m[2] ? [m[2].toLowerCase()] : [])] };
   }
+  // Spellwild Ouphe : « Spells that target this creature cost {2} less to cast » (les sorts de tous les joueurs).
+  if ((m = /^spells that target (?:this creature|~) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10) * (/more/i.test(m[2]!) ? -1 : 1), colors: [], types: [], notTypes: [], everyone: true, targetsSource: true };
+  }
+  // Killian, Ink Duelist : « Spells you cast that target a creature cost {2} less to cast. » ; Esior, Wardwing Familiar : « Spells your opponents cast that target one or more commanders you control cost {3} more to cast. »
+  if ((m = /^spells (you cast|your opponents cast) that target (?:an? |one or more )?(.+?) cost \{(\d+)\} (less|more) to cast$/i.exec(l)) && !/^(?:this creature|~)$/i.test(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!.replace(/\bcommanders\b/i, "commander"));
+    if (!filter || /\bspell\b/i.test(m[2]!)) return null;
+    const opp = /opponents/i.test(m[1]!);
+    return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (/more/i.test(m[4]!) ? -1 : 1), colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsFilter: filter };
+  }
   // Edgewalker : « Cleric spells you cast cost {W}{B} less to cast. This effect reduces only the amount of colored mana you pay. » ;
   // sans cette phrase (Aang, Master of Elements), la réduction colorée réduit le générique à défaut (118.7b).
   if ((m = /^(.*?)spells (you cast )?cost ((?:\{[WUBRG]\})+) less to cast$/i.exec(l))) {
@@ -1570,6 +1657,15 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^as long as (?:equipped|enchanted) creature's toughness is greater than its power, it assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS_IF_GREATER], power: 0, toughness: 0 };
   if (/^(?:equipped|enchanted) creature assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS], power: 0, toughness: 0 };
+  // Gauntlets of Light, Treefolk Umbra : « Enchanted creature gets +0/+2 and assigns combat damage equal to its toughness rather than its power » (510.1a).
+  if ((m = /^(?:equipped|enchanted) creature gets ([+-]\d+)\/([+-]\d+) and assigns combat damage equal to its toughness rather than its power$/i.exec(l))) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS], power: Number(m[1]), toughness: Number(m[2]) };
+  // Streetwise Negotiator : « This creature assigns combat damage equal to its toughness rather than its power ».
+  if (/^(?:~|this creature) assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "anthem", filters: [{ types: [], whose: "all", self: true }], keywords: [ASSIGNS_TOUGHNESS], power: 0, toughness: 0 };
+  // Arcades, the Strategist : « Each creature you control with defender assigns combat damage equal to its toughness rather than its power and can attack as though it didn't have defender ».
+  if ((m = /^each creature you control with defender assigns combat damage equal to its toughness rather than its power and can attack as though it didn't have defender$/i.exec(l))) {
+    const filter = parsePermanentSubject("creatures you control with defender");
+    if (filter) return { kind: "anthem", filters: [filter], keywords: [ASSIGNS_TOUGHNESS, CAN_ATTACK_DESPITE_DEFENDER], power: 0, toughness: 0 };
+  }
   const layered = parseLayered(l);
   if (layered) return layered;
   if (/^(?:equipped|enchanted) creature can attack as though it had haste$/i.test(l)) return { kind: "attackAsHaste" };
@@ -1607,11 +1703,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Caduceus : « As long as you have 30 or more life, equipped creature gets +5/+5 … » ; Abzan Runemark : « Enchanted creature has vigilance as long as you
   // control a black or green permanent » ; Favorable Destiny : « … as long as it's white » (l'hôte). Le pronom « it » ne désigne que l'hôte.
   {
-    const devant = /^as long as ([^,]+), ((?:equipped|enchanted) creature (?:gets?|has|can't be blocked)\b.*)$/i.exec(l);
-    const derriere = devant ? null : /^((?:equipped|enchanted) creature (?:gets?|has|can't be blocked)\b[^."]*?) as long as ([^."]+)$/i.exec(l);
+    const devant = /^as long as ([^,]+), ((?:equipped|enchanted) creature (?:gets?|has|can't be blocked|can't block|can't attack)\b.*)$/i.exec(l);
+    const derriere = devant ? null : /^((?:equipped|enchanted) creature (?:gets?|has|can't be blocked|can't block|can't attack)\b[^."]*?) as long as ([^."]+)$/i.exec(l);
     const [corps, texte] = devant ? [devant[2]!, devant[1]!] : derriere ? [derriere[1]!, derriere[2]!] : [undefined, ""];
     const hote = !devant ? /^it's (attacking|legendary|white|blue|black|red|green|an? (?:artifact|enchantment))$/i.exec(texte)?.[1]?.toLowerCase().replace(/^an? /, "") : undefined;
-    const partie = !hote && /^(?:you|an opponent|~|this (?:equipment|aura)) /i.test(texte) && !/\b(?:its?|equipped|enchanted)\b/i.test(texte) ? parseStaticCondition(texte.replace(/^this (?:equipment|aura)\b/i, "~")) : null;
+    const partie = !hote && /^(?:you|an opponent|~|this (?:equipment|aura)|there (?:are|is)) /i.test(texte) && !/\b(?:its?|equipped|enchanted)\b/i.test(texte) ? parseStaticCondition(texte.replace(/^this (?:equipment|aura)\b/i, "~")) : null;
     const ifHost = partie ? { cond: partie } : !hote ? null : hote === "attacking" ? { attacking: true } : hote === "legendary" ? { supertype: "Legendary" } : COLOR_WORDS[hote] ? { color: COLOR_WORDS[hote]! } : { type: hote };
     const inner = corps && ifHost ? parseStaticLine(corps, opts) : null;
     if (inner?.kind === "attached" && ifHost && !inner.ifHost && !inner.perCount) return { ...inner, ifHost };

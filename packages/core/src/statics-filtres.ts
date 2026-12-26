@@ -233,7 +233,12 @@ function parseCountDeBase(text: string): CountSpec | null {
     const c = parseCount(m[1]!);
     if (c?.kind === "graveyard") return { ...c, other: true };
   }
+  // Whiplash, Captain America : « Equipment attached to him / her » = « attached to ~ ».
+  if (/ attached to (?:him|her)$/i.test(t)) return parseCount(t.replace(/ attached to (?:him|her)$/i, " attached to ~"));
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
+  // Verazol : « for each mana spent to cast it » ; Clay Champion : « for each {G}{G} spent to cast it » (107.4).
+  if (/^mana spent to cast (?:it|~|this creature)$/i.test(t)) return { kind: "manaSpentOnSelf" };
+  if ((m = /^((?:\{[WUBRG]\})+) spent to cast (?:it|~|this creature)$/i.exec(t))) return { kind: "manaSpentOnSelf", symbols: [...m[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("") };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
   if (/^(?:the )?greatest mana value among cards in exile$/i.test(t)) return { kind: "greatestExileMv" };
   // Jirina Kudro : « time you've cast a commander from the command zone this game ».
@@ -245,9 +250,9 @@ function parseCountDeBase(text: string): CountSpec | null {
     const f = parsePermanentSubject(m[2]!);
     if (f) return { kind: "countersAmong", counter: (m[1] ?? "*").toLowerCase(), filter: f };
   }
-  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
+  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|him|her|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Hancock, Ghoulish Mayor : « the number of counters on ~ » (tous les genres de marqueurs).
-  if (/^counters? on (?:~|it|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
+  if (/^counters? on (?:~|it|him|her|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
   // Toxrill : « for each slime counter on them » (chaque permanent touché compte ses propres marqueurs).
   if ((m = /^([a-z]+) counters? on (?:them|each of them)$/i.exec(t))) return { kind: "ownCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
@@ -416,7 +421,8 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
   let toughness = 0;
   let keywords: string[] = [];
   let perCount: CountSpec | undefined;
-  let rest = text.trim();
+  // « gets an additional +1/+1 » (Divine Sacrament, Patriarch's Desire) : le bonus s'ajoute de toute façon (613.4c).
+  let rest = text.trim().replace(/\ban additional (?=[+-]\d)/i, "");
   // Faith's Fetters, Gelid Shackles : « …, and its activated abilities can't be activated (unless they're mana abilities) » (fin de phrase).
   const noActivate = /,?(?: and)? its activated abilities can't be activated( unless they're mana abilities)?$/i.exec(rest);
   if (noActivate) {
@@ -548,11 +554,15 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
   // Jetmir, Nexus of Revels : « Creatures you control also get +1/+0 and have trample as long as … » (même effet sans « also »).
   line = line.replace(/^(.+? (?:you control|your opponents control)) also (gets? |ha(?:s|ve) )/i, "$1 $2");
   // Kaheera, the Orphanguard : « Each other creature you control that's a Cat, Elemental, or Beast gets … » = « Other Cats, Elementals, and Beasts you control get … ».
-  const thatsA = /^Each other creature you control that's an? ([A-Z][a-z]+(?:, (?:or )?[A-Z][a-z]+)*(?:,? or [A-Z][a-z]+)?) (gets? .+|ha(?:s|ve) .+)$/.exec(line);
+  // Auriok Steelshaper : « each creature you control that's a Soldier or a Knight gets +1/+1 » (sans « other »).
+  const thatsA = /^[Ee]ach (other )?creature you control that's an? ([A-Z][a-z]+(?:, (?:or )?[A-Z][a-z]+)*(?:,? or (?:an? )?[A-Z][a-z]+)?) (gets? .+|ha(?:s|ve) .+)$/.exec(line);
   if (thatsA) {
-    const names = thatsA[1]!.split(/,? or |, /).filter(Boolean);
-    if (names.length > 1) return parseAnthem(`Other ${names.map((n) => `${n}s`).join(", ")} you control ${thatsA[2]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
+    const names = thatsA[2]!.split(/,? or (?:an? )?|, /).filter(Boolean);
+    if (names.length > 1) return parseAnthem(`${thatsA[1] ? "Other " : ""}${names.map((n) => `${n}s`).join(", ")} you control ${thatsA[3]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
   }
+  // Silver-Fur Master : « Other Ninja and Rogue creatures you control get +1/+1 » = « Other Ninjas, Rogues you control get +1/+1 ».
+  const etCreatures = /^(Other )?([A-Z][a-z]+) and ([A-Z][a-z]+) creatures you control (gets? .+|ha(?:s|ve) .+)$/.exec(line);
+  if (etCreatures) return parseAnthem(`${etCreatures[1] ?? ""}${etCreatures[2]!}s, ${etCreatures[3]!}s you control ${etCreatures[4]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
   const horsTour = /^During turns other than yours, (.+)$/i.exec(line);
   if (horsTour) return parseAnthem(`${horsTour[1]!.replace(/\.$/, "")} as long as it's not your turn`, noQuoted);
   // « Creatures you control that are enchanted get +1/+1 » = « Enchanted creatures you control get +1/+1 ».
@@ -683,7 +693,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
 }
 
 
-export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean };
+export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean; multicolored?: boolean; faceDown?: boolean };
 
 
 /**
@@ -710,6 +720,8 @@ export function parseSpellClass(text: string): SpellClass | null {
     const low = w.toLowerCase();
     if (COLOR_WORDS[low] && out.colors.length === 0) out.colors.push(COLOR_WORDS[low]!);
     else if (low === "colorless") out.colorless = true;
+    else if (low === "multicolored") out.multicolored = true;
+    else if (low === "face-down") out.faceDown = true;
     else if (low === "legendary") out.legendary = true;
     else if (SPELL_TYPES.includes(low) && out.types.length === 0) out.types.push(low);
     else if (low.startsWith("non") && SPELL_TYPES.includes(low.slice(3))) out.notTypes.push(low.slice(3));
@@ -741,6 +753,7 @@ export function spellClassMatches(c: SpellClass, spell: { typeLine: string; colo
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   if (c.colors.length > 0 && !c.colors.some((x) => spell.colors.includes(x))) return false;
   if (c.colorless && spell.colors.length > 0) return false;
+  if (c.multicolored && spell.colors.length < 2) return false;
   if (c.types.length > 0 && !c.types.some(has)) return false;
   if (c.notTypes.some(has)) return false;
   if (c.legendary && !has("legendary")) return false;

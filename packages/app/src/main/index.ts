@@ -21,6 +21,9 @@ import {
   cleanBugReport,
   type BugReportInput,
   type CardData,
+  type CardSearchPage,
+  type CardSearchRequest,
+  SEARCH_ORDERS,
   type CentralConnection,
   type DeckEntry,
   type LocalizedCard,
@@ -214,10 +217,10 @@ ipcMain.handle("replay:openFile", async (e): Promise<GameLogFile | null> => {
   return JSON.parse(await readFile(filePaths[0], "utf8")) as GameLogFile;
 });
 
-/** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/campagne.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
-ipcMain.handle("campagne:miroir", async (_e, contenu: string) => {
+/** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/benchmark.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
+ipcMain.handle("benchmark:miroir", async (_e, contenu: string) => {
   if (typeof contenu !== "string" || contenu.length > 200_000_000) return;
-  await writeFile(join(userData, "miroir-campagne.json"), contenu, { mode: 0o600 });
+  await writeFile(join(userData, "miroir-benchmark.json"), contenu, { mode: 0o600 });
 });
 
 /** Chiffrement des secrets du stockage de l'interface (jeton du serveur central) par `safeStorage` : DPAPI sous Windows, clé liée à la session de l'utilisateur. Versions asynchrones (les synchrones sont obsolètes) ; le format est le même, les jetons déjà chiffrés restent lisibles. */
@@ -273,12 +276,44 @@ ipcMain.handle("deck:import", async (_e, text: string): Promise<DeckImportResult
     parseErrors: parsed.errors,
     issues: validateCommanderDeck(deck),
     ...(name ? { name } : {}),
-    ...(source ? { sourceUrl: source.url } : {}),
+    ...(source ? { sourceUrl: source.url, text } : {}),
   };
 });
 
 ipcMain.handle("cards:search", async (_e, query: string) => {
   return scryfall.search(query);
+});
+
+/** Dernières pages de recherche de l'éditeur de deck : revenir à une recherche ne redemande rien à Scryfall. */
+const searchPages = new Map<string, CardSearchPage>();
+async function cachedSearch(request: Parameters<typeof scryfall.searchPage>[0]): Promise<CardSearchPage> {
+  const key = JSON.stringify(request);
+  const known = searchPages.get(key);
+  if (known) return known;
+  const page = await scryfall.searchPage(request);
+  searchPages.set(key, page);
+  if (searchPages.size > 60) searchPages.delete(searchPages.keys().next().value!);
+  return page;
+}
+
+ipcMain.handle("cards:searchPage", (_e, request: Partial<CardSearchRequest> | null): Promise<CardSearchPage> => {
+  const { query, order, page, lang } = request ?? {};
+  if (typeof query !== "string" || !query.trim() || query.length > 1000) throw new Error("Recherche illisible.");
+  if (!SEARCH_ORDERS.some((o) => o.id === order)) throw new Error("Tri inconnu.");
+  if (!Number.isInteger(page) || page! < 1 || page! > 500) throw new Error("Page inconnue.");
+  return cachedSearch({ query, order: order!, page: page!, ...(typeof lang === "string" && /^[a-z]{2,3}$/.test(lang) ? { lang } : {}) });
+});
+
+ipcMain.handle("cards:prints", async (_e, oracleId: unknown): Promise<CardData[]> => {
+  if (typeof oracleId !== "string" || !/^[0-9a-f-]{36}$/i.test(oracleId)) return [];
+  const cards: CardData[] = [];
+  // Quatre pages au plus (700 éditions) : seuls les terrains de base en ont davantage.
+  for (let page = 1; page <= 4; page++) {
+    const r = await cachedSearch({ query: `oracleid:${oracleId}`, order: "released", page, unique: "prints" });
+    cards.push(...r.cards);
+    if (!r.more) break;
+  }
+  return cards;
 });
 
 ipcMain.handle("cards:resolve", async (_e, lines: string[]): Promise<(CardData | null)[]> => {

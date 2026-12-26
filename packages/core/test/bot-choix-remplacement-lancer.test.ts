@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseBotAction } from "../src/bot.js";
 import { newTestGame } from "./helpers.js";
 
-// Campagne de bots (Grand Larceny#23) : une question de remplacement (mana supplémentaire de Fortified Village) posée pendant un
+// Benchmark de bots (Grand Larceny#23) : une question de remplacement (mana supplémentaire de Fortified Village) posée pendant un
 // lancer en attente bloquait la partie, le bot répondant « declineCast » (refusé tant que la question reste sans réponse).
 describe("bot : choix de remplacement pendant un lancer en attente", () => {
   it("répond d'abord à la question de remplacement", () => {

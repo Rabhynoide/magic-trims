@@ -136,16 +136,28 @@ export interface SpellEffects {
   /** Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost » (coût alternatif en PV, sous condition). */
   alternativeLife?: number;
   alternativeIfControls?: PermanentFilter;
+  /** Legates, Mogg Salvage, Patrician's Scorn : « If an opponent controls an Island and you control a Mountain, you may cast ~ without paying its mana cost » (118.9 : coût alternatif de {0}, permis seulement si la condition de `parseStaticCondition` tient au lancement). */
+  alternativeIfCond?: StaticCondition;
   /** Blasphemous Edict : « You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield » (tous les joueurs). */
   alternativeIfOnBattlefield?: { filter: PermanentFilter; atLeast: number };
   /** Invigorate : « you may have an opponent gain 3 life » (coût alternatif : un adversaire choisi par le lanceur gagne ces PV). */
   alternativeOpponentLife?: number;
+  /** Reverent Silence, Skyshroud Cutter : « you may have each other player gain 6 life » (coût alternatif : tous les autres joueurs gagnent ces PV). */
+  alternativeOthersLife?: number;
   /** Force of Vigor : « you may exile a green card from your hand rather than pay ~'s mana cost » (couleur exigée, en lettre). */
   alternativeExileColor?: string;
   /** Flare of Fortitude : « You may sacrifice a nontoken white creature rather than pay ~'s mana cost » (coût alternatif : le sacrifice remplace le coût de mana, 118.9). */
   alternativeSacrifice?: PermanentFilter;
   /** Sephara, Sky's Blade : « You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost » (coût alternatif : mana et engagement de `count` permanents dégagés, 118.9). */
   alternativeTap?: { filter: PermanentFilter; count: number };
+  /** Shoals (Force of Will à la Alliances) : « You may exile a blue card with mana value X from your hand rather than pay ~'s mana cost » : X est la valeur de mana de la carte exilée (`x` de l'action). */
+  alternativeExileMvX?: boolean;
+  /**
+   * Coût alternatif composé (118.9) : les parties payées en plus du mana de `alternativeCost` et des champs ci-dessus (Gush : « return two Islands you control to their owner's hand »,
+   * Sunscour : « exile two white cards from your hand », Snag : « discard a Forest card », Fireblast : « sacrifice two Mountains »…). Les cartes choisies par le lanceur
+   * arrivent dans `altPay` (à plat, dans l'ordre des parties).
+   */
+  alternativeParts?: AltPart[];
   /** Force of Vigor : « If it's not your turn, … » (coût alternatif seulement hors de son tour). */
   alternativeNotYourTurn?: boolean;
   /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */
@@ -248,3 +260,18 @@ export interface CopyExcept {
   /** Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it and has changeling » (seulement si la copie est une créature). */
   ifCreature?: { counters?: number; keywords?: string[] };
 }
+
+/** Une partie d'un coût alternatif composé (`alternativeParts`). */
+export type AltPart =
+  /** Exiler `count` cartes de sa main (couleur ou type exigés : Sunscour, Allosaurus Rider). */
+  | { kind: "exileHand"; count: number; color?: string }
+  /** Défausser `count` cartes (un sous-type de terrain exigé : Snag, Abolish, Foil « an Island card and another card »). */
+  | { kind: "discard"; count: number; subtype?: string }
+  /** Sacrifier `count` permanents (Fireblast, Hand of Emrakul, Delraich). */
+  | { kind: "sacrifice"; count: number; filter: PermanentFilter }
+  /** Renvoyer `count` permanents dans la main de leur propriétaire (Gush, Daze, Borderposts). */
+  | { kind: "bounce"; count: number; filter: PermanentFilter }
+  /** Exiler `count` cartes de son cimetière : le joueur les choisit (Stalwart Valkyrie), ou les `count` du dessus (`top`, Spinning Darkness : « the top three black cards of your graveyard »). */
+  | { kind: "exileGraveyard"; count: number; type?: string; color?: string; top?: boolean }
+  /** Land Grant : « If you have no land cards in hand, you may reveal your hand » (rien à payer). */
+  | { kind: "revealHand" };

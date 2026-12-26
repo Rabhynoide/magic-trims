@@ -221,14 +221,14 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     return { types: ["creature"], notTypes: [], ...(list[2] ? { controller: "you" as const } : {}), anySubtype: list[1]!.split(/,\s*(?:and )?|\s+and\s+/).map(singularSubtypeName) };
   }
   // Un type de créature (« Elemental you control », « Plant creatures you control », « Elves you control », « attacking Elf you control », « nontoken Elf »).
-  const sub = /^((?:(?:attacking|blocking|tapped|untapped|nontoken|token) )*)(Time Lords?|[A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  const sub = /^((?:(?:attacking or blocking|attacking|blocking|tapped|untapped|nontoken|token) )*)(Time Lords?|Eldrazi Spawn|[A-Z][a-z]+)( creatures?)?( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (sub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Permanent|Legendary|Basic|Plains|Island|Swamp|Mountain|Forest|Token|Nonland|Noncreature|Other|Attacking|Blocking|Tapped|Untapped|Vehicle|Enchanted|Equipped)s?$/.test(sub[2]!)) {
     const name = singularSubtypeName(sub[2]!);
     const kind = sub[3] ? undefined : NONCREATURE_SUBTYPES[name];
     const base = parsePermanentFilter(`${kind ?? "creature"}${sub[4] ?? ""}`);
     if (!base) return null;
     const out: PermanentFilter = { ...base, subtype: name };
-    for (const w of sub[1]!.trim().split(/\s+/).filter(Boolean)) {
+    for (const w of sub[1]!.trim().replace(/attacking or blocking/, "attackingOrBlocking").split(/\s+/).filter(Boolean)) {
       if (w === "nontoken") out.nontoken = true;
       else if (w === "token") out.token = true;
       else out.state = w as PermanentFilter["state"];
@@ -503,6 +503,20 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const core = parsePermanentFilterCore(text);
   if (core) return core;
   const t = text.trim();
+  // « nonland permanents you own and control » : propriétaire et contrôleur sont toi (Yorion).
+  const possede = /^(.+?) you own and control$/.exec(t);
+  if (possede) {
+    const inner = parsePermanentFilter(`${possede[1]!} you control`);
+    if (inner && inner.owner === undefined) return { ...inner, owner: "you" };
+  }
+  // « artifacts, enchantments, and/or tokens » : une liste de types qui finit par « tokens » (jeton de n'importe quel type).
+  const etJetons = /^(.+?),? (?:and\/or|or|and) tokens$/.exec(t);
+  if (etJetons) {
+    const inner = parsePermanentFilter(etJetons[1]!);
+    if (inner && !inner.anyOf && !inner.token && inner.types.length > 0 && Object.keys(inner).every((k) => k === "types" || k === "notTypes")) {
+      return { types: [], notTypes: [], anyOf: [{ types: inner.types, notTypes: inner.notTypes }, { types: [], notTypes: [], token: true }] };
+    }
+  }
   // Rakdos, the Showstopper : « creature that isn't a Demon, Devil, or Imp » (aucun de ces sous-types, comme « except for … »).
   const notOf = /^(.+?) that (?:isn't|aren't|is not|are not) (?:an? )?([A-Z][a-z]+(?:(?:, | or | and |, or |, and )[A-Z][a-z]+s?)*)$/.exec(t);
   if (notOf) {
@@ -542,6 +556,15 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     if (!inner || inner.rapportForce || inner.basePower !== undefined) return null;
     if (rapport[3]) return { ...inner, basePower: parseInt(rapport[3], 10) };
     return { ...inner, rapportForce: /^power equal/i.test(rapport[2]!) ? "egale" : /^toughness/i.test(rapport[2]!) ? "enduranceSup" : "plusQueBase" };
+  }
+  // Wasp, Shrinking Savior : « creature with power less than 0 » = « power -1 or less » ; « toughness greater than 3 » = « 4 or greater ».
+  const strict = /^(.+?) with (power|toughness) (less|greater) than (\d+)$/i.exec(t);
+  if (strict) {
+    const inner = parsePermanentFilter(strict[1]!);
+    const n = parseInt(strict[4]!, 10);
+    const less = /less/i.test(strict[3]!);
+    const cle = `${less ? "max" : "min"}${/power/i.test(strict[2]!) ? "Power" : "Toughness"}` as "maxPower" | "minPower" | "maxToughness" | "minToughness";
+    return inner && !inner.anyOf && inner[cle] === undefined ? { ...inner, [cle]: less ? n - 1 : n + 1 } : null;
   }
   // Arnyn, Deathbloom Botanist : « creature you control with power or toughness 1 or less ».
   const ouEndurance = /^(.+?) with power or toughness (\d+) or (less|greater)$/i.exec(t);
@@ -820,7 +843,9 @@ function thresholdAmountSupported(a: Amount): boolean {
   if ("perPermanent" in a) return a.ofPlayer === undefined;
   if (!("q" in a)) return false;
   if ("stat" in a.q) return a.q.of === "self";
-  return "count" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
+  // Undergrowth : « the number of creature cards in your graveyard » (le cimetière du lanceur, sans cible).
+  if ("graveyard" in a.q) return a.q.graveyard.of === undefined;
+  return "count" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || "manaSpentOnSource" in a.q || "snowSpent" in a.q || "symbolsSpent" in a.q || "originSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
 }
 
 /** La même liste, plus la quantité de l'événement (« the number of cards looked at while scrying this way ») : `TargetSpec.maxOf`. */

@@ -8,10 +8,11 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
+import { staticConditionHolds } from "./statics-conditions.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
@@ -24,12 +25,13 @@ import { TYPE_FR } from "./reducer-effets.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { emit, samePriorityUnit } from "./reducer-instances.js";
 import { checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
+import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -144,6 +146,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
     const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
     if (restriction) throw new ActionError(restriction);
+    const zoneBan = castZoneRestriction(g, card.zone, typeLine);
+    if (zoneBan) throw new ActionError(zoneBan);
     if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
     if (permission?.alone && castThisTurn > 0) throw new ActionError("Tu as déjà lancé un sort ce tour : impossible de lancer cette carte depuis ton cimetière.");
     // Raccord (702.47) : le texte des cartes raccordées s'ajoute au sort Arcane ; elles restent dans la main.
@@ -193,6 +197,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Snuff Out : le coût alternatif en PV demande de contrôler un permanent (un Marais) et d'avoir assez de PV (119.4).
     if (alternative && effects?.alternativeIfControls && !actor.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfControls!, actor.id))) {
       throw new ActionError(`Il faut contrôler un(e) ${permanentLabel({ ...effects.alternativeIfControls, controller: undefined })} pour lancer ce sort à ce coût.`);
+    }
+    // Legates, Patrician's Scorn : la condition du coût alternatif gratuit doit tenir au lancement.
+    if (alternative && effects?.alternativeIfCond && !staticConditionHolds(g, effects.alternativeIfCond, card)) {
+      throw new ActionError("La condition pour lancer ce sort sans payer son coût n'est pas remplie.");
     }
     if (alternative && effects?.alternativeIfOnBattlefield && g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfOnBattlefield!.filter, actor.id)).length < effects.alternativeIfOnBattlefield.atLeast) {
       throw new ActionError(`Il faut au moins ${effects.alternativeIfOnBattlefield.atLeast} ${permanentLabel(effects.alternativeIfOnBattlefield.filter)} sur le champ de bataille pour lancer ce sort à ce coût.`);
@@ -267,6 +275,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       // 119.7 : un coût qui fait gagner des PV à un joueur qui ne peut pas en gagner ne peut pas être payé.
       if (cantGainLife(g, lifeFoe.id) || lifeLocked(g, lifeFoe.id)) throw new ActionError(`${lifeFoe.name} ne peut pas gagner de points de vie : ce coût alternatif ne peut pas être payé.`);
     }
+    // Reverent Silence : les autres joueurs gagnent des PV ; 119.7, aucun ne doit en être empêché.
+    if (alternative && effects?.alternativeOthersLife) {
+      const bloque = g.turnOrder.map((id) => g.players[id]!).find((p) => p.id !== actor.id && !p.hasConceded && (cantGainLife(g, p.id) || lifeLocked(g, p.id)));
+      if (bloque) throw new ActionError(`${bloque.name} ne peut pas gagner de points de vie : ce coût alternatif ne peut pas être payé.`);
+    }
     if (exileColor) {
       exiled = evokeExile ? g.cards[evokeExile] : undefined;
       const colorName = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" }[exileColor] ?? exileColor;
@@ -274,6 +287,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         throw new ActionError(`Choisis une carte ${colorName} de ta main à exiler.`);
       }
     }
+    // Shoals : X est la valeur de mana de la carte exilée (« exile a blue card with mana value X from your hand »).
+    if (alternative && effects?.alternativeExileMvX && exiled && (x ?? 0) !== (g.cardData[exiled.cardId]?.manaValue ?? 0)) {
+      throw new ActionError(`X doit valoir la valeur de mana de la carte exilée (${g.cardData[exiled.cardId]?.manaValue ?? 0}).`);
+    }
+    // Gush, Sunscour, Snag, Fireblast… : les parties du coût alternatif composé, vérifiées avant tout paiement.
+    const altPaid = alternative && effects?.alternativeParts ? verifierCoutAlternatif(g, actor, card, effects.alternativeParts, altPay, cardName(g, card)) : undefined;
     // Omniscience, One with the Multiverse, Demon of Fate's Design : un coût alternatif donné par un permanent (118.9a : un seul à la fois).
     let grant: { source: CardInstance; cost: "free" | "lifeForMv" } | undefined;
     if (grantedAlt) {
@@ -418,7 +437,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), power: Number.parseInt(faceData?.power ?? data.power ?? "", 10) || 0, zone: card.zone, ownerId: card.ownerId, targets: chosen });
     // Ce que le sort change à son propre coût (The Great Henge, Blasphemous Act). Hausses et réductions valent aussi pour un coût alternatif,
     // même nul (118.9d, 601.2f) : un sort lancé sans payer son coût de mana paie la hausse de Thalia ; le total ne descend pas sous {0}.
-    const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen);
+    consumeNextReductions(g, actor.id, { typeLine, colors: data.colors });
+    const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen, !!bargain);
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
     let reduction = reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
@@ -447,9 +467,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Kicker : coût supplémentaire facultatif, payé en même temps que le coût du sort (601.2b, 601.2f).
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
     for (const i of kickedWith) paidCost += kickOptions![i]!;
+    // Hausses de mana coloré (Alabaster Leech…) : ajoutées au coût avant les réductions (601.2f).
+    paidCost += reductions.extra;
     // Réductions colorées (Morophon, Edgewalker) : symboles de la couleur, puis hybrides, puis générique (118.7b, 118.7c), après les hausses (601.2f).
-    if (reductions.colored.length > 0) {
-      const applied = applyColoredReductions(paidCost, reductions.colored);
+    const coloredReductions = [...reductions.colored, ...selfCostColored(g, actor.id, card, faceIndex, chosen, !!bargain)];
+    if (coloredReductions.length > 0) {
+      const applied = applyColoredReductions(paidCost, coloredReductions);
       paidCost = applied.cost;
       reduction += applied.generic;
     }
@@ -701,6 +724,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (coût alternatif de ${name}).`);
     }
+    if (altPaid && effects?.alternativeParts) payerCoutAlternatif(g, actor, effects.alternativeParts, altPaid, name);
     for (const c of escalateTapped) {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
@@ -736,6 +760,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       const exiledName = cardName(g, exiled);
       moveCardTo(g, exiled.instanceId, "exile", "top");
       log(g, actor.id, `${actor.name} exile ${exiledName} de sa main ${evokeCost ? "pour l'évocation" : `(coût alternatif de ${name})`}.`);
+    }
+    if (alternative && effects?.alternativeOthersLife) {
+      for (const pid of g.turnOrder) {
+        if (pid === actor.id || g.players[pid]!.hasConceded) continue;
+        log(g, actor.id, `${actor.name} fait gagner ${effects.alternativeOthersLife} PV à ${g.players[pid]!.name} (coût alternatif de ${name}).`);
+        changeLife(g, pid, effects.alternativeOthersLife);
+      }
     }
     if (lifeFoe && effects?.alternativeOpponentLife) {
       log(g, actor.id, `${actor.name} fait gagner ${effects.alternativeOpponentLife} PV à ${lifeFoe.name} (coût alternatif de ${name}).`);

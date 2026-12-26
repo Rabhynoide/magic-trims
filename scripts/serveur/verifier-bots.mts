@@ -10,7 +10,7 @@
 //
 //   npx tsx scripts/serveur/verifier-bots.mts https://mtg.exemple.org [--groupe "Nom du groupe"] [--decks "Blame Game,Creative Energy"] [--coups 12]
 //
-// Depuis le dépôt (comme les campagnes de bots) : les decks sont lus dans le bulk Oracle de Scryfall en cache
+// Depuis le dépôt (comme les benchmarks de bots) : les decks sont lus dans le bulk Oracle de Scryfall en cache
 // (téléchargé au premier lancement). Node 22 ou plus. Le salon Discord des annonces reçoit « … ouvre une table en
 // ligne » si la table est neuve.
 import { parseArgs } from "node:util";

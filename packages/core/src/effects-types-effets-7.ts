@@ -24,7 +24,7 @@ export type EffectPart7 =
   | { type: "eventSpellEntersCounter"; kind: string; count: number }
   | { type: "returnSelfAttached"; /** La capacité fonctionne depuis le cimetière (Auras Dragon). */ fromGraveyard?: boolean }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
-  | { type: "grantTrigger"; target: number; text: string }
+  | { type: "grantTrigger"; target: number; text: string; /** Rabid Attack : « any number of target creatures each … gain "…" » : chaque cible à partir de `target`. */ each?: boolean }
   /** Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ». */
   | { type: "landToken"; name: string; subtypes: string[]; tapped: boolean; count: number }
   /** Whisperwood Elemental : « Until end of turn, face-up nontoken creatures you control gain "When this creature dies, …" » (groupe fixé à la résolution, 611.2c). */
@@ -87,6 +87,8 @@ export type EffectPart7 =
   | { type: "castLastFree"; from: "discarded" | "exiled"; landToBattlefield?: boolean }
   /** Rona : « that source's controller exiles a card from their hand at random » (`who` : ce joueur) ; la carte exilée devient « it » pour la phrase suivante. */
   | { type: "exileHandRandom"; who: Who }
+  /** Worldfire, Decree of Annihilation : « Exile all cards from all hands » (la main entière de chaque joueur désigné). */
+  | { type: "exileHandAll"; who: Who }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
@@ -149,6 +151,8 @@ export type EffectPart7 =
   | { type: "searchEachBasic"; tapped?: boolean }
   /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
   | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
+  /** Seers (Ghitu Chronicler…) : « Reveal any number of red cards in your hand. » : le lanceur choisit autant de cartes de sa main que le filtre permet, elles sont révélées ; leur nombre se lit « cards revealed this way » (`revealedCount`). */
+  | { type: "revealHandChoose"; filter: PermanentFilter }
   /** « Target opponent reveals their hand. » */
   | { type: "revealHand"; who: Who; /** « Look at target opponent's hand » (Telepathic Spies) : seul le lanceur voit la main (pas une révélation, 701.20 ne s'applique pas). */ look?: true }
   /**
@@ -158,7 +162,7 @@ export type EffectPart7 =
   | { type: "exileRevealedEach"; types: string[] }
   /** « You choose a creature or planeswalker card from it. That player discards that card. » */
   /** `filter` : « You choose a noncreature, nonland card from it » (Duress), « a nonland card from it with mana value 3 or less » (Inquisition of Kozilek). */
-  | { type: "chooseDiscard"; who: Who; types: string[]; filter?: PermanentFilter; /** Night Terrors, Intimidation Tactics, Cruelclaw's Heist : « … Exile that card » : exilée, pas défaussée (701.9a). */ exile?: boolean; /** Brain Maggot, Kitesail Freebooter : « Exile that card until ~ leaves the battlefield » (610.3 : la carte retourne dans la main quand la source part). */ untilLeaves?: boolean; /** Cracked Skull, Severance Priest : « You may choose a nonland card from it » (le lanceur peut ne rien choisir). */ optional?: boolean }
+  | { type: "chooseDiscard"; who: Who; types: string[]; filter?: PermanentFilter; /** Night Terrors, Intimidation Tactics, Cruelclaw's Heist : « … Exile that card » : exilée, pas défaussée (701.9a). */ exile?: boolean; /** Brain Maggot, Kitesail Freebooter : « Exile that card until ~ leaves the battlefield » (610.3 : la carte retourne dans la main quand la source part). */ untilLeaves?: boolean; /** Cracked Skull, Severance Priest : « You may choose a nonland card from it » (le lanceur peut ne rien choisir). */ optional?: boolean; /** Memory Leak : « … from that player's graveyard or hand » (`same`, même filtre) ; Agonizing Remorse : « a nonland card from it or a card from their graveyard » (`any` : n'importe quelle carte du cimetière) ; exil seulement. */ orGraveyard?: "same" | "any" }
   | { type: "discardHand"; who: Who }
   /** Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one » : chacun défausse, puis chacun pioche autant moins `minus`. */
   /** `optional` : Forgotten Creation, « You may discard all the cards in your hand. If you do, draw that many cards » (le joueur peut refuser). */

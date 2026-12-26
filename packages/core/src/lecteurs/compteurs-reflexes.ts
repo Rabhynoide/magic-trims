@@ -108,8 +108,9 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   }
   // Nyssa of Traken : « sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards. »
   // God-Eternal Bontu : « sacrifice any number of other permanents, then draw that many cards » (pas la source ; « that many » : le nombre sacrifié).
-  if ((m = /^sacrifice any number of (other )?(.+)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
-    result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[2]!)!, controller: "you" }, ...(m[1] ? { another: true as const } : {}) });
+  // Magnetic Mountain… : « sacrifice any number of Mountains » (un type de terrain de base au pluriel).
+  if ((m = /^sacrifice any number of (other )?(.+)$/i.exec(s)) && parsePermanentFilter(m[2]!.replace(/^(Island|Swamp|Mountain|Forest)s$/, "$1"))) {
+    result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[2]!.replace(/^(Island|Swamp|Mountain|Forest)s$/, "$1"))!, controller: "you" }, ...(m[1] ? { another: true as const } : {}) });
     return true;
   }
   // Lotus Field : « sacrifice two lands » (exactement ce nombre, au plus ce que le joueur contrôle : 701.21).
@@ -175,6 +176,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   if ((m = /^you may (exile an? [^.]+ card from your graveyard)$/i.exec(s)) && /^if you do, create .*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of\b/i.test(afterSac)) {
     const cost = resolutionCostOf(m[1]!);
     if (cost?.exileFromGraveyard) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
+  // Masked Vandal, Aegis Sculptor, Skywarp Skaab : « You may exile (two) creature card(s) from your graveyard. If you do, … » (la suite ne reprend pas les cartes exilées).
+  if ((m = /^you may (exile (?:an?|one|two|three|four|five|six|seven|eight|\d+) [^.]*?cards? from your graveyard)$/i.exec(s)) && /^if you do, /i.test(afterSac) && !/\b(?:that card|those cards|the exiled cards?|them|it|its)\b/i.test(afterSac)) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost?.exileFromGraveyard && !cost.tapSelf && !cost.tapOthers && !cost.life && !cost.energy && !cost.discard && !cost.sacrifice) {
       result.effects.push({ type: "mayPayCost", cost });
       return true;
     }
@@ -366,6 +375,17 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     const word = m[2]!.toLowerCase();
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, ...(word === "tapped" ? { tapped: true } : { color: COLORS[word]! }) } };
     s = c.s = m[1]!;
+  }
+  // Prismatic Ending, Exert Influence (converge), Ghastly Demise, Dispersal Shield : « Exile target nonland permanent if its mana value is less than or equal to Q »
+  // (608.2b : la valeur de la cible à la résolution, comparée à la quantité).
+  if ((m = /^((?:you may )?(?:destroy|exile|gain control of|return|put|counter) target [^,]+?) if (?:its|that (?:creature|permanent|card|spell|artifact)'s) (mana value|power|toughness) is (less than or equal to|less than|greater than or equal to|greater than|equal to) (.+)$/i.exec(s))) {
+    const q = quantityOf(m[4]!, -1);
+    if (q !== null && typeof q !== "number" && !/\b(?:sacrificed|that|their)\b/i.test(m[4]!)) {
+      const stat = m[2]!.toLowerCase();
+      const cmp = ({ "less than or equal to": "le", "less than": "lt", "greater than or equal to": "ge", "greater than": "gt", "equal to": "eq" } as Record<string, "le" | "lt" | "ge" | "gt" | "eq">)[m[3]!.toLowerCase()]!;
+      c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, maxStat: { stat: stat === "power" ? "power" : stat === "toughness" ? "toughness" : "manaValue", ...(cmp === "le" ? {} : { cmp }), amount: q } } };
+      s = c.s = m[1]!;
+    }
   }
   // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
   if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {

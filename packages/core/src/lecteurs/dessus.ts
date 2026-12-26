@@ -543,7 +543,10 @@ export function lireDessus(c: Lecture): boolean {
     }
     // « You may cast the exiled card without paying its mana cost » : celle que cet effet vient d'exiler, pas une carte exilée plus tôt avec la source.
     const dernierePrise = dernier(c.result.effects, (e) => e.type === "topTake") as Prise | undefined;
-    if (/^you may cast (?:it|that card|the exiled card) without paying its mana cost$/i.test(s) && dernierePrise?.to === "exile" && dernierePrise.max === 1) {
+    // Bring to Light : « Search your library for … card, exile that card, then shuffle. You may cast that card … » (une seule carte trouvée par la recherche, `hits`).
+    const derniereRecherche = dernier(c.result.effects, (e) => e.type === "topSearch") as { lots: { max?: number }[] } | undefined;
+    const uneSeuleTrouvee = dernierePrise?.max === 1 || (dernierePrise?.hits === true && derniereRecherche?.lots.length === 1 && derniereRecherche.lots[0]!.max === 1);
+    if (/^you may cast (?:it|that card|the exiled card) without paying its mana cost$/i.test(s) && dernierePrise?.to === "exile" && uneSeuleTrouvee) {
       c.result.effects.push({ type: "castFree", from: "thisWay", filter: {} });
       return true;
     }

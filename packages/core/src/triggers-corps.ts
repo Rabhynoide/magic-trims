@@ -90,6 +90,10 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "castFree") return { effects: parsed, optional: false };
   }
   // You Live Only Because I Will It : le joueur peut garder les totaux tels quels, choix fait à la résolution par `redistributeLife`.
+  // Enslaved Horror : « each other player may return a creature card from their graveyard to the battlefield » : le choix est celui de chaque joueur (`graveyardPick`, `upTo`), pas du contrôleur.
+  if (/^each (?:other player|opponent|player) may (?:return|put) .+ from their graveyard\b/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
+  // Magnetic Mountain : « that player may choose any number of tapped … creatures they control and pay {N} for each … » : le choix et le paiement sont ceux du joueur de l'entretien (`untapPaying`), pas un effet facultatif.
+  if (/^that player may choose any number of tapped .+ and pay (?:\{[^}]+\})+ for each creature chosen this way\. If the player does, untap those creatures\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   if (/^you may redistribute any number of life totals\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Springheart Nantuko : « you may pay {1}{G} if ~ is attached to … . If you do, … » : paiement pendant la résolution (`mayPayMana`), avec une suite si l'on ne paie pas.
   if (/^you may pay (?:\{(?:\d+|[WUBRGC])\})+ if (?:~|this (?:permanent|creature|enchantment|aura)) is attached to /i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
@@ -167,6 +171,14 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (/^you may exile an? [^.]+ card from your graveyard\. If you do, create [^."]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of\b/i.test(bare)) {
     const lu = parseSpellEffects(cap(bare), "~");
     if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
+  // Masked Vandal, Aegis Sculptor, Skywarp Skaab, Forgotten Harvest : « you may exile (two) creature card(s) from your graveyard. If you do, … » (la suite ne reprend pas les cartes exilées).
+  {
+    const mg = /^you may exile (?:an?|one|two|three|four|five|six|seven|eight|\d+) [^.]*?cards? from your graveyard\. If you do, ([^]*)$/i.exec(bare);
+    if (mg && !/\b(?:that card|those cards|the exiled cards?|them|it|its)\b/i.test(mg[1]!)) {
+      const lu = parseSpellEffects(cap(bare), "~");
+      if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+    }
   }
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
@@ -362,6 +374,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (/^you may discard up to \w+ cards?\. If you do, draw that many cards\.?$/i.test(text)) return { effects: parseSpellEffects(text, "~"), optional: false };
   // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
+  // Uncover the Moon-Letters : « you may draw X cards, where X is …. If you do, discard two cards. » (accepter = piocher, puis défausser) ; Transcendent Archaic : « If you draw one or more cards this way » (approximation : avec X = 0, la défausse a lieu quand même).
+  const mayDrawDiscard = /^you may draw (.+?)\. If you (?:do|draw one or more cards this way), discard (two|three|four|\d+) cards\.?$/i.exec(text);
+  if (mayDrawDiscard && /^(?:X cards, where X is |(?:a|two|three) cards?(?: for each .+)?$)/i.test(mayDrawDiscard[1]!)) {
+    const parsed = parseSpellEffects(`Draw ${mayDrawDiscard[1]!}. Discard ${mayDrawDiscard[2]!} cards.`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
   // Sunfrill Imitator : « you may have it become a copy of another target Dinosaur you control, except … » (accepter = la copie a lieu).
   // Gogo, Mysterious Mime : « … become a copy of another target creature you control until end of turn, except its name is ~. If you do, … »

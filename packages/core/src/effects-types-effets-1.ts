@@ -2,6 +2,7 @@ import type { StaticCondition } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
+import { type TokenSpec } from "./effects-types-sorts.js";
 
 export type EffectPart1 =
   | { type: "draw"; who: Who; count: Amount; /** Tataru Taru : « target opponent may draw a card » : c'est le joueur qui pioche qui décide (608.2d). */ optional?: boolean }
@@ -29,6 +30,12 @@ export type EffectPart1 =
    * you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way. » (nom choisi à la résolution).
    */
   | { type: "namedRevealUntil"; exileFirst: number }
+  /**
+   * Slaughter Games, Memoricide, Lost Legacy, Infinite Obliteration, Stain the Mind, Necromentia (nom choisi), Surgical Extraction, Test of Talents,
+   * The End (nom d'une cible) : « Search [player]'s graveyard, hand, and library for any number of cards with that name and exile them. That player
+   * shuffles[, then draws a card / creates a Zombie for each card exiled from their hand this way]. » (`name.choose` : le filtre des noms au choix).
+   */
+  | { type: "exileNamedAll"; name: { choose: "nonland" | "creature" | "nonartifactNonland" | "notBasicLand" } | { ofTarget: number }; player: Who | { controllerOf: number } | { ownerOf: number }; then?: "draw" | { token: TokenSpec } }
   /**
    * Tainted Pact : « Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled
    * this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first. »
@@ -114,7 +121,7 @@ export type EffectPart1 =
   | { type: "grantFlashbackAll"; types: string[] }
   /** The Grim Captain's Locker : « Until end of turn, each creature card in your graveyard gains "Escape—{3}{B}, Exile four other cards from your graveyard." » (702.138). */
   | { type: "grantEscapeAll"; types: string[]; mana: string; exile: number }
-  | { type: "discardChoose"; count: number; /** Felothar : « discard cards equal to its power » : une quantité lue à la résolution (`count` est alors ignoré). */ countAmount?: Amount; /** Hordewing Skaab : « discard that many cards » (le nombre de la capacité déclenchée, `eventAmount`) ; `count` est alors ignoré. */ countEvent?: true; /** Chart a Course : « discard a card unless you attacked this turn » : rien à défausser si la condition tient au moment du choix (après la pioche). */ unlessCond?: StaticCondition; /** Illuminate History : « Discard any number of cards » (`count` vaut 99, au plus la main). */ anyNumber?: boolean; drawFirst?: Amount; /** Ancient Excavation : « for each card drawn this way » : les cartes vraiment piochées par `drawFirst`. */ countDrawn?: true; unlessType?: string; /** Wonderscape Sage : rien à défausser si le terrain du coût avait un type de terrain non de base (`sacrificedNonbasicLandType`). */ unlessCostNonbasicLand?: true; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
+  | { type: "discardChoose"; count: number; /** Felothar : « discard cards equal to its power » : une quantité lue à la résolution (`count` est alors ignoré). */ countAmount?: Amount; /** Hordewing Skaab : « discard that many cards » (le nombre de la capacité déclenchée, `eventAmount`) ; `count` est alors ignoré. */ countEvent?: true; /** Chart a Course : « discard a card unless you attacked this turn » : rien à défausser si la condition tient au moment du choix (après la pioche). */ unlessCond?: StaticCondition; /** Illuminate History : « Discard any number of cards » (`count` vaut 99, au plus la main). */ anyNumber?: boolean; /** Mind Maggots : « discard any number of creature cards » : seules les cartes de ce type sont des choix possibles. */ onlyType?: string; drawFirst?: Amount; /** Ancient Excavation : « for each card drawn this way » : les cartes vraiment piochées par `drawFirst`. */ countDrawn?: true; unlessType?: string; /** Wonderscape Sage : rien à défausser si le terrain du coût avait un type de terrain non de base (`sacrificedNonbasicLandType`). */ unlessCostNonbasicLand?: true; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   /** Spirit-Sister's Call : « Choose target permanent card in your graveyard. You may sacrifice a permanent that shares a card type with the chosen card. If you do, return the chosen card … to the battlefield » (`exileIfLeaves` : « it gains "If this permanent would leave the battlefield, exile it instead…" »). */

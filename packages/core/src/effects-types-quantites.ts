@@ -87,6 +87,8 @@ export type Quantity =
   | { dieRoll: true }
   /** Graven Lore, Blessing of Frost : « the amount of {S} spent to cast ~ » (le mana de source neige dépensé pour lancer le sort, 107.4h). */
   | { snowSpent: true }
+  /** Clay Champion, Bladecoil Serpent : « for each {G}{G} spent to cast ~ » (combien de fois ces symboles sont couverts par le mana dépensé pour lancer la source, 107.4). */
+  | { symbolsSpent: string }
   /** Smaug, Marut, Cataclysmic Prospecting, Spoils of the Hunt : « for each mana from a Treasure / a Desert spent to cast ~ » (le mana de cette sorte de source dépensé pour lancer la source, 601.2h). */
   | { originSpent: "treasure" | "artifact" | "creature" | "desert" | "cave" }
   /** Toph, Greatest Earthbender : « the amount of mana spent to cast her » (tout le mana dépensé pour lancer la source, 107.4 ; lu sur la carte, 0 si elle n'a pas été lancée). */
@@ -210,12 +212,16 @@ export interface ThisWay {
   /** « an instant or sorcery card » : au moins un de ces types (en plus de `types`). */
   anyTypes?: string[];
   notTypes?: string[];
+  /** Culmination of Studies : « for each blue card exiled this way » : la carte a cette couleur (W, U, B, R ou G). */
+  colors?: string[];
   /** Kaya's Wrath : « creatures you controlled that were destroyed this way » (contrôlées juste avant par le contrôleur ; avec `perPlayer` : par chaque joueur, Deadly Tempest). */
   controlled?: boolean;
   /** « destroyed this way » (701.8) : détruit, quelle que soit la zone d'arrivée. */
   destroyed?: boolean;
   /** « discarded this way » : défaussée (701.9), quelle que soit la zone d'arrivée. */
   discarded?: boolean;
+  /** Parley (Selvala's Enforcer, Phabine) : « for each nonland card revealed this way » : les cartes révélées par l'effet précédent (`topLook`). */
+  revealed?: boolean;
   /** Ceaseless Conflict : « nontoken creature … ». */
   nontoken?: boolean;
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */

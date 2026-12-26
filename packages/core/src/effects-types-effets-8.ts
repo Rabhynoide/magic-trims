@@ -100,6 +100,8 @@ export type EffectPart8 =
   | { type: "untapLands"; count: number }
   /** White Plume Adventurer : « Untap a creature you control. » (aucune cible : le contrôleur choisit à la résolution, 608.2d). */
   | { type: "untapChosen"; filter: PermanentFilter }
+  /** Magnetic Mountain, Mudslide, Thelon's Curse : « that player may choose any number of tapped … creatures they control and pay {N} for each creature chosen this way. If the player does, untap those creatures. » (le joueur de l'événement choisit et paie ; `cost` : le coût par créature). */
+  | { type: "untapPaying"; filter: PermanentFilter; cost: string }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** My Wealth Will Bury You : « If they control fewer than four …, create four Treasure tokens instead » : au moins ce nombre. */ atLeast?: number; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
   /**
@@ -130,7 +132,9 @@ export type EffectPart8 =
   /** `eventCreature` : Sarkhan the Masterless, « each Dragon you control deals 1 damage to that creature » (la créature de l'événement). */
   | { type: "eachDealsDamage"; filter: PermanentFilter; amount: number; to: "event" | "eventCreature" | number }
   /** Garruk Relentless : « That creature deals damage equal to its power to him. » (la cible `a` blesse la source). */
-  | { type: "biteSelf"; a: number }
+  | { type: "biteSelf"; a: number; /** Goblin Tinkerer : « That artifact deals damage equal to its mana value to this creature » (valeur de mana, même si l'objet a quitté le champ de bataille). */ stat?: "toughness" | "manaValue"; /** Form of the Dinosaur : « That creature deals damage equal to its power to you ». */ toYou?: boolean; /** Living Inferno : « Each of those creatures deals damage equal to its power to this creature » (toutes les cibles à partir de `a`, en même temps). */ each?: boolean }
+  /** Word of Blasting, Kaervek's Purge, Cinder Cloud, Refuse : « ~ deals damage equal to … to that creature's controller » (le contrôleur de la cible `of` au début de la résolution). */
+  | { type: "damageControllerOf"; of: number; amount: Amount }
   /** Backlash : la créature ciblée (`a`) inflige des blessures égales à sa force à son contrôleur. */
   | { type: "biteController"; a: number }
   /** Special Move : « Then sacrifice it. » après une morsure : la créature ciblée, si on la contrôle encore (701.21a). */
@@ -180,7 +184,7 @@ export type EffectPart8 =
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
-  | { type: "exileTargets"; first: number; draw: boolean; /** Curse of the Swine : « For each creature exiled this way, its controller creates a 2/2 green Boar creature token. » */ tokenForController?: TokenSpec; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
+  | { type: "exileTargets"; first: number; draw: boolean; /** Brago : « exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control » (blink de toutes les cibles à la fois). */ thenReturn?: boolean; /** Curse of the Swine : « For each creature exiled this way, its controller creates a 2/2 green Boar creature token. » */ tokenForController?: TokenSpec; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
   /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
   | { type: "blinkSelf"; /** « …, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer : 712.14a, face arrière ; « If you do » suit, `ifPaid`). */ transformed?: boolean }
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */

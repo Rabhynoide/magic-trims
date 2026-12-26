@@ -135,7 +135,8 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "biteController", a: lastFightable() });
     return true;
   }
-  if ((m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any (?:other )?target)$/i.exec(s)) &&
+  // Mutiny, Breaking of the Fellowship : « target creature an opponent controls deals … » ; Bionic Blow, Venom Blast : « … to up to one other target creature ».
+  if ((m = /^(target (.+? (?:you|an opponent) controls?|.+? you don't control)|it) deals damage equal to (twice |three times )?its power to (another |other )?(target .+|up to one (?:another |other )?target .+|any (?:other )?target)$/i.exec(s)) &&
     (m[1]!.toLowerCase() === "it" || parsePermanentFilter(m[2]!)) &&
     damageTarget(m[5]!) &&
     (m[1]!.toLowerCase() !== "it" || lastFightable() >= 0)) {
@@ -144,7 +145,7 @@ export function lireCombatControle(c: Lecture): boolean {
     // Special Move : « any other target » : n'importe quelle cible autre que la créature qui inflige les blessures (115.3).
     const anyOther = /^any other target$/i.test(m[5]!);
     const bSpec = damageTarget(anyOther ? "any target" : m[5]!)!;
-    if (anyOther) m[4] = "another ";
+    if (anyOther || /^up to one (?:another|other) /i.test(m[5]!)) m[4] = "another ";
     let a: number;
     if (m[1]!.toLowerCase() === "it") a = lastFightable();
     else {
@@ -608,6 +609,16 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "bounce", target: target({ label: `sort ou ${permanentLabel(filter)}`, permanent: filter, spell: { types: [], notTypes: [] } }) });
     return true;
   }
+  // Engulf the Shore, Noetic Scales : « Return to their owners' hands all creatures with toughness … » (l'ordre des mots change, pas le sens).
+  if ((m = /^return to (its|their) owners?'s? hands? ((?:each|all) .+)$/i.exec(s)) && !/\bthat player controls\b/i.test(s)) {
+    const filter = parsePermanentFilter(m[2]!.replace(/^(?:each|all) (?:other )?/i, ""));
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "bounceAll", filter, ...(/^(?:each|all) other /i.test(m[2]!) ? { exceptSelf: true } : {}) });
+    return true;
+  }
   if ((m = /^return (?:each|all) (other )?(.+?) to (?:its|their) owners?'s? hands?$/i.exec(s))) {
     // Aethersquall Ancient : « Return all other creatures to their owners' hands » (pas la source).
     const filter = parsePermanentFilter(m[2]!);
@@ -622,6 +633,14 @@ export function lireCombatControle(c: Lecture): boolean {
   if ((m = /^(?:then )?(you may )?return an? (.+?) you control to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
     result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[2]!)!, controller: "you" }, ...(m[1] ? { optional: true } : {}) });
     return true;
+  }
+  // Sink into Takenuma, Charge Across the Araba : « Sweep — Return any number of Swamps you control to their owner's hand. » (choisis à la résolution, de zéro à tous).
+  if ((m = /^(?:sweep — )?return any number of (.+?) you control to their owners?'s? hands?$/i.exec(s))) {
+    const filter = parsePermanentFilter(/^plains$/i.test(m[1]!) ? "Plains" : m[1]!.replace(/s$/, ""));
+    if (filter) {
+      result.effects.push({ type: "bounceOwnChoose", filter: { ...filter, controller: "you" }, anyNumber: true });
+      return true;
+    }
   }
   // Yarok's Wavecrasher : « return another creature you control to its owner's hand » ; Dust Elemental : « return three creatures you control to their owners' hands » ;
   // Kazandu Stomper : « return up to two lands you control … » (choisis à la résolution, pas ciblés).
@@ -654,6 +673,12 @@ export function lireCombatControle(c: Lecture): boolean {
   if ((m = /^return another target (.+?) to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter = parsePermanentFilter(m[1]!)!;
     result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, another: true }) });
+    return true;
+  }
+  // Not of This World… : « Return target permanent you own to your hand. » (le permanent est à toi : c'est la main de son propriétaire).
+  if ((m = /^return target (.+? you own) to your hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
     return true;
   }
   if ((m = /^return target (.+?) to its owner's hand$/i.exec(s))) {

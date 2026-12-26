@@ -31,6 +31,17 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
     log(g, null, `${controller.name} peut payer ${effect.cost} (${card.ability?.sourceName ?? cardName(g, card)}).`);
     return true;
   }
+  // Magnetic Mountain : le joueur dont c'est l'entretien choisit parmi ses créatures engagées et paie le coût de chacune (118.1, 608.2d).
+  if (effect.type === "untapPaying") {
+    const chooser = g.players[g.turn.activePlayerId]!;
+    const options = chooser.zones.battlefield.filter((id) => g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, { ...effect.filter, controller: undefined }, chooser.id));
+    if (options.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 0, max: options.length, label: `Choisis les créatures engagées à dégager (${effect.cost} chacune)`, playerId: chooser.id, payManaPer: effect.cost };
+    return true;
+  }
   // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
   if (effect.type === "counter" && effect.unless) {
     const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
@@ -221,8 +232,9 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
   }
   // Ardenn : « you may attach any number of Auras and Equipment you control to target permanent or player » : les objets attachés sont choisis à la résolution.
   if (effect.type === "attachAnyNumber") {
-    const options = controller.zones.battlefield.filter((id) => /\b(?:Aura|Equipment)\b/.test(currentTypeLine(g, g.cards[id]!)));
-    if (options.length === 0 || !legal[effect.to]) {
+    const sortes = new RegExp(`\\b(?:${(effect.kinds ?? ["Aura", "Equipment"]).join("|")})\\b`);
+    const options = controller.zones.battlefield.filter((id) => sortes.test(currentTypeLine(g, g.cards[id]!)) && id !== (card.ability?.sourceId ?? card.instanceId));
+    if (options.length === 0 || (effect.to !== undefined && !legal[effect.to])) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }

@@ -9,7 +9,7 @@ import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
+import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -105,6 +105,8 @@ export function activateAbility(
     : cost.revealCards ? revealIds.length
     : cost.discardX ? discardIds.length : 0;
   let xPaid = xDonne ?? (/\{X\}/.test(cost.mana) ? 0 : objetsX);
+  // « Remove all pain counters from ~ » : tous les marqueurs, sans choix ; leur nombre est le X de la capacité (« removed this way »).
+  if (cost.removeCounter?.all) xPaid = Math.max(0, card.counters[cost.removeCounter.kind] ?? 0);
   const loyaltyAbility = cost.loyalty !== undefined;
   const usedKey = loyaltyAbility ? -1 : index;
   const used = card.usedAbilities?.turn === g.turn.number ? card.usedAbilities.indices : [];
@@ -290,6 +292,7 @@ export function activateAbility(
   }
   // Tekuthal, O'aka : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » : un choix par marqueur retiré.
   const removedAmong = new Map<CardInstanceId, Map<string, number>>();
+  if (cost.removeCountersAmong?.min1 && xPaid < 1) throw new ActionError(`${name} : il faut retirer au moins un marqueur.`);
   if (cost.removeCountersAmong) {
     const need = cost.removeCountersAmong.countX ? { ...cost.removeCountersAmong, count: xPaid } : cost.removeCountersAmong;
     const label = permanentLabel(need.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
@@ -310,6 +313,8 @@ export function activateAbility(
       if ((c.counters[kind] ?? 0) < per.get(kind)!) throw new ActionError(`${cardName(g, c)} n'a pas assez de marqueurs ${counterLabel(kind)}.`);
     }
   }
+  if (cost.removeCounter?.min1 && xPaid < 1) throw new ActionError(`${name} : il faut retirer au moins un marqueur ${counterLabel(cost.removeCounter.kind)}.`);
+  if (cost.exileFromGraveyard?.min1 && xPaid < 1) throw new ActionError(`${name} : il faut exiler au moins une carte de ton cimetière.`);
   if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < (cost.removeCounter.any ? xPaid : cost.removeCounter.count)) {
     throw new ActionError(`${name} n'a pas assez de marqueurs ${counterLabel(cost.removeCounter.kind)}.`);
   }
@@ -347,17 +352,26 @@ export function activateAbility(
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
   const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
-  const reducedMana = cost.reduction
-    ? reduceGenericCost(cost.mana, cost.reduction.amount * (cost.reduction.perPlayerCounter ? (actor.counters[cost.reduction.perPlayerCounter] ?? 0) : cost.reduction.count ? countValue(g, cost.reduction.count, card) : actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per!, actor.id)).length))
-    : cost.mana;
+  // Otawara, Baru, Esquire of the King : la modification du coût de la capacité elle-même ; une augmentation (Loreseeker's Stone) passe par la taxe (601.2f : avant les réductions).
+  const soi = cost.reduction;
+  const soiN = !soi ? 0 : soi.cond ? (staticConditionHolds(g, soi.cond, card, targets) ? 1 : 0) : soi.perPlayerCounter ? (actor.counters[soi.perPlayerCounter] ?? 0) : soi.count ? countValue(g, soi.count, card) : soi.per ? actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, soi.per!, actor.id)).length : 1;
+  const soiTax = soi?.more ? soi.amount * soiN : 0;
+  const reducedMana = soi && !soi.more ? reduceGenericCost(cost.mana, soi.amount * soiN) : cost.mana;
   const handReduced = cost.handReduction && actor.zones.hand.length <= cost.handReduction.maxCards ? reduceGenericCost(reducedMana, cost.handReduction.amount) : reducedMana;
   const equipRules = ability.equip ? equipCostRules(g, actor.id) : undefined;
   const equipReduced = equipRules && equipRules.reduce > 0 ? reduceGenericCost(handReduced, equipRules.reduce) : handReduced;
   const firstReduced = abilityReduction > 0 ? reduceGenericCost(equipReduced, abilityReduction) : equipReduced;
   // Forensic Gadgeteer : chaque activation coûte moins, sans jamais tomber sous un mana (601.2f : seul le générique baisse).
   const eachReduction = !ability.mana ? abilityCostReductionEach(g, actor.id, asSpell.typeLine) : 0;
+  // Heartstone, Zirda, Fluctuator, Suppression Field… : les hausses d'abord (taxe), puis les baisses sur le total (601.2f).
+  const mods = abilityCostMods(g, actor.id, card, ability, targets);
   const manaSymbols = parseManaCost(firstReduced).reduce((n, s) => n + (s.kind === "generic" ? s.amount : s.kind === "x" ? 0 : 1), 0);
-  const reducedAbility = eachReduction > 0 && manaSymbols > 0 ? reduceGenericCost(firstReduced, Math.min(eachReduction, manaSymbols - 1)) : firstReduced;
+  const genericBase = parseManaCost(firstReduced).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0);
+  const limited = Math.min(eachReduction + mods.lessMinOne, Math.max(0, manaSymbols + mods.more - 1));
+  const cut = mods.less + limited;
+  const cutBase = Math.min(cut, genericBase);
+  const reducedAbility = cutBase > 0 ? reduceGenericCost(firstReduced, cutBase) : firstReduced;
+  const activationTax = Math.max(0, soiTax + mods.more - (cut - cutBase));
   // Bruenor Battlehammer, Forge Anew : « you may pay {0} rather than pay the equip cost of the first equip ability you activate » : le joueur choisit.
   const firstEquip = !!equipRules?.firstFree && (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) === 0 && (!equipRules.firstFreeYourTurnOnly || isActivePlayer(g, actor.id));
   const freeEquip = firstEquip && !!reducedAbility && askReplacementChoice(actor.id, `${name} : payer {0} au lieu du coût d'équipement (première capacité d'équipement ce tour) ?`, [{ id: "free", label: "Payer {0}" }, { id: "pay", label: `Payer le coût normal (${reducedAbility})` }], "free") === "free";
@@ -371,7 +385,7 @@ export function activateAbility(
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
   V.treasureManaTapped = 0;
-  const paid = manaCost ? payMana(g, actor, manaCost, hasX ? xPaid : 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
+  const paid = manaCost || (activationTax > 0 && !freeEquip) ? payMana(g, actor, manaCost, hasX ? xPaid : 0, freeEquip ? 0 : activationTax, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
   const treasureMana = V.treasureManaTapped;
   {
     // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
@@ -399,7 +413,7 @@ export function activateAbility(
     } else setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + delta);
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
-  if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
+  if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count);
   for (const [id, per] of removedAmong) for (const [kind, n] of per) removeCounters(g, g.cards[id]!, kind, n);
   card = editCard(g, cardId);
   if (cost.putCounter) avecPoseur(actor.id, () => addCounters(g, card, cost.putCounter!.kind, cost.putCounter!.count), true);
@@ -415,7 +429,7 @@ export function activateAbility(
     cost.tap ? "en l'engageant" : "",
     lifeCost > 0 ? `${lifeCost} PV` : "",
     energyCost ? `${energyCost} marqueur${energyCost > 1 ? "s" : ""} d'énergie` : "",
-    cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
+    cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
     removedAmong.size > 0 ? `en retirant ${[...removedAmong].map(([id, per]) => `${[...per].map(([kind, n]) => plural(n, `marqueur ${counterLabel(kind)}`, `marqueurs ${counterLabel(kind)}`)).join(" et ")} de ${cardName(g, g.cards[id]!)}`).join(", ")}` : "",
     cost.loyaltyX ? `−${xPaid} loyauté` : cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
@@ -435,6 +449,8 @@ export function activateAbility(
     faceIndex: card.faceIndex,
     sourceTransforms: card.transforms ?? 0,
     activated: true,
+    // « the number of pain counters removed this way » : les marqueurs retirés en coût (X de la capacité).
+    ...(cost.removeCounter?.any || cost.removeCounter?.all || cost.removeCountersAmong?.countX ? { removedByCost: true } : {}),
     // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).
     ...(card.zone === "battlefield" ? { sourceMoves: card.moves ?? 0 } : {}),
     ...(grantedActivation !== undefined ? { grantedText: grantedActivation } : {}),
@@ -509,7 +525,7 @@ export function activateAbility(
   if (ability.mana) {
     // Capacité de mana : pas de pile.
     log(g, actor.id, `${actor.name} active ${name}${how}.`);
-    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX ? { xValue: xPaid } : {}) } as CardInstance;
+    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX || cost.removeCounter?.all ? { xValue: xPaid } : {}) } as CardInstance;
     if (cost.sacrificeSelf) sacrificePermanent(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
     if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
@@ -560,7 +576,7 @@ export function activateAbility(
   const chosenBySource = g.cards[card.instanceId]?.chosenType;
   if (chosenBySource) instance.chosenType = chosenBySource;
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
-  if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.loyaltyX) instance.xValue = xPaid;
+  if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.removeCounter?.all || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;
   // un mode sans cible légale ne peut pas être choisi (sans assez de modes possibles, l'activation est refusée).

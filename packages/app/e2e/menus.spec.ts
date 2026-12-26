@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
+import { activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -33,6 +33,12 @@ test("menu « sans payer son coût » (Deflecting Swat avec un commandant)", asy
   appli = await lancer(sansPayer());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.some((e) => /sans payer son coût/.test(e))).toBe(true);
+});
+
+test("menu du coût alternatif composé (Gush : renvoyer deux Îles dans sa main)", async () => {
+  appli = await lancer(coutAlternatifCompose());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.some((e) => /renvoyer 2 × .* dans ta main.*coût alternatif/.test(e))).toBe(true);
 });
 
 test("menu « en PV » depuis le dessus de la bibliothèque (Bolas's Citadel)", async () => {
@@ -589,10 +595,13 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
   });
   const { page } = appli;
   await page.getByRole("row", { name: /Deck libre/ }).getByRole("button", { name: "Modifier" }).click();
-  await expect(page.getByRole("heading", { name: "Importer un deck" })).toBeVisible();
+  await page.getByTestId("modifier-liste").click();
+  await expect(page.getByTestId("liste-texte")).toHaveValue(/Libre Commander/);
   await expect(page.getByTestId("synchroniser-deck")).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await page.getByTestId("quitter-editeur").click();
   await page.getByRole("row", { name: /Deck lié/ }).getByRole("button", { name: "Modifier" }).click();
+  await page.getByTestId("modifier-liste").click();
   await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
 });
 

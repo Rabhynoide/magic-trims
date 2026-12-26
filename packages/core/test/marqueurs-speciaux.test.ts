@@ -48,7 +48,7 @@ describe("Marqueurs spéciaux : lecture", () => {
     const a = parseActivatedLine("{T}, Remove any number of storage counters from ~: Add {W} for each storage counter removed this way.", false)!;
     expect(a.cost.removeCounter).toEqual({ kind: "storage", count: 0, any: true });
     expect(a.effects.unknown).toEqual([]);
-    expect(a.effects.effects).toEqual([{ type: "manaPer", mana: "W", amount: "X" }]);
+    expect(a.effects.effects).toEqual([{ type: "manaPer", mana: "W", amount: { q: { countersRemoved: true } } }]);
     const b = parseActivatedLine("{T}, Remove any number of charge counters from ~: Add {U}, then add an additional {U} for each charge counter removed this way.", false)!;
     expect(b.effects.unknown).toEqual([]);
     expect(b.effects.effects).toEqual([{ type: "mana", mana: ["U"] }, { type: "manaPer", mana: "U", amount: "X" }]);

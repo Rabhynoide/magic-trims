@@ -104,7 +104,12 @@ export function lireReferent(texte: string, c: Contexte): Amount | null {
   if (/^the result minus 1$/i.test(t)) return { q: { dieRoll: true }, plus: -1 };
   // Blessures en excès (120.4a).
   if (/^the (?:amount of )?excess damage dealt (?:to that creature )?this way$/i.test(t)) return c.lu.effects.some((e) => /^(?:damage|bite|fight)/.test(e.type)) ? { q: { excessDamage: true } } : null;
-  if (/^(?:the number of )?cards revealed this way$/i.test(t)) return c.lu.effects.some((e) => e.type === "revealUntil") ? { q: { revealedCount: true } } : null;
+  if (/^(?:the number of )?cards? revealed this way$/i.test(t)) return c.lu.effects.some((e) => e.type === "revealUntil" || e.type === "revealHandChoose") ? { q: { revealedCount: true } } : null;
+  // Torture Chamber, Essence Bottle, Geometric Nexus : « the number of pain counters removed this way » : le X du coût « Remove all … counters from ~ » ;
+  // Nexus Mentality, Thief of Blood : les marqueurs retirés par un effet précédent de la même résolution.
+  if (/^(?:the number of )?(?:\+1\/\+1|-1\/-1|\w+ )?counters? removed this way$/i.test(t) || /^(?:the number of )?(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) {
+    return { q: { countersRemoved: true } };
+  }
   if (/^(?:\w+ )?tapped this way$/i.test(t)) return c.lu.effects.some((e) => e.type === "tapUntappedX") ? { q: { tappedThisWay: true } } : null;
   // Predator's Rapport : « that creature's power plus its toughness » ; Jaws of Defeat : « the difference between … ».
   if ((m = /^(?:the difference between )?(that creature)'s power (plus|and) its toughness$/i.exec(t))) return enQuantite(objetDe(m[1]!, c), /plus/i.test(m[2]!) ? "sum" : "difference");

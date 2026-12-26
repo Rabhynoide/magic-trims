@@ -4,7 +4,7 @@ import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
 import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatches, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
-import { isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
+import { countValue, isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature, type CombatKeyword } from "./combat.js";
@@ -121,6 +121,11 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
     if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) return false;
   }
+  if (effect.ifEventSpellMv) {
+    const record = source.ability?.eventCardId ? c.caster.castHistory?.spells.find((r) => r.cardId === source.ability!.eventCardId) : undefined;
+    const { min, max } = effect.ifEventSpellMv;
+    if (!record || (min !== undefined && record.manaValue < min) || (max !== undefined && record.manaValue > max)) return false;
+  }
   if (effect.ifEventLegendary) {
     // 608.2h : la créature encore sur le champ de bataille (même objet) est lue telle qu'elle est ; partie, sa dernière information connue.
     const ab = source.ability;
@@ -142,6 +147,14 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (is.cardType && !new RegExp(`\\b${is.cardType}\\b`, "i").test(cardTypeLine(g, back))) return false;
     if (is.keyword && !hasKeyword(g, back, is.keyword as CombatKeyword)) return false;
     if (is.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < is.minPower)) return false;
+    if (is.maxStat) {
+      const info = c.debut.infos[is.target];
+      const valeur = is.maxStat.stat === "manaValue" ? c.debut.valeurs[is.target] : info?.[is.maxStat.stat];
+      if (valeur === undefined) return false;
+      const seuil = c.amountOf(is.maxStat.amount);
+      const ok = { le: valeur <= seuil, lt: valeur < seuil, ge: valeur >= seuil, gt: valeur > seuil, eq: valeur === seuil }[is.maxStat.cmp ?? "le"];
+      if (!ok) return false;
+    }
     if (is.minCounters && (back.zone !== "battlefield" || (back.counters[is.minCounters.kind] ?? 0) < is.minCounters.atLeast)) return false;
     return true;
   };
@@ -152,7 +165,10 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) return false;
   if (effect.ifGraveyard) {
     const need = effect.ifGraveyard;
-    const n = caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
+    // Délire, « mana values among cards in your graveyard » : nombre de types ou de valeurs de mana différents (205.2a) ; sinon nombre de cartes du filtre.
+    const n = need.distinct
+      ? countValue(g, need.distinct === "cardTypes" ? { kind: "graveyardTypes" } : { kind: "cards", zones: ["graveyard"], whose: "you", card: {}, measure: "distinctMv" }, { ...source, controllerId: caster.id })
+      : caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
     if (n < need.atLeast !== !!need.not) return false;
   }
   if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) return false;
@@ -179,7 +195,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   }
   if (effect.ifThisWay) {
     c.state.current = effects.indexOf(effect);
-    if ((countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId) === 0) !== !!effect.ifThisWay.aucune) return false;
+    if ((countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId, caster.id) === 0) !== !!effect.ifThisWay.aucune) return false;
   }
   if (effect.ifTop && !conditionDessus(c, effect, effect.ifTop, at)) return false;
   if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) return false;
@@ -206,6 +222,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) return false;
   // Delayed Blast Fireball : le sort (ou le permanent source) a été lancé depuis l'exil, ou non (`false`, phrase remplacée par « instead »).
   if (effect.ifCastFromExile !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromExile !== effect.ifCastFromExile) return false;
+  if (effect.ifCastFromGraveyard !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromGraveyard !== effect.ifCastFromGraveyard) return false;
   // Uro : « sacrifice it unless it escaped » (702.138c) : la source (le permanent de la capacité) s'est échappée ou non.
   if (effect.ifEscaped !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.escaped !== effect.ifEscaped) return false;
   if (effect.ifVote?.min !== undefined) return (c.state.votes?.[effect.ifVote.option] ?? 0) >= effect.ifVote.min;

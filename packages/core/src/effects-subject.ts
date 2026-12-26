@@ -13,6 +13,7 @@ import { NAMED_TOKEN_RE, parseToken } from "./effects-helpers.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 import { parseChezJoueur } from "./statics-decomptes.js";
 import { lisibleAvantEffets } from "./effects-quantities.js";
+import { parseGraveyardPick } from "./effects-graveyard.js";
 import type { Amount, Effect, TargetSpec, Who } from "./effects-types.js";
 
 /** Le jeton se lit en entier : « with flying », « with trample and "…" » (mots-clés simples et capacités entre guillemets, rien d'autre). */
@@ -158,7 +159,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // Mind Shatter : « discards X cards at random » ; Mind Sludge : « discards a card for each Swamp you control » ; Tormented Thoughts : « a number of cards equal to … ».
   if ((m = /^discards? (?:X cards?(?:, where X is (.+))?|(a) card for each (.+)|(?:a number of )?cards equal to (.+?))$/i.exec(rest.replace(/ at random(?=$|, where)/i, ""))) && !PER_PLAYER.test(m[0])) {
     const n: Amount | null = m[3] ? countOf(m[3]) : (m[1] ?? m[4]) ? quantityOf((m[1] ?? m[4])!, lastTarget()) : "X";
-    if (n !== null && lisibleAvantEffets(n)) return [{ type: "discardPlayers", who: who(), count: 1, countAmount: n, ...(/ at random(?=$|, where)/i.test(rest) ? { random: true } : {}) }];
+    // Sink into Takenuma : « discards a card for each Swamp returned this way » (renvoyés dans la main par l'effet d'avant, 608.2c).
+    if (n !== null && (lisibleAvantEffets(n) || (typeof n === "object" && "q" in n && "thisWay" in n.q && n.q.thisWay.to === "hand"))) return [{ type: "discardPlayers", who: who(), count: 1, countAmount: n, ...(/ at random(?=$|, where)/i.test(rest) ? { random: true } : {}) }];
   }
   // Exiler de sa main (Karn Liberated +4 : « Target player exiles a card from their hand. »), ou un permanent au choix (Nicol Bolas, Dragon-God +1 :
   // « Each opponent exiles a card from their hand or a permanent they control. ») : le joueur choisit, ce n'est pas une défausse.
@@ -211,6 +213,13 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const types = m[2] ? m[2].toLowerCase().split(/ or /) : [];
     if (types.every((t) => /^(?:non)?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle)$/.test(t))) return [{ type: "playerGraveyardChoose", who: who(), types, to: m[3] ? "hand" : "exile" }];
   }
+  // Chaque joueur choisit des cartes de son cimetière et les remet : « each player returns two land cards from their graveyard to the battlefield », « each other player may return a creature card … » (608.2d).
+  if (!/^you$/i.test(subject)) {
+    const picked = parseGraveyardPick(rest, who);
+    if (picked) return picked;
+  }
+  // Mudhole-like : « Target player exiles their graveyard » / « exiles all cards from their graveyard » (toute la zone, sans choix).
+  if (!/^you$/i.test(subject) && /^exiles? (?:their graveyard|all cards from their graveyard)$/i.test(rest)) return [{ type: "exileGraveyard", who: who() }];
   // Legate Lanius (Décimer) : « sacrifices a tenth of the creatures they control of their choice, rounded up » (nombre propre à chaque joueur).
   if ((m = /^sacrifices? (?:a|one) (half|third|quarter|tenth) of the (.+?) they control(?: of their choice)?, rounded up$/i.exec(rest)) && /^(?:each player|each opponent|target player|target opponent|that player)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[2]!.replace(/s$/i, ""));
@@ -316,6 +325,6 @@ export function parseElidedVerb(s: string, previous: Effect | undefined, lastTar
   if (!previous || !PLAYER_EFFECTS.has(previous.type)) return null;
   const who = (previous as { who?: Who }).who;
   if (!who || who === "you") return null;
-  if (!/^(?:draws|discards|gains|loses|mills|shuffles|creates|sacrifices|gets) /i.test(s) && !/^shuffles$/i.test(s)) return null;
+  if (!/^(?:draws|discards|gains|loses|mills|shuffles|creates|sacrifices|gets|returns|puts|exiles) /i.test(s) && !/^shuffles$/i.test(s)) return null;
   return parseVerb(s, () => who, lastTarget, "each player");
 }

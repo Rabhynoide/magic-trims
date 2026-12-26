@@ -7,7 +7,7 @@ import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 
-// Bugs trouvés par la campagne bot contre bot du 2026-12-08 (#437, #439, #443).
+// Bugs trouvés par le benchmark bot contre bot du 2026-12-08 (#437, #439, #443).
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });

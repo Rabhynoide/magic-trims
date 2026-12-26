@@ -19,7 +19,7 @@ function realLarceny(name: string) {
 const bear = (name: string) => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "" });
 const waiting = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
 
-describe("Blocages de la campagne 224", () => {
+describe("Blocages du benchmark 224", () => {
   it("Tragic Arrogance : un jeton d'Aura parti avec son hôte sacrifié n'est pas sacrifié une seconde fois", () => {
     let g = toMain(newTestGame(2));
     const ids: Record<string, string> = {};

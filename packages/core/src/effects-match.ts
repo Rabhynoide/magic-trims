@@ -1,10 +1,11 @@
+import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
-import { type Amount, type FilterThreshold, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
+import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
@@ -295,10 +296,23 @@ export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId,
   let v = 0;
   if ("eventAmount" in q) v = eventAmount;
   else if ("colorsSpent" in q) v = porteur?.colorsSpent ?? 0;
+  // Astelli Reclaimer, Blood on the Snow : le mana dépensé pour lancer la source (107.4), lu sur la carte.
+  else if ("manaSpentOnSource" in q) v = porteur?.manaSpentCast?.length ?? 0;
+  else if ("snowSpent" in q) v = porteur?.snowSpentCast?.length ?? 0;
+  else if ("symbolsSpent" in q) v = symbolesDepenses(porteur?.manaSpentCast, q.symbolsSpent);
+  else if ("originSpent" in q) v = porteur?.originSpentCast?.[q.originSpent] ?? 0;
   // Legacy's Allure : les marqueurs de la source, tels qu'ils étaient si elle a été sacrifiée pour le coût (608.2h).
   else if ("counters" in q) v = (porteur?.zone !== "battlefield" && src?.ability?.sourceCounters ? src.ability.sourceCounters : porteur?.counters)?.[q.counters] ?? 0;
   else if ("stat" in q) v = porteur?.zone === "battlefield" ? Math.max(0, creatureStats(g, porteur)[q.stat]) : Math.max(0, src?.ability?.sourceStats?.[q.stat] ?? 0);
   else if ("greatest" in q) v = Math.max(0, ...permanents(q.filter, true).map((c) => (q.greatest === "manaValue" ? (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : stateOf(g, c).types.includes("Creature") ? creatureStats(g, c)[q.greatest] : 0)));
+  // Undergrowth : les cartes du cimetière du lanceur d'un type (« creature cards in your graveyard »).
+  else if ("graveyard" in q) {
+    v = (caster?.zones.graveyard ?? []).filter((id) => {
+      const typeLine = g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
+      const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
+      return (q.graveyard.types.length === 0 || q.graveyard.types.some(has)) && !q.graveyard.notTypes.some(has);
+    }).length;
+  }
   else if ("count" in q) {
     const perm = src?.ability ? (g.cards[src.ability.sourceId] ?? src) : src;
     v = perm ? countValue(g, q.count, { ...perm, controllerId: casterId }) : 0;
@@ -555,6 +569,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
+    if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.multicolored && colorsOf(g, card).length < 2) return false;
@@ -586,6 +601,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       }
       return true;
     }
+    if (spec.exiledFaceUp) return !card.faceDown;
     if (spec.exiledOfOpponent) return !card.faceDown && !areTeammates(g, card.ownerId, casterId);
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).
     const src = sourceId ? g.cards[sourceId] : undefined;
@@ -604,6 +620,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const defender = attacked && g.players[attacked] ? attacked : attacked ? g.cards[attacked]?.controllerId : undefined;
       if (!defender || card.ownerId !== defender) return false;
     }
+    // Skullsnatcher, Ink-Eyes : « from that player's graveyard » (filtre `event`) : le cimetière du joueur de l'événement.
+    if (f.whose === "event" && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     // Wrexial, Deluxe Dragster : « target … card from that player's graveyard » : le cimetière du joueur de l'événement (le joueur blessé).
     if (spec.eventPlayer && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     // « another » : pas la carte dont vient la capacité.
@@ -611,6 +629,9 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     const data = g.cardData[card.cardId];
     const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
     if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
+    if (f.alsoTypes?.some((t) => !new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
+    // « Dragon creature card or Ugin planeswalker card », « Plant, Treefolk, or land card » : l'une des descriptions.
+    if (f.anyOf && !f.anyOf.some((a) => graveyardKindOk(a, data, typeLine))) return false;
     if (f.notTypes?.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
     // Elena, Turk Recruit : « historic » (700.6 : artefact, légendaire ou Saga), « non-Assassin » (sous-type absent).
@@ -674,6 +695,19 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     return true;
   }
   return false;
+}
+
+/** Une description de carte d'un cimetière (types, sous-type, légendaire, exclusions) : un des choix de `GraveyardFilter.anyOf`. */
+function graveyardKindOk(a: GraveyardFilter, data: CardData | undefined, typeLine: string): boolean {
+  const has = (t: string) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine);
+  const full = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  if (a.types.length > 0 && !a.types.some(has)) return false;
+  if (a.alsoTypes?.some((t) => !has(t))) return false;
+  if (a.notSubtypes?.some(has)) return false;
+  if (a.legendary && !/\bLegendary\b/.test(full)) return false;
+  if (a.notLegendary && /\bLegendary\b/.test(full)) return false;
+  if (a.subtype && !typeLineHasCreatureType(full, data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", a.subtype)) return false;
+  return true;
 }
 
 /** Les modes ont-ils des cibles (et se choisissent donc en lançant le sort ou en mettant la capacité sur la pile) ? */
@@ -796,7 +830,7 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
  * spell's mana cost » d'une carte de permanent (coût alternatif imprimé, 118.9), ou `null`. Seule cette ligne est lue comme un sort.
  */
 export function printedAlternativeLine(oracleText: string): string | null {
-  return oracleText.split("\n").find((l) => /^you may pay .+ rather than pay (?:this spell's|~'s|[A-Z][^,.]*'s) mana cost\.?$/i.test(l)) ?? null;
+  return oracleText.split("\n").find((l) => /^if [^.]+, rather than pay (?:this spell's|~'s) mana cost, you may have each other player gain \d+ life\.?$/i.test(l) || /^(?:if [^.]+?, )?you may .+ rather than pay (?:this spell's|~'s|[A-Z][^,.]*'s) mana cost\.?$/i.test(l) || /^if [^.]+, you may cast (?:~|this (?:spell|creature|permanent)|[A-Z][^,.]*) without paying its mana cost\.?$/i.test(l)) ?? null;
 }
 
 export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo, kick: KickState = card): SpellEffects | null {

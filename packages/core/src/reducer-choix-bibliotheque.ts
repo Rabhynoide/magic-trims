@@ -211,13 +211,17 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
       const data = g.cardData[g.cards[id]!.cardId];
       const line = data?.typeLine ?? "";
       if (effect.maxMv !== undefined && (data?.manaValue ?? 0) > effect.maxMv) return false;
-      return effect.kinds.some((k) => (k.type ? typeLineMatches(line, [k.type]) : typeLineHasCreatureType(line, data?.oracleText ?? "", k.subtype!)));
+      return effect.kinds.length === 0 || effect.kinds.some((k) => (k.type ? typeLineMatches(line, [k.type]) : typeLineHasCreatureType(line, data?.oracleText ?? "", k.subtype!)));
     });
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }
     for (const id of options) addRevealed(g, g.cards[id]!, g.turnOrder);
+    if (effect.any) {
+      card.cardChoice = { index, options, min: 0, max: options.length, label: `Choisis autant de cartes que tu veux, deux à deux de ${effect.any === "names" ? "noms" : "valeurs de mana"} différent${effect.any === "names" ? "s" : "es"}`, ...(effect.any === "names" ? { differentNames: true } : { differentManaValues: true }) };
+      return true;
+    }
     card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `${effect.optional ? "Tu peux choisir" : "Choisis"} la carte (${effect.kinds.map((k) => (k.type ? typeFr(k.type) : k.subtype)).join(" ou ")}${effect.maxMv !== undefined ? `, valeur de mana ${effect.maxMv} ou moins` : ""}) à ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "reprendre en main"}` };
     return true;
   }

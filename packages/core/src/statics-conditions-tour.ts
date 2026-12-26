@@ -22,7 +22,7 @@ const nombre = (w: string): number | undefined => (/^\d+$/.test(w) ? parseInt(w,
 const non = (cond: StaticCondition | null): StaticCondition | null => (cond ? { kind: "not", cond } : null);
 
 /** Précisions d'un filtre que le journal garde (ligne de type, jeton, face cachée) ; les autres demanderaient l'état d'alors. */
-const PRECISIONS = new Set(["types", "notTypes", "alsoTypes", "subtype", "anySubtype", "notSubtype", "notSubtypes", "legendary", "nontoken", "token", "historic", "basic", "snow", "anyOf", "faceDown"]);
+const PRECISIONS = new Set(["types", "notTypes", "alsoTypes", "subtype", "anySubtype", "notSubtype", "notSubtypes", "legendary", "nontoken", "token", "historic", "basic", "snow", "anyOf", "faceDown", "colors"]);
 function filtreDuJournal(text: string): PermanentFilter | null {
   if (/^permanents?$/i.test(text.trim())) return { types: [], notTypes: [] };
   const f = filterHooks.parse?.(text.trim()) ?? null;
@@ -77,8 +77,35 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if (/^you haven't cast a spell from your hand this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", deLaMain: true, max: 0 };
   if (/^you didn't cast a creature spell this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", types: ["creature"], max: 0 };
   if ((m = /^you(?:'ve| have) cast (an?|\w+ or more) instant (?:or|and|and\/or) sorcery spells? this turn$/i.exec(t)) && nombre(m[1]!.replace(/ or more$/i, "")) !== undefined) return { kind: "sortsLances", qui: "you", types: ["instant", "sorcery"], min: nombre(m[1]!.replace(/ or more$/i, ""))! };
+  // Mage Duel : « you've cast another instant or sorcery spell this turn » (le sort lancé n'est pas encore dans l'historique : tout autre sort compte).
+  if ((m = /^you(?:'ve| have) cast another (instant (?:or|and|and\/or) sorcery|creature|noncreature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", types: /instant/i.test(m[1]!) && /sorcery/i.test(m[1]!) ? ["instant", "sorcery"] : /^noncreature$/i.test(m[1]!) ? ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "land"] : [m[1]!.toLowerCase()], min: 1 };
+  // Ertai's Scorn : « an opponent cast two or more spells this turn » (un même adversaire).
+  if ((m = /^an opponent (?:has )?cast (\w+) or more spells this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "sortsLances", qui: "opponent", min: nombre(m[1]!)!, parJoueur: true };
   if ((m = /^you(?:'ve| have) cast a spell with mana value (\d+) or greater this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", minMv: parseInt(m[1]!, 10), min: 1 };
   if ((m = /^an opponent (?:has )?cast an? (white|blue|black|red|green)(?: (?:and\/or|or) (white|blue|black|red|green))? spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "opponent", couleurs: [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COULEURS[c.toLowerCase()]!), min: 1 };
+
+  // Refraction Trap : « an opponent cast a red instant or sorcery spell this turn » (couleur et types ensemble).
+  if ((m = /^an opponent (?:has )?cast an? (white|blue|black|red|green) (instant (?:or|and\/or) sorcery|creature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "opponent", couleurs: [COULEURS[m[1]!.toLowerCase()]!], types: /instant/i.test(m[2]!) && /sorcery/i.test(m[2]!) ? ["instant", "sorcery"] : [m[2]!.toLowerCase()], min: 1 };
+  // Pièges (Baloth Cage Trap, Whiplash Trap, Lavaball Trap, Permafrost Trap) : « an opponent had an artifact / two or more creatures / a green creature enter the battlefield under their control this turn ».
+  if ((m = re(`an opponent had ${Q} (.+?) enter(?: the battlefield)? under their control this turn`).exec(t))) return journal("arrive", m[1]!, m[2]!, { qui: "opponent" });
+  // Runeflare Trap, Needlebite Trap, Ravenous Trap : ce que les adversaires ont fait ce tour.
+  if ((m = /^an opponent drew (\w+) or more cards this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "opponent", stat: "drawnThisTurn", min: nombre(m[1]!)! };
+  if (/^an opponent gained life this turn$/i.test(t)) return { kind: "player", whose: "opponent", stat: "lifeGainedThisTurn", min: 1 };
+  if ((m = /^an opponent had (\w+) or more cards put into their graveyard from anywhere this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "opponent", stat: "cardsToGraveyardThisTurn", min: nombre(m[1]!)! };
+  // Archive Trap : « an opponent searched their library this turn ».
+  if (/^an opponent searched their library this turn$/i.test(t)) return { kind: "journal", fait: "cherche", min: 1, qui: "opponent" };
+  // Inferno Trap : « you've been dealt damage by two or more creatures this turn » (créatures distinctes).
+  if ((m = /^you(?:'ve| have) been dealt damage by (\w+) or more creatures this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "journal", fait: "degats", min: nombre(m[1]!)!, qui: "you" };
+  // Summoning Trap : « a creature spell you cast this turn was countered by a spell or ability an opponent controlled ».
+  if ((m = /^an? (creature) spell you cast this turn was countered by a spell or ability an opponent controlled$/i.exec(t))) return journal("contre", "a", m[1]!, { qui: "you", par: "opponent" });
+  // Cobra Trap : « a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled ».
+  if ((m = /^an? (noncreature permanent) under your control was destroyed this turn by a spell or ability an opponent controlled$/i.exec(t))) return journal("detruit", "a", m[1]!, { qui: "you", par: "opponent" });
+  // Arrow Volley Trap, Lethargy Trap, Pitfall Trap, Nemesis Trap, Slingbow Trap : les créatures qui attaquent en ce moment, tous les joueurs ensemble.
+  if ((m = /^(?:(exactly|at least) )?(\w+) or more creatures are attacking$/i.exec(t)) && nombre(m[2]!) !== undefined) return { kind: "count", count: { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } }, min: nombre(m[2]!)! };
+  if ((m = /^exactly (\w+) creatures? (?:is|are) attacking$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "count", count: { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } }, min: nombre(m[1]!)!, max: nombre(m[1]!)! };
+  if ((m = /^an? (white|blue|black|red|green) creature(?: with (flying))? is attacking$/i.exec(t))) return { kind: "count", count: { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true, colors: [COULEURS[m[1]!.toLowerCase()]!], ...(m[2] ? { withKeyword: { keywords: ["Flying"] } } : {}) } }, min: 1 };
+  // Land Grant : « you have no land cards in hand ».
+  if ((m = /^you have no (\w+) cards in (?:your )?hand$/i.exec(t))) return { kind: "not", cond: { kind: "handHas", cardType: m[1]!.toLowerCase() } };
 
   // --- Combat ---
   // Meute (Battle Cry Goblin) : la force totale au moment de la déclaration (508.1), même si elle change ensuite.
@@ -92,13 +119,24 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if ((m = /^a player lost (\w+) or more life this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "someone", stat: "lifeLostThisTurn", min: nombre(m[1]!)! };
   if (/^you(?:'ve| have) drawn more than one card this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "drawnThisTurn", min: 2 };
   if (/^you(?:'ve| have) activated a loyalty ability this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "loyaltyActivatedThisTurn", min: 1 };
+  // The End : « costs {2} less to cast if your life total is 5 or less ».
+  if ((m = /^your life total is (\d+) or (less|fewer|more|greater)$/i.exec(t))) return { kind: "player", whose: "you", stat: "life", ...(/^(?:less|fewer)$/i.test(m[2]!) ? { max: parseInt(m[1]!, 10) } : { min: parseInt(m[1]!, 10) }) };
   if ((m = /^you have exactly (\w+) life$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "life", min: nombre(m[1]!)!, max: nombre(m[1]!)! };
+  // Bhaal, Bane, Myrkul : « your life total is less than or equal to half your starting life total » ; Path of Bravery : « … greater than or equal to your starting life total ».
+  if (/^your life total is less than or equal to half your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "atMostHalfStartingLife", min: 1 };
+  if (/^your life total is (?:greater than or equal to|at least) your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: 0 };
+  if (/^your life total is less than your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", max: -1 };
+  if (/^your life total is greater than your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: 1 };
   if ((m = /^you have at least (\d+) life more than your starting life total$/i.exec(t))) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: parseInt(m[1]!, 10) };
   if ((m = /^you have (\w+) or more cards in your library$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "library", min: nombre(m[1]!)! };
   if ((m = /^(a|each) player has (\w+) or (fewer|less|more) (life|cards? in hand)$/i.exec(t)) && nombre(m[2]!) !== undefined) {
     const n = nombre(m[2]!)!;
     return { kind: "player", whose: /^a$/i.test(m[1]!) ? "someone" : "everyone", stat: /life/i.test(m[4]!) ? "life" : "hand", ...(/^more$/i.test(m[3]!) ? { min: n } : { max: n }) };
   }
+  // Howltooth Hollow : « each player has no cards in hand » ; Shelldock Isle : « a library has twenty or fewer cards in it » ; Cecily : « you have eleven or more cards in your hand ».
+  if (/^each player has no cards in hand$/i.test(t)) return { kind: "player", whose: "everyone", stat: "hand", max: 0 };
+  if ((m = /^a library has (\w+) or fewer cards in it$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "someone", stat: "library", max: nombre(m[1]!)! };
+  if ((m = /^you have (\w+) or more cards in your hand$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "hand", min: nombre(m[1]!)! };
   if ((m = /^you have more (life|cards in hand) than (an|each) opponent$/i.exec(t))) return { kind: "plusQue", stat: /life/i.test(m[1]!) ? "life" : "hand", que: /^an$/i.test(m[2]!) ? "opponent" : "eachOpponent" };
   if (/^you have the most life or (?:are )?tied for (?:the )?most life$/i.test(t)) return { kind: "plusQue", stat: "life", que: "tied" };
 
@@ -173,7 +211,7 @@ export function noteFait(g: GameState, fait: FaitDuTour): void {
   if (g.journalTour?.turn !== g.turn.number) g.journalTour = { turn: g.turn.number, faits: [] };
   const faits = g.journalTour.faits;
   const dernier = faits[faits.length - 1];
-  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.toutType === fait.toutType) {
+  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.toutType === fait.toutType && (dernier.couleurs ?? []).join() === (fait.couleurs ?? []).join() && dernier.par === fait.par) {
     dernier.n = (dernier.n ?? 1) + 1;
     return;
   }
@@ -192,6 +230,7 @@ export function comptJournal(g: GameState, c: Journal, source: CardInstance): nu
     if (c.proprietaire && f.prop !== moi) continue;
     if (c.vers && f.vers !== c.vers) continue;
     if (c.filtre && !faitCorrespond(f, c.filtre)) continue;
+    if (c.par && !adversaire(f.par)) continue;
     if (c.autre && f.id && f.id === source.instanceId) continue;
     total += f.n ?? 1;
   }
@@ -221,6 +260,7 @@ function faitCorrespond(f: FaitDuTour, filtre: PermanentFilter): boolean {
   if (filtre.nontoken && f.jeton) return false;
   if (filtre.token && !f.jeton) return false;
   if (filtre.faceDown !== undefined && !!f.cache !== filtre.faceDown) return false;
+  if (filtre.colors && !filtre.colors.some((c) => f.couleurs?.includes(c))) return false;
   return true;
 }
 
@@ -232,16 +272,21 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
   switch (cond.kind) {
     case "journal":
       return borne(comptJournal(g, cond, source), cond);
+    case "handHas":
+      return g.players[moi]!.zones.hand.some((id) => new RegExp(`\\b${cond.cardType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""));
     case "sortsLances": {
       const joueurs = cond.qui === "you" ? [moi] : adversaires;
-      const sorts = joueurs.flatMap((id) => (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells : []));
-      const n = sorts.filter(
+      const sortsDe = (ids: PlayerId[]) => ids.flatMap((id) => (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells : []));
+      const sorts = sortsDe(joueurs);
+      const compte = (liste: typeof sorts) =>
+        liste.filter(
         (r) =>
           (!cond.deLaMain || r.fromHand) &&
           (!cond.types || cond.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(r.typeLine))) &&
           (cond.minMv === undefined || r.manaValue >= cond.minMv) &&
           (!cond.couleurs || cond.couleurs.some((c) => r.colors.includes(c))),
       ).length;
+      const n = cond.parJoueur ? Math.max(0, ...joueurs.map((id) => compte(sortsDe([id])))) : compte(sorts);
       return borne(n, cond);
     }
     case "forceAttaque":

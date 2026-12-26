@@ -1,0 +1,1177 @@
+{
+ "lot": "any-number-4",
+ "titre": "« any number of », lot 4 : recherche par nom, Sweep, restes",
+ "moteur": 250,
+ "cartes": [
+  {
+   "carte": {
+    "id": "02c52e00-ad17-42aa-9f5f-38fb52dad5ea",
+    "oracleId": "d9ecb346-7745-4106-a3e1-c467a3b91ec7",
+    "name": "Barrel Down Sokenzan",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Sweep — Return any number of Mountains you control to their owner's hand. Barrel Down Sokenzan deals damage to target creature equal to twice the number of Mountains returned this way.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Sweep"
+    ],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "94",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounceOwnChoose",
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "subtype": "Mountain",
+        "controller": "you"
+       },
+       "anyNumber": true
+      },
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": {
+        "q": {
+         "thisWay": {
+          "from": "battlefield",
+          "to": "hand",
+          "types": [
+           "Mountain"
+          ]
+         }
+        },
+        "times": 2
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fe3e0bd8-d80f-4cda-b381-ed185072d83c",
+    "oracleId": "cd76e1a4-d6ff-419a-a881-1b77eb6ae581",
+    "name": "Charge Across the Araba",
+    "manaCost": "{4}{W}",
+    "manaValue": 5,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Sweep — Return any number of Plains you control to their owner's hand. Creatures you control get +1/+1 until end of turn for each Plains returned this way.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Sweep"
+    ],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "4",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "bounceOwnChoose",
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "subtype": "Plains",
+        "controller": "you"
+       },
+       "anyNumber": true
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "keywords": [],
+       "power": "X",
+       "toughness": "X",
+       "xFrom": {
+        "q": {
+         "thisWay": {
+          "from": "battlefield",
+          "to": "hand",
+          "types": [
+           "Plains"
+          ]
+         }
+        },
+        "times": 1,
+        "negative": false
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6012964c-eb76-4581-82ae-aec2d36f0d56",
+    "oracleId": "e421d2bd-740a-40dd-8a10-205edd4991ee",
+    "name": "Deicide",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Exile target enchantment. If the exiled card is a God card, search its controller's graveyard, hand, and library for any number of cards with the same name as that card and exile them. Then that player shuffles.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jou",
+    "collectorNumber": "7",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "enchantement",
+       "permanent": {
+        "types": [
+         "enchantment"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "ofTarget": 0
+       },
+       "player": {
+        "controllerOf": 0
+       },
+       "ifTargetIs": {
+        "target": 0,
+        "cardType": "God"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "71a6f6a0-3670-4b72-8c8e-668f47252fa0",
+    "oracleId": "3bea62dc-14cd-4cbc-b55d-3791c444bdc7",
+    "name": "Infinite Obliteration",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose a creature card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ori",
+    "collectorNumber": "103",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "choose": "creature"
+       },
+       "player": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6e644e38-39bf-40bd-9be1-5eb80f472e81",
+    "oracleId": "545f56c6-b10f-4868-8aa8-ea3154980854",
+    "name": "Invasive Surgery",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Counter target sorcery spell.\nDelirium — If there are four or more card types among cards in your graveyard, search the graveyard, hand, and library of that spell's controller for any number of cards with the same name as that spell, exile those cards, then that player shuffles.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "soi",
+    "collectorNumber": "68",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort de rituel",
+       "spell": {
+        "types": [
+         "sorcery"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      },
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "ofTarget": 0
+       },
+       "player": {
+        "controllerOf": 0
+       },
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bc3e52c0-2f79-4537-8f1c-70b68836bac0",
+    "oracleId": "3362dec2-b157-4a00-8abf-0d7b5a14c6f8",
+    "name": "Launch the Fleet",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Strive — This spell costs {1} more to cast for each target beyond the first.\nUntil end of turn, any number of target creatures each gain \"Whenever this creature attacks, create a 1/1 white Soldier creature token that's tapped and attacking.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Strive"
+    ],
+    "commanderLegality": "legal",
+    "set": "jou",
+    "collectorNumber": "15",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "grantTrigger",
+       "target": 0,
+       "text": "Whenever ~ attacks, create a 1/1 white Soldier creature token that's tapped and attacking.",
+       "each": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1c4b8143-2742-4262-b18f-2825bf8cea6f",
+    "oracleId": "6783c46d-e4e5-4b43-9d97-6eae8aab4cb9",
+    "name": "Living Inferno",
+    "manaCost": "{6}{R}{R}",
+    "manaValue": 8,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "{T}: This creature deals damage equal to its power divided as you choose among any number of target creatures. Each of those creatures deals damage equal to its power to this creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "gpt",
+    "collectorNumber": "69",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: This creature deals damage equal to its power divided as you choose among any number of target creatures. Each of those creatures deals damage equal to its power to this creature.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "anyNumber": true,
+          "repeatable": true,
+          "maxOf": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damageDivided",
+          "from": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         },
+         {
+          "type": "biteSelf",
+          "a": 0,
+          "each": true,
+          "suite": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d5d0e447-d98e-43d5-9b53-166221c34be2",
+    "oracleId": "532f3f03-37af-46b6-bafb-031e9a3df056",
+    "name": "Lost Legacy",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose a nonartifact, nonland card name. Search target player's graveyard, hand, and library for any number of cards with that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "kld",
+    "collectorNumber": "88",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "choose": "nonartifactNonland"
+       },
+       "player": {
+        "target": 0
+       },
+       "then": "draw"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "acc5b944-a9fe-4a64-bf11-51817a26f22b",
+    "oracleId": "deeb942b-cf50-43f7-90a9-bdce4e42123a",
+    "name": "Memoricide",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose a nonland card name. Search target player's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "som",
+    "collectorNumber": "69",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "choose": "nonland"
+       },
+       "player": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "32c5252e-ff15-4f86-ad63-d8286427e70f",
+    "oracleId": "92acbbeb-f82b-413b-b243-f7a012f5400c",
+    "name": "Necromentia",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose a card name other than a basic land card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them. That player shuffles, then creates a 2/2 black Zombie creature token for each card exiled from their hand this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m21",
+    "collectorNumber": "116",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "choose": "notBasicLand"
+       },
+       "player": {
+        "target": 0
+       },
+       "then": {
+        "token": {
+         "power": "2",
+         "toughness": "2",
+         "colors": [
+          "B"
+         ],
+         "subtypes": [
+          "Zombie"
+         ],
+         "keywords": [],
+         "artifact": false
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8511fc1e-cff2-4d6c-b9c3-0a7f70ac3528",
+    "oracleId": "b8600894-3229-420e-9464-d92cf0a7d0fc",
+    "name": "Orca, Siege Demon",
+    "manaCost": "{5}{B}{R}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Demon",
+    "oracleText": "Trample\nWhenever another creature dies, put a +1/+1 counter on Orca.\nWhen Orca dies, it deals damage equal to its power divided as you choose among any number of targets.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmc",
+    "collectorNumber": "37",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another creature dies, put a +1/+1 counter on Orca.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Orca dies, it deals damage equal to its power divided as you choose among any number of targets.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          },
+          "anyNumber": true,
+          "repeatable": true,
+          "maxOf": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damageDivided",
+          "from": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "11e78f75-bf58-4c61-9654-c5d355b5e526",
+    "oracleId": "e04f151a-66bb-4bc3-a625-91cd23cb1b18",
+    "name": "Plow Through Reito",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Sweep — Return any number of Plains you control to their owner's hand. Target creature gets +1/+1 until end of turn for each Plains returned this way.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Sweep"
+    ],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "22",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounceOwnChoose",
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "subtype": "Plains",
+        "controller": "you"
+       },
+       "anyNumber": true
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "x": {
+        "amount": {
+         "q": {
+          "thisWay": {
+           "from": "battlefield",
+           "to": "hand",
+           "types": [
+            "Plains"
+           ]
+          }
+         }
+        },
+        "power": true,
+        "toughness": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f5e67560-3135-4b27-a344-5859edf8bcd9",
+    "oracleId": "4db02b34-efec-437c-ab28-aa318b8879ad",
+    "name": "Rabid Attack",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Until end of turn, any number of target creatures you control each get +1/+0 and gain \"When this creature dies, draw a card.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "96",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 1,
+       "toughness": 0,
+       "keywords": [],
+       "each": true
+      },
+      {
+       "type": "grantTrigger",
+       "target": 0,
+       "text": "When ~ dies, draw a card.",
+       "each": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d519df1b-0c81-4d0d-85c6-2a288c6fa269",
+    "oracleId": "b1d43244-38b3-498d-8522-9b4011998a66",
+    "name": "Sink into Takenuma",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery — Arcane",
+    "oracleText": "Sweep — Return any number of Swamps you control to their owner's hand. Target player discards a card for each Swamp returned this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Sweep"
+    ],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "89",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounceOwnChoose",
+       "filter": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "subtype": "Swamp",
+        "controller": "you"
+       },
+       "anyNumber": true
+      },
+      {
+       "type": "discardPlayers",
+       "who": {
+        "target": 0
+       },
+       "count": 1,
+       "countAmount": {
+        "q": {
+         "thisWay": {
+          "from": "battlefield",
+          "to": "hand",
+          "types": [
+           "Swamp"
+          ]
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bf37391d-db35-40a7-908a-abb53895793c",
+    "oracleId": "c38c7899-b774-489b-9eb7-084522635a3f",
+    "name": "Slaughter Games",
+    "manaCost": "{2}{B}{R}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "This spell can't be countered.\nChoose a nonland card name. Search target opponent's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rtr",
+    "collectorNumber": "197",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "choose": "nonland"
+       },
+       "player": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c7d2b046-59bc-4e39-94ce-981179307bd3",
+    "oracleId": "1994d563-8726-49c9-a18a-6ba2604a8cb7",
+    "name": "Stain the Mind",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nChoose a nonland card name. Search target player's graveyard, hand, and library for any number of cards with that name and exile them. Then that player shuffles.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Convoke"
+    ],
+    "commanderLegality": "legal",
+    "set": "m15",
+    "collectorNumber": "117",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "choose": "nonland"
+       },
+       "player": {
+        "target": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6e2b6236-b40c-430c-98b0-7940b942657a",
+    "oracleId": "d808262d-43ca-46f8-ab8b-b584773f9c58",
+    "name": "Test of Talents",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Counter target instant or sorcery spell. Search its controller's graveyard, hand, and library for any number of cards with the same name as that spell and exile them. That player shuffles, then draws a card for each card exiled from their hand this way.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "59",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort d'éphémère ou de rituel",
+       "spell": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      },
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "ofTarget": 0
+       },
+       "player": {
+        "controllerOf": 0
+       },
+       "then": "draw"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b18402dc-c4ab-417c-92d1-5e4d9cfb840d",
+    "oracleId": "835c195a-8c35-4076-896d-8d2972cac270",
+    "name": "The End",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "This spell costs {2} less to cast if your life total is 5 or less.\nExile target creature or planeswalker. Search its controller's graveyard, hand, and library for any number of cards with the same name as that permanent and exile them. That player shuffles, then draws a card for each card exiled from their hand this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "87",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      },
+      {
+       "type": "exileNamedAll",
+       "name": {
+        "ofTarget": 0
+       },
+       "player": {
+        "controllerOf": 0
+       },
+       "then": "draw"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -11,7 +11,7 @@ import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
 import { flipCoin } from "../pile-ou-face.js";
-import { extraDiceFor, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
+import { countValue, extraDiceFor, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import { typeFr } from "../reducer-effets.js";
@@ -19,7 +19,7 @@ import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching, destroy } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, controllers, whoOf, card, player, allMatching, destroy } = c;
   switch (effect.type) {
     case "damageModifyTurn": {
       // 614.1a : jusqu'à la fin du tour, appliqué par `modifyDamage` comme les statiques `damageModify`.
@@ -32,8 +32,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "costReductionTurn": {
       const p = g.players[caster.id]!;
       const list = p.costReductionsTurn?.turn === g.turn.number ? p.costReductionsTurn.list : [];
-      p.costReductionsTurn = { turn: g.turn.number, list: [...list, effect.reduction] };
-      const r = effect.reduction;
+      // Rowan, Will : le X est celui de la résolution (610.3 : une valeur fixée une fois).
+      const r = effect.reduction.x ? { ...effect.reduction, amount: effect.reduction.amount * Math.max(0, countValue(g, effect.reduction.x, { ...(self ?? source), controllerId: caster.id })), x: undefined } : effect.reduction;
+      p.costReductionsTurn = { turn: g.turn.number, list: [...list, r] };
       log(g, null, `${sourceName} : ce tour, les sorts${r.types.length ? ` (${r.types.map(typeFr).join(", ")})` : ""} de ${caster.name} coûtent {${r.amount}} de moins à lancer.`);
       break;
     }
@@ -969,12 +970,37 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "biteSelf": {
+      if (effect.each) {
+        // Living Inferno, Polukranos : chaque créature visée inflige ses blessures à la source, en même temps.
+        const victim = ability ? g.cards[ability.sourceId] : self;
+        if (!victim || victim.zone !== "battlefield") break;
+        withDamageEvent(g, () => {
+          for (const i of rangsDepuis(targets, effect.a)) {
+            const a = legal[i] ? card(i) : undefined;
+            if (!a || a.zone !== "battlefield" || !isCreature(g, a)) continue;
+            const power = Math.max(0, creatureStats(g, a).power);
+            if (power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (0) à ${cardName(g, victim)}.`);
+            lifelinkGain(g, a, creatureDamage(g, a, { kind: "card", id: victim.instanceId }, power));
+          }
+        });
+        break;
+      }
       const a = legal[effect.a] ? card(effect.a) : undefined;
-      const victim = ability ? g.cards[ability.sourceId] : self;
-      if (!a || a.zone !== "battlefield" || !isCreature(g, a) || !victim || victim.zone !== "battlefield") break;
-      const power = Math.max(0, creatureStats(g, a).power);
-      if (power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (0) à ${cardName(g, victim)}.`);
-      lifelinkGain(g, a, creatureDamage(g, a, { kind: "card", id: victim.instanceId }, power));
+      const victim = effect.toYou ? undefined : ability ? g.cards[ability.sourceId] : self;
+      const stat = effect.stat ?? "power";
+      if (!a || (stat !== "manaValue" && (a.zone !== "battlefield" || !isCreature(g, a)))) break;
+      if (effect.toYou ? g.players[caster.id]?.hasConceded : !victim || victim.zone !== "battlefield") break;
+      // La valeur de mana est celle du début de la résolution (dernière information connue si l'objet a été détruit, 608.2h).
+      const power = stat === "manaValue" ? (c.debut.valeurs[effect.a] ?? 0) : Math.max(0, creatureStats(g, a)[stat]);
+      const to: Target = effect.toYou ? { kind: "player", id: caster.id } : { kind: "card", id: victim!.instanceId };
+      if (power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à ${stat === "manaValue" ? "sa valeur de mana" : stat === "toughness" ? "son endurance" : "sa force"} (0) à ${effect.toYou ? caster.name : cardName(g, victim!)}.`);
+      lifelinkGain(g, a, creatureDamage(g, a, to, power));
+      break;
+    }
+    case "damageControllerOf": {
+      // Word of Blasting : le contrôleur de la cible au début de la résolution (même si elle a été détruite entre-temps).
+      const id = legal[effect.of] ? controllers[effect.of] : undefined;
+      if (id && !g.players[id]?.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id }, amountOf(effect.amount), damageFrom);
       break;
     }
     case "eachDealsDamage": {
