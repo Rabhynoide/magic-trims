@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CarteCollection } from "@magic-trims/core";
-import { storage, type SavedDeck } from "./storage";
+import { loadPrecons, preconText } from "./precons";
+import { storage, type CentralSettings, type SavedDeck } from "./storage";
 
 /**
  * Collection et decks du mode Campagne. Tout vit sur le serveur du groupe (en ligne obligatoire) : rien n'est gardé
@@ -13,10 +14,36 @@ export interface CampagneDecks {
   decks: SavedDeck[] | null;
   collection: CarteCollection[] | null;
   error: string | null;
+  /** Problème qui n'empêche pas d'utiliser les autres decks (deck de départ non préparé). */
+  avertissement: string | null;
   reload(): void;
   /** Enregistre un deck ; renvoie le message d'erreur du serveur, ou `null`. */
   save(deck: SavedDeck): Promise<string | null>;
   remove(deck: SavedDeck): Promise<string | null>;
+}
+
+/** Identifiant du deck créé d'office à partir du préconstruit de départ (fixe : supprimé par le joueur, il n'est pas recréé). */
+export const idDeckDepart = (preconId: string) => `depart-${preconId.replace(/[^a-z0-9-]+/gi, "-")}`;
+
+/**
+ * Le préconstruit de départ est aussi un deck de Campagne, prêt à jouer : on l'enregistre sur le serveur s'il n'y a
+ * jamais été (y compris pour un joueur qui a choisi son départ avec une version précédente). Renvoie son erreur, ou
+ * `null` s'il n'y avait rien à faire ou si c'est fait.
+ */
+async function creerDeckDepart(conn: CentralSettings, connus: { id: string }[]): Promise<{ cree: boolean; erreur: string | null }> {
+  const rien = { cree: false, erreur: null };
+  const api = window.magic!;
+  const etat = await api.central.campagneEtat(conn);
+  if (!etat.ok) return { cree: false, erreur: etat.error };
+  const { departId } = etat.value;
+  if (!departId || connus.some((d) => d.id === idDeckDepart(departId))) return rien;
+  const precon = (await loadPrecons()).decks.find((p) => p.id === departId);
+  if (!precon) return { cree: false, erreur: "Ton préconstruit de départ n'est pas connu de cette version de l'appli : mets-la à jour." };
+  const text = preconText(precon);
+  const result = await api.importDeck(text);
+  if (result.unresolved.length > 0) return { cree: false, erreur: `Cartes introuvables : ${result.unresolved.map((e) => e.name).join(", ")}` };
+  const r = await api.central.campagnePutDeck(conn, { id: idDeckDepart(departId), name: precon.name, text, deck: result.deck, updatedAt: Date.now() });
+  return r.ok ? { cree: true, erreur: null } : { cree: false, erreur: r.error };
 }
 
 /** Charge (et met à jour) les decks de Campagne et la collection du compte. */
@@ -24,6 +51,7 @@ export function useCampagneDecks(actif = true): CampagneDecks {
   const [decks, setDecks] = useState<SavedDeck[] | null>(null);
   const [collection, setCollection] = useState<CarteCollection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [avertissement, setAvertissement] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
@@ -37,13 +65,19 @@ export function useCampagneDecks(actif = true): CampagneDecks {
     }
     let live = true;
     void (async () => {
-      const [infos, cartes] = await Promise.all([api.campagneListDecks(conn), api.campagneCollection(conn)]);
+      let [infos, cartes] = await Promise.all([api.campagneListDecks(conn), api.campagneCollection(conn)]);
       if (!live) return;
       if (!infos.ok || !cartes.ok) return setError(!infos.ok ? infos.error : !cartes.ok ? cartes.error : null);
+      const depart = await creerDeckDepart(conn, infos.value).catch((err: unknown) => ({ cree: false, erreur: err instanceof Error ? err.message : String(err) }));
+      if (depart.cree) infos = await api.campagneListDecks(conn);
+      if (!live) return;
+      if (!infos.ok) return setError(infos.error);
       const list = await Promise.all(infos.value.filter((d) => !d.deleted).map((d) => api.campagneGetDeck(conn, d.id)));
       if (!live) return;
       const failed = list.find((r) => !r.ok);
       if (failed && !failed.ok) return setError(failed.error);
+      // Deck de départ impossible à préparer : les autres decks restent utilisables, l'erreur est affichée.
+      setAvertissement(depart.erreur ? `Ton deck de départ n'a pas pu être préparé : ${depart.erreur}` : null);
       setError(null);
       setCollection(cartes.value);
       setDecks(
@@ -79,5 +113,5 @@ export function useCampagneDecks(actif = true): CampagneDecks {
     return null;
   }, []);
 
-  return { decks, collection, error, reload, save, remove };
+  return { decks, collection, error, avertissement, reload, save, remove };
 }

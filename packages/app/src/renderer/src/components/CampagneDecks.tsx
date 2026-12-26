@@ -29,6 +29,11 @@ export function CampagneDecks(props: { onSection: (section: "collection" | "bout
 
   return (
     <>
+      {prog.avertissement && (
+        <p className="issue issue-warning" data-testid="decks-campagne-avertissement">
+          {prog.avertissement} <button className="link" onClick={prog.reload}>Réessayer</button>
+        </p>
+      )}
       <div className="row">
         <button className="primary" data-testid="creer-deck-campagne" onClick={() => setBuilding({})}>
           Créer un deck
