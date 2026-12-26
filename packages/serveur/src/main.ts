@@ -7,6 +7,7 @@ import { createCardVerifier, ScryfallClient } from "@magic-trims/core";
 import { ConfigError, configFromEnv } from "./config.js";
 import { journalConsole } from "./journal.js";
 import { preconsLivres } from "./precons.js";
+import { donneesProgression } from "./progression.js";
 import { scryfallDeFond } from "./traductions.js";
 import { startServeur, type Serveur } from "./serveur.js";
 
@@ -18,6 +19,7 @@ try {
   serveur = await startServeur({
     ...config,
     log,
+    progression: donneesProgression(),
     // Le texte des cartes de chaque deck envoyé à une table est comparé à Scryfall (`/cards/collection`).
     cardVerifier: createCardVerifier(new ScryfallClient({ userAgent: `MagicTrimsServeur/${config.version}` })),
     ...(config.traductionsDeFond ? { traductions: { source: scryfallDeFond(config.version), precons: preconsLivres() } } : {}),

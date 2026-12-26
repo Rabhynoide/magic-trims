@@ -10,6 +10,7 @@ import {
   type GameSummary,
   type ResolvedDeck,
 } from "@magic-trims/core";
+import { ErreurProgression, type DonneesProgression } from "./progression.js";
 import type { CentralStore, DiscordIdentity } from "./store.js";
 
 /**
@@ -47,6 +48,8 @@ export interface HandlerOptions {
   /** Étiquettes du forum posées sur chaque post (identifiants, ex. l'étiquette « bug »). Facultatif. */
   bugsTagIds?: string[] | undefined;
   /** Journal complet de la partie d'une table du serveur, pour un membre assis à cette table (serveur maison). */
+  /** Données du mode Campagne (boosters, préconstruits) : absentes, les routes `/api/campagne` répondent 503. */
+  progression?: DonneesProgression | undefined;
   bugSnapshot?: ((tableId: string, groupId: string, memberId: string) => GameLogFile | null) | undefined;
 }
 
@@ -87,6 +90,8 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
   if (!discord?.clientId || !discord.clientSecret) {
     throw new Error("Le serveur central exige une application Discord (DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET).");
   }
+
+  if (options.progression) store.enableProgression(options.progression);
 
   /** Heures des derniers rapports de bug de chaque membre (limite par heure, en mémoire). */
   const bugReports = new Map<string, number[]>();
@@ -247,6 +252,8 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       }
     }
 
+    if (path.startsWith("/api/campagne")) return campagne(request, path, method, url, accountOf(auth));
+
     if (path === "/api/decks" && method === "GET") return json(200, { decks: store.listDecks(auth.group.id) });
 
     const deckMatch = /^\/api\/decks\/([^/]+)$/.exec(path);
@@ -328,6 +335,76 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
     const id = store.discordIdOf(auth.member.id);
     if (!id) throw new HttpError(401, "Connexion au groupe expirée : reconnecte-toi avec Discord.");
     return id;
+  }
+
+  /** Mode Campagne : compte (pièces, collection), boutique et decks de campagne. Le serveur fait tous les calculs. */
+  async function campagne(request: Request, path: string, method: string, url: URL, account: string): Promise<Response> {
+    const prog = store.progression;
+    if (!prog) throw new HttpError(503, "Ce serveur n'a pas les données du mode Campagne.");
+    const opId = (body: Record<string, unknown>) => {
+      const id = stringField(body, "opId", 100);
+      return id;
+    };
+    try {
+      if (path === "/api/campagne" && method === "GET") return json(200, prog.etat(account));
+      if (path === "/api/campagne/collection" && method === "GET") return json(200, { cartes: prog.collection(account) });
+      if (path === "/api/campagne/mouvements" && method === "GET") return json(200, { mouvements: prog.mouvements(account) });
+      if (path === "/api/campagne/boutique" && method === "GET") return json(200, prog.catalogue());
+      if (method === "POST") {
+        if (path === "/api/campagne/depart") {
+          const body = await readJson(request);
+          return json(200, prog.choisirDepart(account, opId(body), stringField(body, "preconId", 200)));
+        }
+        if (path === "/api/campagne/boutique/booster") {
+          const body = await readJson(request);
+          const edition = body.edition === undefined || body.edition === null ? undefined : stringField(body, "edition", 20);
+          return json(200, prog.acheterBooster(account, opId(body), edition));
+        }
+        if (path === "/api/campagne/boutique/carte") {
+          const body = await readJson(request);
+          return json(200, prog.acheterCarte(account, opId(body), stringField(body, "nom", 200)));
+        }
+        if (path === "/api/campagne/boutique/precon") {
+          const body = await readJson(request);
+          return json(200, prog.acheterPrecon(account, opId(body), stringField(body, "preconId", 200)));
+        }
+      }
+      // Decks de campagne : composés de cartes de la collection seulement (terrains de base gratuits).
+      if (path === "/api/campagne/decks" && method === "GET") {
+        return json(200, { decks: store.listAccountDecks(account, "campagne_decks") });
+      }
+      const deckMatch = /^\/api\/campagne\/decks\/([^/]+)$/.exec(path);
+      if (deckMatch) {
+        const id = decodeURIComponent(deckMatch[1]!);
+        if (id.length > 100) throw new HttpError(400, "Identifiant de deck trop long.");
+        if (method === "GET") {
+          const deck = store.getAccountDeck(account, id, "campagne_decks");
+          if (!deck) throw new HttpError(404, "Deck inconnu.");
+          return json(200, deck);
+        }
+        if (method === "PUT") {
+          const body = await readJson(request);
+          const updatedAt = timeField(body, "updatedAt");
+          const name = cleanName(stringField(body, "name", MAX_NAME));
+          const text = stringField(body, "text", MAX_TEXT, true);
+          const deck = deckField(body);
+          const manquantes = prog.cartesManquantes(account, [...deck.commanders, ...deck.cards.map((c) => c.card)].map((c) => c.name));
+          if (manquantes.length > 0) {
+            return json(422, { error: `Cartes absentes de ta collection : ${manquantes.slice(0, 10).join(", ")}${manquantes.length > 10 ? "…" : ""}`, manquantes });
+          }
+          return syncResult(store.syncAccountDeck(account, { id, updatedAt, deck: { name, text, deck } }, "campagne_decks"));
+        }
+        if (method === "DELETE") {
+          const updatedAt = Number(url.searchParams.get("updatedAt"));
+          if (!Number.isFinite(updatedAt) || updatedAt <= 0) throw new HttpError(400, "Date de suppression manquante.");
+          return syncResult(store.syncAccountDeck(account, { id, updatedAt }, "campagne_decks"));
+        }
+      }
+    } catch (err) {
+      if (err instanceof ErreurProgression) throw new HttpError(err.status, err.message);
+      throw err;
+    }
+    throw new HttpError(404, "Adresse inconnue.");
   }
 
   function syncResult(result: ReturnType<CentralStore["syncAccountDeck"]>): Response {
