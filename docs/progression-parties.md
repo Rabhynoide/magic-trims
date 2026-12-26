@@ -1,6 +1,6 @@
 # Parties Campagne : tables, résultat et gains
 
-Étape « parties au salon » du mode Campagne (`docs/connaissances/mode-progression.md`, barème dans `docs/progression-serveur.md`). Code : `LobbyConfig.campagne` et `IssueCampagne` / `GainCampagne` (`core/src/protocol.ts`), `host/src/campagne.ts` (issues), `GameHost` (vérification des decks, déclaration, réessai), `serveur/src/tables.ts` et `serveur.ts` (ouverture, câblage au serveur central). Aucun changement de règles : `ENGINE_VERSION` inchangée. Rien de visible tant que la Campagne est cachée côté appli.
+Étape « parties au salon » du mode Campagne (`docs/connaissances/mode-progression.md`, barème dans `docs/progression-serveur.md`). Code : `LobbyConfig.campagne` et `IssueCampagne` / `GainCampagne` (`core/src/protocol.ts`), `host/src/campagne.ts` (issues), `GameHost` (vérification des decks, déclaration, réessai), `serveur/src/tables.ts` et `serveur.ts` (ouverture, câblage au serveur central). Aucun changement de règles : `ENGINE_VERSION` inchangée.
 
 ## Table de Campagne
 - Ouverte par `POST /api/tables {engine, campagne: true}` ; réponse `{…, campagne: true}`. Refusée (409) si le membre n'a pas choisi son préconstruit de départ. `GET /api/tables` et `TableInfo` portent `campagne`.
