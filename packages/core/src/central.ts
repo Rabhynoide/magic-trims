@@ -189,6 +189,8 @@ export interface OnlineTable {
   mine: boolean;
   /** Ce joueur y a une place (il peut la reprendre même si la partie a commencé). */
   seated: boolean;
+  /** Table de la Campagne (absent d'un serveur plus ancien : partie libre). */
+  campagne?: boolean;
 }
 
 /** État d'un membre du groupe (`GET /api/membres`) : en ligne, absent (appli inactive), en partie ou hors ligne. */
@@ -228,6 +230,8 @@ export interface CreatedTable {
   path: string;
   engine: number;
   protocol: number;
+  /** Table de Campagne (absent d'un serveur plus ancien). */
+  campagne?: boolean;
 }
 
 /** Adresse WebSocket d'une table du serveur en ligne (`https://` → `wss://`). */
@@ -353,9 +357,9 @@ export class CentralClient {
   }
 
   /** Ouvre une table sur le serveur en ligne ; on y entre ensuite avec `tableSocketUrl` et le jeton du groupe. */
-  createTable(): Promise<CreatedTable> {
+  createTable(campagne = false): Promise<CreatedTable> {
     // La version du moteur : le serveur refuse une appli qui ne joue pas les mêmes règles que lui.
-    return this.request("POST", "/api/tables", { engine: ENGINE_VERSION });
+    return this.request("POST", "/api/tables", { engine: ENGINE_VERSION, ...(campagne ? { campagne: true } : {}) });
   }
 
   /** Traductions du serveur modifiées depuis `since` (0 = toutes) : une page à la fois, `more` dit s'il en reste. */
