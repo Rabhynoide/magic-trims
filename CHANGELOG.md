@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne (cachée) : import d'une liste de deck avec cartes manquantes, éditions et préconstruits où les trouver, classés par nombre de cartes (PR 990).
 - Campagne (cachée) : section « Decks », decks construits avec la collection, recherche limitée aux cartes possédées, salon Campagne limité à ces decks (PR 989).
 - **Mode Campagne : 6 préconstruits de départ** : le choix du premier deck se fait parmi 6 decks de force proche (classement du bot), couleurs variées. Outillage de classement resserré (PR 988).
 - **Nouveau : mots-clés Dredge, Firebending, Provoke, Champion, Undaunted, Démonstration et rachat à coût composé** : Dredge remplace une pioche par le retour de la carte du cimetière (question posée au joueur), Firebending N donne du mana rouge gardé jusqu'à la fin du combat, Provoke oblige la créature visée à bloquer, Champion exile un autre permanent du type (ou sacrifie le champion) et le rend en partant, Undaunted réduit le coût par adversaire. +56 cartes Commander gérées (24 271 → 24 327). Moteur 256 (PR 987).
