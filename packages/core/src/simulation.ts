@@ -40,6 +40,8 @@ interface SimOptions {
   bots?: BotKind[];
   /** Temps de réflexion par décision des bots `evalue` et `recherche`, en millisecondes (défaut : celui de chaque bot). */
   botTimeMs?: number;
+  /** Temps de réflexion propre à chaque joueur (même ordre que `decks`), qui l'emporte sur `botTimeMs` : parties entre niveaux de difficulté différents (classement des bots). */
+  botTimesMs?: (number | undefined)[];
   /** Vérifie les invariants de l'état (`invariants.ts`) après chaque action ; la partie s'arrête à la première incohérence (benchmark de bots ; ralentit un peu). */
   checkInvariants?: boolean;
   /** Relève dans `result.stats` les effets laissés à la main et les cartes vues / jouées (benchmark de bots). */
@@ -145,7 +147,7 @@ export function playBotGame(options: SimOptions): SimGame {
       let action: GameAction | null;
       try {
         const kind = options.bots?.[ids.indexOf(id)] ?? "simple";
-        const timeMs = options.botTimeMs;
+        const timeMs = options.botTimesMs?.[ids.indexOf(id)] ?? options.botTimeMs;
         action =
           kind === "evalue" ? chooseEvaluatedAction(g, id, { timeMs })
           : kind === "recherche" ? chooseSearchAction(g, id, { timeMs })
