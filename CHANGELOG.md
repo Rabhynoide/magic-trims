@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Coûts supplémentaires de lancement : « A ou B », behold, blight, exil d'un permanent, « any number » ; 24 cartes gérées en plus, moteur 259 (PR 995).
 - Force et endurance de base : nouveau lecteur sujet / verbe / durée, Auras, Équipements et statiques conditionnels (« has base power and toughness », Turn to Frog, Gigantiform, Stasis Field…) ; 66 cartes de plus gérées, moteur 258 (PR 994).
 - **Campagne** : un joueur battu en partie (contre un bot ou entre joueurs) touche bien la pièce de défaite au lieu d'être compté en abandon à 0 ; raccourci discret et remise à zéro de la seule Campagne pour l'essai (PR 993).
 - **Nouveau : Sneak, Mayhem, Freerunning et Web-slinging** : lancer une carte pour son coût de sneak en renvoyant un attaquant non bloqué (elle arrive en attaque), depuis le cimetière si tu viens de la défausser (mayhem), après avoir touché un joueur avec un Assassin ou ton commandant (freerunning), ou en renvoyant une créature engagée (web-slinging). Le menu de la carte propose chaque coût, grisé quand la condition manque ; les bots les utilisent. +67 cartes Commander gérées (24 327 → 24 394). Moteur 257 (PR 992).
