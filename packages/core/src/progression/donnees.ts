@@ -15,6 +15,13 @@ export function cleNomCarte(nom: string): string {
   return (nom.split(" // ")[0] ?? nom).trim().toLowerCase();
 }
 
+const TERRAINS_DE_BASE = /^(snow-covered )?(plains|island|swamp|mountain|forest)$|^wastes$/i;
+
+/** Un terrain de base est gratuit : jamais en collection, jamais un doublon. */
+export function estTerrainDeBase(nom: string): boolean {
+  return TERRAINS_DE_BASE.test((nom.split(" // ")[0] ?? nom).trim());
+}
+
 export function indexerBoosters(donnees: DonneesBoosters): IndexBoosters {
   if (donnees.version !== 1) throw new Error(`Données de boosters en version ${donnees.version} : version 1 attendue`);
   const parCode = new Map<string, EditionBooster>();

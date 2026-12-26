@@ -2,6 +2,7 @@ import type { ResolvedDeck } from "./deck/resolve.js";
 import { ENGINE_VERSION } from "./engine-version.js";
 import type { SharedTranslations, TranslationStats, TranslationsPage } from "./translations.js";
 import type { GameHistoryEntry } from "./history.js";
+import type { CarteCollection } from "./progression/compte.js";
 import type { BugReportResult, BugReportUpload } from "./bug-report.js";
 
 /**
@@ -312,6 +313,29 @@ export class CentralClient {
   /** Propage la suppression d'un deck privé (la plus récente des deux dates gagne). */
   deleteMyDeck(id: string, updatedAt: number): Promise<{ applied: boolean; updatedAt: number }> {
     return this.request("DELETE", `/api/my-decks/${encodeURIComponent(id)}?updatedAt=${Math.round(updatedAt)}`);
+  }
+
+  /** Cartes de la collection de Campagne du compte (une ligne par carte précise : édition et numéro). */
+  campagneCollection(): Promise<CarteCollection[]> {
+    return this.request<{ cartes: CarteCollection[] }>("GET", "/api/campagne/collection", undefined, 30_000).then((r) => r.cartes);
+  }
+
+  /** Decks de Campagne du compte (sans leur contenu), suppressions comprises. */
+  listCampagneDecks(): Promise<AccountDeckInfo[]> {
+    return this.request<{ decks: AccountDeckInfo[] }>("GET", "/api/campagne/decks").then((r) => r.decks);
+  }
+
+  getCampagneDeck(id: string): Promise<AccountDeck> {
+    return this.request("GET", `/api/campagne/decks/${encodeURIComponent(id)}`, undefined, 30_000);
+  }
+
+  /** Enregistre un deck de Campagne ; refusé (422) si une carte n'est pas dans la collection. */
+  putCampagneDeck(deck: ShareDeckInput & { updatedAt: number }): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("PUT", `/api/campagne/decks/${encodeURIComponent(deck.id)}`, deck, 30_000);
+  }
+
+  deleteCampagneDeck(id: string, updatedAt: number): Promise<{ applied: boolean; updatedAt: number }> {
+    return this.request("DELETE", `/api/campagne/decks/${encodeURIComponent(id)}?updatedAt=${Math.round(updatedAt)}`);
   }
 
   /** Partage un deck (ou met à jour un deck déjà partagé par ce joueur). */

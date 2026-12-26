@@ -426,6 +426,15 @@ ipcMain.handle(
     central(() => syncAccountDecks(centralClient(conn), local)),
 );
 ipcMain.handle("central:listDecks", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDecks()));
+ipcMain.handle("central:campagneCollection", (_e, conn: CentralConnection) => central(() => centralClient(conn).campagneCollection()));
+ipcMain.handle("central:campagneListDecks", (_e, conn: CentralConnection) => central(() => centralClient(conn).listCampagneDecks()));
+ipcMain.handle("central:campagneGetDeck", (_e, conn: CentralConnection, id: string) => central(() => centralClient(conn).getCampagneDeck(id)));
+ipcMain.handle("central:campagnePutDeck", (_e, conn: CentralConnection, deck: ShareDeckInput & { updatedAt: number }) =>
+  central(() => centralClient(conn).putCampagneDeck(deck)),
+);
+ipcMain.handle("central:campagneDeleteDeck", (_e, conn: CentralConnection, id: string, updatedAt: number) =>
+  central(() => centralClient(conn).deleteCampagneDeck(id, updatedAt)),
+);
 ipcMain.handle("central:shareDeck", (_e, conn: CentralConnection, deck: ShareDeckInput) =>
   central(() => centralClient(conn).shareDeck(deck)),
 );

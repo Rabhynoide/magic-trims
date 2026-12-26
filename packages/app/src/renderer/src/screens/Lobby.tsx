@@ -34,6 +34,7 @@ import { BugReportButton } from "../components/BugReport";
 import { SleevePicker, SleeveThumb } from "../components/SleevePicker";
 import { deckSleeve } from "../sleeves";
 import { useCommunity } from "../community";
+import { useCampagneDecks } from "../campagne-decks";
 
 const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy", "supervillainRumble"];
 
@@ -42,8 +43,12 @@ export function Lobby() {
   const lobby = s.lobby!;
   const me = lobby.players.find((p) => p.id === s.playerId);
   const community = useCommunity();
-  const [decks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
-  const [selected, setSelected] = useState<string | null>(storage.getSelectedDeck());
+  // Table de Campagne : seuls les decks de Campagne (construits avec la collection) peuvent être choisis.
+  const campagne = lobby.config.campagne === true;
+  const prog = useCampagneDecks(campagne);
+  const [freeDecks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
+  const decks = campagne ? (prog.decks ?? []) : freeDecks;
+  const [selected, setSelected] = useState<string | null>(campagne ? null : storage.getSelectedDeck());
   const [importing, setImporting] = useState(false);
   const [picking, setPicking] = useState(false);
   const [botLevel, setBotLevel] = useState<BotLevel>("moyen");
@@ -87,7 +92,7 @@ export function Lobby() {
   };
 
   const chooseDeck = (id: string) => {
-    const deck = storage.getDecks().find((d) => d.id === id);
+    const deck = (campagne ? decks : storage.getDecks()).find((d) => d.id === id);
     if (!deck) return;
     if (!deckFullySupported(deck.deck)) {
       session.toast("Ce deck n'est pas géré à 100 % par le moteur : il ne peut pas être joué.");
@@ -99,7 +104,7 @@ export function Lobby() {
       return;
     }
     setSelected(id);
-    storage.setSelectedDeck(id);
+    if (!campagne) storage.setSelectedDeck(id);
     session.client?.setDeck(deck.deck);
     // Sleeve mémorisé pour ce deck ; null : le serveur prend celui de l'identité du commandant.
     session.client?.setSleeve(deckSleeve(id));
@@ -391,7 +396,7 @@ export function Lobby() {
             <button className={selectedDeck ? "" : "primary"} onClick={() => setPicking(true)}>
               {selectedDeck ? "Changer" : "Choisir un deck"}
             </button>
-            <button onClick={() => setImporting(true)}>Importer</button>
+            {!campagne && <button onClick={() => setImporting(true)}>Importer</button>}
           </div>
           )}
           {!random && selectedDeck && (
@@ -664,8 +669,10 @@ export function Lobby() {
 
       {picking && (
         <Modal title="Choisir mon deck" wide onClose={() => setPicking(false)}>
+          {campagne && prog.error && <p className="issue issue-warning">{prog.error}</p>}
           <DeckBrowser
             decks={decks}
+            {...(campagne ? { single: { label: "Mes decks de Campagne", empty: "Aucun deck de Campagne : construis-en un avec ta collection dans l'espace Campagne, section « Decks »." } } : {})}
             selectedId={selected}
             currentMode={config.mode}
             community={{

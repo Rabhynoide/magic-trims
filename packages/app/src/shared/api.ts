@@ -1,4 +1,7 @@
 import type {
+  AccountDeck,
+  AccountDeckInfo,
+  CarteCollection,
   AppVersion,
   BotLevel,
   GameAction,
@@ -68,6 +71,14 @@ export interface CentralApi {
     local: { decks: SyncLocalDeck[]; deletions: SyncLocalDeletion[] },
   ): Promise<CentralResult<DeckSyncResult>>;
   listDecks(conn: CentralConnection): Promise<CentralResult<SharedDeck[]>>;
+  /** Collection de Campagne du compte. */
+  campagneCollection(conn: CentralConnection): Promise<CentralResult<CarteCollection[]>>;
+  /** Decks de Campagne du compte (sans contenu, suppressions comprises). */
+  campagneListDecks(conn: CentralConnection): Promise<CentralResult<AccountDeckInfo[]>>;
+  campagneGetDeck(conn: CentralConnection, id: string): Promise<CentralResult<AccountDeck>>;
+  /** Enregistre un deck de Campagne ; le serveur refuse une carte absente de la collection (message clair dans `error`). */
+  campagnePutDeck(conn: CentralConnection, deck: ShareDeckInput & { updatedAt: number }): Promise<CentralResult<{ applied: boolean; updatedAt: number }>>;
+  campagneDeleteDeck(conn: CentralConnection, id: string, updatedAt: number): Promise<CentralResult<{ applied: boolean; updatedAt: number }>>;
   shareDeck(conn: CentralConnection, deck: ShareDeckInput): Promise<CentralResult<SharedDeck>>;
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
   /**

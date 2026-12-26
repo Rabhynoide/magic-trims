@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { OnlineTables } from "../components/OnlineTables";
 import { useCommunity } from "../community";
+import { CampagneDecks } from "../components/CampagneDecks";
 import { storage } from "../storage";
 
 /** Sections prévues de la Campagne ; chaque écran arrive dans un lot séparé. */
@@ -57,6 +58,8 @@ export function Campagne() {
               ) : (
                 <p className="hint">Connexion au groupe en cours…</p>
               )
+            ) : section === "decks" ? (
+              <CampagneDecks />
             ) : (
               <p className="hint">Cet écran arrive bientôt.</p>
             )}

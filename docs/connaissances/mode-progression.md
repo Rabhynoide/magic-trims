@@ -12,7 +12,7 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 | Serveur central : collection, pièces, boutique, tirage côté serveur | **Faite** (`docs/progression-serveur.md`) |
 | Parties campagne au salon, résultat déclaré (bots, égalité, abandon) | **Faite** côté hôte/serveur (`docs/progression-parties.md`) ; interface : à brancher (section « Parties » de l'appli) |
 | Interface : deux espaces Campagne / Partie libre, boutique, collection | À faire |
-| Éditeur de deck limité à la collection | À faire |
+| Éditeur de deck limité à la collection | **Fait** (section « Decks » de l'espace Campagne, salon Campagne : decks de Campagne seulement) ; import d'une liste avec cartes manquantes : à faire |
 | Elo et classement | À faire |
 | Renommage « campagne » → « benchmark » (bots) ; classement des préconstruits ; bot amélioré | À faire |
 
@@ -27,3 +27,10 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 - `packages/app/src/renderer/src/espaces.ts` : interrupteur unique `CAMPAGNE_OUVERTE_A_TOUS` (false tant que la Campagne n'est pas jouable). Pour tester en local : `localStorage.setItem("magic-trims.campagne", "1")` puis relancer.
 - `screens/Accueil.tsx` : si l'interrupteur est éteint, rend l'ancien `Home` sans aucun sélecteur ; sinon onglets « Partie libre » / « Campagne » (dernier espace mémorisé).
 - `screens/Campagne.tsx` : structure d'accueil (Départ, Collection, Boutique, Decks, Parties, Classement), écrans vides à remplir ; « Connexion requise » sans serveur central. Les decks de la Campagne ne passent pas par `storage.getDecks()` (Partie libre).
+
+## Decks de Campagne (interface)
+- `core/src/progression/collection.ts` : `clesPossedees`, `estPossedee`, `cartesAbsentes` (même règle que le serveur : nom de face avant en minuscules, n'importe quelle impression, terrains de base gratuits).
+- `app/renderer/src/campagne-decks.ts` (`useCampagneDecks`) charge collection et decks par IPC (`central:campagne*`, `CentralClient.campagne*` / `*CampagneDeck`) ; rien n'est gardé dans les decks de la Partie libre.
+- `components/CampagneDecks.tsx` : liste (`DeckBrowser` avec `single`, hauteur des lignes inchangée) + `DeckBuilder` avec la prop `campagne` : la recherche masque les cartes hors collection (case « Ma collection seulement » ; jusqu'à 8 pages Scryfall enchaînées d'office), l'ajout d'une carte absente est refusé, « À corriger » les liste, l'enregistrement passe par `PUT /api/campagne/decks/:id` (pas de brouillon local).
+- `Lobby.tsx` : à une table `config.campagne`, seuls les decks de Campagne se choisissent (pas d'import ni de communauté, pas de mémorisation du dernier deck).
+- Test : `packages/app/e2e/campagne-decks.spec.ts` (faux serveur par IPC).
