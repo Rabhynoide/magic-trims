@@ -360,11 +360,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, ...(word === "tapped" ? { tapped: true } : { color: COLORS[word]! }) } };
     s = c.s = m[1]!;
   }
-  // Prismatic Ending, Exert Influence (converge) : « Exile target nonland permanent if its mana value is less than or equal to Q » (608.2b : la valeur à la résolution).
-  if ((m = /^((?:destroy|exile|gain control of) target [^,]+?) if its (mana value|power) is less than or equal to (.+)$/i.exec(s))) {
-    const q = quantityOf(m[3]!, -1);
-    if (q !== null && typeof q !== "number") {
-      c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, maxStat: { stat: m[2]!.toLowerCase() === "power" ? "power" : "manaValue", amount: q } } };
+  // Prismatic Ending, Exert Influence (converge), Ghastly Demise, Dispersal Shield : « Exile target nonland permanent if its mana value is less than or equal to Q »
+  // (608.2b : la valeur de la cible à la résolution, comparée à la quantité).
+  if ((m = /^((?:you may )?(?:destroy|exile|gain control of|return|put|counter) target [^,]+?) if (?:its|that (?:creature|permanent|card|spell|artifact)'s) (mana value|power|toughness) is (less than or equal to|less than|greater than or equal to|greater than|equal to) (.+)$/i.exec(s))) {
+    const q = quantityOf(m[4]!, -1);
+    if (q !== null && typeof q !== "number" && !/\b(?:sacrificed|that|their)\b/i.test(m[4]!)) {
+      const stat = m[2]!.toLowerCase();
+      const cmp = ({ "less than or equal to": "le", "less than": "lt", "greater than or equal to": "ge", "greater than": "gt", "equal to": "eq" } as Record<string, "le" | "lt" | "ge" | "gt" | "eq">)[m[3]!.toLowerCase()]!;
+      c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, maxStat: { stat: stat === "power" ? "power" : stat === "toughness" ? "toughness" : "manaValue", ...(cmp === "le" ? {} : { cmp }), amount: q } } };
       s = c.s = m[1]!;
     }
   }

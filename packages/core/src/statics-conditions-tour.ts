@@ -93,6 +93,11 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if (/^you(?:'ve| have) drawn more than one card this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "drawnThisTurn", min: 2 };
   if (/^you(?:'ve| have) activated a loyalty ability this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "loyaltyActivatedThisTurn", min: 1 };
   if ((m = /^you have exactly (\w+) life$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "life", min: nombre(m[1]!)!, max: nombre(m[1]!)! };
+  // Bhaal, Bane, Myrkul : « your life total is less than or equal to half your starting life total » ; Path of Bravery : « … greater than or equal to your starting life total ».
+  if (/^your life total is less than or equal to half your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "atMostHalfStartingLife", min: 1 };
+  if (/^your life total is (?:greater than or equal to|at least) your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: 0 };
+  if (/^your life total is less than your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", max: -1 };
+  if (/^your life total is greater than your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: 1 };
   if ((m = /^you have at least (\d+) life more than your starting life total$/i.exec(t))) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: parseInt(m[1]!, 10) };
   if ((m = /^you have (\w+) or more cards in your library$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "library", min: nombre(m[1]!)! };
   if ((m = /^(a|each) player has (\w+) or (fewer|less|more) (life|cards? in hand)$/i.exec(t)) && nombre(m[2]!) !== undefined) {
