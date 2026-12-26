@@ -6,6 +6,10 @@ import type {
   PlayerId,
   CardData,
   CardSearchPage,
+  CarteCollection,
+  CatalogueBoutique,
+  EtatCampagne,
+  ResultatAchat,
   CardSearchRequest,
   CentralConnection,
   CentralDiscordAuth,
@@ -87,6 +91,15 @@ export interface CentralApi {
   createTable(conn: CentralConnection): Promise<CentralResult<CreatedTable>>;
   /** Avancement de la récupération des traductions du serveur (pages reçues sur le total estimé). */
   onTranslationsProgress(listener: (progress: TranslationsProgress) => void): () => void;
+  /** Mode Campagne : pièces et tarifs du joueur. */
+  campagneEtat(conn: CentralConnection): Promise<CentralResult<EtatCampagne>>;
+  campagneCollection(conn: CentralConnection): Promise<CentralResult<CarteCollection[]>>;
+  campagneBoutique(conn: CentralConnection): Promise<CentralResult<CatalogueBoutique>>;
+  /** Les achats portent un `opId` choisi par l'appli : le renvoyer après une coupure ne débite jamais deux fois. */
+  campagneDepart(conn: CentralConnection, opId: string, preconId: string): Promise<CentralResult<ResultatAchat>>;
+  campagneAcheterBooster(conn: CentralConnection, opId: string, edition?: string): Promise<CentralResult<ResultatAchat>>;
+  campagneAcheterCarte(conn: CentralConnection, opId: string, nom: string, edition: string, numero: string): Promise<CentralResult<ResultatAchat>>;
+  campagneAcheterPrecon(conn: CentralConnection, opId: string, preconId: string): Promise<CentralResult<ResultatAchat>>;
   /** Journal complet d'une partie de l'historique (pour la revoir). */
   gameLog(conn: CentralConnection, id: string): Promise<CentralResult<GameLogFile>>;
   /** Demande où enregistrer le journal d'une partie puis l'écrit ; renvoie le chemin (`null` : annulé). */
@@ -181,6 +194,8 @@ export interface MagicApi {
   searchCards(query: string): Promise<CardData[]>;
   /** Une page de la recherche de l'éditeur de deck (nom cherché aussi dans la langue du joueur). */
   searchCardsPage(request: CardSearchRequest): Promise<CardSearchPage>;
+  /** Toutes les impressions d'une édition (code Scryfall), pour le classeur de la Campagne. */
+  editionCards(code: string): Promise<CardData[]>;
   /** Toutes les éditions d'une carte, les plus récentes d'abord. */
   cardPrints(oracleId: string): Promise<CardData[]>;
   /** Cherche les cartes imprimées dans une langue (`null` : on garde l'anglais). */

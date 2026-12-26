@@ -3711,3 +3711,298 @@ textarea:focus {
 .builder-basics input {
   width: 64px;
 }
+
+/* ───────────── Campagne : départ, boutique, ouverture de booster, collection ───────────── */
+.camp-solde {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: flex-end;
+  font-size: 15px;
+}
+.camp-solde span {
+  color: var(--text-dim);
+}
+.camp-alerte {
+  border: 1px solid var(--danger, #c0504d);
+  background: color-mix(in srgb, var(--danger, #c0504d) 12%, transparent);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+.camp-alerte p {
+  margin: 0 0 6px;
+}
+.camp-confirmer {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+.camp-precons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.camp-precon {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.camp-precon h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+.camp-precon button {
+  margin-top: auto;
+}
+.camp-precon-images {
+  display: flex;
+  gap: 4px;
+  min-height: 60px;
+}
+.camp-precon-images img {
+  width: 100%;
+  min-width: 0;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.camp-boosters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.camp-offre {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.camp-offre h4 {
+  margin: 0;
+}
+.camp-offre select {
+  width: 100%;
+}
+.camp-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 8px 0;
+}
+.camp-tuile {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  aspect-ratio: 488 / 680;
+  overflow: hidden;
+  cursor: default;
+  color: var(--text);
+}
+button.camp-tuile {
+  cursor: pointer;
+}
+button.camp-tuile:hover {
+  border-color: var(--accent);
+}
+.camp-tuile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.camp-tuile.grisee img,
+.camp-tuile.grisee .camp-tuile-nom {
+  filter: grayscale(1) brightness(0.45);
+}
+.camp-tuile-nom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 8px;
+  text-align: center;
+  font-size: 13px;
+}
+.camp-tuile.rarete-r {
+  border-color: #b8923a;
+}
+.camp-tuile.rarete-m {
+  border-color: #d2562b;
+}
+.camp-marque {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+}
+.camp-marque.nouveau {
+  background: #2e8b57;
+}
+.camp-marque.doublon {
+  background: #8a6d1d;
+}
+.camp-tuile.revele {
+  opacity: 0;
+  animation: camp-revele 0.45s ease-out forwards;
+}
+@keyframes camp-revele {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.camp-ouverture,
+.camp-detail {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.camp-ouverture-corps {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  max-width: 1100px;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+.camp-ouverture-entete h2 {
+  margin: 0;
+}
+.camp-ouverture-pied {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: -16px;
+  background: var(--bg-elevated);
+  padding: 8px 0;
+}
+.camp-editions {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px;
+}
+.camp-edition {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  text-align: left;
+  padding: 8px 10px;
+}
+.camp-edition-nom {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.camp-edition .camp-barre {
+  grid-column: 1 / -1;
+}
+.camp-edition-compte {
+  font-size: 13px;
+  color: var(--text-dim);
+  text-align: right;
+}
+.camp-barre {
+  display: inline-block;
+  min-width: 80px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+  vertical-align: middle;
+}
+.camp-barre span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.camp-filtres {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 8px 0;
+}
+.camp-pastilles {
+  display: inline-flex;
+  gap: 2px;
+}
+.camp-pastille {
+  min-width: 28px;
+  padding: 3px 6px;
+}
+.camp-pastille.actif {
+  background: var(--accent);
+  color: #fff;
+}
+.camp-classeur-titre {
+  margin: 0;
+}
+.camp-detail-corps {
+  position: relative;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  max-width: 900px;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(200px, 340px) 1fr;
+  gap: 16px;
+}
+.camp-detail-image img {
+  width: 100%;
+  border-radius: 12px;
+}
+.camp-detail-fermer {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.camp-trouver {
+  padding-left: 18px;
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .camp-tuile.revele {
+    animation: none;
+    opacity: 1;
+  }
+}
