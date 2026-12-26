@@ -119,7 +119,11 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await page.getByTestId("acheter-booster-choisi").click();
     await expect(page.getByTestId("ouverture")).toBeVisible();
     await expect(page.getByTestId("carte-ouverte").first()).toBeVisible();
-    await expect(page.getByTestId("solde")).toContainText("1050");
+    // 1 200 − 150 = 1 050, plus les pièces rendues pour les doublons du booster (tirage aléatoire).
+    await expect
+      .poll(async () => Number(((await page.getByTestId("solde").innerText()).match(/Pièces\s+([\d\s  .]+)/)?.[1] ?? "").replace(/\D/g, "")))
+      .toBeGreaterThanOrEqual(1050);
+    expect(Number((await page.getByTestId("solde").innerText()).match(/Pièces\s+([\d\s  .]+)/)![1]!.replace(/\D/g, ""))).toBeLessThanOrEqual(1050 + 20 * 40);
     await attendreImages(page, "[data-testid=ouverture]");
     await capture(page, "4-ouverture-booster");
     await page.getByTestId("ouverture-fermer").click();

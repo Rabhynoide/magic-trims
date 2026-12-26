@@ -82,6 +82,8 @@ const json = (status: number, body: unknown) =>
 
 /** Phrase à envoyer à `/api/admin/reset` pour effacer toutes les données. */
 export const RESET_CONFIRMATION = "EFFACER TOUTES LES DONNEES";
+/** Phrase à envoyer à `/api/admin/reset-campagne` pour effacer seulement les données de la Campagne. */
+export const RESET_CAMPAGNE_CONFIRMATION = "EFFACER LA CAMPAGNE";
 
 export type CentralHandler = (request: Request, clientIp?: string) => Promise<Response>;
 
@@ -117,6 +119,14 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       const body = await readJson(request);
       if (body.confirm !== RESET_CONFIRMATION) throw new HttpError(400, `Confirmation absente : envoie « ${RESET_CONFIRMATION} ».`);
       store.reset();
+      return json(200, { reset: true });
+    }
+
+    if (path === "/api/admin/reset-campagne" && method === "POST") {
+      requireAdmin(request);
+      const body = await readJson(request);
+      if (body.confirm !== RESET_CAMPAGNE_CONFIRMATION) throw new HttpError(400, `Confirmation absente : envoie « ${RESET_CAMPAGNE_CONFIRMATION} ».`);
+      store.resetCampagne();
       return json(200, { reset: true });
     }
 

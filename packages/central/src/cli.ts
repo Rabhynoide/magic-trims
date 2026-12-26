@@ -6,6 +6,7 @@
  *   npm run central -- nouveau-groupe "Les amis" --serveur-discord ID [--role-discord ID] --distant … --cle CLE
  *   npm run central -- lier-discord "Les amis" --serveur-discord ID [--role-discord ID] --distant … --cle CLE
  *   npm run central -- reinitialiser --oui --distant … --cle CLE      efface TOUTES les données
+ *   npm run central -- reinitialiser-campagne --oui --distant … --cle CLE   efface seulement la Campagne (collection, pièces, Elo, decks de Campagne)
  *
  * Essai local sur ce PC (DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET exigés) :
  *   npm run central                        démarre un serveur sur ce PC (port 47475)
@@ -16,7 +17,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { CENTRAL_DEFAULT_PORT, normalizeCentralUrl } from "@magic-trims/core";
-import { RESET_CONFIRMATION } from "./handler.js";
+import { RESET_CAMPAGNE_CONFIRMATION, RESET_CONFIRMATION } from "./handler.js";
 import { CentralStore, type GroupInfo } from "./store.js";
 
 // Chargé seulement pour la base locale : `node:sqlite` affiche un avertissement inutile sinon.
@@ -64,7 +65,7 @@ const needGuild = () => {
   return guildId;
 };
 
-if (command === "groupes" || command === "nouveau-groupe" || command === "lier-discord" || command === "reinitialiser") {
+if (command === "groupes" || command === "nouveau-groupe" || command === "lier-discord" || command === "reinitialiser" || command === "reinitialiser-campagne") {
   try {
     if (command === "reinitialiser") {
       if (!confirmed) {
@@ -79,6 +80,19 @@ if (command === "groupes" || command === "nouveau-groupe" || command === "lier-d
         });
       }
       console.log("Données effacées. Recrée le groupe : nouveau-groupe \"Nom\" --serveur-discord <ID>.");
+    } else if (command === "reinitialiser-campagne") {
+      if (!confirmed) {
+        throw new Error("Cette commande efface les données de la Campagne (collection, pièces, Elo, decks de Campagne) de TOUS les joueurs. La Partie libre n'est pas touchée. Relance-la avec --oui pour confirmer.");
+      }
+      if (remote) await admin("POST", { confirm: RESET_CAMPAGNE_CONFIRMATION }, "reset-campagne");
+      else {
+        await local().then(({ nodeSql }) => {
+          const sql = nodeSql(dbPath);
+          new CentralStore(sql).resetCampagne();
+          sql.close();
+        });
+      }
+      console.log("Campagne remise à zéro. Les groupes, les comptes et la Partie libre n'ont pas changé.");
     } else if (command === "lier-discord") {
       const ref = rest.join(" ");
       if (!ref) throw new Error("Indique le groupe (nom).");
@@ -123,7 +137,7 @@ if (command === "groupes" || command === "nouveau-groupe" || command === "lier-d
     process.exit(1);
   }
 } else if (command) {
-  console.error(`Commande inconnue : ${command}. Commandes : groupes, nouveau-groupe <nom>, lier-discord <groupe>, reinitialiser --oui.`);
+  console.error(`Commande inconnue : ${command}. Commandes : groupes, nouveau-groupe <nom>, lier-discord <groupe>, reinitialiser --oui, reinitialiser-campagne --oui.`);
   process.exit(1);
 }
 
