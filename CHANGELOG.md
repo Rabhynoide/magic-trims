@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Mode Campagne : outil de classement de la force** : `scripts/bots/classement.mts` classe les préconstruits 100 % auto (taux de victoire avec marge d'incertitude, decks de départ proposés) et donne un Elo aux quatre niveaux du bot. Outillage seulement (PR 980).
 - Mode Progression, étape 1 (rien de visible encore) : données et tirage des boosters réels de 172 éditions, avec chance d'exclusive de préconstruit et recherche « où trouver une carte » (PR 979).
 - Les parties de bots de test s'appellent désormais « benchmark » (le nom « Campagne » est réservé au futur mode de progression) ; aucun changement pour les joueurs (PR 978).
 - Coûts alternatifs conditionnels : les pièges (Archive Trap, Arrow Volley Trap…), Gush, Daze, Snag, Fireblast, Sunscour, Hand of Emrakul, les Shoals, les Bringers et les Borderposts se lancent à leur coût alternatif (cartes à renvoyer, défausser, exiler ou sacrifier, PV, mana) ; 70 cartes de plus gérées (PR 977).
