@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Interface de la Campagne (encore cachée) : section « Parties » et pièces gagnées à l'écran de fin. (PR 985)
 - Les parties Campagne sont possibles sur les tables du serveur en ligne : decks vérifiés contre la collection, résultat déclaré et gains versés, sans interface (PR 984). Détail des cas limites : `docs/progression-parties.md`. (PR 984)
 - Dégâts au joueur ou contrôleur lié : contrôleur d'un terrain, créature attaquée (Hellrider), condition sur la cible (infect, Spirit, terrain non de base) ; 23 cartes de plus gérées, 24 271 au total (PR 983)
 - Mode Campagne, étape serveur (rien de visible encore) : collection, pièces, boutique (boosters, cartes, préconstruits), départ et versement des gains côté serveur central, avec decks de campagne limités à la collection. (PR 981)
