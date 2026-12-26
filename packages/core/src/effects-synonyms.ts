@@ -53,7 +53,7 @@ export const LINE_SYNONYMS: Synonym[] = [
   {
     // Turncoat Kunoichi : « choose target creature an opponent controls. Exile that creature until ~ leaves the battlefield. … instead exile the chosen creature. » = « exile target creature … until … ».
     id: "choisir-cible-puis-exiler",
-    example: "When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield.",
+    example: "When this creature enters, choose target creature an opponent controls. Exile that creature until this creature leaves the battlefield. If this creature's sneak cost was paid, instead exile the chosen creature.",
     from: /^(When [^,."]+ enters), choose (target [^.,"]+)\. Exile that creature until (~|this creature) leaves the battlefield\.( If (?:~|this creature)'s \w+ cost was paid, instead exile) the chosen creature\.$/i,
     to: "$1, exile $2 until $3 leaves the battlefield.$4 that creature.",
     force: true,
