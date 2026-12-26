@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Campagne : Elo des niveaux de bot mesuré** : facile 600, moyen 1000, difficile 1090, expert 1115 (mesure de 150 parties). Difficile et Expert sont presque au même niveau (PR 998).
+- **Bloquer plusieurs attaquants** : les créatures qui « peuvent bloquer une créature supplémentaire » ou « n'importe quel nombre de créatures » (Palace Guard, Two-Headed Dragon, High Ground, Avatar of Hope…) le font vraiment, et leur joueur répartit leurs blessures entre les attaquants bloqués. 38 cartes gérées en plus. Moteur 261 (PR 997).
+- **Correctif : « quand cette créature bloque une créature »** : l'effet touche l'attaquant bloqué et non le bloqueur (Wall of Frost, Infernal Medusa, Wall of Tears…) (PR 997).
 - Coûts supplémentaires facultatifs des sorts (« if the additional cost was paid », preuves, behold, Collaboration) : 26 cartes gérées en plus, moteur 260 (PR 996).
 - Coûts supplémentaires de lancement : « A ou B », behold, blight, exil d'un permanent, « any number » ; 24 cartes gérées en plus, moteur 259 (PR 995).
 - Force et endurance de base : nouveau lecteur sujet / verbe / durée, Auras, Équipements et statiques conditionnels (« has base power and toughness », Turn to Frog, Gigantiform, Stasis Field…) ; 66 cartes de plus gérées, moteur 258 (PR 994).
