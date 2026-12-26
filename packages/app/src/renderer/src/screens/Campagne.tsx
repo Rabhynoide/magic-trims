@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { OnlineTables } from "../components/OnlineTables";
+import { useCommunity } from "../community";
 import { storage } from "../storage";
 
 /** Sections prévues de la Campagne ; chaque écran arrive dans un lot séparé. */
@@ -15,6 +17,7 @@ const SECTIONS = [
 export function Campagne() {
   const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("depart");
   const connecte = storage.getCentral() !== null;
+  const community = useCommunity();
   const courante = SECTIONS.find((x) => x.id === section)!;
   return (
     <div className="home" data-testid="espace-campagne-contenu">
@@ -42,7 +45,21 @@ export function Campagne() {
           <section className="panel">
             <h2>{courante.titre}</h2>
             <p className="hint">{courante.texte}</p>
-            <p className="hint">Cet écran arrive bientôt.</p>
+            {section === "parties" ? (
+              community.status === "ok" ? (
+                <>
+                  <OnlineTables community={community} campagne />
+                  <p className="hint">
+                    Tes decks doivent venir de ta collection : le serveur vérifie chaque deck. Les gains (pièces) sont versés à la fin de la partie,
+                    contre des bots comme entre joueurs ; abandonner ne rapporte rien.
+                  </p>
+                </>
+              ) : (
+                <p className="hint">Connexion au groupe en cours…</p>
+              )
+            ) : (
+              <p className="hint">Cet écran arrive bientôt.</p>
+            )}
           </section>
         </>
       )}

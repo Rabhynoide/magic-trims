@@ -84,7 +84,7 @@ export interface CentralApi {
   /** Signale la présence du membre et rend les membres du groupe avec leur état (serveur maison). */
   heartbeatMembers(conn: CentralConnection, active: boolean): Promise<CentralResult<OnlineMembers>>;
   /** Ouvre la table du membre (ou rend celle qu'il a déjà) ; on y entre ensuite avec `session.joinOnlineTable`. */
-  createTable(conn: CentralConnection): Promise<CentralResult<CreatedTable>>;
+  createTable(conn: CentralConnection, campagne?: boolean): Promise<CentralResult<CreatedTable>>;
   /** Avancement de la récupération des traductions du serveur (pages reçues sur le total estimé). */
   onTranslationsProgress(listener: (progress: TranslationsProgress) => void): () => void;
   /** Journal complet d'une partie de l'historique (pour la revoir). */

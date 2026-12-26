@@ -38,7 +38,7 @@ const api: MagicApi = {
     listGames: (conn) => ipcRenderer.invoke("central:listGames", conn),
     listTables: (conn) => ipcRenderer.invoke("central:listTables", conn),
     heartbeatMembers: (conn, active) => ipcRenderer.invoke("central:heartbeatMembers", conn, active),
-    createTable: (conn) => ipcRenderer.invoke("central:createTable", conn),
+    createTable: (conn, campagne) => ipcRenderer.invoke("central:createTable", conn, campagne),
     onTranslationsProgress: (listener) => {
       const handler = (_e: unknown, progress: TranslationsProgress) => listener(progress);
       ipcRenderer.on("central:translationsProgress", handler);

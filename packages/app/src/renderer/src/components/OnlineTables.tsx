@@ -11,7 +11,8 @@ const REFRESH_MS = 10_000;
  * Le bloc n'apparaît que si le serveur du groupe héberge des tables (sinon réponse 404, par exemple
  * l'essai local de `npm run central`) ; le solo hors ligne contre des bots reste plus bas.
  */
-export function OnlineTables(props: { community: Community }) {
+export function OnlineTables(props: { community: Community; campagne?: boolean }) {
+  const campagne = props.campagne === true;
   const settings = props.community.settings;
   const [data, setData] = useState<OnlineTableList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +44,10 @@ export function OnlineTables(props: { community: Community }) {
 
   if (!settings || unavailable) return null;
 
-  const mine = data?.tables.find((t) => t.mine && !t.finished);
+  // Chaque espace ne montre que ses tables (Campagne / Partie libre).
+  const ici = (t: { campagne?: boolean }) => (t.campagne === true) === campagne;
+  const mine = data?.tables.find((t) => t.mine && !t.finished && ici(t));
+  const autreType = data?.tables.find((t) => t.mine && !t.finished && !ici(t));
   const enter = async (id: string) => {
     setBusy(true);
     try {
@@ -64,14 +68,14 @@ export function OnlineTables(props: { community: Community }) {
     if (!window.magic) return;
     setBusy(true);
     try {
-      const r = await window.magic.central.createTable(settings);
+      const r = await window.magic.central.createTable(settings, campagne);
       if (!r.ok) return session.toast(r.error);
       await session.joinOnlineTable(r.value.id);
     } finally {
       setBusy(false);
     }
   };
-  const visible = (data?.tables ?? []).filter((t) => !t.finished);
+  const visible = (data?.tables ?? []).filter((t) => !t.finished && ici(t));
   // Lot 6 : une appli d'une autre version des règles que le serveur ne joue pas en ligne ; pendant une mise à
   // jour en attente, plus de nouvelle table (le serveur refuse aussi : ces messages évitent l'essai inutile).
   const serverEngine = data?.engine;
@@ -86,7 +90,7 @@ export function OnlineTables(props: { community: Community }) {
   return (
     <div className="play-block" data-testid="tables-en-ligne">
       <div className="panel-title">
-        <h3>Tables en ligne du groupe</h3>
+        <h3>{campagne ? "Parties de Campagne du groupe" : "Tables en ligne du groupe"}</h3>
         <button className="link" onClick={load}>
           Actualiser
         </button>
@@ -128,11 +132,11 @@ export function OnlineTables(props: { community: Community }) {
       {data && (
         <div className="row">
           <button
-            disabled={busy || !!versionProblem || (!mine && (!!maintenance || data.tables.filter((t) => !t.finished).length >= data.max))}
-            title={mine ? "Tu as déjà une table ouverte" : undefined}
+            disabled={busy || !!versionProblem || (!mine && !!autreType) || (!mine && (!!maintenance || data.tables.filter((t) => !t.finished).length >= data.max))}
+            title={mine ? "Tu as déjà une table ouverte" : autreType ? "Tu as déjà une table ouverte dans l'autre espace" : undefined}
             onClick={() => void create()}
           >
-            {mine ? "Retourner à ma table" : "Créer une table en ligne"}
+            {mine ? "Retourner à ma table" : campagne ? "Créer une partie de Campagne" : "Créer une table en ligne"}
           </button>
           <span className="hint">
             {data.tables.filter((t) => !t.finished).length}/{data.max} tables ouvertes sur le serveur
