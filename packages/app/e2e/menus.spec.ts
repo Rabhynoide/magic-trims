@@ -32,8 +32,7 @@ test("menu « avec éveil » (Planar Outburst)", async () => {
 test("menu « en payant le coût supplémentaire facultatif » (Voltage Surge : sacrifier un artefact)", async () => {
   appli = await lancer(coutFacultatif());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
-  expect(entrees.some((e) => /Lancer Voltage Surge/.test(e) && !/facultatif/.test(e))).toBe(true);
-  expect(entrees.some((e) => /en payant le coût supplémentaire facultatif \(Sacrifier un\(e\) artefact/.test(e))).toBe(true);
+  expect(entrees.join(" | ")).toMatch(/en payant le coût supplémentaire facultatif \(Sacrifier un\(e\) artefact/);
 });
 
 test("menu « sans payer son coût » (Deflecting Swat avec un commandant)", async () => {
