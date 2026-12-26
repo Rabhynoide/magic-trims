@@ -138,6 +138,13 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     expect(Number((await page.getByTestId("solde").innerText()).match(/Pièces\s+([\d\s  .]+)/)![1]!.replace(/\D/g, ""))).toBeLessThanOrEqual(1050 + 20 * 40);
     await attendreImages(page, "[data-testid=ouverture]");
     await capture(page, "4-ouverture-booster");
+    // Survol d'une carte du booster : elle s'affiche en grand, et disparaît quand la souris la quitte.
+    await expect(page.getByTestId("carte-ouverte").first().locator("img")).toBeVisible({ timeout: 90_000 });
+    await page.getByTestId("carte-ouverte").first().hover();
+    await expect(page.locator(".card-zoom")).toBeVisible();
+    await capture(page, "4b-ouverture-zoom");
+    await page.getByTestId("ouverture-bilan").hover();
+    await expect(page.locator(".card-zoom")).toHaveCount(0);
     await page.getByTestId("ouverture-fermer").click();
 
     // Collection : vue d'ensemble puis classeur de l'édition.

@@ -47,6 +47,7 @@ export function Ouverture(props: { resultat: ResultatAchat; demande: Demande | n
               pieces={c.pieces}
               delai={anime ? i * DELAI_CARTE_MS : undefined}
               testid="carte-ouverte"
+              zoomable
             />
           ))}
         </div>
