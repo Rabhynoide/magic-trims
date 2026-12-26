@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne : ton préconstruit de départ apparaît désormais dans tes decks et peut être joué (PR 1002).
+- Campagne : « Ajouter un bot » lui donne un préconstruit au hasard, sans rien à choisir (PR 1002).
 - Campagne : avant de choisir ton deck de départ (ou d'en acheter un), « Voir les cartes » montre son contenu et le commandant s'agrandit au survol (PR 1001).
 - Correctif : l'ouverture de la liste d'un préconstruit ne prend plus plusieurs minutes (PR 1001).
 - Outil : duels entre l'ancien et le nouveau bot, à calculs fixes, pour mesurer plus vite si un changement le rend meilleur (PR 1000).
