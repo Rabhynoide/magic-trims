@@ -40,6 +40,7 @@ import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireCiblesEnNombre } from "./cibles-en-nombre.js";
 import { lireFaceAFace } from "./face-a-face.js";
 import { lireEnPlus } from "./en-plus.js";
+import { lireCibleDuJoueur, lireTantQue } from "./tant-que.js";
 import { lireRestrictionsSuite } from "./restrictions-suite.js";
 import { lireTypeAuChoix, lireTypesCreature } from "./types-creature.js";
 import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
@@ -50,6 +51,8 @@ const autresLecteurs = () => LECTEURS.filter((l) => l !== lireTypes && l !== lir
 export const lireFace: Lecteur = lireFaceAFace(() => LECTEURS);
 const lireTypes: Lecteur = lireTypesCreature(autresLecteurs);
 const lirePlus: Lecteur = lireEnPlus(() => LECTEURS.filter((l) => l !== lirePlus));
+const lireDurees: Lecteur = lireTantQue(() => LECTEURS.filter((l) => l !== lireDurees));
+const lireCibleJoueur: Lecteur = lireCibleDuJoueur(() => LECTEURS.filter((l) => l !== lireCibleJoueur));
 const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
 
 export const LECTEURS: Lecteur[] = [
@@ -92,5 +95,7 @@ export const LECTEURS: Lecteur[] = [
   lireCiblesEnNombre,
   lireRestrictionsSuite,
   lirePlus,
+  lireDurees,
+  lireCibleJoueur,
   lireContresortsDernierRecours,
 ];

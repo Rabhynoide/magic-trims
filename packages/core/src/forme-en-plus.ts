@@ -9,7 +9,7 @@ import { RE_EN_PLUS } from "./motifs-phrases.js";
 import { capacitesLisibles } from "./effects-helpers.js";
 import { knownKeyword } from "./effects-support.js";
 import type { CountSpec } from "./statics-types.js";
-import { keywordList } from "./text.js";
+import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, keywordList } from "./text.js";
 import { parsePermanentAbilities } from "./triggers.js";
 
 /** « quantité » : le X défini par « where X is … » (`devientEnPlus.xDe`). */
@@ -34,11 +34,13 @@ export interface FormeEnPlus {
   /** Capacités données, en texte (« Equip {2} », « When this creature dies, … »). */
   abilities?: string[];
   perdTout?: true;
+  /** « is an Island », « loses all land types and abilities » (vide) : ces types de terrain remplacent les siens (305.7), couche 4. */
+  terrain?: string[];
 }
 
 const COULEUR = "white|blue|black|red|green|colorless";
 const TYPES = new Set(["artifact", "creature", "enchantment", "land"]);
-const SUITE_DE_PREDICAT = "gets?|gains?|has|have|is|are|becomes?|loses?|it's|they're";
+const SUITE_DE_PREDICAT = "gets?|gains?|has|have|is|are|becomes?|loses?|it's|they're|can't";
 
 const lettres = (texte: string): string[] => texte.split(/,? and |, | /).filter((w) => w && w !== "colorless").map((w) => COLORS[w]!);
 
@@ -65,8 +67,8 @@ function lireCapacites(liste: string, textes: string[], out: FormeEnPlus): boole
 }
 
 /** Les prédicats d'une phrase dont l'un dit « in addition to its other … » ; `null` si un morceau n'est pas compris. */
-export function lireFormeEnPlus(texte: string): FormeEnPlus | null {
-  if (!RE_EN_PLUS.test(texte)) return null;
+export function lireFormeEnPlus(texte: string, /** « for as long as … » (`lecteurs/tant-que.ts`) : aucun morceau n'a besoin de dire « in addition to its other … ». */ libre = false): FormeEnPlus | null {
+  if (!libre && !RE_EN_PLUS.test(texte)) return null;
   const textes: string[] = [];
   const masque = texte.replace(/"([^"]*)"/g, (_, t: string) => `§${textes.push(t.replace(/~/g, "this permanent").replace(/[.,]?$/, ".")) - 1}`).replace(/\.$/, "");
   const out: FormeEnPlus = {};
@@ -78,13 +80,17 @@ export function lireFormeEnPlus(texte: string): FormeEnPlus | null {
     else if (/^loses? all (?:other )?abilities$/i.test(p) || /^has no abilities$/i.test(p)) out.perdTout = true;
     else if ((m = /^ha(?:s|ve) base power and toughness (\d+|X)\/(\d+|X)$/i.exec(p))) out.base = { power: nombreOuX(m[1]!), toughness: nombreOuX(m[2]!) };
     else if ((m = new RegExp(`^(?:is|are|becomes?) (${COULEUR})$`).exec(p))) out.setColors = lettres(m[1]!);
+    else if (libre && /^loses all land types and abilities$/i.test(p)) out.terrain = [];
+    else if (libre && (m = /^(?:is|becomes) an? (Plains|Island|Swamp|Mountain|Forest)$/.exec(p))) out.terrain = [m[1]!];
+    else if (libre && /^can't have its activated abilities activated$/i.test(p)) (out.keywords ??= []).push(CANT_ACTIVATE);
+    else if (libre && (m = /^can't (attack or block|attack|block)$/i.exec(p))) (out.keywords ??= []).push(...m[1]!.toLowerCase().split(" or ").map((v) => (v === "attack" ? CANT_ATTACK : CANT_BLOCK)));
     else if ((m = /^(?:gains?|ha(?:s|ve)) (.+)$/i.exec(p))) {
       if (!lireCapacites(m[1]!, textes, out)) return null;
     } else if ((m = /^(?:is|are|becomes?) (.+)$/i.exec(p)) && RE_EN_PLUS.test(m[1]!)) {
       if (++formes > 1 || !lireForme(m[1]!, textes, out)) return null;
     } else return null;
   }
-  if (formes === 0) return null;
+  if (formes === 0 && !libre) return null;
   if (out.abilities && !capacitesLisibles(out.abilities)) return null;
   return out;
 }

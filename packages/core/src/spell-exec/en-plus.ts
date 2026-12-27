@@ -1,5 +1,5 @@
 import { editCardOf } from "../etat-copie.js";
-import type { Effect } from "../effects.js";
+import { KEYWORD_HELP, type Effect } from "../effects.js";
 import type { ValeurDeBase } from "../forme-en-plus.js";
 import { addContinuousEffect, addPtBoost, characteristics } from "../layers.js";
 import { cardName, log } from "../reducer.js";
@@ -35,6 +35,7 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
   if (forme.subtypes) ajoute(4, { kind: "addSubtypes", subtypes: forme.subtypes });
   if (forme.addColors) ajoute(5, { kind: "addColors", colors: forme.addColors });
   if (forme.setColors) ajoute(5, { kind: "setColors", colors: forme.setColors });
+  if (forme.terrain) ajoute(4, { kind: "typesTerrain", types: forme.terrain });
   if (forme.perdTout) ajoute(6, { kind: "loseAllAbilities" });
   if (forme.keywords) ajoute(6, { kind: "keywords", keywords: forme.keywords.map((k) => k.toLowerCase()) });
   for (const x of list) for (const texte of forme.abilities ?? []) grantAbilityText(g, x, texte, duration);
@@ -49,8 +50,23 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
       stats = ` ${power}/${toughness}`;
     }
   }
+  // Flowstone Armor, Quicksmith Spy : aucun type ajouté, seulement un bonus, des mots-clés ou des capacités.
+  const sansType = !forme.types && !forme.subtypes && !forme.addColors && !forme.setColors && !forme.legendary;
   // « gets +2/+2 … until end of turn » : la seule durée lue pour un bonus.
   if (forme.bonus) for (const x of list) addPtBoost(g, editCardOf(g, x), forme.bonus.power, forme.bonus.toughness);
+  if (sansType) {
+    const signe = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+    const gains = [...(forme.bonus ? [`${signe(forme.bonus.power)}/${signe(forme.bonus.toughness)}`] : []), ...(forme.keywords ?? []).map((k) => KEYWORD_HELP[k.toLowerCase()]?.name.toLowerCase() ?? k), ...(forme.abilities ?? []).map((t) => `« ${t} »`)];
+    const pluriel = list.length > 1;
+    const faits = [
+      ...(forme.perdTout || forme.terrain?.length === 0 ? [`${pluriel ? "perdent" : "perd"} toutes ses capacités`] : []),
+      ...(forme.terrain?.length ? [`${pluriel ? "deviennent" : "devient"} ${forme.terrain.join(" ")}`] : []),
+      ...(stats ? [`${pluriel ? "ont" : "a"} une force et une endurance de base de${stats}`] : []),
+      ...(gains.length > 0 ? [`${pluriel ? "gagnent" : "gagne"} ${gains.join(", ")}`] : []),
+    ];
+    log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${faits.join(" et ")} jusqu'à la fin du tour.`);
+    return true;
+  }
   const quoi = [...(forme.legendary ? ["légendaire"] : []), ...(forme.types ?? []).map((t) => TYPES[t] ?? t), ...(forme.subtypes ?? []), ...(forme.addColors ?? forme.setColors ?? []).map((k) => COULEURS[k] ?? k), ...(forme.setColors?.length === 0 ? ["incolore"] : [])].join(" ");
   const jusqua = effect.marqueur ? ` tant qu'il porte un marqueur ${effect.marqueur}` : forever ? "" : effect.duration ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour";
   log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${list.length > 1 ? "deviennent" : "devient"} ${quoi}${stats} en plus de ses autres types${jusqua}.`);

@@ -170,6 +170,9 @@ function exceptionAuSingulier(text: string): string {
 
 /** Les capacités données à une copie sont-elles toutes lues par le moteur ? */
 export function capacitesLisibles(lignes: string[]): boolean {
+  // « {T}: Add {G}, {W}, or {U}. » : une capacité de mana donnée est lue par la réserve de mana (`reducer-mana.ts`), pas ici.
+  lignes = lignes.filter((l) => !/^\{T\}: Add (?:\{[WUBRGC]\})+(?:(?:, \{[WUBRGC]\})*,? or \{[WUBRGC]\})?\.$/.test(l));
+  if (lignes.length === 0) return true;
   const lu = parsePermanentAbilities(lignes.join("\n"), "~", "Creature");
   return lu.unknown.length === 0 && [...lu.triggers, ...lu.activated].every((a) => (a.effects?.unknown.length ?? 0) === 0) && lu.triggers.length + lu.activated.length + lu.statics.length >= lignes.length;
 }

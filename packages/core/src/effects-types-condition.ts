@@ -1,5 +1,6 @@
 import type { ManaOrigin } from "./mana.js";
 import type { StaticCondition } from "./statics.js";
+import type { TantQue } from "./types.js";
 import { type EffectBase } from "./effects-types-effets-8.js";
 import type { ConditionDessus } from "./effects-types-effets-9.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
@@ -77,6 +78,11 @@ export type Effect = EffectBase & {
   /** Blessures ou marqueurs d'une nouvelle phrase, après d'autres du même texte : un événement distinct, infligé ou mis ensuite (608.2c, 603.2c). */
   suite?: true;
   duration?: Duration;
+  /**
+   * Brique « for as long as … » (611.2b), commune à tous les effets continus : remplace la durée de ce que l'effet crée (`withDuree`, `layers.ts`).
+   * Si une condition est déjà fausse à la résolution, l'effet ne fait rien.
+   */
+  tantQue?: TantQue[];
   /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
   ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };
   /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */

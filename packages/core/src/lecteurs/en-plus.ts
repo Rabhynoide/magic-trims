@@ -23,7 +23,7 @@ const RE_ARRIVEE = /\b(?:return|returns|put|puts)\b[^"]*\b(?:to|onto) the battle
 /** Effets sur la source elle-même : « Put a charge counter on ~. It becomes … ». */
 const surLaSource = (e: Effect | undefined): boolean => !!e && (e.type === "counterSelf" || e.type === "pumpSelf" || (e as { self?: boolean }).self === true || (e as { sur?: string }).sur === "source");
 
-function sujetDe(c: Lecture, texte: string, autres: () => readonly Lecteur[]): Sujet | null {
+export function sujetDe(c: Lecture, texte: string, autres: () => readonly Lecteur[]): Sujet | null {
   const { result } = c;
   if (!RE_PRONOM.test(texte)) {
     const autresQue = /^(?:each )?other (.+)$/i.exec(texte);

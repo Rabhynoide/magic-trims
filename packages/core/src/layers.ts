@@ -17,7 +17,7 @@ import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type Lay
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
 import type { StatiqueEnPlus } from "./statics-types.js";
-import type { CardData, CardInstance, ContinuousEffect, GameState, PlayerId } from "./types.js";
+import type { CardData, CardInstance, CardInstanceId, ContinuousEffect, EffectDuration, GameState, PlayerId } from "./types.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
@@ -813,6 +813,8 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           return { ...o, power: n ?? power ?? o.power, toughness: n ?? toughness ?? o.toughness };
         },
       });
+    } else if (e.mod.kind === "bonus") {
+      out.push({ id: e.id, layer: "7c", timestamp: e.timestamp, affects: () => target, apply: addPt(e.mod.power, e.mod.toughness) });
     } else if (e.mod.kind === "loseAllAbilities") {
       // Une capacité donnée plus tard (horodatage plus récent) s'ajoute après : l'ordre des effets de la couche 6 la garde (613.7).
       out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
@@ -1280,9 +1282,64 @@ export function withEffectSource<T>(name: string | undefined, fn: () => T): T {
   }
 }
 
+/** Durée « for as long as … » imposée à tout ce que crée l'effet en cours (`Effect.tantQue`). */
+let dureeImposee: { duration: Extract<EffectDuration, { type: "tantQue" }>; sourceId: CardInstanceId } | undefined;
+
+/** Applique `fn` : ses effets continus « jusqu'à la fin du tour » ou sans fin durent tant que les conditions sont vraies ; rien si une condition est déjà fausse (611.2b). */
+export function withDuree(g: GameState, duration: Extract<EffectDuration, { type: "tantQue" }>, sourceId: CardInstanceId, fn: () => void): void {
+  if (!sourceTient(g, duration, sourceId)) return;
+  const previous = dureeImposee;
+  dureeImposee = { duration, sourceId };
+  try {
+    fn();
+  } finally {
+    dureeImposee = previous;
+  }
+}
+
+/** Les conditions d'une durée « for as long as … » qui portent sur la source ou sur un joueur. */
+function sourceTient(g: GameState, d: Extract<EffectDuration, { type: "tantQue" }>, sourceId: CardInstanceId | undefined): boolean {
+  const src = sourceId ? g.cards[sourceId] : undefined;
+  return d.conditions.every((c) => {
+    if (c === "monarque") return !!d.monarque && g.monarch === d.monarque;
+    if (c === "pasLancee") return !!src && src.zone !== "stack";
+    if (c !== "control" && c !== "battlefield" && c !== "tapped" && c !== "forceMax") return true;
+    return src?.zone === "battlefield" && (c !== "control" || src.controllerId === d.joueur) && (c !== "tapped" || src.tapped);
+  });
+}
+
+/** Les conditions d'une durée « for as long as … » qui portent sur l'objet touché. */
+function objetTient(g: GameState, d: Extract<EffectDuration, { type: "tantQue" }>, sourceId: CardInstanceId | undefined, id: CardInstanceId): boolean {
+  const objet = g.cards[id]!;
+  return d.conditions.every((c) => {
+    if (typeof c === "object") return (objet.counters[c.marqueur] ?? 0) > 0;
+    if (c === "engagee") return objet.tapped;
+    if (c === "enchantee") return Object.values(g.cards).some((a) => a.zone === "battlefield" && a.attachedTo === id && characteristics(g, a).subtypes.includes("Aura"));
+    if (c === "forceMax") {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      return !!src && (characteristics(g, objet).power ?? 0) <= (characteristics(g, src).power ?? 0);
+    }
+    return true;
+  });
+}
+
+/** Un permanent vient de se dégager : les effets « for as long as it remains tapped » prennent fin, même s'il est réengagé aussitôt (611.2b). */
+export function finirDureesDegagee(g: GameState, id: CardInstanceId): void {
+  const touche = (e: ContinuousEffect) => e.duration.type === "tantQue" && ((e.sourceId === id && e.duration.conditions.includes("tapped")) || (e.affected.includes(id) && e.duration.conditions.includes("engagee")));
+  if (!g.continuousEffects?.some(touche)) return;
+  g.continuousEffects = g.continuousEffects
+    .map((e) => (!touche(e) ? e : { ...e, affected: e.duration.type === "tantQue" && e.sourceId === id && e.duration.conditions.includes("tapped") ? [] : e.affected.filter((x) => x !== id) }))
+    .filter((e) => e.affected.length > 0);
+  if (g.continuousEffects.length === 0) delete g.continuousEffects;
+}
+
 /** Ajoute un bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…), en retenant sa source. */
 export function addPtBoost(g: GameState, card: CardInstance, power: number, toughness: number): void {
   card = liveCard(g, card);
+  if (dureeImposee) {
+    addContinuousEffect(g, { layer: "7c", duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "bonus", power, toughness } });
+    return;
+  }
   const boost = card.ptBoost ?? { power: 0, toughness: 0 };
   card = editCardOf(g, card);
   card.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
@@ -1292,6 +1349,7 @@ export function addPtBoost(g: GameState, card: CardInstance, power: number, toug
 /** Ajoute un effet continu stocké (611.2) ; renvoie l'effet. */
 export function addContinuousEffect(g: GameState, effect: Omit<ContinuousEffect, "id" | "timestamp"> & { timestamp?: number }): ContinuousEffect {
   const timestamp = effect.timestamp ?? nextTimestamp(g);
+  if (dureeImposee && (effect.duration.type === "endOfTurn" || effect.duration.type === "forever")) effect = { ...effect, ...dureeImposee };
   const stored: ContinuousEffect = { ...(effectSourceName && !effect.sourceName ? { sourceName: effectSourceName } : {}), ...effect, id: `effet:${timestamp}:${(g.continuousEffects ?? []).length}`, timestamp };
   (g.continuousEffects ??= []).push(stored);
   return stored;
@@ -1303,13 +1361,18 @@ export function pruneContinuousEffects(g: GameState): void {
   g.continuousEffects = g.continuousEffects
     .map((e) => {
       const marqueur = e.duration.type === "marqueur" ? e.duration.counter : undefined;
-      return { ...e, affected: e.affected.filter((id) => /^(?:battlefield|stack)$/.test(g.cards[id]?.zone ?? "") && (!marqueur || (g.cards[id]!.counters[marqueur] ?? 0) > 0)) };
+      const tantQue = e.duration.type === "tantQue" ? e.duration : undefined;
+      const affected = e.affected.filter((id) => /^(?:battlefield|stack)$/.test(g.cards[id]?.zone ?? "") && (!marqueur || (g.cards[id]!.counters[marqueur] ?? 0) > 0) && (!tantQue || objetTient(g, tantQue, e.sourceId, id)));
+      // « until this card is cast from exile » : partie autrement (ou devenue un autre objet), elle ne sera jamais lancée : l'effet n'a plus de fin.
+      const src = tantQue?.conditions.includes("pasLancee") && e.sourceId ? g.cards[e.sourceId] : undefined;
+      return { ...e, affected, ...(src && src.zone !== "exile" && src.zone !== "stack" ? { duration: { type: "forever" as const } } : {}) };
     })
     .filter((e) => {
       if (e.affected.length === 0) return false;
       // Un échange de zones de texte n'a plus lieu si l'un des deux objets est parti.
       // (612.5 : avec les textes gardés, celui qui reste garde le texte reçu tant que l'effet dure.)
       if (e.mod.kind === "exchangeText" && !e.mod.texts && e.affected.length < 2) return false;
+      if (e.duration.type === "tantQue") return sourceTient(g, e.duration, e.sourceId);
       if (e.duration.type === "sourceOnBattlefield") return !!e.sourceId && g.cards[e.sourceId]?.zone === "battlefield";
       if (e.duration.type === "sourceControlled") {
         const src = e.sourceId ? g.cards[e.sourceId] : undefined;
@@ -1372,7 +1435,7 @@ export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
 export function forgetEffectsOn(g: GameState, cardId: string): void {
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects
-    .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield" && e.duration.type !== "sourceControlled"))
+    .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield" && e.duration.type !== "sourceControlled" && !(e.duration.type === "tantQue" && e.duration.conditions.some((c) => c === "control" || c === "battlefield" || c === "tapped" || c === "forceMax"))))
     .map((e) => (e.affected.includes(cardId) ? { ...e, affected: e.affected.filter((id) => id !== cardId) } : e))
     .filter((e) => e.affected.length > 0);
   if (g.continuousEffects.length === 0) delete g.continuousEffects;

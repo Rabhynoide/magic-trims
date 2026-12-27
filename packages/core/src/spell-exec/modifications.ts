@@ -3,6 +3,7 @@ import { editCardOf, liveCard, editCard } from "../etat-copie.js";
 import { blockersOf, type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, knownKeyword, auraTarget, matchesPermanent } from "../effects.js";
+import { animerTantQue } from "./tant-que.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
 import { emitAttache, emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
@@ -75,6 +76,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
   switch (effect.type) {
     case "noMaxHandSize":
       if (effect.duration === "forever") caster.noMaxHandSizeGame = true;
+      else if (effect.duration === "whileControlSource") caster.noMaxHandSizeWhile = [...(caster.noMaxHandSizeWhile ?? []), ability?.sourceId ?? source.instanceId];
       else caster.untilNextTurn = { ...(caster.untilNextTurn ?? {}), noMaxHandSize: true };
       log(g, null, `${caster.name} n'a plus de taille maximale de main${effect.duration === "forever" ? " pour le reste de la partie" : " jusqu'à son prochain tour"}.`);
       break;
@@ -182,21 +184,25 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.name ? { name: effect.name } : {}),
           ...(effect.legendary ? { legendary: true } : {}),
         };
-        c = editCardOf(g, c);
-        const forever = effect.duration === "forever" || c.animated?.forever;
-        c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(forever ? { forever: true } : {}) };
-        // « Until your next turn » (611.2a) : la durée de l'animation la plus récente (une animation pour toujours le reste).
-        if (!forever && effect.duration === "untilYourNextTurn") c.animated.untilTurnOf = caster.id;
-        else delete c.animated.untilTurnOf;
-        if (effect.duration === "forever") {
-          if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) } });
-          for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "forever" });
-        } else if (effect.duration === "untilYourNextTurn") {
-          grantKeywords(g, c, effect.keywords, caster.id);
-          for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "untilTurnOf", playerId: caster.id });
+        if (effect.tantQue) {
+          animerTantQue(g, c, effect, base);
         } else {
-          grantKeywords(g, c, effect.keywords);
-          for (const text of effect.abilities ?? []) grantAbilityText(g, c, text);
+          c = editCardOf(g, c);
+          const forever = effect.duration === "forever" || c.animated?.forever;
+          c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(forever ? { forever: true } : {}) };
+          // « Until your next turn » (611.2a) : la durée de l'animation la plus récente (une animation pour toujours le reste).
+          if (!forever && effect.duration === "untilYourNextTurn") c.animated.untilTurnOf = caster.id;
+          else delete c.animated.untilTurnOf;
+          if (effect.duration === "forever") {
+            if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) } });
+            for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "forever" });
+          } else if (effect.duration === "untilYourNextTurn") {
+            grantKeywords(g, c, effect.keywords, caster.id);
+            for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "untilTurnOf", playerId: caster.id });
+          } else {
+            grantKeywords(g, c, effect.keywords);
+            for (const text of effect.abilities ?? []) grantAbilityText(g, c, text);
+          }
         }
         const stats = base.power !== undefined ? ` ${base.power}/${base.toughness}` : "";
         const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
@@ -335,14 +341,19 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "noUntap": {
       // 502.3 : l'effet porte sur la prochaine étape de dégagement du contrôleur actuel ; il est consommé même si le permanent est dégagé.
-      const onFilter = typeof effect.on === "object" && "filter" in effect.on ? (effect.on as { filter: Parameters<typeof allMatching>[0]; player?: number }) : undefined;
+      const onFilter = typeof effect.on === "object" && "filter" in effect.on ? (effect.on as { filter: Parameters<typeof allMatching>[0]; player?: number; sauf?: "source" }) : undefined;
       const victim = onFilter?.player !== undefined ? player(onFilter.player) : undefined;
       if (onFilter?.player !== undefined && !victim) break;
-      const hosts = onFilter ? allMatching(onFilter.filter).filter((h) => !victim || h.controllerId === victim.id) : effect.on === "self" ? (self ? [self] : []) : effect.on === "event" ? (ability?.eventCardId && g.cards[ability.eventCardId] ? [g.cards[ability.eventCardId]!] : []) : (effect.on as { each?: boolean }).each ? rangsDepuis(targets, (effect.on as { target: number }).target).map((i) => card(i)) : [card((effect.on as { target: number }).target)];
+      const hosts = onFilter ? allMatching(onFilter.filter).filter((h) => (!victim || h.controllerId === victim.id) && !(onFilter.sauf && h.instanceId === self?.instanceId)) : effect.on === "self" ? (self ? [self] : []) : effect.on === "event" ? (ability?.eventCardId && g.cards[ability.eventCardId] ? [g.cards[ability.eventCardId]!] : []) : (effect.on as { each?: boolean }).each ? rangsDepuis(targets, (effect.on as { target: number }).target).map((i) => card(i)) : [card((effect.on as { target: number }).target)];
       const held: string[] = [];
       for (const h of hosts) {
         if (!h || h.zone !== "battlefield") continue;
         if (effect.tap && !h.tapped) tapCard(g, h);
+        if (effect.tantQue) {
+          addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [h.instanceId], mod: { kind: "pasDegager", ...(effect.jamais ? { jamais: true as const } : {}) } });
+          held.push(cardName(g, h));
+          continue;
+        }
         const tenue = editCard(g, h.instanceId);
         if (effect.hold) tenue.untapHold = [...(h.untapHold ?? []), { source: source.instanceId, controllerId: caster.id, mode: effect.hold }];
         else tenue.skipUntap = { player: h.controllerId, steps: (h.skipUntap?.player === h.controllerId ? h.skipUntap.steps : 0) + (effect.steps ?? 1) };

@@ -6,6 +6,7 @@ import { opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters,
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { staticConditionHolds } from "./statics-conditions.js";
+import { finirDureesDegagee } from "./layers.js";
 import { type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -236,6 +237,7 @@ export function tapCard(g: GameState, card: CardInstance, forMana = false): void
 /** « …doesn't untap for as long as you control ~ / ~ remains tapped » : la source tient encore le permanent (les retenues périmées sont retirées). */
 export function untapHeld(g: GameState, card: CardInstance): boolean {
   card = liveCard(g, card);
+  if (g.continuousEffects?.some((e) => e.mod.kind === "pasDegager" && e.affected.includes(card.instanceId))) return true;
   const holds = card.untapHold;
   if (!holds) return false;
   card = editCardOf(g, card);
@@ -254,6 +256,8 @@ export function untapHeld(g: GameState, card: CardInstance): boolean {
 export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?: boolean }): void {
   card = liveCard(g, card);
   if (!card.tapped) return;
+  // Spider-Woman : « can't become untapped ».
+  if (g.continuousEffects?.some((e) => e.mod.kind === "pasDegager" && e.mod.jamais && e.affected.includes(card.instanceId))) return;
   if (!options?.ignoreStun && (card.counters.stun ?? 0) > 0) {
     // 122.1d : l'action de dégager est remplacée par le retrait d'un marqueur ; s'il ne peut pas être retiré (Fear of Sleep Paralysis), le permanent reste engagé.
     if (counterRemovalLocked(g, card, "stun")) {
@@ -268,6 +272,7 @@ export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?:
   }
   card = editCardOf(g, card);
   card.tapped = false;
+  finirDureesDegagee(g, card.instanceId);
   // The Pandorica : le permanent hors phase revient quand elle se dégage.
   releasePhased(g, card);
   emit(g, { type: "untapped", cardId: card.instanceId, ...(g.turn.step === "untap" && card.controllerId === g.turn.activePlayerId ? { untapStep: true } : {}) });
@@ -368,7 +373,7 @@ export function phaseIn(g: GameState, players: PlayerState[], only?: CardInstanc
 /** Hors phase tenu par sa source (Out of Time, The Moment, The Pandorica) : la durée n'est pas finie. */
 function phaseHeld(g: GameState, c: CardInstance): boolean {
   const src = c.phasedUntil ? g.cards[c.phasedUntil.sourceId] : undefined;
-  return !!src && src.zone === "battlefield" && (!c.phasedUntil!.whileTapped || !!src.tapped);
+  return !!src && src.zone === "battlefield" && (!c.phasedUntil!.whileTapped || !!src.tapped) && (!c.phasedUntil!.controlee || src.controllerId === c.phasedUntil!.controlee);
 }
 
 
@@ -384,7 +389,7 @@ export function noteAttached(g: GameState, equipment: CardInstance): void {
 
 /** La durée d'une mise hors phase tenue par `source` est finie (elle quitte le champ de bataille, ou se dégage) : ces permanents reviennent. */
 export function releasePhased(g: GameState, source: CardInstance): void {
-  const held = Object.values(g.cards).filter((c) => c.zone === "phasedOut" && c.phasedUntil?.sourceId === source.instanceId && !phaseHeld(g, c));
+  const held = Object.values(g.cards).filter((c) => c.zone === "phasedOut" && c.phasedUntil?.sourceId === source.instanceId && !c.phasedUntil.controlee && !phaseHeld(g, c));
   if (held.length === 0) return;
   phaseIn(g, [...new Set(held.map((c) => c.controllerId))].map((id) => g.players[id]!), held);
 }

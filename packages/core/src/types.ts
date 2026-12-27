@@ -224,7 +224,17 @@ export type EffectDuration =
   /** « For as long as you control ~ » (Kellogg, 611.2b) : tant que la source est sur le champ de bataille sous le contrôle de ce joueur. */
   | { type: "sourceControlled"; playerId: PlayerId }
   /** « For as long as it has a flood counter on it » (Aquitect's Will) : tant que l'objet touché porte un marqueur de ce genre (611.2b). */
-  | { type: "marqueur"; counter: string };
+  | { type: "marqueur"; counter: string }
+  /** Durée « for as long as … » à une ou plusieurs conditions (611.2b), toutes nécessaires : dès que l'une cesse, l'effet prend fin et ne reprend pas. `joueur` : qui contrôle la source ; `monarque` : le joueur qui doit rester le monarque. */
+  | { type: "tantQue"; conditions: TantQue[]; joueur: PlayerId; monarque?: PlayerId };
+
+/**
+ * Une condition de durée « for as long as … » (611.2b). Sur la source : `control` (« you control ~ »), `battlefield` (« ~ remains on the battlefield »),
+ * `tapped` (« ~ remains tapped »), `pasLancee` (« until this card is cast from exile »). Sur l'objet touché : `engagee` (« it remains tapped »),
+ * `enchantee` (« that creature is enchanted »), `marqueur` (« it has a bounty counter on it »), `forceMax` (« that creature's power remains less than or
+ * equal to ~'s power »). `monarque` : « they're the monarch ».
+ */
+export type TantQue = "control" | "battlefield" | "tapped" | "pasLancee" | "engagee" | "enchantee" | "forceMax" | "monarque" | { marqueur: string };
 
 /** Ce que fait un effet continu stocké. */
 type EffectMod =
@@ -257,7 +267,11 @@ type EffectMod =
   /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
   | { kind: "basePT"; power?: number; toughness?: number; /** Myth Realized : « gains "This creature's power and toughness are each equal to …" » : recalculé en continu (613.4b : une capacité gagnée n'est pas une CDA, 604.3). */ compte?: CountSpec }
   /** Couche 6 : perd toutes ses capacités (Warkite Marauder : « loses all abilities … until end of turn », 613.1f). */
-  | { kind: "loseAllAbilities" };
+  | { kind: "loseAllAbilities" }
+  /** Couche 7c : +X/+Y pour une durée autre que la fin du tour (Flowstone Armor : « gets +1/-1 for as long as ~ remains tapped »), 613.4c. */
+  | { kind: "bonus"; power: number; toughness: number }
+  /** « It doesn't untap during its controller's untap step for as long as … » (502.3) ; `jamais` : « can't become untapped » (Spider-Woman). */
+  | { kind: "pasDegager"; jamais?: true };
 
 /**
  * Un effet continu qui vient d'un sort ou d'une capacité résolus : l'ensemble des objets touchés est fixé à la
@@ -618,7 +632,7 @@ export interface CardInstance {
    * Hors phase « until ~ leaves the battlefield » (Out of Time, The Moment) : ne revient pas à l'étape de dégagement tant que la source
    * est sur le champ de bataille ; `whileTapped` (The Pandorica) : seulement tant que la source reste engagée. Revient dès que la durée finit.
    */
-  phasedUntil?: { sourceId: CardInstanceId; whileTapped?: boolean };
+  phasedUntil?: { sourceId: CardInstanceId; whileTapped?: boolean; /** The Phasing of Zhalfir : « can't phase in for as long as you control ~ » : ce joueur contrôle la source ; ensuite elle revient à l'étape de dégagement suivante (702.26a). */ controlee?: PlayerId };
   /** Provoquée par ces joueurs (jusqu'à leur prochain tour) : doit attaquer, et un autre joueur si possible. */
   goadedBy?: PlayerId[];
   /** Vislor Turlough : provoquée par `by` tant que `controller` la contrôle (« goaded for as long as they control it »). */
@@ -1054,6 +1068,8 @@ export interface PlayerState {
   untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean; /** Cone of Cold : les créatures des adversaires de ce joueur arrivent engagées jusqu'à son prochain tour. */ opponentsCreaturesEnterTapped?: boolean };
   /** « You have no maximum hand size for the rest of the game » (Praetor's Counsel, Wisdom of Ages, Sea Gate Restoration). */
   noMaxHandSizeGame?: boolean;
+  /** The Great Synthesis : pas de taille de main maximale « for as long as you control ~ » : les permanents en question. */
+  noMaxHandSizeWhile?: CardInstanceId[];
   /** Terrains joués ce tour (un seul par tour, règle 305.2). */
   landsPlayed: number;
   /** Terrains supplémentaires accordés pour un tour (Explore). */
