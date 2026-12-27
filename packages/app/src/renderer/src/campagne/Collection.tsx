@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cleNomCarte, type CarteCollection, type EditionBooster, type EtatCampagne, type OuTrouver, type Rarete } from "@magic-trims/core";
 import { imageCarte, infosDe, nomAffiche, useEditions, useLangueCartes } from "./cartes-edition";
 import { useDonneesCollection, type DonneesCollection } from "./donnees";
@@ -22,6 +22,7 @@ import {
   type Filtres,
   type InfosCarte,
 } from "./logique";
+import { useEchap } from "../components/useEchap";
 import { MessagesAchat } from "./Depart";
 import { RARETES, Tuile } from "./Tuile";
 import type { Achats } from "./useCampagne";
@@ -63,12 +64,31 @@ export function Collection(props: { compte: string; etat: EtatCampagne; collecti
   const [vuAvant] = useState(() => lireVu(props.compte));
   useEffect(() => () => ecrireVu(props.compte), [props.compte]);
 
+  // Hauteur de la liste des éditions, retrouvée au retour d'un classeur (qui, lui, s'ouvre par le haut).
+  const racine = useRef<HTMLDivElement>(null);
+  const hauteur = useRef(0);
+  const page = () => racine.current?.closest(".home") ?? null;
+  const ouvrir = (code: string) => {
+    hauteur.current = page()?.scrollTop ?? 0;
+    setEdition(code);
+  };
+  useLayoutEffect(() => {
+    const p = page();
+    if (!p) return;
+    if (edition === null) p.scrollTop = hauteur.current;
+    else p.scrollTop = Math.min(hauteur.current, p.scrollTop + racine.current!.getBoundingClientRect().top - p.getBoundingClientRect().top);
+  }, [edition]);
+
   if (erreur) return <p className="camp-alerte">Les données des éditions n'ont pas pu être chargées. Relance l'appli puis réessaie.</p>;
   if (!donnees) return <p className="hint">Chargement des éditions…</p>;
-  return edition === null ? (
-    <Apercu donnees={donnees} collection={props.collection} onOuvrir={setEdition} />
-  ) : (
-    <Classeur key={edition} donnees={donnees} code={edition} {...props} vuAvant={vuAvant} onRetour={() => setEdition(null)} />
+  return (
+    <div ref={racine}>
+      {/* La liste reste montée derrière un classeur : recherche et tri sont retrouvés au retour. */}
+      <div style={edition === null ? undefined : { display: "none" }}>
+        <Apercu donnees={donnees} collection={props.collection} onOuvrir={ouvrir} />
+      </div>
+      {edition !== null && <Classeur key={edition} donnees={donnees} code={edition} {...props} vuAvant={vuAvant} onRetour={() => setEdition(null)} />}
+    </div>
   );
 }
 
@@ -299,6 +319,7 @@ function Detail(props: {
   const { entree: e, achats, etat } = props;
   useLangueCartes();
   const [confirme, setConfirme] = useState(false);
+  useEchap(props.onFermer);
   const où: OuTrouver = useMemo(() => props.donnees.recherche.ouTrouver(e.nom), [props.donnees, e.nom]);
   const possede = e.possedee;
   const autres = props.collection.filter((c) => cleNomCarte(c.nom) === cleNomCarte(e.nom) && cleCarte(c.edition, c.numero) !== cleCarte(props.code, e.numero));
@@ -312,8 +333,8 @@ function Detail(props: {
     if (possede) setConfirme(false);
   }, [possede]);
   return (
-    <div className="camp-detail" role="dialog" aria-label={nom} data-testid="detail-carte">
-      <div className="camp-detail-corps">
+    <div className="camp-detail" role="dialog" aria-label={nom} data-testid="detail-carte" onMouseDown={props.onFermer}>
+      <div className="camp-detail-corps" onMouseDown={(ev) => ev.stopPropagation()}>
         <button className="camp-detail-fermer" onClick={props.onFermer} aria-label="Fermer">
           ✕
         </button>

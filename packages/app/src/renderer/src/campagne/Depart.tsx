@@ -112,7 +112,7 @@ export function MessagesAchat(props: { achats: Achats }) {
 }
 
 /** Choix du préconstruit de départ : ses cartes entrent dans la collection (une seule fois). */
-export function Depart(props: { etat: EtatCampagne; achats: Achats }) {
+export function Depart(props: { etat: EtatCampagne; achats: Achats; onSection(section: "parties" | "decks" | "collection"): void }) {
   const [choisi, setChoisi] = useState<PreconPropose | null>(null);
   const { etat, achats } = props;
   // La confirmation est en haut de page : on l'amène sous les yeux du joueur, qui a pu défiler.
@@ -130,7 +130,14 @@ export function Depart(props: { etat: EtatCampagne; achats: Achats }) {
         <p>
           Tu as commencé la Campagne avec <strong data-testid="depart-choisi">{depart?.nom ?? etat.departId}</strong>. Ses cartes sont dans ta collection.
         </p>
-        <p className="hint">Ouvre la Boutique pour dépenser tes pièces, ou la Collection pour voir tes cartes.</p>
+        <p>Ce deck est prêt à jouer. Chaque partie finie rapporte des pièces, à dépenser à la Boutique.</p>
+        <div className="row">
+          <button className="primary" onClick={() => props.onSection("parties")} data-testid="depart-jouer">
+            Jouer une partie
+          </button>
+          <button onClick={() => props.onSection("decks")}>Voir mes decks</button>
+          <button onClick={() => props.onSection("collection")}>Voir ma collection</button>
+        </div>
       </>
     );
   }

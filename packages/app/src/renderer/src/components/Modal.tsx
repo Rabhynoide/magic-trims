@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useEchap } from "./useEchap";
 
 /**
  * Fenêtre modale. `peek` : le joueur peut la masquer pour regarder la table (champ de bataille,
@@ -6,11 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
  */
 export function Modal(props: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; peek?: boolean }) {
   const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [props.onClose]);
+  useEchap(props.onClose);
   if (hidden) {
     return (
       <button className="peek-return primary" onClick={() => setHidden(false)}>
