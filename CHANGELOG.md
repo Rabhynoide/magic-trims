@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Partie libre : la liste « Ajouter un bot » propose « Un préconstruit au hasard », même sans aucun deck enregistré (PR 1043)
 - Deck Giada, Font of Hope : 10 cartes gérées à 100 %, Commander full +10 (moteur 273) (PR 1042)
 - Fin de tour avec plus de 7 cartes en main : le bouton « OK / Passer » indique combien de cartes défausser au lieu d'afficher une erreur (PR 1041)
 - En partie, le panneau des réglages (engrenage) se ferme d'un clic ailleurs ou avec Échap ; le nom d'une carte sans image ne déborde plus (PR 1040)
