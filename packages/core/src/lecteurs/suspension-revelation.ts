@@ -319,17 +319,33 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
       return true;
     }
   }
+  // Dimir Doppelganger, Kimahri : « ~ becomes a copy of that card / that creature, except it has this ability » : la cible choisie plus tôt dans le texte (carte exilée ou créature).
+  // Unstable Shapeshifter, Cemetery Puca, Sarkhan, Lazav : sans cible plus tôt, « that creature / that card / it » est l'objet de l'événement qui a déclenché la capacité.
+  // Kimahri, Deepfathom Echo : « Then you may have ~ become … » (choix du joueur à la résolution) ; Tilonalli's Skinshifter : « it becomes … » (la source, sans cible avant).
+  const SUJET_COPIE = "(?:then )?(?<tete>until end of turn, |until your next turn, )?(?<may>you may have )?(?<sujet>~|it) (?:becomes?|become) a copy of ";
+  if ((m = new RegExp(`^${SUJET_COPIE}(?:that (?:creature|card|permanent)|it)(?<fin> until end of turn| until your next turn)?(?:, except (?<except>.+))?$`, "i").exec(s)) && (m.groups!.sujet === "~" || result.targets.length === 0)) {
+    const { tete, may, fin, except: ex } = m.groups!;
+    const prochain = /next/i.test(`${tete ?? ""}${fin ?? ""}`);
+    const except = ex ? parseCopyExcept(ex) : undefined;
+    const precedente = result.targets.at(-1);
+    if (except !== null && (!precedente || precedente.permanent || precedente.graveyard) && (m.groups!.sujet === "~" || !precedente)) {
+      result.effects.push({ type: "becomeCopy", ...(precedente ? { target: result.targets.length - 1 } : { deEvenement: true }), ...(may ? { optional: true as const } : {}), ...(except ? { except } : {}), ...(!tete && !fin ? { duration: "forever" as const } : prochain ? { duration: "untilYourNextTurn" as const } : {}) });
+      return true;
+    }
+  }
   // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
   // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».
   // Aurora Shifter : « this creature becomes a copy of another target creature you control, except it has this ability and "…" ».
   // Volrath, the Shapestealer, Crystalline Resonance : « until your next turn » (611.2b).
-  if ((m = /^(until end of turn, |until your next turn, )?~ becomes? a copy of (another )?target (.+?)( that crewed it this turn)?( until end of turn| until your next turn)?(?:, except (.+))?$/i.exec(s))) {
-    const prochain = /next/i.test(`${m[1] ?? ""}${m[5] ?? ""}`);
-    const filter = parsePermanentFilter(m[3]!);
-    const except = m[6] ? parseCopyExcept(m[6]) : undefined;
+  // Muddle, Hulkling, Irma : « up to one (other) target creature you control » (la copie n'a pas lieu sans cible).
+  if ((m = new RegExp(`^${SUJET_COPIE}(?<haut>up to one )?(?:(?<autre>another|other) )?target (?<filtre>.+?)(?<crewed> that crewed it this turn)?(?<fin> until end of turn| until your next turn)?(?:, except (?<except>.+))?$`, "i").exec(s)) && (m.groups!.sujet === "~" || result.targets.length === 0)) {
+    const { tete, may, fin, except: ex, haut, autre, filtre, crewed } = m.groups!;
+    const prochain = /next/i.test(`${tete ?? ""}${fin ?? ""}`);
+    const filter = parsePermanentFilter(filtre!);
+    const except = ex ? parseCopyExcept(ex) : undefined;
     if (filter && except !== null) {
-      const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[4] ? { crewedIt: true } : {}), ...(m[2] ? { another: true } : {}) });
-      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[5] ? { duration: "forever" as const } : prochain ? { duration: "untilYourNextTurn" as const } : {}) });
+      const t = target({ label: permanentLabel(filter), permanent: filter, ...(crewed ? { crewedIt: true } : {}), ...(autre ? { another: true } : {}), ...(haut ? { upTo: true } : {}) });
+      result.effects.push({ type: "becomeCopy", target: t, ...(may ? { optional: true as const } : {}), ...(except ? { except } : {}), ...(!tete && !fin ? { duration: "forever" as const } : prochain ? { duration: "untilYourNextTurn" as const } : {}) });
       return true;
     }
   }

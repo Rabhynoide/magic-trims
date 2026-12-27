@@ -318,8 +318,11 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "delayedCopyCast": {
+      const kickee = !!(ability ? g.cards[ability.sourceId] : source)?.kicked;
+      const fois = kickee && effect.timesKicked ? effect.timesKicked : effect.times;
+      const genre = effect.types.length === 0 ? "a spell" : `${/^[aeiou]/i.test(effect.types[0]!) ? "an" : "a"} ${effect.types.join(" or ")} spell`;
       (g.delayedTriggers ??= []).push({
-        text: `Whenever you cast an instant or sorcery spell, copy that spell.${effect.newTargets ? " You may choose new targets for the copy." : ""}`,
+        text: `Whenever you cast ${genre}${effect.maxMv !== undefined ? ` with mana value ${effect.maxMv} or less` : ""}, copy that spell${fois === 2 ? " twice" : ""}.${effect.newTargets ? ` You may choose new targets for the cop${fois === 2 ? "ies" : "y"}.` : ""}`,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
         cardId: ability?.sourceId ?? source.instanceId,
@@ -327,8 +330,9 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         playerId: caster.id,
         turn: g.turn.number,
         castTypes: effect.types,
+        ...(effect.maxMv !== undefined ? { verifierCondition: true } : {}),
       });
-      log(g, null, `${caster.name} copiera le prochain sort ${effect.types.join(" ou ")} qu'il lance ce tour (${sourceName}).`);
+      log(g, null, `${caster.name} copiera le prochain sort ${effect.types.length === 0 ? "" : `${effect.types.join(" ou ")} `}${effect.maxMv !== undefined ? `de valeur de mana ${effect.maxMv} ou moins ` : ""}qu'il lance ce tour (${sourceName}).`);
       break;
     }
     case "nextSpellCascade": {
@@ -522,13 +526,17 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "becomeCopy": {
       // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
-      const src = card(effect.target);
+      // Unstable Shapeshifter, Cemetery Puca : « that creature » = l'objet de l'événement (ses dernières valeurs connues s'il a quitté le champ de bataille).
+      const evenement = effect.deEvenement ? valeursEvenement(c) : undefined;
+      const src = effect.deEvenement ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : effect.target !== undefined ? card(effect.target) : undefined;
       // Saheeli, Sublime Artificer : une autre cible devient la copie (sinon, la source elle-même).
       let self = effect.who !== undefined ? (legal[effect.who] ? card(effect.who) : undefined) : c.self;
-      // Likeness Looter : une carte de cimetière se copie avec ses valeurs imprimées (707.2, face avant d'une carte double, 712.8a).
-      const fromGraveyard = src?.zone === "graveyard";
-      if (!self || self.zone !== "battlefield" || !src || (src.zone !== "battlefield" && !fromGraveyard)) break;
-      const values = fromGraveyard ? { dataId: src.cardId, faceIndex: 0 } : copiable(g, src);
+      // Likeness Looter, Dimir Doppelganger : une carte hors du champ de bataille (cimetière, exil) se copie avec ses valeurs imprimées (707.2, face avant d'une carte double, 712.8a).
+      const fromGraveyard = !!src && (src.zone === "graveyard" || src.zone === "exile");
+      if (!self || self.zone !== "battlefield" || !src || (src.zone !== "battlefield" && !fromGraveyard && !evenement)) break;
+      if (effect.deEvenement && !evenement) break;
+      if (effect.optional && askReplacementChoice(caster.id, `${cardName(g, self)} : devenir une copie de ${cardName(g, src)} ?`, [{ id: "yes", label: "Devenir une copie" }, { id: "no", label: "Non" }], "yes") !== "yes") break;
+      const values = evenement ?? (fromGraveyard ? { dataId: src.cardId, faceIndex: 0 } : copiable(g, src));
       let except = effect.except ?? {};
       // Thespian's Stage : « except it has this ability » : la ligne de la capacité activée qui fait la copie (prise dans le texte d'origine).
       if (except.thisAbility) {

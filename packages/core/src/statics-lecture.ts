@@ -1150,13 +1150,31 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "noLegendRule", tokensOnly: what.endsWith("tokens"), ...(what.startsWith("creature") ? { creaturesOnly: true } : {}) };
   }
   if (/^triggered abilities you control can't cause you to sacrifice or exile creature tokens you control$/i.test(l)) return { kind: "triggersSpareTokens" };
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(l))) {
+  // Protean Raider : « Raid — If you attacked this turn, you may have ~ enter as a copy of … » (condition sur le choix) ; Superior Spider-Man : « Mind Swap — You may have ~ enter as … » (mot de capacité).
+  let lc = l.replace(/^[A-Z][A-Za-z' ]*[a-z] — (?=you may have )/i, "");
+  let whenCopy: StaticCondition | undefined;
+  const raidCopie = /^(?:raid — )?if (you attacked this turn), (you may have .+)$/i.exec(l);
+  if (raidCopie && (whenCopy = parseStaticCondition(raidCopie[1]!) ?? undefined)) lc = raidCopie[2]!;
+  // Undercover Operative : « except it enters with a shield counter on it if you control that creature » ; Dominion Saboteur : « If you do, it enters with additional counters on it equal to the same number
+  // and kinds of counters the copied permanent has on it » ; Hulking Metamorph : « its power and toughness are equal to this creature's power and toughness » (les siennes, imprimées).
+  const copieExtra: { shieldIfControl?: true; copyCounters?: true; ptDeSoi?: true; mvMaxDepense?: true } = {};
+  if (/^you may have .+ enter as a copy of /i.test(lc)) {
+    lc = lc
+      .replace(/, except it enters with a shield counter on it if you control that creature$/i, () => ((copieExtra.shieldIfControl = true), ""))
+      .replace(/\. if you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it$/i, () => ((copieExtra.copyCounters = true), ""))
+      .replace(/ with mana value less than or equal to the amount of mana spent to cast (?:this creature|~)(?=,|$)/i, () => ((copieExtra.mvMaxDepense = true), ""))
+      .replace(/,? and its power and toughness are equal to (?:this creature's|~'s) power and toughness$/i, () => ((copieExtra.ptDeSoi = true), ""));
+  }
+  const extraCopie = Object.keys(copieExtra).length > 0 ? { extra: copieExtra } : {};
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter as a copy of (any creature on the battlefield|another creature you control|a creature you control|a creature an opponent controls)(, except it has (?:~|[A-Z][\w-]*)'s other abilities|, except it's a vehicle artifact with crew (\d+) and it loses all other card types)?$/i.exec(lc))) {
     return {
       kind: "enterAsCopy",
       yours: /you control/i.test(m[1]!),
       keepOthers: !!m[2] && !m[3],
       ...(/opponent/i.test(m[1]!) ? { opponents: true } : {}),
       ...(m[3] ? { vehicleCrew: parseInt(m[3], 10) } : {}),
+      ...(whenCopy ? { when: whenCopy } : {}),
+      ...extraCopie,
     };
   }
   // Cursed Mirror : « As this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste. » (614.1c)
@@ -1181,19 +1199,21 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "enterAsCopy", yours: false, keepOthers: false, exileCounter: m[1]! };
   }
   // Body Double, Echoing Deeps, Activated Sleeper : « … as a copy of any creature card in a graveyard [that was put there from the battlefield this turn][, except …] ».
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of an?y? (creature|land|artifact|enchantment) card in (a|your) graveyard( that was put there from the battlefield this turn)?(?:, except (.+))?$/i.exec(l))) {
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of an?y? (creature|land|artifact|enchantment) card in (a|your) graveyard( that was put there from the battlefield this turn)?(?:, except (.+?))?(\. when you do, exile that card)?$/i.exec(lc))) {
     const except = m[5] ? parseCopyExceptHook(m[5]) : undefined;
     if (except !== null) {
       const type = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
-      return { kind: "enterAsCopy", yours: false, keepOthers: false, cimetiere: { type, ...(/^your$/i.test(m[3]!) ? { own: true as const } : {}), ...(m[4] ? { mortCeTour: true as const } : {}) }, ...(except ? { except } : {}), ...(m[1] ? { tapped: true } : {}) };
+      return { kind: "enterAsCopy", yours: false, keepOthers: false, cimetiere: { type, ...(/^your$/i.test(m[3]!) ? { own: true as const } : {}), ...(m[4] ? { mortCeTour: true as const } : {}) }, ...(except ? { except } : {}), ...(m[1] ? { tapped: true } : {}), ...(m[6] ? { exileCopied: true as const } : {}), ...(whenCopy ? { when: whenCopy } : {}), ...extraCopie };
     }
   }
   // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)( with (?:power|toughness|mana value) \d+ or (?:less|greater))?(?:, except (.+))?$/i.exec(l))) {
-    const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(`${m[3]!}${m[5] ?? ""}`);
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls|that entered this turn)( with (?:power|toughness|mana value) \d+ or (?:less|greater))?(?:, except (.+))?$/i.exec(lc))) {
+    // Sakashima's Protégé : « any permanent that entered this turn » ; Mockingbird : « with mana value less than or equal to the amount of mana spent to cast ~ » (`extra.mvMaxDepense`).
+    const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(`${m[3]!}${/entered/.test(m[4]!) ? ` ${m[4]!}` : ""}${m[5] ?? ""}`);
     const except = m[6] ? parseCopyExceptHook(m[6]) : undefined;
     // Moritte of the Frost : « a permanent you control » (tout permanent : pas de type exigé).
-    if (base && (base.types.length > 0 || /^permanent$/i.test(m[3]!)) && except !== null) {
+    // Clever Impersonator : « any nonland permanent » (aucun type exigé, un type exclu).
+    if (base && (base.types.length > 0 || (base.notTypes?.length ?? 0) > 0 || /^permanent$/i.test(m[3]!)) && except !== null) {
       const yours = /you control/i.test(m[4]!);
       const opponents = /opponent/i.test(m[4]!);
       return {
@@ -1204,6 +1224,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
         filter: { ...base, ...(yours ? { controller: "you" as const } : opponents ? { controller: "opponent" as const } : {}) },
         ...(except ? { except } : {}),
         ...(m[1] ? { tapped: true } : {}),
+        ...(whenCopy ? { when: whenCopy } : {}),
+        ...extraCopie,
       };
     }
   }

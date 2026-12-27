@@ -424,6 +424,9 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   const basic = /^(plains|island|swamp|mountain|forest)$/.exec(t);
   if (basic) return { ...filter, types: ["land"], subtype: basic[1]!.charAt(0).toUpperCase() + basic[1]!.slice(1) };
+  // Tilonalli's Skinshifter : « nonlegendary attacking creature » = « attacking nonlegendary creature » (l'état se lit en tête).
+  const adjEtat = /^(non[a-z]+|legendary) (attacking|blocking|tapped|untapped) (.+)$/.exec(t);
+  if (adjEtat) t = `${adjEtat[2]} ${adjEtat[1]} ${adjEtat[3]}`;
   // Tegan Jovanka : « attacking historic creature » : l'adjectif après l'état est lu comme « historic attacking creature ».
   const stateAdj = /^(attacking|blocking|tapped|untapped) (nontoken|multicolored|monocolored|colorless|historic) (.+)$/.exec(t);
   if (stateAdj) {

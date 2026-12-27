@@ -301,6 +301,8 @@ type EnterAsCopy = Extract<StaticAbility, { kind: "enterAsCopy" }>;
  * correspondent (ou les cartes exilées avec le marqueur voulu), vus par le joueur sous le contrôle duquel l'objet arrive.
  */
 export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: EnterAsCopy, controllerId: PlayerId): CardInstanceId[] {
+  // Protean Raider : « Raid — If you attacked this turn, you may have ~ enter as a copy … » : sans la condition, pas de choix.
+  if (asCopy.when && !staticConditionHolds(g, asCopy.when, { ...card, controllerId })) return [];
   if (asCopy.exileCounter) {
     return Object.values(g.cards)
       .filter((c) => c.zone === "exile" && !c.faceDown && (c.counters[asCopy.exileCounter!] ?? 0) > 0 && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))
@@ -313,7 +315,7 @@ export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: Ent
       .map((c) => c.instanceId);
   }
   return Object.values(g.cards)
-    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)))
+    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)) && (!asCopy.extra?.mvMaxDepense || (g.cardData[c.cardId]?.manaValue ?? 0) <= (card.manaSpentCast?.length ?? 0)))
     .map((c) => c.instanceId);
 }
 
@@ -323,13 +325,24 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
   // Une carte en exil : ses valeurs imprimées (707.2).
   const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
   let copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
-  if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
+  if (asCopy.except || asCopy.extra?.ptDeSoi) {
+    // Hulking Metamorph : sa force et son endurance imprimées sont celles de la copie (707.9b).
+    const propre = g.cardData[card.cardId];
+    copyDataId = copyDataWith(g, copyDataId, 0, { ...(asCopy.except ?? {}), ...(asCopy.extra?.ptDeSoi && propre?.power !== undefined ? { power: String(propre.power), toughness: String(propre.toughness ?? 0) } : {}) });
+  }
+  // Undercover Operative : un marqueur de bouclier si le joueur contrôle la créature copiée ; Dominion Saboteur : les mêmes marqueurs que le permanent copié.
+  if (asCopy.extra?.shieldIfControl && copied.controllerId === card.controllerId) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "shield", n: 1 }];
+  if (asCopy.extra?.copyCounters && copied.zone === "battlefield") {
+    for (const [kind, n] of Object.entries(copied.counters)) if (n > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind, n }];
+  }
   // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
   if (asCopy.except?.extraX && (card.xValue ?? 0) > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: asCopy.except.extraX, n: card.xValue! }];
   // Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it ».
   if (asCopy.except?.ifCreature?.counters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: asCopy.except.ifCreature.counters, ifType: "Creature" }];
   if (asCopy.except?.extraCounters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
   log(g, null, `${cardName(g, card)} arrive en copie de ${cardName(g, copied)}.`);
+  // Superior Spider-Man : « When you do, exile that card » (la carte du cimetière qui vient d'être copiée).
+  if (asCopy.exileCopied && copied.zone === "graveyard") moveCardTo(g, copied.instanceId, "exile", "top");
   return copyDataId;
 }
 

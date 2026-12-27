@@ -144,6 +144,14 @@ export function parseCopyExcept(texte: string): CopyExcept | null {
     .split(/("[^"]*")/)
     .map((p) => (p.startsWith('"') ? p : p.replace(/\b(?:he|she)'s /g, "it's ").replace(/\b(?:he|she) (?=has |isn't |gains )/g, "it ").replace(/\b(?:his|her) (?=name |other )/g, "its ")))
     .join("");
+  // Kimahri, Lazav, Hulkling : « its name is X, it's legendary in addition to its other types, and it has hexproof and this ability » : le nom se lit à part, le reste par les lectures générales.
+  const nom = /(?:^|,? and |, )its name is (~|[A-Z][\w'’-]*(?: [A-Za-z][\w'’-]*)*?(?:, [A-Z][\w'’ -]*?)?)(?=,? and it(?:'s| isn't| has| gains| enters) |, it(?:'s| isn't| has| gains| enters) |$)/.exec(text);
+  if (nom) {
+    const reste = (text.slice(0, nom.index) + text.slice(nom.index + nom[0].length)).replace(/^\s*(?:,|and)\s+/, "").replace(/\s*(?:,|and)\s*$/, "").trim();
+    const autres = reste ? parseCopyExcept(reste) : {};
+    if (!autres) return null;
+    return { ...autres, name: nom[1]! };
+  }
   const lu = parseCopyExceptions(text) ?? parseCopyExceptions(exceptionAuSingulier(text)) ?? parseExceptionsCopie(text);
   // « This token gets … » : la capacité du jeton parle de lui-même (201.5).
   if (lu?.abilities) lu.abilities = lu.abilities.map((l) => (/\bthis token\b/i.test(l) && !capacitesLisibles([l]) ? l.replace(/\bthis token\b/gi, (w) => (/^T/.test(w) ? "This permanent" : "this permanent")) : l));
@@ -221,11 +229,11 @@ function parseExceptionsCopie(text: string): CopyExcept | null {
       out.setTypes = ["Artifact"];
       out.setCreatureTypes = [m[1]!];
       if (!donner(m[2]!)) return null;
-    } else if ((m = new RegExp(`^it's (?:an? )?(?:(\\d+)/(\\d+) ?)?(legendary )?((?:(?:${COULEURS_EXCEPTION})(?:,? and |, | |$))*)((?:(?!with )[A-Za-z]+(?: |$))*)(?:with (.+))?$`).exec(part))) {
+    } else if ((m = new RegExp(`^it's (?:an? )?(legendary )?(?:(\\d+)/(\\d+) ?)?(legendary )?((?:(?:${COULEURS_EXCEPTION})(?:,? and |, | |$))*)((?:(?!with )[A-Za-z]+(?: |$))*)(?:with (.+))?$`).exec(part))) {
       const ajoute = !!ajout;
-      if (m[1]) [out.power, out.toughness] = [m[1], m[2]!];
-      if (m[3]) out.legendary = true;
-      const couleurs = m[4]!.split(/,? and |, | /).filter(Boolean);
+      if (m[2]) [out.power, out.toughness] = [m[2], m[3]!];
+      if (m[1] || m[4]) out.legendary = true;
+      const couleurs = m[5]!.split(/,? and |, | /).filter(Boolean);
       if (couleurs.length > 0) {
         const lues = couleurs.filter((x) => x !== "colorless").map((x) => COPY_COLORS[x]!);
         if (/colors/i.test(ajout?.[1] ?? "")) out.colors = lues;
@@ -233,7 +241,7 @@ function parseExceptionsCopie(text: string): CopyExcept | null {
       }
       const types: string[] = [];
       const sous: string[] = [];
-      for (const w of m[5]!.trim().split(" ").filter(Boolean)) {
+      for (const w of m[6]!.trim().split(" ").filter(Boolean)) {
         if (TYPES_DE_CARTE.test(w)) types.push(w.charAt(0).toUpperCase() + w.slice(1).toLowerCase().replace(/s$/, ""));
         else if (/^[A-Z][a-z]+$/.test(w)) sous.push(w);
         else return null;
@@ -245,8 +253,8 @@ function parseExceptionsCopie(text: string): CopyExcept | null {
         if (types.length > 0) out.setTypes = types;
         if (sous.length > 0) out.setCreatureTypes = sous;
       }
-      if (m[6] && !donner(m[6])) return null;
-      if (!m[1] && !m[3] && couleurs.length + types.length + sous.length === 0) return null;
+      if (m[7] && !donner(m[7])) return null;
+      if (!m[2] && !m[1] && !m[4] && couleurs.length + types.length + sous.length === 0) return null;
     } else return null;
   }
   return out;
