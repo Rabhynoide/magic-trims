@@ -8,6 +8,7 @@ import { Boutique } from "../campagne/Boutique";
 import { Collection } from "../campagne/Collection";
 import { Classement } from "../campagne/Classement";
 import { Depart } from "../campagne/Depart";
+import { Historique } from "../historique/Historique";
 import { Ouverture } from "../campagne/Ouverture";
 import { useEchap } from "../components/useEchap";
 import { compteDe, useAchats, useBoutique, useDonneesCampagne } from "../campagne/useCampagne";
@@ -38,6 +39,7 @@ const PAGES: { page: Page; titre: string; texte: string }[] = [
   { page: "collection", titre: "Collection", texte: "Toutes les cartes que tu as débloquées, par édition, utilisables dans tous tes decks." },
   { page: "boutique", titre: "Boutique", texte: "Boosters, cartes à l'unité et préconstruits, payés avec tes pièces." },
   { page: "classement", titre: "Classement", texte: "Ton Elo et le classement du groupe." },
+  { page: "historique", titre: "Historique", texte: "Les parties de Campagne du groupe." },
   { page: "depart", titre: "Départ", texte: "Ton préconstruit de départ : ses cartes entrent dans ta collection." },
 ];
 
@@ -193,6 +195,8 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
           <Boutique boutique={boutique} etat={etat} achats={achats} onCollection={() => setPage("collection")} />
         ) : page === "collection" && etat && collection && commence ? (
           <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} />
+        ) : page === "historique" ? (
+          <Historique espace="campagne" />
         ) : page === "classement" && etat ? (
           <Classement conn={conn} etat={etat} deck={deck} onJouer={jouer} />
         ) : (

@@ -15,7 +15,7 @@ export function useDernierePartie(connecte: boolean): string | null {
     void (async () => {
       if (connecte && conn) {
         const r = await window.magic?.central.listGames(conn);
-        const g = r?.ok ? [...r.value].sort((a, b) => b.endedAt - a.endedAt)[0] : undefined;
+        const g = r?.ok ? r.value.filter((x) => !x.campagne).sort((a, b) => b.endedAt - a.endedAt)[0] : undefined;
         if (vivant && g) setTexte(decrire(g.endedAt, g.players));
       } else {
         const locales = await window.magic?.replay.listLocal();

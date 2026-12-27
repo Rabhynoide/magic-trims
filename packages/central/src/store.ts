@@ -532,6 +532,7 @@ export class CentralStore {
   saveGame(groupId: string, reporter: CentralMember, summary: GameSummary, log: string): GameHistoryEntry {
     const existing = this.sql.all<GameRow>(
       GAME_SELECT + " AND g.id = ?",
+      null,
       groupId,
       summary.id,
     )[0];
@@ -559,11 +560,32 @@ export class CentralStore {
     return { ...summary, reportedBy: reporter, logSize };
   }
 
-  /** Les parties du groupe, les plus récentes d'abord. */
+  /**
+   * Les parties du groupe entre vrais joueurs, les plus récentes d'abord. Celles contre des bots (Campagne) n'y
+   * sont pas : les applis d'avant l'historique de Campagne les mêleraient à la Partie libre.
+   */
   listGames(groupId: string, limit = 500): GameHistoryEntry[] {
     return this.sql
       .all<GameRow>(
-        GAME_SELECT + " ORDER BY g.ended_at DESC LIMIT ?",
+        GAME_SELECT + " AND COALESCE(json_extract(g.summary_json, '$.bots'), 0) = 0 ORDER BY g.ended_at DESC LIMIT ?",
+        null,
+        groupId,
+        limit,
+      )
+      .map(toGameEntry);
+  }
+
+  /**
+   * Les parties de Campagne du groupe, bots compris, avec les pièces versées au compte `discordId`. Les parties
+   * enregistrées avant la marque `campagne` sont reconnues à leurs paiements.
+   */
+  listCampaignGames(groupId: string, discordId: string, limit = 500): GameHistoryEntry[] {
+    return this.sql
+      .all<GameRow>(
+        GAME_SELECT +
+          " AND (json_extract(g.summary_json, '$.campagne') = 1 OR EXISTS (SELECT 1 FROM prog_paiements p WHERE p.partie_id = g.id))" +
+          " ORDER BY g.ended_at DESC LIMIT ?",
+        discordId,
         groupId,
         limit,
       )
@@ -656,9 +678,14 @@ interface GameRow {
   reporter_name: string;
   summary_json: string;
   log_size: number;
+  payee: number;
+  gain: number | null;
 }
 
-const GAME_SELECT = `SELECT g.id, g.reported_by, m.name AS reporter_name, g.summary_json, g.log_size
+/** Premier paramètre : le compte dont on veut le gain (ou `null`) ; second : le groupe. */
+const GAME_SELECT = `SELECT g.id, g.reported_by, m.name AS reporter_name, g.summary_json, g.log_size,
+  EXISTS (SELECT 1 FROM prog_paiements p WHERE p.partie_id = g.id) AS payee,
+  (SELECT p.pieces FROM prog_paiements p WHERE p.partie_id = g.id AND p.discord_id = ?) AS gain
   FROM games g JOIN members m ON m.id = g.reported_by WHERE g.group_id = ?`;
 
 function toGameEntry(r: GameRow): GameHistoryEntry {
@@ -666,6 +693,8 @@ function toGameEntry(r: GameRow): GameHistoryEntry {
     ...(JSON.parse(r.summary_json) as GameSummary),
     reportedBy: { id: r.reported_by, name: r.reporter_name },
     logSize: r.log_size,
+    ...(r.payee ? { campagne: true } : {}),
+    ...(r.gain === null ? {} : { gain: r.gain }),
   };
 }
 

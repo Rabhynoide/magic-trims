@@ -511,6 +511,7 @@ ipcMain.handle("central:campagne", (_e, conn: CentralConnection, appel: unknown)
     switch (a.type) {
       case "etat": return client.campagneEtat();
       case "classement": return client.campagneClassement();
+      case "historique": return client.campagneHistorique();
       case "collection": return client.campagneCollection();
       case "boutique": return client.campagneBoutique();
       case "depart": return client.campagneDepart(texte("opId", 100), texte("preconId"));

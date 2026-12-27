@@ -6,7 +6,7 @@ import { useDeckSync } from "../deckSync";
 import { useCommunity } from "../community";
 import { OnlineTables, useTablesEnLigne, type TablesEnLigne } from "../components/OnlineTables";
 import { OnlineMembers } from "../components/OnlineMembers";
-import { HistoryPanel } from "../components/HistoryPanel";
+import { Historique } from "../historique/Historique";
 import { useEchap } from "../components/useEchap";
 import { Bandeau, type LienBandeau } from "../accueil/Bandeau";
 import { Heros, illustrationsTuiles } from "../accueil/Heros";
@@ -194,11 +194,7 @@ export function Accueil() {
                 }}
               />
             )}
-            {page === "historique" && (
-              <div className="home">
-                <HistoryPanel />
-              </div>
-            )}
+            {page === "historique" && <Historique espace="libre" />}
           </div>
           {panneau && (
             <PanneauLibre

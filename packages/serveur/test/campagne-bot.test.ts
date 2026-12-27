@@ -67,6 +67,15 @@ async function partie(botCartes: number, niveau: "facile" | "expert", issueAtten
   const e = (await fetch(`${url}/api/campagne`, { headers: { Authorization: `Bearer ${j.token}` } }).then((r) => r.json())) as any;
   expect(gains[0].gains[0]).toMatchObject({ issue: issueAttendue, pieces: piecesAttendues });
   expect(e.pieces).toBe(piecesAttendues);
+  // La partie contre le bot entre dans l'historique de Campagne, avec les pièces gagnées, mais pas dans la liste
+  // que lisent les applis d'avant (elles la mêleraient à la Partie libre).
+  await vi.waitFor(async () => expect(await cc.campagneHistorique()).toHaveLength(1));
+  const [jouee] = await cc.campagneHistorique();
+  expect(jouee).toMatchObject({ campagne: true, bots: true, gain: piecesAttendues });
+  expect(jouee!.players.find((p) => p.name === "Alice")!.member).toBe(j.member.id);
+  expect(jouee!.players.some((p) => p.bot)).toBe(true);
+  expect(await cc.gameLog(jouee!.id)).not.toBe("");
+  expect(await cc.listGames()).toEqual([]);
   if (issueAttendue === "victoire") expect(e.elo.elo).toBeGreaterThan(1000);
   else expect(e.elo.elo).toBeLessThan(1000);
 }
