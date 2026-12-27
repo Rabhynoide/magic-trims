@@ -345,17 +345,19 @@ export function VoteBanner(props: { view: GameView }) {
     <div className="targeting-banner" role="status" data-testid="vote-deconnexion">
       <span>
         <strong>{names}</strong> {vote.absent.length > 1 ? "sont déconnectés" : "est déconnecté"}. Attendre ou mettre fin à la partie ?{" "}
-        ({counts.attendre} pour attendre, {counts.terminer} pour terminer, sur {vote.voters.length})
+        <span className="vote-compte">
+          Votes : {counts.attendre} pour attendre, {counts.terminer} pour terminer ({vote.voters.length} votant{vote.voters.length > 1 ? "s" : ""}).
+        </span>
       </span>
       {canVote && (
-        <>
+        <div className="vote-boutons">
           <button disabled={mine === "attendre"} onClick={() => session.voteDisconnect("attendre")}>
             Attendre
           </button>
           <button disabled={mine === "terminer"} onClick={() => session.voteDisconnect("terminer")}>
             Mettre fin à la partie
           </button>
-        </>
+        </div>
       )}
     </div>
   );

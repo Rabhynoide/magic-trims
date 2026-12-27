@@ -19,9 +19,9 @@ const ORDER: MemberPresence[] = ["en-partie", "en-ligne", "absent", "hors-ligne"
 /**
  * Membres du groupe et leur état (en ligne, absent, en partie, hors ligne). L'appli signale sa présence toute
  * seule toutes les 20 s ; si le serveur est injoignable ou n'a pas cette fonction (404), le bloc disparaît ou
- * se tait, sans gêner le jeu.
+ * se tait, sans gêner le jeu. `mesTables` : tables où le joueur a sa place (il la reprend, il ne regarde pas).
  */
-export function OnlineMembers(props: { community: Community }) {
+export function OnlineMembers(props: { community: Community; mesTables?: readonly string[] }) {
   const settings = props.community.settings;
   const [members, setMembers] = useState<OnlineMember[] | null>(null);
   const lastInput = useRef(Date.now());
@@ -72,7 +72,7 @@ export function OnlineMembers(props: { community: Community }) {
               {m.me && " (toi)"} · {LABELS[m.presence]}
               {m.table && !m.table.started && " · au salon"}
             </span>
-            {m.table?.started && !m.me && (
+            {m.table?.started && !m.me && !props.mesTables?.includes(m.table.id) && (
               <button
                 data-testid="regarder-membre"
                 title={`Regarder la partie de ${m.name} (sans jouer, sans voir les mains)`}

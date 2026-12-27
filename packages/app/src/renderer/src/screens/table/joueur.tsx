@@ -69,6 +69,8 @@ export function PlayerArea(props: {
   const { targeting, boardPick } = useUi();
   const stackTargets = useStackTargets();
   const signaledBy = useSignaledBy("player", playerId);
+  // Le salon reste tenu à jour pendant la partie : c'est lui qui dit qui a perdu la connexion.
+  const absent = useSession().lobby?.players.some((j) => j.id === playerId && !j.isBot && !j.connected) ?? false;
   const playerTarget = targeting?.specs[targeting.index]?.player && !p.hasConceded;
 
   // Une Aura ou un Équipement s'affiche sur la carte hôte, même si celle-ci est
@@ -187,6 +189,11 @@ export function PlayerArea(props: {
         )}
         <PlayerTags view={view} playerId={playerId} />
         {eliminated && <span className="badge badge-warn">éliminé ({eliminated})</span>}
+        {absent && !eliminated && !view.outcome.winners && (
+          <span className="badge badge-warn" title="Ce joueur a perdu la connexion : la partie l'attend." data-testid="joueur-deconnecte">
+            déconnecté
+          </span>
+        )}
         {view.monarch === playerId && (
           <span className="badge badge-ok" title="Monarque : pioche une carte au début de son étape de fin.">
             ♛ monarque
@@ -495,14 +502,17 @@ function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
       {commanders.map((c) => {
         const dmg = p.commanderDamage[c.instanceId] ?? 0;
         const name = cardName(view, c).split(",")[0];
+        // Deux adversaires jouent le même commandant : le nom du joueur les distingue.
+        const joueur = view.players[c.ownerId]?.name ?? "?";
+        const homonyme = commanders.some((autre) => autre !== c && cardName(view, autre) === cardName(view, c));
         return (
           <span
             key={c.instanceId}
             className={`cmd-chip ${dmg >= view.settings.commanderDamageLimit ? "lethal" : ""}`}
-            title={`Blessures de combat reçues de ${cardName(view, c)} : ${dmg} sur ${view.settings.commanderDamageLimit}`}
+            title={`Blessures de combat reçues de ${cardName(view, c)} (${joueur}) : ${dmg} sur ${view.settings.commanderDamageLimit}`}
             data-testid="blessures-commandant"
           >
-            {name} {dmg}
+            {name}{homonyme ? ` (${joueur})` : ""} {dmg}
           </span>
         );
       })}

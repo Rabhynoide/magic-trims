@@ -1404,6 +1404,15 @@ body:has(.toolbar) .toasts {
 .choice-dock .targeting-banner > :last-child:not(:first-child) {
   align-self: flex-end;
 }
+.vote-compte {
+  display: block;
+  margin-top: 4px;
+}
+.vote-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .reveal-panel {
   pointer-events: auto;
   display: flex;

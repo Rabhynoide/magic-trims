@@ -11,19 +11,21 @@ const REFRESH_MS = 10_000;
  * Le bloc n'apparaît que si le serveur du groupe héberge des tables (sinon réponse 404, par exemple
  * l'essai local de `npm run central`) ; le solo hors ligne contre des bots reste plus bas.
  */
-export function OnlineTables(props: { community: Community; campagne?: boolean }) {
+export function OnlineTables(props: { community: Community; campagne?: boolean; onMesTables?: (ids: string[]) => void }) {
   const campagne = props.campagne === true;
   const settings = props.community.settings;
   const [data, setData] = useState<OnlineTableList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { onMesTables } = props;
 
   const load = useCallback(() => {
     if (!settings || !window.magic) return;
     void window.magic.central.listTables(settings).then((r) => {
       if (r.ok) {
         setData(r.value);
+        onMesTables?.(r.value.tables.filter((t) => t.seated).map((t) => t.id));
         // Le serveur du groupe donne sa version exacte : la mise à jour de l'appli s'y aligne.
         void window.magic?.updates.follow(r.value.version ?? null);
         setError(null);
@@ -34,7 +36,7 @@ export function OnlineTables(props: { community: Community; campagne?: boolean }
       }
       else setError(r.error);
     });
-  }, [settings]);
+  }, [settings, onMesTables]);
 
   useEffect(() => {
     load();

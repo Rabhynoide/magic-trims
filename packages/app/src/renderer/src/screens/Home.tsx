@@ -20,6 +20,7 @@ export function Home() {
   const s = useSession();
   const [name, setName] = useState(storage.getName());
   const [decks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
+  const [mesTables, setMesTables] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   /** Éditeur ouvert : deck modifié (absent : nouveau deck), et modifications à reprendre. */
   const [building, setBuilding] = useState<{ initial?: SavedDeck; draft?: BuilderDraft } | null>(null);
@@ -153,8 +154,8 @@ export function Home() {
             {inApp && <DeckTranslationsButton decks={decks.map((d) => d.deck)} />}
           </div>
 
-          {community.status === "ok" && <OnlineTables community={community} />}
-          {community.status === "ok" && <OnlineMembers community={community} />}
+          {community.status === "ok" && <OnlineTables community={community} onMesTables={setMesTables} />}
+          {community.status === "ok" && <OnlineMembers community={community} mesTables={mesTables} />}
 
           <div className="play-block">
             <h3>Solo hors ligne</h3>
