@@ -113,6 +113,8 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await capture(page, "2-ouverture-depart");
     await page.getByTestId("ouverture-fermer").click();
     await expect(page.getByTestId("depart-choisi")).toBeVisible();
+    await page.getByTestId("depart-jouer").click();
+    await expect(page.getByTestId("campagne-parties")).toHaveAttribute("aria-selected", "true");
 
     // Des pièces gagnées en partie (versées par le serveur) : 1 000.
     const prog = serveur.store.progression!;
@@ -194,14 +196,25 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await page.getByTestId("detail-confirmer").click();
     await expect(page.getByTestId("ouverture")).toBeVisible();
     await expect(page.getByTestId("ouverture-bilan")).toContainText("1 nouvelle carte");
-    await page.getByTestId("ouverture-fermer").click();
+    // Échap ne ferme que la fenêtre du dessus : la fiche de la carte reste ouverte.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("ouverture")).toHaveCount(0);
+    await expect(page.getByTestId("detail-carte")).toBeVisible();
     const apres = Number((await page.getByTestId("solde").innerText()).replace(/\D/g, ""));
     expect(apres).toBeLessThan(avant);
     // La fiche restée ouverte sait que la carte est possédée : pas de second achat possible.
     await expect(page.getByTestId("detail-possession")).toContainText("Dans ta collection");
     await expect(page.getByTestId("detail-confirmer")).toHaveCount(0);
     await expect(page.getByTestId("detail-acheter")).toHaveCount(0);
-    await page.getByTestId("detail-carte").getByRole("button", { name: "Fermer" }).click();
+    // Échap ferme la fiche ; retour à la liste des éditions, recherche gardée.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("detail-carte")).toHaveCount(0);
+    await page.getByTestId("classeur-retour").click();
+    await expect(page.getByTestId("apercu-recherche")).toHaveValue("Modern Horizons 3");
+    // La section ouverte est retrouvée après un passage par la Partie libre.
+    await page.getByTestId("espace-libre").click();
+    await page.getByTestId("espace-campagne").click();
+    await expect(page.getByTestId("campagne-collection")).toHaveAttribute("aria-selected", "true");
 
     // Renvoi après une coupure : l'achat est déjà passé côté serveur, le renvoyer ne débite pas une seconde fois.
     const client = new CentralClient({ url, token: joint.token });

@@ -10,6 +10,7 @@ import { Classement } from "../campagne/Classement";
 import { Depart } from "../campagne/Depart";
 import { Ouverture } from "../campagne/Ouverture";
 import { compteDe, useAchats, useBoutique, useDonneesCampagne } from "../campagne/useCampagne";
+import { memoriserSection, sectionMemorisee } from "../espaces";
 import type { Demande } from "../campagne/operations";
 
 /** Sections de la Campagne. */
@@ -51,7 +52,11 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
   const { conn } = props;
   const donnees = useDonneesCampagne(conn);
   const community = useCommunity();
-  const [section, setSection] = useState<SectionId>("depart");
+  const [section, choisirSection] = useState<SectionId>(() => sectionMemorisee(SECTIONS.map((x) => x.id), "depart"));
+  const setSection = useCallback((s: SectionId) => {
+    choisirSection(s);
+    memoriserSection(s);
+  }, []);
   const [ouverture, setOuverture] = useState<{ resultat: ResultatAchat; demande: Demande } | null>(null);
   const { appliquer } = donnees;
   const surResultat = useCallback(
@@ -99,7 +104,7 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
             <button onClick={donnees.recharger}>Réessayer</button>
           </div>
         )}
-        {etat && collection && section === "depart" && <Depart etat={etat} achats={achats} />}
+        {etat && collection && section === "depart" && <Depart etat={etat} achats={achats} onSection={setSection} />}
         {etat && collection && section === "collection" && (commence ? <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} /> : <Verrou onDepart={() => setSection("depart")} />)}
         {etat && collection && section === "boutique" && (commence ? <Boutique boutique={boutique} etat={etat} achats={achats} /> : <Verrou onDepart={() => setSection("depart")} />)}
         {section === "parties" &&
