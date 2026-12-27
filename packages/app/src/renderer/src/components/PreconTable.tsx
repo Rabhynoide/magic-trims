@@ -25,36 +25,25 @@ import { ManaText } from "./ManaText";
 import { DeckCardsModal } from "./DeckCardsModal";
 
 /**
- * Onglet « Préconstruits officiels » : tous les decks Commander vendus par
- * Wizards (liste générée depuis mtg.wtf). Choisir un deck l'ajoute à « Mes
- * decks » (cartes cherchées sur Scryfall), puis le passe au parent.
+ * Préconstruits filtrés et triés, avec leur analyse (« Auto », tranche) : commun à la liste et aux vignettes.
  */
-export function PreconTable(props: {
-  currentMode?: GameModeType;
-  /** Intitulé du bouton de chaque ligne. */
-  actionLabel: string;
-  /** Choix d'un deck à jouer : un préconstruit non géré à 100 % ne se choisit pas. */
-  playableOnly?: boolean;
-  onAdded: (deck: SavedDeck) => void;
-  /** Tri de la colonne « Auto » (état gardé par DeckBrowser). */
-  autoSort: SortDir;
-  onAutoSort: (d: SortDir) => void;
+export function usePrecons(props: {
+  query: string;
   /** Tri courant (nom, Auto, tranche) et filtres, gardés par DeckBrowser. */
   sort: SortState;
-  onSort: (key: SortKey) => (d: SortDir) => void;
+  autoSort: SortDir;
   filters: DeckFilters;
+  onAdded: (deck: SavedDeck) => void;
 }) {
+  const { query } = props;
   const [precons, setPrecons] = useState<Precon[] | null>(null);
   /** Colonne « Auto », remplie au fur et à mesure (analyse des 186 decks ≈ 8 s en tout, pendant les temps morts de l'écran). */
   const [supports, setSupports] = useState<ReadonlyMap<string, DeckSupport>>(new Map());
   const [brackets, setBrackets] = useState<ReadonlyMap<string, DeckBracket>>(new Map());
-  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [, refresh] = useState(0);
-  /** Préconstruit dont on regarde les cartes (clic sur son nom). */
-  const [viewing, setViewing] = useState<Precon | null>(null);
   // Miniatures des commandants : cherchées sur Scryfall pour toute la liste d'un coup.
-  useSyncExternalStore(commanderCards.subscribe, () => commanderCards.version);
+  const cartesVersion = useSyncExternalStore(commanderCards.subscribe, () => commanderCards.version);
 
   useEffect(() => {
     let alive = true;
@@ -110,7 +99,6 @@ export function PreconTable(props: {
       legalIn: (m) => isDeckLegal(preconIssues(p, m)),
     }),
   );
-  const sortDir = (key: SortKey): SortDir => (props.sort.key === key ? props.sort.dir : null);
   const shown =
     props.sort.key === "name"
       ? sortByValue(matching, (p) => p.name, props.sort.dir)
@@ -154,6 +142,37 @@ export function PreconTable(props: {
     const oracle = await loadPreconOracle();
     await openEnginePromptIssue(p.name, preconCommanders(p), preconEntries(p, oracle));
   };
+
+  return { precons, supports, brackets, shown, fullyAuto, busy, add, copyPrompt, issuePrompt, cartesVersion };
+}
+
+/**
+ * Onglet « Préconstruits officiels » : tous les decks Commander vendus par
+ * Wizards (liste générée depuis mtg.wtf). Choisir un deck l'ajoute à « Mes
+ * decks » (cartes cherchées sur Scryfall), puis le passe au parent.
+ */
+export function PreconTable(props: {
+  currentMode?: GameModeType;
+  /** Intitulé du bouton de chaque ligne. */
+  actionLabel: string;
+  /** Choix d'un deck à jouer : un préconstruit non géré à 100 % ne se choisit pas. */
+  playableOnly?: boolean;
+  onAdded: (deck: SavedDeck) => void;
+  /** Tri de la colonne « Auto » (état gardé par DeckBrowser). */
+  autoSort: SortDir;
+  onAutoSort: (d: SortDir) => void;
+  sort: SortState;
+  onSort: (key: SortKey) => (d: SortDir) => void;
+  filters: DeckFilters;
+  /** Recherche, gardée par DeckBrowser (la même dans les deux vues). */
+  query: string;
+  onQuery: (query: string) => void;
+}) {
+  const { query, onQuery: setQuery } = props;
+  const { precons, supports, brackets, shown, fullyAuto, busy, add, copyPrompt, issuePrompt } = usePrecons(props);
+  /** Préconstruit dont on regarde les cartes (clic sur son nom). */
+  const [viewing, setViewing] = useState<Precon | null>(null);
+  const sortDir = (key: SortKey): SortDir => (props.sort.key === key ? props.sort.dir : null);
 
   if (!precons) return <p className="hint deck-empty">Chargement des préconstruits…</p>;
 
@@ -263,7 +282,7 @@ export function PreconTable(props: {
   );
 }
 
-function normalize(s: string): string {
+export function normalize(s: string): string {
   return s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

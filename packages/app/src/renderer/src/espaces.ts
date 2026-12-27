@@ -40,3 +40,24 @@ export const pageMemorisee = () => pageOuverte;
 export const memoriserPage = (page: Page) => {
   pageOuverte = page;
 };
+
+/** Affichage de la page « Decks » : vignettes (par défaut) ou liste. */
+export type VueDecks = "vignettes" | "liste";
+
+const CLE_VUE_DECKS = "magic-trims.vue-decks";
+
+export function vueDecksMemorisee(): VueDecks {
+  try {
+    return localStorage.getItem(CLE_VUE_DECKS) === "liste" ? "liste" : "vignettes";
+  } catch {
+    return "vignettes";
+  }
+}
+
+export function memoriserVueDecks(v: VueDecks): void {
+  try {
+    localStorage.setItem(CLE_VUE_DECKS, v);
+  } catch {
+    // Stockage indisponible : on continue sans mémoriser.
+  }
+}

@@ -497,3 +497,295 @@
     font-size: 15px;
   }
 }
+
+/* Page « Decks » : titre, onglets, vignettes et barre du deck choisi. La liste garde sa mise en forme d'origine. */
+.decks-page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: #f3efe6;
+}
+.decks-corps {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 32px;
+}
+.decks-tete,
+.decks-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+.decks-tete h1 {
+  margin: 0;
+  font: 600 44px/1 Grenze, Georgia, serif;
+}
+.decks-tete .deck-tabs {
+  flex: 1;
+  margin: 0;
+  border: 0;
+}
+.decks-tete .deck-tab {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.decks-tete .deck-tab.active {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.decks-creation {
+  display: flex;
+  gap: 8px;
+}
+.decks-vues {
+  display: flex;
+  border: 1px solid #6d8085;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.decks-vues button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #c3cecf;
+  font-weight: 700;
+}
+.decks-vues button[aria-pressed="true"] {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.decks-filtres .deck-filters {
+  margin: 0;
+}
+.decks-recherche {
+  flex: 0 1 320px;
+  min-height: 40px;
+}
+
+.deck-vignettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  align-content: start;
+  gap: 20px;
+  flex: 1;
+  font-family: "Alegreya Sans", "Segoe UI", sans-serif;
+}
+.deck-vignette-tuile,
+.deck-vignette-nouveau {
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+}
+.deck-vignette-tuile {
+  position: relative;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  text-align: left;
+  background: #1a282d;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+  transition: transform 0.18s;
+  /* Les vignettes hors de l'écran ne sont ni mises en page ni peintes (186 préconstruits). */
+  content-visibility: auto;
+}
+.deck-vignette-tuile:hover:not(:disabled) {
+  transform: translateY(-5px);
+}
+.deck-vignette-tuile[aria-pressed="true"] {
+  box-shadow: 0 0 0 4px #f26b2c, 0 10px 24px rgb(0 0 0 / 0.5);
+}
+.deck-vignette-art {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.deck-vignette-art img {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.deck-vignette-tuile.grisee .deck-vignette-art {
+  filter: grayscale(0.85);
+}
+.deck-vignette-voile {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(9 16 19 / 0) 45%, rgb(9 16 19 / 0.95) 80%);
+}
+.deck-vignette-note {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: rgb(9 16 19 / 0.88);
+  font-weight: 700;
+  font-size: 15px;
+  pointer-events: none;
+}
+.deck-vignette-texte {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  /* Le survol atteint l'illustration, sous le texte. */
+  pointer-events: none;
+}
+.deck-vignette-texte strong {
+  font: 600 23px/1 Grenze, Georgia, serif;
+}
+.deck-vignette-texte > span:not(.hp-pastilles),
+.deck-vignette-texte em {
+  font-size: 15px;
+  line-height: 1.15;
+  color: #d4dcdc;
+}
+.deck-vignette-nouveau {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  border: 2px dashed #56696e;
+  text-align: center;
+}
+.deck-vignette-nouveau strong {
+  font: 600 26px/1.05 Grenze, Georgia, serif;
+}
+.deck-vignette-creer {
+  min-height: 44px;
+  border: 0;
+  background: #f26b2c;
+  color: #1d0c03;
+  font-weight: 800;
+}
+
+.deck-barre {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 0 -32px -24px;
+  padding: 12px 32px;
+  background: #1a282d;
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.45);
+}
+.deck-barre > img {
+  width: 84px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+.deck-barre-texte {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #c3cecf;
+}
+.deck-barre-texte > strong {
+  font: 600 27px/1.05 Grenze, Georgia, serif;
+  color: #f3efe6;
+}
+.deck-barre-faits,
+.deck-barre-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 13px;
+}
+.deck-barre-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Les actions de la liste (liens) deviennent des boutons dans la barre. */
+.deck-barre-actions button.link:not(.prompt-btn) {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #6d8085;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 700;
+}
+.deck-barre-actions button.link.danger {
+  color: #ff9f8c;
+}
+.deck-barre-actions button.deck-barre-jouer {
+  min-height: 52px;
+  padding: 0 24px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: #f26b2c;
+  color: #1d0c03;
+  font: 700 25px Grenze, Georgia, serif;
+  box-shadow: inset 0 -4px 0 #b5430f;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck-vignette-tuile {
+    transition: none;
+  }
+  .deck-vignette-tuile:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+.decks-tete .deck-tab.active .deck-tab-count {
+  background: #0f191d;
+  color: #f3efe6;
+}
+.deck-barre-actions button.link:not(.prompt-btn, .danger) {
+  color: #f3efe6;
+}
+/* Filtres de couleur en pastilles. */
+.decks-page .deck-filter-chip[data-testid^="filtre-couleur-"] {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  color: #0f191d;
+  font-weight: 800;
+  opacity: 0.6;
+}
+.decks-page .deck-filter-chip[data-testid^="filtre-couleur-"].on {
+  opacity: 1;
+  box-shadow: 0 0 0 2px #0f191d, 0 0 0 4px #f3efe6;
+}
+.decks-page .deck-filter-chip[data-testid="filtre-couleur-W"] {
+  background: #f4ecc9;
+}
+.decks-page .deck-filter-chip[data-testid="filtre-couleur-U"] {
+  background: #4d9fe0;
+}
+.decks-page .deck-filter-chip[data-testid="filtre-couleur-B"] {
+  background: #9b8aa2;
+}
+.decks-page .deck-filter-chip[data-testid="filtre-couleur-R"] {
+  background: #e2583e;
+}
+.decks-page .deck-filter-chip[data-testid="filtre-couleur-G"] {
+  background: #3f9d5a;
+}
+.decks-page .deck-filter-chip[data-testid="filtre-couleur-C"] {
+  background: #b9bdbd;
+}
