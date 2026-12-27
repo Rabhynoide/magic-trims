@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **72 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **73 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 6 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 19 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 20 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -122,6 +122,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 701.66b Terrapliage : l'événement « whenever a player earthbends » n'est pas émis (aucune carte du deck Toph ne le lit) ; la capacité retardée de retour de 701.66a est lue (PR du deck Toph, cartes simples).
 - 510.3 / 117.3 étape des blessures de combat : après les dernières blessures, les adversaires du joueur actif n'ont pas d'arrêt possible (seulement entre les deux étapes de l'initiative, avec l'arrêt « Bloqueurs », ou si une capacité se déclenche) ; même limite que 117.4 (`regles/priorite-et-pile.md`) pour la fin du combat et les phases principales (PR 935).
 - Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; « l'attaque la plus obligée » est contrôlée seulement avec « une seule créature peut attaquer » (#570), pas quand Gideon et une provocation se disputent la même créature sans cette limite (PR 375).
+- 611.2c restriction de combat donnée à un groupe pour le tour (Dread Charge, Predatory Rampage, Incite War, Legion Loyalist ; `grantAll`, comme les effets « creatures can't block this turn » déjà lus) : seules les créatures présentes à la résolution la reçoivent → une restriction qui ne change pas les caractéristiques touche aussi celles qui arrivent ensuite, sauf quand la phrase donne aussi une capacité (PR 1008).
 - 701.23i recherches de chaque joueur (`topSearch`, « each player may search ») : posées l'une après l'autre dans l'ordre APNAP, chacun choisit avant que le suivant regarde → les bibliothèques se regardent en même temps, puis chacun choisit dans l'ordre (PR 917).
 - Les autres cas isolés sont rattachés à leur famille ci-dessus. Les mots-clés non lus (prowess, flashback…) relèvent des issues `effet`, pas de ce fichier.
 - Deck Hail, Caesar (PR 480) : V.A.T.S., l'endurance égale des cibles n'est vérifiée qu'au choix des cibles  ; Mr. House, seul le mana des Trésors engagés pendant le paiement de l'activation compte (pas un mana de Trésor déjà en réserve).

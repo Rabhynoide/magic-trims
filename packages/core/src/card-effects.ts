@@ -3,6 +3,8 @@
  * Effets temporaires (sorts et capacités résolus : « gains flying until end of turn », « +2/+2 until end of turn »)
  * et mots-clés conférés par un effet statique d'un autre permanent. Lecture seule : rien ici ne change la partie.
  */
+import { restrictionsDeGroupe } from "./combat.js";
+import { restrictionFr } from "./restrictions-combat.js";
 import { characteristics } from "./layers.js";
 import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, extraBlocksOf, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardInstance, ContinuousEffect, EffectDuration, GameState } from "./types.js";
@@ -63,6 +65,8 @@ function keywordLabelFr(keyword: string): string {
   if (KEYWORDS_FR[k]) return KEYWORDS_FR[k]!;
   const plus = extraBlocksOf(k);
   if (plus > 0) return `Bloque ${plus} créature${plus > 1 ? "s" : ""} de plus`;
+  const restriction = restrictionFr(k);
+  if (restriction) return restriction;
   if (k.startsWith(GOADED_BY)) return "Provoquée";
   if (k.startsWith(CANT_ATTACK_ONLY_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura";
   if (k.startsWith(CANT_ATTACK_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura ni ses planeswalkers";
@@ -82,6 +86,8 @@ function durationLabel(g: GameState, d: EffectDuration, sourceName?: string): st
   switch (d.type) {
     case "endOfTurn":
       return "jusqu'à la fin du tour";
+    case "endOfCombat":
+      return "jusqu'à la fin du combat";
     case "untilTurnOf":
       return `jusqu'au début du prochain tour de ${g.players[d.playerId]?.name ?? "ce joueur"}`;
     case "source":
@@ -136,7 +142,7 @@ export function cardEffects(g: GameState, card: CardInstance): CardEffectInfo[] 
   if (card.animated && !card.animated.forever) out.push({ temporary: true, kind: "type", badge: "Créature", label: "Devient une créature", duration: card.animated.untilTurnOf ? `jusqu'au prochain tour de ${g.players[card.animated.untilTurnOf]?.name ?? "son lanceur"}` : "jusqu'à la fin du tour" });
   if (card.crewed) out.push({ temporary: true, kind: "type", badge: "Pilotée", label: "Pilotée : est une créature", duration: "jusqu'à la fin du tour" });
   // Mots-clés conférés par un effet statique (seigneur, Aura, Équipement) : ceux qu'aucun effet temporaire n'explique.
-  for (const k of characteristics(g, card).keywords) {
+  for (const k of new Set([...characteristics(g, card).keywords, ...restrictionsDeGroupe(g, card, undefined, true)])) {
     if (tempKeywords.has(k) || card.counters[k]) continue;
     out.push({ temporary: false, kind: "gain", badge: keywordLabelFr(k), label: `Gagne : ${keywordLabelFr(k)}`, duration: "tant que l'effet statique d'un autre permanent s'applique" });
   }

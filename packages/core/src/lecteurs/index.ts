@@ -38,6 +38,7 @@ import { lireKicker } from "./kicker.js";
 import { lireManaDepense } from "./mana-depense.js";
 import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireCiblesEnNombre } from "./cibles-en-nombre.js";
+import { lireRestrictionsSuite } from "./restrictions-suite.js";
 import { lireTypeAuChoix, lireTypesCreature } from "./types-creature.js";
 import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
 
@@ -84,5 +85,6 @@ export const LECTEURS: Lecteur[] = [
   lirePlafondMarqueurs,
   lireTypes,
   lireCiblesEnNombre,
+  lireRestrictionsSuite,
   lireContresortsDernierRecours,
 ];

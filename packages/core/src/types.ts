@@ -210,6 +210,8 @@ export type EffectDuration =
   | { type: "forever" }
   /** Jusqu'à la fin du tour (514.2). */
   | { type: "endOfTurn" }
+  /** « this combat » (Ma Chao, Legion Warboss) : jusqu'à la fin de la phase de combat (511.3). */
+  | { type: "endOfCombat" }
   /** Tant que la source reste sur le champ de bataille et attachée à l'objet touché (Control Magic). */
   | { type: "source" }
   /** « For as long as this enchantment remains on the battlefield » : tant que la source est sur le champ de bataille (Exchange of Words). */

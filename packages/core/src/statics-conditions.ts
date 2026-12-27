@@ -348,6 +348,19 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     if (m[2]!.toLowerCase() === "no") return { kind: "player", whose, stat, max: 0 };
     return m[3] && /^(less|fewer)$/i.test(m[3]) ? { kind: "player", whose, stat, max: n } : { kind: "player", whose, stat, min: n };
   }
+  // Karsus Depthguard, Technodrome, Stature : « ~'s power is 5 or greater », « its power is 6 or greater », « her power is 1 or less ».
+  if ((m = /^(?:~'s|its|his|her) power is (\d+) or (greater|less)$/i.exec(t))) return m[2]!.toLowerCase() === "greater" ? { kind: "selfPower", min: parseInt(m[1]!, 10) } : { kind: "selfPower", min: Number.MIN_SAFE_INTEGER, max: parseInt(m[1]!, 10) };
+  // Demon Wall : « ~ has a counter on it » ; Backstreet Bruiser : « there are two or more counters among creatures you control ».
+  if (/^(?:it|~) has a counter on it$/i.test(t)) return { kind: "selfCounters", counter: "*", min: 1 };
+  if ((m = /^there are (\w+) or more (counters among .+)$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const count = parseCount(m[2]!);
+    if (count) return { kind: "count", count, min: numberOf(m[1]!)! };
+  }
+  // Wirecat : « an enchantment is on the battlefield » ; Shauku : « there's another creature on the battlefield » (la source exclue).
+  if ((m = /^(?:an? (.+?) is|there(?:'s| is) (another .+?)) on the battlefield$/i.exec(t))) {
+    const filter = parsePermanentSubject(`${m[1] ? pluralize(m[1]) : `other ${pluralize(m[2]!.replace(/^another /i, ""))}`} on the battlefield`);
+    if (filter) return { kind: "count", count: { kind: "permanents", filter }, min: 1 };
+  }
   // Faits du tour, négations, comparaisons, « A or B » (dernier recours, sans changer une lecture existante).
   return parseConditionTour(t, parseStaticCondition);
 }
@@ -437,7 +450,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "creatureDied":
       return g.creatureDiedTurn === g.turn.number;
     case "selfPower":
-      return source.zone === "battlefield" && isCreature(g, source) && creatureStats(g, source).power >= cond.min;
+      return source.zone === "battlefield" && isCreature(g, source) && creatureStats(g, source).power >= cond.min && (cond.max === undefined || creatureStats(g, source).power <= cond.max);
     case "coven": {
       // Coven : trois créatures ou plus aux forces toutes différentes (trois valeurs distinctes suffisent).
       const powers = new Set(g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c).power));

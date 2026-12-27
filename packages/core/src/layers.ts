@@ -1290,7 +1290,14 @@ export function pruneContinuousEffects(g: GameState): void {
 /** Fin des effets « jusqu'à la fin du tour » (514.2). */
 export function endTurnEffects(g: GameState): void {
   if (!g.continuousEffects) return;
-  g.continuousEffects = g.continuousEffects.filter((e) => e.duration.type !== "endOfTurn");
+  g.continuousEffects = g.continuousEffects.filter((e) => e.duration.type !== "endOfTurn" && e.duration.type !== "endOfCombat");
+  if (g.continuousEffects.length === 0) delete g.continuousEffects;
+}
+
+/** Fin des effets « this combat » avec la phase de combat (511.3). */
+export function endCombatEffects(g: GameState): void {
+  if (!g.continuousEffects?.some((e) => e.duration.type === "endOfCombat")) return;
+  g.continuousEffects = g.continuousEffects.filter((e) => e.duration.type !== "endOfCombat");
   if (g.continuousEffects.length === 0) delete g.continuousEffects;
 }
 

@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 251,
+ "moteur": 264,
  "cartes": [
   {
    "carte": {
@@ -11527,7 +11527,7 @@
           "power": 0,
           "toughness": 0,
           "keywords": [
-           "can't be blocked except by type #wall"
+           "can't be blocked except by walls"
           ]
          },
          {

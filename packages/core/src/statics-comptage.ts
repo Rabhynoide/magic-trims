@@ -6,7 +6,7 @@ import { type CountSpec, type PermFilter } from "./statics-types.js";
 import { hasCreatureType, isCreatureSubtype } from "./statics-couts.js";
 import { battlefield, devotionBonus } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
-import { colorsAmongPermanents, partySize } from "./statics-divers.js";
+import { colorsAmongPermanents, goadersOf, partySize } from "./statics-divers.js";
 import { porteLeNom, valeurDecompte } from "./statics-decomptes.js";
 import { CARD_TYPES, belowHalfStartingLife, thisTurn } from "./statics-conditions.js";
 
@@ -147,6 +147,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.multicolored && st.colors.length < 2) return false;
+  if (filter.monocolored && st.colors.length !== 1) return false;
+  if (filter.goaded && goadersOf(g, card).length === 0) return false;
   if (filter.colorless && st.colors.length > 0) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.exactPT && (st.power !== filter.exactPT.power || st.toughness !== filter.exactPT.toughness)) return false;

@@ -1,4 +1,5 @@
-import { blockMoreKeyword, CAN_BLOCK_ANY, extraBlocksOf, ATTACKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
+import { blockMoreKeyword, CAN_BLOCK_ANY, extraBlocksOf, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
+import { CANT_CREW, estRestriction, restrictionKeyword } from "./restrictions-combat.js";
 import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility } from "./statics-types.js";
 import { numberOf, parseStaticCondition } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
@@ -81,6 +82,8 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     else if ((lw === "enchanted" || lw === "equipped") && low.endsWith("s")) filter[lw] = true;
     else if (lw === "multicolored") filter.multicolored = true;
     else if (lw === "colorless") filter.colorless = true;
+    else if (lw === "monocolored") filter.monocolored = true;
+    else if (lw === "goaded") filter.goaded = true;
     else if (lw === "historic") filter.historic = true;
     else if (lw === "face-down") filter.faceDown = true;
     else if (lw === "face-up") filter.faceDown = false;
@@ -100,7 +103,18 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
 
 /** « artifact creatures », « Walls », « creatures with flying or reach », « black creatures » : le bloqueur visé, ou `null` si on ne sait pas le lire. */
 export function parseBlockerMatch(text: string): BlockerMatch | null {
-  const t = text.trim();
+  // « black and/or red creatures » : l'une ou l'autre couleur.
+  const t = text.trim().replace(/\b(white|blue|black|red|green) (?:and\/or|or|and) (?=(?:white|blue|black|red|green) creatures\b)/gi, "$1 ");
+  const seul = parseUnBlockerMatch(t);
+  if (seul) return seul;
+  // Doorman, Skirk Shaman, Serpent of Yawning Depths : « Walls and/or creatures with flying », « Knights or Walls », « Krakens, Leviathans, and Serpents ».
+  const parts = t.split(/,? and\/or |,? or (?!greater\b|less\b|reach\b)|, (?:and )?| and /i).filter(Boolean);
+  if (parts.length < 2) return null;
+  const lus = parts.map(parseUnBlockerMatch);
+  return lus.every((x): x is BlockerMatch => !!x) ? { ou: lus } : null;
+}
+
+function parseUnBlockerMatch(t: string): BlockerMatch | null {
   const kw = /^(?:non-?\w+ )?creatures with ([a-z]+)(?: or ([a-z]+))?$/i.exec(t);
   if (kw) {
     const keywords = [kw[1]!, kw[2]].filter((k): k is string => !!k).map(capitalize);
@@ -108,8 +122,36 @@ export function parseBlockerMatch(text: string): BlockerMatch | null {
   }
   if (/^creatures the monarch controls$/i.test(t)) return { filter: { types: ["creature"], whose: "all", monarchControls: true } };
   const filter = parsePermanentGroup(t, "all");
-  if (!filter || !(filter.types.includes("creature") || filter.subtype)) return null;
+  if (!filter || !(filter.types.includes("creature") || filter.subtype || filter.token)) return null;
   return { filter };
+}
+
+/**
+ * Les créatures d'une restriction de groupe : « Creatures », « White creatures and blue creatures », « Creatures without flying or islandwalk »,
+ * « Creatures with bribery counters on them », « Creatures that are enchanted », « Boars you control », « Creatures you control with power or toughness 1 or less ».
+ */
+export function parseSujetsCombat(text: string): PermFilter[] | null {
+  const t = text.trim().replace(/^(?:each|all) /i, "").replace(/^(creatures?)((?: .+)?) that(?:'s| are) (enchanted|equipped)$/i, (_m, c: string, ctl: string, e: string) => `${capitalize(e)} creatures${c ? ctl : ""}`);
+  const stats = /^(.+) with power or toughness (\d+ or (?:greater|less))$/i.exec(t);
+  if (stats) {
+    const a = parseSujetsCombat(`${stats[1]!} with power ${stats[2]!}`);
+    const b = parseSujetsCombat(`${stats[1]!} with toughness ${stats[2]!}`);
+    return a && b ? [...a, ...b] : null;
+  }
+  const un = (x: string): PermFilter | null => {
+    const direct = parsePermanentSubject(x);
+    if (direct) return direct;
+    const m = /^(.+?)( with(?:out)? .+)?$/i.exec(x)!;
+    return /\b(?:control|controls|own|battlefield)\b/i.test(x) ? null : parsePermanentSubject(`${m[1]!} on the battlefield${m[2] ?? ""}`);
+  };
+  const estCreature = (f: PermFilter | null): f is PermFilter => !!f && (f.types.includes("creature") || !!f.subtype || !!f.commander);
+  const seul = un(t);
+  if (estCreature(seul)) return [seul];
+  const ctl = /^(.+?) (you control|your opponents control)$/i.exec(t);
+  const parts = (ctl ? ctl[1]! : t).split(/, (?:and )?| and /).filter(Boolean);
+  if (parts.length < 2) return null;
+  const lus = parts.map((p) => un(ctl ? `${p} ${ctl[2]!}` : p));
+  return lus.every(estCreature) ? lus : null;
 }
 
 
@@ -141,7 +183,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const base = parsePermanentSubject(t.slice(0, statSuffix.index));
     return base && !base.stat ? { ...base, stat: { stat: statSuffix[1]!.toLowerCase() as "power" | "toughness", cmp: statSuffix[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(statSuffix[2]!, 10) } } : null;
   }
-  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic))*)$/i.exec(t);
+  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic|(?:island|swamp|forest|mountain|plains)walk)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed|toxic|(?:island|swamp|forest|mountain|plains)walk))*)$/i.exec(t);
   if (kwFilter) {
     const base = parsePermanentSubject(t.slice(0, kwFilter.index));
     const keywords = kwFilter[2]!.toLowerCase().split(/,? or |, /).filter(Boolean);
@@ -423,6 +465,14 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
   let perCount: CountSpec | undefined;
   // « gets an additional +1/+1 » (Divine Sacrament, Patriarch's Desire) : le bonus s'ajoute de toute façon (613.4c).
   let rest = text.trim().replace(/\ban additional (?=[+-]\d)/i, "");
+  // Rope, Kithkin Armor, Aether Web : « …, has reach, and can't be blocked by more than one creature », « can block creatures with shadow as though … » (509.1b).
+  rest = rest.replace(/,? and (?:it|they) (?=can't )/i, " and ").replace(/\battack each combat if able\b/i, "attacks each combat if able");
+  const restriction = /(?:^|,?(?: and)? )(can't be blocked (?:except )?by .+|can block (?:only|creatures) .+|can't attack alone|can't block (?!creatures you control)[^,]+)$/i.exec(rest);
+  const restrictionKw = restriction ? restrictionKeyword(restriction[1]!) : null;
+  if (restriction && restrictionKw) {
+    keywords.push(restrictionKw);
+    rest = rest.slice(0, restriction.index).trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
+  }
   // Gigantiform, Stasis Field, Kasmina's Transmutation (hôte seulement, `allowLose`) : « [loses all abilities and] has base power and toughness 8/8 [and has trample] [, and loses all other abilities] » (couches 6 et 7b).
   let basePT: { power: number; toughness: number } | undefined;
   let loseAll = false;
@@ -445,11 +495,17 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     loseAll = true;
     rest = rest.slice(0, perdTout.index).trim();
   }
+  // Revoke Privileges, Bound in Gold : « can't attack, block, or crew Vehicles » (702.122a).
+  const equipage = /^can't attack, block, or crew vehicles$/i;
   // Faith's Fetters, Gelid Shackles : « …, and its activated abilities can't be activated (unless they're mana abilities) » (fin de phrase).
   const noActivate = /,?(?: and)? its activated abilities can't be activated( unless they're mana abilities)?$/i.exec(rest);
   if (noActivate) {
     keywords.push(noActivate[1] ? CANT_ACTIVATE_NONMANA : CANT_ACTIVATE);
     rest = rest.slice(0, noActivate.index).trim();
+  }
+  if (equipage.test(rest)) {
+    keywords.push(CANT_CREW);
+    rest = "can't attack or block";
   }
   // Provocation (701.15) : « Enchanted creature gets +2/+2 and is goaded » : provoquée par le contrôleur de la source.
   // The Sound of Drums : « Enchanted creature is goaded » (seul).
@@ -482,6 +538,18 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     keywords.push(mustBeBlockedBy(mustBlockedBy[1]!));
     rest = rest.slice(0, mustBlockedBy.index).trim();
   }
+  // Indrik Umbra : « gets +4/+4 and has first strike, and all creatures able to block it do so » ; Spirespine : « gets +4/+1 and blocks each combat if able ».
+  const obligation = /(?:^|,?(?: and)? )(all creatures able to block it do so|blocks each combat if able)$/i.exec(rest);
+  if (obligation) {
+    keywords.push(/^all/i.test(obligation[1]!) ? ALL_MUST_BLOCK : BLOCKS_EACH_COMBAT);
+    rest = rest.slice(0, obligation.index).trim();
+  }
+  // Colossus of Akros, Expedition Lookout, Infectious Bloodlust, Brotherhood Regalia : la restriction ou la permission en fin de phrase, après « has … ».
+  const fin = /^((?:gets? |ha(?:s|ve) |can attack ).+?),? and (can attack as though (?:it|they) didn't have defender|attacks each combat if able|can't be blocked)$/i.exec(rest);
+  if (fin) {
+    keywords.push(/^can attack/i.test(fin[2]!) ? CAN_ATTACK_DESPITE_DEFENDER : /^attacks/i.test(fin[2]!) ? ATTACKS_EACH_COMBAT : CANT_BE_BLOCKED);
+    rest = fin[1]!.trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
+  }
   // High Ground, Iona's Blessing : « [gets +2/+2, has vigilance, and] can block an additional creature each combat » (509.1a, `blockLimit`).
   const blockMore = /(?:^|,?(?: and)? )(can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures))(?: each combat)?$/i.exec(rest);
   const blockMoreKw = blockMore ? blockMoreKeyword(blockMore[1]!) : null;
@@ -511,7 +579,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     perCount = c;
     rest = where[1]!;
   }
-  const pt = /^gets? ([+-](?:\d+|X))\/([+-](?:\d+|X))(?: for each (.+?))?(?: and ((?:ha(?:s|ve)|can't|attacks) .+))?$/i.exec(rest);
+  const pt = /^gets? ([+-](?:\d+|X))\/([+-](?:\d+|X))(?: for each (.+?))?(?: and ((?:ha(?:s|ve)|can't|can attack|attacks) .+))?$/i.exec(rest);
   if (pt) {
     if (/x/i.test(pt[1]! + pt[2]!) !== !!where) return null;
     power = ptValue(pt[1]!);
@@ -569,7 +637,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }
