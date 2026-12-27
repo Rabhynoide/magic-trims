@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **82 cartes de plus jouées automatiquement** : les effets « aussi longtemps que » (contrôle, bonus, capacité donnée, créature qui ne se dégage pas) durent exactement le temps prévu : Sower of Temptation, Rubinia Soulsinger, Vedalken Shackles, Elite Spellbinder, Glamorous Outlaw, Obsidian Fireheart, The Phasing of Zhalfir, Citadel Siege. Moteur 267 (PR 1011).
+- **Correctif** : les effets qui comptent tes Kavus, Caribous et Lammasus les reconnaissent (PR 1011).
 - **92 cartes de plus jouées automatiquement** : types et couleurs ajoutés (« devient un Ange en plus de ses autres types ») et copies d'une carte de cimetière : Body Double, Echoing Deeps, Myth Realized, Life and Limb, Deep Freeze, Biotransference, Dan Lewis, Ragost, Vihaan. Moteur 266 (PR 1010).
 - **Correctif** : « doit être bloquée si possible » s'applique à la créature ciblée (Enlarge, King Harald's Revenge), et les cartes qui se déclenchent quand tu lances un sort depuis ta bibliothèque se déclenchent enfin (PR 1010).
 - **89 cartes de plus jouées automatiquement** : effets de blocage (« quand cette créature bloque ou devient bloquée, … », « les créatures qui la bloquent », « à la fin du combat ») : Abu Ja'far, Dead-Iron Sledge, Tolarian Entrancer, Grasping Giant, Cromat, Tinder Wall, Slip Out the Back, Merfolk Trickster. Moteur 265 (PR 1009).
