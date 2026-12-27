@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Géant à deux têtes : clique sur « voir la main » de ton coéquipier (le salon l'annonçait, mais rien ne le permettait) ; les équipes gardent leur numéro du salon et le tour partagé indique « À toi et … » (PR 1036)
 - En ligne, un joueur qui perd la connexion porte « déconnecté » à côté de son nom ; si deux adversaires jouent le même commandant, les blessures reçues indiquent de quel joueur il s'agit (PR 1035)
 - En partie, les messages s'affichent au-dessus de la main et ne s'empilent plus ; une carte injouable maintenant dit pourquoi tout de suite, sans demander d'abord un type de créature ou des cibles (PR 1034)
 - Deck Sephiroth, Fabled SOLDIER : 12 cartes gérées à 100 % (Timeline Culler, My Precious, Vein Ripper, Yawgmoth, Flare of Malice, Agadeem's Awakening, Mortuary, Sephiroth, The Soul Stone, Tombstone Stairwell, Gwenom, Braids), +27 en Commander full (PR 1033).
