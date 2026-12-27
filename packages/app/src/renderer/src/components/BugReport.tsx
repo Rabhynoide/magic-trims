@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useState } from "react";
 import {
   BUG_TEXT_MAX,
@@ -92,7 +93,7 @@ function BugReportForm(props: { thumbnail: string | null; base: Omit<BugReportIn
       session.toast(`Rapport enregistré dans ${dir} : poste-le dans le forum des bugs sur Discord.`, "info");
       props.onClose();
     } catch (err) {
-      session.toast(`Enregistrement impossible : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Enregistrement impossible : ${texteErreur(err)}`);
     } finally {
       setBusy(false);
     }

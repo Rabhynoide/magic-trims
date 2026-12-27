@@ -56,6 +56,8 @@ interface ScryfallClientOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Nouvelles tentatives après une réponse 429 (défaut 2). */
   maxRetries?: number;
+  /** Scryfall impose une pause alors que le joueur attend un résultat (pas pour les traductions de fond). */
+  onPause?: (ms: number) => void;
 }
 
 /** Attente maximale acceptée après un 429 (Scryfall demande ~60 s). */
@@ -75,6 +77,9 @@ export class ScryfallClient {
   private readonly backgroundJobs: (() => Promise<void>)[] = [];
   private running = false;
   private lastRequest = 0;
+  private readonly onPause: (ms: number) => void;
+  /** Fin de la pause imposée par Scryfall (0 : aucune). */
+  private pausedUntil = 0;
 
   constructor(options: ScryfallClientOptions = {}) {
     this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init));
@@ -82,6 +87,7 @@ export class ScryfallClient {
     this.delayMs = options.delayMs ?? MIN_DELAY_MS;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.maxRetries = options.maxRetries ?? 2;
+    this.onPause = options.onPause ?? (() => undefined);
     this.headers = {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -295,8 +301,10 @@ export class ScryfallClient {
    * 60 s) avant de réessayer un nombre borné de fois.
    */
   private request(path: string, init: RequestInit = {}, background = false): Promise<Record<string, unknown>> {
+    const reste = this.pausedUntil - Date.now();
+    if (!background && reste > 0) this.onPause(reste);
     return new Promise((resolve, reject) => {
-      (background ? this.backgroundJobs : this.jobs).push(() => this.send(path, init).then(resolve, reject));
+      (background ? this.backgroundJobs : this.jobs).push(() => this.send(path, init, background).then(resolve, reject));
       void this.pump();
     });
   }
@@ -308,7 +316,7 @@ export class ScryfallClient {
     this.running = false;
   }
 
-  private async send(path: string, init: RequestInit): Promise<Record<string, unknown>> {
+  private async send(path: string, init: RequestInit, background: boolean): Promise<Record<string, unknown>> {
     for (let attempt = 0; ; attempt++) {
       const wait = this.lastRequest + this.delayMs - Date.now();
       if (wait > 0) await this.sleep(wait);
@@ -318,7 +326,11 @@ export class ScryfallClient {
       if (response.status === 429 && attempt < this.maxRetries) {
         const seconds = Number(response.headers?.get?.("Retry-After"));
         const ms = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_WAIT_MS;
-        await this.sleep(Math.min(ms, MAX_RETRY_WAIT_MS));
+        const pause = Math.min(ms, MAX_RETRY_WAIT_MS);
+        this.pausedUntil = Date.now() + pause;
+        if (!background || this.jobs.length > 0) this.onPause(pause);
+        await this.sleep(pause);
+        this.pausedUntil = 0;
         this.lastRequest = Date.now();
         continue;
       }
