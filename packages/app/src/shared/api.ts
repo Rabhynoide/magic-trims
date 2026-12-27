@@ -104,6 +104,8 @@ export interface CentralApi {
   campagneEtat(conn: CentralConnection): Promise<CentralResult<EtatCampagne>>;
   /** Classement Elo du groupe (Campagne). */
   campagneClassement(conn: CentralConnection): Promise<CentralResult<LigneClassement[]>>;
+  /** Parties de Campagne du groupe (statut 404 : le serveur n'a pas encore cet historique). */
+  campagneHistorique(conn: CentralConnection): Promise<CentralResult<GameHistoryEntry[]>>;
   campagneCollection(conn: CentralConnection): Promise<CentralResult<CarteCollection[]>>;
   campagneBoutique(conn: CentralConnection): Promise<CentralResult<CatalogueBoutique>>;
   /** Les achats portent un `opId` choisi par l'appli : le renvoyer après une coupure ne débite jamais deux fois. */

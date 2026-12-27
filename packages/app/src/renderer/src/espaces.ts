@@ -28,7 +28,7 @@ export type Page = "accueil" | "decks" | "historique" | "collection" | "boutique
 
 const PAGES: Record<Espace, readonly Page[]> = {
   libre: ["accueil", "decks", "historique"],
-  campagne: ["accueil", "decks", "collection", "boutique", "classement", "depart"],
+  campagne: ["accueil", "decks", "collection", "boutique", "classement", "historique", "depart"],
 };
 
 /** En changeant de mode, on reste sur la même page si elle existe dans l'autre, sinon retour à l'accueil. */

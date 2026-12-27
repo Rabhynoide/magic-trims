@@ -413,6 +413,11 @@ export class CentralClient {
     return this.request<{ joueurs: LigneClassement[] }>("GET", "/api/campagne/classement").then((r) => r.joueurs);
   }
 
+  /** Parties de Campagne du groupe (bots compris), avec les pièces gagnées. 404 : serveur à mettre à jour. */
+  campagneHistorique(): Promise<GameHistoryEntry[]> {
+    return this.request<{ games: GameHistoryEntry[] }>("GET", "/api/campagne/historique").then((r) => r.games);
+  }
+
   campagneBoutique(): Promise<CatalogueBoutique> {
     return this.request("GET", "/api/campagne/boutique");
   }

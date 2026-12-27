@@ -103,12 +103,13 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
   const central = createHandler(store, handlerOptions);
   const groupName = (id: string) => store.listGroups().find((g) => g.id === id)?.name ?? "?";
 
-  /** Partie finie entre membres : enregistrée dans l'historique du groupe (au nom du créateur de la table) et annoncée. */
+  /** Partie finie (entre membres, ou de Campagne) : enregistrée dans l'historique du groupe (au nom du créateur de la table) et annoncée. */
   const recordGame = (table: TableInfo, report: GameReport) => {
     const isNew = store.gameLog(table.groupId, report.summary.id) === null;
     store.saveGame(table.groupId, { id: table.creatorId, name: table.creatorName }, report.summary, packGameLog(report.log));
     log("info", "Partie enregistrée dans l'historique", { table: table.id, tours: report.summary.turns });
-    if (isNew) void announceGame(handlerOptions, groupName(table.groupId), report.summary);
+    // Les parties contre des bots ne sont pas annoncées sur Discord.
+    if (isNew && !report.summary.bots) void announceGame(handlerOptions, groupName(table.groupId), report.summary);
   };
 
   /** Parties Campagne : les decks sont vérifiés contre la collection et les gains versés par le serveur central (même processus). */

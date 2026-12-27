@@ -4,9 +4,10 @@ import type { GameRecap } from "./recap.js";
 import type { GameModeType, LogEntry } from "./types.js";
 
 /**
- * Historique des parties du groupe d'amis (serveur central). Seules les
- * parties entre vrais joueurs (aucun bot) sont enregistrées, par l'appli de
- * l'hôte, quand la partie a un vainqueur.
+ * Historique des parties du groupe d'amis (serveur central), enregistrées par
+ * les tables du serveur maison quand la partie a un vainqueur : en Partie libre
+ * les parties entre vrais joueurs (aucun bot), en Campagne toutes les parties,
+ * bots compris.
  */
 
 interface GamePlayerSummary {
@@ -16,6 +17,10 @@ interface GamePlayerSummary {
   winner: boolean;
   /** Raison de l'élimination (« points de vie », « abandon »…), absente pour un joueur encore en vie. */
   eliminated?: string;
+  /** Joueur tenu par l'ordinateur. */
+  bot?: boolean;
+  /** Identifiant du membre sur le serveur (parties de Campagne : retrouver ses propres decks). */
+  member?: string;
 }
 
 /** Les statistiques d'une partie terminée. */
@@ -23,6 +28,10 @@ export interface GameSummary {
   /** Identifiant de la partie (celui de l'hôte) : un même envoi répété ne crée pas de doublon. */
   id: string;
   mode: GameModeType;
+  /** Partie de Campagne. */
+  campagne?: boolean;
+  /** Au moins un bot à la table (jamais dans la liste de la Partie libre du serveur). */
+  bots?: boolean;
   startedAt: number;
   endedAt: number;
   /** Temps de jeu de l'hôte, en millisecondes (une partie reprise ne compte pas le temps où l'appli était fermée). */
@@ -42,6 +51,8 @@ export interface GameHistoryEntry extends GameSummary {
   reportedBy: CentralMember;
   /** Taille du journal compressé, en octets (0 : pas de journal). */
   logSize: number;
+  /** Historique de Campagne : pièces versées pour cette partie au joueur qui le demande (absent : il n'y jouait pas). */
+  gain?: number;
 }
 
 /** Une action reçue par l'hôte, dans l'ordre où il l'a traitée. */

@@ -387,6 +387,20 @@ describe("historique des parties", () => {
     expect(await remi.listGames()).toHaveLength(1);
   });
 
+  it("reconnaît à leurs paiements les parties de Campagne enregistrées avant la marque « campagne »", async () => {
+    const { save, server, remi } = await members();
+    save(summary("ancienne", 10_000_000), "");
+    save(summary("libre", 20_000_000), "");
+    save({ ...summary("contre-bot", 30_000_000), campagne: true, bots: true }, "");
+    const sql = (server.store as unknown as { sql: { run(q: string, ...p: unknown[]): void } }).sql;
+    sql.run("INSERT INTO prog_paiements (partie_id, discord_id, pieces, created_at) VALUES ('ancienne', '1', 300, 0)");
+    // La liste d'avant : les mêmes parties entre joueurs, la Campagne marquée, sans les parties contre des bots.
+    expect((await remi.listGames()).map((g) => [g.id, g.campagne])).toEqual([["libre", undefined], ["ancienne", true]]);
+    const group = server.store.listGroups()[0]!.id;
+    expect(server.store.listCampaignGames(group, "1").map((g) => [g.id, g.gain])).toEqual([["contre-bot", undefined], ["ancienne", 300]]);
+    expect(server.store.listCampaignGames(group, "4")[1]!.gain).toBeUndefined();
+  });
+
   it("garde les historiques des groupes séparés et n'accepte aucune partie envoyée par une appli", async () => {
     const { save, url, group } = await members();
     const other = await start();
