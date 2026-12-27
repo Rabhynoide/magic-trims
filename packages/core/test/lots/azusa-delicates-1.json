@@ -1,7 +1,7 @@
 {
  "lot": "azusa-delicates-1",
  "titre": "Deck Azusa, cartes délicates (#50, #64, #66, #69, #84)",
- "moteur": 172,
+ "moteur": 266,
  "cartes": [
   {
    "carte": {
@@ -662,7 +662,8 @@
        ]
       },
       {
-       "type": "pumpSelf",
+       "type": "pumpTarget",
+       "target": 0,
        "power": 0,
        "toughness": 0,
        "keywords": [
