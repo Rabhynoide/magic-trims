@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne : on retrouve sa section et sa place dans la collection en revenant, et Échap ferme la fenêtre du dessus (PR 1017)
 - Connexion Discord : l’écran Discord s’affiche à chaque connexion pour pouvoir changer de compte, et le message de refus montre le nom d’utilisateur Discord utilisé (PR 1016).
 - Serveur maison : le journal indique pourquoi une connexion Discord est refusée (PR 1016).
 - Campagne : une carte achetée à l'unité ne peut plus être payée deux fois depuis sa fiche, le booster acheté est toujours celui de l'édition montrée, et l'achat d'un préconstruit demande une confirmation (PR 1014)
