@@ -14,7 +14,7 @@
  *    Le coup gardé est celui de meilleure moyenne ; sans manche complète, celui de meilleure note à un coup.
  *
  * Les manches sont indépendantes : plusieurs threads peuvent chercher en même temps (graines différentes) et
- * additionner leurs résultats (`searchRoot` puis `pickFromStats`), ce que fait l'appli.
+ * additionner leurs résultats (`searchRoot` puis `decideFromStats`), ce que fait l'appli.
  *
  * Le bot passe par les mêmes actions que les joueurs : tout coup est vérifié par le moteur, sur chaque monde tiré
  * puis sur la vraie partie avant d'être joué.
@@ -25,7 +25,7 @@ import { freezeState } from "../etat-copie.js";
 import { evaluateOutcome } from "../modes.js";
 import { applyAction, tryAction } from "../reducer.js";
 import type { GameState, PlayerId } from "../types.js";
-import { onePlyValue, rootCandidates } from "./bot-evalue.js";
+import { activationEpuisee, noterActivation, onePlyValue, rootCandidates } from "./bot-evalue.js";
 import { determinize } from "./determinisation.js";
 import { chooseRolloutAction } from "./politique-suite.js";
 import { DEFAULT_WEIGHTS, winShares, type EvalWeights } from "./evaluation.js";
@@ -176,9 +176,9 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
 /**
  * Le coup retenu d'après les résultats d'un ou plusieurs threads : la meilleure moyenne parmi les coups les plus
  * joués (au moins la moitié des manches du plus joué), sinon la meilleure note à un coup ; à égalité, le premier
- * (le coup du bot simple).
+ * (le coup du bot simple). `exclu` écarte des coups ; le premier reste toujours possible.
  */
-export function pickFromStats(all: RootStats[]): GameAction | null {
+export function pickFromStats(all: RootStats[], exclu: (a: GameAction) => boolean = () => false): GameAction | null {
   const first = all[0];
   if (!first || first.candidates.length === 0) return null;
   const n = first.candidates.length;
@@ -189,19 +189,20 @@ export function pickFromStats(all: RootStats[]): GameAction | null {
     s.sum.forEach((v, i) => (sum[i]! += v));
     s.visits.forEach((v, i) => (visits[i]! += v));
   }
-  const most = Math.max(...visits);
+  const permis = first.candidates.map((a, i) => i === 0 || !exclu(a));
+  const most = Math.max(...visits.filter((_, i) => permis[i]));
   let best = 0;
   if (most > 0) {
     let bestMean = -Infinity;
     for (let i = 0; i < n; i++) {
-      if (visits[i]! * 2 < most) continue;
+      if (!permis[i] || visits[i]! * 2 < most) continue;
       const mean = sum[i]! / visits[i]!;
       if (mean > bestMean + 1e-9) { bestMean = mean; best = i; }
     }
   } else {
     let bestPrior = -Infinity;
     first.prior.forEach((p, i) => {
-      if (p !== null && p > bestPrior + 1e-9) { bestPrior = p; best = i; }
+      if (permis[i] && p !== null && p > bestPrior + 1e-9) { bestPrior = p; best = i; }
     });
   }
   return first.candidates[best]!;
@@ -211,7 +212,17 @@ export function pickFromStats(all: RootStats[]): GameAction | null {
 export function chooseSearchAction(g: GameState, botId: PlayerId, options: SearchOptions = {}): GameAction | null {
   const stats = searchRoot(g, botId, options);
   if (!stats) return null;
-  return checkedChoice(g, botId, stats.candidates[0]!, pickFromStats([stats]));
+  return decideFromStats(g, botId, stats.candidates[0]!, [stats]);
+}
+
+/**
+ * La décision du bot « recherche », prise à un seul endroit (le fil principal de l'appli) d'après les résultats de tous les threads :
+ * c'est là que se comptent les activations du tour (`MAX_ACTIVATIONS_PAR_TOUR`). Les threads, eux, examinent tous la même liste.
+ */
+export function decideFromStats(g: GameState, botId: PlayerId, baseline: GameAction, all: RootStats[]): GameAction {
+  const chosen = checkedChoice(g, botId, baseline, pickFromStats(all, (a) => activationEpuisee(g, botId, a)));
+  noterActivation(g, botId, chosen);
+  return chosen;
 }
 
 /** Le coup choisi s'il vaut sur la vraie partie, sinon celui du bot simple (premier candidat). */
