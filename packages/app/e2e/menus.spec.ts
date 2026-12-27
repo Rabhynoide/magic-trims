@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -162,6 +162,29 @@ test("menu d'une capacité activable par tous sur la carte d'un adversaire (Flai
   appli = await lancer(activableParTous());
   const entrees = await menuDeCarte(appli.page, appli.ids.ogre!);
   expect(entrees.filter((e) => /Activer \(.*capacité activable par tous/.test(e)).length).toBe(2);
+});
+
+test("capacité activée depuis la zone de commandement (Derevi) : proposée au menu, puis Derevi arrive en jeu", async () => {
+  appli = await lancer(activerDepuisCommandement());
+  const { page, ids } = appli;
+  const entrees = await menuDeCarte(page, ids.derevi!);
+  expect(entrees.filter((e) => /^Activer/.test(e))).toHaveLength(1);
+  await page.screenshot({ path: "e2e-captures/menu-zone-commandement.png" });
+  await page.getByTestId("menu-entree").filter({ hasText: /^Activer/ }).click();
+  await expect(page.getByText(/active Derevi, Empyrial Tactician/).first()).toBeVisible();
+});
+
+test("« Counter target blue spell » (Red Elemental Blast) : un sort vert de la pile n'est pas cliquable, un bleu l'est", async () => {
+  appli = await lancer(cibleParCouleur());
+  const { page, ids } = appli;
+  await page.locator(`[data-instance-id="${ids.contre}"]`).first().dblclick();
+  const bandeau = page.locator(".targeting-banner", { hasText: "Contre rouge" });
+  await expect(bandeau).toBeVisible();
+  await page.locator(`[data-instance-id="${ids.vert}"]`).first().click({ position: { x: 6, y: 6 } });
+  await expect(bandeau).toBeVisible();
+  await page.locator(`[data-instance-id="${ids.bleu}"]`).first().click({ position: { x: 6, y: 6 } });
+  await expect(bandeau).toBeHidden();
+  await expect(page.getByText(/lance Contre rouge/).first()).toBeVisible();
 });
 
 test("bandeau du choix du nom et du type (Psychic Paper)", async () => {

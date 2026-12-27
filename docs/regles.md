@@ -67,6 +67,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Giada, Font of Hope (Angel of Jubilation, Halo Fountain, Serra Paragon, Sigarda's Splendor, Sanctuary Warden, Battle Angels of Tyr…) | `docs/regles/deck-giada-font-of-hope.md` | 9 |
 | Deck Kaalia of the Vast V2 (Blast-Furnace Hellkite, Angel of Serenity, Terror of the Peaks, Drakuseth, Demonlord Belzenlok, Rakdos Patron of Chaos, Faith's Shield, Subterranean Tremors) | `docs/regles/deck-kaalia-of-the-vast-v2.md` | 8 |
 | Deck Haldan & Pako (Haldan, Pako, Run Away Together, Lost in the Maze, Tam, Spry and Mighty, Consuming Tide, Last Night Together, Dire-Strain Rampage, Veil of Secrecy, Sword Coast Sailor…) | `docs/regles/deck-haldan-pako.md` | 13 |
+| Deck Najeela (Najeela, Derevi, Final Fortune, Intuition, Lion's Eye Diamond, Mindbreak Trap, Silence, Starting Town, Mockingbird, Chain of Vapor…) | `docs/regles/deck-najeela.md` | 12 |
 | Deck Atraxa, Planeswalker (Compléaté, Vraska, Kasmina, Urza's Sylex, Carth the Lion, Narset Transcendent, Kaya the Inexorable, Ashiok) | `docs/regles/deck-atraxa-planeswalker.md` | 13 |
 | Deck Sephiroth, 2e liste (Endrek Sahr, Gisa, Plague of Vermin) | `docs/regles/deck-sephiroth-fabled-2.md` | 3 |
 | Deck Sephiroth, Fabled SOLDIER (Timeline Culler, The Soul Stone, Braids, Gwenom, Mortuary, Tombstone Stairwell…) | `docs/regles/deck-sephiroth-fabled.md` | 10 |
