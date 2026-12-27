@@ -85,7 +85,9 @@ export type EffectPart10 =
    */
   | { type: "devientEnPlus"; forme: FormeEnPlus; target?: number; each?: boolean; sur?: "source" | "hote" | "event" | "arrives"; filter?: PermanentFilter; sauf?: "source"; player?: number; xDe?: Amount; marqueur?: string; siPas?: string; siEst?: string; duration?: "forever" | "untilYourNextTurn" }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
-  | { type: "changerDePlan" };
+  | { type: "changerDePlan" }
+  /** Grave Sifter : « each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand » (101.4 : choix dans l'ordre du tour, retours ensemble). */
+  | { type: "eachChooseTypeReturn" };
 
 /** Objets proposés au vote (701.38b) : des permanents, ou des cartes du cimetière du contrôleur ; `facultatif` : « up to one ». */
 export interface ObjetsVote {

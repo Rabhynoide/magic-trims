@@ -110,9 +110,13 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
   if (effect.type === "lifeUnlessSacrificeOrDiscard") {
     const answer = card.choices?.[index];
     if (answer && !card.loopState) return false; // terminé
-    const total = effect.repeatX ? Math.max(0, card.xValue ?? 0) : 1;
+    // Rottenmouth Viper : le nombre de marqueurs est lu au début de cette partie de l'effet (608.2h : dernière information connue si la source est partie).
+    const porteur = card.ability ? g.cards[card.ability.sourceId] : card;
+    const marqueurs = effect.repeatCounters ? Math.max(0, (porteur?.zone === "battlefield" ? porteur.counters : porteur?.lastKnown?.counters)?.[effect.repeatCounters] ?? 0) : 0;
+    const total = effect.repeatX ? Math.max(0, card.xValue ?? 0) : effect.repeatCounters ? (card.loopState?.total ?? marqueurs) : 1;
     // Liste des adversaires figée au début (800.4a : un joueur qui quitte la partie en cours de résolution est sauté, sans décaler les autres).
     const st = card.loopState ?? { index, done: 0, player: 0 };
+    if (effect.repeatCounters) st.total = total;
     if (!st.players) {
       // Starseer Mentor : seul l'adversaire visé (si la cible est devenue illégale, personne : 608.2b).
       const tgt = effect.target !== undefined ? targets[effect.target] : undefined;

@@ -554,6 +554,12 @@ export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
 
+/** Grave Sifter : le type (`k` = 0) et les cartes (`k` = 1) choisis par le joueur de rang `seat`. */
+export const typeReturnKey = (index: number, seat: number, k: number) => -(70000 + index * 100 + seat * 2 + k);
+
+/** Birthing Ritual : la créature sacrifiée après le regard. */
+export const digSacrificeKey = (index: number) => -(71000 + index);
+
 /** Conniver : la pioche de l'action d'index `index` a eu lieu. */
 export const conniveKey = (index: number) => -(21000 + index);
 

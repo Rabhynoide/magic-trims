@@ -2,7 +2,7 @@ import { matchesPermanent, permanentLabel, type Effect, typeLineMatches } from "
 import { typeLineHasCreatureType } from "./statics.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type Zone } from "./types.js";
-import { askBottomOrder, digPickKey, digPickLabel, digPicksCount, digSeenKey, digTake, keepKey, noncreatureSpellTypes, restWhere, typeFr, viewLabel } from "./reducer-effets.js";
+import { askBottomOrder, digPickKey, digSacrificeKey, digPickLabel, digPicksCount, digSeenKey, digTake, keepKey, noncreatureSpellTypes, restWhere, typeFr, viewLabel } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { cardName, plural } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
@@ -179,13 +179,36 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     }
     const looked = controller.zones.library.slice(0, digPicksCount(g, card, effect));
     for (const id of looked) addRevealed(g, g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
+    // Birthing Ritual : les cartes regardées, puis le sacrifice facultatif ; la valeur de mana permise en dépend.
+    let mvMax: number | undefined;
+    if (effect.sacrifice) {
+      const mv = (id: string) => (g.cards[id]!.faceDown ? 0 : (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0));
+      const cle = digSacrificeKey(index);
+      if (!card.choices?.[cle]) {
+        const candidates = looked.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.picks[0]!.types));
+        // Une amélioration : une carte de valeur de mana supérieure à celle de la créature, dans la limite.
+        const utile = (id: string) => candidates.some((c2) => mv(c2) > mv(id) && mv(c2) <= mv(id) + effect.sacrifice!.mvPlus);
+        const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.sacrifice!.filter, controller.id)).sort((a, b) => Number(utile(b)) - Number(utile(a)) || mv(a) - mv(b));
+        if (options.length === 0) card.choices = { ...(card.choices ?? {}), [cle]: [] };
+        else {
+          card.cardChoice = { index: cle, options, shown: looked, min: 0, max: 1, ...(utile(options[0]!) ? {} : { botRien: true }), label: `${cardName(g, card)} : tu peux sacrifier une créature (les cartes en grisé sont celles regardées)` };
+          return true;
+        }
+      }
+      const sacrifiee = card.choices![cle]![0];
+      // Sans sacrifice, rien n'est pris : aucune valeur de mana n'est permise.
+      mvMax = sacrifiee ? mv(sacrifiee) + effect.sacrifice.mvPlus : -1;
+    }
     let asked = false;
     const seenKey = digSeenKey(index);
+    // Les cartes ont déjà été montrées avec le choix du sacrifice : pas de seconde fenêtre.
+    if (effect.sacrifice) card.choices = { ...(card.choices ?? {}), [seenKey]: [] };
     for (const [k, pick] of effect.picks.entries()) {
       const key = digPickKey(index, k);
       if (card.choices?.[key]) continue;
       const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
-      const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv) && (!pick.subtype || typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", pick.subtype)) && (!pick.subtypes || pick.subtypes.some((sub) => typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", sub))) && (!pick.anyOf || pick.anyOf.some((e) => (/^[A-Z]/.test(e) ? typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", e) : typeLineMatches(currentTypeLine(g, g.cards[id]!), [e])))) && (!pick.colorless || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).length === 0) && (pick.minPower === undefined || parseInt(g.cardData[g.cards[id]!.cardId]?.power ?? "0", 10) >= pick.minPower));
+      const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv) && (!pick.subtype || typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", pick.subtype)) && (!pick.subtypes || pick.subtypes.some((sub) => typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", sub))) && (!pick.anyOf || pick.anyOf.some((e) => (/^[A-Z]/.test(e) ? typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", e) : typeLineMatches(currentTypeLine(g, g.cards[id]!), [e])))) && (!pick.colorless || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).length === 0) && (pick.minPower === undefined || parseInt(g.cardData[g.cards[id]!.cardId]?.power ?? "0", 10) >= pick.minPower) && (mvMax === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= mvMax));
+      if (mvMax !== undefined) options.sort((a, b) => (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0));
       if (options.length === 0 || pick.all) {
         card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
         continue;

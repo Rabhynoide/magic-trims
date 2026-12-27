@@ -52,3 +52,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-27 | Najeela, the Blade-Blossom, 15 cartes (un seul fil, dont 2 délicates) | Opus | 1 | ≈ 2 h | 15 / 15 (+66 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Be'lakor, the Dark Master, 11 cartes (un seul fil, dont 2 délicates ; Rakdos déjà gérée) | Opus | 1 | ≈ 2 h | 11 / 11 (+20 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Sauron, the Dark Lord, 7 cartes (un seul fil ; Terror of the Peaks déjà gérée) | Sonnet | 1 | ≈ 0,5 h | 7 / 7 (+14 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Ashling, the Limitless V2, 4 cartes (un seul fil ; Starting Town déjà gérée) | Sonnet | 1 | ≈ 0,4 h | 4 / 4 (+4 Commander full) | oui (avec `prompt-moteur`) |

@@ -304,6 +304,9 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const pay: GameAction = { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options.slice(0, 1) };
       return accepted(g, botId, pay) ? pay : { type: "chooseCards", cardId: picking.instanceId, cardIds: [] };
     }
+    // Grave Sifter : toutes les cartes proposées ; Birthing Ritual : pas de sacrifice sans amélioration.
+    if (choice.botTout) return { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options };
+    if (choice.botRien) return { type: "chooseCards", cardId: picking.instanceId, cardIds: [] };
     // Prolifération : il ne fait croître que ce qui est à lui (jamais les marqueurs poison ou -1/-1 d'un adversaire… ni les siens).
     if (choice.proliferate) {
       const mine = choice.options.filter((id) => g.cards[id]?.controllerId === botId && !Object.keys(g.cards[id]!.counters).some((k) => k === "-1/-1" || k === "poison"));

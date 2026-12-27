@@ -2,7 +2,8 @@ import { fouillable } from "./statics.js";
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, permanentLabel, resoudreTypes, type Effect } from "./effects.js";
 import { creatureStats, isCreature } from "./combat.js";
-import { eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder } from "./reducer-effets.js";
+import { CREATURE_TYPE_OPTION, apnapRank, creatureTypesInGame, eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder, typeReturnKey } from "./reducer-effets.js";
+import { typeLineHasCreatureType } from "./statics.js";
 import { faceTypeLine } from "./reducer-mana.js";
 import { cardName, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
@@ -16,6 +17,43 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
  */
 export function choixChacun(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
   const { g, card, targets, legal, controller } = c;
+  // Grave Sifter : chaque joueur, dans l'ordre APNAP (101.4), choisit un type de créature puis des cartes de ce type dans son cimetière.
+  if (effect.type === "eachChooseTypeReturn") {
+    if (card.choices?.[index]) return false;
+    const joueurs = g.turnOrder.filter((id) => !g.players[id]!.hasConceded).sort((a, b) => apnapRank(g, a) - apnapRank(g, b));
+    const prises: string[] = [];
+    for (const [seat, id] of joueurs.entries()) {
+      const p = g.players[id]!;
+      const aLeType = (carte: string, type: string) => {
+        const d = g.cardData[g.cards[carte]!.cardId];
+        const face = d?.faces?.[0];
+        return typeLineHasCreatureType(face?.typeLine ?? d?.typeLine ?? "", face?.oracleText ?? d?.oracleText ?? "", type);
+      };
+      const cleType = typeReturnKey(index, seat, 0);
+      if (!card.choices?.[cleType]) {
+        const types = creatureTypesInGame(g);
+        if (types.length === 0) break;
+        // Le type le plus présent dans son cimetière en premier (le choix par défaut du bot).
+        const n = new Map(types.map((t) => [t, p.zones.graveyard.filter((c) => aLeType(c, t)).length]));
+        const options = [...types].sort((a, b) => n.get(b)! - n.get(a)!).map((t) => `${CREATURE_TYPE_OPTION}${t}`);
+        card.cardChoice = { index: cleType, options, min: 1, max: 1, label: `${cardName(g, card)} : choisis un type de créature`, playerId: id };
+        return true;
+      }
+      const type = card.choices[cleType]![0]!.slice(CREATURE_TYPE_OPTION.length);
+      const cle = typeReturnKey(index, seat, 1);
+      if (!card.choices[cle]) {
+        const options = p.zones.graveyard.filter((c) => aLeType(c, type));
+        if (options.length === 0) card.choices = { ...card.choices, [cle]: [] };
+        else {
+          card.cardChoice = { index: cle, options, min: 0, max: options.length, botTout: true, label: `${cardName(g, card)} : choisis les cartes ${type} à reprendre en main`, playerId: id };
+          return true;
+        }
+      }
+      prises.push(...card.choices![cle]!);
+    }
+    card.choices = { ...(card.choices ?? {}), [index]: prises };
+    return false;
+  }
   // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
   // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
   if (effect.type === "sacrificeMany") {

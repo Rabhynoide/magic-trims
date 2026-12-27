@@ -70,6 +70,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Najeela (Najeela, Derevi, Final Fortune, Intuition, Lion's Eye Diamond, Mindbreak Trap, Silence, Starting Town, Mockingbird, Chain of Vapor…) | `docs/regles/deck-najeela.md` | 12 |
 | Deck Sauron (garde « sacrifie un légendaire », Shadowspear, Haakon, Mount Doom, The Black Gate, Riddles in the Dark, Afterlife from the Loam) | `docs/regles/deck-sauron.md` | 8 |
 | Deck Be'lakor (Balor, Lord Xander, Patriarch's Bidding, Gyruda, Hall of Echoes, Prince of Thralls, Madame Null…) | `docs/regles/deck-belakor.md` | 7 |
+| Deck Ashling V2 (Birthing Ritual, Grave Sifter, Semblance Anvil, Rottenmouth Viper) | `docs/regles/deck-ashling-v2.md` | 4 |
 | Deck Atraxa, Planeswalker (Compléaté, Vraska, Kasmina, Urza's Sylex, Carth the Lion, Narset Transcendent, Kaya the Inexorable, Ashiok) | `docs/regles/deck-atraxa-planeswalker.md` | 13 |
 | Deck Sephiroth, 2e liste (Endrek Sahr, Gisa, Plague of Vermin) | `docs/regles/deck-sephiroth-fabled-2.md` | 3 |
 | Deck Sephiroth, Fabled SOLDIER (Timeline Culler, The Soul Stone, Braids, Gwenom, Mortuary, Tombstone Stairwell…) | `docs/regles/deck-sephiroth-fabled.md` | 10 |

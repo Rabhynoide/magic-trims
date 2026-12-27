@@ -1583,6 +1583,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional \{([WUBRG])\}\{\1\}$/i.exec(l))) {
     return { kind: "auraManaBonus", color: m[1]!.toUpperCase() as "W" | "U" | "B" | "R" | "G", count: 2 };
   }
+  // Semblance Anvil : « Spells you cast that share a card type with the exiled card cost {2} less to cast. »
+  if ((m = /^spells you cast that share a card type with the exiled card cost \{(\d+)\} less to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10), colors: [], types: [], notTypes: [], sharesTypeWithImprint: true };
+  }
   // Herald's Horn, Urza's Incubator, Cloud Key, Morophon : le type choisi.
   if ((m = /^(creature )?spells (?:you cast )?of the chosen type (?:you cast )?cost (\{\d+\}|(?:\{[WUBRG]\})+) less to cast$/i.exec(l))) {
     const everyone = !/you cast/i.test(l);

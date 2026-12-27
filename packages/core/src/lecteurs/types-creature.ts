@@ -112,6 +112,11 @@ function lireToutesLesSortes(c: Lecture, autres: () => readonly Lecteur[]): bool
 
 /** « choose a creature type other than Wall », « choose a basic land type » : le choix, puis « … becomes that type » ou « … of that type ». */
 function lireChoix(c: Lecture): boolean {
+  // Grave Sifter : chaque joueur reprend les cartes d'un type de créature qu'il choisit.
+  if (/^each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand$/i.test(c.s)) {
+    c.result.effects.push({ type: "eachChooseTypeReturn" });
+    return true;
+  }
   // Patriarch's Bidding, Harsh Mercy : « each player chooses a creature type », puis « … of a type chosen this way ».
   if (/^each player chooses a creature type$/i.test(c.s) && / of a type chosen this way\b/i.test(c.sentences[c.index + 1] ?? "")) {
     c.result.effects.push({ type: "choixType", chacun: true });
