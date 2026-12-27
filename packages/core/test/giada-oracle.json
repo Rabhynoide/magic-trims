@@ -1,0 +1,517 @@
+[
+ {
+  "name": "Angel of Destiny",
+  "typeLine": "Creature — Angel Cleric",
+  "oracleText": "Flying, double strike\nWhenever a creature you control deals combat damage to a player, you and that player each gain that much life.\nAt the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game.",
+  "manaCost": "{3}{W}{W}",
+  "power": "2",
+  "toughness": "6"
+ },
+ {
+  "name": "The Book of Exalted Deeds",
+  "typeLine": "Legendary Artifact — Book",
+  "oracleText": "At the beginning of your end step, if you gained 3 or more life this turn, create a 3/3 white Angel creature token with flying.\n{W}{W}{W}, {T}, Exile The Book of Exalted Deeds: Put an enlightened counter on target Angel. It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery.",
+  "manaCost": "{W}{W}{W}"
+ },
+ {
+  "name": "Seraph Sanctuary",
+  "typeLine": "Land",
+  "oracleText": "When this land enters, you gain 1 life.\nWhenever an Angel you control enters, you gain 1 life.\n{T}: Add {C}."
+ },
+ {
+  "name": "Arcane Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Teferi's Protection",
+  "typeLine": "Instant",
+  "oracleText": "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)\nExile Teferi's Protection.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Herald of War",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nWhenever this creature attacks, put a +1/+1 counter on it.\nAngel spells and Human spells you cast cost {1} less to cast for each +1/+1 counter on this creature.",
+  "manaCost": "{3}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Lotus Field",
+  "typeLine": "Land",
+  "oracleText": "Hexproof\nThis land enters tapped.\nWhen this land enters, sacrifice two lands.\n{T}: Add three mana of any one color."
+ },
+ {
+  "name": "Angel of the Ruins",
+  "typeLine": "Artifact Creature — Angel",
+  "oracleText": "Flying\nWhen this creature enters, exile up to two target artifacts and/or enchantments.\nPlainscycling {2} ({2}, Discard this card: Search your library for a Plains card, reveal it, put it into your hand, then shuffle.)",
+  "manaCost": "{5}{W}{W}",
+  "power": "5",
+  "toughness": "7"
+ },
+ {
+  "name": "Smothering Tithe",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+  "manaCost": "{3}{W}"
+ },
+ {
+  "name": "Valkyrie Harbinger",
+  "typeLine": "Creature — Angel Cleric",
+  "oracleText": "Flying\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nAt the beginning of each end step, if you gained 4 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.",
+  "manaCost": "{4}{W}{W}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Pearl Medallion",
+  "typeLine": "Artifact",
+  "oracleText": "White spells you cast cost {1} less to cast.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Avacyn, Angel of Hope",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "Flying, vigilance, indestructible\nOther permanents you control have indestructible.",
+  "manaCost": "{5}{W}{W}{W}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Angel of Condemnation",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying, vigilance\n{2}{W}, {T}: Exile another target creature. Return that card to the battlefield under its owner's control at the beginning of the next end step.\n{2}{W}, {T}, Exert this creature: Exile another target creature until this creature leaves the battlefield. (An exerted creature won't untap during your next untap step.)",
+  "manaCost": "{2}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Myriad Landscape",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "Angelic Sleuth",
+  "typeLine": "Creature — Angel Advisor",
+  "oracleText": "Flying\nWhenever another permanent you control leaves the battlefield, if it had counters on it, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
+  "manaCost": "{2}{W}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Kor Haven",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {C}.\n{1}{W}, {T}: Prevent all combat damage that would be dealt by target attacking creature this turn."
+ },
+ {
+  "name": "Resplendent Angel",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nAt the beginning of each end step, if you gained 5 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.\n{3}{W}{W}{W}: Until end of turn, this creature gets +2/+2 and gains lifelink.",
+  "manaCost": "{1}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Wayfarer's Bauble",
+  "typeLine": "Artifact",
+  "oracleText": "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Wrath of God",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures. They can't be regenerated.",
+  "manaCost": "{2}{W}{W}"
+ },
+ {
+  "name": "Halo Fountain",
+  "typeLine": "Artifact",
+  "oracleText": "{W}, {T}, Untap a tapped creature you control: Create a 1/1 green and white Citizen creature token.\n{W}{W}, {T}, Untap two tapped creatures you control: Draw a card.\n{W}{W}{W}{W}{W}, {T}, Untap fifteen tapped creatures you control: You win the game.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Angel of Jubilation",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nOther nonblack creatures you control get +1/+1.\nPlayers can't pay life or sacrifice creatures to cast spells or activate abilities.",
+  "manaCost": "{1}{W}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Emeria Shepherd",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nLandfall — Whenever a land you control enters, you may return target nonland permanent card from your graveyard to your hand. If that land is a Plains, you may return that nonland permanent card to the battlefield instead.",
+  "manaCost": "{5}{W}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Giada, Font of Hope",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "Flying, vigilance\nEach other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.\n{T}: Add {W}. Spend this mana only to cast an Angel spell.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Flawless Maneuver",
+  "typeLine": "Instant",
+  "oracleText": "If you control a commander, you may cast this spell without paying its mana cost.\nCreatures you control gain indestructible until end of turn.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Archangel of Thune",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhenever you gain life, put a +1/+1 counter on each creature you control.",
+  "manaCost": "{3}{W}{W}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Angelic Field Marshal",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nLieutenant — As long as you control your commander, this creature gets +2/+2 and creatures you control have vigilance.",
+  "manaCost": "{2}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Segovian Angel",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying, vigilance",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Lyra Dawnbringer",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "Flying\nFirst strike (This creature deals combat damage before creatures without first strike.)\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nOther Angels you control get +1/+1 and have lifelink.",
+  "manaCost": "{3}{W}{W}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Blind Obedience",
+  "typeLine": "Enchantment",
+  "oracleText": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\nArtifacts and creatures your opponents control enter tapped.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Scavenger Grounds",
+  "typeLine": "Land — Desert",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}, Sacrifice a Desert: Exile all graveyards."
+ },
+ {
+  "name": "Aetherflux Reservoir",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever you cast a spell, you gain 1 life for each spell you've cast this turn.\nPay 50 life: This artifact deals 50 damage to any target.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Angel of Vitality",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nIf you would gain life, you gain that much life plus 1 instead.\nThis creature gets +2/+2 as long as you have 25 or more life.",
+  "manaCost": "{2}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Cloudshift",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature you control, then return that card to the battlefield under your control.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Youthful Valkyrie",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nWhenever another Angel you control enters, put a +1/+1 counter on this creature.",
+  "manaCost": "{1}{W}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Sanctuary Warden",
+  "typeLine": "Creature — Angel Soldier",
+  "oracleText": "Flying\nThis creature enters with two shield counters on it.\nWhenever this creature enters or attacks, you may remove a counter from a creature or planeswalker you control. If you do, draw a card and create a 1/1 green and white Citizen creature token.",
+  "manaCost": "{4}{W}{W}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Sigarda's Splendor",
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, note your life total.\nAt the beginning of your upkeep, draw a card if your life total is greater than or equal to the last noted life total for this enchantment. Then note your life total.\nWhenever you cast a white spell, you gain 1 life.",
+  "manaCost": "{2}{W}{W}"
+ },
+ {
+  "name": "War Room",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card."
+ },
+ {
+  "name": "Eiganjo, Seat of the Empire",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {W}.\nChannel — {2}{W}, Discard this card: It deals 4 damage to target attacking or blocking creature. This ability costs {1} less to activate for each legendary creature you control."
+ },
+ {
+  "name": "Steel Seraph",
+  "typeLine": "Artifact Creature — Angel",
+  "oracleText": "Prototype {1}{W}{W} — 3/3 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\nFlying\nAt the beginning of combat on your turn, target creature you control gains your choice of flying, vigilance, or lifelink until end of turn.",
+  "manaCost": "{6}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Nykthos, Shrine to Nyx",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)"
+ },
+ {
+  "name": "Linvala, Keeper of Silence",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "Flying\nActivated abilities of creatures your opponents control can't be activated.",
+  "manaCost": "{2}{W}{W}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Righteous Valkyrie",
+  "typeLine": "Creature — Angel Cleric",
+  "oracleText": "Flying\nWhenever another Angel or Cleric you control enters, you gain life equal to that creature's toughness.\nAs long as you have at least 7 life more than your starting life total, creatures you control get +2/+2.",
+  "manaCost": "{2}{W}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Cavern of Souls",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
+ },
+ {
+  "name": "Serra the Benevolent",
+  "typeLine": "Legendary Planeswalker — Serra",
+  "oracleText": "+2: Creatures you control with flying get +1/+1 until end of turn.\n−3: Create a 4/4 white Angel creature token with flying and vigilance.\n−6: You get an emblem with \"If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.\"",
+  "manaCost": "{2}{W}{W}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Karmic Guide",
+  "typeLine": "Creature — Angel Spirit",
+  "oracleText": "Flying, protection from black\nEcho {3}{W}{W} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen this creature enters, return target creature card from your graveyard to the battlefield.",
+  "manaCost": "{3}{W}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Luminarch Ascension",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of each opponent's end step, if you didn't lose life this turn, you may put a quest counter on this enchantment. (Damage causes loss of life.)\n{1}{W}: Create a 4/4 white Angel creature token with flying. Activate only if this enchantment has four or more quest counters on it.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Rally of Wings",
+  "typeLine": "Instant",
+  "oracleText": "Untap all creatures you control. Creatures you control with flying get +2/+2 until end of turn.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Breathkeeper Seraph",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying, soulbond (You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both of them.)\nAs long as Breathkeeper Seraph is paired with another creature, each of those creatures has \"When this creature dies, you may return it to the battlefield under its owner's control at the beginning of your next upkeep.\"",
+  "manaCost": "{4}{W}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Angelic Accord",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of each end step, if you gained 4 or more life this turn, create a 4/4 white Angel creature token with flying.",
+  "manaCost": "{3}{W}"
+ },
+ {
+  "name": "Cleansing Nova",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one —\n• Destroy all creatures.\n• Destroy all artifacts and enchantments.",
+  "manaCost": "{3}{W}{W}"
+ },
+ {
+  "name": "Swords to Plowshares",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature. Its controller gains life equal to its power.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Urza's Incubator",
+  "typeLine": "Artifact",
+  "oracleText": "As this artifact enters, choose a creature type.\nCreature spells of the chosen type cost {2} less to cast.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Path of Ancestry",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add one mana of any color in your commander's color identity. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
+ },
+ {
+  "name": "Plains",
+  "typeLine": "Basic Land — Plains",
+  "oracleText": "({T}: Add {W}.)"
+ },
+ {
+  "name": "Bruna, the Fading Light",
+  "typeLine": "Legendary Creature — Angel Horror",
+  "oracleText": "When you cast this spell, you may return target Angel or Human creature card from your graveyard to the battlefield.\nFlying, vigilance\n(Melds with Gisela, the Broken Blade.)",
+  "manaCost": "{5}{W}{W}",
+  "power": "5",
+  "toughness": "7"
+ },
+ {
+  "name": "Herald's Horn",
+  "typeLine": "Artifact",
+  "oracleText": "As this artifact enters, choose a creature type.\nCreature spells you cast of the chosen type cost {1} less to cast.\nAt the beginning of your upkeep, look at the top card of your library. If it's a creature card of the chosen type, you may reveal it and put it into your hand.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Battle Angels of Tyr",
+  "typeLine": "Creature — Angel Knight",
+  "oracleText": "Flying, myriad\nWhenever this creature deals combat damage to a player, draw a card if that player has more cards in hand than each other player. Then you create a Treasure token if that player controls more lands than each other player. Then you gain 3 life if that player has more life than each other player.",
+  "manaCost": "{2}{W}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Enlightened Tutor",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Mind Stone",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}.\n{1}, {T}, Sacrifice this artifact: Draw a card.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Lightning Greaves",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Endless Atlas",
+  "typeLine": "Artifact",
+  "oracleText": "{2}, {T}: Draw a card. Activate only if you control three or more lands with the same name.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Emeria, the Sky Ruin",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nAt the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield.\n{T}: Add {W}."
+ },
+ {
+  "name": "Strip Mine",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target land."
+ },
+ {
+  "name": "Land Tax",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Inspiring Overseer",
+  "typeLine": "Creature — Angel Cleric",
+  "oracleText": "Flying\nWhen this creature enters, you gain 1 life and draw a card.",
+  "manaCost": "{2}{W}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Path to Exile",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Sword of the Animist",
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Equipped creature gets +1/+1.\nWhenever equipped creature attacks, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nEquip {2}",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Heliod's Intervention",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Destroy X target artifacts and/or enchantments.\n• Target player gains twice X life.",
+  "manaCost": "{X}{W}{W}"
+ },
+ {
+  "name": "Starnheim Aspirant",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "Angel spells you cast cost {2} less to cast.",
+  "manaCost": "{2}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Aura of Silence",
+  "typeLine": "Enchantment",
+  "oracleText": "Artifact and enchantment spells your opponents cast cost {2} more to cast.\nSacrifice this enchantment: Destroy target artifact or enchantment.",
+  "manaCost": "{1}{W}{W}"
+ },
+ {
+  "name": "Serra Paragon",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nOnce during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains \"When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life.\"",
+  "manaCost": "{2}{W}{W}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Archaeomancer's Map",
+  "typeLine": "Artifact",
+  "oracleText": "When this artifact enters, search your library for up to two basic Plains cards, reveal them, put them into your hand, then shuffle.\nWhenever a land an opponent controls enters, if that player controls more lands than you, you may put a land card from your hand onto the battlefield.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Bonders' Enclave",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{3}, {T}: Draw a card. Activate only if you control a creature with power 4 or greater."
+ },
+ {
+  "name": "Gisela, the Broken Blade",
+  "typeLine": "Legendary Creature — Angel Horror",
+  "oracleText": "Flying, first strike, lifelink\nAt the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
+  "manaCost": "{2}{W}{W}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Generous Gift",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target permanent. Its controller creates a 3/3 green Elephant creature token.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Akroma's Will",
+  "typeLine": "Instant",
+  "oracleText": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Creatures you control gain flying, vigilance, and double strike until end of turn.\n• Creatures you control gain lifelink, indestructible, and protection from each color until end of turn.",
+  "manaCost": "{3}{W}"
+ },
+ {
+  "name": "Archangel of Tithes",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nAs long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures.\nAs long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures.",
+  "manaCost": "{1}{W}{W}{W}",
+  "power": "3",
+  "toughness": "5"
+ }
+]

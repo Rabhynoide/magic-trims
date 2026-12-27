@@ -1116,9 +1116,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "loseGame": {
-      const who = effect.who ? whoOf(effect.who)[0] : caster;
-      if (!who) break;
-      const losers = gameLosers(g, g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who]);
+      const quiPerd = effect.who ? whoOf(effect.who) : [caster];
+      if (quiPerd.length === 0) break;
+      const losers = gameLosers(g, quiPerd.flatMap((who) => (g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who])));
       if (losers.length === 0) break;
       for (const p of losers) p.lostReason = sourceName;
       log(g, null, `${names(losers)} perd la partie (${sourceName}).`);

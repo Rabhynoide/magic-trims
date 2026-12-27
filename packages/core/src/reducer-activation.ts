@@ -18,7 +18,7 @@ import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
 import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { cardName, log, names, plural } from "./reducer-divers.js";
-import { COMBAT_STEPS, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
+import { COMBAT_STEPS, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
 import { emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
@@ -274,13 +274,14 @@ export function activateAbility(
   if (cost.tapOthers) {
     const { filter } = cost.tapOthers;
     const count = cost.tapOthers.countX ? xPaid : cost.tapOthers.count;
-    const label = permanentLabel(filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "").replace(/ dégagé\(e\)$/, "");
+    const label = permanentLabel(filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "").replace(/ (?:dégagé|engagé)\(e\)$/, "");
+    const untapCost = !!cost.tapOthers.untap;
     const ids = [...new Set(tapIds)];
-    if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} dégagé(e)s différents à engager.`);
+    if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} ${untapCost ? "engagé(e)s" : "dégagé(e)s"} différents à ${untapCost ? "dégager" : "engager"}.`);
     tapped = ids.map((id) => getCard(g, id));
     for (const c of tapped) {
-      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut engager des ${label} dégagé(e)s que tu contrôles.`);
-      if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut ${untapCost ? "dégager" : "engager"} des ${label} ${untapCost ? "engagé(e)s" : "dégagé(e)s"} que tu contrôles.`);
+      if (untapCost ? !c.tapped : c.tapped) throw new ActionError(untapCost ? `${cardName(g, c)} n'est pas engagé.` : `${cardName(g, c)} est déjà engagé.`);
       if (cost.tap && c.instanceId === card.instanceId) throw new ActionError(`${name} s'engage déjà pour ce coût : choisis d'autres permanents.`);
     }
   }
@@ -426,9 +427,9 @@ export function activateAbility(
   for (const c of crew) tapCard(g, c);
   // Speedway Fanatic : « Whenever this creature crews a Vehicle » (702.122c : engagée pour payer le coût) ; seller n'est pas piloter.
   if (/\bVehicle\b/.test(currentTypeLine(g, card))) for (const c of crew) emit(g, { type: "action", action: "pilote", playerId: actor.id, cardId: c.instanceId, autreId: card.instanceId });
-  for (const c of tapped) tapCard(g, c);
+  for (const c of tapped) { if (cost.tapOthers?.untap) untap(g, c); else tapCard(g, c); }
   spendEnergy(g, actor, energyCost);
-  if (lifeCost > 0) payLife(g, actor, lifeCost);
+  if (lifeCost > 0) payLifeCost(g, actor, lifeCost);
   if (cost.loyalty !== undefined) {
     // 606.4 / 122.6 : un coût de loyauté positif met des marqueurs ; ils passent par les remplacements (Doubling Season, Vorinclex, Monstrous Raider).
     const delta = cost.loyaltyX ? -xPaid : cost.loyalty;
@@ -514,7 +515,7 @@ export function activateAbility(
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         c.exiledWith = card.instanceId;
-      } else sacrificePermanent(g, c);
+      } else sacrificeCost(g, c);
     }
     costParts.push(`en ${cost.sacrificeReturn ? "renvoyant en main" : cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
   }
@@ -563,7 +564,7 @@ export function activateAbility(
     // Capacité de mana : pas de pile.
     log(g, actor.id, `${actor.name} active ${name}${how}.`);
     const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX || cost.removeCounter?.all ? { xValue: xPaid } : {}) } as CardInstance;
-    if (cost.sacrificeSelf) sacrificePermanent(g, card);
+    if (cost.sacrificeSelf) sacrificeCost(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
     if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
     // Grinning Ignus : « {R}, Return this creature to its owner's hand: Add {C}{C}{R}. »
@@ -572,7 +573,7 @@ export function activateAbility(
     return;
   }
   if (cost.sacrificeSelf) {
-    sacrificePermanent(g, card);
+    sacrificeCost(g, card);
     costParts.push("en le sacrifiant");
   }
   if (cost.libraryBottomSelf) {

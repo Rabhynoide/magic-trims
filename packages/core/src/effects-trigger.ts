@@ -288,6 +288,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Phyrexian Negator : « sacrifice that many permanents » ; Barrowgoyf, Eivor : « you (may) mill that many cards ».
   if (/^sacrifice that many permanents$/i.test(s)) return [{ type: "sacrificeMany", who: "you", count: 0, countEvent: true, filter: { types: [], notTypes: [], controller: "you" } }];
   if (/^you mill that many cards$/i.test(s)) return [{ type: "mill", who: "you", count: "event" }];
+  // Angel of Destiny : « you and that player each gain that much life ».
+  if ((m = /^you and (that player|they) each (gain|lose) that much life$/i.exec(s))) {
+    const gain = m[2]!.toLowerCase() === "gain";
+    return [{ type: "life", who: "you", amount: gain ? "event" : neg("event") }, { type: "life", who: "event", amount: gain ? "event" : neg("event") }];
+  }
   // Brique « joueur de la phrase + autant que l'événement » : « each opponent gains that much life » (Grollub), « target player mills that many cards » (Towering-Wave Mystic),
   // « that player discards that many cards » (Needle Specter), « that creature's controller loses that much life » (Flayed Nim) ; le nombre est la quantité de l'événement.
   if ((m = /^(that player|that opponent|they|each opponent|each player|target player|target opponent|(?:its|that creature's|that permanent's) controller) (gains|loses|mills|discards|draws|exiles) that (much|many)(?: (life|cards?|cards from the top of their library))?$/i.exec(s))) {
@@ -802,6 +807,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^you lose the game$/i.test(s)) return [{ type: "loseGame" }];
   if (/^that player loses the game$/i.test(s)) return [{ type: "loseGame", who: "event" }];
+  // Angel of Destiny : « each player this creature attacked this turn loses the game ».
+  if (/^each player (?:~|this creature) attacked this turn loses the game$/i.test(s)) return [{ type: "loseGame", who: "attackedBySource" }];
+  if (/^each opponent loses the game$/i.test(s)) return [{ type: "loseGame", who: "opponents" }];
   const lose = /^(?:then )?if there are (\w+) or more (artifact|creature|land|instant|sorcery|enchantment) cards in your graveyard, target (opponent|player) loses the game$/i.exec(s);
   const loseN = lose ? (lose[1]!.toLowerCase() === "fifteen" ? 15 : NUMBER_WORDS[lose[1]!.toLowerCase()]) : undefined;
   if (lose && loseN) {

@@ -359,6 +359,15 @@ export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
 }
 
 
+/** Angel of Jubilation : un permanent interdit-il à tous les joueurs de payer ce genre de coût pour lancer un sort ou activer une capacité (118.3) ? */
+export function costPaymentBarred(g: GameState, what: "life" | "sacrificeCreatures"): boolean {
+  return g.turnOrder.some((id) => !g.players[id]!.hasConceded && g.players[id]!.zones.battlefield.some((cid) => {
+    const c = g.cards[cid]!;
+    return !c.faceDown && staticsOfKind(g, c, "cantPayCosts").some((s) => s.kind === "cantPayCosts" && (what === "life" ? s.life : s.sacrificeCreatures));
+  }));
+}
+
+
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
 export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
   return (

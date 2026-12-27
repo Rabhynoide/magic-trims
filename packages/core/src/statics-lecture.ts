@@ -174,8 +174,8 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     if (a?.kind === "layered" && b?.kind === "anthem") return [a, b];
   }
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
-  // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
-  if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?)$/i.exec(l))) {
+  // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. » ; (Angelic Field Marshal) « … and creatures you control have vigilance. »
+  if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control (?:gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?|ha(?:s|ve) [a-z ]+))$/i.exec(l))) {
     const a = parseStaticLine(`As long as ${m[1]!}, ~ ${m[2]!}`);
     const b = parseStaticLine(`As long as ${m[1]!}, ${m[3]!}`);
     if (a && b) return [a, b];
@@ -395,6 +395,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^your maximum hand size is (\w+)$/i.exec(l)) && handWord(m[1]!) !== undefined) return { kind: "maxHandSize", who: "you", set: handWord(m[1]!)! };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
   if (/^ascend$/i.test(l)) return { kind: "ascend" };
+  if (/^as (?:~|this \w+) enters, note your life total$/i.test(l)) return { kind: "noteLifeOnEnter" };
   // Omniscience, One with the Multiverse, Demon of Fate's Design : coûts alternatifs donnés (`grantedAltCosts`).
   if (/^you may cast spells from your hand without paying their mana costs$/i.test(l)) return { kind: "castAltGrant", cost: "free", zones: ["hand"] };
   if (/^once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost$/i.test(l)) {
@@ -867,6 +868,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
   if (/^players can't gain life$/i.test(l)) return { kind: "playersCantGainLife" };
+  // Angel of Jubilation : les coûts de lancer et d'activation qui ne peuvent plus être payés (118.3).
+  if ((m = /^players can't (pay life|sacrifice creatures)(?: or (pay life|sacrifice creatures))? to cast spells or activate abilities$/i.exec(l))) {
+    const mots = [m[1]!, m[2] ?? ""].map((x) => x.toLowerCase());
+    return { kind: "cantPayCosts", life: mots.includes("pay life"), sacrificeCreatures: mots.includes("sacrifice creatures") };
+  }
   if (/^damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable" };
   if (/^combat damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable", combat: true };
   if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
@@ -1154,6 +1160,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Lurrus of the Dream-Den : « Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard. »
   if ((m = /^once during each of your turns, you may cast a permanent spell with mana value (\d+) or less from your graveyard$/i.exec(l))) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, maxManaValue: parseInt(m[1]!, 10) };
+  }
+  // Serra Paragon : « Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains "When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life." »
+  if ((m = /^once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value (\d+) or less from your graveyard(?:\. if you do, it gains "(.+?)\.?")?$/i.exec(l))) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, maxManaValue: parseInt(m[1]!, 10), orLand: true, ...(m[2] ? { gift: m[2].endsWith(".") ? m[2] : `${m[2]}.` } : {}) };
   }
   // Muldrotha : « During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. »
   if (/^during each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard$/i.test(l)) {

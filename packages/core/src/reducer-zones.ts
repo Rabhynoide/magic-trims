@@ -22,7 +22,7 @@ import { V } from "./reducer-variables.js";
 import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
-import { controlsCommander, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
+import { controlsCommander, grantAbilityText, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
@@ -435,7 +435,7 @@ export function moveCardTo(
   }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
   // The Eighth Doctor : « If this permanent would leave the battlefield… » ne vaut que pour le permanent que devient le sort.
-  if (from === "stack" && to !== "battlefield") delete card.exileIfLeavesBattlefield;
+  if (from === "stack" && to !== "battlefield") { delete card.exileIfLeavesBattlefield; delete card.graveyardGift; }
   if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
@@ -1176,6 +1176,13 @@ export function moveCardTo(
     }
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
     if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
+    // Serra Paragon : « it gains "When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life." »
+    if (entered.graveyardGift) {
+      grantAbilityText(g, entered, entered.graveyardGift, { type: "forever" });
+      delete editCardOf(g, entered).graveyardGift;
+    }
+    // Sigarda's Splendor : « As this enchantment enters, note your life total. »
+    if (!entered.faceDown && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "noteLifeOnEnter")) editCardOf(g, entered).notedLife = g.players[entered.controllerId]!.life;
     emettreMarqueursArrivee(g, entered);
     emitEnters(g, entered, from === "stack", spellX, true, from, castFromHand);
   }

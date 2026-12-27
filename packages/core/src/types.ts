@@ -663,6 +663,10 @@ export interface CardInstance {
   /** Suspecté (701.60) : a la menace et ne peut pas bloquer, jusqu'à ce qu'il quitte le champ de bataille ou cesse d'être suspecté. */
   /** 722.3a, 722.3c : préparé ; la copie du sort préparé, en exil, que le contrôleur peut lancer. */
   prepared?: CardInstanceId;
+  /** Sigarda's Splendor : « note your life total » (le dernier total de PV noté pour ce permanent, 614.1c / « as ~ enters »). */
+  notedLife?: number;
+  /** Serra Paragon : capacité donnée au permanent que devient ce sort (ou ce terrain) joué depuis le cimetière ; posée à son arrivée sur le champ de bataille. */
+  graveyardGift?: string;
   /** La copie en exil d'un sort préparé (722.3c) : le permanent préparé dont elle vient. */
   prepareCopyOf?: CardInstanceId;
   suspected?: boolean;

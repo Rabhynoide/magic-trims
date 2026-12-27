@@ -34,6 +34,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^you control (?:at least (\w+)|(\w+) or more) creatures that share a creature type$/i.exec(t)) && numberOf((m[1] ?? m[2])!) !== undefined) {
     return { kind: "count", count: { kind: "memeType", filter: { types: ["creature"], whose: "you" } }, min: numberOf((m[1] ?? m[2])!)! };
   }
+  // Endless Atlas : « you control three or more lands with the same name ».
+  if ((m = /^you control (?:at least (\w+)|(\w+) or more) (.+?) with the same name$/i.exec(t)) && numberOf((m[1] ?? m[2])!) !== undefined) {
+    const sujet = parseCount(`${m[3]!} you control`);
+    if (sujet?.kind === "permanents") return { kind: "count", count: { kind: "memeNom", filter: sujet.filter }, min: numberOf((m[1] ?? m[2])!)! };
+  }
   // White Glove Gourmand : « another Human died under your control this turn » (la source, sur le champ de bataille, n'est pas morte ce tour : tout Human mort compte).
   if ((m = /^(?:another|an?) ([A-Z][a-z]+|creature) died under (your|an opponent's) control this turn$/.exec(t))) {
     const sub = m[1] === "creature" ? undefined : m[1]!;
@@ -440,6 +445,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
         if (cond.stat === "library") return p.zones.library.length;
         if (cond.stat === "lifeAboveStart") return p.life - startingLifeOf(g, id);
+        if (cond.stat === "lifeAboveNoted") return p.life - (source.notedLife ?? p.life);
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));

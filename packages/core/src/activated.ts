@@ -103,7 +103,7 @@ export interface ActivationCost {
    * « Tap four untapped creatures you control » (Nullmage Shepherd, Voice of the Woods) : engager d'autres permanents
    * dégagés du filtre, choisis à l'activation (le mal d'invocation n'empêche pas de les engager).
    */
-  tapOthers?: { count: number; filter: PermanentFilter; /** Aryel : « Tap X untapped Knights you control ». */ countX?: boolean };
+  tapOthers?: { count: number; filter: PermanentFilter; /** Halo Fountain : « Untap two tapped creatures you control » (le coût dégage au lieu d'engager). */ untap?: boolean; /** Aryel : « Tap X untapped Knights you control ». */ countX?: boolean };
   /** « Discard X cards » (Gix) : autant de cartes de sa main que l'on veut ; X = leur nombre. */
   discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
@@ -393,6 +393,13 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.tapOthers = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: { ...filter, controller: "you", state: "untapped" } };
     }
+    // Halo Fountain : « Untap a tapped creature you control », « Untap fifteen tapped creatures you control ».
+    else if ((m = /^untap (an?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\d+) tapped (.+?) you control$/i.exec(part))) {
+      const filter = parsePermanentFilterText(`${m[2]!} you control`);
+      if (!filter) return null;
+      const w = m[1]!.toLowerCase();
+      cost.tapOthers = { count: w === "a" || w === "an" ? 1 : ({ eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 } as Record<string, number>)[w] ?? NUMBER_WORDS[w] ?? parseInt(w, 10), untap: true, filter: { ...filter, controller: "you", state: "tapped" } };
+    }
     else if ((m = /^sacrifice (a|an|another) (.+)$/i.exec(part))) {
       const filter = parsePermanentFilterText(m[2]!);
       if (!filter) return null;
@@ -448,6 +455,14 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       if (motCle[1]) out.blight = parseInt(motCle[1], 10);
       if (motCle[2]) out.evidence = parseInt(motCle[2], 10);
       if (motCle[3]) out.behold = motCle[3];
+      continue;
+    }
+    // Sanctuary Warden : « remove a counter from a creature or planeswalker you control » (un marqueur de n'importe quelle sorte, sur le permanent choisi).
+    const parmi = /^remove a counter from an? (.+? you control)$/i.exec(part);
+    if (parmi) {
+      const filter = parsePermanentFilterText(parmi[1]!);
+      if (!filter || out.removeCounterFrom) return null;
+      out.removeCounterFrom = { filter: { ...filter, controller: "you" } };
       continue;
     }
     // Meanders Guide : « tap another untapped Merfolk you control » (la source n'est jamais choisie).
