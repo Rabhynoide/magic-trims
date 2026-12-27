@@ -428,9 +428,32 @@ describe("serveur unique", () => {
 
   it("refuse une table inconnue", async () => {
     const { ws } = await start();
-    const brut = new WebSocket(`${ws}/tables/0123456789abcdef`);
+    const c = joueur(ws, "0123456789abcdef", "Alice", { auth: "jeton" });
+    await expect(c.connect()).rejects.toThrow("Cette table n'existe plus");
+    // Une adresse qui n'est pas celle d'une table reste refusée avant l'ouverture.
+    const brut = new WebSocket(`${ws}/tables/abc`);
     const status = await new Promise<number>((resolve) => brut.once("unexpected-response", (_req, res) => resolve(res.statusCode ?? 0)));
     expect(status).toBe(404);
+  });
+
+  it("un joueur coupé dont la table a disparu l'apprend et cesse de réessayer", async () => {
+    const premier = await start();
+    const group = premier.serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const jeton = await membre(premier.url, group.id, "1");
+    const { id } = (await (await ouvrir(premier.url, jeton)).json()) as { id: string };
+    const alice = joueur(premier.ws, id, "Alice", { auth: jeton, autoReconnect: true });
+    await alice.connect();
+    const fatale = new Promise<string>((resolve) => alice.on("error", (e) => e.fatal && resolve(e.message)));
+    const essais: boolean[] = [];
+    alice.on("disconnected", (d) => essais.push(d.willReconnect));
+    const port = premier.serveur.port;
+    await premier.serveur.close();
+    serveurs.splice(serveurs.indexOf(premier.serveur), 1);
+    // Le serveur revient sans la table (nouvelle version du moteur, par exemple).
+    await start({ port });
+    expect(await fatale).toContain("Cette table n'existe plus");
+    await vi.waitFor(() => expect(essais.at(-1)).toBe(false));
+    expect(essais[0]).toBe(true);
   });
 
   it("sauvegarde les tables sur le volume et les reprend au redémarrage, joueurs reconnectés par leur jeton", async () => {
@@ -680,6 +703,12 @@ describe("mises à jour et administration (lot 6)", () => {
     // Une fois lancée, plus personne n'entre.
     bruno.close();
     await expect(joueur(ws, id, "Bruno", { auth: j2 }).connect()).rejects.toThrow("redémarre pour une mise à jour");
+    // Un joueur coupé qui reprend sa place n'est pas renvoyé à l'accueil : il réessaie jusqu'au retour du serveur.
+    const retour = joueur(ws, id, "Bruno", { auth: j2, token: bruno.token! });
+    const messages: string[] = [];
+    retour.on("error", (e) => messages.push(e.message));
+    await expect(retour.connect()).rejects.toThrow("Impossible de joindre l'hôte");
+    expect(messages).toEqual([]);
   });
 
   it("refuse une appli d'une autre version du moteur, à la création comme à l'entrée", async () => {
