@@ -2,7 +2,9 @@ import type { EtatCampagne, PreconPropose } from "@magic-trims/core";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CardData } from "@magic-trims/core";
+import { illustration } from "../accueil/illustration";
 import { DeckCardsModal } from "../components/DeckCardsModal";
+import { Pastilles } from "../components/DeckVignettes";
 import { useHoverZoom } from "../components/useHoverZoom";
 import { loadPreconCards, loadPrecons } from "../precons";
 import { nomAffiche, imageCarte, traduite, useCommandants, useLangueCartes } from "./cartes-edition";
@@ -27,7 +29,7 @@ async function cartesDuPrecon(id: string) {
 }
 
 /** Vignette d'un préconstruit : commandants (traduits, avec image), édition, nombre de cartes, liste complète. */
-export function FichePrecon(props: { precon: PreconPropose; commandants: Map<string, CardData>; prix?: number; pieces?: number; achats: Achats; action: string; /** Question posée avant `onAction` (achat) ; sans elle, l'action part tout de suite. */ confirmer?: string; onAction(): void; testid: string }) {
+export function FichePrecon(props: { precon: PreconPropose; commandants: Map<string, CardData>; prix?: number; pieces?: number; achats: Achats; action: string; /** Question posée avant `onAction` (achat) ; sans elle, l'action part tout de suite. */ confirmer?: string; onAction(): void; testid: string; /** Présentation de la boutique : illustration en bandeau, couleurs, nom complet de l'édition. */ illustre?: boolean; edition?: string | undefined }) {
   useLangueCartes();
   const commandants = props.commandants;
   const insuffisant = props.prix !== undefined && props.pieces !== undefined && props.pieces < props.prix;
@@ -36,19 +38,21 @@ export function FichePrecon(props: { precon: PreconPropose; commandants: Map<str
   const [demande, setDemande] = useState(false);
   const agir = () => (props.confirmer ? setDemande(true) : props.onAction());
   return (
-    <article className="camp-precon" data-testid={props.testid} data-precon-id={props.precon.id}>
-      <div className="camp-precon-images">
+    <article className={props.illustre ? "bq-precon" : "camp-precon"} data-testid={props.testid} data-precon-id={props.precon.id}>
+      <div className={props.illustre ? "bq-precon-art" : "camp-precon-images"}>
         {props.precon.commandants.map((n) => {
           const c = commandants.get(n);
-          const image = imageCarte(c, "normal");
+          const image = props.illustre ? illustration(c) : imageCarte(c, "normal");
           return c && image ? <ImageCommandant key={n} carte={c} image={image} nom={nomAffiche(c, n)} /> : null;
         })}
       </div>
-      <h3>{props.precon.nom}</h3>
+      <div className="camp-precon-titre">
+        <h3>{props.precon.nom}</h3>
+        {props.illustre && <Pastilles couleurs={props.precon.commandants.flatMap((n) => commandants.get(n)?.colorIdentity ?? [])} />}
+      </div>
       <p className="hint">{props.precon.commandants.map((n) => nomAffiche(commandants.get(n), n)).join(" · ")}</p>
       <p className="hint">
-        {props.precon.edition.toUpperCase()} · {props.precon.cartes} cartes différentes
-        {props.prix !== undefined ? ` · ${props.prix} 🪙` : ""}
+        {props.edition ?? props.precon.edition.toUpperCase()} · {props.precon.cartes} cartes différentes
       </p>
       <button className="camp-precon-voir" onClick={() => setVoir(true)} data-testid="precon-voir">
         Voir les cartes

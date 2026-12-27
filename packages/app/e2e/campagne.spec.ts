@@ -126,24 +126,28 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     // Boutique : booster d'une édition choisie.
     await page.getByTestId("campagne-boutique").click();
     await expect(page.getByTestId("booster-hasard")).toBeVisible();
-    await page.getByTestId("recherche-edition").fill("Modern Horizons 3");
-    await expect(page.getByTestId("acheter-booster-choisi")).toBeDisabled();
-    await page.getByTestId("liste-editions").selectOption("mh3");
-    // Une édition choisie puis sortie de la liste par la recherche ne s'achète plus : le bouton vend ce qui est montré.
-    await page.getByTestId("recherche-edition").fill("Alpha");
-    await expect(page.getByTestId("liste-editions")).toHaveValue("");
-    await expect(page.getByTestId("acheter-booster-choisi")).toBeDisabled();
+    // Toutes les éditions restent achetables : au-delà des premières, par la recherche ou « Afficher plus ».
+    await expect(page.getByTestId("booster-edition")).toHaveCount(11);
+    await page.getByTestId("plus-editions").click();
+    await expect(page.getByTestId("booster-edition")).toHaveCount(35);
     await page.getByTestId("recherche-edition").fill("aucune édition");
     await expect(page.getByTestId("editions-vide")).toBeVisible();
     await page.getByTestId("recherche-edition").fill("Modérn Horizons 3");
-    await expect(page.getByTestId("acheter-booster-choisi")).toContainText("Modern Horizons 3");
+    await page.locator('[data-testid=booster-edition][data-code="mh3"]').click();
+    await expect(page.getByTestId("booster-selection")).toContainText("Modern Horizons 3");
+    await expect(page.getByTestId("booster-selection")).toContainText("Il te restera");
     // Un préconstruit coûte cher : une confirmation avant de payer.
     await page.getByTestId("boutique-precon").first().getByTestId("precon-action").click();
-    await expect(page.getByTestId("precon-confirmation")).toContainText("Il te restera 200");
+    await expect(page.getByTestId("precon-confirmation")).toContainText("Il te restera 200 pièces");
     await page.getByTestId("precon-confirmation").getByRole("button", { name: "Annuler" }).click();
     await expect(page.getByTestId("precon-confirmation")).toHaveCount(0);
-    await attendreImages(page, ".camp-precon");
+    await attendreImages(page, ".bq-booster");
+    await attendreImages(page, ".bq-precon");
+    await page.getByTestId("booster-hasard").scrollIntoViewIfNeeded();
+    await page.locator(".hp-contenu").evaluate((e) => e.scrollTo(0, 0));
     await capture(page, "3-boutique");
+    await page.getByTestId("boutique-precon").first().scrollIntoViewIfNeeded();
+    await capture(page, "3b-boutique-precons");
     await page.getByTestId("acheter-booster-choisi").click();
     await expect(page.getByTestId("ouverture")).toBeVisible();
     await expect(page.getByTestId("carte-ouverte").first()).toBeVisible();
