@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
+import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
 import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
 
@@ -470,7 +470,7 @@ test("terrains engagés : aucun chevauchement dans la rangée", async () => {
 test("accueil : cartes gérées / légales en Commander après la version, sans l'ancienne devise", async () => {
   appli = await lancer(cadeau(), async (page) => {
     await expect(page.getByTestId("cartes-gerees")).toHaveText(/^[\d\s  ]+ \/ [\d\s  ]+ cartes gérées$/);
-    const ligne = page.locator(".home-header p");
+    const ligne = page.locator(".hp-heros footer");
     await expect(ligne).toContainText(/Version .*moteur \d+ · /);
     await expect(ligne).not.toContainText("Commander entre amis");
   });
@@ -484,7 +484,7 @@ test("salon : sleeve du deck (couleurs du commandant par défaut, autre choix, v
     "magic-trims.selectedDeck": "deck-sleeve",
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   const choix = page.getByTestId("choix-sleeve");
   await expect(choix).toBeVisible({ timeout: 20_000 });
   // Par défaut : l'identité du commandant (ordre WUBRG), dans l'aperçu et dans la liste des joueurs.
@@ -659,7 +659,7 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
       "magic-trims.central": { url, token: "jeton", member: { id: "alice", name: "Alice" }, group: { id: "g", name: "Groupe" } },
     });
     const { page } = appli;
-    await page.getByTestId("nouvelle-partie").click();
+    await nouvellePartie(page);
     await page.getByRole("button", { name: "Choisir un deck" }).click();
     await page.getByRole("tab", { name: /Communauté/ }).click();
     const ligne = page.locator(".deck-table tbody tr", { hasText: "Deck de Bob" });
@@ -688,7 +688,7 @@ test("salon : filtres et tri des tableaux de decks (nom, couleurs, tranche, lég
     ],
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   await page.getByRole("button", { name: "Choisir un deck" }).click();
   const noms = () => page.locator(".deck-table tbody tr .deck-name strong").allTextContents();
   await expect(page.locator(".deck-table tbody tr")).toHaveCount(2, { timeout: 20_000 });
@@ -737,6 +737,7 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
     ],
   });
   const { page } = appli;
+  await ouvrirDecks(page);
   await page.getByRole("row", { name: /Deck libre/ }).getByRole("button", { name: "Modifier" }).click();
   await page.getByTestId("modifier-liste").click();
   await expect(page.getByTestId("liste-texte")).toHaveValue(/Libre Commander/);
@@ -762,7 +763,7 @@ test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec
     "magic-trims.decks": [{ id: "deck-stats", name: "Deck stats", text: "", deck, importedAt: 0 }],
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   await page.getByRole("button", { name: "Choisir un deck" }).click();
   await page.locator(".deck-table tbody tr", { hasText: "Deck stats" }).locator("td.deck-name").click();
   await page.getByTestId("onglet-stats").click();
@@ -883,7 +884,7 @@ test("salon : table « préconstruit aléatoire pour tous », tranche choisie av
     "magic-trims.selectedDeck": "deck-perso",
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   const choixDecks = page.getByTestId("choix-decks-table");
   await expect(choixDecks).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Ajouter un bot").selectOption("deck-perso");
@@ -945,7 +946,7 @@ test("salon Supervillain Rumble : une pioche de machinations est tirée pour cha
       Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `Machination ${i}`, typeLine: "Scheme", manaCost: "", manaValue: 0, colors: [], colorIdentity: [], keywords: [], oracleText: "When you set this scheme in motion, draw a card." })),
     );
   });
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   for (let n = 2; n <= 3; n++) {
     await page.getByLabel("Ajouter un bot").selectOption("deck-perso", { timeout: 20_000 });
     await expect(page.locator(".player-list li")).toHaveCount(n);
@@ -961,6 +962,7 @@ test("accueil sans deck : les préconstruits sont montrés, leur bouton visible 
   appli = await lancerAccueil({});
   const { page } = appli;
   await page.setViewportSize({ width: 1100, height: 760 });
+  await ouvrirDecks(page);
   await expect(page.getByRole("tab", { name: /Préconstruits officiels/ })).toHaveAttribute("aria-selected", "true");
   const bouton = page.locator(".deck-table td.deck-actions").first();
   await expect(bouton).toBeVisible();
@@ -974,7 +976,7 @@ test("accueil sans deck : les préconstruits sont montrés, leur bouton visible 
 test("salon : un deck enregistré après l'entrée apparaît dans la liste et pour les bots", async () => {
   appli = await lancerAccueil({});
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   const bots = page.getByLabel("Ajouter un bot", { exact: true });
   await expect(bots.locator("option")).toHaveText(["Ajouter un bot avec le deck…", "🎲 Un préconstruit au hasard"]);
   await page.evaluate((deck) => {
@@ -1042,7 +1044,7 @@ test("Partie libre : un bot reçoit un préconstruit au hasard, même sans aucun
     ipcMain.removeHandler("deck:import");
     ipcMain.handle("deck:import", () => ({ deck, unresolved: [], issues: [] }));
   }, fakeDeck("Hasard"));
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   await page.getByLabel("Ajouter un bot", { exact: true }).selectOption({ label: "🎲 Un préconstruit au hasard" });
   await expect(page.locator(".player-list li")).toHaveCount(2, { timeout: 20_000 });
   await expect(page.locator(".player-list li").nth(1)).toContainText("Hasard");

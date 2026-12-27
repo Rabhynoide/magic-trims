@@ -26,8 +26,8 @@ En ligne obligatoire ; préconstruit de départ au choix (ses cartes entrent dan
 ## Deux espaces dans l'appli (étape « deux espaces »)
 
 - **Ouverte à tous les joueurs** depuis le 2026-12-26 (décision du user ; remise à zéro de la Campagne prévue si un problème trop gênant apparaît, `docs/progression-essai.md`). Plus d'interrupteur ni de raccourci.
-- `screens/Accueil.tsx` : onglets « Partie libre » / « Campagne » (dernier espace mémorisé, « libre » au premier lancement).
-- `screens/Campagne.tsx` : structure d'accueil (Départ, Collection, Boutique, Decks, Parties, Classement), « Connexion requise » sans serveur central. Les decks de la Campagne ne passent pas par `storage.getDecks()` (Partie libre).
+- `screens/Accueil.tsx` : coquille des menus hors partie (refonte « façon Arena », maquette validée par le user) : interrupteur « Partie libre » / « Campagne » dans le bandeau noir (`accueil/Bandeau.tsx`, dernier espace mémorisé), pages de chaque mode, amis en ligne en menu déroulant (`components/OnlineMembers.tsx`), « Compte et réglages » (`accueil/PanneauReglages.tsx`), panneau « Jouer ». Ce qui tourne sur toutes les pages (tables, synchro, connexion) vit dans cette coquille. Reste à refaire au style de la maquette, écran par écran : Decks (vignettes + liste en option), Boutique, Collection, Classement, Historique (celui de Campagne demande un ajout au serveur).
+- `screens/Campagne.tsx` : accueil de la Campagne et pages Départ, Collection, Boutique, Decks, Classement, « Connexion requise » sans serveur central. Les decks de la Campagne ne passent pas par `storage.getDecks()` (Partie libre).
 
 ## Écrans Départ, Boutique, Ouverture, Collection (`app/src/renderer/src/campagne/`)
 

@@ -83,7 +83,7 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
       [reglages],
     );
     await page.reload();
-    await page.getByTestId("campagne-parties").click();
+    await page.getByTestId("jouer").click();
     await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
     // Réglages sans effet en Campagne : absents. Points de vie : la saisie n'est pas remplacée par la réponse du serveur.
     await expect(page.getByRole("heading", { name: "Salon de Campagne" })).toBeVisible();
@@ -100,6 +100,7 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
     await page.screenshot({ path: join(CAPTURES, "20-salon-campagne.png") });
     // Quitter le salon le laisse ouvert ; au retour, le deck déjà choisi est montré.
     await page.getByRole("button", { name: "Quitter" }).click();
+    await page.getByTestId("jouer").click();
     await page.getByRole("button", { name: "Retourner à ma table" }).click();
     await expect(page.getByTestId("deck-choisi")).not.toContainText("Aucun deck");
 
@@ -163,12 +164,13 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
       [reglages],
     );
     await page.reload();
+    await page.getByTestId("campagne-depart").click();
     const depart = page.getByTestId("depart-precon").first();
     const nom = (await depart.getByRole("heading").textContent())!.trim();
     await depart.getByTestId("precon-action").click();
     await page.getByTestId("depart-confirmer").click();
     await page.getByTestId("ouverture-fermer").click().catch(() => page.keyboard.press("Escape"));
-    await page.getByTestId("campagne-parties").click();
+    await page.getByTestId("depart-jouer").click();
     await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
     await page.getByRole("button", { name: "Choisir un deck" }).click();
     await page.getByRole("row", { name: new RegExp(nom) }).first().locator(".deck-colors").click({ timeout: 60_000 });
