@@ -44,7 +44,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             FICHIERS=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --paginate --jq '.[].filename' || echo "")
             # Liste vide ou illisible (échec de l'API) : par prudence, tout lancer.
-            if [ -n "$FICHIERS" ] && ! echo "$FICHIERS" | grep -vE '(^docs/|^\.claude/|\.md$)' | grep -q .; then
+            if [ -n "$FICHIERS" ] && ! echo "$FICHIERS" | grep -vE '(^docs/|^\.claude/|\.(md|png|jpe?g|gif|webp|svg|ico)$)' | grep -q .; then
               COMPLET=false
             fi
           fi
