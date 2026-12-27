@@ -482,6 +482,15 @@ test("fond de table : « Par défaut », pierre, bois et image perso ; l'image e
   await expect(choix).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(choix).toBeHidden();
+  // Échap aussitôt après l'ouverture n'est pas perdu.
+  await page.getByTestId("engrenage").evaluate(async (e) => {
+    (e as unknown as { click(): void }).click();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    const Touche = (globalThis as unknown as { KeyboardEvent: new (type: string, init: object) => Event }).KeyboardEvent;
+    e.dispatchEvent(new Touche("keydown", { key: "Escape", bubbles: true }));
+  });
+  await page.waitForTimeout(200);
+  await expect(choix).toBeHidden();
 });
 
 test("pile masquable : « Masquer » cache la fenêtre de pile, « Afficher » la ramène", async () => {

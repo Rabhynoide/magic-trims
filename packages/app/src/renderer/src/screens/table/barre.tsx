@@ -210,9 +210,7 @@ function GearMenu() {
   const menu = useRef<HTMLDetailsElement>(null);
   const [ouvert, setOuvert] = useState(false);
   // Le panneau couvre le champ de bataille : un clic ailleurs ou Échap le referme.
-  const fermer = () => {
-    if (menu.current) menu.current.open = false;
-  };
+  const fermer = () => setOuvert(false);
   useEchap(fermer, ouvert);
   useEffect(() => {
     if (!ouvert) return;
@@ -223,8 +221,17 @@ function GearMenu() {
     return () => window.removeEventListener("mousedown", clic, true);
   }, [ouvert]);
   return (
-    <details className="gear-menu" ref={menu} onToggle={(e) => setOuvert(e.currentTarget.open)}>
-      <summary title="Réglages" aria-label="Réglages" data-testid="engrenage">
+    <details className="gear-menu" ref={menu} open={ouvert}>
+      <summary
+        title="Réglages"
+        aria-label="Réglages"
+        data-testid="engrenage"
+        onClick={(e) => {
+          // Ouverture décidée ici : l'événement « toggle » arrive en retard, un Échap immédiat serait perdu.
+          e.preventDefault();
+          setOuvert(!ouvert);
+        }}
+      >
         ⚙
       </summary>
       <div className="gear-list">
