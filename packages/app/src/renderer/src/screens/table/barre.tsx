@@ -260,12 +260,14 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   const canAuto = !choosing && !me.hasConceded;
   const auto = me.autoPass && me.autoPass.turn === view.turn.number ? me.autoPass.mode : null;
   const setAuto = (mode: AutoPassMode | null) => void act({ type: "setAutoPass", mode });
+  // Nettoyage : le tour ne passe pas avant la défausse (choisie dans la main).
+  const aDefausser = me.handSizeDiscards ?? 0;
   // Touche 1 : passer la priorité si on l'a, sinon étape suivante.
   const advance = view.priority
     ? myPriority
       ? () => void act({ type: "passPriority" })
       : null
-    : props.isActive && !choosing
+    : props.isActive && !choosing && aDefausser === 0
       ? () => void act({ type: "nextStep" })
       : null;
   const okLabel = view.priority
@@ -276,7 +278,9 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       : view.stack.length > 0
         ? `Priorité : ${view.players[view.priority.playerId]!.name}`
         : `${view.players[view.priority.playerId]!.name} peut répondre…`
-    : "OK / Passer";
+    : aDefausser > 0
+      ? `Défausse d'abord ${aDefausser} carte${aDefausser > 1 ? "s" : ""}`
+      : "OK / Passer";
   const okTitle = view.priority
     ? view.stack.length > 0
       ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
@@ -311,7 +315,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, canAuto, auto]);
+  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, aDefausser, canAuto, auto]);
 
   if (view.outcome.winners) {
     return (

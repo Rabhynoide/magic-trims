@@ -159,6 +159,14 @@ export function eveil(): Scenario {
   return { game: g, ids: { sort } };
 }
 
+/** Étape de nettoyage avec 9 cartes en main : deux à défausser. */
+export function mainTropPleine(): Scenario {
+  const depart = base(2);
+  const g = act(depart, "p1", { type: "draw", count: 9 - depart.players.p1!.zones.hand.length });
+  g.turn.step = "cleanup";
+  return { game: g, ids: {} };
+}
+
 /** Deflecting Swat en main et un commandant sur le champ de bataille : « sans payer son coût ». */
 export function sansPayer(): Scenario {
   let g = base(2);
