@@ -4046,3 +4046,36 @@ button.camp-tuile:hover {
     opacity: 1;
   }
 }
+/* Petite fenêtre (écran d'ordinateur portable, taille minimale 1024 × 680) : la barre et la main se resserrent pour
+   laisser la hauteur au champ de bataille ; la part de chacun (2/5 et 3/5) ne change pas. */
+@media (max-height: 800px), (max-width: 1200px) {
+  .toolbar {
+    gap: 4px;
+  }
+  .toolbar > button,
+  .toolbar .gear-menu > summary {
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .toolbar .key-button kbd {
+    font-size: 11px;
+  }
+  .board-mine {
+    gap: 4px;
+  }
+  .hand {
+    padding: 2px 8px;
+  }
+}
+@media (max-height: 700px) {
+  .table-main {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .board {
+    gap: 4px;
+  }
+  .hand-cards {
+    --hand-card-h: 76px;
+  }
+}
