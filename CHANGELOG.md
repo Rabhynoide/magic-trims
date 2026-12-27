@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- La CI coupe ses tests en 2 parties parallèles (plus rapide) et saute les tests pour une PR d'images seules (PR 1013).
+- **96 cartes de plus jouées automatiquement** : les prises de contrôle et les échanges, quel que soit le joueur qui prend le permanent et pour combien de temps : Hellkite Tyrant, Zidane, Tantalus Thief, Treasure Nabber, Karona, False God, Stiltzkin, Moogle Merchant, Legerdemain, Contested Game Ball, Inniaz, the Gale Force. Moteur 268 (PR 1012).
+- **Correctif** : une capacité permanente donnée entre guillemets jusqu'à la fin du tour (« can't be blocked by more than one creature » de Full Steam Ahead, dernière capacité de Garruk, Savage Herald) est maintenant appliquée (PR 1012).
 - **82 cartes de plus jouées automatiquement** : les effets « aussi longtemps que » (contrôle, bonus, capacité donnée, créature qui ne se dégage pas) durent exactement le temps prévu : Sower of Temptation, Rubinia Soulsinger, Vedalken Shackles, Elite Spellbinder, Glamorous Outlaw, Obsidian Fireheart, The Phasing of Zhalfir, Citadel Siege. Moteur 267 (PR 1011).
 - **Correctif** : les effets qui comptent tes Kavus, Caribous et Lammasus les reconnaissent (PR 1011).
 - **92 cartes de plus jouées automatiquement** : types et couleurs ajoutés (« devient un Ange en plus de ses autres types ») et copies d'une carte de cimetière : Body Double, Echoing Deeps, Myth Realized, Life and Limb, Deep Freeze, Biotransference, Dan Lewis, Ragost, Vihaan. Moteur 266 (PR 1010).
