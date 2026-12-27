@@ -359,7 +359,7 @@ export function sansLaSource(spec: CountSpec): CountSpec {
 // ---------------------------------------------------------------------------------------------
 // Valeur
 
-type Decompte = Extract<CountSpec, { kind: "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "typesCreatureParmi" | "memeType" | "partageurs" | "typesDeLObjet" | "portesOuvertes" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
+type Decompte = Extract<CountSpec, { kind: "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "typesCreatureParmi" | "memeType" | "memeNom" | "partageurs" | "typesDeLObjet" | "portesOuvertes" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
 
 const nomDe = (g: GameState, c: CardInstance) => g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name;
 
@@ -474,6 +474,11 @@ export function valeurDecompte(g: GameState, spec: Decompte, source: CardInstanc
     case "typesCreatureParmi": {
       const types = new Set(permanents(spec.filter).flatMap((c) => typesDeCreature(g, c)));
       return types.has("*") ? NOMBRE_DE_TYPES_DE_CREATURE : types.size;
+    }
+    case "memeNom": {
+      const noms = new Map<string, number>();
+      for (const c of permanents(spec.filter)) { const n = nomDe(g, c) ?? ""; noms.set(n, (noms.get(n) ?? 0) + 1); }
+      return Math.max(0, ...noms.values());
     }
     case "memeType":
       return plusGrandGroupeDuMemeType(permanents(spec.filter).map((c) => typesDeCreature(g, c)));

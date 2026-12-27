@@ -84,6 +84,8 @@ export type EffectPart3 =
   | { type: "explore"; on: "self" | "event" | { target: number; /** Toutes les cibles à partir de `target`, l'une après l'autre (701.44d). */ each?: boolean } | /** Hakbal : « each Merfolk creature you control explores » (701.44d). */ { all: PermanentFilter }; /** Jadelight Spelunker : « it explores X times ». */ times?: Amount }
   /** Ascension d'un sort (702.131a) : à la résolution, dix permanents ou plus → bénédiction de la cité (Secrets of the Golden City). */
   | { type: "ascend" }
+  /** Sigarda's Splendor : « Then note your life total. » (le total de PV du contrôleur est noté sur la source, `CardInstance.notedLife`). */
+  | { type: "noteLife" }
   /** Détenir (701.35) : jusqu'au prochain tour du contrôleur, le permanent ne peut ni attaquer, ni bloquer, ni activer ses capacités (Azorius Arrester). */
   | { type: "detain"; target: number }
   /** Koma, Cosmos Serpent : « Its activated abilities can't be activated this turn » (capacités de mana comprises, jusqu'à la fin du tour). */

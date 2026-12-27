@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
+import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -933,7 +933,7 @@ test("salon : un deck enregistré après l'entrée apparaît dans la liste et po
   const { page } = appli;
   await page.getByTestId("nouvelle-partie").click();
   const bots = page.getByLabel("Ajouter un bot", { exact: true });
-  await expect(bots.locator("option")).toHaveCount(1);
+  await expect(bots.locator("option")).toHaveText(["Ajouter un bot avec le deck…", "🎲 Un préconstruit au hasard"]);
   await page.evaluate((deck) => {
     localStorage.setItem("magic-trims.decks", JSON.stringify([{ id: "d-tard", name: "Deck arrivé tard", text: "", deck, importedAt: 0 }]));
     (globalThis as unknown as { dispatchEvent(e: Event): void }).dispatchEvent(new Event("magic-trims:decks-synced"));
@@ -974,4 +974,36 @@ test("table à cinq dans une petite fenêtre : les quatre adversaires sur une ra
     .toBeGreaterThanOrEqual(8);
   expect((await zones.first().locator(".pile").first().boundingBox())!.height).toBeGreaterThan(40);
   await page.screenshot({ path: "e2e-captures/table-a-cinq.png" });
+});
+
+test("main trop pleine en fin de tour : le bouton 1 dit de défausser au lieu d'échouer, puis la touche 1 valide", async () => {
+  appli = await lancer(mainTropPleine());
+  const { page } = appli;
+  await expect(page.getByText("à défausser (0/2)")).toBeVisible();
+  const passer = page.getByTestId("touche-1");
+  await page.screenshot({ path: "e2e-captures/main-trop-pleine.png" });
+  await expect(passer).toBeDisabled();
+  await expect(passer).toContainText("Défausse d'abord 2 cartes");
+  const cartes = page.locator('.hand [data-testid="carte"]');
+  await cartes.nth(0).click();
+  await cartes.nth(1).click();
+  await page.keyboard.press("1");
+  await expect(cartes).toHaveCount(7);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("Partie libre : un bot reçoit un préconstruit au hasard, même sans aucun deck enregistré", async () => {
+  appli = await lancerAccueil({});
+  const { page, app } = appli;
+  await app.evaluate(({ ipcMain }, deck) => {
+    ipcMain.removeHandler("deck:import");
+    ipcMain.handle("deck:import", () => ({ deck, unresolved: [], issues: [] }));
+  }, fakeDeck("Hasard"));
+  await page.getByTestId("nouvelle-partie").click();
+  await page.getByLabel("Ajouter un bot", { exact: true }).selectOption({ label: "🎲 Un préconstruit au hasard" });
+  await expect(page.locator(".player-list li")).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator(".player-list li").nth(1)).toContainText("Hasard");
+  await page.screenshot({ path: "e2e-captures/bot-au-hasard.png" });
+  // Le deck du bot n'est pas ajouté à ceux du joueur.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]"))).toHaveLength(0);
 });

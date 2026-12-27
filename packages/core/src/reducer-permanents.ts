@@ -2,7 +2,7 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, rangCible, specAt, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
-import { mostPermanentsBan, opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { mostPermanentsBan, opponentSacrificeBlocked, costPaymentBarred, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -69,6 +69,20 @@ export function entersUntapped(g: GameState, card: CardInstance, choice: boolean
     return true;
   }
   return false;
+}
+
+
+/** Payer des PV comme coût d'un sort ou d'une capacité activée (Angel of Jubilation : impossible, 118.3). */
+export function payLifeCost(g: GameState, actor: PlayerState, amount: number): void {
+  if (amount > 0 && costPaymentBarred(g, "life")) throw new ActionError("Un effet interdit de payer des points de vie pour lancer un sort ou activer une capacité.");
+  payLife(g, actor, amount);
+}
+
+
+/** Sacrifier un permanent comme coût d'un sort ou d'une capacité activée (Angel of Jubilation : pas de créature, 118.3). */
+export function sacrificeCost(g: GameState, card: CardInstance): void {
+  if (isCreature(g, card) && costPaymentBarred(g, "sacrificeCreatures")) throw new ActionError("Un effet interdit de sacrifier des créatures pour lancer un sort ou activer une capacité.");
+  sacrificePermanent(g, card);
 }
 
 

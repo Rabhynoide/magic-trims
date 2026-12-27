@@ -173,6 +173,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Sanctuary Warden : « You may remove a counter from a creature or planeswalker you control. If you do, … » : marqueur retiré à la résolution (`mayPayCost`).
+  if ((m = /^you may (remove a counter from an? .+? you control)$/i.exec(s)) && /^if you do, /i.test(afterSac)) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost?.removeCounterFrom) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
   // Waterbending Lesson : « Then discard a card unless you waterbend {2}. » = « You may waterbend {2}. If you don't, discard a card. »
   if ((m = /^(?:then )?(.+) unless you (waterbend (?:\{\d+\})+|blight \d+|collect evidence \d+)$/i.exec(s))) {
     const cost = resolutionCostOf(m[2]!);

@@ -185,6 +185,11 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const parsed = parseSpellEffects(cap(bare), "~");
     if (parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
   }
+  // Sanctuary Warden : « you may remove a counter from a creature or planeswalker you control. If you do, … » : marqueur retiré à la résolution (608.2d).
+  if (/^you may remove a counter from an? [^.]+? you control\. If you do, /i.test(bare)) {
+    const lu = parseSpellEffects(cap(bare), "~");
+    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
   // Industrial Advancement : « you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana value. You may put … »
   // (608.2d : le sacrifice, puis la carte gardée, sont choisis pendant la résolution).
   if (/^you may sacrifice [^.]+\. If you do, look at the top X cards\b/i.test(bare)) {

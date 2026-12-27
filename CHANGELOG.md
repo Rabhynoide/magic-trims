@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Deck Giada, Font of Hope : 10 cartes gérées à 100 %, Commander full +10 (moteur 273) (PR 1042)
+- Fin de tour avec plus de 7 cartes en main : le bouton « OK / Passer » indique combien de cartes défausser au lieu d'afficher une erreur (PR 1041)
+- En partie, le panneau des réglages (engrenage) se ferme d'un clic ailleurs ou avec Échap ; le nom d'une carte sans image ne déborde plus (PR 1040)
 - À cinq joueurs, les quatre adversaires sont sur une seule rangée : leurs cartes, avant cachées ou coupées sur un écran d'ordinateur portable, se voient presque toutes (PR 1039)
 - Éditeur de deck de Campagne : quand on change la recherche, les cartes de la recherche précédente ne restent plus dans la liste (PR 1039).
 - **Deck Witherbloom, the Balancer** : 11 cartes gérées à 100 % (Chatterfang et ses Écureuils en plus, Biorhythm, Wrap in Vigor, Verdant Command, Life // Death, Breach the Multiverse, In Garruk's Wake, Fanatic of Rhonas, Sinkhole Surveyor, Witherbloom), +22 cartes Commander gérées. Moteur 272 (PR 1038).

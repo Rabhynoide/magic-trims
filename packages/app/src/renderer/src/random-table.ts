@@ -74,7 +74,7 @@ export async function drawDecksFor(
 }
 
 /**
- * Préconstruit au hasard pour un bot (salon de Campagne) : géré à 100 %, légal dans le mode, dans la limite de tranche
+ * Préconstruit au hasard pour un bot : géré à 100 %, légal dans le mode, dans la limite de tranche
  * de la table, et de préférence pas déjà à table (`pris` : commandants, comme dans le salon).
  */
 export async function drawBotDeck(mode: GameModeType, maxBracket: number | undefined, pris: string[]): Promise<ResolvedDeck> {

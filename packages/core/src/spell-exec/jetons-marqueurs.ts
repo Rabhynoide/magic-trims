@@ -730,6 +730,11 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     }
+    case "noteLife": {
+      const holder = source.ability ? g.cards[source.ability.sourceId] : source;
+      if (holder?.zone === "battlefield") editCardOf(g, holder).notedLife = caster.life;
+      break;
+    }
     case "ascend":
       if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
       break;
