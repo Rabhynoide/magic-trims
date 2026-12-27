@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Bots Difficile et Expert : même jugement des cartes que le niveau Moyen** : ils tiennent compte de ce que rapportent les capacités (pioche, mana, suppression, effets répétés). Leur force mesurée reste la même (50,5 % contre l'ancienne version). Moteur 276 (PR 1051).
 - Deck Atraxa, Planeswalker : 9 cartes gérées à 100 %, 10 cartes Commander « full » en plus (moteur 275) (PR 1050)
 - Deck Sephiroth, 2e liste : 3 cartes gérées à 100 %, Commander full +3 (moteur 274) (PR 1047)
 - Bot de niveau Moyen : il juge mieux les cartes (pioche, mana, suppression, effets répétés) ; il gagne 54,7 % de ses duels contre l'ancien (PR 1046).
