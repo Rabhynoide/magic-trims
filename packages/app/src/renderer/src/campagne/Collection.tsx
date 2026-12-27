@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cleNomCarte, type CarteCollection, type EditionBooster, type EtatCampagne, type OuTrouver, type Rarete } from "@magic-trims/core";
 import { imageCarte, infosDe, nomAffiche, useEditions, useLangueCartes } from "./cartes-edition";
 import { useDonneesCollection, type DonneesCollection } from "./donnees";
@@ -22,13 +22,20 @@ import {
   type Filtres,
   type InfosCarte,
 } from "./logique";
+import { illustration } from "../accueil/illustration";
 import { useEchap } from "../components/useEchap";
 import { MessagesAchat } from "./Depart";
 import { RARETES, Tuile } from "./Tuile";
+import { useArtsEditions } from "./useArtsEditions";
 import type { Achats } from "./useCampagne";
+import "./collection.css";
 
 const PAGE = 60;
 const NOM_COULEUR: Record<Couleur, string> = { W: "Blanc", U: "Bleu", B: "Noir", R: "Rouge", G: "Vert", C: "Incolore" };
+const TEINTE_COULEUR: Record<Couleur, string> = { W: "#f4ecc9", U: "#4d9fe0", B: "#7b6a82", R: "#e2583e", G: "#3f9d5a", C: "#b9bdbd" };
+const POSSESSIONS: [Filtres["possession"], string][] = [["toutes", "Toutes"], ["possedees", "Possédées"], ["manquantes", "Manquantes"]];
+/** Prix à l'unité d'une carte selon sa rareté (une « spéciale » se paie au prix d'une rare). */
+const prixCarte = (etat: EtatCampagne, rarete: Rarete) => etat.tarifs.carte[(rarete === "s" ? "r" : rarete) as "c" | "u" | "r" | "m"];
 const CLE_VU = "magic-trims.campagne.vu";
 
 function lireVu(compte: string): number {
@@ -47,146 +54,158 @@ function ecrireVu(compte: string): void {
   }
 }
 
-function Barre(props: { possedees: number; total: number }) {
-  const p = pourcentage(props.possedees, props.total);
-  return (
-    <span className="camp-barre" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}>
-      <span style={{ width: `${p}%` }} />
-    </span>
-  );
-}
+/** Éditions montrées dans la liste avant « Afficher plus » : chacune demande une illustration à Scryfall. */
+const EDITIONS_PAR_PAGE = 30;
 
-/** Écran Collection : vue d'ensemble des éditions, puis classeur d'une édition avec filtres et détail d'une carte. */
+type TriApercu = "recentes" | "avancement" | "reste";
+
+/** Écran Collection : les éditions à gauche avec leur progression, le classeur de l'édition choisie à droite. */
 export function Collection(props: { compte: string; etat: EtatCampagne; collection: CarteCollection[]; achats: Achats }) {
   const { donnees, erreur } = useDonneesCollection();
-  const [edition, setEdition] = useState<string | null>(null);
   // « Nouveau » : cartes entrées depuis la dernière fois que cet écran a été fermé (mesuré une fois à l'ouverture).
   const [vuAvant] = useState(() => lireVu(props.compte));
   useEffect(() => () => ecrireVu(props.compte), [props.compte]);
 
-  // Hauteur de la liste des éditions, retrouvée au retour d'un classeur (qui, lui, s'ouvre par le haut).
-  const racine = useRef<HTMLDivElement>(null);
-  const hauteur = useRef(0);
-  const page = () => racine.current?.closest(".home") ?? null;
-  const ouvrir = (code: string) => {
-    hauteur.current = page()?.scrollTop ?? 0;
-    setEdition(code);
-  };
-  useLayoutEffect(() => {
-    const p = page();
-    if (!p) return;
-    if (edition === null) p.scrollTop = hauteur.current;
-    else p.scrollTop = Math.min(hauteur.current, p.scrollTop + racine.current!.getBoundingClientRect().top - p.getBoundingClientRect().top);
-  }, [edition]);
-
-  if (erreur) return <p className="camp-alerte">Les données des éditions n'ont pas pu être chargées. Relance l'appli puis réessaie.</p>;
-  if (!donnees) return <p className="hint">Chargement des éditions…</p>;
-  return (
-    <div ref={racine}>
-      {/* La liste reste montée derrière un classeur : recherche et tri sont retrouvés au retour. */}
-      <div style={edition === null ? undefined : { display: "none" }}>
-        <Apercu donnees={donnees} collection={props.collection} onOuvrir={ouvrir} />
+  if (erreur || !donnees)
+    return (
+      <div className="collection col-attente">
+        {erreur ? <p className="camp-alerte">Les données des éditions n'ont pas pu être chargées. Relance l'appli puis réessaie.</p> : <p>Chargement des éditions…</p>}
       </div>
-      {edition !== null && <Classeur key={edition} donnees={donnees} code={edition} {...props} vuAvant={vuAvant} onRetour={() => setEdition(null)} />}
-    </div>
-  );
+    );
+  return <Ecran donnees={donnees} {...props} vuAvant={vuAvant} />;
 }
 
-type TriApercu = "recentes" | "avancement" | "reste";
-
-function Apercu(props: { donnees: DonneesCollection; collection: CarteCollection[]; onOuvrir(code: string): void }) {
+function Ecran(props: { donnees: DonneesCollection; compte: string; etat: EtatCampagne; collection: CarteCollection[]; achats: Achats; vuAvant: number }) {
+  const { donnees, collection } = props;
+  const [choisie, setChoisie] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
   const [tri, setTri] = useState<TriApercu>("recentes");
   const [masquerComplets, setMasquerComplets] = useState(false);
-  const parEdition = useMemo(() => compteParEdition(props.collection), [props.collection]);
-  const lignes = useMemo(() => apercuEditions(props.donnees.index.donnees, parEdition), [props.donnees, parEdition]);
-  const hors = useMemo(() => editionsHorsBoosters(props.donnees.index.donnees, parEdition), [props.donnees, parEdition]);
+  const [toutes, setToutes] = useState(false);
+  const [montrer, setMontrer] = useState(EDITIONS_PAR_PAGE);
+  const parEdition = useMemo(() => compteParEdition(collection), [collection]);
+  const lignes = useMemo(() => apercuEditions(donnees.index.donnees, parEdition), [donnees, parEdition]);
+  const hors = useMemo(
+    () => editionsHorsBoosters(donnees.index.donnees, parEdition).map((h) => ({ ...h, nom: donnees.nomsPrecons.get(h.code) ?? h.code.toUpperCase() })),
+    [donnees, parEdition],
+  );
+  // Sans choix : la plus récente des éditions où le joueur a une carte.
+  const code = choisie ?? lignes.find((l) => l.possedees > 0)?.code ?? hors[0]?.code ?? lignes[0]?.code;
+
   const mot = sansAccents(recherche.trim());
+  const correspond = (e: { nom: string; code: string }) => !mot || sansAccents(e.nom).includes(mot) || e.code.includes(mot);
+  // Une recherche porte sur toutes les éditions, même sans carte dans la collection.
   const visibles = lignes
-    .filter((l) => !mot || sansAccents(l.nom).includes(mot) || l.code.includes(mot))
+    .filter(correspond)
+    .filter((l) => toutes || mot || l.possedees > 0)
     .filter((l) => !masquerComplets || l.possedees < l.total)
     .sort((a, b) => {
       if (tri === "avancement") return b.possedees / b.total - a.possedees / a.total;
       if (tri === "reste") return a.total - a.possedees - (b.total - b.possedees);
       return 0;
     });
-  const total = props.collection.length;
+  const montrees = visibles.slice(0, montrer);
+  const autres = hors.filter(correspond);
+
+  // Édition sans booster : son illustration vient d'une carte possédée.
+  const secours = useMemo(() => new Map(collection.map((c) => [c.edition.toLowerCase(), c] as const)), [collection]);
+  const arts = useArtsEditions(donnees.index.donnees, [...montrees.map((l) => l.code), ...autres.map((h) => h.code)], secours);
+  const revenirAuDebut = () => setMontrer(EDITIONS_PAR_PAGE);
+  const total = collection.length;
+
+  const tuileEdition = (e: { code: string; nom: string }, sousTitre: string, compte: string, part: number | null, testid: string) => {
+    const art = illustration(arts.get(e.code));
+    return (
+      <li key={e.code}>
+        <button type="button" className="col-edition" aria-pressed={e.code === code} onClick={() => setChoisie(e.code)} title={`${e.nom} (${sousTitre})`} data-testid={testid} data-code={e.code}>
+          {art && <img src={art} alt="" loading="lazy" decoding="async" draggable={false} />}
+          <span className="col-voile" />
+          <span className="col-edition-texte">
+            <span className="col-edition-code">{sousTitre}</span>
+            <span className="col-edition-ligne">
+              <strong>{e.nom}</strong>
+              <span>{compte}</span>
+            </span>
+          </span>
+          {part !== null && (
+            <span className="col-jauge" role="progressbar" aria-valuenow={part} aria-valuemin={0} aria-valuemax={100}>
+              <span style={{ width: `${part}%` }} />
+            </span>
+          )}
+        </button>
+      </li>
+    );
+  };
+
   return (
-    <>
-      <p className="hint" data-testid="collection-total">
-        {total} carte{total > 1 ? "s" : ""} dans ta collection. Une carte compte par édition et par numéro : une réimpression ou une illustration alternative est une carte de plus, et n'importe laquelle suffit pour un deck.
-      </p>
-      <div className="camp-filtres">
-        <input type="search" placeholder="Chercher une édition…" value={recherche} onChange={(e) => setRecherche(e.target.value)} data-testid="apercu-recherche" />
-        <label>
-          Trier par{" "}
-          <select value={tri} onChange={(e) => setTri(e.target.value as TriApercu)}>
+    <div className="collection" data-testid="collection">
+      <section className="col-editions" aria-label="Éditions">
+        <h1>Collection</h1>
+        <p className="col-note" data-testid="collection-total">
+          {total} carte{total > 1 ? "s" : ""} dans ta collection.
+        </p>
+        <input type="search" placeholder="Chercher une édition…" aria-label="Chercher une édition (nom ou code)" value={recherche} onChange={(e) => (setRecherche(e.target.value), revenirAuDebut())} data-testid="apercu-recherche" />
+        <div className="col-segments" role="group" aria-label="Éditions montrées">
+          <button type="button" aria-pressed={!toutes} onClick={() => (setToutes(false), revenirAuDebut())} data-testid="apercu-miennes">
+            Mes éditions
+          </button>
+          <button type="button" aria-pressed={toutes} onClick={() => (setToutes(true), revenirAuDebut())} data-testid="apercu-toutes">
+            Toutes
+          </button>
+        </div>
+        <label className="col-tri">
+          Trier par
+          <select value={tri} onChange={(e) => (setTri(e.target.value as TriApercu), revenirAuDebut())} data-testid="apercu-tri">
             <option value="recentes">Plus récentes</option>
             <option value="avancement">Plus avancées</option>
             <option value="reste">Moins de cartes à trouver</option>
           </select>
         </label>
-        <label>
+        <label className="col-case">
           <input type="checkbox" checked={masquerComplets} onChange={(e) => setMasquerComplets(e.target.checked)} /> Cacher les éditions complètes
         </label>
-      </div>
-      <ul className="camp-editions" data-testid="apercu-editions">
-        {visibles.map((l) => (
-          <li key={l.code}>
-            <button className="camp-edition" onClick={() => props.onOuvrir(l.code)} data-testid="apercu-edition" data-code={l.code}>
-              <span className="camp-edition-nom">{l.nom}</span>
-              <span className="hint">
-                {l.code.toUpperCase()} · {l.date.slice(0, 4)}
-              </span>
-              <Barre possedees={l.possedees} total={l.total} />
-              <span className="camp-edition-compte">
-                {l.possedees} / {l.total} · {pourcentage(l.possedees, l.total)} %
-              </span>
-            </button>
-          </li>
-        ))}
-        {visibles.length === 0 && <li className="hint">Aucune édition ne correspond.</li>}
-      </ul>
-      {hors.length > 0 && (
-        <>
-          <h3>Autres éditions (préconstruits, promos)</h3>
-          <ul className="camp-editions">
-            {hors.map((h) => (
-              <li key={h.code}>
-                <button className="camp-edition" onClick={() => props.onOuvrir(h.code)} data-code={h.code}>
-                  <span className="camp-edition-nom">{props.donnees.nomsPrecons.get(h.code) ?? h.code.toUpperCase()}</span>
-                  <span className="camp-edition-compte">{h.possedees} carte{h.possedees > 1 ? "s" : ""}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
+        <ul data-testid="apercu-editions">
+          {montrees.map((l) => tuileEdition(l, `${l.code.toUpperCase()} · ${l.date.slice(0, 4)}`, `${l.possedees} / ${l.total}`, pourcentage(l.possedees, l.total), "apercu-edition"))}
+        </ul>
+        {visibles.length === 0 && <p className="col-note">Aucune édition à boosters ne correspond.</p>}
+        {visibles.length > montrer && (
+          <button type="button" className="hp-secondaire" onClick={() => setMontrer((n) => n + EDITIONS_PAR_PAGE)} data-testid="apercu-plus">
+            Afficher {Math.min(EDITIONS_PAR_PAGE, visibles.length - montrer)} éditions de plus
+          </button>
+        )}
+        {autres.length > 0 && (
+          <>
+            <h2>Autres éditions (préconstruits, promos)</h2>
+            <ul>{autres.map((h) => tuileEdition(h, h.code.toUpperCase(), `${h.possedees} carte${h.possedees > 1 ? "s" : ""}`, null, "autre-edition"))}</ul>
+          </>
+        )}
+        {!toutes && !mot && <p className="col-note">Une édition apparaît ici dès ta première carte. « Toutes » montre aussi les autres.</p>}
+        <p className="col-note">Une carte compte par édition et par numéro : une réimpression ou une illustration alternative est une carte de plus, et n'importe laquelle suffit pour un deck.</p>
+      </section>
+      {code !== undefined && <Classeur key={code} {...props} code={code} />}
+    </div>
   );
 }
 
 function Classeur(props: {
   donnees: DonneesCollection;
   code: string;
-  compte: string;
   etat: EtatCampagne;
   collection: CarteCollection[];
   achats: Achats;
   vuAvant: number;
-  onRetour(): void;
 }) {
-  const { donnees, code } = props;
+  const { donnees, code, etat } = props;
   useLangueCartes();
   const edition: EditionBooster | undefined = donnees.index.edition(code);
   const possedees = useMemo(() => ensembleCollection(props.collection), [props.collection]);
   const depuis = useMemo(() => new Map(props.collection.filter((c) => c.edition === code).map((c) => [c.numero, c.depuis])), [props.collection, code]);
   const [filtres, setFiltres] = useState<Filtres>(SANS_FILTRE);
+  const [plusDeFiltres, setPlusDeFiltres] = useState(false);
   const [montrer, setMontrer] = useState(PAGE);
   // Numéro seulement : l'entrée est relue dans `entrees`, pour que la fiche sache que la carte vient d'être achetée.
   const [numeroDetail, setNumeroDetail] = useState<string | null>(null);
   const { cartes, erreur, recharger } = useEditions([code]);
-
   // Édition sans booster dans les données : on ne montre que les cartes possédées.
   const entrees = useMemo(() => {
     const liste = edition
@@ -217,69 +236,91 @@ function Classeur(props: {
   };
   const bascule = <T,>(l: T[], v: T) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
   const avance = filtresAvances(filtres);
+  // Filtres repliés sous « Plus de filtres » : leur nombre reste visible quand le volet est fermé.
+  const replies = filtres.raretes.length + (filtres.type ? 1 : 0) + (filtres.commandants ? 1 : 0) + (filtres.moteur !== "tous" ? 1 : 0);
+  const reste = visibles.length - montrer;
+  const suite = useRef<HTMLButtonElement>(null);
+  // La suite du classeur arrive d'elle-même à l'approche du bas, sans tout dessiner d'un coup.
+  useEffect(() => {
+    const bouton = suite.current;
+    if (!bouton) return;
+    const o = new IntersectionObserver((v) => v.some((x) => x.isIntersecting) && setMontrer((n) => n + PAGE), { root: bouton.closest(".col-classeur"), rootMargin: "600px" });
+    o.observe(bouton);
+    return () => o.disconnect();
+  }, [montrer, reste > 0]);
 
   return (
-    <>
-      <div className="row">
-        <button onClick={props.onRetour} data-testid="classeur-retour">
-          ← Toutes les éditions
-        </button>
-        <h3 className="camp-classeur-titre">{edition?.nom ?? donnees.nomsPrecons.get(code) ?? code.toUpperCase()}</h3>
-        <span className="badge" data-testid="classeur-progression">
-          {edition ? `${nbPossedees} / ${entrees.length}` : `${nbPossedees} carte${nbPossedees > 1 ? "s" : ""}`}
+    <section className="col-classeur" aria-label="Classeur">
+      <div className="col-titre">
+        <h2>{edition?.nom ?? donnees.nomsPrecons.get(code) ?? code.toUpperCase()}</h2>
+        <span data-testid="classeur-progression">
+          {nbPossedees} carte{nbPossedees > 1 ? "s" : ""}
+          {edition ? ` sur ${entrees.length}` : ""}
         </span>
-        {edition && <Barre possedees={nbPossedees} total={entrees.length} />}
       </div>
-      <div className="camp-filtres" data-testid="classeur-filtres">
-        <input type="search" placeholder="Nom de la carte…" value={filtres.recherche} onChange={(e) => maj({ recherche: e.target.value })} data-testid="filtre-nom" />
-        <span className="camp-pastilles" aria-label="Couleur">
+      <div className="col-filtres" data-testid="classeur-filtres">
+        <input type="search" placeholder="Nom de la carte" aria-label="Chercher une carte" value={filtres.recherche} onChange={(e) => maj({ recherche: e.target.value })} data-testid="filtre-nom" />
+        <span className="col-couleurs" role="group" aria-label="Filtrer par couleur">
           {([...COULEURS, "C"] as Couleur[]).map((c) => (
-            <button key={c} className={`camp-pastille ${filtres.couleurs.includes(c) ? "actif" : ""}`} aria-pressed={filtres.couleurs.includes(c)} onClick={() => maj({ couleurs: bascule(filtres.couleurs, c) })} title={NOM_COULEUR[c]} data-testid={`filtre-couleur-${c}`}>
-              {c}
+            <button key={c} type="button" aria-pressed={filtres.couleurs.includes(c)} aria-label={NOM_COULEUR[c]} title={NOM_COULEUR[c]} onClick={() => maj({ couleurs: bascule(filtres.couleurs, c) })} data-testid={`filtre-couleur-${c}`}>
+              <span style={{ background: TEINTE_COULEUR[c] }} />
             </button>
           ))}
         </span>
-        <span className="camp-pastilles" aria-label="Rareté">
-          {(["c", "u", "r", "m"] as Rarete[]).map((r) => (
-            <button key={r} className={`camp-pastille ${filtres.raretes.includes(r) ? "actif" : ""}`} aria-pressed={filtres.raretes.includes(r)} onClick={() => maj({ raretes: bascule(filtres.raretes, r) })} title={RARETES[r]} data-testid={`filtre-rarete-${r}`}>
-              {r.toUpperCase()}
-            </button>
-          ))}
-        </span>
-        <select value={filtres.type} onChange={(e) => maj({ type: e.target.value })} aria-label="Type" data-testid="filtre-type">
-          <option value="">Tous les types</option>
-          {TYPES.map(([type, nom]) => (
-            <option key={type} value={type}>
+        <span className="col-segments" role="group" aria-label="Possession">
+          {POSSESSIONS.map(([valeur, nom]) => (
+            <button key={valeur} type="button" aria-pressed={filtres.possession === valeur} onClick={() => maj({ possession: valeur })} data-testid={`filtre-possession-${valeur}`}>
               {nom}
-            </option>
+            </button>
           ))}
-        </select>
-        <select value={filtres.possession} onChange={(e) => maj({ possession: e.target.value as Filtres["possession"] })} aria-label="Possession" data-testid="filtre-possession">
-          <option value="toutes">Possédées et manquantes</option>
-          <option value="possedees">Possédées</option>
-          <option value="manquantes">Manquantes</option>
-        </select>
-        <label>
-          <input type="checkbox" checked={filtres.commandants} onChange={(e) => maj({ commandants: e.target.checked })} data-testid="filtre-commandants" /> Commandants possibles
-        </label>
-        <select value={filtres.moteur} onChange={(e) => maj({ moteur: e.target.value as Filtres["moteur"] })} aria-label="Moteur" data-testid="filtre-moteur">
-          <option value="tous">Gérées ou non par le moteur</option>
-          <option value="geres">Gérées par le moteur</option>
-          <option value="non-geres">Pas (entièrement) gérées</option>
-        </select>
-        <button onClick={() => maj(SANS_FILTRE)}>Effacer les filtres</button>
+        </span>
+        <button type="button" className="hp-secondaire" aria-expanded={plusDeFiltres} onClick={() => setPlusDeFiltres((v) => !v)} data-testid="filtres-plus">
+          Plus de filtres{replies > 0 ? ` (${replies})` : ""}
+        </button>
+        {(replies > 0 || filtres.recherche || filtres.couleurs.length > 0 || filtres.possession !== "toutes") && (
+          <button type="button" className="hp-secondaire" onClick={() => maj(SANS_FILTRE)}>
+            Effacer les filtres
+          </button>
+        )}
       </div>
+      {plusDeFiltres && (
+        <div className="col-filtres col-volet">
+          <span className="col-segments" role="group" aria-label="Rareté">
+            {(["c", "u", "r", "m"] as Rarete[]).map((r) => (
+              <button key={r} type="button" aria-pressed={filtres.raretes.includes(r)} onClick={() => maj({ raretes: bascule(filtres.raretes, r) })} data-testid={`filtre-rarete-${r}`}>
+                {RARETES[r]}
+              </button>
+            ))}
+          </span>
+          <select value={filtres.type} onChange={(e) => maj({ type: e.target.value })} aria-label="Type" data-testid="filtre-type">
+            <option value="">Tous les types</option>
+            {TYPES.map(([type, nom]) => (
+              <option key={type} value={type}>
+                {nom}
+              </option>
+            ))}
+          </select>
+          <select value={filtres.moteur} onChange={(e) => maj({ moteur: e.target.value as Filtres["moteur"] })} aria-label="Moteur" data-testid="filtre-moteur">
+            <option value="tous">Gérées ou non par le moteur</option>
+            <option value="geres">Gérées par le moteur</option>
+            <option value="non-geres">Pas (entièrement) gérées</option>
+          </select>
+          <label className="col-case">
+            <input type="checkbox" checked={filtres.commandants} onChange={(e) => maj({ commandants: e.target.checked })} data-testid="filtre-commandants" /> Commandants possibles
+          </label>
+        </div>
+      )}
       {erreur && (
         <div className="camp-alerte" role="alert">
           <p>Les images et les types des cartes n'ont pas pu être chargés ({erreur}).</p>
           <button onClick={recharger}>Réessayer</button>
         </div>
       )}
-      {avance && !infos && !erreur && <p className="hint">Chargement des cartes de l'édition pour appliquer les filtres…</p>}
-      <p className="hint" data-testid="classeur-compte">
+      {avance && !infos && !erreur && <p className="col-note">Chargement des cartes de l'édition pour appliquer les filtres…</p>}
+      <p className="col-note" data-testid="classeur-compte">
         {visibles.length} carte{visibles.length > 1 ? "s" : ""} affichée{visibles.length > 1 ? "s" : ""}
       </p>
-      <div className="camp-grille" data-testid="classeur-grille">
+      <div className="col-grille" data-testid="classeur-grille">
         {visibles.slice(0, montrer).map((e) => (
           <Tuile
             key={e.numero}
@@ -287,21 +328,22 @@ function Classeur(props: {
             nom={e.nom}
             rarete={e.rarete}
             grisee={!e.possedee}
+            prix={!e.possedee && edition ? prixCarte(etat, e.rarete) : undefined}
             nouveau={e.possedee && props.vuAvant > 0 && (depuis.get(e.numero) ?? 0) > props.vuAvant}
             onClick={() => setNumeroDetail(e.numero)}
             testid={e.possedee ? "carte-possedee" : "carte-manquante"}
           />
         ))}
       </div>
-      {visibles.length > montrer && (
-        <div className="row">
-          <button onClick={() => setMontrer((n) => n + PAGE)} data-testid="classeur-plus">
-            Afficher {Math.min(PAGE, visibles.length - montrer)} cartes de plus ({visibles.length - montrer} restantes)
-          </button>
-        </div>
+      {visibles.length === 0 && !(avance && !infos) && <p>Aucune carte ne correspond à ces filtres.</p>}
+      {reste > 0 && (
+        <button ref={suite} type="button" className="hp-secondaire col-plus" onClick={() => setMontrer((n) => n + PAGE)} data-testid="classeur-plus">
+          Afficher {Math.min(PAGE, reste)} cartes de plus ({reste} restantes)
+        </button>
       )}
-      {detail && <Detail entree={detail} code={code} donnees={donnees} collection={props.collection} etat={props.etat} achats={props.achats} data={cartes?.get(`${code}/${detail.numero.toLowerCase()}`)} onFermer={() => setNumeroDetail(null)} />}
-    </>
+      <p className="col-credit">Cartes © Wizards of the Coast.</p>
+      {detail && <Detail entree={detail} code={code} donnees={donnees} collection={props.collection} etat={etat} achats={props.achats} data={cartes?.get(`${code}/${detail.numero.toLowerCase()}`)} onFermer={() => setNumeroDetail(null)} />}
+    </section>
   );
 }
 
@@ -323,9 +365,10 @@ function Detail(props: {
   const où: OuTrouver = useMemo(() => props.donnees.recherche.ouTrouver(e.nom), [props.donnees, e.nom]);
   const possede = e.possedee;
   const autres = props.collection.filter((c) => cleNomCarte(c.nom) === cleNomCarte(e.nom) && cleCarte(c.edition, c.numero) !== cleCarte(props.code, e.numero));
-  const rareteAchat = (e.rarete === "s" ? "r" : e.rarete) as "c" | "u" | "r" | "m";
-  const prix = etat.tarifs.carte[rareteAchat];
+  const prix = prixCarte(etat, e.rarete);
   const bloque = achats.enCours || !!achats.enAttente;
+  // Seules les éditions à boosters vendent des cartes à l'unité.
+  const vendue = !!props.donnees.index.edition(props.code);
   const image = imageCarte(props.data, "large");
   const nom = nomAffiche(props.data, e.nom);
   // Une fois la carte achetée, plus rien à confirmer : la fiche la montre dans la collection.
@@ -333,25 +376,22 @@ function Detail(props: {
     if (possede) setConfirme(false);
   }, [possede]);
   return (
-    <div className="camp-detail" role="dialog" aria-label={nom} data-testid="detail-carte" onMouseDown={props.onFermer}>
-      <div className="camp-detail-corps" onMouseDown={(ev) => ev.stopPropagation()}>
-        <button className="camp-detail-fermer" onClick={props.onFermer} aria-label="Fermer">
-          ✕
-        </button>
-        <div className="camp-detail-image">{image ? <img src={image} alt={nom} draggable={false} /> : <div className="camp-tuile-nom">{nom}</div>}</div>
-        <div className="camp-detail-texte">
-          <h3>{nom}</h3>
-          <p className="hint">
-            {props.code.toUpperCase()} {e.numero} · {RARETES[e.rarete] ?? e.rarete}
-          </p>
-          <p data-testid="detail-possession">{possede ? "✅ Dans ta collection." : "Tu ne possèdes pas cette carte."}</p>
+    <div className="col-detail" role="dialog" aria-label={nom} data-testid="detail-carte" onMouseDown={props.onFermer}>
+      <div className="col-detail-corps" onMouseDown={(ev) => ev.stopPropagation()}>
+        <div className="col-detail-image">{image ? <img src={image} alt={nom} draggable={false} /> : <div className="camp-tuile-nom">{nom}</div>}</div>
+        <div className="col-detail-texte">
+          <h2>{nom}</h2>
+          <span className="col-note">
+            {props.code.toUpperCase()} {e.numero}, {(RARETES[e.rarete] ?? e.rarete).toLowerCase()}
+          </span>
+          <strong data-testid="detail-possession">{possede ? "Dans ta collection" : etat.pieces < prix && vendue ? `Il te manque ${prix - etat.pieces} pièces` : "Tu ne l'as pas encore"}</strong>
           {autres.length > 0 && (
-            <p className="hint" data-testid="detail-autres">
+            <span className="col-note" data-testid="detail-autres">
               Tu possèdes déjà ce nom dans {autres.length === 1 ? "une autre impression" : `${autres.length} autres impressions`} ({autres.slice(0, 4).map((c) => `${c.edition.toUpperCase()} ${c.numero}`).join(", ")}) : n'importe laquelle suffit pour un deck.
-            </p>
+            </span>
           )}
-          <h4>Où la trouver</h4>
-          <ul className="camp-trouver" data-testid="detail-trouver">
+          <h3>Où la trouver</h3>
+          <ul data-testid="detail-trouver">
             {où.editions.map((x) => (
               <li key={x.code}>
                 Booster {x.nom} ({x.code.toUpperCase()}, {x.date.slice(0, 4)}) · {RARETES[x.rarete] ?? x.rarete}
@@ -363,30 +403,35 @@ function Detail(props: {
             {où.exclusiveDe.map((x) => (
               <li key={`${x.editionBooster}/${x.editionPrecon}`}>Exclusive d'un préconstruit ({x.editionPrecon.toUpperCase()}) : petite chance dans un booster {x.editionBooster.toUpperCase()}</li>
             ))}
-            {où.editions.length + où.precons.length + où.exclusiveDe.length === 0 && <li className="hint">Aucune source connue dans les données.</li>}
+            {où.editions.length + où.precons.length + où.exclusiveDe.length === 0 && <li className="col-note">Aucune source connue dans les données.</li>}
           </ul>
-          {!possede && props.donnees.index.edition(props.code) && (
-            <>
-              <MessagesAchat achats={achats} />
-              {!confirme ? (
-                <button className="primary" disabled={bloque || etat.pieces < prix} title={etat.pieces < prix ? "Pas assez de pièces" : undefined} onClick={() => setConfirme(true)} data-testid="detail-acheter">
-                  Acheter cette carte · {prix} 🪙
-                </button>
-              ) : (
-                <div className="camp-confirmer">
-                  <p>
-                    Acheter {nom} ({props.code.toUpperCase()} {e.numero}) pour {prix} 🪙 ? Il te restera {etat.pieces - prix} 🪙.
-                  </p>
-                  <div className="row">
-                    <button className="primary" disabled={bloque} onClick={() => void achats.lancer({ type: "carte", nom: e.nom, edition: props.code, numero: e.numero })} data-testid="detail-confirmer">
-                      Confirmer l'achat
-                    </button>
-                    <button onClick={() => setConfirme(false)}>Annuler</button>
+          <div className="col-detail-actions">
+            {!possede && vendue && (
+              <>
+                <MessagesAchat achats={achats} />
+                {!confirme ? (
+                  <button className="col-acheter" disabled={bloque || etat.pieces < prix} title={etat.pieces < prix ? "Pas assez de pièces" : undefined} onClick={() => setConfirme(true)} data-testid="detail-acheter">
+                    Acheter, {prix} pièces
+                  </button>
+                ) : (
+                  <div className="camp-confirmer">
+                    <p>
+                      Acheter {nom} ({props.code.toUpperCase()} {e.numero}) pour {prix} pièces ? Il te restera {etat.pieces - prix} pièces.
+                    </p>
+                    <div className="row">
+                      <button className="primary" disabled={bloque} onClick={() => void achats.lancer({ type: "carte", nom: e.nom, edition: props.code, numero: e.numero })} data-testid="detail-confirmer">
+                        Confirmer l'achat
+                      </button>
+                      <button onClick={() => setConfirme(false)}>Annuler</button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </>
-          )}
+                )}
+              </>
+            )}
+            <button type="button" className="hp-secondaire" onClick={props.onFermer}>
+              Fermer
+            </button>
+          </div>
         </div>
       </div>
     </div>
