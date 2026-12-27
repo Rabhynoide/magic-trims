@@ -35,6 +35,8 @@ export type EffectPart8 =
    * spells, … » : `whats[i]` vise la cible `targets[i]`. S'il y a moins de cibles que d'interdictions, le contrôleur les répartit à la résolution.
    */
   | { type: "banPlayers"; targets: number[]; whats: PlayerBan[] }
+  /** Silence, Ranger-Captain of Eos : « your opponents can't cast (noncreature) spells this turn » : les joueurs désignés à la résolution, pour toutes ces interdictions, jusqu'à la fin du tour. */
+  | { type: "banWho"; who: Who; whats: PlayerBan[] }
   /** My Will Is Irresistible : le contrôleur choisit jusqu'à `max` permanents qu'il ne contrôle pas, l'adversaire ciblé en choisit un, le contrôleur prend les autres. */
   | { type: "gainChosenExceptOne"; target: number; max: number; filter: PermanentFilter }
   /** Running Is Useless : « choose any number of creatures with different mana values. Destroy those creatures. » */
@@ -216,7 +218,7 @@ export type EffectPart8 =
   /** Feather : une copie du sort de l'événement pour chacune des X créatures choisies (X payé), chaque copie ciblant l'une d'elles. */
   | { type: "copyEventSpellPerCreature" }
   /** Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. » (pendant sa résolution, 707.10). */
-  | { type: "copyThisSpell"; ifCastFromGraveyard?: boolean; optional?: boolean; newTargets?: boolean }
+  | { type: "copyThisSpell"; /** Chain of Vapor : « they may copy this spell » : le joueur qui décide de copier et contrôle la copie (absent : le contrôleur). */ who?: Who; ifCastFromGraveyard?: boolean; optional?: boolean; newTargets?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
   /** Rampage N (702.23a) : +N/+N jusqu'à la fin du tour pour chaque créature qui la bloque au-delà de la première. */

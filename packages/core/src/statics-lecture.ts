@@ -786,6 +786,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // « Cast ~ only during combat », « Cast this spell only if you've cast another spell this turn » (Angelic Favor, Illusory Angel).
   if ((m = /^cast (?:~|this spell) only (.+)$/i.exec(l))) return parseCastWhen(m[1]!);
+  // Serra Avenger : « You can't cast ~ during your first, second, or third turns of the game. »
+  if ((m = /^you can't cast (?:~|this spell) during your (first(?:(?:,| or) second)?(?:, or third)?) turns? of the game$/i.exec(l))) {
+    const cond = parseStaticCondition(`it's your ${m[1]!} turn of the game`);
+    return cond ? { kind: "castWhen", when: { kind: "not", cond }, label: "en dehors de tes premiers tours de la partie" } : null;
+  }
   // Rakdos, Lord of Riots : « You can't cast ~ unless an opponent lost life this turn. » (même garde que « Cast ~ only if … »).
   if ((m = /^you can't cast (?:~|this spell) unless (.+)$/i.exec(l))) return parseCastWhen(`if ${m[1]!}`);
   // Teferi, Mage of Zhalfir ; Dosan the Falling Leaf.
@@ -1219,7 +1224,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)( with (?:power|toughness|mana value) \d+ or (?:less|greater))?(?:, except (.+))?$/i.exec(l))) {
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)( with (?:(?:power|toughness|mana value) \d+ or (?:less|greater)|mana value less than or equal to the amount of mana spent to cast (?:~|this creature)))?(?:, except (.+))?$/i.exec(l))) {
+    // Mockingbird : « with mana value less than or equal to the amount of mana spent to cast this creature » (seuil lu sur la carte qui arrive, 0 si elle n'a pas été lancée).
     const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(`${m[3]!}${m[5] ?? ""}`);
     const except = m[6] ? parseCopyExceptHook(m[6]) : undefined;
     // Moritte of the Frost : « a permanent you control » (tout permanent : pas de type exigé).

@@ -506,6 +506,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "banWho": {
+      const quoi = effect.whats.length > 1 ? "sort" : effect.whats[0] === "creatureSpells" ? "sort de créature" : "sort non-créature";
+      for (const p of whoOf(effect.who)) {
+        for (const what of effect.whats) (g.playerBans ??= []).push({ playerId: p.id, what, turn: g.turn.number, source: sourceName });
+        log(g, null, `${p.name} ne peut pas lancer de ${quoi} ce tour (${sourceName}).`);
+      }
+      break;
+    }
     case "chooseChampion": {
       const chooser = legal[effect.target] ? player(effect.target) : undefined;
       if (!chooser) break;

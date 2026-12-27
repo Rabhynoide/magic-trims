@@ -266,6 +266,35 @@ export function activableParTous(): Scenario {
   return { game: g, ids: { ogre } };
 }
 
+/** Derevi dans la zone de commandement d'Alice, avec {1}{G}{W}{U} : capacité « Put Derevi onto the battlefield from the command zone. » */
+export function activerDepuisCommandement(): Scenario {
+  let g = structuredClone(base(2));
+  const derevi = g.players.p1!.zones.command[0]!;
+  const cardId = g.cards[derevi]!.cardId;
+  g.cardData[cardId] = {
+    ...oracle("Derevi, Empyrial Tactician", "Legendary Creature — Bird Wizard", "{G}{W}{U}", "Flying\nWhenever Derevi enters or a creature you control deals combat damage to a player, you may tap or untap target permanent.\n{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone."),
+    id: cardId,
+  };
+  g = mana(g, "p1", "CGWU");
+  return { game: g, ids: { derevi } };
+}
+
+/** Trois sorts d'Alice sur la pile, un vert et deux bleus, et en main « Counter target blue spell. » (comme Red Elemental Blast). */
+export function cibleParCouleur(): Scenario {
+  let g = mana(base(2), "p1", "GUUR");
+  const ids: Record<string, string> = {};
+  const sort = (nom: string, couleur: "G" | "U", n: number) => {
+    const id = enMain(g, "p1", oracle(nom, "Instant", `{${couleur}}`, "You gain 1 life.", { colors: [couleur], manaValue: 1 }), n);
+    g = act(g, "p1", { type: "castSpell", cardId: id });
+    return id;
+  };
+  ids.vert = sort("Sort vert", "G", 0);
+  ids.bleu = sort("Sort bleu", "U", 0);
+  ids.bleu2 = sort("Autre sort bleu", "U", 0);
+  ids.contre = enMain(g, "p1", oracle("Contre rouge", "Instant", "{R}", "Counter target blue spell.", { colors: ["R"], manaValue: 1 }));
+  return { game: g, ids };
+}
+
 /** The Pandorica en jeu : menu « Ne pas dégager à l'étape de dégagement ». */
 export function resterEngage(): Scenario {
   let g = base(2);

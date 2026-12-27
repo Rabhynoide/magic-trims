@@ -55,6 +55,9 @@ function pourChacune(e: Effect): Effect | null {
       return e.targets.length === 1 ? { ...e, fromIndex: true } : null;
     case "permanentToLibrary":
       return { ...e, each: true };
+    // Mindbreak Trap : « Exile any number of target spells ».
+    case "spellToZone":
+      return e.target !== undefined ? { ...e, each: true } : null;
     case "copyTarget":
       return { ...e, each: true };
     case "noUntap":

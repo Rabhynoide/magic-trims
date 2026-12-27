@@ -45,7 +45,8 @@ export type EffectPart4 =
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
   /** Talon Gates of Madara : « {4}: Put this card from your hand onto the battlefield. » (capacité activée depuis la main, 113.6b ; ce n'est pas jouer un terrain, 305.1). */
-  | { type: "putSelfFromHand" }
+  /** `from: "command"` : Derevi, « Put ~ onto the battlefield from the command zone » (ce n'est pas la lancer : pas de taxe de commandant, 903.8). */
+  | { type: "putSelfFromHand"; from?: "command" }
   /** Kozilek's Command : « Target player scries X » (701.22) : c'est le joueur visé qui range les cartes du dessus, une question (secrète) par carte, pendant la résolution. */
   | { type: "scryPlayer"; who: Who; count: Amount }
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; /** Retrofitted Transmogrant : « with two +1/+1 counters on it ». */ counters?: { kind: string; n: number }; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean; /** Journey to Eternity : « return this card to the battlefield transformed under your control » (712.14a ; sous le contrôle du contrôleur de la capacité). */ transformed?: boolean; underYou?: boolean; /** Gryff's Boon : « attached to target creature » (n° de la cible). */ attachTo?: number }

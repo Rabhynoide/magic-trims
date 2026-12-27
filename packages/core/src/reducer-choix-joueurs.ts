@@ -143,7 +143,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   }
   // Sevinne's Reclamation : « you may copy this spell » (seulement s'il a été lancé depuis un cimetière).
   if (effect.type === "copyThisSpell") {
-    if (card.choices?.[confirmKey(index)] || !effect.optional || card.ability || (effect.ifCastFromGraveyard && !card.castFromGraveyard)) return false;
+    if (effect.who || card.choices?.[confirmKey(index)] || !effect.optional || card.ability || (effect.ifCastFromGraveyard && !card.castFromGraveyard)) return false;
     card.cardChoice = { index: confirmKey(index), options: [card.instanceId], min: 0, max: 1, label: `Copier ${cardName(g, card)}${effect.newTargets ? " (tu pourras choisir une nouvelle cible pour la copie)" : ""} ?`, confirm: true, playerId: controller.id };
     return true;
   }

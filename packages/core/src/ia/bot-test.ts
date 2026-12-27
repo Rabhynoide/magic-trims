@@ -72,6 +72,8 @@ export function coupNuisible(g: GameState, botId: PlayerId, a: GameAction, aleat
     const donnes = [a.sacrifice, ...(a.type === "activateAbility" ? a.sacrifices ?? [] : [])].filter((x): x is string => !!x);
     if (donnes.some((id) => g.cards[id] && !g.cards[id]!.isToken && g.cards[id]!.zone === "battlefield") && aleat >= 0.2) return true;
   }
+  // Final Fortune, Warrior's Oath : un tour de plus, puis la partie est perdue.
+  if (a.type === "castSpell" && /\bthat turn's end step, you lose the game\b/i.test(text)) return true;
   const hostile = RE_HOSTILE.test(text) && !/\byou control\b/i.test(text);
   if (hostile && (a.targets ?? []).some((t) => {
     if (t.kind === "player") return t.id === botId;

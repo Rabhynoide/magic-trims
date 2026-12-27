@@ -426,6 +426,10 @@ export interface SpellFilter {
   multicolored?: boolean;
   /** « monocolored spell » (une seule couleur). */
   monocolored?: boolean;
+  /** Red Elemental Blast : « blue spell », « red or green spell » : au moins une de ces couleurs (105.2). */
+  colors?: string[];
+  /** « nonblue spell » : aucune de ces couleurs. */
+  notColors?: string[];
   /** Lithoform Engine : « target instant or sorcery spell you control ». */
   youControl?: boolean;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */

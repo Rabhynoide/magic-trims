@@ -139,7 +139,7 @@ export interface ActivatedAbility {
   cost: ActivationCost;
   effects: SpellEffects;
   /** D'où on l'active : le champ de bataille, le cimetière (« Return this card from your graveyard… ») ou la main (recyclage). */
-  zone: "battlefield" | "graveyard" | "hand";
+  zone: "battlefield" | "graveyard" | "hand" | /** Derevi : « Put ~ onto the battlefield from the command zone » (113.6b). */ "command";
   /** Commander ninjutsu (702.49d) : aussi depuis la zone de commandement. */
   commandZone?: boolean;
   /** Seulement à la vitesse d'un rituel (équipement, loyauté, « Activate only as a sorcery »). */
@@ -158,6 +158,10 @@ export interface ActivatedAbility {
   ownTurn?: boolean;
   /** « You can't activate this ability during combat. » */
   notInCombat?: boolean;
+  /** Najeela : « Activate only during combat » (toute étape de la phase de combat, 506.1). */
+  onlyCombat?: boolean;
+  /** Lion's Eye Diamond : « Activate only as an instant » : une capacité de mana qui demande quand même la priorité (jamais pendant qu'on paie un coût). */
+  instantOnly?: boolean;
   /** « Activate only during your turn, before attackers are declared. » (Loyal Retainers) */
   beforeAttackers?: boolean;
   /** « Activate only if you control your commander. » (T'Chaka) */
@@ -842,6 +846,18 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     notInCombat = true;
     body = body.replace(/\s*You can't activate this ability during combat\.?$/i, "");
   }
+  let onlyCombat = false;
+  let instantOnly = false;
+  // Najeela, Jade Statue : « Activate only during combat [and only if <condition>] » ; Lion's Eye Diamond : « Activate only as an instant ».
+  body = body
+    .replace(/\s*Activate only during combat(?: and only (if [^.]+))?\.?$/i, (_, si?: string) => {
+      onlyCombat = true;
+      return si ? ` Activate only ${si}.` : "";
+    })
+    .replace(/\s*Activate only as an instant\.?$/i, () => {
+      instantOnly = true;
+      return "";
+    });
   // « Activate only if <condition> [and only as a sorcery / once each turn] », « Activate only as a sorcery / during your turn and only if <condition> » : la condition est lue par `parseStaticCondition` (dernier recours, après les restrictions connues).
   let activateIf: StaticCondition | undefined;
   {
@@ -873,7 +889,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     effects.unknown.push(body);
   }
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
   const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo" || e.type === "doubleMana";
@@ -881,7 +897,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());
   const mana = (effects.effects.some(manaKind) || manaText) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
 }
 
 /**

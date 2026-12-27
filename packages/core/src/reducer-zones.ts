@@ -3,6 +3,7 @@ import { editCard, editCardOf } from "./etat-copie.js";
 import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
+import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
 import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
@@ -312,8 +313,9 @@ export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: Ent
       .filter((c) => c.zone === "graveyard" && c.instanceId !== card.instanceId && !c.isToken && new RegExp(`\\b${type}\\b`).test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "") && (!own || c.ownerId === controllerId) && (!mortCeTour || (c.graveyardCause?.turn === g.turn.number && c.graveyardCause.kind === "battlefield")))
       .map((c) => c.instanceId);
   }
+  const filtre = asCopy.filter?.threshold ? withThresholdBounds(asCopy.filter, thresholdValue(g, asCopy.filter.threshold.amount, controllerId, card.instanceId)) : asCopy.filter;
   return Object.values(g.cards)
-    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)))
+    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (filtre ? matchesPermanent(g, c, filtre, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)))
     .map((c) => c.instanceId);
 }
 

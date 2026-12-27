@@ -342,7 +342,9 @@ export function winShares(g: GameState, w: EvalWeights = DEFAULT_WEIGHTS): Recor
 
 /** La note de la position pour un joueur : sa part de victoire, entre 0 et 1. */
 export function evaluatePosition(g: GameState, playerId: PlayerId, w: EvalWeights = DEFAULT_WEIGHTS): number {
-  return winShares(endOfTurnView(g), w)[playerId] ?? 0;
+  const part = winShares(endOfTurnView(g), w)[playerId] ?? 0;
+  // Final Fortune : la partie sera perdue à la fin du tour supplémentaire ; il ne vaut que s'il gagne d'ici là.
+  return g.delayedTriggers?.some((d) => d.extraTurn && d.controllerId === playerId && /\byou lose the game\b/i.test(d.text)) ? part * 0.1 : part;
 }
 
 /**

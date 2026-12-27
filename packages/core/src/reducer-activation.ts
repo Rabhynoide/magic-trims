@@ -68,13 +68,14 @@ export function activateAbility(
     const mute = grantedTo(g, card).keywords;
     if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA)) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
   } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
-    throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : `Cette capacité s'active depuis ton cimetière.`);
+    throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : ability.zone === "command" ? "Cette capacité s'active depuis ta zone de commandement." : `Cette capacité s'active depuis ton cimetière.`);
   }
   // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
   if (ability.ownTurn && !isActivePlayer(g, actor.id)) throw new ActionError("Cette capacité ne s'active que pendant ton tour.");
   if (ability.onlyDraw && g.turn.step !== "draw") throw new ActionError("Cette capacité ne s'active que pendant ton étape de pioche.");
   if (ability.beforeEndStep && ["end", "cleanup"].includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant l'étape de fin de tour.");
   if (ability.notInCombat && COMBAT_STEPS.includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active pas pendant le combat.");
+  if (ability.onlyCombat && !COMBAT_STEPS.includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active que pendant le combat.");
   if (ability.beforeAttackers && !["untap", "upkeep", "draw", "main1", "beginCombat"].includes(g.turn.step)) {
     throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant la déclaration des attaquants.");
   }
@@ -91,7 +92,8 @@ export function activateAbility(
     const have = actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...need.filter, controller: "you" }, actor.id)).length;
     if (have < need.atLeast) throw new ActionError(`Il faut contrôler ${need.atLeast} ${permanentLabel({ ...need.filter, controller: undefined })} ou plus pour activer cette capacité.`);
   }
-  if (!ability.mana) {
+  // Lion's Eye Diamond : une capacité de mana « only as an instant » demande la priorité.
+  if (!ability.mana || ability.instantOnly) {
     // Forge Anew : pendant son tour, les capacités d'équipement s'activent à vitesse d'éphémère.
     const equipAtInstant = ability.equip && isActivePlayer(g, actor.id) && equipCostRules(g, actor.id).instant;
     if (ability.sorcery && !equipAtInstant && !(ability.cost.loyalty !== undefined && loyaltyAtInstantSpeed(g, card))) assertSorceryTiming(g, actor, "activer cette capacité");

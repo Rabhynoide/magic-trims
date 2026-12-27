@@ -4,7 +4,7 @@ import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
-import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
+import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
@@ -20,7 +20,16 @@ import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED, RE_ARTEFACT_LEGENDAIRE_SAGA } 
 
 export function parseSpellFilter(text: string): SpellFilter | null {
   const filter: SpellFilter = { types: [], notTypes: [] };
-  for (const w of text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
+  const mots = text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean);
+  // Red Elemental Blast : « blue », « red or green » (des couleurs seules) ; Guttural Response : « blue instant », « red instant or sorcery » (la couleur vaut pour toute la liste).
+  if (mots.length > 0 && mots.every((w) => COLORS[w])) return { ...filter, colors: mots.map((w) => COLORS[w]!) };
+  const couleur = /^(non)?(white|blue|black|red|green)\b ?/.exec(mots[0] ?? "");
+  if (couleur) {
+    filter[couleur[1] ? "notColors" : "colors"] = [COLORS[couleur[2]!]!];
+    mots[0] = mots[0]!.slice(couleur[0].length);
+    if (!mots[0]) return mots.length === 1 ? filter : null;
+  }
+  for (const w of mots) {
     if (w === "legendary") filter.legendary = true;
     else if (w === "colorless") filter.colorless = true;
     else if (w === "multicolored") filter.multicolored = true;
@@ -48,11 +57,13 @@ export function spellLabel(f: SpellFilter): string {
     land: "de terrain",
     battle: "de bataille",
   };
+  const teintes: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+  const couleurs = `${f.colors ? ` ${f.colors.map((x) => teintes[x]).join(" ou ")}` : ""}${f.notColors ? ` non-${f.notColors.map((x) => teintes[x]).join(", non-")}` : ""}`;
   let label = "sort";
-  if (f.types.length === 0 && f.notTypes.length === 2 && f.notTypes.includes("instant") && f.notTypes.includes("sorcery")) return "sort de permanent";
+  if (f.types.length === 0 && f.notTypes.length === 2 && f.notTypes.includes("instant") && f.notTypes.includes("sorcery")) return `sort de permanent${couleurs}`;
   if (f.types.length > 0) label += ` ${f.types.map((t) => labels[t]).join(" ou ")}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => t).join(", non-")}`;
-  return label;
+  return label + couleurs;
 }
 
 function faceData(g: GameState, card: CardInstance): { typeLine: string; data: CardData | undefined } {
@@ -622,6 +633,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.multicolored && colorsOf(g, card).length < 2) return false;
     if (spec.spell.monocolored && colorsOf(g, card).length !== 1) return false;
+    if (spec.spell.colors && !colorsOf(g, card).some((x) => spec.spell!.colors!.includes(x))) return false;
+    if (spec.spell.notColors && colorsOf(g, card).some((x) => spec.spell!.notColors!.includes(x))) return false;
     if (spec.spell.maxManaValue !== undefined) {
       const face = faceData(g, card);
       const xs = (face.data?.manaCost?.match(/\{X\}/g) ?? []).length;

@@ -24,7 +24,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|the opponent with the most life among your opponents|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
+const SUBJECT = "(you|the opponent with the most life among your opponents|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that (?:player|opponent)|attacking them|its controller|he|she)\b/i;
@@ -83,6 +83,7 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
       return "opponents";
     case "each player":
     case "all players":
+    case "players":
       return "all";
     case "that player":
     case "they":
@@ -116,6 +117,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // (la main du joueur de l'événement, reliée ensuite au joueur ciblé par `bindThatPlayer`), jamais un décompte propre à « you ».
   const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? (/^you$/i.test(subject) ? quantityOf(text, -1) : perPlayerCount(text)) : quantityOf(text, lastTarget()));
   const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
+  // Silence, Ranger-Captain of Eos, Orim's Chant : « can't cast (noncreature) spells this turn » (601.3).
+  if ((m = /^can't cast (creature |noncreature )?spells this turn$/i.exec(rest))) {
+    const seul = m[1]?.trim().toLowerCase();
+    return [{ type: "banWho", who: who(), whats: seul === "creature" ? ["creatureSpells"] : seul ? ["noncreatureSpells"] : ["creatureSpells", "noncreatureSpells"] }];
+  }
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
   // Cut a Deal : « Each opponent draws a card, then you draw a card for each opponent who drew a card this way ».
@@ -204,6 +210,10 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return [{ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: who() }];
   }
   // Autres jetons : « creates a 1/1 white Soldier creature token ».
+  // Najeela : « creates a 1/1 … token that's tapped and attacking » : son contrôleur choisit le joueur attaqué (508.4).
+  if ((m = new RegExp(`^creates? ${NUM} ([^".]+? tokens?(?: with [^".]+?)?) that(?:'s| are) tapped and attacking$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[2]!) && plainToken(m[2]!)) {
+    return [{ type: "token", count: amount(m[1]!), token: parseToken(m[2]!)!, tapped: true, attacking: true, who: who() }];
+  }
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: named [A-Z][\\w' -]*)?(?: with .+)?)$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[3]!.replace(/"[^"]*"/g, "")) && plainToken(m[3]!)) {
     return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
