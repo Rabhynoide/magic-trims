@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Deck Atraxa, Planeswalker : 9 cartes gérées à 100 %, 10 cartes Commander « full » en plus (moteur 275) (PR 1050)
 - Deck Sephiroth, 2e liste : 3 cartes gérées à 100 %, Commander full +3 (moteur 274) (PR 1047)
 - Bot de niveau Moyen : il juge mieux les cartes (pioche, mana, suppression, effets répétés) ; il gagne 54,7 % de ses duels contre l'ancien (PR 1046).
 - Corrigé : le bot pouvait déplacer sans fin un équipement gratuit comme Lightning Greaves d'une créature à l'autre, ou répéter une capacité gratuite pendant tout son tour (PR 1046).
