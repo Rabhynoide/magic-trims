@@ -705,6 +705,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       for (let i = 0; i < n; i++) {
         const instance = newInstance(g, id, owner.id, "battlefield");
         instance.isToken = true;
+        // « tokens created with this enchantment » : la source qui a créé ce jeton.
+        instance.createdBy = ability ? ability.sourceId : source.instanceId;
         if (token.linkExile && ability) instance.exileLink = ability.sourceId;
         if (token.linkExiledCard) {
           // Ugin, the Ineffable : la carte exilée juste avant est liée à ce jeton (607.2a), et lui seul la rend en quittant le champ de bataille.

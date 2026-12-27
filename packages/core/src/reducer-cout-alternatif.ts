@@ -9,7 +9,7 @@ import { type CardInstance, type CardInstanceId, type GameState, type PlayerStat
 import { ActionError } from "./reducer-types.js";
 import { cardName, log } from "./reducer-divers.js";
 import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
-import { sacrificePermanent } from "./reducer-permanents.js";
+import { payLife, sacrificePermanent } from "./reducer-permanents.js";
 
 function carteDeLaMain(card: CardInstance, c: CardInstance, actor: PlayerState): boolean {
   return c.zone === "hand" && c.ownerId === actor.id && c.instanceId !== card.instanceId;
@@ -55,6 +55,10 @@ export function verifierCoutAlternatif(g: GameState, actor: PlayerState, card: C
         break;
       case "revealHand":
         break;
+      case "life":
+        // 119.4 : on ne paie pas plus de PV qu'on n'en a ; 119.8 : PV figés.
+        if (actor.life < part.amount) throw new ActionError(`Coût alternatif de ${nom} : il faut ${libelleAltPart(part)} (tu n'as pas assez de PV).`);
+        break;
     }
     out.push(cards);
   }
@@ -84,6 +88,10 @@ export function payerCoutAlternatif(g: GameState, actor: PlayerState, parts: Alt
       case "bounce":
         for (const c of cards) moveCardTo(g, c.instanceId, "hand", "top");
         log(g, actor.id, `${actor.name} renvoie ${noms} dans sa main (coût alternatif de ${nom}).`);
+        break;
+      case "life":
+        payLife(g, actor, part.amount);
+        log(g, actor.id, `${actor.name} paie ${part.amount} PV (coût alternatif de ${nom}).`);
         break;
       case "revealHand":
         log(g, actor.id, `${actor.name} révèle sa main : ${actor.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "vide"} (coût alternatif de ${nom}).`);

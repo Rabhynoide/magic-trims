@@ -670,18 +670,19 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     };
   }
   // « Equip {2} », et l'équipement restreint : « Equip Shaman, Warlock, or Wizard {1} », « Equip legendary creature {3} ».
-  const equip = /^Equip(?: ([^{]+?))? (\{[^}]+\}(?:\{[^}]+\})*)(?:\. (This ability costs [^.]+))?\.?$/i.exec(line);
+  // « Equip—{2}, Pay 2 life. » (My Precious) : des PV en plus du mana (`cost.life`).
+  const equip = /^Equip(?: ([^{—]+?))?(?: |—)(\{[^}]+\}(?:\{[^}]+\})*)(?:, Pay (\d+) life)?(?:\. (This ability costs [^.]+))?\.?$/i.exec(line);
   if (equip) {
     const restriction = equip[1] ? equipFilter(equip[1]) : { types: ["creature"], notTypes: [], controller: "you" as const };
     if (!restriction) return null;
     // Arm-Mounted Anchor : « costs {2} less to activate if you have one or fewer cards in hand » ; Plate Armor, Crown of Gondor : les autres modifications du coût de la capacité.
-    const main = equip[3] ? /^This ability costs \{(\d+)\} less to activate if you have (one or fewer|no) cards in hand$/i.exec(equip[3]) : null;
-    const soi = equip[3] && !main ? lireModifCoutSoi(` ${equip[3]}.`) : undefined;
-    if (equip[3] && !main && !soi) return null;
+    const main = equip[4] ? /^This ability costs \{(\d+)\} less to activate if you have (one or fewer|no) cards in hand$/i.exec(equip[4]) : null;
+    const soi = equip[4] && !main ? lireModifCoutSoi(` ${equip[4]}.`) : undefined;
+    if (equip[4] && !main && !soi) return null;
     return {
       text: line,
-      costText: equip[2]!,
-      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false, ...(main ? { handReduction: { amount: parseInt(main[1]!, 10), maxCards: /^no/i.test(main[2]!) ? 0 : 1 } } : {}), ...(soi ? { reduction: soi.reduction } : {}) },
+      costText: equip[3] ? `${equip[2]!}, Pay ${equip[3]} life` : equip[2]!,
+      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: equip[3] ? parseInt(equip[3], 10) : 0, sacrificeSelf: false, ...(main ? { handReduction: { amount: parseInt(main[1]!, 10), maxCards: /^no/i.test(main[2]!) ? 0 : 1 } } : {}), ...(soi ? { reduction: soi.reduction } : {}) },
       effects: {
         targets: [{ label: permanentLabel(restriction), permanent: restriction }],
         effects: [{ type: "attach", target: 0 }],

@@ -1,6 +1,6 @@
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
+import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -38,6 +38,7 @@ function altPartSpec(part: AltPart): Parameters<typeof ui.chooseCards>[2] {
     case "bounce":
       return { label, permanent: { ...part.filter, controller: "you" }, choice: true };
     case "revealHand":
+    case "life":
       return { label, hand: true, choice: true };
   }
 }
@@ -621,6 +622,11 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         const state = stateFromView(view);
         const instance = state.cards[id];
         if (!instance || (topPayLife ?? false)) return [];
+        // Timeline Culler : « You may cast this card from your graveyard using its warp ability » (702.185a ne vaut sinon que depuis la main).
+        if (card.zone === "graveyard" && warpFromGraveyard(data)) {
+          const w = warpCost(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText);
+          if (w) return [{ label: `Lancer ${f.name} avec distorsion (warp) ${w.mana}${w.parts.map((p) => ` et ${libelleAltPart(p)}`).join("")} (depuis le cimetière)`, onClick: cast(false, undefined, undefined, undefined, "warp") }];
+        }
         return ALT_KEYWORDS.flatMap((kind) => {
           if (card.zone === "graveyard" ? !altKeywordFromGraveyard(state, view.viewerId, instance, f.face ?? 0, kind) : kind === "mayhem") return [];
           return altKeywordCosts(state, view.viewerId, instance, f.face ?? 0, kind).slice(0, 2).map((cout, rang) => ({
@@ -698,7 +704,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
       for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp", "impending"] as const) {
         const cost = keywordAltCost(data, f.face ?? 0, kind);
-        if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
+        // Distorsion à coût composé (Timeline Culler : « Warp—{B}, Pay 2 life ») : les PV figurent dans l'entrée.
+        const autres = kind === "warp" ? (warpCost(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.parts ?? []).map((p) => ` et ${libelleAltPart(p)}`).join("") : "";
+        if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}${autres}`, onClick: cast(false, undefined, undefined, undefined, kind) });
       }
       items.push(...motsCles());
       // Morph, mégamorphe : lancée face cachée pour {3}.

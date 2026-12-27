@@ -335,6 +335,8 @@ export interface PermanentFilter {
   /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
   nontoken?: boolean;
   token?: boolean;
+  /** Tombstone Stairwell : « tokens created with this enchantment » : les jetons créés par la source (`CardInstance.createdBy`), résolus en `ids` à l'exécution (`resoudreTypes`). */
+  createdWithSource?: true;
   /** The Wasp : « creature defending player controls » : contrôlée par le joueur que la source attaque. */
   defendingPlayer?: boolean;
   /** Modifiée (700.9) : a un marqueur, est équipée, ou est enchantée par une Aura de son contrôleur (Iron Man, Araña). */

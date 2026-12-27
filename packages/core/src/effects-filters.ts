@@ -500,6 +500,12 @@ const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelin
  * « token » en fin ; « with X or Y », « with X and Y » ; un type de créature suivi de « with … »), sans changer une lecture existante.
  */
 export function parsePermanentFilter(text: string): PermanentFilter | null {
+  // Tombstone Stairwell : « tokens created with this enchantment » (les jetons créés par la source).
+  const creeAvec = / created with (?:this (?:creature|artifact|enchantment|permanent|land|planeswalker)|~)$/i.exec(text);
+  if (creeAvec) {
+    const inner = parsePermanentFilter(text.slice(0, creeAvec.index));
+    return inner?.token ? { ...inner, createdWithSource: true } : null;
+  }
   const partage = / that (?:doesn't )?shares? (?:a|at least one) creature type with (it|~|this creature|that creature|enchanted creature|equipped creature|the sacrificed creature)$/i.exec(text);
   if (partage && !/doesn't/i.test(partage[0])) {
     const inner = parsePermanentFilter(text.slice(0, partage.index));

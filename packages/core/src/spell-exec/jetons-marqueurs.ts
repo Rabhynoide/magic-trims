@@ -483,6 +483,18 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${cardName(g, self)} devient monstrueux (${plural(n, "marqueur +1/+1", "marqueurs +1/+1")}).`);
       break;
     }
+    case "playTopThisTurn": {
+      caster.playTopTurn = { turn: g.turn.number, lifeForMv: !!effect.lifeForMv };
+      log(g, null, `${caster.name} peut regarder le dessus de sa bibliothèque et en jouer les cartes jusqu'à la fin du tour${effect.lifeForMv ? " (en payant des PV égaux à leur valeur de mana)" : ""}.`);
+      break;
+    }
+    case "harness": {
+      // 701.64a : si ce permanent n'est pas exploité, il le devient (701.64b : seulement un permanent).
+      if (!self || self.zone !== "battlefield" || self.harnessed) break;
+      self.harnessed = true;
+      log(g, null, `${cardName(g, self)} est exploité (∞).`);
+      break;
+    }
     case "eventSpellEntersCounter": {
       const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!spell || spell.zone !== "stack") break;

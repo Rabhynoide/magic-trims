@@ -322,6 +322,10 @@ export interface CardInstance {
   faceIndex: number;
   counters: Record<string, number>;
   isToken: boolean;
+  /** Exploité (701.64) : désignation d'un permanent, qui active ses capacités « ∞ — » ; elle disparaît quand il quitte le champ de bataille. */
+  harnessed?: boolean;
+  /** Jeton : l'objet (permanent ou sort) dont la capacité l'a créé (« tokens created with this enchantment », Tombstone Stairwell). */
+  createdBy?: CardInstanceId;
   isCommander: boolean;
   /** Carte à laquelle celle-ci est attachée (aura, équipement). */
   attachedTo?: CardInstanceId;
@@ -1045,6 +1049,8 @@ export interface PlayerState {
   hexproofFrom?: { turn: number; colors: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
   noMoreSpellsTurn?: number;
+  /** Gwenom : « until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library » : le tour de l'effet ; `lifeForMv` : « pay life equal to its mana value rather than pay its mana cost ». */
+  playTopTurn?: { turn: number; lifeForMv: boolean };
   /** Everybody Lives! : jusqu'à la fin de ce tour (numéro du tour), le joueur a la défense talismanique, ne peut pas perdre de PV, ne peut pas perdre ni gagner la partie. */
   hexproofTurn?: number;
   /** Flare of Fortitude : « until end of turn, your life total can't change » (numéro du tour). */

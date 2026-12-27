@@ -8,7 +8,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -44,7 +44,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
     // Chaos (702.187b), Ninja Teen : la carte se lance depuis le cimetière pour ce mot-clé, sans autre permission.
-    const altGy = isAltKeyword(castAlt) && altKeywordFromGraveyard(g, actor.id, card, face ?? 0, castAlt);
+    const altGy = (isAltKeyword(castAlt) && altKeywordFromGraveyard(g, actor.id, card, face ?? 0, castAlt)) || (castAlt === "warp" && card.zone === "graveyard" && card.ownerId === actor.id && warpFromGraveyard(g.cardData[card.cardId], face ?? 0));
     const permission = !altGy && (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary) || (card.zone === "command" && card.castPermission?.fromCommand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission, grantedCost);
@@ -85,7 +85,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         const chosenCost = costs[grantedCost && costs.length > 1 ? 1 : 0];
         altCost = chosenCost?.mana;
         altParts = chosenCost?.parts ?? [];
-      } else altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
+      } else {
+        altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
+        // Distorsion (702.185a) : « Warp—{B}, Pay 2 life » : les autres coûts se paient avec le mana.
+        if (castAlt === "warp") altParts = warpCost(g.cardData[card.cardId]?.faces?.[face ?? 0]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "")?.parts ?? [];
+      }
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
       const blocked = isAltKeyword(castAlt) ? altKeywordError(g, actor.id, card, castAlt) : null;
       if (blocked) throw new ActionError(blocked);

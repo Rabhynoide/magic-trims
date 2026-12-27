@@ -1,0 +1,643 @@
+[
+ {
+  "name": "Shizo, Death's Storehouse",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {B}.\n{B}, {T}: Target legendary creature gains fear until end of turn. (It can't be blocked except by artifact creatures and/or black creatures.)"
+ },
+ {
+  "name": "Deadly Rollick",
+  "typeLine": "Instant",
+  "oracleText": "If you control a commander, you may cast this spell without paying its mana cost.\nExile target creature.",
+  "manaCost": "{3}{B}"
+ },
+ {
+  "name": "Fell the Profane // Fell Mire",
+  "typeLine": "Instant // Land",
+  "oracleText": "Destroy target creature or planeswalker.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.",
+  "manaCost": "{2}{B}{B}",
+  "faces": [
+   {
+    "name": "Fell the Profane",
+    "typeLine": "Instant",
+    "oracleText": "Destroy target creature or planeswalker.",
+    "manaCost": "{2}{B}{B}"
+   },
+   {
+    "name": "Fell Mire",
+    "typeLine": "Land",
+    "oracleText": "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}."
+   }
+  ]
+ },
+ {
+  "name": "Gravecrawler",
+  "typeLine": "Creature — Zombie",
+  "oracleText": "This creature can't block.\nYou may cast this card from your graveyard as long as you control a Zombie.",
+  "manaCost": "{B}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Umbral Collar Zealot",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "Sacrifice another creature or artifact: Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)",
+  "manaCost": "{1}{B}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Sensei's Divining Top",
+  "typeLine": "Artifact",
+  "oracleText": "{1}: Look at the top three cards of your library, then put them back in any order.\n{T}: Draw a card, then put this artifact on top of its owner's library.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Phyrexian Tower",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {C}.\n{T}, Sacrifice a creature: Add {B}{B}."
+ },
+ {
+  "name": "Ancient Tomb",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}{C}. This land deals 2 damage to you."
+ },
+ {
+  "name": "Entomb",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for a card, put that card into your graveyard, then shuffle.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Bolas's Citadel",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
+  "manaCost": "{3}{B}{B}{B}"
+ },
+ {
+  "name": "My Precious // Allure of Power",
+  "typeLine": "Legendary Artifact — Equipment // Instant — Adventure",
+  "oracleText": "Equipped creature has hexproof and can't be blocked.\nEquip—{2}, Pay 2 life.\n//\nAs an additional cost to cast this spell, sacrifice a creature.\nDraw two cards.",
+  "manaCost": "{3} // {1}{B}",
+  "faces": [
+   {
+    "name": "My Precious",
+    "typeLine": "Legendary Artifact — Equipment",
+    "oracleText": "Equipped creature has hexproof and can't be blocked.\nEquip—{2}, Pay 2 life.",
+    "manaCost": "{3}"
+   },
+   {
+    "name": "Allure of Power",
+    "typeLine": "Instant — Adventure",
+    "oracleText": "As an additional cost to cast this spell, sacrifice a creature.\nDraw two cards.",
+    "manaCost": "{1}{B}"
+   }
+  ]
+ },
+ {
+  "name": "Blood Artist",
+  "typeLine": "Creature — Vampire",
+  "oracleText": "Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.",
+  "manaCost": "{1}{B}",
+  "power": "0",
+  "toughness": "1"
+ },
+ {
+  "name": "Yawgmoth's Will",
+  "typeLine": "Sorcery",
+  "oracleText": "Until end of turn, you may play lands and cast spells from your graveyard.\nIf a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Sheoldred, the Apocalypse",
+  "typeLine": "Legendary Creature — Phyrexian Praetor",
+  "oracleText": "Deathtouch\nWhenever you draw a card, you gain 2 life.\nWhenever an opponent draws a card, they lose 2 life.",
+  "manaCost": "{2}{B}{B}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Ayara, First of Locthwain",
+  "typeLine": "Legendary Creature — Elf Noble",
+  "oracleText": "Whenever Ayara or another black creature you control enters, each opponent loses 1 life and you gain 1 life.\n{T}, Sacrifice another black creature: Draw a card.",
+  "manaCost": "{B}{B}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Gray Merchant of Asphodel",
+  "typeLine": "Creature — Zombie",
+  "oracleText": "When this creature enters, each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way. (Each {B} in the mana costs of permanents you control counts toward your devotion to black.)",
+  "manaCost": "{3}{B}{B}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "The One Ring",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "Indestructible\nWhen The One Ring enters, if you cast it, you gain protection from everything until your next turn.\nAt the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.\n{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Timeline Culler",
+  "typeLine": "Creature — Drix Warlock",
+  "oracleText": "Haste\nYou may cast this card from your graveyard using its warp ability.\nWarp—{B}, Pay 2 life. (You may cast this card from your hand or graveyard for its warp cost. If you do, exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+  "manaCost": "{B}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Urza's Cave",
+  "typeLine": "Land — Urza's Cave",
+  "oracleText": "{T}: Add {C}.\n{3}, {T}, Sacrifice this land: Search your library for a land card, put it onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "Avacyn, Angel of Horror",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "Flying, deathtouch\nWhenever Avacyn or another nontoken creature you control dies, return that card to the battlefield under your control at the beginning of the next end step.",
+  "manaCost": "{5}{B}{B}{B}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Fleshbag Marauder",
+  "typeLine": "Creature — Zombie Warrior",
+  "oracleText": "When this creature enters, each player sacrifices a creature of their choice.",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "1"
+ },
+ {
+  "name": "Urza's Saga",
+  "typeLine": "Enchantment Land — Urza's Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — This Saga gains \"{T}: Add {C}.\"\nII — This Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Flare of Malice",
+  "typeLine": "Instant",
+  "oracleText": "You may sacrifice a nontoken black creature rather than pay this spell's mana cost.\nEach opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control.",
+  "manaCost": "{2}{B}{B}"
+ },
+ {
+  "name": "Ashnod's Altar",
+  "typeLine": "Artifact",
+  "oracleText": "Sacrifice a creature: Add {C}{C}.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Midgar, City of Mako // Reactor Raid",
+  "typeLine": "Land — Town // Sorcery — Adventure",
+  "oracleText": "This land enters tapped.\n{T}: Add {B}.\n//\nYou may sacrifice an artifact or creature. If you do, draw two cards. (Then exile this card. You may play the land later from exile.)",
+  "manaCost": "{2}{B}",
+  "faces": [
+   {
+    "name": "Midgar, City of Mako",
+    "typeLine": "Land — Town",
+    "oracleText": "This land enters tapped.\n{T}: Add {B}."
+   },
+   {
+    "name": "Reactor Raid",
+    "typeLine": "Sorcery — Adventure",
+    "oracleText": "You may sacrifice an artifact or creature. If you do, draw two cards. (Then exile this card. You may play the land later from exile.)",
+    "manaCost": "{2}{B}"
+   }
+  ]
+ },
+ {
+  "name": "Susur Secundi, Void Altar",
+  "typeLine": "Land — Planet",
+  "oracleText": "This land enters tapped.\n{T}: Add {B}.\nStation (Tap another creature you control: Put charge counters equal to its power on this Planet. Station only as a sorcery.)\n12+ | {1}{B}, {T}, Pay 2 life, Sacrifice a creature: Draw cards equal to the sacrificed creature's power. Activate only as a sorcery."
+ },
+ {
+  "name": "Drivnod, Carnage Dominus",
+  "typeLine": "Legendary Creature — Phyrexian Horror",
+  "oracleText": "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n{B/P}{B/P}, Exile three creature cards from your graveyard: Put an indestructible counter on Drivnod. ({B/P} can be paid with either {B} or 2 life.)",
+  "manaCost": "{3}{B}{B}",
+  "power": "8",
+  "toughness": "3"
+ },
+ {
+  "name": "Dark Ritual",
+  "typeLine": "Instant",
+  "oracleText": "Add {B}{B}{B}.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Biotransference",
+  "typeLine": "Enchantment",
+  "oracleText": "Creatures you control are artifacts in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.\nWhenever you cast an artifact spell, you lose 1 life and create a 2/2 black Necron Warrior artifact creature token.",
+  "manaCost": "{2}{B}{B}"
+ },
+ {
+  "name": "Ophiomancer",
+  "typeLine": "Creature — Human Shaman",
+  "oracleText": "At the beginning of each upkeep, if you control no Snakes, create a 1/1 black Snake creature token with deathtouch.",
+  "manaCost": "{2}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Agadeem's Awakening // Agadeem, the Undercrypt",
+  "typeLine": "Sorcery // Land",
+  "oracleText": "Return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.",
+  "manaCost": "{X}{B}{B}{B}",
+  "faces": [
+   {
+    "name": "Agadeem's Awakening",
+    "typeLine": "Sorcery",
+    "oracleText": "Return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less.",
+    "manaCost": "{X}{B}{B}{B}"
+   },
+   {
+    "name": "Agadeem, the Undercrypt",
+    "typeLine": "Land",
+    "oracleText": "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}."
+   }
+  ]
+ },
+ {
+  "name": "Swamp",
+  "typeLine": "Basic Land — Swamp",
+  "oracleText": "({T}: Add {B}.)"
+ },
+ {
+  "name": "Bitterbloom Bearer",
+  "typeLine": "Creature — Faerie Rogue",
+  "oracleText": "Flash\nFlying\nAt the beginning of your upkeep, you lose 1 life and create a 1/1 blue and black Faerie creature token with flying.",
+  "manaCost": "{B}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Culling the Weak",
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, sacrifice a creature.\nAdd {B}{B}{B}{B}.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Skullclamp",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +1/-1.\nWhenever equipped creature dies, draw two cards.\nEquip {1}",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Grave Pact",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control dies, each other player sacrifices a creature of their choice.",
+  "manaCost": "{1}{B}{B}{B}"
+ },
+ {
+  "name": "Sephiroth, Fabled SOLDIER // Sephiroth, One-Winged Angel",
+  "typeLine": "Legendary Creature — Human Avatar Soldier // Legendary Creature — Angel Nightmare Avatar",
+  "oracleText": "Whenever Sephiroth enters or attacks, you may sacrifice another creature. If you do, draw a card.\nWhenever another creature dies, target opponent loses 1 life and you gain 1 life. If this is the fourth time this ability has resolved this turn, transform Sephiroth.\n//\nFlying\nSuper Nova — As this creature transforms into Sephiroth, One-Winged Angel, you get an emblem with \"Whenever a creature dies, target opponent loses 1 life and you gain 1 life.\"\nWhenever Sephiroth attacks, you may sacrifice any number of other creatures. If you do, draw that many cards.",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Sephiroth, Fabled SOLDIER",
+    "typeLine": "Legendary Creature — Human Avatar Soldier",
+    "oracleText": "Whenever Sephiroth enters or attacks, you may sacrifice another creature. If you do, draw a card.\nWhenever another creature dies, target opponent loses 1 life and you gain 1 life. If this is the fourth time this ability has resolved this turn, transform Sephiroth.",
+    "manaCost": "{2}{B}",
+    "power": "3",
+    "toughness": "3"
+   },
+   {
+    "name": "Sephiroth, One-Winged Angel",
+    "typeLine": "Legendary Creature — Angel Nightmare Avatar",
+    "oracleText": "Flying\nSuper Nova — As this creature transforms into Sephiroth, One-Winged Angel, you get an emblem with \"Whenever a creature dies, target opponent loses 1 life and you gain 1 life.\"\nWhenever Sephiroth attacks, you may sacrifice any number of other creatures. If you do, draw that many cards.",
+    "power": "5",
+    "toughness": "5"
+   }
+  ]
+ },
+ {
+  "name": "Cabal Coffers",
+  "typeLine": "Land",
+  "oracleText": "{2}, {T}: Add {B} for each Swamp you control."
+ },
+ {
+  "name": "Mana Vault",
+  "typeLine": "Artifact",
+  "oracleText": "This artifact doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Zulaport Cutthroat",
+  "typeLine": "Creature — Human Rogue Ally",
+  "oracleText": "Whenever this creature or another creature you control dies, each opponent loses 1 life and you gain 1 life.",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Tevesh Szat, Doom of Fools",
+  "typeLine": "Legendary Planeswalker — Szat",
+  "oracleText": "+2: Create two 0/1 black Thrull creature tokens.\n+1: You may sacrifice another creature or planeswalker. If you do, draw two cards, then draw another card if the sacrificed permanent was a commander.\n−10: Gain control of all commanders. Put all commanders from the command zone onto the battlefield under your control.\nTevesh Szat, Doom of Fools can be your commander.\nPartner",
+  "manaCost": "{4}{B}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Mox Amber",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "{T}: Add one mana of any color among legendary creatures and planeswalkers you control.",
+  "manaCost": "{0}"
+ },
+ {
+  "name": "Demonic Tutor",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a card, put that card into your hand, then shuffle.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Nykthos, Shrine to Nyx",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)"
+ },
+ {
+  "name": "High Market",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}, Sacrifice a creature: You gain 1 life."
+ },
+ {
+  "name": "Barad-dûr",
+  "typeLine": "Legendary Land",
+  "oracleText": "Barad-dûr enters tapped unless you control a legendary creature.\n{T}: Add {B}.\n{X}{X}{B}, {T}: Amass Orcs X. Activate only if a creature died this turn."
+ },
+ {
+  "name": "Mortuary",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature is put into your graveyard from the battlefield, put that card on top of your library.",
+  "manaCost": "{3}{B}"
+ },
+ {
+  "name": "Phyrexian Altar",
+  "typeLine": "Artifact",
+  "oracleText": "Sacrifice a creature: Add one mana of any color.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Stridehangar Automaton",
+  "typeLine": "Artifact Creature — Construct",
+  "oracleText": "Thopters you control get +1/+1.\nIf one or more artifact tokens would be created under your control, those tokens plus an additional 1/1 colorless Thopter artifact creature token with flying are created instead.",
+  "manaCost": "{3}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "The Soul Stone",
+  "typeLine": "Legendary Artifact — Infinity Stone",
+  "oracleText": "Indestructible\n{T}: Add {B}.\n{6}{B}, {T}, Exile a creature you control: Harness The Soul Stone. (Once harnessed, its ∞ ability is active.)\n∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Necropotence",
+  "typeLine": "Enchantment",
+  "oracleText": "Skip your draw step.\nWhenever you discard a card, exile that card from your graveyard.\nPay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step.",
+  "manaCost": "{B}{B}{B}"
+ },
+ {
+  "name": "Tombstone Stairwell",
+  "typeLine": "World Enchantment",
+  "oracleText": "Cumulative upkeep {1}{B} (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nAt the beginning of each upkeep, if this enchantment is on the battlefield, each player creates a 2/2 black Zombie creature token with haste named Tombspawn for each creature card in their graveyard.\nAt the beginning of each end step and when this enchantment leaves the battlefield, destroy all tokens created with this enchantment. They can't be regenerated.",
+  "manaCost": "{2}{B}{B}"
+ },
+ {
+  "name": "Pawn of Ulamog",
+  "typeLine": "Creature — Vampire Shaman",
+  "oracleText": "Whenever this creature or another nontoken creature you control dies, you may create a 0/1 colorless Eldrazi Spawn creature token. It has \"Sacrifice this token: Add {C}.\"",
+  "manaCost": "{1}{B}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Reassembling Skeleton",
+  "typeLine": "Creature — Skeleton Warrior",
+  "oracleText": "{1}{B}: Return this card from your graveyard to the battlefield tapped.",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Deserted Temple",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{1}, {T}: Untap target land."
+ },
+ {
+  "name": "Reanimate",
+  "typeLine": "Sorcery",
+  "oracleText": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Yawgmoth, Thran Physician",
+  "typeLine": "Legendary Creature — Human Cleric",
+  "oracleText": "Protection from Humans\nPay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.\n{B}{B}, Discard a card: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{B}{B}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Crypt Ghast",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\nWhenever you tap a Swamp for mana, add an additional {B}.",
+  "manaCost": "{3}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Malakir Rebirth // Malakir Mire",
+  "typeLine": "Instant // Land",
+  "oracleText": "Choose target creature. You lose 2 life. Until end of turn, that creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control.\"\n//\nThis land enters tapped.\n{T}: Add {B}.",
+  "manaCost": "{B}",
+  "faces": [
+   {
+    "name": "Malakir Rebirth",
+    "typeLine": "Instant",
+    "oracleText": "Choose target creature. You lose 2 life. Until end of turn, that creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control.\"",
+    "manaCost": "{B}"
+   },
+   {
+    "name": "Malakir Mire",
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped.\n{T}: Add {B}."
+   }
+  ]
+ },
+ {
+  "name": "Pitiless Plunderer",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "Whenever another creature you control dies, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+  "manaCost": "{3}{B}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Warren Soultrader",
+  "typeLine": "Creature — Zombie Goblin Wizard",
+  "oracleText": "Pay 1 life, Sacrifice another creature: Create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Jet Medallion",
+  "typeLine": "Artifact",
+  "oracleText": "Black spells you cast cost {1} less to cast.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Lake of the Dead",
+  "typeLine": "Land",
+  "oracleText": "If this land would enter, sacrifice a Swamp instead. If you do, put this land onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add {B}.\n{T}, Sacrifice a Swamp: Add {B}{B}{B}{B}."
+ },
+ {
+  "name": "Gemstone Caverns",
+  "typeLine": "Legendary Land",
+  "oracleText": "If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.\n{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color."
+ },
+ {
+  "name": "Merciless Executioner",
+  "typeLine": "Creature — Orc Warrior",
+  "oracleText": "When this creature enters, each player sacrifices a creature of their choice.",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "1"
+ },
+ {
+  "name": "Gwenom, Remorseless",
+  "typeLine": "Legendary Creature — Symbiote Spider Hero",
+  "oracleText": "Deathtouch, lifelink\nWhenever Gwenom attacks, until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+  "manaCost": "{3}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Fumulus, the Infestation",
+  "typeLine": "Legendary Creature — Vampire Insect",
+  "oracleText": "Flying, deathtouch\nWhenever a player sacrifices a nontoken creature, create a 1/1 black Insect creature token with flying.\nWhenever an Insect, Leech, Slug, or Worm you control attacks, defending player loses 1 life and you gain 1 life.",
+  "manaCost": "{3}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Great Unclean One",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Reverberating Summons — At the beginning of your end step, each opponent loses 2 life. Then for each opponent who has less life than you, create a 1/3 black Demon creature token named Plaguebearer of Nurgle.",
+  "manaCost": "{4}{B}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Black Market Connections",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your first main phase, choose one or more —\n• Sell Contraband — Create a Treasure token. You lose 1 life.\n• Buy Information — Draw a card. You lose 2 life.\n• Hire a Mercenary — Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life. (It is every creature type.)",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Forsaken Miner",
+  "typeLine": "Creature — Skeleton Rogue",
+  "oracleText": "This creature can't block.\nWhenever you commit a crime, you may pay {B}. If you do, return this card from your graveyard to the battlefield. (Targeting opponents, anything they control, and/or cards in their graveyards is a crime.)",
+  "manaCost": "{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Accursed Marauder",
+  "typeLine": "Creature — Zombie Warrior",
+  "oracleText": "When this creature enters, each player sacrifices a nontoken creature of their choice.",
+  "manaCost": "{1}{B}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Urborg, Tomb of Yawgmoth",
+  "typeLine": "Legendary Land",
+  "oracleText": "Each land is a Swamp in addition to its other land types."
+ },
+ {
+  "name": "Braids, Arisen Nightmare",
+  "typeLine": "Legendary Creature — Nightmare",
+  "oracleText": "At the beginning of your end step, you may sacrifice an artifact, creature, enchantment, land, or planeswalker. If you do, each opponent may sacrifice a permanent of their choice that shares a card type with it. For each opponent who doesn't, that player loses 2 life and you draw a card.",
+  "manaCost": "{1}{B}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Darklight Phoenix",
+  "typeLine": "Creature — Phoenix",
+  "oracleText": "Flying, haste\nAt the beginning of combat on your turn, if two or more creatures died this turn, return this card from your graveyard to the battlefield.",
+  "manaCost": "{3}{B}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Orcish Bowmasters",
+  "typeLine": "Creature — Orc Archer",
+  "oracleText": "Flash\nWhen this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Chrome Mox",
+  "typeLine": "Artifact",
+  "oracleText": "Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.\n{T}: Add one mana of any of the exiled card's colors.",
+  "manaCost": "{0}"
+ },
+ {
+  "name": "Vampiric Tutor",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for a card, then shuffle and put that card on top. You lose 2 life.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Lord Skitter, Sewer King",
+  "typeLine": "Legendary Creature — Rat Noble",
+  "oracleText": "Whenever another Rat you control enters, exile up to one target card from an opponent's graveyard.\nAt the beginning of combat on your turn, create a 1/1 black Rat creature token with \"This token can't block.\"",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Viscera Seer",
+  "typeLine": "Creature — Vampire Wizard",
+  "oracleText": "Sacrifice a creature: Scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+  "manaCost": "{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Vein Ripper",
+  "typeLine": "Creature — Vampire Assassin",
+  "oracleText": "Flying\nWard—Sacrifice a creature.\nWhenever a creature dies, target opponent loses 2 life and you gain 2 life.",
+  "manaCost": "{3}{B}{B}{B}",
+  "power": "6",
+  "toughness": "5"
+ },
+ {
+  "name": "Jadar, Ghoulcaller of Nephalia",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "At the beginning of your end step, if you control no creatures with decayed, create a 2/2 black Zombie creature token with decayed. (It can't block. When it attacks, sacrifice it at end of combat.)",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Bitterblossom",
+  "typeLine": "Kindred Enchantment — Faerie",
+  "oracleText": "At the beginning of your upkeep, you lose 1 life and create a 1/1 black Faerie Rogue creature token with flying.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Withering Torment",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target creature or enchantment. You lose 2 life.",
+  "manaCost": "{2}{B}"
+ }
+]

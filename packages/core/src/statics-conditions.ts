@@ -188,6 +188,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // The Reality Chip : « As long as ~ is attached to a creature » (Reconfigure, 702.151).
   if (/^(?:~|this permanent) is attached to a creature$/i.test(t)) return { kind: "self", state: "attachedToCreature" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
+  if (/^(?:~|this (?:permanent|enchantment|artifact|creature|land)) is on the battlefield$/i.test(t)) return { kind: "self", state: "onBattlefield" };
   if (/^it attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
   if (/^it(?:'s| is) not your turn$/i.test(t)) return { kind: "self", state: "opponentTurn" };
   if (/^(?:it|~|this creature)(?:'s| is) enchanted or equipped$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "enchanted" }, { kind: "self", state: "equipped" }] };
@@ -508,6 +509,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return isRingBearer(g, source);
         case "impendingPaid":
           return !!source.impending;
+        case "harnessed":
+          return !!g.cards[source.instanceId]?.harnessed;
+        case "onBattlefield":
+          return g.cards[source.instanceId]?.zone === "battlefield";
         case "attacking":
           return !!g.combat?.attackers[source.instanceId];
         case "blocked":

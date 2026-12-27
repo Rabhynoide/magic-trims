@@ -346,6 +346,12 @@ export function lireDefausseDivers(c: Lecture): boolean {
       return true;
     }
   }
+  // Braids, Arisen Nightmare : « Each opponent may sacrifice a permanent of their choice that shares a card type with it. For each opponent who doesn't, that player loses 2 life and you draw a card. »
+  if (/^each opponent may sacrifice a permanent of their choice that shares a card type with it$/i.test(s) && (m = /^for each opponent who doesn't, that player loses (\d+) life and you draw (a|one|two|\d+) cards?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? ""))) {
+    result.effects.push({ type: "sacrificeSharedOpponents", life: parseInt(m[1]!, 10), draw: /^an?$|^one$/i.test(m[2]!) ? 1 : (NUMBER_WORDS[m[2]!.toLowerCase()] ?? parseInt(m[2]!, 10)) });
+    followUps.push(/^for each opponent who doesn't, that player loses \d+ life and you draw (?:a|one|two|\d+) cards?$/i);
+    return true;
+  }
   // Torment of Hailfire : « Repeat the following process X times. »
   if (/^repeat the following process X times$/i.test(s) && /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     c.repeatProcessX = true;

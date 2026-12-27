@@ -422,14 +422,15 @@ export function lireRecherche(c: Lecture): boolean {
   // Zimone, Mystery Unraveler : « manifest dread if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
   // Nissa, Leyline Tamer : « Then if this is the first time this ability has resolved this turn, reveal cards … » (condition en tête).
   // Nissa, Resurgent Animist : « Then if this is the second time this ability has resolved this turn, reveal cards … » (rang de la résolution : `ifNthResolution`).
-  const nth = /^(.+?) if this is the (first|second|third) time this ability has resolved this turn$/i.exec(s);
-  const nthHead = /^(?:then )?if this is the (first|second|third) time this ability has resolved this turn, (.+)$/i.exec(s);
+  // Sephiroth, Fabled SOLDIER : « If this is the fourth time this ability has resolved this turn, transform Sephiroth. » (jusqu'au sixième).
+  const nth = /^(.+?) if this is the (first|second|third|fourth|fifth|sixth) time this ability has resolved this turn$/i.exec(s);
+  const nthHead = /^(?:then )?if this is the (first|second|third|fourth|fifth|sixth) time this ability has resolved this turn, (.+)$/i.exec(s);
   if (nth || nthHead) {
     const rank = (nth ? nth[2]! : nthHead![1]!).toLowerCase();
     const body = nth ? nth[1]! : nthHead![2]!;
     const r = parseSpellEffects(`${body.charAt(0).toUpperCase()}${body.slice(1)}.`, cardName);
     if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
-      for (const e of r.effects) result.effects.push({ ...e, ...(rank === "first" ? { ifFirstResolution: true } : { ifNthResolution: rank === "second" ? 2 : 3 }) });
+      for (const e of r.effects) result.effects.push({ ...e, ...(rank === "first" ? { ifFirstResolution: true } : { ifNthResolution: ({ second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 } as Record<string, number>)[rank]! }) });
       return true;
     }
   }

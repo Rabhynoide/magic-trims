@@ -84,6 +84,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     let line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     if (tag) chosenLines.set(line, tag[1]!);
+    // Infini (702.186b) : « ∞ — At the beginning of your upkeep, … » : la capacité n'existe que tant que ce permanent est exploité (« harnessed », 701.64).
+    // Seules les capacités déclenchées sont lues (condition `self harnessed`, vérifiée au déclenchement et à la résolution) ; le reste reste non lu.
+    const infini = /^∞\s*[—–-]\s*(.+)$/.exec(line);
+    if (infini) {
+      const interne = parsePermanentAbilities(infini[1]!, cardName, typeLine);
+      if (interne.unknown.length > 0 || interne.activated.length > 0 || interne.statics.length > 0 || interne.triggers.length === 0) result.unknown.push(line);
+      else for (const t of interne.triggers) result.triggers.push({ ...t, text: line, si: [...(t.si ?? []), { de: "etat", cond: { kind: "self", state: "harnessed" } }] });
+      continue;
+    }
     // Mots-clés simples (Prowess, Exalted, Bushido, Flanking, Soulshift, Storm, Écho), seuls ou dans une liste (« Flying, prowess »).
     {
       const parts = line.split(/,\s*/);

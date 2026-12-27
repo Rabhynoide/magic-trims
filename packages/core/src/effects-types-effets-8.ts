@@ -194,6 +194,15 @@ export type EffectPart8 =
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
   /** Maester Seymour : « Monstrosity X, where X is the number of counters among creatures you control » (`x` : la quantité, lue à la résolution). */
   | { type: "monstrosity"; count: number; x?: Amount }
+  /** The Soul Stone : « Harness ~ » (701.64a) : « si ce permanent n'est pas exploité, il le devient » (active ses capacités « ∞ — »). */
+  | { type: "harness" }
+  /**
+   * Braids, Arisen Nightmare : « each opponent may sacrifice a permanent of their choice that shares a card type with it [le permanent sacrifié par le coût]. For each opponent who doesn't,
+   * that player loses 2 life and you draw a card » : chaque adversaire choisit à son tour (APNAP) ; les sacrifices ont lieu ensemble, puis les pertes de PV et les pioches.
+   */
+  | { type: "sacrificeSharedOpponents"; life: number; draw: number }
+  /** Gwenom : « until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library » ; `lifeForMv` : « If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost ». */
+  | { type: "playTopThisTurn"; lifeForMv?: true }
   /** Helm of the Host : « create a token that's a copy of equipped creature, except the token isn't legendary. That token gains haste. » */
   | { type: "copyEquipped"; nonLegendary: boolean; haste?: boolean }
   /**

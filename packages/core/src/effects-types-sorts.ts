@@ -299,4 +299,6 @@ export type AltPart =
   /** Exiler `count` cartes de son cimetière : le joueur les choisit (Stalwart Valkyrie), ou les `count` du dessus (`top`, Spinning Darkness : « the top three black cards of your graveyard »). */
   | { kind: "exileGraveyard"; count: number; type?: string; color?: string; top?: boolean }
   /** Land Grant : « If you have no land cards in hand, you may reveal your hand » (rien à payer). */
-  | { kind: "revealHand" };
+  | { kind: "revealHand" }
+  /** Warp—{B}, Pay 2 life (Timeline Culler) : points de vie payés avec le coût de mot-clé (119.4 : il faut au moins autant de PV). */
+  | { kind: "life"; amount: number };

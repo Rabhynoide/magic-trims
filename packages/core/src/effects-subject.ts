@@ -208,7 +208,7 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
   // Jetons en nombre propre à chaque joueur (Waiting in the Weeds) : « creates a 1/1 green Cat creature token for each untapped Forest they control ».
-  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?) for each (.+)$`, "i").exec(rest)) && PER_PLAYER.test(m[4]!) && !/ (?:with|that|equal)\b/i.test(m[3]!) && parseToken(m[3]!) && typeof amount(m[1]!) === "number") {
+  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: (?:with|named) [^"]+?)?) for each (.+)$`, "i").exec(rest)) && PER_PLAYER.test(m[4]!) && !/ (?:that|equal)\b|"| with [^"]*\bfor each\b/i.test(m[3]!) && parseToken(m[3]!) && typeof amount(m[1]!) === "number") {
     const c = perPlayerCount(m[4]!);
     if (c && typeof c === "object") return [{ type: "token", count: { ...c, times: amount(m[1]!) as number }, token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
@@ -244,6 +244,12 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // Crackling Doom : « Each opponent sacrifices a creature with the greatest power among creatures that player controls. »
   if (/^sacrifices? a creature (?:with the greatest power among creatures (?:that player|they) controls?|they control with the greatest power)$/i.test(rest) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
     return [{ type: "sacrificeMany", who: who(), count: 1, filter: { ...parsePermanentFilter("creature")!, controller: "you" }, greatestPower: true }];
+  }
+  // Flare of Malice : « Each opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control. »
+  if ((m = /^sacrifices? an? (.+?) with the greatest mana value among (.+?) (?:that player|they) controls?$/i.exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
+    const filter = parsePermanentFilter(m[1]!);
+    const among = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature").replace(/^(creatures|planeswalkers|artifacts|enchantments|lands) and /i, (_, a: string) => `${a.replace(/s$/, "")} or `).replace(/ and (creatures|planeswalkers|artifacts|enchantments|lands)$/i, (_, a: string) => ` or ${a.replace(/s$/, "")}`));
+    if (filter && among) return [{ type: "sacrificeMany", who: who(), count: 1, filter: { ...filter, controller: "you" }, greatestMv: { ...among, controller: "you" } }];
   }
   // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
   if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
