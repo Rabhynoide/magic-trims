@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
+import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -974,4 +974,20 @@ test("table à cinq dans une petite fenêtre : les quatre adversaires sur une ra
     .toBeGreaterThanOrEqual(8);
   expect((await zones.first().locator(".pile").first().boundingBox())!.height).toBeGreaterThan(40);
   await page.screenshot({ path: "e2e-captures/table-a-cinq.png" });
+});
+
+test("main trop pleine en fin de tour : le bouton 1 dit de défausser au lieu d'échouer, puis la touche 1 valide", async () => {
+  appli = await lancer(mainTropPleine());
+  const { page } = appli;
+  await expect(page.getByText("à défausser (0/2)")).toBeVisible();
+  const passer = page.getByTestId("touche-1");
+  await page.screenshot({ path: "e2e-captures/main-trop-pleine.png" });
+  await expect(passer).toBeDisabled();
+  await expect(passer).toContainText("Défausse d'abord 2 cartes");
+  const cartes = page.locator('.hand [data-testid="carte"]');
+  await cartes.nth(0).click();
+  await cartes.nth(1).click();
+  await page.keyboard.press("1");
+  await expect(cartes).toHaveCount(7);
+  await expect(page.locator(".toast")).toHaveCount(0);
 });
