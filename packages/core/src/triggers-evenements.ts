@@ -55,7 +55,7 @@ export type Evenement =
   /** Manabarbs : « a player taps a land for mana » (106.12a). */
   | { ev: "mana"; par: Whose; objet: Objet }
   /** Cockatrice : « ~ blocks or becomes blocked by a non-Wall creature » : `autre` est la créature d'en face ; `lot` : « by one or more … ». */
-  | { ev: "face"; attache?: true; /** L'Anneau : « your Ring-bearer becomes blocked by a creature ». */ porteur?: true; bloque?: true; bloquee?: true; autre: Objet; lot?: true }
+  | { ev: "face"; attache?: true; /** L'Anneau : « your Ring-bearer becomes blocked by a creature ». */ porteur?: true; /** Righteous Indignation : « a creature blocks a black or red creature » : n'importe quelle créature qui correspond bloque `autre`. */ sujet?: Objet; bloque?: true; bloquee?: true; autre: Objet; lot?: true }
   /** Marauding Mako : « you discard one or more cards » (une fois par action) ; Metrognome : « a spell or ability an opponent controls causes you to discard this card » (`soi`, `cause`). */
   | { ev: "defausse"; par: Whose; carte?: PermanentFilter; lot?: true; soi?: true; cause?: "opponent"; premier?: true }
   /** Compost, Sidisi : des cartes sont mises dans un cimetière (`de` : d'où). `quitte` : « leaves an opponent's graveyard ». */
@@ -159,12 +159,24 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
 }
 
 function lireFace(t: string): TriggerCondition | null {
-  const m = /^(~|equipped creature|your ring-bearer) (blocks or becomes blocked by|blocks|becomes blocked by) (.+)$/i.exec(t);
+  // « a creature (with deathtouch) blocks (or becomes blocked by) ~ » (Mirror Shield, Extraction Integrant) : la même rencontre, vue de l'autre côté.
+  const inverse = /^(an? .+?) (blocks|blocks or becomes blocked by|becomes blocked by) (~|equipped creature|enchanted creature)$/i.exec(t);
+  if (inverse) {
+    const verbe = { blocks: "becomes blocked by", "becomes blocked by": "blocks" }[inverse[2]!.toLowerCase()] ?? inverse[2]!;
+    return lireFace(`${inverse[3]!} ${verbe} ${inverse[1]!}`);
+  }
+  const m = /^(~|equipped creature|enchanted creature|your ring-bearer|an? .+?) (blocks or becomes blocked by|blocks|becomes blocked by) (.+)$/i.exec(t);
   if (!m) return null;
-  const o = objet(m[3]!);
+  // Corrosive Ooze : « an equipped creature » est une créature qui porte un Équipement, pas l'hôte de la source.
+  const equipee = /^an equipped creature$/i.test(m[3]!);
+  const o = objet(equipee ? "a creature" : m[3]!);
   if (!o || o.subject || o.another) return null;
+  if (equipee) o.filter = { ...o.filter, equipped: true };
   const quoi = m[2]!.toLowerCase();
-  return evt({ ev: "face", ...(m[1] === "~" ? {} : /^your/i.test(m[1]!) ? { porteur: true } : { attache: true }), ...(quoi.startsWith("blocks") ? { bloque: true } : {}), ...(quoi.includes("becomes") ? { bloquee: true } : {}), autre: sansPluriel(o), ...(o.pluriel ? { lot: true } : {}) });
+  const sujet = /^an? /i.test(m[1]!) ? objet(m[1]!) : undefined;
+  if (sujet === null || sujet?.subject || (sujet && quoi !== "blocks")) return null;
+  const qui = sujet ? { sujet: sansPluriel(sujet) } : m[1] === "~" ? {} : /^your/i.test(m[1]!) ? { porteur: true as const } : { attache: true as const };
+  return evt({ ev: "face", ...qui, ...(quoi.startsWith("blocks") ? { bloque: true } : {}), ...(quoi.includes("becomes") ? { bloquee: true } : {}), autre: sansPluriel(o), ...(o.pluriel ? { lot: true } : {}) });
 }
 
 function lireMarqueurs(t: string): TriggerCondition | null {
@@ -366,6 +378,7 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
     case "mana":
       return event.type === "tapped" && !!event.forMana && joueurOk(g, q.par, moi, event.controllerId) && objetOk(g, q.objet, event.cardId, source);
     case "face": {
+      if (q.sujet) return event.type === "blocks" && objetOk(g, q.sujet, event.cardId, source) && objetOk(g, q.autre, event.attackerId, source);
       const porteur = q.porteur ? g.cards[g.players[moi]?.ring?.bearer ?? ""] : undefined;
       const moiMeme = q.porteur ? (porteur && porteur.controllerId === moi && isRingBearer(g, porteur) ? porteur.instanceId : undefined) : q.attache ? g.cards[source.instanceId]?.attachedTo : source.instanceId;
       if (!moiMeme) return false;
@@ -547,6 +560,8 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
     ability.eventPlayerId = event.controllerId;
   } else if (q.ev === "engage" && event.type === "tapped") {
     carte(event.cardId);
+  } else if (q.ev === "face" && q.sujet) {
+    carte(event.type === "blocks" ? event.cardId : undefined);
   } else if (q.ev === "face") {
     carte(event.type === "blocks" ? event.attackerId : event.type === "blockedBy" ? event.blockerId : undefined);
   } else if (q.ev === "marqueurs" && event.type === "countersPut") {
@@ -569,6 +584,8 @@ export function corpsMalCompris(c: TriggerCondition, effets: Effect[]): boolean 
   if (c.on !== "evenement") return false;
   // Groundchuck & Dirtbag : « Whenever you tap a land for mana, add {G} » est une capacité de mana, qui n'utilise pas la pile (605.4a).
   if (c.quoi.ev === "mana" && effets.some((e) => e.type === "mana" || e.type === "manaAny")) return true;
+  // Righteous Indignation : « the blocking creature » est le bloqueur, l'objet de l'événement ; toute autre désignation serait ambiguë.
+  if (c.quoi.ev === "face" && c.quoi.sujet && !/^(?:pumpEvent)$/.test(effets[0]?.type ?? "")) return true;
   // Arthur, Marigold Knight : « Return that creature … at end of combat » : celle que l'effet vient de mettre en jeu, pas une créature bloquée.
   return c.quoi.ev !== "face" && effets.some((e) => e.type === "toHandAtEndOfCombat");
 }

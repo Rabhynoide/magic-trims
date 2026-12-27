@@ -68,6 +68,9 @@ export function splitPropositions(s: string): string[] | null {
   // Kang Dynasty : « Target creature you control gets +1/+1 until end of turn for each card in your hand and can't be blocked this turn » (deux propositions, même cible).
   const pumpPer = /^((?:up to one )?target .+?) gets ([+-]\d+\/[+-]\d+ until end of turn for each .+?) and can't be blocked this turn$/i.exec(text);
   if (pumpPer) return [`${cap(pumpPer[1]!)} gets ${pumpPer[2]!}.`, "It can't be blocked this turn."];
+  // Vampire Gourmand, Sahagin, Riverfall Mimic : « draw a card and ~ can't be blocked this turn », « put a +1/+1 counter on ~ and it can't be blocked this turn » (la source).
+  const imblocable = /^((?!.*\b(?:target|may|unless|each|gets?|gains?)\b).+?) and (~|it|this creature|(?=can't))( ?can't be blocked this turn)$/i.exec(text);
+  if (imblocable && (/^(?:~|this creature)$/i.test(imblocable[2]!) || /(?:~|this (?:creature|artifact))/i.test(imblocable[1]!))) return [`${cap(imblocable[1]!)}.`, "~ can't be blocked this turn."];
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
   // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».

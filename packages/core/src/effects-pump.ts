@@ -140,9 +140,9 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
     const e = base?.length === 1 ? base[0]! : null;
     return e?.type === "pumpTarget" ? [{ ...e, keywords: [...e.keywords, ALL_MUST_BLOCK] }] : null;
   }
-  const duty = /^(.+?) (can't (?:attack|block)(?: or block)?(?: (?:this creature|~))?|can't be blocked(?= until your next turn$)|can't be blocked by [^.,"]+?|can't be blocked except by [^.,"]+?|must be blocked|blocks?|can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures)|attacks?)(?: this turn| until your next turn)(?: if able)?$/i.exec(s);
+  const duty = /^(.+?) (can't (?:attack|block)(?: or block)?(?: (?:this creature|~))?|can't be blocked(?= until your next turn$)|(?<=^(?:up to )?(?:two|three) target [^,]*)can't be blocked(?= this turn$)|can't be blocked by [^.,"]+?|can't be blocked except by [^.,"]+?|must be blocked|blocks?|can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures)|attacks?)(?: this turn| until your next turn)(?: if able)?$/i.exec(s);
   // Rhonas's Stalwart : « ~ gets +1/+1 until end of turn and can't be blocked by creatures with power 2 or less this turn » est une seule phrase de bonus, pas une restriction seule.
-  if (duty && !/\bgets?\b/i.test(duty[1]!) && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!) && (!/^(?:attacks?|blocks?|must be blocked)$/i.test(duty[2]!) || /if able$/i.test(s))) {
+  if (duty && !/\bgets?\b/i.test(duty[1]!) && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!.replace(/ with toughness greater than its power$/i, "")) && (!/^(?:attacks?|blocks?|must be blocked)$/i.test(duty[2]!) || /if able$/i.test(s))) {
     const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
     const nextT = /until your next turn$/i.test(s);
     const rest = duty[2]!.toLowerCase().replace(/ (?:this creature|~)$/, " this creature").replace(/^(attack|block)$/, "$1s");

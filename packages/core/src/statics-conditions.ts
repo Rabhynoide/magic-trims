@@ -62,7 +62,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
   if ((m = /^an opponent (?:was|has been) dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   // Goblin Cohort, Silburlind Snapper : « you've cast a creature spell this turn », « … a noncreature spell this turn ».
-  if ((m = /^you(?:'ve| have) cast an? ((?:non)?creature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) {
+  if ((m = /^you(?:'ve| have) cast an? ((?:non)?creature|artifact|enchantment|instant|sorcery|historic) spell this turn$/i.exec(t))) {
     const count = parseCount(`${m[1]!.toLowerCase()} spells you've cast this turn`);
     if (count) return { kind: "count", count, min: 1 };
   }
@@ -506,6 +506,13 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return !!source.impending;
         case "attacking":
           return !!g.combat?.attackers[source.instanceId];
+        case "blocked":
+          return !!g.combat?.attackers[source.instanceId] && g.combat.blocked.includes(source.instanceId);
+        case "blocking":
+          return !!(g.combat?.blockers[source.instanceId] || g.combat?.formerBlockers?.[source.instanceId]);
+        case "blockedThisTurn":
+        case "didBlockThisTurn":
+          return g.journalTour?.turn === g.turn.number && g.journalTour.faits.some((f) => f.k === "bloque" && (cond.state === "blockedThisTurn" ? f.face?.id : f.id) === source.instanceId);
         case "attackingAlone":
           return !!g.combat?.attackers[source.instanceId] && Object.keys(g.combat.attackers).length === 1;
         case "tapped":

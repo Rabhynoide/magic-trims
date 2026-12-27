@@ -192,7 +192,7 @@ export type Quantity =
   /** `of` : Corpse Augur, « in target player's graveyard » (n° de la cible joueur) ; sinon le cimetière du lanceur. */
   | { graveyard: { types: string[]; notTypes: string[]; of?: number } }
   /** Rampage-like : « for each creature blocking it [beyond the first] » (Elvish Berserker, Hunding Gjornersen) : les bloqueurs de la source. */
-  | { blockingSelf: true; beyondFirst?: boolean }
+  | { blockingSelf: true; beyondFirst?: boolean; /** Berserk Murlodont : les bloqueurs de la créature de l'événement. */ evenement?: true }
   /** Guardian of the Gateless : « for each creature it's blocking » : les attaquants que bloque la source. */
   | { blockedBySelf: true }
   /**

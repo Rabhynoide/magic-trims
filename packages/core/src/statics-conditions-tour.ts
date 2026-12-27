@@ -170,6 +170,11 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if (/^~ attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
   // Clockwork Steed, Kjeldoran Home Guard : « At end of combat, if ~ attacked or blocked this combat, … » (le combat en cours).
   if (/^~ attacked or blocked this combat$/i.test(t)) return { kind: "self", state: "attackedOrBlockedThisCombat" };
+  if (/^(?:~|it) attacked or blocked this turn$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "attackedThisTurn" }, { kind: "self", state: "didBlockThisTurn" }] };
+  if (/^~ is blocked$/i.test(t)) return { kind: "self", state: "blocked" };
+  if (/^~ is attacking or blocking$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "attacking" }, { kind: "self", state: "blocking" }] };
+  if (/^(?:~|it) (?:was|wasn't) blocking$/i.test(t)) return /wasn't/i.test(t) ? { kind: "not", cond: { kind: "self", state: "blocking" } } : { kind: "self", state: "blocking" };
+  if (/^(?:~|it) was blocked this turn$/i.test(t)) return { kind: "self", state: "blockedThisTurn" };
   if (/^~ attacked this combat$/i.test(t)) return { kind: "self", state: "attackedThisCombat" };
   if (/^~ didn't enter(?: the battlefield)? this turn$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "enteredThisTurn" } };
   if ((m = /^~ is(n't| not)? (renowned|suspected)$/i.exec(t))) {
@@ -239,7 +244,7 @@ export function comptJournal(g: GameState, c: Journal, source: CardInstance): nu
   return total;
 }
 
-function faitCorrespond(f: FaitDuTour, filtre: PermanentFilter): boolean {
+export function faitCorrespond(f: FaitDuTour, filtre: PermanentFilter): boolean {
   if (filtre.anyOf) {
     const { anyOf, types: _t, ...reste } = filtre;
     return anyOf.some((x) => faitCorrespond(f, { ...reste, ...x }));

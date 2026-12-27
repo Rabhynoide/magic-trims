@@ -1,6 +1,7 @@
 /** Lecture des filtres de permanents et des listes de types (« creature or land you control »). */
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, DigPick, PermanentFilter, TargetSpec } from "./effects-types.js";
+import { libelleLien, lireLienDeBlocage } from "./face-a-face.js";
 import { libelleSeuil } from "./effects-types-filtres.js";
 import { RE_EPHEMERE_RITUEL_MIN } from "./motifs-types.js";
 
@@ -498,6 +499,18 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const avec = ({ it: "event", "that creature": "event", "~": "source", "this creature": "source", "enchanted creature": "hote", "equipped creature": "hote", "the sacrificed creature": "sacrifiee" } as const)[partage[1]!.toLowerCase() as "it"];
     return inner && !inner.partage && !inner.chosenType ? { ...inner, partage: { avec } } : null;
   }
+  const lie = lireLienDeBlocage(text, parsePermanentFilter);
+  if (lie) {
+    const inner = parsePermanentFilter(lie.reste);
+    return inner && !inner.face && !inner.anyOf && !inner.state && inner.types.includes("creature") ? { ...inner, face: lie.lien } : null;
+  }
+  // « that creature », « both creatures » d'un déclencheur, réécrits par `lecteurs/face-a-face.ts`.
+  const enQuestion = /^(?:(.+) attached to )?(both )?creatures? in question$/i.exec(text.trim());
+  if (enQuestion) {
+    if (!enQuestion[1]) return { types: ["creature"], notTypes: [], objets: enQuestion[2] ? ["event", "source"] : ["event"] };
+    const inner = enQuestion[2] ? null : parsePermanentFilter(enQuestion[1]);
+    return inner && { ...inner, attacheA: "event" };
+  }
   // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
   text = text.replace(/^(White|Blue|Black|Red|Green|Colorless) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
   const core = parsePermanentFilterCore(text);
@@ -615,7 +628,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     return inner && !inner.controller ? { ...inner, controllerCombatDamagedBy: { subtype: singularSubtypeName(hurtBy[3]!), min: NUMBERS[hurtBy[2]!.toLowerCase()]! } } : null;
   }
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».
-  const dmg = /^(.+?) that was dealt damage this turn$/i.exec(t);
+  const dmg = /^(.+?) that (?:was|has been) dealt damage this turn$/i.exec(t);
   if (dmg) {
     const inner = parsePermanentFilter(dmg[1]!);
     return inner && !inner.damagedThisTurn ? { ...inner, damagedThisTurn: true } : null;
@@ -640,6 +653,19 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   if (/^enchanted creatures(?: (?:you|your opponents) control)?$/i.test(t)) {
     const inner = parsePermanentFilter(t.replace(/^enchanted /i, ""));
     return inner ? { ...inner, enchanted: true } : null;
+  }
+  // Surge of Righteousness : « black or red creature that's attacking or blocking » ; Trap Runner : « unblocked attacking creature » ; General Jarkeld : « blocked attacking creature ».
+  const auCombat = /^(.+?) that(?:'s| is| are) (attacking or blocking|attacking|blocking)$/i.exec(t) ?? /^()(unblocked|blocked) attacking creatures?$/i.exec(t);
+  if (auCombat) {
+    const inner = parsePermanentFilter(auCombat[1] || "creature");
+    const etat = auCombat[2]!.toLowerCase();
+    return inner && !inner.state ? { ...inner, state: (etat === "attacking or blocking" ? "attackingOrBlocking" : etat) as PermanentFilter["state"] } : null;
+  }
+  // Beastmaster's Magemark : « creature you control that's enchanted ».
+  const enchantee = /^(.+?) that(?:'s| is| are) enchanted$/i.exec(t);
+  if (enchantee) {
+    const inner = parsePermanentFilter(enchantee[1]!);
+    return inner && inner.enchanted === undefined ? { ...inner, enchanted: true } : null;
   }
   // Winds of Rath : « creatures that aren't enchanted ».
   const ench = /^(.+?) that (aren't|are not|isn't|is not) enchanted$/i.exec(t);
@@ -686,7 +712,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     return inner && !inner.colored ? { ...inner, colored: true } : null;
   }
   // Skyclave Apparition : « nonland, nontoken permanent you don't control » : deux adjectifs séparés par une virgule.
-  const twoAdj = /^(non[a-z]+), (nontoken|non[a-z]+) (.+)$/i.exec(t);
+  const twoAdj = /^(non[a-z]+), (nontoken|non[a-z]+|non-[A-Z][a-z]+) (.+)$/i.exec(t);
   if (twoAdj) return parsePermanentFilter(`${twoAdj[2]} ${twoAdj[1]} ${twoAdj[3]}`);
   // « nontoken creature you control », « multicolored permanent », « colorless creature », « historic permanent », « basic land you control ».
   // Sunstone : « snow land » ; Rime Tender : « snow permanent » (supertype Snow, 205.4a).
@@ -779,6 +805,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notTypes.length > 0) label += ` ${f.notTypes.map((t) => (t === "basic" ? "non de base" : `non-${labels[t] ?? t}`)).join(", ")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)", blocked: " bloqué(e)" }[f.state];
+  if (f.face) label += libelleLien(f.face);
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
   if (f.controllerCombatDamagedBy) label += ` d'un joueur blessé au combat par ${f.controllerCombatDamagedBy.min} ${f.controllerCombatDamagedBy.subtype} ou plus ce tour`;
   if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;

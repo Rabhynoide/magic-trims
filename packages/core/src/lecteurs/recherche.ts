@@ -69,9 +69,9 @@ export function lireRecherche(c: Lecture): boolean {
     followUps.push(/^if you do, draw that many cards$/i);
     return true;
   }
-  if ((m = /^(?:(each player|that opponent|that player|each opponent) discards|discard) (?:all the cards in )?(?:their|your) hand$/i.exec(s))) {
+  if ((m = /^(?:(each player|that opponent|that player|each opponent|defending player) discards|discard) (?:all the cards in )?(?:their|your) hand$/i.exec(s))) {
     const next = /^(?:then )?draws? that many cards(?: (minus|plus) (one|two|three))?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
-    const who = !m[1] ? "you" : /^each player/i.test(m[1]) ? "all" : /^each opponent/i.test(m[1]) ? "opponents" : "event";
+    const who = !m[1] ? "you" : /^each player/i.test(m[1]) ? "all" : /^each opponent/i.test(m[1]) ? "opponents" : /^defending/i.test(m[1]) ? "defending" : "event";
     if (next) {
       const n = { one: 1, two: 2, three: 3 }[(next[2] ?? "").toLowerCase() as "one"] ?? 0;
       result.effects.push({ type: "discardHandDraw", who, minus: next[1]?.toLowerCase() === "plus" ? -n : n });

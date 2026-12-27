@@ -102,7 +102,7 @@ export type EffectPart5 =
   | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
   /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
-  | { type: "regenerate"; target?: number }
+  | { type: "regenerate"; target?: number; /** Duskworker : « regenerate it » : la créature de l'événement. */ event?: true }
   /** « tap ~ ». */
   | { type: "tapSelf" }
   /** « Tap target creature » (Dispatch). */

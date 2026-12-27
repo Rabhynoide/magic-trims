@@ -61,7 +61,7 @@ export interface CardData {
 /** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
 export interface FaitDuTour {
   /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
-  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats";
+  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque";
   /** Le joueur : contrôleur du permanent, propriétaire de la carte, ou auteur de l'action. */
   p?: PlayerId;
   prop?: PlayerId;
@@ -78,6 +78,9 @@ export interface FaitDuTour {
   jeton?: true;
   cache?: true;
   vers?: Zone;
+  /** Blocage (`bloque`) : `id` est le bloqueur, `face` l'attaquant bloqué, `combat` le numéro du combat dans le tour. */
+  face?: FaitDuTour;
+  combat?: number;
   /** Nombre de faits identiques (1 si absent). */
   n?: number;
 }

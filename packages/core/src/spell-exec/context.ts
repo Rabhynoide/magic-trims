@@ -422,7 +422,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         if ("blockingSelf" in q) {
           // Les bloqueurs encore sur le champ de bataille au moment de la résolution (608.2h).
-          const n = self ? blockersOf(g.combat, self.instanceId).filter((b) => g.cards[b]?.zone === "battlefield").length : 0;
+          const bloquee = q.evenement ? ability?.eventCardId : self?.instanceId;
+          const n = bloquee ? blockersOf(g.combat, bloquee).filter((b) => g.cards[b]?.zone === "battlefield").length : 0;
           return q.beyondFirst ? Math.max(0, n - 1) : n;
         }
         // Guardian of the Gateless : « for each creature it's blocking » (les attaquants encore au combat, à la résolution).
