@@ -95,7 +95,7 @@ export function OnlineTables(props: { community: Community; campagne?: boolean }
           Actualiser
         </button>
       </div>
-      {error && <p className="hint">Liste indisponible ({error}).</p>}
+      {error && <p className="hint">Liste indisponible. {error}</p>}
       {versionProblem && <p className="hint" data-testid="tables-version">{versionProblem}</p>}
       {!versionProblem && maintenance && <p className="hint" data-testid="tables-maintenance">{maintenance}</p>}
       {!error && data && visible.length === 0 && <p className="hint">Aucune table ouverte pour le moment.</p>}
