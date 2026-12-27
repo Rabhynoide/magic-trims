@@ -737,6 +737,8 @@ test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas
   await expect(page.getByTestId("replays-locaux")).toContainText("Alice (Alice Commander)");
   await page.getByTestId("replay-local").first().click();
   await expect(page.getByTestId("replay")).toBeVisible();
+  // Un replay se regarde : aucune commande de jeu sur les panneaux des joueurs.
+  await expect(page.getByRole("button", { name: "aider" })).toHaveCount(0);
   const position = page.getByTestId("replay-position");
   await expect(position).toHaveAttribute("data-total", String(journal.actions.filter((a) => a.refused === undefined).length));
   await expect(position).toHaveAttribute("data-etape", "0");

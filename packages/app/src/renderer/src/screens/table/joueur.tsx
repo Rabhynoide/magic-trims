@@ -253,7 +253,7 @@ export function PlayerArea(props: {
             aide de {view.players[p.assistOffer.from]?.name} : {"{"}{p.assistOffer.amount}{"}"}
           </span>
         )}
-        {!isMe && (
+        {!isMe && !view.spectator && !view.outcome.winners && (
           <button
             className="link small"
             title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
