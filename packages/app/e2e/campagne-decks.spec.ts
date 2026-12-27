@@ -40,8 +40,12 @@ async function fauxServeur(app: ElectronApplication): Promise<() => Promise<{ na
       return ok({ applied: true, updatedAt: deck.updatedAt });
     });
     ipcMain.removeHandler("cards:searchPage");
-    ipcMain.handle("cards:searchPage", (_e, r: { query: string }) => {
-      const cards = r.query.includes("is:commander") ? cartes.slice(0, 1) : cartes;
+    ipcMain.handle("cards:searchPage", async (_e, r: { query: string }) => {
+      // Comme Scryfall : seulement les cartes dont le nom contient les mots cherchés.
+      const mots = [...r.query.toLowerCase().matchAll(/name:"?([^"\s]+)/g)].map((m) => m[1]!);
+      const cards = cartes.filter((c, i) => (i === 0 || !r.query.includes("is:commander")) && mots.every((m) => c.name.toLowerCase().includes(m)));
+      // Réponse lente : l'écran ne doit pas garder les cartes de la recherche précédente en attendant.
+      if (mots.includes("elv")) await new Promise((fini) => setTimeout(fini, 2000));
       return { cards, total: cards.length, more: false };
     });
     // Cartes de la collection de l'éditeur (face avant en minuscules, sans édition).
@@ -71,6 +75,7 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   // Autres cartes : Elvish Mystic n'est pas possédée, elle est masquée puis refusée.
   await page.getByTestId("recherche-texte").fill("elv");
   await expect(resultat(page, "Llanowar Elves")).toBeVisible();
+  await expect(resultat(page, "Marwyn, the Nurturer")).toHaveCount(0, { timeout: 800 });
   await expect(resultat(page, "Elvish Mystic")).toHaveCount(0);
   await expect(page.getByTestId("recherche-etat")).toContainText("1 carte de ta collection");
   await page.getByTestId("recherche-collection").uncheck();

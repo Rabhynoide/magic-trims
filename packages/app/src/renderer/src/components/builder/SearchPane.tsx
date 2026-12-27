@@ -33,7 +33,8 @@ const TYPING_MS = 450;
 /** Cartes montrées à la fois : leurs traductions sont demandées au fil du défilement. */
 const STEP = 30;
 
-type Results = { cards: CardData[]; total: number; page: number; more: boolean };
+/** `query` : recherche qui a donné ces cartes. */
+type Results = { query: string; cards: CardData[]; total: number; page: number; more: boolean };
 
 /** Colonne de recherche : filtres, résultats avec ce que le moteur gère, ajout au deck d'un clic ou en glissant. */
 export function SearchPane(props: {
@@ -102,7 +103,7 @@ export function SearchPane(props: {
     try {
       const r = await api.searchCardsPage({ query, order, page, ...(filters.text.trim() ? { lang: localizer.lang } : {}) });
       if (id !== asked.current) return;
-      setResults((old) => ({ cards: page > 1 && old ? [...old.cards, ...r.cards] : r.cards, total: page > 1 && old ? old.total : r.total, page, more: r.more }));
+      setResults((old) => ({ query, cards: page > 1 && old ? [...old.cards, ...r.cards] : r.cards, total: page > 1 && old ? old.total : r.total, page, more: r.more }));
     } catch (err) {
       if (id === asked.current) setError(`Scryfall ne répond pas : ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -123,13 +124,13 @@ export function SearchPane(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, order, locale, complement]);
 
-  /** Cartes possédées trouvées par Scryfall seulement (nom traduit). */
+  /** Cartes possédées trouvées par Scryfall seulement (nom traduit) ; jamais celles de la recherche précédente. */
   const manquees = (deja: CardData[] | null, autres: CardData[] | undefined) => {
     if (!complement || !deja || !autres) return [];
     const vues = new Set(deja.map((c) => c.oracleId));
     return autres.filter((c) => isOwned(c) && !vues.has(c.oracleId));
   };
-  const cards = useMemo(() => (locale ? (query ? [...(trouvees ?? []), ...manquees(trouvees, results?.cards)] : []) : (results?.cards ?? [])), [locale, complement, query, trouvees, results]);
+  const cards = useMemo(() => (locale ? (query ? [...(trouvees ?? []), ...manquees(trouvees, results?.query === query ? results.cards : undefined)] : []) : (results?.cards ?? [])), [locale, complement, query, trouvees, results]);
   const supportFor = useSupports(cards);
   const supported = props.onlyFull ? cards.filter((c) => (supportFor(c)?.level ?? "full") === "full") : cards;
   const kept = owned !== null && onlyOwned ? supported.filter(isOwned) : supported;
