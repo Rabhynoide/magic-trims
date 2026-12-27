@@ -2572,19 +2572,6 @@ button.hand-count {
 .home-tabs {
   margin-bottom: 12px;
 }
-.history-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 8px 0;
-}
-.history-winner {
-  color: var(--accent-strong);
-}
-.history-table td {
-  vertical-align: top;
-}
-
 /* Carte jouable ou activable : contour lumineux (le moteur accepterait l'action maintenant). */
 .card.playable {
   border-radius: 6px;
@@ -3401,13 +3388,6 @@ button.hand-count {
 .end-recap ul {
   margin: 0;
   padding-left: 1.1rem;
-}
-.history-decks,
-.history-recap {
-  margin: 0.5rem 0;
-}
-.history-recap {
-  font-size: 0.85rem;
 }
 
 /* Table « deck aléatoire pour tous » */

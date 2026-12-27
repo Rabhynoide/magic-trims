@@ -56,6 +56,7 @@ const api: MagicApi = {
     },
     campagneEtat: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "etat" }),
     campagneClassement: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "classement" }),
+    campagneHistorique: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "historique" }),
     campagneCollection: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "collection" }),
     campagneBoutique: (conn) => ipcRenderer.invoke("central:campagne", conn, { type: "boutique" }),
     campagneDepart: (conn, opId, preconId) => ipcRenderer.invoke("central:campagne", conn, { type: "depart", opId, preconId }),

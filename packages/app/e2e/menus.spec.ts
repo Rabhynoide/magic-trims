@@ -809,7 +809,7 @@ test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas
   appli = await lancerAccueil({}, { "logs-parties-bots/partie-bots-2026-12-18-21-40-00-e2e-repl-interrompue.json": JSON.stringify(journal) });
   const { page } = appli;
   await page.getByTestId("onglet-historique").click();
-  await expect(page.getByTestId("replays-locaux")).toContainText("Alice (Alice Commander)");
+  await expect(page.getByTestId("replays-locaux")).toContainText("Alice Commander");
   await page.getByTestId("replay-local").first().click();
   await expect(page.getByTestId("replay")).toBeVisible();
   // Un replay se regarde : aucune commande de jeu sur les panneaux des joueurs.

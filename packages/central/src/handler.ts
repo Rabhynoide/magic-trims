@@ -365,6 +365,7 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         });
         return json(200, { joueurs: prog.classement(membres, account) });
       }
+      if (path === "/api/campagne/historique" && method === "GET") return json(200, { games: store.listCampaignGames(groupId, account) });
       if (path === "/api/campagne/collection" && method === "GET") return json(200, { cartes: prog.collection(account) });
       if (path === "/api/campagne/mouvements" && method === "GET") return json(200, { mouvements: prog.mouvements(account) });
       if (path === "/api/campagne/boutique" && method === "GET") return json(200, prog.catalogue());

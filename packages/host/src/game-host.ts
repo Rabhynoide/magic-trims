@@ -1674,7 +1674,8 @@ export class GameHost {
     if (this.players.some((p) => p.isBot)) {
       this.flushBotGame();
       record.reported = true;
-      return;
+      // Campagne : la partie contre des bots rapporte des pièces, elle entre donc dans l'historique de Campagne.
+      if (!this.config.campagne) return;
     }
     if (!this.options.onGameOver) return;
     record.reported = true;
@@ -1708,6 +1709,8 @@ export class GameHost {
     const summary: GameSummary = {
       id: this.gameId,
       mode: game.settings.mode,
+      ...(this.config.campagne ? { campagne: true } : {}),
+      ...(this.players.some((p) => p.isBot) ? { bots: true } : {}),
       startedAt: endedAt - durationMs,
       endedAt,
       durationMs,
@@ -1719,6 +1722,8 @@ export class GameHost {
           commanders: p.deck?.commanders.map((c) => c.name) ?? [],
           winner: outcome?.winners?.includes(p.id) ?? false,
           ...(eliminated ? { eliminated } : {}),
+          ...(p.isBot ? { bot: true } : {}),
+          ...(this.config.campagne && p.account ? { member: p.account } : {}),
         };
       }),
       winners: (outcome?.winners ?? []).map((id) => names.get(id) ?? id),

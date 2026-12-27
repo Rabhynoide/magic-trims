@@ -10,7 +10,7 @@ Un conteneur Docker chez le user (Proxmox, Portainer, derrière BunkerWeb) : `ht
 - Le serveur ne fait jamais réfléchir les bots : l'appli du créateur (sinon du premier joueur connecté) les pilote avec seulement ce que le bot voit (`botStateFor`).
 - Joueur déconnecté plus de 30 s : vote « attendre » (nouveau vote 5 min plus tard) ou « terminer ».
 - Jamais de mise à jour qui coupe une partie : nouvelle version → plus de nouvelle table, puis Watchtower après la dernière partie.
-- Les parties contre des bots ne vont jamais dans l'historique ; seule une partie finie entre vrais joueurs y entre (une fois).
+- Historique : en Partie libre, seule une partie finie entre vrais joueurs y entre (une fois) ; les parties contre des bots restent sur le PC. En Campagne, toute partie finie y entre, bots compris (non annoncée sur Discord) : `GET /api/campagne/historique`, avec les pièces gagnées par le demandeur ; `GET /api/games` ne renvoie pas les parties à bots, pour les applis plus anciennes.
 
 ## Code
 
