@@ -464,7 +464,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // Seulement le cas simple « each other creature you control » (aucun autre critère à vérifier sur la créature qui reçoit le bonus).
       if (f?.others && f.whose === "you" && f.types?.length === 1 && f.types[0] === "creature" && Object.keys(f).every((k) => ["types", "whose", "others", "notTypes"].includes(k)) && ability && pumped.instanceId !== ability.sourceId && pumped.controllerId === caster.id && isCreature(g, pumped)) xv = Math.max(0, xv - 1);
       const dPower = effect.power + (effect.x?.power ? xv : 0);
-      const dToughness = effect.toughness + (effect.x?.toughness ? xv : 0);
+      const dToughness = effect.toughness + (effect.x?.toughness ? (effect.x.toughnessOpposite ? -xv : xv) : 0);
       addPtBoost(g, pumped, dPower, dToughness);
       const keywords = effect.chooseKeyword
         ? [askReplacementChoice(caster.id, `${sourceName} : choisis une capacité`, effect.chooseKeyword.map((k) => ({ id: k, label: KEYWORD_HELP[k]?.name ?? k })), effect.chooseKeyword[0]!)]
@@ -518,7 +518,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const c of pumped) {
         if (!c || c.zone !== "battlefield") continue;
         const power = effect.doubler ? creatureStats(g, c).power : effect.power + (effect.x?.power ? x : 0);
-        const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
+        const toughness = effect.toughness + (effect.x?.toughness ? (effect.x.toughnessOpposite ? -x : x) : 0);
         if (power || toughness) {
           addPtBoost(g, c, power, toughness);
         }

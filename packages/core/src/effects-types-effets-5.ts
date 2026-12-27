@@ -50,7 +50,7 @@ export type EffectPart5 =
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
   /** `each` : « any number of target creatures each get +1/+1 … » (Desperate Stand) : toutes les cibles à partir de `target` (spécification `anyNumber`). */
-  | { type: "pumpTarget"; target: number; /** « Double the power of target creature » : la force à la résolution, négative comprise (701.10c). */ doubler?: boolean; /** « gains your choice of … » : choisi à la résolution. */ chooseKeyword?: string[]; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
+  | { type: "pumpTarget"; target: number; /** « Double the power of target creature » : la force à la résolution, négative comprise (701.10c). */ doubler?: boolean; /** « gains your choice of … » : choisi à la résolution. */ chooseKeyword?: string[]; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean; /** « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité. */ toughnessOpposite?: true }; each?: boolean }
   /** « Creatures you control gain lifelink until end of turn. » */
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
@@ -105,7 +105,7 @@ export type EffectPart5 =
   | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[]; destroy?: boolean }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
   /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
-  | { type: "regenerate"; target?: number; /** Duskworker : « regenerate it » : la créature de l'événement. */ event?: true }
+  | { type: "regenerate"; target?: number; /** Wrap in Vigor : « Regenerate each creature you control » (701.19 : un bouclier par permanent du groupe). */ filter?: PermanentFilter; /** Duskworker : « regenerate it » : la créature de l'événement. */ event?: true }
   /** « tap ~ ». */
   | { type: "tapSelf" }
   /** « Tap target creature » (Dispatch). */
@@ -150,7 +150,7 @@ export type EffectPart5 =
   /** Redemption Arc : « Exile enchanted creature », « Destroy enchanted creature » ; Watery Grasp : « Enchanted creature's owner shuffles it into their library » (le permanent auquel la source est, ou était, attachée : 608.2h). */
   | { type: "removeAttached"; action: "exile" | "destroy" | "shuffle" }
   /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */
-  | { type: "pumpAttached"; /** L'hôte de l'Aura ou de l'Équipement (Firebreathing, Demonspine Whip) ; mêmes champs que `pumpSelf`. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
+  | { type: "pumpAttached"; /** L'hôte de l'Aura ou de l'Équipement (Firebreathing, Demonspine Whip) ; mêmes champs que `pumpSelf`. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean; /** « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité. */ toughnessOpposite?: true } }
   /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
   | { type: "crewed" }
   /**

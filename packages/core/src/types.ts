@@ -815,6 +815,8 @@ export interface LastKnown {
 }
 
 export interface StackAbility {
+  /** Capacité de loyauté (son coût comporte de la loyauté) : Verdant Command, « counter target loyalty ability of a planeswalker ». */
+  loyalty?: true;
   /** Le coût a retiré des marqueurs de la source (« Remove all … counters from ~ ») : leur nombre est `xValue` (« removed this way »). */
   removedByCost?: boolean;
   /** Le coût supplémentaire facultatif de la source a été payé (`CardInstance.extraPaid`), noté au déclenchement : vrai même si elle a quitté le champ de bataille depuis (608.2h). */

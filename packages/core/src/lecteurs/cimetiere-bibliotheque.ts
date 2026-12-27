@@ -189,12 +189,12 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   // Ghouls' Night Out : « For each player, choose a creature card in that player's graveyard. Put those cards onto the battlefield under your control.
   // They're black Zombies in addition to their other colors and types and they gain decayed. »
   if (
-    (m = /^for each player, choose an? (creature|artifact|enchantment|land|planeswalker) card in that player's graveyard$/i.exec(s)) &&
+    (m = /^for each player, choose an? ((?:creature|artifact|enchantment|land|planeswalker)(?: or (?:creature|artifact|enchantment|land|planeswalker))*) card in that player's graveyard$/i.exec(s)) &&
     /^put those cards onto the battlefield under your control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
   ) {
     const rest = /^they're (white|blue|black|red|green) ([A-Z][a-z]+?)s? in addition to their other colors and types and they gain (decayed|haste|flying|menace)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "");
     const color = rest ? { white: "W", blue: "U", black: "B", red: "R", green: "G" }[rest[1]!.toLowerCase() as "white"] : undefined;
-    result.effects.push({ type: "reanimateEachPlayer", types: [m[1]!.toLowerCase()], colors: color ? [color] : [], creatureTypes: rest ? [rest[2]!] : [], keywords: rest ? [rest[3]!.toLowerCase()] : [] });
+    result.effects.push({ type: "reanimateEachPlayer", types: m[1]!.toLowerCase().split(" or "), colors: color ? [color] : [], creatureTypes: rest ? [rest[2]!] : [], keywords: rest ? [rest[3]!.toLowerCase()] : [] });
     followUps.push(/^put those cards onto the battlefield under your control$/i);
     if (rest) followUps.push(/^they're .+ in addition to their other colors and types and they gain (?:decayed|haste|flying|menace)$/i);
     return true;

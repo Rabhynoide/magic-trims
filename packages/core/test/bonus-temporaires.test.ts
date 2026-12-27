@@ -94,8 +94,13 @@ describe("Bonus temporaires : lecture", () => {
     expect(effectsOf("~ gets +1/+1 until end of turn for each creature blocking it beyond the first.").effects).toEqual([{ type: "rampage", n: 1 }]);
   });
 
+  it("« -X/+X » et « +X/-X » : l'endurance reçoit l'opposé de la quantité (Chatterfang)", () => {
+    expect(effectsOf("Target creature gets +X/-X until end of turn.").effects).toMatchObject([{ type: "pumpTarget", x: { amount: "X", power: true, toughness: true, toughnessOpposite: true } }]);
+    expect(effectsOf("Target creature gets -X/+X until end of turn.").effects).toMatchObject([{ type: "pumpTarget", x: { amount: "-X", toughnessOpposite: true } }]);
+  });
+
   it("une phrase non lue n'ajoute aucune cible", () => {
-    const r = effectsOf("Target creature gets -X/+X until end of turn.");
+    const r = effectsOf("Target creature gets +X/+Y until end of turn.");
     expect(r.unknown).toHaveLength(1);
     expect(r.targets).toEqual([]);
   });

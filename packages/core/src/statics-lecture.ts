@@ -968,6 +968,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const known = (n: string) => /^(?:Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard)$/.test(n);
     if ((of === "artifact" || known(of)) && (named ? known(named) : /^\d+\/\d+ .+ token(?: with .+)?$/.test(text))) return { kind: "tokenExtra", of, token: named ?? text, ...(named ? { named: true } : {}) };
   }
+  // Chatterfang, Squirrel General : « If one or more tokens would be created under your control, those tokens plus that many 1/1 green Squirrel creature tokens are created instead. »
+  if ((m = /^if one or more tokens would be created under your control, those tokens plus that many (\d+\/\d+ (?:white|blue|black|red|green|colorless) [A-Z][a-z]+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenExtra", of: "any", token: m[1]!.replace(/tokens\b/, "token"), perToken: true };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library$/i.test(l)) return { kind: "preventDamage", combat: true, bySelf: true, toCreatures: true, shuffleTarget: true };
@@ -1650,6 +1652,13 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^affinity for ((?:historic |snow )?\w+)$/i.exec(l))) {
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
+  }
+  // Witherbloom, the Balancer : « Instant and sorcery spells you cast have affinity for creatures. » : chaque sort de ces types coûte {1} de moins par créature
+  // que l'on contrôle (702.41a : l'affinité réduit le coût total ; le sort la possède tant qu'il est lancé).
+  if ((m = /^((?:artifact|creature|enchantment|instant|sorcery|planeswalker|land)(?:,? (?:and|or) (?:artifact|creature|enchantment|instant|sorcery|planeswalker))*) spells you cast have affinity for ((?:historic |snow )?\w+)$/i.exec(l))) {
+    const filter = parsePermanentSubject(`${m[2]!} you control`);
+    const types = m[1]!.toLowerCase().split(/,? (?:and|or) /);
+    return filter ? { kind: "costReduction", amount: 1, colors: [], types, notTypes: [], per: { kind: "permanents", filter } } : null;
   }
   // Strive (702.xx) : « costs {2}{B} more to cast for each target beyond the first » (avant le « for each » général).
   if ((m = /^(?:strive — )?~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };

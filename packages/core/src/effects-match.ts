@@ -597,7 +597,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       if (!only || (only.kind === "card" && g.cards[only.id]?.zone !== "battlefield")) return false;
     }
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
-    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
+    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.loyalty && !card.ability.loyalty) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;

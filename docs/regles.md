@@ -63,6 +63,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Nekusar, the Mindrazer (cartes simples : Winds of Change, Wheel and Deal, Razorkin Needlehead, Kederekt Parasite, Valgavoth, Ob Nixilis, Crawlspace, Snapcaster Mage…) | `docs/regles/deck-nekusar-simples.md` | 10 |
 | Deck Kaalia of the Vast (cartes simples : Master of Cruelties, Kaya's Guile, Dawn Charm, Crackling Doom, Geode Golem, Sephara…) | `docs/regles/deck-kaalia-simples.md` | 17 |
 | Deck Kambal, Consul of Allocation (Orb of Dreams, Nevermore, World Queller, Lethal Vapors, Curse of the Cabal…) | `docs/regles/deck-kambal-consul.md` | 8 |
+| Deck Witherbloom, the Balancer (Chatterfang, Biorhythm, Wrap in Vigor, Verdant Command, Life // Death…) | `docs/regles/deck-witherbloom-balancer.md` | 11 |
 | Deck Sephiroth, Fabled SOLDIER (Timeline Culler, The Soul Stone, Braids, Gwenom, Mortuary, Tombstone Stairwell…) | `docs/regles/deck-sephiroth-fabled.md` | 10 |
 | Deck Rograkh & Ardenn (cartes simples) | `docs/regles/deck-rograkh-ardenn.md` | 13 |
 | Deck Rograkh & Ardenn (cartes délicates : Andúril) | `docs/regles/deck-rograkh-delicates.md` | 2 |
