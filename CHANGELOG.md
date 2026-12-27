@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne : l'écran Classement prend le style des autres menus, avec ton Elo en grand à côté du tableau du groupe (PR 1075).
 - Campagne : l'écran Collection prend le nouveau style : éditions à gauche avec leur progression, cartes à droite, les manquantes grisées avec leur prix (PR 1074).
 - Campagne : nouvelle Boutique, avec des boosters illustrés par les cartes de chaque édition et les préconstruits présentés avec leurs commandants. (PR 1073)
 - Journal : « 2 marqueurs d'énergie » au lieu de « 2 marqueur d'énergies » (de même pour la radiation et l'expérience) (PR 1072)
