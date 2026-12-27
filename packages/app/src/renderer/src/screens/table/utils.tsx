@@ -233,6 +233,7 @@ export function stackOffset(count: number): number {
 }
 
 export const ZONE_TITLES: Partial<Record<Zone, string>> = {
+  hand: "Main",
   graveyard: "Cimetière",
   exile: "Exil",
   phasedOut: "Hors phase (traités comme s'ils n'existaient pas ; ils reviennent avant le dégagement de leur contrôleur)",

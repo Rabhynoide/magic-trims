@@ -8,7 +8,7 @@ import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
 import { questionAbandon, questionQuitterPartie } from "../../sortie";
-import { act, hasPriority } from "./utils";
+import { act, hasPriority, sameSide } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
 import { CoinFlip, DieRoll, PlanarDieRoll } from "../../components/DieRoll";
@@ -70,8 +70,9 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
   const { view } = props;
   const meState = view.players[view.viewerId];
   const stops = meState ? priorityStopsOf(meState) : [];
-  const active = view.players[view.turn.activePlayerId];
-  const mine = view.turn.activePlayerId === view.viewerId;
+  // Tours partagés (Géant à deux têtes) : c'est aussi le tour du coéquipier.
+  const mine = sameSide(view, view.turn.activePlayerId, view.viewerId);
+  const actifs = view.turnOrder.filter((id) => id !== view.viewerId && sameSide(view, view.turn.activePlayerId, id)).map((id) => view.players[id]?.name ?? "?");
   const event = useTableEvent(view);
   const order = TURN_PHASES.flatMap((p) => p.steps);
   const currentIndex = order.indexOf(view.turn.step);
@@ -81,7 +82,7 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
       <span className="turn-band-owner">
         <strong>Tour {view.turn.number}</strong>
         <small>
-          {mine ? "À toi" : (active?.name ?? "?")}
+          {mine ? ["À toi", ...actifs].join(" et ") : actifs.join(" et ")}
           {view.dayNight && (
             <span
               className="dayNight-chip"

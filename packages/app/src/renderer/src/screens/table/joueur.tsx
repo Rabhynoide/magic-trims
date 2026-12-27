@@ -11,6 +11,7 @@ import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, hasPriority, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
 import { type CombatUi } from "./combat";
 import { DungeonBadge } from "./choix-cartes";
+import { estCoequipier, numeroEquipe } from "./equipes";
 import { groupIdentical, type PermanentGroup } from "./piles";
 
 /**
@@ -65,6 +66,8 @@ export function PlayerArea(props: {
   const active = sameSide(view, view.turn.activePlayerId, playerId);
   const priority = hasPriority(view, playerId);
   const eliminated = view.outcome.eliminated[playerId];
+  // Cartes en main que le serveur nous montre : coéquipier du Géant à deux têtes, main révélée par un effet.
+  const mainVisible = p.zones.hand.some((c) => !c.hidden);
   const size = props.compact ? "tiny" : "small";
   const { targeting, boardPick } = useUi();
   const stackTargets = useStackTargets();
@@ -240,7 +243,19 @@ export function PlayerArea(props: {
           label="Poison"
           value={p.poison}
                   />
-        {!isMe && (
+        {!isMe && mainVisible && (
+          <button
+            className="hand-count"
+            title={`Voir la main de ${p.name} (${p.zones.hand.length} carte(s))`}
+            data-testid="voir-main"
+            onClick={() => props.onOpenZone({ zone: "hand", playerId })}
+          >
+            <span className="hand-count-icon" aria-hidden="true" />
+            {p.zones.hand.length}
+            <small>voir la main</small>
+          </button>
+        )}
+        {!isMe && !mainVisible && (
           <span className="hand-count" title={`${p.zones.hand.length} carte(s) en main`}>
             <span className="hand-count-icon" aria-hidden="true" />
             {p.zones.hand.length}
@@ -391,12 +406,13 @@ export function PlayerArea(props: {
 
 function PlayerTags(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
+  const salon = useSession().lobby;
   const tags: string[] = [];
   if (view.settings.mode !== "supervillainRumble" && isArchenemy(view, playerId)) tags.push("archenemy");
   const mode = view.settings.mode;
   if (mode === "teams" || mode === "twoHeadedGiant" || mode === "archenemy") {
-    const index = view.teams.findIndex((t) => t.includes(playerId));
-    if (mode !== "archenemy") tags.push(`équipe ${index + 1}`);
+    if (mode !== "archenemy") tags.push(`équipe ${numeroEquipe(view, playerId, salon)}`);
+    if (estCoequipier(view, playerId)) tags.push("coéquipier");
   }
   if (mode === "star" && playerId === view.viewerId) {
     tags.push(
