@@ -86,6 +86,13 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     const first = target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, distinct: true, ...(m[1] ? { max: COUNT[m[1].toLowerCase()]! } : {}), ...borne });
     return [{ type: "graveyardCards", first, to: /hand$/i.test(m[6]!) ? "hand" : "battlefield" }];
   }
+  // Agadeem's Awakening : « Return any number of target creature cards that each have a different mana value X or less from your graveyard to the battlefield » (valeurs de mana deux à deux différentes).
+  if ((m = /^(?:you may )?return (?:up to (one|two|three|four|five|six|seven) |(any number of) )target (.+? cards?) that each have a different mana value (X or less|\d+ or less) from your graveyard to (the battlefield|your hand)$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${listeEnOr(m[3]!).replace(/cards\b/i, "card")} with mana value ${m[4]!} from your graveyard`);
+    if (!filter) return null;
+    const first = target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, distinct: true, differentManaValues: true, ...(m[1] ? { max: COUNT[m[1].toLowerCase()]! } : {}) });
+    return [{ type: "graveyardCards", first, to: /hand$/i.test(m[5]!) ? "hand" : "battlefield" }];
+  }
   // Deadeye Tracker : « Exile two target cards from an opponent's graveyard » ; Rats' Feast, Martyr of Bones : « Exile (up to) X target cards from a single graveyard ».
   if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single|an opponent's|that player's|defending player's|their) graveyard$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent|player's|their/i.test(m[4]!)) && (!/^their$/i.test(m[4]!) || m[1])) {
     // Rysorian Badger, Froghemoth : « exile up to two target creature cards from their graveyard » : le joueur de l'événement (blessé).

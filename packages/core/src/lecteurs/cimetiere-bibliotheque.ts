@@ -279,6 +279,13 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).sacrificeAtEnd = true;
     return true;
   }
+  // Gwenom, Remorseless : « Until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost. »
+  if (/^until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library$/i.test(s)) {
+    result.effects.push({ type: "playTopThisTurn" });
+    followUps.push(/^if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i);
+    if (/^if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) (result.effects.at(-1) as Extract<Effect, { type: "playTopThisTurn" }>).lifeForMv = true;
+    return true;
+  }
   if (/^each player exiles all creature cards from their graveyard$/i.test(s)) {
     result.effects.push({ type: "livingDeath" });
     followUps.push(/^sacrifices all creatures they control$/i, /^puts all cards they exiled this way onto the battlefield$/i);

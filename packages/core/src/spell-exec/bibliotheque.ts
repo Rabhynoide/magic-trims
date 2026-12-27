@@ -1028,6 +1028,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     case "revealTopLoseLifeRepeat":
+    case "sacrificeSharedOpponents":
     case "lifeUnlessSacrificeOrDiscard":
       // Déjà joués pendant la résolution (voir startCardChoice).
       break;

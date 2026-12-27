@@ -258,7 +258,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Rancor : « return it to its owner's hand » (la carte de l'événement, là où l'événement l'a mise).
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Undying Beast, Dark Revenant : « When this creature dies, put it on top of its owner's library. »
-  if (/^put it on top of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
+  // Mortuary : « Whenever a creature is put into your graveyard from the battlefield, put that card on top of your library. » (sa carte, donc sa bibliothèque).
+  if (/^put (?:it|that card) on top of (?:its owner's|your) library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
   // Murderous Rider : « When this creature dies, put it on the bottom of its owner's library. »
   if (/^put it on the bottom of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true, libraryBottom: true }];
   // God-Eternal Oketra, Bontu : « you may put it into its owner's library third from the top ».
@@ -510,6 +511,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^sacrifice ~ at end of combat$/i.test(s)) return [{ type: "sacrificeSelfAtEndOfCombat" }];
   if (/^sacrifice (?:~|it) unless it escaped$/i.test(s)) return [{ type: "sacrificeSelf", ifEscaped: false }];
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
+  // The Soul Stone : « Harness ~. » (701.64a).
+  if (/^harness (?:~|this \w+)$/i.test(s)) return [{ type: "harness" }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
   // Ultimate Nullification : « Exile all creatures and graveyards. » ; le sort va ensuite au fond de la bibliothèque.

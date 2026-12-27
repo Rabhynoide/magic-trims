@@ -2,11 +2,12 @@
 import { estRestriction, restrictionFr } from "./restrictions-combat.js";
 import { COMBAT_KEYWORDS } from "./combat.js";
 import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
+import { CREATURE_TYPES } from "./choices.js";
 import { coutAuChoix, overloadCost, overloadedText, parseAdditionalCost, parseOptionalCost, reductionParCarte } from "./effects-helpers.js";
 import { type AdditionalCost, type SpellEffects, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { escapeCost, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
+import { escapeCost, warpCost, warpFromGraveyard, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
@@ -181,6 +182,9 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // Conspiration (702.78a) : deux créatures de sa couleur engagées en lançant le sort ; le sort est copié.
   if (/^Conspire\.?(?:\s*\(|$)/i.test(line)) return { title: "Conspiration", status: "auto" };
   if (/^Impending \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(line)) return { title: "Imminence", status: "auto" };
+  // Distorsion à coût composé (Timeline Culler : « Warp—{B}, Pay 2 life. ») et sa permission depuis le cimetière.
+  if (/^Warp\s*[—–-]/i.test(line) && warpCost(line)) return { title: "Distorsion", status: "auto" };
+  if (warpFromGraveyard({ oracleText: line } as CardData)) return { title: "Distorsion", status: "auto" };
   const m0 = /^(Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp) (?:\{[^}]+\})+$/i.exec(line);
   if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce", warp: "Distorsion" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
   // Sournoiserie, chaos, course libre, lancer de toile (`statics-cout-mot-cle.ts`) ; « Mayhem » seul : terrain joué depuis le cimetière.
@@ -265,7 +269,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
-    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
+    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || protectionFromCreatureType(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
       known++;
       continue;
     }
@@ -474,6 +478,14 @@ function keywordTitle(text: string): string | undefined {
   return KEYWORD_TITLES.find(([re]) => re.test(text))?.[1];
 }
 
+/** Yawgmoth, Thran Physician : « Protection from Humans » : un type de créature au pluriel (702.16, lu par `protectedFromObject`). */
+function protectionFromCreatureType(p: string): boolean {
+  const m = /^protection from ([a-z' -]+)$/.exec(p);
+  if (!m) return false;
+  const q = m[1]!;
+  return CREATURE_TYPES.some((t) => { const l = t.toLowerCase(); return l === q || `${l}s` === q || (l.endsWith("f") && `${l.slice(0, -1)}ves` === q); });
+}
+
 /** Le détail ligne à ligne, sans tenir compte de ce que lit le reste de la carte. */
 function rawAbilityReport(typeLine: string, oracleText: string, name: string): AbilityReportItem[] {
   const items: AbilityReportItem[] = [];
@@ -489,7 +501,7 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
       for (const part of parts) {
         const ward = parseWard(part);
         if (ward) {
-          const cost = ward.waterbend ? `maîtrise de l'eau ${ward.mana}` : ward.blight ? `flétrir ${ward.blight}` : ward.evidence ? `rassembler des preuves ${ward.evidence}` : ward.mana ?? (ward.life ? `${ward.life} PV` : "défausser une carte");
+          const cost = ward.waterbend ? `maîtrise de l'eau ${ward.mana}` : ward.blight ? `flétrir ${ward.blight}` : ward.evidence ? `rassembler des preuves ${ward.evidence}` : ward.mana ?? (ward.life ? `${ward.life} PV` : ward.permanent ? `sacrifier ${ward.permanent.count} × ${permanentLabel({ ...ward.permanent.filter, controller: undefined })}` : "défausser une carte");
           items.push({ title: `Garde (${cost})`, text: `Si un adversaire la cible avec un sort ou une capacité, ce sort ou cette capacité est contré(e), sauf s'il paie ${cost}.`, status: "auto" });
           continue;
         }

@@ -185,6 +185,12 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
     const { objets, ...autres } = filter;
     filter = { ...autres, ids: objets.flatMap((o) => (o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
   }
+  // Tombstone Stairwell : les jetons que la source de la capacité a créés (la source peut avoir quitté le champ de bataille : son identifiant reste).
+  if (filter.createdWithSource) {
+    const { createdWithSource: _c, ...autres } = filter;
+    const origine = source?.ability ? source.ability.sourceId : source?.instanceId;
+    filter = { ...autres, ids: origine ? Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && c.createdBy === origine).map((c) => c.instanceId) : [] };
+  }
   if (filter.attacheA) {
     const { attacheA: _a, ...autres } = filter;
     const hote = source?.ability?.eventCardId;
@@ -450,6 +456,8 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
     const total = cartes((s) => s.maxTotalManaValue !== undefined).reduce((n, d) => n + (d.manaValue ?? 0), 0);
     if (total > capMv) return `La valeur de mana totale des cibles (${total}) dépasse ${capMv}.`;
   }
+  const valeurs = cartes((s) => s.differentManaValues).map((d) => d.manaValue ?? 0);
+  if (new Set(valeurs).size < valeurs.length) return "Les cartes visées doivent avoir des valeurs de mana différentes.";
   const noms = cartes((s) => s.differentNames).map((d) => d.name);
   if (new Set(noms).size < noms.length) return "Les cartes visées doivent avoir des noms différents.";
   // Un même type commun à toutes les cibles (un permanent : ses types actuels ; une carte : ses types imprimés).

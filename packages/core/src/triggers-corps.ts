@@ -48,6 +48,11 @@ export function parseWard(part: string): Unless | null {
     const filter = parsePermanentFilterText(`${m[2]!.replace(/s$/, "")} you control`);
     if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: { two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]! } };
   }
+  // Vein Ripper : « Ward—Sacrifice a creature. »
+  if ((m = /^ward\s*[—-]\s*sacrifice an? ((?:nonland |noncreature )?(?:permanent|creature|artifact|land))$/i.exec(p))) {
+    const filter = parsePermanentFilterText(`${m[1]!} you control`);
+    if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: 1 } };
+  }
   return null;
 }
 
@@ -101,11 +106,15 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (/^you may redistribute any number of life totals\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Springheart Nantuko : « you may pay {1}{G} if ~ is attached to … . If you do, … » : paiement pendant la résolution (`mayPayMana`), avec une suite si l'on ne paie pas.
   if (/^you may pay (?:\{(?:\d+|[WUBRGC])\})+ if (?:~|this (?:permanent|creature|enchantment|aura)) is attached to /i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
+  // Gwenom, Remorseless : « until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library. If you cast a spell this way, pay … » : une permission, pas un effet facultatif.
+  if (/^until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library\b/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Forgotten Cellar : « you may cast spells from your graveyard this turn, and … » : une permission pour le tour (608.2d ne s'applique pas), pas un effet facultatif.
   if (/^you may (?:play lands and )?cast spells from your graveyard this turn\b/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // 603.12 : « [You may] sacrifice X. When you do, … » : la capacité réflexe n'existe que si le sacrifice a eu lieu (Ace, Grist, Heart-Piercer Manticore, terrains à cycle).
   // Aspiring Champion : « sacrifice it. If you do, … » vaut « sacrifice it. When you do, … » (le sacrifice de soi-même est un coût, 603.12 ; seulement pour la source).
-  const bareSac = bare.replace(/^((?:you may )?sacrifice (?:~|it|this (?:land|creature|artifact|permanent|enchantment)))\. If you do, /i, "$1. When you do, ");
+  // Braids, Arisen Nightmare : « you may sacrifice an artifact, creature, … If you do, each opponent may sacrifice a permanent of their choice that shares a card type with it. … » : capacité réflexe (603.12).
+  const bareSacLie = bare.replace(/^(you may sacrifice an? [^.]+)\. If you do, (each opponent may sacrifice a permanent of their choice that shares a card type with it\.)/i, "$1. When you do, $2");
+  const bareSac = bareSacLie.replace(/^((?:you may )?sacrifice (?:~|it|this (?:land|creature|artifact|permanent|enchantment)))\. If you do, /i, "$1. When you do, ");
   const sacReflexive = /^(you may )?sacrifice (~|it|this (?:land|creature|artifact|permanent|enchantment)|another (.+?)|an? (.+?))\. When you do, (.+)$/i.exec(bareSac);
   if (sacReflexive) {
     const self = /^(~|it|this )/i.test(sacReflexive[2]!);

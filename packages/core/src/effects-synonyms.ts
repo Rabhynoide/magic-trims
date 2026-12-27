@@ -151,6 +151,14 @@ export const LINE_SYNONYMS: Synonym[] = [
     to: "$1Whenever you cast a spell from exile, $2\n$1Whenever you play a land from exile, $2",
   },
   {
+    // Sephiroth, One-Winged Angel : « you may sacrifice any number of other creatures. If you do, draw that many cards » = « sacrifice any number of other creatures, then draw that many cards » (zéro sacrifice : rien à piocher).
+    id: "sacrifier-n-importe-combien-puis-piocher",
+    example: "Whenever this creature attacks, you may sacrifice any number of other creatures. If you do, draw that many cards.",
+    from: /^(.+?), you may sacrifice any number of ((?:other )?[^.,]+?)\. If you do, draw that many cards\.?$/i,
+    to: "$1, sacrifice any number of $2, then draw that many cards.",
+    force: true,
+  },
+  {
     // Frenzied Fugue : « When this Aura enters and at the beginning of your upkeep, X » : deux déclencheurs (603.2).
     id: "arrivee-et-entretien",
     example: "When this Aura enters and at the beginning of your upkeep, gain control of enchanted permanent until end of turn.",
@@ -205,6 +213,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "sacrifie-un-autre-de-son-choix", example: "If you control six or more lands, each opponent sacrifices another creature of their choice.", from: /\b(each (?:opponent|player) sacrifices) another (creature|land|permanent) of their choice(\.?)$/i, to: "$1 a $2 of their choice$3" },
   // Scrap Trawler : « return to your hand target artifact card in your graveyard with lesser mana value » = « return target … card with lesser mana value from your graveyard to your hand ».
   { id: "main-cible-du-cimetiere", example: "Return to your hand target artifact card in your graveyard with lesser mana value.", from: /^return to your hand (target [^.,]+? card) in your graveyard( with lesser mana value)?(\.?)$/i, to: "Return $1$2 from your graveyard to your hand$3" },
+  // Agadeem's Awakening : « Return from your graveyard to the battlefield any number of target creature cards … » = « Return any number of target creature cards … from your graveyard to the battlefield ».
+  { id: "du-cimetiere-au-champ-cibles", example: "Return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less.", from: /^return from your graveyard to the (battlefield) ((?:any number of|up to \w+|\w+) target [^.]+?)(\.?)$/i, to: "Return $2 from your graveyard to the $1$3" },
   // Squirming Emergence : « Return to the battlefield target nonland permanent card in your graveyard with mana value … » = « Return target … card with mana value … from your graveyard to the battlefield ».
   { id: "champ-cible-du-cimetiere", example: "Return to the battlefield target nonland permanent card in your graveyard with mana value less than or equal to the number of permanent cards in your graveyard.", from: /^(?:Fathomless descent — )?return to the battlefield (target [^.,]+? card) in your graveyard( with [^.,]+?)?(\.?)$/i, to: "Return $1$2 from your graveyard to the battlefield$3" },
   // Blood Money : « For each nontoken creature destroyed this way, you create a tapped Treasure token. » = « Create a tapped Treasure token for each … ».

@@ -58,6 +58,8 @@ export interface TargetSpec {
   maxTotalManaValue?: number;
   /** Behold the Sinister Six! : « with different names ». */
   differentNames?: boolean;
+  /** Agadeem's Awakening : « any number of target creature cards that each have a different mana value » : valeurs de mana deux à deux différentes. */
+  differentManaValues?: boolean;
   /** Return from Extinction : « two target creature cards that share a creature type ». */
   shareCreatureType?: boolean;
   /** « up to one target » : la cible peut être omise. */

@@ -154,8 +154,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const adj = (m[2] ?? "").trim().split(/\s+/);
     return {
       on: "dies",
-      self: false,
-      others: m[1] === "another",
+      self: m[1] !== "another",
+      others: true,
       whose: "you",
       ...(m[3] !== "creature" ? { subtype: m[3]! } : {}),
       ...(adj.includes("legendary") ? { legendary: true } : {}),

@@ -1041,6 +1041,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const inner = m[1]!.replace(/\.$/, "");
     if (parseStaticLine(inner)) return { kind: "enterEmblem", text: `${inner}.` };
   }
+  // Sephiroth, Fabled SOLDIER : « Super Nova — As this creature transforms into Sephiroth, One-Winged Angel, you get an emblem with "…" ».
+  if ((m = /^(?:super nova — )?as (?:~|this creature) transforms into ~, you get an emblem with "(.+?)\.?"$/i.exec(l))) {
+    // Le texte de l'emblème est lu comme celui d'un permanent à sa création (`giveEmblem`) ; ici seulement une capacité déclenchée ou statique entre guillemets.
+    const inner = m[1]!.replace(/\.$/, "");
+    if (/^(?:when|whenever|at) /i.test(inner) || parseStaticLine(inner)) return { kind: "transformEmblem", text: `${inner}.` };
+  }
   if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "castExiledCounter", counter: m[1]!.toLowerCase(), snowAnyColor: !!m[2] };
   if (/^during your turn, you may play cards exiled with ~\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, yourTurn: true, lifeForMv: true };
   // The Temporal Anchor, Theater of Horrors, Evendo Brushrazer : « During your turn[, if / as long as …], you may play [lands and cast spells from among] cards exiled with ~. »

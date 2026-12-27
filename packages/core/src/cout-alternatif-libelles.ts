@@ -23,11 +23,13 @@ export function libelleAltPart(part: AltPart): string {
       return part.top ? `exiler les ${part.count} cartes${part.color ? ` ${COULEUR_FR[part.color] ?? part.color}s` : ""} du dessus de ton cimetière` : `exiler ${nombre(part.count)} carte${part.count > 1 ? "s" : ""}${part.type ? ` (${part.type})` : ""} de ton cimetière`;
     case "revealHand":
       return "révéler ta main";
+    case "life":
+      return `payer ${part.amount} PV`;
   }
 }
 
 /** Nombre de cartes que le joueur doit désigner pour une partie (`altPay`) : le dessus du cimetière et la révélation se font d'office. */
 export function altPartChoix(part: AltPart): number {
-  return part.kind === "revealHand" || (part.kind === "exileGraveyard" && part.top) ? 0 : part.count;
+  return part.kind === "revealHand" || part.kind === "life" || (part.kind === "exileGraveyard" && part.top) ? 0 : part.count;
 }
 

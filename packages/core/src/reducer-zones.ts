@@ -905,6 +905,7 @@ export function moveCardTo(
     delete card.animated;
     delete card.usedAbilities;
     delete card.monstrous;
+    delete card.harnessed;
     delete card.modesChosen;
     if (g.combat) {
       removeAttacker(g.combat, card.instanceId);
@@ -1170,16 +1171,7 @@ export function moveCardTo(
     if (!entered.faceDown) {
       for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {
         if (st.kind !== "enterEmblem") continue;
-        const owner = g.players[entered.controllerId]!;
-        const sourceName = cardName(g, entered);
-        const dataId = `emblem-${sourceName}-${st.text.length}`;
-        const text = st.text.replace(/~/g, sourceName);
-        g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: `Emblème de ${sourceName}`, manaCost: "", manaValue: 0, typeLine: "Emblem", oracleText: text, colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "emb", collectorNumber: "0" } as unknown as CardData;
-        const emblem = newInstance(g, dataId, owner.id, "command");
-        owner.zones.command.push(emblem.instanceId);
-        emblem.revealedTo = [...g.turnOrder];
-        emblem.exileLink = entered.instanceId;
-        log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
+        giveEmblem(g, entered, st.text, true);
       }
     }
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
@@ -1228,4 +1220,21 @@ function nomParDefaut(g: GameState, controllerId: PlayerId): string {
   const onBattlefield = foes.flatMap((p) => g.players[p]!.zones.battlefield.map((id) => g.cards[id]!).filter(nonLand));
   const pick = commanders[0] ?? onBattlefield[0];
   return pick ? (g.cardData[pick.cardId]?.name ?? "") : "";
+}
+
+/**
+ * « As ~ enters / transforms into ~, you get an emblem with "…" » (614.1c) : le contrôleur de `source` obtient un emblème (zone de commandement).
+ * `link` : l'emblème parle de cet objet (`exileLink`, Tibalt, Cosmic Impostor).
+ */
+export function giveEmblem(g: GameState, source: CardInstance, rawText: string, link: boolean): void {
+  const owner = g.players[source.controllerId]!;
+  const sourceName = cardName(g, source);
+  const text = rawText.replace(/~/g, sourceName);
+  const dataId = `emblem-${sourceName}-${rawText.length}`;
+  g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: `Emblème de ${sourceName}`, manaCost: "", manaValue: 0, typeLine: "Emblem", oracleText: text, colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "emb", collectorNumber: "0" } as unknown as CardData;
+  const emblem = newInstance(g, dataId, owner.id, "command");
+  owner.zones.command.push(emblem.instanceId);
+  emblem.revealedTo = [...g.turnOrder];
+  if (link) emblem.exileLink = source.instanceId;
+  log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
 }

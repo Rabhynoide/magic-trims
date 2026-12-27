@@ -1,4 +1,5 @@
 import { isActivePlayer } from "./modes.js";
+import type { AltPart } from "./effects-types-sorts.js";
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
@@ -26,7 +27,7 @@ export function playsTopRevealed(g: GameState, playerId: PlayerId): boolean {
 
 /** Le joueur peut-il regarder la carte du dessus de sa bibliothèque à tout moment (Realmwalker, Bolas's Citadel) ? */
 export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "lookTop");
+  return controls(g, playerId, "lookTop") || g.players[playerId]?.playTopTurn?.turn === g.turn.number;
 }
 
 
@@ -69,6 +70,13 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (s.lifeForMv && !land) lifeForMv = true;
       else mana = true;
     }
+  }
+  // Gwenom : « until end of turn, you may play cards from the top of your library » (effet de ce tour, sans source sur le champ de bataille).
+  const temporaire = g.players[playerId]!.playTopTurn;
+  if (temporaire?.turn === g.turn.number) {
+    if (temporaire.lifeForMv && !land) lifeForMv = true;
+    else mana = true;
+    unlimited = true;
   }
   // Une permission « une fois par tour » ne sert que si aucune autre ne s'applique (le joueur garde ainsi son usage du tour).
   if (!unlimited && once) return { lifeForMv: false, mana: true, onceSource: once.id, ...(once.text ? { whenYouDo: once.text } : {}) };
@@ -171,8 +179,33 @@ export function keywordAltCost(data: CardData | undefined, faceIndex: number, ki
   if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
   // Imminence (702.176a) : « Impending 4—{1}{G}{G} ».
   if (kind === "impending") return impendingInfo(data, faceIndex)?.cost ?? null;
+  if (kind === "warp") return warpCost(text)?.mana ?? null;
   const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow", warp: "Warp" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
+}
+
+
+/**
+ * Distorsion (702.185a) : « Warp {1}{R} » ou « Warp—{B}, Pay 2 life. » (Timeline Culler) : le mana et les autres coûts (PV…), payés avec lui ;
+ * `null` si le texte ne se lit pas entièrement.
+ */
+export function warpCost(text: string): { mana: string; parts: AltPart[] } | null {
+  const m = /^Warp\s*[—–-]?\s*((?:\{[^}]+\})+)((?:,\s*[^(\n]+?)*)\.?\s*(?:\(.*\))?$/m.exec(text);
+  if (!m) return null;
+  const parts: AltPart[] = [];
+  for (const brut of m[2]!.split(/,\s*/).filter(Boolean)) {
+    // Seul « Pay N life » est lu ici (pas de `lireMorceau` : il importerait `effects-support` en cycle).
+    const pv = /^Pay (\d+) life\.?$/i.exec(brut);
+    if (pv) parts.push({ kind: "life", amount: parseInt(pv[1]!, 10) });
+    else return null;
+  }
+  return { mana: m[1]!, parts };
+}
+
+
+/** Timeline Culler : « You may cast this card from your graveyard using its warp ability. » (702.185a ne vaut que depuis la main). */
+export function warpFromGraveyard(data: CardData | undefined, faceIndex = 0): boolean {
+  return /^You may cast this card from your graveyard using its warp ability\.?$/im.test(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
 }
 
 
