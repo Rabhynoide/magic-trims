@@ -48,7 +48,7 @@ export function EndScreen(props: { view: GameView }) {
         {view.recap && <Recap recap={view.recap} />}
         <div className="end-actions">
           {rematchButton}
-          <button className="primary" onClick={() => setClosed(true)}>
+          <button className={rematchButton ? "" : "primary"} onClick={() => setClosed(true)}>
             Fermer
           </button>
         </div>

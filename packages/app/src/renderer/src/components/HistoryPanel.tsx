@@ -42,7 +42,7 @@ function LocalReplays() {
       </div>
       {games !== null && games.length === 0 && <p className="hint">Aucune partie contre des bots sur ce PC pour l'instant.</p>}
       {games !== null && games.length > 0 && (
-        <ul className="replay-list">
+        <ul className="open-rooms">
           {games.map((g) => (
             <li key={g.file}>
               <button
