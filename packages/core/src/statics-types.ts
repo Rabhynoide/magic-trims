@@ -607,7 +607,7 @@ export type StaticAbility =
    * <jeton> » (614.1a). `of` : le genre des jetons créés qui déclenche l'effet (`artifact`, ou un nom de jeton prédéfini : « Treasure ») ;
    * `named` : le jeton en plus est un jeton prédéfini (111.10, « Map »), sinon `token` se lit par `parseToken`.
    */
-  | { kind: "tokenExtra"; of: string; token: string; named?: boolean }
+  | { kind: "tokenExtra"; of: string; token: string; named?: boolean; /** Chatterfang : « those tokens plus that many <jeton> » : autant de jetons en plus que de jetons créés (`of` vaut « any »). */ perToken?: true }
   /** Tekuthal, Inquiry Dominus : « If you would proliferate, proliferate twice instead. » (614.1a ; deux Tekuthal : quatre fois). */
   | { kind: "proliferateTwice" }
   /** Laboratory Maniac : « If you would draw a card while your library has no cards in it, you win the game instead. » */

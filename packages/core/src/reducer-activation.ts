@@ -480,6 +480,8 @@ export function activateAbility(
     faceIndex: card.faceIndex,
     sourceTransforms: card.transforms ?? 0,
     activated: true,
+    // Verdant Command : « counter target loyalty ability » (602.5d : le coût de la capacité comporte de la loyauté).
+    ...(cost.loyalty !== undefined ? { loyalty: true as const } : {}),
     // « the number of pain counters removed this way » : les marqueurs retirés en coût (X de la capacité).
     ...(cost.removeCounter?.any || cost.removeCounter?.all || cost.removeCountersAmong?.countX ? { removedByCost: true } : {}),
     // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).

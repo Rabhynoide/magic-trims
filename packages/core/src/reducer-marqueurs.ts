@@ -284,9 +284,10 @@ export function tokenCount(g: GameState, playerId: PlayerId, n: number, kind?: T
         effects.push({
           id: `tokenExtra:${id}:${i}`,
           label: `${cardName(g, g.cards[id]!)} : un jeton ${extra} en plus`,
-          applies: (e) => (e.n > 0 && originalIs(s.of)) || e.extras.some((x) => x.n > 0 && extraIs(x, s.of)),
+          applies: (e) => (s.of === "any" ? e.n > 0 || e.extras.some((x) => x.n > 0) : (e.n > 0 && originalIs(s.of)) || e.extras.some((x) => x.n > 0 && extraIs(x, s.of))),
           // Rangés par nom : deux ordres qui donnent les mêmes jetons ne sont pas un choix à poser (616.1).
-          apply: (e) => ({ n: e.n, extras: [...e.extras, { token: s.token, ...(s.named ? { named: true } : {}), n: 1 }].sort((a, b) => a.token.localeCompare(b.token)) }),
+          // Chatterfang (`perToken`) : autant de jetons en plus que de jetons créés à cet instant (614.5 : une seule fois par effet).
+          apply: (e) => ({ n: e.n, extras: [...e.extras, { token: s.token, ...(s.named ? { named: true } : {}), n: s.perToken ? e.n + e.extras.reduce((a, x) => a + x.n, 0) : 1 }].sort((a, b) => a.token.localeCompare(b.token)) }),
         });
       }
     });

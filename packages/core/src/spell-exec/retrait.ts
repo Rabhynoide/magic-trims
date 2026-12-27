@@ -894,6 +894,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "regenerate": {
+      if (effect.filter) {
+        for (const c of allMatching(effect.filter)) {
+          if (c.zone !== "battlefield") continue;
+          editCardOf(g, c).regenerationShield = true;
+          log(g, null, `${cardName(g, c)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
+        }
+        break;
+      }
       let src = effect.event && ability?.eventCardId ? g.cards[ability.eventCardId] : effect.target !== undefined ? card(effect.target) : self && self.zone === "battlefield" ? self : undefined;
       if (!src || src.zone !== "battlefield") break;
       src = editCardOf(g, src);

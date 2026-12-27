@@ -12,7 +12,7 @@
  */
 
 /** Verbes d'action à l'impératif (« draw », « put »…) qui peuvent ouvrir une proposition sans sujet. */
-const ACTION = "blight|prevent|draw|discard|mill|scry|surveil|lose|put|create|return|exile|destroy|sacrifice|tap|untap|shuffle|search|reveal|attach|investigate|proliferate|populate|explore|connive|amass|venture into|goad|regenerate|transform|remove|double|manifest|incubate|clash|counter";
+const ACTION = "blight|prevent|draw|discard|mill|scry|surveil|lose|put|create|return|exile|destroy|sacrifice|tap|untap|shuffle|search|reveal|attach|investigate|proliferate|populate|explore|connive|amass|venture into|goad|regenerate|transform|remove|double|manifest|incubate|clash|counter|endure";
 
 /** Sujets explicites d'une proposition (le joueur ou l'objet qui agit). */
 const SUBJECT = "you|it|~|they|that player|each player|each opponent|target player|target opponent|its controller|that creature|its owner";
@@ -34,6 +34,10 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function splitPropositions(s: string): string[] | null {
   // « Target player draws X cards and loses X life, where X is … » : la seconde proposition garde le même joueur (« and that player loses »).
   const text = s.trim().replace(/\.$/, "").replace(/^((?:target (?:player|opponent)|that player) \w+ [^,]*?) and (loses|gains|draws|mills|discards) /i, "$1 and that player $2 ");
+  // In Garruk's Wake : « Destroy all creatures you don't control and all planeswalkers you don't control. » : un groupe, puis l'autre (même verbe).
+  const deuxGroupes = /^(destroy|exile|tap|untap) all ([^,]+?) and all ([^,]+)$/i.exec(text);
+  // Seulement quand chaque groupe dit qui le contrôle : « all blocking creatures and all blocked creatures » (Fight to the Death) a sa lecture propre (`anyOf`, simultanée).
+  if (deuxGroupes && /\bcontrols?\b/i.test(deuxGroupes[2]!) && /\bcontrols?\b/i.test(deuxGroupes[3]!)) return [`${cap(deuxGroupes[1]!)} all ${deuxGroupes[2]!}`, `${cap(deuxGroupes[1]!)} all ${deuxGroupes[3]!}`];
   // Root Manipulation : « Until end of turn, creatures you control get +2/+2 and gain menace and "Whenever ~ attacks, you gain 1 life." » :
   // le bonus (avec ses mots-clés), puis la capacité citée, pour le même groupe et la même durée.
   const quotedGrant = /^(until end of turn, )?(.+?) (gets?) ([+-]\d+\/[+-]\d+(?: and gains? [a-z, ]+?)?) and (?:gains? )?("[^"]+")( until end of turn)?$/i.exec(text);

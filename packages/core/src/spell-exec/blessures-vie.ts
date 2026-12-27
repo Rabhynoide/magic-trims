@@ -420,8 +420,13 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "setLife": {
       // 119.5 : le joueur gagne ou perd la différence.
-      const value = amountOf(effect.value);
-      for (const p of whoOf(effect.who)) {
+      const parJoueur = typeof effect.value === "object" && "perPlayer" in effect.value;
+      const value0 = parJoueur ? 0 : amountOf(effect.value);
+      const joueurs = whoOf(effect.who);
+      // « the number of creatures they control » : les valeurs sont relevées avant tout changement (119.5, effet simultané).
+      const valeurs = new Map(joueurs.map((p) => [p.id, parJoueur ? amountOf(effect.value, p) : value0] as const));
+      for (const p of joueurs) {
+        const value = valeurs.get(p.id)!;
         if (p.hasConceded || p.life === value) continue;
         changeLife(g, p.id, value - p.life);
         log(g, null, `Le total de vie de ${p.name} devient ${value}.`);

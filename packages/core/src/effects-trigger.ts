@@ -6,6 +6,7 @@ import { parseGraveyardReturn } from "./effects-graveyard.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { quantityOf } from "./effects-variable.js";
+import { perPlayerCount } from "./effects-subject.js";
 import { knownKeyword } from "./effects-support.js";
 import { type Amount, type Effect, type ExchangeRelation, type PermanentFilter, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 /** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
@@ -201,6 +202,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const w = m[1]!.toLowerCase();
     const who: Who = w === "your" ? "you" : w.startsWith("each") ? "all" : w === "that player's" ? "event" : w === "defending player's" ? "defending" : { target: target(playerTarget(w.replace(/'s$/, ""))) };
     return [{ type: "setLife", who, value: amount(m[2]!) }];
+  }
+  // Biorhythm : « Each player's life total becomes the number of creatures they control. » (valeur propre à chaque joueur, 119.5).
+  if ((m = /^each player's life total becomes (the number of .+ (?:they|that player) controls?)$/i.exec(s))) {
+    const value = perPlayerCount(m[1]!);
+    if (value) return [{ type: "setLife", who: "all", value }];
   }
   // Mortal Flesh Is Weak : « each opponent's life total becomes the lowest life total among your opponents » (valeur relevée une fois, 119.5).
   if ((m = /^each opponent's life total becomes (the (?:lowest|highest) life total among your opponents)$/i.exec(s))) {
@@ -961,6 +967,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Tergrid's Shadow, Ruthless Winnower ; Tribute to the Wild : « Each opponent sacrifices an artifact or enchantment of their choice. » : lu par effects-subject.ts.
   if (/^regenerate ~$/i.test(s)) return [{ type: "regenerate" }];
+  // Wrap in Vigor : « Regenerate each creature you control. »
+  if ((m = /^regenerate (?:each|all) (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) return [{ type: "regenerate", filter }];
+  }
   // Ezuri, Renegade Leader : « Regenerate another target Elf. »
   if ((m = /^regenerate (another )?target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);

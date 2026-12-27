@@ -1342,7 +1342,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const picks: CardInstanceId[] = [];
       for (const pid of g.turnOrder) {
         const owner = g.players[pid]!;
-        const options = owner.zones.graveyard.filter((id) => effect.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")));
+        const options = owner.zones.graveyard.filter((id) => effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")));
         if (options.length === 0) continue;
         picks.push(options.length === 1 ? options[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte du cimetière de ${owner.name} remettre en jeu ?`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!));
       }

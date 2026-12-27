@@ -49,6 +49,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       return true;
     }
   }
+  // Verdant Command : « Counter target loyalty ability of a planeswalker. » (une capacité de loyauté sur la pile).
+  if (/^counter target loyalty ability(?: of a planeswalker)?$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "capacité de loyauté", stackAbility: { activated: true, loyalty: true } }) });
+    return true;
+  }
   const targetsYours = / that targets you or a creature you control$/i.test(s);
   if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(targetsYours ? s.replace(/ that targets you or a creature you control$/i, "").replace(/\bspell or ability$/i, "spell or activated or triggered ability") : s)) && /ability/i.test(m[1]!)) {
     // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).

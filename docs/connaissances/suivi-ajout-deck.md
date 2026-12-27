@@ -43,3 +43,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-27 | Yuriko, the Tiger's Shadow, 8 cartes (un seul fil) | Sonnet | 1 | ≈ 1 h | 8 / 8 (+11 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Kambal, Consul of Allocation, 21 cartes (un seul fil, dont 3 délicates) | Sonnet | 1 | ≈ 3 h | 21 / 21 (+53 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Sephiroth, Fabled SOLDIER // One-Winged Angel, 12 cartes (un seul fil) | Sonnet | 1 | ≈ 4 h | 12 / 12 (+27 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Witherbloom, the Balancer, 11 cartes (un seul fil, dont 2 délicates) | Sonnet | 1 | ≈ 1 h | 11 / 11 (+22 Commander full) | oui (avec `prompt-moteur`) |
