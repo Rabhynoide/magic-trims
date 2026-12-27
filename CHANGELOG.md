@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Maîtrise de l'eau (waterbend)** : on peut maintenant engager ses artefacts et créatures pour payer, chacun à la place d'un mana ; flétrir et rassembler des preuves marchent aussi comme coût d'une capacité ou d'une garde. 46 cartes Commander de plus entièrement gérées (24 635 au total). Moteur 263 (PR 1007).
+- **Correctif** : une Aura sacrifiée pour exiler ou détruire la créature qu'elle enchante (Spiral into Solitude, Choking Restraints) agit bien sur cette créature (PR 1007).
 - 41 cartes de plus gérées : permanents à coût supplémentaire facultatif (Vitu-Ghazi Inspector, Redemptor Dreadnought, Quantum Reduction), « blight » et preuves payés à la résolution (Sourbread Auntie, Izoni), la série des March (March of Otherworldly Light) et les sorts en collaboration « choisis les deux » (Pyrrhic Strike, HULK SMASH!) (PR 1006)
 - Campagne : une liste importée garde toutes ses cartes ; celles que tu n'as pas sont grisées et le deck se joue quand tu les as toutes. Le serveur du groupe doit être mis à jour (PR 1005).
 - Campagne : à l'ouverture d'un booster, survoler une carte l'affiche en grand (PR 1004).
