@@ -5,7 +5,7 @@
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature } from "./statics.js";
-import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, lireRestriction } from "./restrictions-combat.js";
+import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -413,6 +413,7 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
   if (granted.includes(CANT_BE_BLOCKED)) return true;
   // Verdant Outrider, Gingerbrute : « can't be blocked by creatures with power 2 or less this turn », « … except by creatures with haste ».
   if (blocker) {
+    if (granted.some((k) => k.startsWith(CANT_BE_BLOCKED_BY_PLAYER_PREFIX) && k.slice(CANT_BE_BLOCKED_BY_PLAYER_PREFIX.length).toLowerCase() === blocker.controllerId.toLowerCase())) return true;
     if (granted.includes(CANT_BE_BLOCKED_POWER_LE_2) && creatureStats(g, blocker).power <= 2) return true;
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_HASTE) && !hasKeyword(g, blocker, "Haste")) return true;
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_DEFENDER) && !hasKeyword(g, blocker, "Defender")) return true;

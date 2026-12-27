@@ -21,6 +21,16 @@ export function lirePermanentsChoisis(autres: () => readonly Lecteur[]): Lecteur
       result.effects.push({ type: "choisirPermanents", filter, count: n });
       return true;
     }
+    // Mount Doom : « Choose up to two creatures, then destroy the rest » : sans ciblage, chez tous les joueurs ; le reste est détruit.
+    const suite = c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "";
+    if ((m = new RegExp(`^choose up to ${NUM} creatures$`, "i").exec(s)) && /^(?:then )?destroy the rest\.?$/i.test(suite)) {
+      const n = amount(m[1]!);
+      if (typeof n !== "number") return false;
+      const filter = parsePermanentFilter("creatures")!;
+      result.effects.push({ type: "choisirPermanents", filter, count: n, tous: true }, { type: "destroyAll", filter, exceptChosen: true });
+      c.followUps.push(/^(?:then )?destroy the rest$/i);
+      return true;
+    }
     if ((m = /^for each opponent, choose (?:an?|target)? ?([^.,"]+?) that (?:player|opponent) controls$/i.exec(s)) && !/\btarget\b/i.test(s)) {
       const filter = parsePermanentFilter(m[1]!);
       if (!filter || filter.controller) return false;

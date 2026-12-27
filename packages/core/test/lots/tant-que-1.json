@@ -1,7 +1,7 @@
 {
  "lot": "tant-que-1",
  "titre": "Durées « for as long as … », lot 1",
- "moteur": 266,
+ "moteur": 280,
  "cartes": [
   {
    "carte": {
@@ -934,7 +934,7 @@
        "optional": false
       },
       {
-       "text": "Ward — Discard a card",
+       "text": "Ward — Sacrifice three permanents",
        "condition": {
         "on": "targeted"
        },

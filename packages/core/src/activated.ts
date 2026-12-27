@@ -253,6 +253,12 @@ function parseActivationCost(text: string): ActivationCost | null {
     }
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
+    // Mount Doom : « Sacrifice Mount Doom and a legendary artifact » (la source et un autre permanent).
+    else if ((m = /^sacrifice ~ and an? (.+)$/i.exec(part)) && parsePermanentFilterText(`${m[1]!} you control`)) {
+      cost.sacrificeSelf = true;
+      cost.sacrificeOther = true;
+      cost.sacrifice = { ...parsePermanentFilterText(`${m[1]!} you control`)!, controller: "you" };
+    }
     else if (/^put ~ on the bottom of its owner's library$/i.test(part)) cost.libraryBottomSelf = true;
     else if (/^exert ~$/i.test(part)) cost.exert = true;
     // Stalking Leonin : « Reveal the player you chose » (le joueur choisi en secret ; une seule fois).

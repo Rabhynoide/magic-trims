@@ -1,7 +1,7 @@
 {
  "lot": "sephiroth-1",
  "titre": "Deck Sephiroth, Fabled SOLDIER",
- "moteur": 271,
+ "moteur": 280,
  "cartes": [
   {
    "carte": {
@@ -1907,7 +1907,7 @@
     {
      "triggers": [
       {
-       "text": "Ward — Discard a card",
+       "text": "Ward — Sacrifice a creature",
        "condition": {
         "on": "targeted"
        },

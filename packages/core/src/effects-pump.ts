@@ -348,10 +348,12 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   const others = /^(?:(?:all|each) )?other /i.test(subj);
   const filter = parsePermanentFilter(subj.replace(/^(?:all|each) /i, "").replace(/^other /i, ""));
   // « Land creatures you control get +X/+X » (Jyoti), « artifact creatures » : le type de créature est dans `alsoTypes`.
-  if (!filter?.types.includes("creature") && !filter?.alsoTypes?.includes("creature")) return null;
+  // Shadowspear : « Permanents your opponents control lose hexproof and indestructible » (seule une perte de capacités vaut pour un non-créature).
+  const perteSeule = !!filter && lose.length > 0 && kws.length === 0 && pv === "0" && tv === "0" && !forEach && !whereX;
+  if (!perteSeule && !filter?.types.includes("creature") && !filter?.alsoTypes?.includes("creature")) return null;
   // Comme pour parseGroupSentence : un type de créature seul doit être marqué (« all », un contrôleur, « creatures »).
   if (filter.subtype && !(/^(?:all|each|attacking|blocking) /i.test(subj) || RE_SUFFIXE_QUI_CONTROLE.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
-  return group(filter, undefined, others);
+  return group(filter!, undefined, others);
 
   function group(filter: NonNullable<ReturnType<typeof parsePermanentFilter>>, ofTarget?: number, others = false): Effect[] | null {
     const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);

@@ -136,7 +136,11 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     for (const [rang, p] of joueurs.entries()) {
       const key = keepSeatKey(index, rang, 0);
       if (card.choices?.[key]) continue;
-      const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, filter, controller.id));
+      const options = (effect.tous ? g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield) : p.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, filter, controller.id));
+      if (effect.tous && options.length > 0) {
+        card.cardChoice = { index: key, options, min: 0, max: Math.min(effect.count, options.length), label: `Choisis jusqu'à ${plural(effect.count, "créature")} à garder ; les autres seront détruites`, playerId: controller.id, keepOwn: true };
+        return true;
+      }
       if (options.length <= effect.count) {
         // « Exactly two » : s'il n'y en a pas assez, rien n'est choisi (609.3 : une instruction impossible est ignorée).
         card.choices = { ...(card.choices ?? {}), [key]: options.length === effect.count ? options : [] };

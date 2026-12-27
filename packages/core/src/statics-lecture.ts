@@ -1149,6 +1149,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (rider && /^when you do/i.test(rider)) return null;
     return { kind: "playFromGraveyard", historic: true, permanentOnly: !!m[2], once, exileIfLeaves: !!rider };
   }
+  // Haakon, Stromgald Scourge : « As long as ~ is on the battlefield, you may cast Knight spells from your graveyard. » (sorts seulement, sans limite).
+  if ((m = /^(?:as long as ~ is on the battlefield, )?you may cast ([A-Z][a-z]+) spells from your graveyard$/i.exec(l)) && isCreatureSubtype(m[1]!)) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "always", exileIfLeaves: false, spellTypes: [], spellSubtype: m[1]! };
+  }
   // Raul, Trouble Shooter : « Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn. »
   if (/^once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, milledThisTurn: true };
