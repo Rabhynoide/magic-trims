@@ -3878,7 +3878,8 @@ button.hand-count {
   flex-direction: column;
   gap: 4px;
 }
-.camp-precon h3 {
+.camp-precon h3,
+.bq-precon h3 {
   margin: 4px 0 0;
   font-size: 15px;
 }
@@ -3903,25 +3904,6 @@ button.hand-count {
   max-height: 200px;
   object-fit: contain;
   border-radius: 8px;
-}
-.camp-boosters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-}
-.camp-offre {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.camp-offre h4 {
-  margin: 0;
-}
-.camp-offre select {
-  width: 100%;
 }
 .camp-grille {
   display: grid;

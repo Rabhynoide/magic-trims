@@ -173,3 +173,11 @@ export function pourcentage(possedees: number, total: number): number {
   const p = Math.floor((possedees / total) * 100);
   return possedees < total ? Math.min(p, 99) : 100;
 }
+
+/** Carte qui illustre le booster d'une édition : sa n-ième mythique, à défaut une rare ou la première carte. */
+export function carteVitrine(donnees: DonneesBoosters, edition: EditionBooster, rang = 0): { nom: string; numero: string } | null {
+  const cartes = entreesEdition(donnees, edition, new Set());
+  const mythiques = cartes.filter((c) => c.rarete === "m");
+  const choix = mythiques.length > 0 ? mythiques : cartes.filter((c) => c.rarete === "r");
+  return choix[rang % Math.max(choix.length, 1)] ?? cartes[0] ?? null;
+}
