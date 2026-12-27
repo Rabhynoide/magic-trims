@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne : nouvelle Boutique, avec des boosters illustrés par les cartes de chaque édition et les préconstruits présentés avec leurs commandants. (PR 1073)
+- Journal : « 2 marqueurs d'énergie » au lieu de « 2 marqueur d'énergies » (de même pour la radiation et l'expérience) (PR 1072)
 - **Deck Sauron, the Dark Lord entièrement automatique** : Sauron, Shadowspear, Haakon, Mount Doom, The Black Gate, Riddles in the Dark et Afterlife from the Loam, plus 7 autres cartes. 25 449 cartes Commander gérées, moteur 281 (PR 1071).
 - **Correctif : libellé de la garde** « sacrifiez… », qui annonçait une défausse (PR 1071).
 - Sans connexion, l'appli le dit en français ; quand Scryfall limite les recherches, elle annonce quand la suite reprend (PR 1070)
