@@ -786,6 +786,11 @@ export class GameHost {
   private start(player: HostedPlayer): void {
     this.assertHost(player);
     this.assertLobby();
+    // « Prêt » survit à une coupure ; lancer sans le joueur ferait attendre toute la table sur sa main de départ.
+    const absent = this.players.filter((p) => !p.isBot && p.connId === null);
+    if (absent.length > 0) {
+      throw new HostError(`${absent.map((p) => p.name).join(", ")} ${absent.length > 1 ? "sont déconnectés : attends leur retour ou retire-les" : "est déconnecté : attends son retour ou retire-le"} de la table.`);
+    }
     if (this.config.randomDecks) {
       const notDrawn = this.players.filter((p) => p.drawnDeck === undefined);
       if (notDrawn.length > 0) throw new HostError(`Tire d'abord les decks : ${notDrawn.map((p) => p.name).join(", ")} n'en a pas encore.`);

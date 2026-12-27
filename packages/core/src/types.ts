@@ -44,6 +44,8 @@ export interface CardData {
   set: string;
   collectorNumber: string;
   image?: CardImages;
+  /** Illustrateur (affiché avec l'illustration de l'accueil). */
+  artist?: string;
   /** Faces des cartes double face, scindées, à aventure… */
   faces?: CardFace[];
   /** Salle sur le champ de bataille (709.5) : l'identifiant de la carte entière, avec ses deux moitiés. */

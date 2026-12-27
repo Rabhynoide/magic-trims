@@ -8,7 +8,7 @@ import { appelerServeur, envoyer, nouvelIdentifiant, operationEnAttente, oublier
 
 /** Message clair pour une erreur du serveur central. */
 export function messageErreur(r: { error: string; status: number }): string {
-  if (r.status === 401) return "Ta connexion au groupe a expiré : reconnecte-toi avec Discord depuis la Partie libre.";
+  if (r.status === 401) return "Ta connexion au groupe a expiré : reconnecte-toi avec Discord dans « Compte et réglages ».";
   if (r.status === 0) return `Vérifie ta connexion puis réessaie. ${r.error}`;
   return r.error;
 }

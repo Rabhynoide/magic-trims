@@ -384,6 +384,7 @@ export interface ScryfallCard {
   printed_type_line?: string;
   printed_text?: string;
   mana_cost?: string;
+  artist?: string;
   cmc?: number;
   type_line?: string;
   oracle_text?: string;
@@ -443,6 +444,7 @@ export function toCardData(raw: ScryfallCard): CardData {
     commanderLegality: raw.legalities?.commander ?? "unknown",
     set: raw.set,
     collectorNumber: raw.collector_number,
+    ...(raw.artist ? { artist: raw.artist } : {}),
   };
   if (raw.legalities?.duel) card.duelLegality = raw.legalities.duel;
   if (raw.printed_name) card.printedName = raw.printed_name;

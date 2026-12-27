@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import type { CardData } from "../../core/src/types.js";
 import { fakeCard, fakeDeck } from "../../core/test/helpers.js";
-import { lancerAccueil, type AppliLancee } from "./lancer-appli.js";
+import { lancerAccueil, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -51,6 +51,7 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   appli = await lancerAccueil({});
   const { page, app } = appli;
   const requetes = await faussesCartes(app);
+  await ouvrirDecks(page);
   await page.getByTestId("creer-deck").click();
   // Sans commandant, la recherche propose d'abord les commandants.
   await page.getByTestId("recherche-texte").fill("marwyn");
@@ -138,6 +139,7 @@ test("modifier un deck : quitter sans enregistrer demande confirmation, export e
   const { page, app } = appli;
   await faussesCartes(app);
   const modifier = () => page.getByRole("row", { name: /Deck libre/ }).getByRole("button", { name: "Modifier" }).click();
+  await ouvrirDecks(page);
   await modifier();
   await expect(page.getByTestId("nombre-cartes")).toHaveText("100 / 100");
   await expect(page.getByTestId("enregistrer-deck")).toBeDisabled();
@@ -160,6 +162,7 @@ test("modifier un deck : quitter sans enregistrer demande confirmation, export e
   await page.getByTestId("nom-deck").fill("Deck renommé");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("magic-trims.builderDraft"))).toContain("Deck renommé");
   await page.reload();
+  await ouvrirDecks(page);
   await expect(page.getByTestId("brouillon-deck")).toContainText("Deck renommé");
 });
 
@@ -168,6 +171,7 @@ test("aides : suggestions, combo à une carte près, terrains de base, édition,
   appli = await lancerAccueil({ "magic-trims.decks": [{ id: "d1", name: "Elfes", text: "", deck, importedAt: 0 }] });
   const { page, app } = appli;
   const requetes = await faussesCartes(app);
+  await ouvrirDecks(page);
   await page.getByRole("row", { name: /Elfes/ }).getByRole("button", { name: "Modifier" }).click();
 
   await page.getByTestId("onglet-editeur-ideas").click();
@@ -212,7 +216,7 @@ test("aides : suggestions, combo à une carte près, terrains de base, édition,
 test("un deck sans commandant s'enregistre mais ne se joue pas", async () => {
   appli = await lancerAccueil({ "magic-trims.decks": [{ id: "d1", name: "Ébauche", text: "", deck: { ...fakeDeck("Libre"), commanders: [] }, importedAt: 0 }] });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   await page.getByRole("button", { name: "Choisir un deck" }).click();
   await expect(page.locator(".deck-table tbody tr", { hasText: "Ébauche" })).toHaveAttribute("title", /sans commandant/);
 });

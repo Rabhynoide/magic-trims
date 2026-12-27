@@ -68,7 +68,7 @@ export function Lobby() {
   }, []);
   const decks = campagne ? (prog.decks ?? []) : freeDecks;
   const owned = useMemo(() => (campagne ? clesPossedees(prog.collection ?? []) : null), [campagne, prog.collection]);
-  const [selected, setSelected] = useState<string | null>(campagne ? null : storage.getSelectedDeck());
+  const [selected, setSelected] = useState<string | null>(campagne ? storage.getSelectedCampaignDeck() : storage.getSelectedDeck());
   const [importing, setImporting] = useState(false);
   const [picking, setPicking] = useState(false);
   const [botLevel, setBotLevel] = useState<BotLevel>("moyen");
@@ -151,7 +151,8 @@ export function Lobby() {
       return;
     }
     setSelected(id);
-    if (!campagne) storage.setSelectedDeck(id);
+    if (campagne) storage.setSelectedCampaignDeck(id);
+    else storage.setSelectedDeck(id);
     session.client?.setDeck(deck.deck);
     // Sleeve mémorisé pour ce deck ; null : le serveur prend celui de l'identité du commandant.
     session.client?.setSleeve(deckSleeve(id));
@@ -162,8 +163,9 @@ export function Lobby() {
   useEffect(() => {
     const saved = decks.find((d) => d.id === selected);
     if (selected && me && !me.deck && saved && deckFullySupported(saved.deck) && !lobby.config.randomDecks) chooseDeck(selected);
+    // Les decks de Campagne arrivent du serveur après l'entrée au salon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.id]);
+  }, [me?.id, decks.length > 0]);
 
   /** Tire une pioche de machinations légale (904.13d), celles que le moteur gère d'abord ; `null` (message affiché) si Scryfall ne répond pas. */
   const drawSchemes = async (count: number): Promise<CardData[][] | null> => {
@@ -255,11 +257,12 @@ export function Lobby() {
   const blockedByLegality = config.allowIllegalDecks === false && illegal.length > 0;
   const overBracket = lobby.players.filter((p) => p.deck?.bracket !== undefined && p.deck.bracket > (config.maxBracket ?? 5));
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
+  const absents = lobby.players.filter((p) => !p.isBot && !p.connected);
   const notDrawn = random ? lobby.players.filter((p) => p.drawnDeck === undefined) : [];
   const noSchemes = rumble ? lobby.players.filter((p) => p.schemeCount === 0) : [];
   // Campagne : pas de partie seul (et pas de départ pendant que le deck du bot se prépare).
   const sansAdversaire = campagne && lobby.players.length < 2;
-  const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
+  const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && absents.length === 0 && !blockedByLegality && overBracket.length === 0;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
   const amArchenemy = archenemies.some((p) => p.id === s.playerId);
 
@@ -718,6 +721,11 @@ export function Lobby() {
             </>
           )}
           {s.isHost && sansAdversaire && <p className="hint">Ajoute un bot, ou attends qu'un ami te rejoigne.</p>}
+          {s.isHost && absents.length > 0 && (
+            <p className="hint" data-testid="absents">
+              {absents.map((p) => p.name).join(", ")} {absents.length > 1 ? "sont déconnectés : attends leur retour ou retire-les" : "est déconnecté : attends son retour ou retire-le"} de la table.
+            </p>
+          )}
           {s.isHost && allDecks && notReady.length > 0 && (
             <p className="hint">Pas encore {notReady.length > 1 ? "prêts" : "prêt"} : {notReady.map((p) => p.name).join(", ")}.</p>
           )}

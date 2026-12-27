@@ -132,6 +132,19 @@ describe("salon", () => {
     expect(conns[0]!.last("lobby").lobby.started).toBe(true);
   });
 
+  it("ne lance pas la partie sans un joueur prêt mais déconnecté", () => {
+    const { host, conns, welcomes } = setup(2);
+    conns.forEach((c, i) => c.send({ type: "setDeck", deck: fakeDeck(`P${i}`) }));
+    host.disconnect("c1");
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("error").message).toBe("Bruno est déconnecté : attends son retour ou retire-le de la table.");
+    expect(conns[0]!.last("lobby").lobby.started).toBe(false);
+    // Il revient : toujours prêt, la partie se lance.
+    new Conn(host, "c1bis").hello("Bruno", { token: welcomes[1]!.token });
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("lobby").lobby.started).toBe(true);
+  });
+
   it("refuse « prêt » sans deck", () => {
     const { conns } = setup(2);
     conns[1]!.send({ type: "setReady", ready: true });

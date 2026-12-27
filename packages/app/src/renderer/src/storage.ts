@@ -79,6 +79,7 @@ const KEYS = {
   decks: "magic-trims.decks",
   session: "magic-trims.session",
   selectedDeck: "magic-trims.selectedDeck",
+  selectedCampaignDeck: "magic-trims.selectedCampaignDeck",
   cardLang: "magic-trims.cardLang",
   central: "magic-trims.central",
   manualMana: "magic-trims.manualMana",
@@ -189,6 +190,8 @@ export const storage = {
   setSession: (session: LastSession | null) => void write(KEYS.session, session),
   getSelectedDeck: () => read<string | null>(KEYS.selectedDeck, null),
   setSelectedDeck: (id: string | null) => void write(KEYS.selectedDeck, id),
+  getSelectedCampaignDeck: () => read<string | null>(KEYS.selectedCampaignDeck, null),
+  setSelectedCampaignDeck: (id: string | null) => void write(KEYS.selectedCampaignDeck, id),
   /** Langue des cartes (code Scryfall), le français par défaut. */
   getCardLang: () => read<string>(KEYS.cardLang, "fr"),
   setCardLang: (lang: string) => void write(KEYS.cardLang, lang),

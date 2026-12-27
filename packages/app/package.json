@@ -17,6 +17,8 @@
     "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
+    "@fontsource/alegreya-sans": "^6.0.1",
+    "@fontsource/grenze": "^6.0.1",
     "@magic-trims/core": "0.1.0",
     "@magic-trims/host": "0.1.0",
     "@playwright/test": "^1.65.2",

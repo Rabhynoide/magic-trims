@@ -1,62 +1,83 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { ResultatAchat } from "@magic-trims/core";
-import { OnlineTables } from "../components/OnlineTables";
-import { useCommunity } from "../community";
-import { storage } from "../storage";
+import { OnlineTables, type TablesEnLigne } from "../components/OnlineTables";
+import type { Community } from "../community";
+import { storage, type SavedDeck } from "../storage";
 import { CampagneDecks } from "../components/CampagneDecks";
 import { Boutique } from "../campagne/Boutique";
 import { Collection } from "../campagne/Collection";
 import { Classement } from "../campagne/Classement";
 import { Depart } from "../campagne/Depart";
 import { Ouverture } from "../campagne/Ouverture";
+import { useEchap } from "../components/useEchap";
 import { compteDe, useAchats, useBoutique, useDonneesCampagne } from "../campagne/useCampagne";
-import { memoriserSection, sectionMemorisee } from "../espaces";
+import { useCampagneDecks } from "../campagne-decks";
+import { Bandeau, type LienBandeau } from "../accueil/Bandeau";
+import { Heros, illustrationsTuiles } from "../accueil/Heros";
+import { Panneau } from "../accueil/Panneau";
+import { LignePanneauDeck } from "../accueil/LignePanneauDeck";
+import { tuileTable } from "../accueil/tuile-table";
+import type { Espace, Page } from "../espaces";
 import type { Demande } from "../campagne/operations";
 
-/** Sections de la Campagne. */
-const SECTIONS = [
-  { id: "depart", titre: "Départ", texte: "Ton préconstruit de départ : ses cartes entrent dans ta collection." },
-  { id: "collection", titre: "Collection", texte: "Toutes les cartes que tu as débloquées, par édition, utilisables dans tous tes decks." },
-  { id: "boutique", titre: "Boutique", texte: "Boosters, cartes à l'unité et préconstruits, payés avec tes pièces." },
-  { id: "decks", titre: "Decks", texte: "Les decks de campagne, construits uniquement avec ta collection." },
-  { id: "parties", titre: "Parties", texte: "Le salon de la Campagne : parties entre joueurs ou contre des bots." },
-  { id: "classement", titre: "Classement", texte: "Ton Elo et le classement du groupe." },
-] as const;
-type SectionId = (typeof SECTIONS)[number]["id"];
+/** Ce que la coquille de l'accueil donne à l'espace Campagne. */
+export interface PropsCampagne {
+  community: Community;
+  tables: TablesEnLigne;
+  page: Page;
+  onPage(page: Page): void;
+  onEspace(e: Espace): void;
+  outils: ReactNode;
+  onReglages(): void;
+  pied: ReactNode;
+}
+
+const PAGES: { page: Page; titre: string; texte: string }[] = [
+  { page: "accueil", titre: "Accueil", texte: "" },
+  { page: "decks", titre: "Decks", texte: "Les decks de campagne, construits uniquement avec ta collection." },
+  { page: "collection", titre: "Collection", texte: "Toutes les cartes que tu as débloquées, par édition, utilisables dans tous tes decks." },
+  { page: "boutique", titre: "Boutique", texte: "Boosters, cartes à l'unité et préconstruits, payés avec tes pièces." },
+  { page: "classement", titre: "Classement", texte: "Ton Elo et le classement du groupe." },
+  { page: "depart", titre: "Départ", texte: "Ton préconstruit de départ : ses cartes entrent dans ta collection." },
+];
+
+const lien = (p: { page: Page; titre: string }): LienBandeau => ({ page: p.page, titre: p.titre, testid: `campagne-${p.page}` });
 
 /** Espace Campagne : en ligne obligatoire, decks et collection séparés de la Partie libre. */
-export function Campagne() {
+export function Campagne(props: PropsCampagne) {
   const conn = storage.getCentral();
+  if (conn) return <CampagneConnectee {...props} conn={conn} />;
   return (
-    <div className="home" data-testid="espace-campagne-contenu">
-      <header className="home-header">
-        <h1>Campagne</h1>
-        <p>Une progression permanente, en ligne, avec ses propres decks et sa collection.</p>
-      </header>
-      {!conn ? (
-        <section className="panel">
-          <h2>Connexion requise</h2>
-          <p className="hint">
-            La Campagne se joue en ligne : connecte-toi au serveur du groupe (compte Discord) depuis la Partie libre, panneau « Jouer ». La Partie libre
-            reste disponible hors ligne.
-          </p>
-        </section>
-      ) : (
-        <CampagneConnectee conn={conn} />
-      )}
+    <div className="hp-espace" data-testid="espace-campagne-contenu">
+      <Bandeau espace="campagne" onEspace={props.onEspace} page={props.page} onPage={props.onPage} liens={PAGES.filter((p) => p.page !== "depart").map(lien)} outils={props.outils} />
+      <div className="hp-contenu">
+        <div className="home">
+          <section className="panel">
+            <h2>Connexion requise</h2>
+            <p className="hint">
+              La Campagne est une progression permanente, en ligne, avec ses propres decks et sa collection : connecte-toi au serveur du groupe
+              (compte Discord). La Partie libre reste disponible hors ligne.
+            </p>
+            <button onClick={props.onReglages}>Compte et réglages</button>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
 
-function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.getCentral>> }) {
-  const { conn } = props;
+function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType<typeof storage.getCentral>> }) {
+  const { conn, community, tables, page } = props;
   const donnees = useDonneesCampagne(conn);
-  const community = useCommunity();
-  const [section, choisirSection] = useState<SectionId>(() => sectionMemorisee(SECTIONS.map((x) => x.id), "depart"));
-  const setSection = useCallback((s: SectionId) => {
-    choisirSection(s);
-    memoriserSection(s);
-  }, []);
+  const [panneau, setPanneau] = useState(false);
+  const [choisi, setChoisi] = useState(storage.getSelectedCampaignDeck);
+  const setPage = useCallback(
+    (p: Page) => {
+      setPanneau(false);
+      props.onPage(p);
+    },
+    [props.onPage],
+  );
   const [ouverture, setOuverture] = useState<{ resultat: ResultatAchat; demande: Demande } | null>(null);
   const { appliquer } = donnees;
   const surResultat = useCallback(
@@ -68,7 +89,6 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
   );
   const achats = useAchats(conn, surResultat);
   const { etat, collection } = donnees;
-  const courante = SECTIONS.find((x) => x.id === section)!;
   const commence = etat?.commence ?? false;
   const boutique = useBoutique(conn, commence);
   // Noms lisibles des sources d'un achat : préconstruits de départ et de la boutique, éditions de booster.
@@ -80,50 +100,126 @@ function CampagneConnectee(props: { conn: NonNullable<ReturnType<typeof storage.
     return m;
   }, [etat, boutique.catalogue]);
 
+
+  // Les decks ne servent qu'à l'accueil ; la page « Decks » charge les siens.
+  const prog = useCampagneDecks(commence && page === "accueil");
+  const decks = prog.decks ?? [];
+  const deck = decks.find((d) => d.id === choisi) ?? decks[0];
+  const choisir = (d: SavedDeck) => {
+    setChoisi(d.id);
+    storage.setSelectedCampaignDeck(d.id);
+  };
+  const jouer = () => (etat && !commence ? setPage("depart") : setPanneau(true));
+  const [imageTable, imageBoutique, imageCollection, imageClassement] = illustrationsTuiles(decks, deck, 4);
+  const courante = PAGES.find((x) => x.page === page);
+  const liens = PAGES.filter((p) => p.page !== "depart" || page === "depart" || (etat && !commence)).map(lien);
+  const verrou = <Verrou onDepart={() => setPage("depart")} />;
+
   return (
-    <>
-      {etat && (
-        <div className="camp-solde" data-testid="solde">
-          <span>Elo</span> <strong data-testid="solde-elo">{etat.elo.elo}{etat.elo.provisoire ? "?" : ""}</strong> · <span>Pièces</span> <strong>{etat.pieces} 🪙</strong>
-        </div>
-      )}
-      <div className="deck-tabs" role="tablist">
-        {SECTIONS.map((x) => (
-          <button key={x.id} role="tab" aria-selected={section === x.id} className={`deck-tab ${section === x.id ? "active" : ""}`} onClick={() => setSection(x.id)} data-testid={`campagne-${x.id}`}>
-            {x.titre}
-          </button>
-        ))}
-      </div>
-      <section className="panel">
-        <h2>{courante.titre}</h2>
-        <p className="hint">{courante.texte}</p>
-        {donnees.chargement && <p className="hint">Chargement de ta progression…</p>}
+    <div className="hp-espace" data-testid="espace-campagne-contenu">
+      <Bandeau
+        espace="campagne"
+        onEspace={props.onEspace}
+        page={page}
+        onPage={setPage}
+        liens={liens}
+        solde={
+          etat && (
+            <div className="hp-solde" data-testid="solde">
+              <span>
+                Elo <strong data-testid="solde-elo">{etat.elo.elo}{etat.elo.provisoire ? "?" : ""}</strong>
+              </span>
+              <span>
+                <strong data-testid="solde-pieces">{etat.pieces}</strong> <span aria-label="pièces" title="Pièces">🪙</span>
+              </span>
+            </div>
+          )
+        }
+        outils={props.outils}
+      />
+      <div className="hp-contenu">
         {donnees.erreur && (
-          <div className="camp-alerte" role="alert" data-testid="campagne-erreur">
+          <div className="camp-alerte hp-alerte" role="alert" data-testid="campagne-erreur">
             <p>{donnees.erreur}</p>
             <button onClick={donnees.recharger}>Réessayer</button>
           </div>
         )}
-        {etat && collection && section === "depart" && <Depart etat={etat} achats={achats} onSection={setSection} />}
-        {etat && collection && section === "collection" && (commence ? <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} /> : <Verrou onDepart={() => setSection("depart")} />)}
-        {etat && collection && section === "boutique" && (commence ? <Boutique boutique={boutique} etat={etat} achats={achats} /> : <Verrou onDepart={() => setSection("depart")} />)}
-        {section === "parties" &&
-          (community.status === "ok" ? (
-            <>
-              <OnlineTables community={community} campagne />
-              <p className="hint">
-                Tes decks doivent venir de ta collection : le serveur vérifie chaque deck. Les gains (pièces) sont versés à la fin de la partie,
-                contre des bots comme entre joueurs ; abandonner ne rapporte rien.
-              </p>
-            </>
-          ) : (
-            <p className="hint">Connexion au groupe en cours…</p>
-          ))}
-        {section === "decks" && <CampagneDecks onSection={setSection} />}
-        {etat && section === "classement" && <Classement conn={conn} etat={etat} />}
-      </section>
+        {page === "accueil" ? (
+          <Heros
+            etiquette="Ton deck de Campagne"
+            deck={deck}
+            decks={decks}
+            onChoisir={choisir}
+            onTousLesDecks={() => setPage("decks")}
+            vide={
+              <>
+                <h1>Campagne</h1>
+                <p>
+                  {donnees.erreur
+                    ? "Ta progression n'a pas pu être chargée."
+                    : donnees.chargement
+                    ? "Chargement de ta progression…"
+                    : etat && !commence
+                      ? "Choisis d'abord ton préconstruit de départ : ses cartes entrent dans ta collection."
+                      : (prog.error ?? "Chargement de tes decks…")}
+                </p>
+                {etat && !commence && (
+                  <button className="hp-secondaire" onClick={() => setPage("depart")}>
+                    Choisir mon deck de départ
+                  </button>
+                )}
+              </>
+            }
+            onJouer={jouer}
+            tuiles={[
+              { ...tuileTable({ community, tables, campagne: true, creer: jouer, reglages: props.onReglages }), image: imageTable ?? null },
+              { testid: "tuile-boutique", titre: "Boutique", texte: etat ? `${etat.pieces} pièces à dépenser` : "Boosters et cartes", action: "Entrer", onClick: () => setPage("boutique"), image: imageBoutique ?? null },
+              { testid: "tuile-collection", titre: "Collection", texte: etat ? `${etat.cartesEnCollection} cartes` : "Tes cartes", action: "Ouvrir", onClick: () => setPage("collection"), image: imageCollection ?? null },
+              { testid: "tuile-classement", titre: "Classement", texte: etat ? `Elo ${etat.elo.elo}` : "Le groupe", action: "Voir", onClick: () => setPage("classement"), image: imageClassement ?? null },
+            ]}
+            pied={props.pied}
+          />
+        ) : (
+          <div className="home">
+            <section className="panel">
+              <h2>{courante?.titre}</h2>
+              <p className="hint">{courante?.texte}</p>
+              {donnees.chargement && <p className="hint">Chargement de ta progression…</p>}
+              {etat && collection && page === "depart" && (
+                <Depart etat={etat} achats={achats} onSection={(s) => (s === "parties" ? setPanneau(true) : setPage(s))} />
+              )}
+              {etat && collection && page === "collection" && (commence ? <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} /> : verrou)}
+              {etat && collection && page === "boutique" && (commence ? <Boutique boutique={boutique} etat={etat} achats={achats} /> : verrou)}
+              {page === "decks" && <CampagneDecks onSection={setPage} />}
+              {etat && page === "classement" && <Classement conn={conn} etat={etat} />}
+            </section>
+          </div>
+        )}
+      </div>
+      {panneau && (
+        <PanneauCampagne community={community} tables={tables} deck={deck} onFermer={() => setPanneau(false)} onDecks={() => setPage("decks")} />
+      )}
       {ouverture && <Ouverture resultat={ouverture.resultat} demande={ouverture.demande} noms={noms} onFermer={() => setOuverture(null)} />}
-    </>
+    </div>
+  );
+}
+
+/** « Jouer » en Campagne : les parties de Campagne du groupe (les bots s'ajoutent au salon). */
+function PanneauCampagne(props: { community: Community; tables: TablesEnLigne; deck: SavedDeck | undefined; onFermer(): void; onDecks(): void }) {
+  useEchap(props.onFermer);
+  return (
+    <Panneau titre="Partie de Campagne" testid="panneau-jouer" onFermer={props.onFermer}>
+      <p className="hint">
+        Les gains (pièces) sont versés à la fin de la partie, contre des bots (à ajouter au salon) comme entre joueurs ; abandonner ne rapporte
+        rien. Tes decks doivent venir de ta collection.
+      </p>
+      {props.community.status === "ok" ? (
+        <OnlineTables community={props.community} tables={props.tables} campagne />
+      ) : (
+        <p className="hint">Connexion au groupe en cours…</p>
+      )}
+      {props.deck && <LignePanneauDeck deck={props.deck} onChanger={props.onDecks} />}
+    </Panneau>
   );
 }
 
