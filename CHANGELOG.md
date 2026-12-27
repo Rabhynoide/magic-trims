@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **32 cartes de plus jouées automatiquement** : copies et clones. Les créatures qui deviennent une copie d'une autre (Tilonalli's Skinshifter, Unstable Shapeshifter, Kimahri, Muddle, Hulkling, Sarkhan, Cemetery Puca, Dimir Doppelganger, Absorbing Man…), les clones à conditions (Protean Raider avec Raid, Clever Impersonator, Mockingbird, Hulking Metamorph, Undercover Operative, Dominion Saboteur, Superior Spider-Man) et les copies du prochain sort lancé (Twinferno, Dual Strike, Najal, Sea Gate Stormcaller…). Moteur 283 (PR 1078).
 - Historique refait, avec les commandants de chaque partie, en Partie libre et en Campagne (nouvel historique avec les pièces gagnées, parties contre des bots comprises ; serveur maison à mettre à jour) (PR 1077)
 - Deck Ashling, the Limitless V2 : Birthing Ritual, Grave Sifter, Semblance Anvil et Rottenmouth Viper sont gérées automatiquement (+4 cartes Commander, 25 453) (PR 1076).
 - Campagne : l'écran Classement prend le style des autres menus, avec ton Elo en grand à côté du tableau du groupe (PR 1075).
