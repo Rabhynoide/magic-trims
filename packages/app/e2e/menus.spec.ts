@@ -894,3 +894,17 @@ test("salon Supervillain Rumble : une pioche de machinations est tirée pour cha
   await page.getByRole("button", { name: "Lancer la partie" }).click();
   await expect(page.getByTestId("pioche-machinations")).toHaveCount(3, { timeout: 20_000 });
 });
+
+test("accueil sans deck : les préconstruits sont montrés, leur bouton visible sans défiler de côté", async () => {
+  appli = await lancerAccueil({});
+  const { page } = appli;
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await expect(page.getByRole("tab", { name: /Préconstruits officiels/ })).toHaveAttribute("aria-selected", "true");
+  const bouton = page.locator(".deck-table td.deck-actions").first();
+  await expect(bouton).toBeVisible();
+  const droite = await bouton.evaluate((e) => [e.getBoundingClientRect().right, e.closest(".deck-table-wrap")!.getBoundingClientRect().right]);
+  expect(droite[0]!).toBeLessThanOrEqual(droite[1]! + 1);
+  // Un choix d'onglet du joueur est gardé.
+  await page.getByRole("tab", { name: /Mes decks importés/ }).click();
+  await expect(page.getByText("Aucun deck pour l'instant.")).toBeVisible();
+});

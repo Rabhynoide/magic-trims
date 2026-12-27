@@ -45,7 +45,7 @@ export function PreconTable(props: {
   filters: DeckFilters;
 }) {
   const [precons, setPrecons] = useState<Precon[] | null>(null);
-  /** Colonne « Auto », remplie au fur et à mesure (analyse des 186 decks ≈ 1 s en tout). */
+  /** Colonne « Auto », remplie au fur et à mesure (analyse des 186 decks ≈ 8 s en tout, pendant les temps morts de l'écran). */
   const [supports, setSupports] = useState<ReadonlyMap<string, DeckSupport>>(new Map());
   const [brackets, setBrackets] = useState<ReadonlyMap<string, DeckBracket>>(new Map());
   const [query, setQuery] = useState("");
@@ -65,19 +65,26 @@ export function PreconTable(props: {
       // l'attendre, puis les decks sont analysés par petits lots pour ne pas figer l'écran.
       void loadPreconOracle().then((oracle) => {
         let next = 0;
+        const done = new Map<string, DeckSupport>();
+        const doneB = new Map<string, DeckBracket>();
+        let affiche = 0;
         const step = () => {
           if (!alive) return;
-          const done = new Map<string, DeckSupport>();
-          const doneB = new Map<string, DeckBracket>();
           const until = performance.now() + 12;
           while (next < file.decks.length && performance.now() < until) {
             const p = file.decks[next++]!;
             done.set(p.id, preconSupport(p, oracle));
             doneB.set(p.id, preconBracket(p, oracle));
           }
-          setSupports((prev) => new Map([...prev, ...done]));
-          setBrackets((prev) => new Map([...prev, ...doneB]));
-          if (next < file.decks.length) setTimeout(step, 0);
+          // Redessiner 186 lignes coûte bien plus que l'analyse d'un lot : l'écran suit deux fois par seconde au plus.
+          if (next >= file.decks.length || performance.now() - affiche > 500) {
+            affiche = performance.now();
+            setSupports(new Map(done));
+            setBrackets(new Map(doneB));
+          }
+          // Clics, défilement et saisie passent avant le deck suivant. Délai court : quand l'écran n'est jamais au
+          // repos (PC chargé), un deck par seconde laisserait « Jouer ce deck » grisé pendant des minutes.
+          if (next < file.decks.length) requestIdleCallback(step, { timeout: 60 });
         };
         step();
       });
@@ -240,7 +247,7 @@ export function PreconTable(props: {
                       </td>
                     ))}
                     <td className="deck-actions">
-                      <button className="link" disabled={busy !== null || (props.playableOnly === true && !fullyAuto(p))} title={props.playableOnly === true && !fullyAuto(p) ? "Deck non géré à 100 % par le moteur : il ne peut pas être joué" : undefined} onClick={() => void add(p)}>
+                      <button className="link" disabled={busy !== null || (props.playableOnly === true && !fullyAuto(p))} title={props.playableOnly !== true || fullyAuto(p) ? undefined : supports.has(p.id) ? "Deck non géré à 100 % par le moteur : il ne peut pas être joué" : "Analyse des cartes en cours : encore quelques secondes"} onClick={() => void add(p)}>
                         {busy === p.id ? "Recherche des cartes…" : saved ? `${props.actionLabel} (déjà ajouté)` : props.actionLabel}
                       </button>
                     </td>

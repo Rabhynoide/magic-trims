@@ -186,7 +186,17 @@ textarea:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 8px;
+}
+/* Le titre à gauche, les boutons groupés à droite. */
+.panel-title > :first-child {
+  margin-right: auto;
+}
+.open-rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .badge {
@@ -2200,6 +2210,15 @@ textarea:focus {
 .deck-actions {
   white-space: nowrap;
   text-align: right;
+}
+/* Tableau plus large que l'écran : les boutons de la ligne restent visibles à droite sans défiler. */
+.deck-table td.deck-actions {
+  position: sticky;
+  right: 0;
+  background: var(--bg-elevated);
+}
+.deck-table tr.selected td.deck-actions {
+  background: linear-gradient(rgba(200, 150, 62, 0.12), rgba(200, 150, 62, 0.12)), var(--bg-elevated);
 }
 .deck-actions button {
   display: block;

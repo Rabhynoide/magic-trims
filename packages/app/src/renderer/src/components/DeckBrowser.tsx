@@ -128,7 +128,9 @@ interface Props {
 }
 
 export function DeckBrowser(props: Props) {
-  const [category, setCategory] = useState<DeckCategory>("imported");
+  /** Onglet choisi à la main ; sans choix, un nouveau joueur sans deck voit les préconstruits plutôt qu'une liste vide. */
+  const [chosen, setCategory] = useState<DeckCategory | null>(null);
+  const category: DeckCategory = chosen ?? (props.single || props.decks.length > 0 ? "imported" : "official");
   const community = props.community;
   const [preconCount, setPreconCount] = useState(0);
   useEffect(() => {
