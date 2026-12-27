@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- 41 cartes de plus gérées : permanents à coût supplémentaire facultatif (Vitu-Ghazi Inspector, Redemptor Dreadnought, Quantum Reduction), « blight » et preuves payés à la résolution (Sourbread Auntie, Izoni), la série des March (March of Otherworldly Light) et les sorts en collaboration « choisis les deux » (Pyrrhic Strike, HULK SMASH!) (PR 1006)
 - Campagne : une liste importée garde toutes ses cartes ; celles que tu n'as pas sont grisées et le deck se joue quand tu les as toutes. Le serveur du groupe doit être mis à jour (PR 1005).
 - Campagne : à l'ouverture d'un booster, survoler une carte l'affiche en grand (PR 1004).
 - Bots : la note d'une position se calcule environ cinq fois plus vite, le bot a donc un peu plus de temps pour examiner ses coups. Un nouveau jugement des cartes (pioche, mana, suppression, effets répétés) est prêt, mais pas encore actif : il doit d'abord faire ses preuves en duel (PR 1003).
