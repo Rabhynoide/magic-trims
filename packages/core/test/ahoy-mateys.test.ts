@@ -430,7 +430,16 @@ describe("Zara, Renegade Recruiter", () => {
     for (let i = 0; i < 12 && !g.replacementChoice && g.stack.length > 0 && g.priority; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
     expect(g.replacementChoice!.options.map((o) => o.id)).toEqual(["p2", walker]);
     g = act(g, "p1", { type: "chooseReplacement", optionId: walker });
-    expect(g.combat!.attackers[proie]).toBe(walker);
+    // Le joueur reste le défenseur (il déclare les bloqueurs) ; le planeswalker est la cible de l'attaque.
+    expect(g.combat!.attackers[proie]).toBe("p2");
+    expect(g.combat!.attackTargets![proie]).toBe(walker);
+    // La suite du combat se déroule : la créature blesse le planeswalker, pas le joueur.
+    g = settle(g);
+    for (let i = 0; i < 8 && g.turn.step !== "endCombat" && g.turn.step !== "main2"; i++) {
+      g = g.turn.step === "declareBlockers" && !g.combat!.blocksDeclared.includes("p2") ? act(g, "p2", { type: "declareBlockers", blocks: [] }) : act(g, "p1", { type: "nextStep" });
+      g = settle(g);
+    }
+    expect(g.cards[walker]!.counters["loyalty"] ?? 0).toBeLessThan(4);
   });
 });
 
