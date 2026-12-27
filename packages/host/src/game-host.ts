@@ -532,6 +532,7 @@ export class GameHost {
     const gains = this.record?.campagne?.gains;
     if (gains) this.sendTo(player, { type: "campaignGains", gameId: this.record!.campagne!.resultat.id, gains });
     if (this.deadline !== null) this.sendTo(player, { type: "clock", clock: this.clockState() });
+    else if (this.waiting.length > 0) this.sendTo(player, { type: "waiting", waiting: this.waiting });
     for (const [lang, cards] of this.translations.byLang()) {
       for (const chunk of chunkTranslations(cards)) this.sendTo(player, { type: "translations", lang, cards: chunk });
     }
@@ -562,6 +563,7 @@ export class GameHost {
     conn.send({ type: "welcome", playerId: SPECTATOR_ID, token: "", isHost: false, spectator: true });
     this.sendSpectatorState(connId);
     if (this.deadline !== null) conn.send({ type: "clock", clock: this.clockState() });
+    else if (this.waiting.length > 0) conn.send({ type: "waiting", waiting: this.waiting });
     for (const [lang, cards] of this.translations.byLang()) {
       for (const chunk of chunkTranslations(cards)) conn.send({ type: "translations", lang, cards: chunk });
     }
@@ -784,6 +786,11 @@ export class GameHost {
   private start(player: HostedPlayer): void {
     this.assertHost(player);
     this.assertLobby();
+    // « Prêt » survit à une coupure ; lancer sans le joueur ferait attendre toute la table sur sa main de départ.
+    const absent = this.players.filter((p) => !p.isBot && p.connId === null);
+    if (absent.length > 0) {
+      throw new HostError(`${absent.map((p) => p.name).join(", ")} ${absent.length > 1 ? "sont déconnectés : attends leur retour ou retire-les" : "est déconnecté : attends son retour ou retire-le"} de la table.`);
+    }
     if (this.config.randomDecks) {
       const notDrawn = this.players.filter((p) => p.drawnDeck === undefined);
       if (notDrawn.length > 0) throw new HostError(`Tire d'abord les decks : ${notDrawn.map((p) => p.name).join(", ")} n'en a pas encore.`);
@@ -1237,6 +1244,7 @@ export class GameHost {
     this.endedByVote = true;
     this.stopBots();
     this.deadline = null;
+    this.updateWaiting([]);
     this.broadcast({ type: "clock", clock: null });
     this.settleCampaign(null, absentIds);
     this.options.disconnectVote?.onEnd(absentNames);
@@ -1257,7 +1265,8 @@ export class GameHost {
    */
   private updateClock(actorId: PlayerId | null): void {
     const game = this.game;
-    const active = this.timerMs > 0 && game !== null && !evaluateOutcome(game).winners;
+    if (this.timerMs === 0) return this.updateWaiting(game && !evaluateOutcome(game).winners ? playersOnClock(game, () => false) : []);
+    const active = game !== null && !evaluateOutcome(game).winners;
     const waiting = active ? playersOnClock(game, (id) => this.player(id)?.isBot === true) : [];
     if (waiting.length === 0) {
       const wasRunning = this.deadline !== null;
@@ -1276,6 +1285,13 @@ export class GameHost {
     if (this.clockTimer) clearTimeout(this.clockTimer);
     this.clockTimer = setTimeout(() => this.expire(), this.timerMs);
     this.broadcastClock();
+  }
+
+  /** Sans chrono : dit à tous qui la partie attend, bots compris, seulement quand cela change. */
+  private updateWaiting(waiting: PlayerId[]): void {
+    if (waiting.join() === this.waiting.join()) return;
+    this.waiting = waiting;
+    this.broadcast({ type: "waiting", waiting });
   }
 
   private clockState(): ClockState | null {

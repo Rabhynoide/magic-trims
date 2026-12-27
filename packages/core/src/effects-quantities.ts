@@ -191,8 +191,10 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
   const calcul = !/\bwhere X\b/i.test(s) && (s.match(/\bX\b/g) ?? []).length === 1 ? calculSurX(s) : null;
   if (calcul) {
     const read = inner(calcul.phrase);
-    const xs = read && !/"amount":"X"|"maxX"|"manaValueX"/.test(JSON.stringify(read.targets)) ? read.effects.flatMap(slots).filter((slot) => slot.value === "X") : [];
-    return read && xs.length === 1 && xs[0]!.set(calcul.valeur) && !hasSpellX(read.effects) ? read : null;
+    const xs = read && !/"amount":"X"|"maxX"|"manaValueX"/.test(JSON.stringify(read.targets)) ? read.effects.flatMap(slots).filter((slot) => slot.value === "X" || slot.value === "-X") : [];
+    // Debt to the Deathless : « loses two times X life » (X lu « -X » par la perte de vie) : le calcul est nié.
+    const valeur = xs.length === 1 && xs[0]!.value === "-X" ? negate(calcul.valeur) : calcul.valeur;
+    return read && valeur && xs.length === 1 && xs[0]!.set(valeur) && !hasSpellX(read.effects) ? read : null;
   }
   // « … equal to Q » : la même phrase avec X, puis « where X is Q » (« gain life equal to its power » = « gain X life, where X is its power »).
   if (/\bequal to\b/i.test(s) && !/\bX\b/.test(s)) {
@@ -272,6 +274,10 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     if (numeric.length !== 1 || (numeric[0]!.value as number) < 0) return null;
     const scaled = times({ ...per, ofPlayer: index }, numeric[0]!.value as number);
     return scaled && numeric[0]!.set(scaled) ? read : null;
+  }
+  // Nissa, Ascended Animist : « creatures you control get +1/+1 for each Forest you control and gain trample » = « … get +1/+1 and gain trample for each Forest you control ».
+  if ((m = /^(.+?) for each (.+?) and (gains?|has|have) ([a-z]+(?:, [a-z]+)*(?:,? and [a-z]+)?)$/i.exec(s)) && !/\bX\b/.test(s) && !countOf(`${m[2]!} and ${m[3]!} ${m[4]!}`) && countOf(m[2]!)) {
+    return parseFactoredQuantity(`${m[1]!} and ${m[3]!} ${m[4]!} for each ${m[2]!}`, inner);
   }
   // Dark Salvation : « … for each Zombie that player controls » : les permanents du joueur désigné plus tôt (relié par `bindThatPlayer`).
   const thatPlayer = (m = /^(.+?) for each (.+?) that player controls$/i.exec(s)) && !/\bX\b/.test(s) ? [m[1]!, `${m[2]!} you control`] : null;

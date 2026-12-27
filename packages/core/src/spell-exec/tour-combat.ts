@@ -1,3 +1,4 @@
+import { CANT_BE_BLOCKED_BY_PLAYER_PREFIX } from "../restrictions-combat.js";
 import { isActivePlayer } from "../modes.js";
 import { rangsDepuis } from "../effects.js";
 import { editCardOf, editCard } from "../etat-copie.js";
@@ -7,7 +8,7 @@ import { KEYWORD_HELP } from "../effects-support.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
 import { arriveAttaquant } from "../reducer-combat.js";
-import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, keepSeatKey, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import { repriseDe, type EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -63,7 +64,11 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         if (p.hasConceded) continue;
         for (let i = 0; i < tours; i++) {
           (g.extraTurns ??= []).push(p.id);
-          if (effect.skipUntap || effect.noSchemes) (g.extraTurnRules ??= []).push({ index: g.extraTurns.length - 1, ...(effect.skipUntap ? { skipUntap: true } : {}), ...(effect.noSchemes ? { noSchemes: true } : {}) });
+          const index = g.extraTurns.length - 1;
+          const cle = effect.endStep ? `${source.instanceId}:${g.turn.number}:${index}` : undefined;
+          if (effect.skipUntap || effect.noSchemes || cle) (g.extraTurnRules ??= []).push({ index, ...(effect.skipUntap ? { skipUntap: true } : {}), ...(effect.noSchemes ? { noSchemes: true } : {}), ...(cle ? { endStep: cle } : {}) });
+          // 603.7 : la capacité retardée existe dès maintenant ; elle attend l'étape de fin du tour supplémentaire (`extraTurn`).
+          if (cle) (g.delayedTriggers ??= []).push({ text: `At the beginning of the end step, ${effect.endStep}.`, sourceId: ability?.sourceId ?? source.instanceId, controllerId: caster.id, cardId: source.instanceId, step: "end", playerId: p.id, extraTurn: cle });
         }
         log(g, null, `${p.name} prendra ${tours > 1 ? `${tours} tours supplémentaires` : "un tour supplémentaire"} après celui-ci.`);
       }
@@ -102,7 +107,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const before = g.turn.extraPhases?.length ?? 0;
       g.turn.extraPhases = [...effect.phases, ...(g.turn.extraPhases ?? [])];
       // Position depuis la fin : elle ne bouge pas quand d'autres phases s'ajoutent en tête ou sont consommées (voir `extraCombatOnly`).
-      if (effect.onlyAttackers) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatOnly ??= {})[before + effect.phases.length - 1 - i] = effect.onlyAttackers!; });
+      const seules = effect.onlyTargetsFrom !== undefined ? { ids: rangsDepuis(targets, effect.onlyTargetsFrom).flatMap((i) => (card(i)?.zone === "battlefield" ? [card(i)!.instanceId] : [])) } : effect.onlyAttackers;
+      if (seules) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatOnly ??= {})[before + effect.phases.length - 1 - i] = seules; });
       log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : p === "beginning" ? "une phase de début supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
       break;
     }
@@ -171,11 +177,36 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       log(g, null, `${cardName(g, c)} perd ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}.`);
       break;
     }
+    case "unblockableByMostLife": {
+      // The Black Gate : le joueur est choisi à la résolution (608.2d) ; la restriction vaut pour les créatures qu'il contrôle au moment du blocage (611.2c).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const alive = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+      const most = Math.max(...alive.map((p) => p.life));
+      const tied = alive.filter((p) => p.life === most);
+      const chosen = tied.length === 1 ? tied[0]!.id : askReplacementChoice(caster.id, `${sourceName} : quel joueur parmi ceux qui ont le plus de points de vie ?`, tied.map((p) => ({ id: p.id, label: p.name })), (tied.find((p) => p.id !== c.controllerId) ?? tied[0]!).id);
+      addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: [CANT_BE_BLOCKED_BY_PLAYER_PREFIX + chosen] } });
+      log(g, null, `${cardName(g, c)} ne peut pas être bloquée par les créatures de ${g.players[chosen]!.name} ce tour-ci.`);
+      break;
+    }
+    case "choisirPermanents": {
+      const index = effects.indexOf(effect);
+      const rangs = effect.parAdversaire ? opponentsOf(g, caster.id).map((_, rang) => rang) : [0];
+      const choisis = rangs.flatMap((rang) => source.choices?.[keepSeatKey(index, rang, 0)] ?? []).flatMap((id) => (g.cards[id]?.zone === "battlefield" ? [g.cards[id]!] : []));
+      state.choisis = choisis.map((c) => c.instanceId);
+      const forces = choisis.map((c) => creatureStats(g, c).power);
+      state.ecartForceChoisis = forces.length > 1 ? Math.max(...forces) - Math.min(...forces) : 0;
+      if (choisis.length > 0) log(g, null, `${caster.name} choisit ${choisis.map((c) => cardName(g, c)).join(", ")}.`);
+      break;
+    }
     case "changerCouleur": {
-      const liste = allMatching(effect.filter);
+      const une = effect.soi ? self : effect.target !== undefined ? card(effect.target) : undefined;
+      const liste = effect.filter ? allMatching(effect.filter) : une && (une.zone === "battlefield" || une.zone === "stack") ? [une] : [];
       if (liste.length === 0) break;
-      addContinuousEffect(g, { layer: 5, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: liste.map((c) => c.instanceId), mod: { kind: "setColors", colors: effect.colors } });
-      log(g, null, `${liste.map((c) => cardName(g, c)).join(", ")} change de couleur (${effect.colors.join("")}).`);
+      const noms: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+      const colors = effect.auChoix ? [askReplacementChoice(caster.id, `${sourceName} : quelle couleur ?`, Object.keys(noms).map((k) => ({ id: k, label: noms[k]! })), "W")] : effect.colors;
+      addContinuousEffect(g, { layer: 5, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: liste.map((c) => c.instanceId), mod: { kind: "setColors", colors } });
+      log(g, null, `${liste.map((c) => cardName(g, c)).join(", ")} : ${colors.length === 5 ? "toutes les couleurs" : colors.length === 0 ? "incolore" : colors.map((k) => noms[k] ?? k).join(" et ")}${effect.duration === "forever" ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "removeFromCombat": {

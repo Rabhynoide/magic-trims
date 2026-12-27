@@ -14,6 +14,9 @@ export interface PromptRequest {
   title: string;
   kind: "number" | "text" | "choice";
   initial: string;
+  /** Mode « number » : bornes acceptées. */
+  min?: number;
+  max?: number;
   /** Mode « choice » : menu déroulant (valeur interne, libellé affiché), sans saisie libre. */
   options?: { value: string; label: string }[];
   resolve: (value: string | null) => void;
@@ -85,6 +88,12 @@ let state: UiState = { boardPick: null, preview: null, zoom: null, menu: null, p
 let zoomTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
+/** Nombre entier tapé par le joueur, `null` s'il manque ou sort des bornes. */
+export function nombreSaisi(texte: string, min: number, max?: number): number | null {
+  const n = texte.trim() === "" ? NaN : Number(texte);
+  return Number.isInteger(n) && n >= min && (max === undefined || n <= max) ? n : null;
+}
+
 function set(patch: Partial<UiState>) {
   state = { ...state, ...patch };
   for (const l of listeners) l();
@@ -123,8 +132,8 @@ export const ui = {
   },
   closeMenu: () => set({ menu: null }),
   /** Remplace window.prompt (absent d'Electron). */
-  ask(title: string, initial = "", kind: PromptRequest["kind"] = "text"): Promise<string | null> {
-    return new Promise((resolve) => set({ prompt: { title, kind, initial, resolve } }));
+  ask(title: string, initial = ""): Promise<string | null> {
+    return new Promise((resolve) => set({ prompt: { title, kind: "text", initial, resolve } }));
   },
   /** Menu déroulant (avec filtre si la liste est longue) : renvoie la valeur choisie, ou `null` si annulé. */
   askChoice(title: string, options: { value: string; label?: string }[], initial?: string): Promise<string | null> {
@@ -132,11 +141,12 @@ export const ui = {
     const start = opts.some((o) => o.value === initial) ? initial! : (opts[0]?.value ?? "");
     return new Promise((resolve) => set({ prompt: { title, kind: "choice", initial: start, options: opts, resolve } }));
   },
-  /** Un nombre entier, au moins `min` (1 par défaut ; 0 quand « X = 0 » est permis). */
-  async askNumber(title: string, initial = 1, min = 1): Promise<number | null> {
-    const value = await ui.ask(title, String(initial), "number");
-    const n = value === null || value.trim() === "" ? NaN : Number(value);
-    return Number.isFinite(n) && n >= min ? Math.floor(n) : null;
+  /** Un nombre entier entre `min` (1 par défaut ; 0 quand « X = 0 » est permis) et `max` ; `null` si annulé. */
+  async askNumber(title: string, initial = 1, min = 1, max?: number): Promise<number | null> {
+    const value = await new Promise<string | null>((resolve) =>
+      set({ prompt: { title, kind: "number", initial: String(initial), min, ...(max !== undefined ? { max } : {}), resolve } }),
+    );
+    return value === null ? null : nombreSaisi(value, min, max);
   },
   closePrompt: (value: string | null) => {
     state.prompt?.resolve(value);

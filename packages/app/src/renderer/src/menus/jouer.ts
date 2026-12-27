@@ -1,6 +1,6 @@
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
+import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -26,8 +26,8 @@ export async function chooseManaSources(view: GameView, title: string, action: G
 }
 
 /** Les cartes à désigner pour une partie d'un coût alternatif composé : dans la main, le cimetière ou parmi ses permanents. */
-function altPartSpec(part: AltPart): Parameters<typeof ui.chooseCards>[2] {
-  const label = `${libelleAltPart(part)} (coût alternatif)`;
+function altPartSpec(part: AltPart, quoi = "coût alternatif"): Parameters<typeof ui.chooseCards>[2] {
+  const label = `${libelleAltPart(part)} (${quoi})`;
   switch (part.kind) {
     case "exileHand":
     case "discard":
@@ -38,6 +38,7 @@ function altPartSpec(part: AltPart): Parameters<typeof ui.chooseCards>[2] {
     case "bounce":
       return { label, permanent: { ...part.filter, controller: "you" }, choice: true };
     case "revealHand":
+    case "life":
       return { label, hand: true, choice: true };
   }
 }
@@ -108,7 +109,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     const manaCost = kind === "flashback" ? (grantedCost ? null : flashbackCost(data, 0)) ?? faceData.manaCost ?? "" : kind === "harmonize" ? harmonizeCost(data, 0) ?? "" : kind === "disturb" ? disturbCost(data) ?? "" : faceData.manaCost ?? data.manaCost;
     let x: number | undefined;
     if (hasX(manaCost) || coutSupplementaireEnX(composed?.extra)) {
-      const value = await ui.askNumber("Valeur de X", 1, 0);
+      const value = await ui.askNumber(`${name} : valeur de X`, 1, 0);
       if (value === null) return;
       x = value;
     }
@@ -208,7 +209,11 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
     entries.push({ face: undefined, name: data.name, oracleName: data.name, typeLine: faces[0]!.typeLine ?? data.typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), fuse: true });
   }
   // Les dos des cartes à transformer ne se lancent pas : seulement les faces avec un coût, ou des terrains.
+  // Haldan : « cast noncreature spells from among cards you exiled » : pas les faces de créature.
+  const enExil = stateFromView(view).cards[id];
+  const sansCreature = enExil?.zone === "exile" && !!enExil.castPermission?.nonCreature;
   return entries
+    .filter((f) => !sansCreature || !/\bCreature\b/.test(f.typeLine))
     .filter((f, i) => i === 0 || f.manaCost || /\bLand\b/.test(f.typeLine))
     .filter((f) => onlyFace === undefined || (f.face ?? 0) === onlyFace)
     .flatMap((f): MenuItem[] => {
@@ -226,6 +231,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const allowed = chooseOptionsOf(data, f.face ?? 0);
           const colors = [{ value: "W", label: "Blanc" }, { value: "U", label: "Bleu" }, { value: "B", label: "Noir" }, { value: "R", label: "Rouge" }, { value: "G", label: "Vert" }].filter((c) => !allowed || allowed.includes(c.value));
           return ui.askChoice("Couleur choisie", colors, colors.some((c) => c.value === "G") ? "G" : colors[0]!.value);
+        }
+        if (what === "name") {
+          // « Choose a nonland card name » : les noms (anglais) des cartes non-terrain connues de la partie.
+          const names = [...new Set(Object.values(stateFromView(view).cardData).filter((d) => !/\bLand\b/.test(d.typeLine)).map((d) => d.name))].sort((a, b) => a.localeCompare(b));
+          if (names.length === 0) return undefined;
+          return ui.askChoice("Nom de carte choisi (non-terrain)", names.map((n) => ({ value: n })), names[0]);
         }
         if (what === "card") return ui.askChoice("Type de carte choisi", CHOOSABLE_CARD_TYPES.map((t) => ({ value: t, label: CARD_TYPE_FR[t] ?? t })), "creature");
         return ui.askChoice("Type de créature choisi", CREATURE_TYPES.map((t) => ({ value: t })), mostCommonCreatureType(stateFromView(view), view.viewerId));
@@ -263,8 +274,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const history = grantState?.players[view.viewerId]?.castHistory;
       const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
+      const offeringQuality = /^([A-Za-z]+) offering\b/im.exec(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.[1];
       const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | "offering" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
@@ -272,14 +284,16 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const shoal = alternative && !!exileColor && /mana value X from your hand rather than pay/i.test((faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "");
           // Sournoiserie, course libre… : le X du coût payé (107.3b : sans X dans ce coût, X vaut 0).
           if ((hasX(motCle ? motCle.cout.mana : f.manaCost) && !shoal) || kickX) {
-            const value = await ui.ask("Valeur de X", "1", "number");
+            const value = await ui.askNumber(`${cardName(view, card)} : valeur de X`, 1, 0);
             if (value === null) return;
-            x = Math.max(0, Math.floor(Number(value) || 0));
+            x = value;
           }
           // Les cibles des effets que le moteur applique (quand l'hôte fait respecter les règles).
           const faceData = faces ? faces[f.face ?? 0] : data;
           // Raccord (splice onto Arcane) : les cartes de la main dont le texte s'ajoute au sort.
           const splice: string[] = [];
+          // Un raccord payé en cartes (Veil of Secrecy) : les cartes désignées, envoyées à la fin de `altPay`.
+          const splicePay: string[] = [];
           let spellText = f.fuse
             ? faces!.map((h) => (h.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(h.name, data.name)).join("\n")
             : (faceData?.oracleText ?? data.oracleText);
@@ -289,7 +303,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               const d = c.instanceId && c.instanceId !== id ? cardData(view, c) : undefined;
               const cost = spliceCost(d);
               if (!d || !cost || !c.instanceId) continue;
-              if (!confirm(`Raccorder ${cardName(view, c)} (${cost}) à ${f.name} ?`)) continue;
+              if (!confirm(`Raccorder ${cardName(view, c)} (${libelleRaccord(cost)}) à ${f.name} ?`)) continue;
+              for (const part of cost.parts) {
+                const n = altPartChoix(part);
+                if (n === 0) continue;
+                const chosen = await ui.chooseCards(cardName(view, c), id, altPartSpec(part, "raccord"), n, n);
+                if (!chosen) return;
+                splicePay.push(...chosen);
+              }
               splice.push(c.instanceId);
               spellText += "\n" + d.oracleText.split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(d.name, f.oracleName);
             }
@@ -302,9 +323,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
                 : null;
           // Toxic Deluge : X PV payés en coût supplémentaire.
           if (parsed?.payLifeX && x === undefined) {
-            const value = await ui.ask("Valeur de X (PV à payer)", "1", "number");
+            const value = await ui.askNumber(`${cardName(view, card)} : valeur de X (PV à payer)`, 1, 0);
             if (value === null) return;
-            x = Math.max(0, Math.floor(Number(value) || 0));
+            x = value;
           }
           // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis d'abord, leurs cibles suivent.
           let modes: number[] | undefined;
@@ -338,7 +359,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
+          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
           // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
           let casualty: string | undefined;
           if (kicked === "casualty") {
@@ -346,11 +367,19 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             if (!chosen) return;
             casualty = chosen;
           }
+          // Offrande (702.48) : le permanent de la qualité voulue à sacrifier ; le sort peut alors se lancer à vitesse d'éphémère.
+          let offering: string | undefined;
+          if (kicked === "offering") {
+            const filtre = parsePermanentFilterText(`${offeringQuality ?? ""} you control`);
+            const chosen = await chooseSacrifice(cardName(view, card), id, filtre ?? { types: [], notTypes: [], controller: "you" });
+            if (!chosen) return;
+            offering = chosen;
+          }
           let kickCount: number | undefined;
           if (kicked === "multi") {
-            const value = await ui.ask(kickInfo?.squad ? "Combien de fois payer l'escouade ?" : "Combien de fois payer le multikicker ?", "1", "number");
+            const value = await ui.askNumber(kickInfo?.squad ? "Combien de fois payer l'escouade ?" : "Combien de fois payer le multikicker ?");
             if (value === null) return;
-            kickCount = Math.max(1, Math.floor(Number(value) || 1));
+            kickCount = value;
           }
           if (kickInfo?.sacrifice && !effects?.sacrifice) {
             const filter = parsePermanentFilterText(kickInfo.sacrifice);
@@ -396,7 +425,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const facultatif = payOptional ? optionalCostOf(faceData?.oracleText ?? data.oracleText, f.typeLine, f.oracleName) : null;
           const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : []), ...(payOptional && facultatif ? [facultatif.cost] : [])];
           if (coutSupplementaireEnX(additionalCosts) && x === undefined) {
-            const value = await ui.askNumber("Valeur de X (coût supplémentaire)", 1, 0);
+            const value = await ui.askNumber(`${cardName(view, card)} : valeur de X (coût supplémentaire)`, 1, 0);
             if (value === null) return;
             x = value;
           }
@@ -421,7 +450,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let targets: Target[] | undefined;
           // Kicker (702.33g) : les cibles d'une partie qui n'a lieu que si le sort est kické (ou seulement s'il ne l'est pas) en dépendent.
           const kickOptions = Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0)?.options : undefined;
-          const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire";
+          const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering";
           const aimed = effects ? kickerEffects(effects, { extraPaid: !!payOptional, kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
           if (aimed && aimed.targets.length > 0) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, emplacementsVue(view, aimed.targets));
@@ -478,9 +507,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let chapter: number | undefined;
           const chapters = sagaChapters(data, f.face ?? 0);
           if (chapters > 0 && (grantState ? hasReadAhead(grantState, view.viewerId, faceData?.oracleText ?? data.oracleText) : /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText))) {
-            const value = await ui.ask(`Lecture anticipée : chapitre de départ (1 à ${chapters})`, "1", "number");
+            const value = await ui.askNumber(`Lecture anticipée : chapitre de départ (1 à ${chapters})`, 1, 1, chapters);
             if (value === null) return;
-            chapter = Math.max(1, Math.min(chapters, Math.floor(Number(value) || 1)));
+            chapter = value;
           }
           // Improvise : les artefacts engagés pour payer le coût générique.
           const improvise: string[] = [];
@@ -488,9 +517,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           if (grantedImprovise || /^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bArtifact\b/.test((cardData(view, c)?.typeLine ?? ""))).length ?? 0;
             if (mine > 0) {
-              const value = await ui.ask(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, "0", "number");
-              if (value === null) return;
-              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              const n = await ui.askNumber(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, 0, 0, mine);
+              if (n === null) return;
               const chosen = await ui.chooseCards(cardName(view, card), id, { label: "artefact à engager", permanent: { types: ["artifact"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, n, n);
               if (!chosen) return;
               improvise.push(...chosen);
@@ -524,9 +552,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           if ((/^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText) || spellGrants.includes("Convoke"))) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bCreature\b/.test(cardData(view, c)?.typeLine ?? "")).length ?? 0;
             if (mine > 0) {
-              const value = await ui.ask(`Convoke : combien de créatures engager (0 à ${mine}) ?`, "0", "number");
-              if (value === null) return;
-              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              const n = await ui.askNumber(`Convoke : combien de créatures engager (0 à ${mine}) ?`, 0, 0, mine);
+              if (n === null) return;
               const chosen = await ui.chooseCards(cardName(view, card), id, { label: "créature à engager", permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, n, n);
               if (!chosen) return;
               convoke.push(...chosen);
@@ -543,9 +570,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let assist: { playerId: string; amount: number } | undefined;
           const offer = view.players[view.viewerId]?.assistOffer;
           if (offer && offer.turn === view.turn.number && /^Assist\b/m.test(faceData?.oracleText ?? data.oracleText)) {
-            const value = await ui.ask(`Aide de ${view.players[offer.from]?.name} : combien de mana générique lui faire payer (0 à ${offer.amount}) ?`, String(offer.amount), "number");
-            if (value === null) return;
-            const n = Math.max(0, Math.min(offer.amount, Math.floor(Number(value) || 0)));
+            const n = await ui.askNumber(`Aide de ${view.players[offer.from]?.name} : combien de mana générique lui faire payer (0 à ${offer.amount}) ?`, offer.amount, 0, offer.amount);
+            if (n === null) return;
             if (n > 0) assist = { playerId: offer.from, amount: n };
           }
           // Émergence : la créature à sacrifier (le coût baisse de sa valeur de mana).
@@ -576,7 +602,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(tapCost ? { tapCost } : {}),
             ...(extraCosts.length > 0 ? { extraCosts } : {}),
             ...(altTap.length > 0 ? { altTap } : {}),
-            ...(altPay.length > 0 ? { altPay } : {}),
+            ...(altPay.length + splicePay.length > 0 ? { altPay: [...altPay, ...splicePay] } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(castAlt ? { castAlt } : {}),
@@ -585,12 +611,13 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(splice.length > 0 ? { splice } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
-            ...(kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? { kicked: true } : {}),
+            ...(kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering" && !Array.isArray(kicked) ? { kicked: true } : {}),
             ...(replicateTap.length > 0 ? { replicateTap } : {}),
             ...(squadCards.length > 0 ? { squadCards } : {}),
             ...(conspire.length > 0 ? { conspire } : {}),
             ...(Array.isArray(kicked) ? { kickers: kicked } : {}),
             ...(casualty ? { casualty } : {}),
+            ...(offering ? { offering } : {}),
             ...(kickCount ? { kickCount } : {}),
             ...(gift ? { gift } : {}),
             ...(payOptional ? { payOptional } : {}),
@@ -615,6 +642,11 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         const state = stateFromView(view);
         const instance = state.cards[id];
         if (!instance || (topPayLife ?? false)) return [];
+        // Timeline Culler : « You may cast this card from your graveyard using its warp ability » (702.185a ne vaut sinon que depuis la main).
+        if (card.zone === "graveyard" && warpFromGraveyard(data)) {
+          const w = warpCost(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText);
+          if (w) return [{ label: `Lancer ${f.name} avec distorsion (warp) ${w.mana}${w.parts.map((p) => ` et ${libelleAltPart(p)}`).join("")} (depuis le cimetière)`, onClick: cast(false, undefined, undefined, undefined, "warp") }];
+        }
         return ALT_KEYWORDS.flatMap((kind) => {
           if (card.zone === "graveyard" ? !altKeywordFromGraveyard(state, view.viewerId, instance, f.face ?? 0, kind) : kind === "mayhem") return [];
           return altKeywordCosts(state, view.viewerId, instance, f.face ?? 0, kind).slice(0, 2).map((cout, rang) => ({
@@ -664,6 +696,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort.
       const kicker = kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null);
+      // Offrande (702.48a) : « Artifact offering » : sacrifier un permanent de cette qualité réduit le coût de son coût de mana et permet de la lancer à vitesse d'éphémère.
+      if (offeringQuality) items.push({ label: `Lancer ${f.name} avec offrande (sacrifier un permanent « ${offeringQuality} » : coût réduit, à vitesse d'éphémère)`, onClick: cast(false, undefined, undefined, "offering") });
       if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
       // Conspiration (702.78a) : imprimée ou donnée (Rassilon, the War President).
       if ((/^Conspire\b/m.test(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText) || spellGrants.includes("Conspire"))) {
@@ -692,7 +726,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
       for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp", "impending"] as const) {
         const cost = keywordAltCost(data, f.face ?? 0, kind);
-        if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
+        // Distorsion à coût composé (Timeline Culler : « Warp—{B}, Pay 2 life ») : les PV figurent dans l'entrée.
+        const autres = kind === "warp" ? (warpCost(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.parts ?? []).map((p) => ` et ${libelleAltPart(p)}`).join("") : "";
+        if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}${autres}`, onClick: cast(false, undefined, undefined, undefined, kind) });
       }
       items.push(...motsCles());
       // Morph, mégamorphe : lancée face cachée pour {3}.

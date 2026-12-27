@@ -387,7 +387,11 @@ export function ModesPanel(props: { view: GameView }) {
   if (!spec) return null;
   // Akroma's Will : les deux modes si je contrôle un commandant.
   // Doomsday Confluence : « Choose X » : exactement X modes (X payé en le lançant).
-  const max = spec.countX ? (choosing.xValue ?? 0) : modesMax(spec, view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false);
+  const maxTexte = spec.countX ? (choosing.xValue ?? 0) : modesMax(spec, view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false);
+  // Balor : « Each mode must target a different player » : jamais plus de modes que de joueurs encore en jeu à viser.
+  const parJoueur = spec.list.flatMap((m) => m.targets ?? []).filter((t) => t.differentPlayers);
+  const visables = Object.values(view.players).filter((p) => !p.hasConceded && !(parJoueur.every((t) => t.opponent) && p.id === view.viewerId)).length;
+  const max = parJoueur.length > 0 ? Math.max(1, Math.min(maxTexte, visables)) : maxTexte;
   const min = spec.countX ? max : Math.max(1, spec.min);
   const ok = picked.length >= min && picked.length <= max;
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : max === 1 ? [i] : p.length < max ? [...p, i] : p));
@@ -397,7 +401,7 @@ export function ModesPanel(props: { view: GameView }) {
   const remove = (i: number) => setPicked((p) => (p.includes(i) ? [...p.slice(0, p.lastIndexOf(i)), ...p.slice(p.lastIndexOf(i) + 1)] : p));
   return (
     <Modal title={`Modes de ${ability?.sourceName ?? name}`} onClose={() => {}} peek>
-      <p className="hint">{min === max ? `Choisis ${min} mode${min > 1 ? "s" : ""}${spec.repeat ? " (le même mode peut être choisi plusieurs fois)" : ""}.` : `Choisis de ${min} à ${max} modes.`}</p>
+      <p className="hint">{min === max ? `Choisis ${min} mode${min > 1 ? "s" : ""}${spec.repeat ? " (le même mode peut être choisi plusieurs fois)" : ""}.` : `Choisis de ${min} à ${max} modes.`}{parJoueur.length > 0 ? " Chaque mode vise un joueur différent." : ""}</p>
       <div className="modes-list">
         {spec.list.map((mode, i) =>
           spec.repeat ? (

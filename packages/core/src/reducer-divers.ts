@@ -11,7 +11,7 @@ import { activePlayers } from "./reducer-verification.js";
 import { addRevealed, emit, emitEnters, newInstance } from "./reducer-instances.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
-import { millTop, moveCardTo, removeFromZone } from "./reducer-zones.js";
+import { giveEmblem, millTop, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
 import { applySpellEffects, TYPE_FR } from "./reducer-effets.js";
 import { gameLosers, leaveGame } from "./reducer-joueurs.js";
@@ -171,6 +171,8 @@ export function transformPermanent(g: GameState, card: CardInstance, dayNight = 
     }
     if (asCopy.counters && exiled.length > 0) addCounters(g, card, asCopy.counters, exiled.length);
   }
+  // Sephiroth, Fabled SOLDIER : « Super Nova — As this creature transforms into ~, you get an emblem with "…" » (614.1c).
+  for (const st of staticsOfData(g.cardData[card.cardId], card.faceIndex)) if (st.kind === "transformEmblem") giveEmblem(g, card, st.text, false);
   emit(g, { type: "transformed", cardId: card.instanceId, controllerId: card.controllerId });
   return true;
 }
@@ -873,6 +875,7 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
   log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where} (une fois par tour).`);
   if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
   if (gy?.exileSpell) played.exileIfLeaves = true;
+  if (gy?.gift) played.graveyardGift = gy.gift;
   if (top?.whenYouDo) {
     const parsed = parseSpellEffects(top.whenYouDo, cardName(g, source));
     const trigger = newInstance(g, source.cardId, actor.id, "stack");

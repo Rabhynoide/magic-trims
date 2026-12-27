@@ -6,6 +6,7 @@
  */
 import { amount, CARD_TYPE_LIST, escapeRe, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import type { Effect, PermanentFilter, Who } from "../effects-types.js";
+import type { ResolutionCost } from "../effects-types-cibles.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticCondition } from "../statics.js";
 import type { Lecture } from "./contexte.js";
@@ -168,10 +169,12 @@ export function lireRevelationRedirection(c: Lecture): boolean {
   }
   // Exchange of Words : deux créatures choisies, puis leurs zones de texte échangées tant que la source reste sur le champ de bataille.
   if ((m = /^choose two target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
+    // Run Away Together : « Choose two target creatures controlled by different players. »
+    const noms = m[1]!.replace(/ controlled by different players$/i, "");
+    const filter = parsePermanentFilter(noms);
     if (filter) {
-      target({ label: permanentLabel(filter), permanent: filter, distinct: true });
-      target({ label: permanentLabel(filter), permanent: filter, distinct: true });
+      const spec = { label: `${permanentLabel(filter)}${noms !== m[1] ? " (contrôleurs différents)" : ""}`, permanent: filter, distinct: true, ...(noms !== m[1] ? { differentControllers: true } : {}) };
+      c.chosenGroup = [target({ ...spec }), target({ ...spec })];
       return true;
     }
   }
@@ -207,6 +210,27 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       followUps.push(/^when that creature dies this turn, put its counters on up to one target creature you control and draw a card$/i);
     }
     return true;
+  }
+  // Chain of Vapor, Chain Lightning, Chain of Smog : « [Then] that permanent's controller may <coût>. If the player does, they may copy this spell and may choose a new target
+  // for that copy. », ou « … may copy this spell … » sans coût : le joueur ciblé ou le contrôleur de la cible (dernière information connue, 608.2h).
+  if ((m = /^(?:then )?(?:that player or that permanent's controller|that (?:permanent|creature)'s controller|that player) may (.+)$/i.exec(s)) && result.targets.length > 0) {
+    const COPIE = /^(?:they may )?copy ~ and may choose (?:a new target|new targets) for (?:that|the) copy$/i;
+    const who = { controllerOf: result.targets.length - 1 };
+    const suivante = sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "";
+    if (COPIE.test(m[1]!)) {
+      result.effects.push({ type: "copyThisSpell", who, newTargets: true });
+      return true;
+    }
+    const mana = /^pay ((?:\{(?:\d+|[WUBRGC])\})+)$/i.exec(m[1]!)?.[1];
+    const cost: ResolutionCost | null = mana ? { text: mana, mana }
+      : /^sacrifice a land of their choice$/i.test(m[1]!) ? { text: "sacrifier un terrain", sacrifice: { filter: { types: ["land"], notTypes: [], controller: "you" }, count: 1 } }
+      : /^discard a card$/i.test(m[1]!) ? { text: "défausser une carte", discard: { count: 1 } } : null;
+    const suite = /^if the player does, (.+)$/i.exec(suivante);
+    if (cost && suite && COPIE.test(suite[1]!)) {
+      result.effects.push({ type: "mayPayCost", cost, who }, { type: "copyThisSpell", who, newTargets: true, ifPaid: true });
+      followUps.push(/^if the player does, they may copy ~ and may choose a new target for that copy$/i);
+      return true;
+    }
   }
   // Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. »
   if ((m = /^(if ~ was cast from a graveyard, )(you may )?copy ~(?: and (?:you )?may choose (?:a )?new targets? for the copy)?$/i.exec(s))) {

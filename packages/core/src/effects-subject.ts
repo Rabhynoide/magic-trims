@@ -24,7 +24,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|the opponent with the most life among your opponents|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
+const SUBJECT = "(you|the opponent with the most life among your opponents|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that (?:player|opponent)|attacking them|its controller|he|she)\b/i;
@@ -83,6 +83,7 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
       return "opponents";
     case "each player":
     case "all players":
+    case "players":
       return "all";
     case "that player":
     case "they":
@@ -116,6 +117,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // (la main du joueur de l'événement, reliée ensuite au joueur ciblé par `bindThatPlayer`), jamais un décompte propre à « you ».
   const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? (/^you$/i.test(subject) ? quantityOf(text, -1) : perPlayerCount(text)) : quantityOf(text, lastTarget()));
   const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
+  // Silence, Ranger-Captain of Eos, Orim's Chant : « can't cast (noncreature) spells this turn » (601.3).
+  if ((m = /^can't cast (creature |noncreature )?spells this turn$/i.exec(rest))) {
+    const seul = m[1]?.trim().toLowerCase();
+    return [{ type: "banWho", who: who(), whats: seul === "creature" ? ["creatureSpells"] : seul ? ["noncreatureSpells"] : ["creatureSpells", "noncreatureSpells"] }];
+  }
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
   // Cut a Deal : « Each opponent draws a card, then you draw a card for each opponent who drew a card this way ».
@@ -156,6 +162,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = new RegExp(`^discards? ${NUM} cards?( at random)?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardPlayers", who: who(), count: amount(m[1]!) as number, ...(m[2] ? { random: true } : {}) }];
   }
+  // Lord Xander, the Collector : « discards half the cards in their hand, rounded down ».
+  if ((m = /^discards? half the cards in (?:their|your) hand, rounded (up|down)$/i.exec(rest))) return [{ type: "discardPlayers", who: who(), count: 0, moitie: m[1]!.toLowerCase() as "up" | "down" }];
   // Mind Shatter : « discards X cards at random » ; Mind Sludge : « discards a card for each Swamp you control » ; Tormented Thoughts : « a number of cards equal to … ».
   if ((m = /^discards? (?:X cards?(?:, where X is (.+))?|(a) card for each (.+)|(?:a number of )?cards equal to (.+?))$/i.exec(rest.replace(/ at random(?=$|, where)/i, ""))) && !PER_PLAYER.test(m[0])) {
     const n: Amount | null = m[3] ? countOf(m[3]) : (m[1] ?? m[4]) ? quantityOf((m[1] ?? m[4])!, lastTarget()) : "X";
@@ -175,6 +183,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = /^mills? half (?:their|your) library, rounded (up|down)$/i.exec(rest))) {
     const w = who();
     if (typeof w === "object" && "target" in w) return [{ type: "mill", who: w, count: { q: { libraryOf: w.target }, half: m[1]!.toLowerCase() as "up" | "down" } }];
+    // Terisian Mindbreaker : « defending player mills half their library » ; Maddening Cacophony : « each opponent … » (chacun la sienne).
+    return [{ type: "mill", who: w, count: 0, moitie: m[1]!.toLowerCase() as "up" | "down" }];
   }
   if (/^mills? twice X cards$/i.test(rest)) return [{ type: "mill", who: who(), count: { q: { xPaid: true }, times: 2 } }];
   if ((m = /^mills? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
@@ -204,11 +214,15 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return [{ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2], who: who() }];
   }
   // Autres jetons : « creates a 1/1 white Soldier creature token ».
+  // Najeela : « creates a 1/1 … token that's tapped and attacking » : son contrôleur choisit le joueur attaqué (508.4).
+  if ((m = new RegExp(`^creates? ${NUM} ([^".]+? tokens?(?: with [^".]+?)?) that(?:'s| are) tapped and attacking$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[2]!) && plainToken(m[2]!)) {
+    return [{ type: "token", count: amount(m[1]!), token: parseToken(m[2]!)!, tapped: true, attacking: true, who: who() }];
+  }
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: named [A-Z][\\w' -]*)?(?: with .+)?)$`, "i").exec(rest)) && !/ (?:that|for each|equal)\b/i.test(m[3]!.replace(/"[^"]*"/g, "")) && plainToken(m[3]!)) {
     return [{ type: "token", count: amount(m[1]!), token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
   // Jetons en nombre propre à chaque joueur (Waiting in the Weeds) : « creates a 1/1 green Cat creature token for each untapped Forest they control ».
-  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?) for each (.+)$`, "i").exec(rest)) && PER_PLAYER.test(m[4]!) && !/ (?:with|that|equal)\b/i.test(m[3]!) && parseToken(m[3]!) && typeof amount(m[1]!) === "number") {
+  if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?(?: (?:with|named) [^"]+?)?) for each (.+)$`, "i").exec(rest)) && PER_PLAYER.test(m[4]!) && !/ (?:that|equal)\b|"| with [^"]*\bfor each\b/i.test(m[3]!) && parseToken(m[3]!) && typeof amount(m[1]!) === "number") {
     const c = perPlayerCount(m[4]!);
     if (c && typeof c === "object") return [{ type: "token", count: { ...c, times: amount(m[1]!) as number }, token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
@@ -231,6 +245,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const fraction = { half: 2, third: 3, quarter: 4, tenth: 10 }[m[1]!.toLowerCase() as "half"]!;
     if (filter) return [{ type: "sacrificeMany", who: who(), count: 1, fraction, filter: { ...filter, controller: "you" } }];
   }
+  // Curse of the Cabal : « Target player sacrifices half the permanents they control of their choice, rounded down. » (107.1a : arrondi indiqué).
+  if ((m = /^sacrifices? half (?:of )?the (.+?) they control(?: of their choice)?, rounded (up|down)$/i.exec(rest)) && /^(?:each player|each opponent|target player|target opponent|that player)$/i.test(subject)) {
+    const filter = parsePermanentFilter(m[1]!.replace(/s$/i, ""));
+    if (filter) return [{ type: "sacrificeMany", who: who(), count: 1, fraction: 2, ...(/down/i.test(m[2]!) ? { roundDown: true } : {}), filter: { ...filter, controller: "you" } }];
+  }
   // Ravenous Rotbelly : « each opponent sacrifices that many creatures of their choice » (autant que de Zombies sacrifiés, `eventAmount` de la capacité réflexe).
   if ((m = /^sacrifices? that many (.+?)(?: of their choice)?$/i.exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[1]!.replace(/^creatures$/i, "creature"));
@@ -239,6 +258,12 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // Crackling Doom : « Each opponent sacrifices a creature with the greatest power among creatures that player controls. »
   if (/^sacrifices? a creature (?:with the greatest power among creatures (?:that player|they) controls?|they control with the greatest power)$/i.test(rest) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
     return [{ type: "sacrificeMany", who: who(), count: 1, filter: { ...parsePermanentFilter("creature")!, controller: "you" }, greatestPower: true }];
+  }
+  // Flare of Malice : « Each opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control. »
+  if ((m = /^sacrifices? an? (.+?) with the greatest mana value among (.+?) (?:that player|they) controls?$/i.exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
+    const filter = parsePermanentFilter(m[1]!);
+    const among = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature").replace(/^(creatures|planeswalkers|artifacts|enchantments|lands) and /i, (_, a: string) => `${a.replace(/s$/, "")} or `).replace(/ and (creatures|planeswalkers|artifacts|enchantments|lands)$/i, (_, a: string) => ` or ${a.replace(/s$/, "")}`));
+    if (filter && among) return [{ type: "sacrificeMany", who: who(), count: 1, filter: { ...filter, controller: "you" }, greatestMv: { ...among, controller: "you" } }];
   }
   // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
   if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {

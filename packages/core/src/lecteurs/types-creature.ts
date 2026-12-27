@@ -112,6 +112,16 @@ function lireToutesLesSortes(c: Lecture, autres: () => readonly Lecteur[]): bool
 
 /** « choose a creature type other than Wall », « choose a basic land type » : le choix, puis « … becomes that type » ou « … of that type ». */
 function lireChoix(c: Lecture): boolean {
+  // Grave Sifter : chaque joueur reprend les cartes d'un type de créature qu'il choisit.
+  if (/^each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand$/i.test(c.s)) {
+    c.result.effects.push({ type: "eachChooseTypeReturn" });
+    return true;
+  }
+  // Patriarch's Bidding, Harsh Mercy : « each player chooses a creature type », puis « … of a type chosen this way ».
+  if (/^each player chooses a creature type$/i.test(c.s) && / of a type chosen this way\b/i.test(c.sentences[c.index + 1] ?? "")) {
+    c.result.effects.push({ type: "choixType", chacun: true });
+    return true;
+  }
   const type = /^choose a (creature|basic land) type(?: other than ([A-Z][a-z]+))?$/i.exec(c.s);
   if (!type) return false;
   c.result.effects.push({ type: "choixType", ...(/land/i.test(type[1]!) ? { terrain: true } : {}), ...(type[2] ? { sauf: type[2] } : {}), ...(c.sentences.slice(c.index + 1).some(nuit) ? { contre: true } : {}) });
@@ -149,6 +159,18 @@ function lireGroupe(c: Lecture, autres: () => readonly Lecteur[]): boolean {
     else result.unknown.push(c.sentence);
     return true;
   }
+  if (/ of a type chosen this way\b/i.test(c.s) && result.effects.some((e) => e.type === "choixType" && e.chacun)) {
+    const avant = result.effects.length;
+    // Les cartes d'un cimetière : la phrase sans le type, filtrée par les types choisis ; les permanents : « of the chosen type ».
+    const cimetiere = /\bcards\b.*\bgraveyards?\b/i.test(c.s);
+    if (!relire(c, c.s.replace(/ of a type chosen this way\b/i, cimetiere ? "" : " of the chosen type"), autres)) return false;
+    const lus = result.effects.slice(avant);
+    if (cimetiere) {
+      if (lus.length === 1 && lus[0]!.type === "graveyardAll") lus[0]!.typesChoisis = true;
+      else result.unknown.push(c.sentence);
+    }
+    return true;
+  }
   const auChoix = / of the creature type of your choice\b/i.test(c.s);
   const communs = / that share a creature type(?! with)\b/i.test(c.s);
   // 601.2c : des cibles « of the creature type of your choice » ont toutes un même type.
@@ -184,9 +206,9 @@ function lireGroupe(c: Lecture, autres: () => readonly Lecteur[]): boolean {
   return false;
 }
 
-/** « of the creature type of your choice » : aucun autre lecteur ne connaît ces mots, mais certains retiennent la phrase sans la lire (« Destroy all … »). */
+/** « of the creature type of your choice », « of a type chosen this way » : aucun autre lecteur ne connaît ces mots, mais certains retiennent la phrase sans la lire (« Destroy all … »). */
 export function lireTypeAuChoix(autres: () => readonly Lecteur[]): Lecteur {
-  return (c) => / of the creature type of your choice\b/i.test(c.s) && !/["•]/.test(c.s) && lireGroupe(c, autres);
+  return (c) => / of (?:the creature type of your choice|a type chosen this way)\b/i.test(c.s) && !/["•]/.test(c.s) && lireGroupe(c, autres);
 }
 
 export function lireTypesCreature(autres: () => readonly Lecteur[]): Lecteur {

@@ -1,3 +1,4 @@
+import { texteErreur } from "./erreurs";
 import { useSyncExternalStore } from "react";
 import {
   chooseBotAction,
@@ -16,6 +17,7 @@ import {
   type SignalTarget,
 } from "@magic-trims/core";
 import type { HostInfo } from "../../shared/api";
+import { localizeLogMessage } from "./cards";
 import { localizer } from "./localization";
 import { signals } from "./signals";
 import { storage } from "./storage";
@@ -39,6 +41,8 @@ export interface SessionState {
   /** Écran de chargement des traductions du serveur au lancement d'une partie (`total` 0 : encore inconnu). */
   translationsLoading: { done: number; total: number } | null;
   connected: boolean;
+  /** Coupure en cours : l'appli retente seule de rejoindre la table. */
+  reconnecting: boolean;
   playerId: string | null;
   isHost: boolean;
   /** On regarde la partie sans y jouer (mode spectateur : aucune main visible, aucune action). */
@@ -50,6 +54,8 @@ export interface SessionState {
   onlineTableId: string | null;
   /** Chrono de réflexion (absent : pas de chrono). `receivedAt` : heure locale de réception. */
   clock: (ClockState & { receivedAt: number }) | null;
+  /** Sans chrono : joueurs (bots compris) que la partie attend. */
+  waiting: string[];
   /** Table en ligne : vote « attendre / mettre fin » quand un joueur est déconnecté. */
   vote: DisconnectVote | null;
   /** Partie Campagne finie : pièces gagnées par chaque joueur (écran de fin). */
@@ -63,6 +69,7 @@ const initial: SessionState = {
   connecting: false,
   translationsLoading: null,
   connected: false,
+  reconnecting: false,
   playerId: null,
   isHost: false,
   spectator: false,
@@ -71,6 +78,7 @@ const initial: SessionState = {
   host: null,
   onlineTableId: null,
   clock: null,
+  waiting: [],
   vote: null,
   campaignGains: null,
   chat: [],
@@ -95,6 +103,13 @@ class Session {
     localizer.subscribe(() => {
       if (this.rawView) this.set({ view: localizer.apply(this.rawView) });
     });
+    // Une seule annonce par pause, même si plusieurs recherches attendent.
+    let annoncee = 0;
+    if (typeof window !== "undefined") window.magic?.onScryfallPause((ms) => {
+      if (Date.now() < annoncee) return;
+      annoncee = Date.now() + ms;
+      this.toast(`Scryfall limite les recherches : la suite reprend toute seule dans ${Math.ceil(ms / 1000)} s.`, "info");
+    });
   }
 
   subscribe = (listener: () => void) => {
@@ -109,7 +124,10 @@ class Session {
 
   toast(text: string, kind: Toast["kind"] = "error") {
     const id = ++this.toastSeq;
-    this.set({ toasts: [...this.state.toasts, { id, text, kind }] });
+    // Electron préfixe les erreurs du processus principal (« Error invoking remote method … ») : le joueur lit le message seul.
+    const message = text.replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, "");
+    // Le même message répété remplace le précédent : dix refus identiques empilés cachaient la main et les boutons.
+    this.set({ toasts: [...this.state.toasts.filter((t) => t.text !== message), { id, text: message, kind }] });
     setTimeout(() => this.set({ toasts: this.state.toasts.filter((t) => t.id !== id) }), 5000);
   }
 
@@ -124,7 +142,7 @@ class Session {
       await this.join(websocketUrl("127.0.0.1", info.port), name, { hostKey: info.hostKey });
     } catch (err) {
       this.set({ connecting: false });
-      this.toast(err instanceof Error ? err.message : String(err));
+      this.toast(texteErreur(err));
     }
   }
 
@@ -197,7 +215,7 @@ class Session {
     this.rawView = null;
     this.botTurns.clear();
     signals.clear();
-    this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, vote: null, campaignGains: null });
+    this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, waiting: [], vote: null, campaignGains: null });
     // Chargement des traductions du serveur du groupe (seulement ce qui a changé) : 10 s au plus, la suite
     // continue en arrière-plan. Sans serveur, en anglais ou hors ligne (réseau local) : aucun délai.
     await this.loadServerTranslations();
@@ -206,7 +224,8 @@ class Session {
     client.on("welcome", (w) => {
       // Un spectateur n'a pas de place à reprendre : rien n'est gardé pour la reconnexion automatique.
       if (!w.spectator) storage.setSession({ url, token: w.token, name, isHost: w.isHost });
-      this.set({ connected: true, connecting: false, playerId: w.playerId, isHost: w.isHost, spectator: w.spectator === true });
+      if (this.state.reconnecting) this.toast("Reconnecté à la table.", "info");
+      this.set({ connected: true, reconnecting: false, connecting: false, playerId: w.playerId, isHost: w.isHost, spectator: w.spectator === true });
     });
     client.on("lobby", (lobby) => {
       this.set({ lobby, screen: lobby.started ? (this.state.view ? "game" : this.state.screen) : "lobby" });
@@ -217,6 +236,7 @@ class Session {
       this.set({ view: localizer.apply(view), screen: "game" });
     });
     client.on("clock", (clock) => this.set({ clock }));
+    client.on("waiting", (waiting) => this.set({ waiting }));
     client.on("campaignGains", (m) => this.set({ campaignGains: { gameId: m.gameId, gains: m.gains } }));
     client.on("vote", ({ vote, decided }) => {
       this.set({ vote });
@@ -235,8 +255,8 @@ class Session {
       if (e.fatal) this.leave();
     });
     client.on("disconnected", ({ willReconnect }) => {
-      this.set({ connected: false });
-      if (willReconnect) this.toast("Connexion perdue, reconnexion…", "info");
+      // Un seul bandeau pendant toute la coupure, au lieu d'un message par essai.
+      this.set({ connected: false, reconnecting: willReconnect });
     });
 
     try {
@@ -246,7 +266,7 @@ class Session {
         this.client = null;
         this.set({ connecting: false });
       }
-      this.toast(err instanceof Error ? err.message : String(err));
+      this.toast(texteErreur(err));
     }
   }
 
@@ -290,7 +310,8 @@ class Session {
     if (this.rawGameView?.outcome.winners) return false;
     this.lastActAt = Date.now();
     const result = await this.client.act(action);
-    if (!result.ok && result.error) this.toast(result.error);
+    // Le moteur nomme les cartes en anglais : le refus suit la langue choisie, comme le journal.
+    if (!result.ok && result.error) this.toast(this.state.view ? localizeLogMessage(this.state.view, result.error) : result.error);
     return result.ok;
   }
 

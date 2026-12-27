@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useEffect, useMemo, useState } from "react";
 import {
   cartesAbsentes,
@@ -28,7 +29,9 @@ import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
 import { localizer } from "../localization";
 import { session, useSession } from "../session";
-import { storage, type SavedDeck } from "../storage";
+import { DECKS_CHANGED, DECKS_SYNCED, storage, type SavedDeck } from "../storage";
+import { questionQuitterSalon } from "../sortie";
+import { ChampNombre } from "../components/ChampNombre";
 import { useEtatSalon } from "../campagne/useCampagne";
 import { DeckImport } from "./DeckImport";
 import { SchemePicker } from "../components/SchemePicker";
@@ -42,6 +45,9 @@ import { useCampagneDecks } from "../campagne-decks";
 
 const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy", "supervillainRumble"];
 
+/** Choix « un préconstruit au hasard » dans la liste des decks de bot. */
+const BOT_AU_HASARD = "hasard";
+
 export function Lobby() {
   const s = useSession();
   const lobby = s.lobby!;
@@ -51,9 +57,19 @@ export function Lobby() {
   const campagne = lobby.config.campagne === true;
   const prog = useCampagneDecks(campagne);
   const [freeDecks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
+  // Un préconstruit ajouté à l'accueil (ses cartes viennent de Scryfall) ou un deck synchronisé peut arriver après l'entrée au salon.
+  useEffect(() => {
+    const refresh = () => setDecks(storage.getDecks());
+    window.addEventListener(DECKS_CHANGED, refresh);
+    window.addEventListener(DECKS_SYNCED, refresh);
+    return () => {
+      window.removeEventListener(DECKS_CHANGED, refresh);
+      window.removeEventListener(DECKS_SYNCED, refresh);
+    };
+  }, []);
   const decks = campagne ? (prog.decks ?? []) : freeDecks;
   const owned = useMemo(() => (campagne ? clesPossedees(prog.collection ?? []) : null), [campagne, prog.collection]);
-  const [selected, setSelected] = useState<string | null>(campagne ? null : storage.getSelectedDeck());
+  const [selected, setSelected] = useState<string | null>(campagne ? storage.getSelectedCampaignDeck() : storage.getSelectedDeck());
   const [importing, setImporting] = useState(false);
   const [picking, setPicking] = useState(false);
   const [botLevel, setBotLevel] = useState<BotLevel>("moyen");
@@ -67,7 +83,7 @@ export function Lobby() {
   }, [conseille, niveauChoisi]);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [addingBot, setAddingBot] = useState(false);
-  /** Campagne : le bot reçoit un préconstruit tiré au hasard, différent de ceux des bots déjà à table. */
+  /** Le bot reçoit un préconstruit tiré au hasard, différent de ceux des bots déjà à table. */
   const addRandomBot = async () => {
     setAddingBot(true);
     try {
@@ -76,7 +92,7 @@ export function Lobby() {
       session.client?.addBot(deck, botLevel);
       localizer.shareDeck(deck);
     } catch (err) {
-      session.toast(`Impossible d'ajouter un bot : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Impossible d'ajouter un bot : ${texteErreur(err)}`);
     } finally {
       setAddingBot(false);
     }
@@ -107,7 +123,7 @@ export function Lobby() {
       session.client?.assignDecks(decks);
       for (const d of decks) localizer.shareDeck(d.deck);
     } catch (err) {
-      session.toast(`Tirage impossible : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Tirage impossible : ${texteErreur(err)}`);
     } finally {
       setDrawing(false);
     }
@@ -136,7 +152,8 @@ export function Lobby() {
       return;
     }
     setSelected(id);
-    if (!campagne) storage.setSelectedDeck(id);
+    if (campagne) storage.setSelectedCampaignDeck(id);
+    else storage.setSelectedDeck(id);
     session.client?.setDeck(deck.deck);
     // Sleeve mémorisé pour ce deck ; null : le serveur prend celui de l'identité du commandant.
     session.client?.setSleeve(deckSleeve(id));
@@ -147,8 +164,9 @@ export function Lobby() {
   useEffect(() => {
     const saved = decks.find((d) => d.id === selected);
     if (selected && me && !me.deck && saved && deckFullySupported(saved.deck) && !lobby.config.randomDecks) chooseDeck(selected);
+    // Les decks de Campagne arrivent du serveur après l'entrée au salon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.id]);
+  }, [me?.id, decks.length > 0]);
 
   /** Tire une pioche de machinations légale (904.13d), celles que le moteur gère d'abord ; `null` (message affiché) si Scryfall ne répond pas. */
   const drawSchemes = async (count: number): Promise<CardData[][] | null> => {
@@ -159,7 +177,7 @@ export function Lobby() {
       if (decks.every((d) => d.length >= MIN_SCHEME_DECK)) return decks;
       session.toast("Pas assez de machinations trouvées sur Scryfall.");
     } catch (err) {
-      session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Machinations introuvables : ${texteErreur(err)}`);
     }
     return null;
   };
@@ -209,7 +227,7 @@ export function Lobby() {
       if (planes.length === 0) return session.toast("Aucun plan trouvé sur Scryfall.");
       configure({ settings: { ...config.settings, planechase: true } }, planes);
     } catch (err) {
-      session.toast(`Plans introuvables : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Plans introuvables : ${texteErreur(err)}`);
     } finally {
       setLoadingExtras(false);
     }
@@ -228,7 +246,7 @@ export function Lobby() {
     try {
       setSchemePool(await window.magic.searchCards("t:scheme -is:digital"));
     } catch (err) {
-      session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Machinations introuvables : ${texteErreur(err)}`);
     } finally {
       setLoadingExtras(false);
     }
@@ -240,11 +258,12 @@ export function Lobby() {
   const blockedByLegality = config.allowIllegalDecks === false && illegal.length > 0;
   const overBracket = lobby.players.filter((p) => p.deck?.bracket !== undefined && p.deck.bracket > (config.maxBracket ?? 5));
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
+  const absents = lobby.players.filter((p) => !p.isBot && !p.connected);
   const notDrawn = random ? lobby.players.filter((p) => p.drawnDeck === undefined) : [];
   const noSchemes = rumble ? lobby.players.filter((p) => p.schemeCount === 0) : [];
   // Campagne : pas de partie seul (et pas de départ pendant que le deck du bot se prépare).
   const sansAdversaire = campagne && lobby.players.length < 2;
-  const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
+  const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && absents.length === 0 && !blockedByLegality && overBracket.length === 0;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
   const amArchenemy = archenemies.some((p) => p.id === s.playerId);
 
@@ -262,13 +281,14 @@ export function Lobby() {
   return (
     <div className="lobby">
       <header className="lobby-header">
-        <h1>Salon</h1>
+        <h1>{campagne ? "Salon de Campagne" : "Salon"}</h1>
         <span>
           <BugReportButton />
           <button
             className="link"
             onClick={() => {
-              if (!s.isHost || confirm("Quitter fermera la partie pour tout le monde. Continuer ?")) session.leave();
+              const question = questionQuitterSalon({ enLigne: s.onlineTableId !== null, hote: s.isHost });
+              if (question === null || confirm(question)) session.leave();
             }}
           >
             Quitter
@@ -404,7 +424,9 @@ export function Lobby() {
               <select
                 value=""
                 aria-label="Ajouter un bot"
+                disabled={addingBot}
                 onChange={(e) => {
+                  if (e.target.value === BOT_AU_HASARD) return void addRandomBot();
                   const deck = decks.find((d) => d.id === e.target.value);
                   if (!deck) return;
                   const tooStrong = bracketLimitProblem(deckBracket(deck.deck).bracket, config.maxBracket);
@@ -413,8 +435,9 @@ export function Lobby() {
                 }}
               >
                 <option value="" disabled>
-                  Ajouter un bot avec le deck…
+                  {addingBot ? "Ajout du bot…" : "Ajouter un bot avec le deck…"}
                 </option>
+                <option value={BOT_AU_HASARD}>🎲 Un préconstruit au hasard</option>
                 {decks.filter((d) => deckFullySupported(d.deck)).map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -440,9 +463,12 @@ export function Lobby() {
           )}
           {!random && (
           <div className="row">
-            <span className="chosen-deck">{selectedDeck ? selectedDeck.name : <span className="hint">Aucun deck choisi</span>}</span>
-            <button className={selectedDeck ? "" : "primary"} onClick={() => setPicking(true)}>
-              {selectedDeck ? "Changer" : "Choisir un deck"}
+            {/* De retour dans le salon : le serveur a gardé le deck, même si cet écran ne sait plus lequel des siens c'était. */}
+            <span className="chosen-deck" data-testid="deck-choisi">
+              {selectedDeck ? selectedDeck.name : me?.deck ? me.deck.commanders.join(" · ") || "Deck déjà choisi" : <span className="hint">Aucun deck choisi</span>}
+            </span>
+            <button className={selectedDeck || me?.deck ? "" : "primary"} onClick={() => setPicking(true)}>
+              {selectedDeck || me?.deck ? "Changer" : "Choisir un deck"}
             </button>
             {!campagne && <button onClick={() => setImporting(true)}>Importer</button>}
           </div>
@@ -525,15 +551,13 @@ export function Lobby() {
 
           <label className="field">
             Points de vie de départ
-            <input
-              type="number"
+            <ChampNombre
+              valeur={startingLife}
               min={1}
               max={999}
-              value={startingLife}
               disabled={!s.isHost}
-              onChange={(e) =>
-                configure({ settings: { ...config.settings, startingLife: Number(e.target.value) || 1 } })
-              }
+              testid="points-de-vie"
+              onValider={(v) => configure({ settings: { ...config.settings, startingLife: v } })}
             />
           </label>
 
@@ -559,6 +583,8 @@ export function Lobby() {
             )}
           </label>
 
+          {/* Campagne : le serveur impose des decks légaux, choisis par chacun ; ces deux réglages n'y auraient aucun effet. */}
+          {!campagne && (
           <label className="field">
             Decks
             <select
@@ -579,6 +605,7 @@ export function Lobby() {
               ))}
             </select>
           </label>
+          )}
           {random && (
             <div className="random-decks" data-testid="tirage-decks">
               <label className="field">
@@ -647,6 +674,7 @@ export function Lobby() {
             </span>
           </label>
 
+          {!campagne && (
           <label className="check">
             <input
               type="checkbox"
@@ -656,6 +684,7 @@ export function Lobby() {
             />
             Autoriser les decks non légaux pour ce mode
           </label>
+          )}
 
           <label className="check">
             <input
@@ -671,26 +700,35 @@ export function Lobby() {
           </label>
 
           {s.isHost ? (
-            <button className="primary big" disabled={!canStart} onClick={() => session.client?.start()}>
-              Lancer la partie
-            </button>
+            <div className="lancement">
+              <button className="primary big" disabled={!canStart} onClick={() => session.client?.start()}>
+                Lancer la partie
+              </button>
+            </div>
           ) : (
             <>
-              <button
-                className={me?.ready ? "" : "primary big"}
-                data-testid="ready-button"
-                disabled={!me?.deck}
-                title={me?.deck ? undefined : "Choisis d'abord ton deck."}
-                onClick={() => session.client?.setReady(!me?.ready)}
-              >
-                {me?.ready ? "Je ne suis plus prêt" : "Je suis prêt"}
-              </button>
+              <div className="lancement">
+                <button
+                  className={me?.ready ? "big" : "primary big"}
+                  data-testid="ready-button"
+                  disabled={!me?.deck}
+                  title={me?.deck ? undefined : "Choisis d'abord ton deck."}
+                  onClick={() => session.client?.setReady(!me?.ready)}
+                >
+                  {me?.ready ? "Je ne suis plus prêt" : "Je suis prêt"}
+                </button>
+              </div>
               <p className="hint">L'hôte lancera la partie quand tout le monde sera prêt.</p>
             </>
           )}
           {s.isHost && sansAdversaire && <p className="hint">Ajoute un bot, ou attends qu'un ami te rejoigne.</p>}
+          {s.isHost && absents.length > 0 && (
+            <p className="hint" data-testid="absents">
+              {absents.map((p) => p.name).join(", ")} {absents.length > 1 ? "sont déconnectés : attends leur retour ou retire-les" : "est déconnecté : attends son retour ou retire-le"} de la table.
+            </p>
+          )}
           {s.isHost && allDecks && notReady.length > 0 && (
-            <p className="hint">En attente que {notReady.map((p) => p.name).join(", ")} se déclare(nt) prêt(s).</p>
+            <p className="hint">Pas encore {notReady.length > 1 ? "prêts" : "prêt"} : {notReady.map((p) => p.name).join(", ")}.</p>
           )}
           {overBracket.length > 0 && (
             <p className="hint" data-testid="limite-tranche">

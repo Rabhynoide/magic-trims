@@ -2,10 +2,11 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, rangCible, specAt, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
-import { opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
-import { resolveReplacements, type Replacement } from "./replacement.js";
+import { mostPermanentsBan, opponentSacrificeBlocked, costPaymentBarred, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { staticConditionHolds } from "./statics-conditions.js";
+import { countValue } from "./statics-comptage.js";
 import { finirDureesDegagee } from "./layers.js";
 import { type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -68,6 +69,20 @@ export function entersUntapped(g: GameState, card: CardInstance, choice: boolean
     return true;
   }
   return false;
+}
+
+
+/** Payer des PV comme coût d'un sort ou d'une capacité activée (Angel of Jubilation : impossible, 118.3). */
+export function payLifeCost(g: GameState, actor: PlayerState, amount: number): void {
+  if (amount > 0 && costPaymentBarred(g, "life")) throw new ActionError("Un effet interdit de payer des points de vie pour lancer un sort ou activer une capacité.");
+  payLife(g, actor, amount);
+}
+
+
+/** Sacrifier un permanent comme coût d'un sort ou d'une capacité activée (Angel of Jubilation : pas de créature, 118.3). */
+export function sacrificeCost(g: GameState, card: CardInstance): void {
+  if (isCreature(g, card) && costPaymentBarred(g, "sacrificeCreatures")) throw new ActionError("Un effet interdit de sacrifier des créatures pour lancer un sort ou activer une capacité.");
+  sacrificePermanent(g, card);
 }
 
 
@@ -189,6 +204,26 @@ export function tokenShielded(g: GameState, card: CardInstance): boolean {
 }
 
 
+/**
+ * Damping Engine : « That player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn. » Avant de refuser un terrain
+ * ou un sort, le joueur concerné peut sacrifier un permanent (choix au moment de jouer ou de lancer) ; l'effet est alors ignoré jusqu'à la fin du tour.
+ */
+export function offerIgnoreMostPermanents(g: GameState, playerId: PlayerId, what: "land" | string): void {
+  const ban = mostPermanentsBan(g, playerId, what);
+  if (!ban?.sacrificeToIgnore) return;
+  const me = g.players[playerId]!;
+  const answer = askReplacementChoice(playerId, `${ban.name} : sacrifier un permanent pour ignorer cet effet jusqu'à la fin du tour ?`, [{ id: "no", label: "Non" }, { id: "yes", label: "Sacrifier un permanent" }], "no");
+  if (answer !== "yes") return;
+  const options = me.zones.battlefield.map((id) => g.cards[id]!);
+  const pick = askReplacementChoice(playerId, `${ban.name} : quel permanent sacrifier ?`, options.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), [...options].sort((a, b) => Number(!!b.isToken) - Number(!!a.isToken) || (g.cardData[a.cardId]?.manaValue ?? 0) - (g.cardData[b.cardId]?.manaValue ?? 0))[0]!.instanceId);
+  const card = g.cards[pick];
+  if (!card || card.zone !== "battlefield" || card.controllerId !== playerId) return;
+  log(g, playerId, `${me.name} sacrifie ${cardName(g, card)} pour ignorer ${ban.name} jusqu'à la fin du tour.`);
+  sacrificePermanent(g, card);
+  me.ignoresMostPermanentsTurn = g.turn.number;
+}
+
+
 export function sacrificePermanent(g: GameState, card: CardInstance): void {
   if (tokenShielded(g, card)) return;
   // Tajuru Preserver : le sort ou la capacité en cours de résolution (`countersActor`) appartient à un adversaire du joueur protégé.
@@ -209,6 +244,18 @@ export function sacrificePermanent(g: GameState, card: CardInstance): void {
   emit(g, event);
 }
 
+
+/** Coût en mana d'un « unless … pays » : le montant imprimé, moins {N} par type de terrain de base parmi les terrains de la source (Draco, 207.2c domaine). */
+export function unlessManaCost(g: GameState, sourceId: CardInstanceId, u: { mana?: string; domainReduction?: number }): string {
+  const mana = u.mana ?? "";
+  const src = g.cards[sourceId];
+  if (!u.domainReduction || !src) return mana;
+  const moins = countValue(g, { kind: "domain" }, src) * u.domainReduction;
+  const generic = /\{(\d+)\}/.exec(mana);
+  if (!generic) return mana;
+  const reste = Math.max(0, parseInt(generic[1]!, 10) - moins);
+  return mana.replace(generic[0], reste > 0 ? `{${reste}}` : "");
+}
 
 /** X d'un « unless … pays {X}, where X is this creature's power » : la force actuelle de la source (ou imprimée si elle est partie). */
 export function unlessX(g: GameState, sourceId: CardInstanceId): number {
@@ -396,7 +443,7 @@ export function releasePhased(g: GameState, source: CardInstance): void {
 
 
 /** Le type choisi en arrivant : un type de créature (un mot), ou un type de carte (Cloud Key). */
-export function checkChosenType(what: "creature" | "card" | "color" | "option", value: string | undefined, options: string[] | null = null): string | undefined {
+export function checkChosenType(what: "creature" | "card" | "color" | "option" | "name", value: string | undefined, options: string[] | null = null): string | undefined {
   if (value === undefined || value === "") return undefined;
   const v = value.trim();
   if (what === "option") {
@@ -404,6 +451,8 @@ export function checkChosenType(what: "creature" | "card" | "color" | "option", 
     if (!found) throw new ActionError(`Choisis : ${(options ?? []).join(" ou ")}.`);
     return found;
   }
+  // Nevermore, Phyrexian Revoker : « choose a nonland card name » : un nom de carte (écrit en anglais, sans distinction de casse).
+  if (what === "name") return v;
   if (what === "color") {
     const c = COLOR_LETTERS[v.toLowerCase()] ?? v.toUpperCase();
     if (!["W", "U", "B", "R", "G"].includes(c)) throw new ActionError("Choisis une couleur : W, U, B, R ou G.");

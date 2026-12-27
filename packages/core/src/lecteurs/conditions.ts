@@ -9,6 +9,7 @@ import { knownKeyword } from "../effects-support.js";
 import { type Effect, type SacrificeEtait, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf, thisWayOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
+import { offsetTargets } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { parseSpellEffects } from "../effects.js";
 import { giftEffect } from "./outils.js";
@@ -118,6 +119,19 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingThisWay = { from: result.effects.length, way: { to: "graveyard", from: "library", sharedTypes: true } };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
+  // Dire-Strain Rampage : « If a land was destroyed this way, its controller may search their library for up to two basic land cards, put them onto the
+  // battlefield tapped, then shuffle. Otherwise, its controller may search … » : la recherche entière (mélange compris) dépend de la destruction.
+  if ((m = /^(?:if (an? [a-z]+) was destroyed this way|(otherwise)), (its controller may search their library for .+)$/i.exec(s)) && result.targets.at(-1)?.permanent) {
+    const avant = m[2] ? result.effects.at(-1)?.ifThisWay : undefined;
+    const way = m[2] ? avant?.destroyed && !avant.aucune && { ...avant, aucune: true as const } : thisWayOf(`${m[1]!.replace(/^an? /i, "")} destroyed this way`);
+    const melange = !/\bshuffles?$/i.test(s) && /^(?:then )?shuffles?\.?$/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "");
+    const lu = way && parseSpellEffects(`Destroy target permanent. ${m[3]!.charAt(0).toUpperCase()}${m[3]!.slice(1)}${melange ? ", then shuffle" : ""}.`, c.cardName);
+    if (lu && lu.unknown.length === 0 && lu.targets.length === 1 && lu.effects.length > 1) {
+      if (melange) c.followUps.push(/^(?:then )?shuffles?$/i);
+      result.effects.push(...lu.effects.slice(1).map((e) => ({ ...offsetTargets(e, result.targets.length - 1), ifThisWay: way })));
+      return true;
+    }
+  }
   // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
   // Arid Archway : « If another Desert was returned this way, surveil 1. » (un sous-type seul : « Desert card » ; `other` : une carte autre que la source).
   if ((m = /^if (a|an|another|one or more) (.+?) (?:is|was|are|were) (exiled|destroyed|sacrificed|discarded|milled|returned)( from (?:their|your|its owner's) (?:hand|graveyard|library))? this way, (.+)$/i.exec(s))) {
@@ -137,6 +151,15 @@ export function lireConditions(c: Lecture): boolean {
           return true;
         }
       }
+    }
+  }
+  // Demonlord Belzenlok : « If the card's mana value is 4 or greater, repeat this process. » : le processus (l'exil jusqu'à une carte, `revealUntil`) reprend
+  // si la carte mise dans la main a cette valeur de mana ou plus.
+  if ((m = /^if (?:the|that) card's mana value is (\d+) or greater, repeat this process$/i.exec(s))) {
+    const from = result.effects.map((e) => e.type).lastIndexOf("revealUntil");
+    if (from >= 0) {
+      result.effects.push({ type: "repeatProcess", from, ifThisWay: { to: "hand", minManaValue: parseInt(m[1]!, 10) } });
+      return true;
     }
   }
   // Dwynen's Elite : « if you control another Elf, create … » (sans compter la source).
@@ -244,6 +267,10 @@ export function lireConditions(c: Lecture): boolean {
   // « Damage can't be prevented this turn. » (Flaring Pain, Unstable Footing) vaut pour toutes les blessures du tour.
   if (/^(?:the|that) damage can't be prevented$/i.test(s) && result.effects.at(-1)?.type === "damage") {
     (result.effects.at(-1) as Extract<Effect, { type: "damage" }>).unpreventable = true;
+    return true;
+  }
+  if (/^the ["“]legend rule["”] doesn't apply to permanents you control this turn$/i.test(s)) {
+    result.effects.push({ type: "sansRegleLegendesTour" });
     return true;
   }
   if (/^damage can't be prevented this turn$/i.test(s)) {
@@ -388,7 +415,10 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "mayPayMana" || result.effects.at(-1)?.type === "eventCardToHand" || (["exileGraveyardCard", "graveyardPick", "exileToGraveyard", "exileEventCard"].includes(result.effects.at(-1)?.type ?? "") && !/\bcopy of\b/i.test(m[1]!) && !(result.effects.at(-1)?.type === "exileEventCard" && /\b(?:play|cast)\b/i.test(m[1]!))) || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$|put an? \+1\/\+1 counter on (?:~|him|her)$|each opponent discards a card$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
     c.pendingPaid = result.effects.length;
     // Scarlet Spider, Kaine : « If you do, put a +1/+1 counter on him » : la source (seul un objet non nommé serait « it »).
+    const paye = result.effects.at(-1);
     s = c.s = (m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1)).replace(/^(Put an? \+1\/\+1 counter on) (?:him|her)$/, "$1 ~");
+    // Madame Null : « put that many +1/+1 counters on it » : autant que de points de vie payés.
+    if (paye?.type === "mayPayCost" && paye.cost.lifeOf !== undefined) s = c.s = s.replace(/^Put that many (\+1\/\+1|-1\/-1|[a-z]+) counters on (.+)$/i, "Put a number of $1 counters on $2 equal to the amount of life paid this way");
   }
   // Gutsplitter Gang : « you may blight 2. If you don't, you lose 3 life. »
   if ((m = /^if you don't, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "mayPayCost") {
@@ -496,6 +526,25 @@ export function lireConditions(c: Lecture): boolean {
     result.effects.push({ ...result.effects.at(-1)!, ifCond: cond } as Effect);
     return true;
   }
+  // Sigarda's Splendor : « Draw a card if your life total is greater than or equal to the last noted life total for this enchantment. » (suffixe, vérifié à la résolution).
+  if ((m = /^(.+?),? if (your life total is .+ the last noted life total for .+)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Battle Angels of Tyr : « Draw a card if that player has more cards in hand than each other player. » (le joueur blessé, comparé à tous les autres).
+  if ((m = /^(?:then )?(.+?),? if that player (has more (life|cards in hand) than|controls more (lands) than) each other player$/i.exec(s))) {
+    const stat = (m[3] ?? m[4])!.toLowerCase() === "life" ? "life" : m[3] ? "hand" : "lands";
+    const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifEventPlayerMost: stat }) as Effect));
+      return true;
+    }
+  }
+  // Sigarda's Splendor : « Then note your life total. »
+  if (/^(?:then )?note your life total$/i.test(s)) {
+    result.effects.push({ type: "noteLife" });
+    return true;
+  }
   // Beza, the Bounding Spring : « Create a Treasure token if an opponent controls more lands than you. » (suffixe : un adversaire a plus de terrains, de PV, de cartes en main…).
   if ((m = /^(.+?),? if (an opponent (?:controls|has) more .+? than you)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
     c.pendingCond = { from: result.effects.length, cond };
@@ -515,6 +564,11 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:then )?if (?:it|~) has an? (?:odd|even) number of counters on (?:it|~), (.+)$/i.exec(s)) && (cond = parseStaticCondition(s.replace(/^(?:then )?if /i, "").replace(/,.*$/, "")))) {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Chalice of Life : « Then if you have at least 10 life more than your starting life total, transform ~. » (vérifié à la résolution, `ifCond`).
+  if ((m = /^(?:then )?if (you have at least \d+ life more than your starting life total), (.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Cloud, Ex-SOLDIER : « Then if ~ has power 7 or greater, create two Treasure tokens. » (la force de la source à la résolution, `ifCond`).
   if ((m = /^(?:then )?if ~ has power (\d+) or greater, (.+)$/i.exec(s))) {
@@ -559,9 +613,15 @@ export function lireConditions(c: Lecture): boolean {
     }
   }
   // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).
-  if ((m = /^(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
+  // Faith's Shield : « Fateful hour — If you have 5 or less life, instead you and each permanent you control gain protection … » : la phrase d'avant n'a lieu que sinon (608.2e).
+  if ((m = /^(?:fateful hour — )?(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    const instead = /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
+    if (instead && c.previousStart < c.sentenceStart) {
+      s = c.s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) if (!e.ifCond) e.ifCond = { kind: "not", cond };
+    }
   }
   // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
   if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {
@@ -585,6 +645,12 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:then )?if (?:~|this spell|it) was cast from a graveyard, (?:also )?(.+)$/i.exec(s)) && !/\bcopy ~/i.test(m[1]!)) {
     c.pendingFromGraveyard = result.effects.length;
     s = c.s = m[1]!.replace(/^it\b/i, "~");
+    // Increasing Ambition : « If this spell was cast from a graveyard, instead search your library for two cards … » : la phrase d'avant n'a lieu que sinon (608.2e).
+    const autrement = /^instead (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
+    if (autrement) {
+      s = c.s = autrement[1]!;
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifCastFromGraveyard = false;
+    }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
   // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).

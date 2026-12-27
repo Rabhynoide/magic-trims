@@ -89,6 +89,18 @@ button.big {
   font-size: 16px;
   margin-top: 12px;
 }
+/* Salon : le bouton pour se dire prêt ou lancer reste visible quand les réglages défilent. */
+.lancement {
+  position: sticky;
+  /* Descend dans la marge du panneau : rien ne dépasse sous le bouton. */
+  bottom: -16px;
+  margin: 4px 0 -8px;
+  padding: 8px 0 16px;
+  background: var(--bg-elevated);
+}
+.lancement button.big {
+  margin-top: 0;
+}
 button.link {
   background: none;
   border: none;
@@ -186,7 +198,17 @@ textarea:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 8px;
+}
+/* Le titre à gauche, les boutons groupés à droite. */
+.panel-title > :first-child {
+  margin-right: auto;
+}
+.open-rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .badge {
@@ -377,6 +399,7 @@ textarea:focus {
 }
 .sleeve-picker .field {
   flex: 1;
+  min-width: 0;
 }
 .chat-panel {
   display: flex;
@@ -397,6 +420,7 @@ textarea:focus {
   min-height: 60px;
 }
 .chat-line {
+  overflow-wrap: anywhere;
   padding: 2px 0;
 }
 .chat-line strong {
@@ -460,6 +484,10 @@ textarea:focus {
   z-index: 100;
   pointer-events: none;
 }
+/* En partie : au-dessus de la main et des boutons, qui restent visibles pendant qu'un message s'affiche. */
+body:has(.toolbar) .toasts {
+  bottom: min(30vh, 260px);
+}
 .toast {
   padding: 8px 14px;
   border-radius: 6px;
@@ -472,6 +500,19 @@ textarea:focus {
   color: #cfe0f5;
 }
 
+.coupure {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  max-width: calc(100vw - 32px);
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: #4d3a17;
+  color: #f0cd8a;
+}
 .update-banner {
   position: fixed;
   top: 12px;
@@ -603,6 +644,9 @@ textarea:focus {
   justify-content: center;
   text-align: center;
   padding: 4px;
+  /* Nom d'une carte sans image : coupé au bord de la carte. */
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 /* Marqueurs : colonne de pastilles sur le bord gauche, au niveau de l'illustration,
    pour ne jamais recouvrir la force/endurance (en bas à droite). */
@@ -783,6 +827,10 @@ textarea:focus {
 .table.log-closed {
   grid-template-columns: 1fr;
 }
+/* Journal fermé : la languette « Journal » ne doit pas couvrir les boutons (« Annuler ») du bandeau du haut. */
+.table.log-closed .table-main > .targeting-banner {
+  padding-right: 120px;
+}
 /* Ouvrir / fermer la colonne du journal : languette sur le bord droit de la table. */
 .sidebar-toggle {
   position: absolute;
@@ -844,8 +892,9 @@ textarea:focus {
 .opponents-3 {
   grid-template-columns: repeat(3, 1fr);
 }
+/* Une seule rangée : sur deux, il restait une cinquantaine de pixels de champ de bataille par adversaire. */
 .opponents-4 {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 .player-area {
   /* Fond semi-transparent : on devine le fond de table ; les cartes restent opaques. */
@@ -919,6 +968,10 @@ textarea:focus {
   font-size: 18px;
   font-weight: 600;
 }
+button.hand-count {
+  line-height: inherit;
+  cursor: pointer;
+}
 .hand-count small {
   color: var(--text-dim);
   font-weight: 400;
@@ -940,18 +993,24 @@ textarea:focus {
   margin: 4px 0;
 }
 .cmd-chip {
+  gap: 4px;
+  white-space: nowrap;
   font-size: 12px;
   background: var(--bg-sunken);
   border-radius: 10px;
-  padding: 0 2px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
 }
-.cmd-chip button {
-  border: none;
-  background: none;
-  padding: 0 4px;
+/* Adversaires : deux par ligne ; un nom long se coupe, le joueur et le nombre restent lisibles. */
+.player-area.compact .cmd-chip {
+  min-width: 0;
+  max-width: calc(50% - 2px);
+}
+.cmd-chip-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cmd-chip.lethal {
   background: #5a2420;
@@ -1088,6 +1147,9 @@ textarea:focus {
   flex-direction: column;
   gap: 6px;
   padding: 4px;
+}
+.player-area.compact .battlefield {
+  scrollbar-width: thin;
 }
 .battlefield-row {
   display: flex;
@@ -1381,6 +1443,21 @@ textarea:focus {
 }
 .choice-dock .targeting-banner > :last-child:not(:first-child) {
   align-self: flex-end;
+}
+.vote-compte {
+  display: block;
+  margin-top: 4px;
+}
+/* Toujours côte à côte : avec une police plus large, le texte passe à la ligne dans son bouton. */
+.vote-boutons {
+  display: flex;
+  gap: 8px;
+}
+.choice-dock .targeting-banner > .vote-boutons {
+  align-self: stretch;
+}
+.vote-boutons button {
+  flex: 1 1 auto;
 }
 .reveal-panel {
   pointer-events: auto;
@@ -2194,6 +2271,15 @@ textarea:focus {
   white-space: nowrap;
   text-align: right;
 }
+/* Tableau plus large que l'écran : les boutons de la ligne restent visibles à droite sans défiler. */
+.deck-table td.deck-actions {
+  position: sticky;
+  right: 0;
+  background: var(--bg-elevated);
+}
+.deck-table tr.selected td.deck-actions {
+  background: linear-gradient(rgba(200, 150, 62, 0.12), rgba(200, 150, 62, 0.12)), var(--bg-elevated);
+}
 .deck-actions button {
   display: block;
   margin-left: auto;
@@ -2464,6 +2550,10 @@ textarea:focus {
 }
 .deck-card-qty {
   left: 4px;
+}
+/* Résultats de recherche : la pastille passe sous le bandeau du titre pour ne pas cacher le nom. */
+.builder-results-grid .deck-card-qty {
+  top: 13%;
 }
 .deck-card-support {
   right: 4px;
@@ -3286,6 +3376,7 @@ textarea:focus {
   to { box-shadow: 0 0 14px 5px rgba(255, 213, 74, 0.9); }
 }
 .end-actions {
+  margin-top: 16px;
   display: flex;
   gap: 8px;
   justify-content: center;
@@ -3421,6 +3512,15 @@ textarea:focus {
 }
 .builder-spacer {
   flex: 1;
+}
+/* Fenêtre étroite : les boutons passent à la ligne entiers au lieu de se couper et de couvrir la tranche. */
+.builder-header {
+  flex-wrap: wrap;
+}
+.builder-header button,
+.builder-header .support-mark {
+  flex: none;
+  white-space: nowrap;
 }
 .builder-count {
   padding: 2px 8px;
@@ -3733,21 +3833,6 @@ textarea:focus {
 .camp-solde span {
   color: var(--text-dim);
 }
-.camp-classement {
-  border-collapse: collapse;
-  width: 100%;
-  max-width: 560px;
-}
-.camp-classement th,
-.camp-classement td {
-  text-align: left;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--border, #444);
-}
-.camp-classement tr.moi {
-  background: color-mix(in srgb, var(--accent, #c9a227) 16%, transparent);
-  font-weight: 600;
-}
 .camp-alerte {
   border: 1px solid var(--danger, #c0504d);
   background: color-mix(in srgb, var(--danger, #c0504d) 12%, transparent);
@@ -3778,12 +3863,20 @@ textarea:focus {
   flex-direction: column;
   gap: 4px;
 }
-.camp-precon h3 {
+.camp-precon h3,
+.bq-precon h3 {
   margin: 4px 0 0;
   font-size: 15px;
 }
 .camp-precon .camp-precon-voir {
   margin-top: auto;
+}
+.camp-precon .camp-confirmer {
+  margin: 0;
+  padding: 6px 8px;
+}
+.camp-precon .camp-confirmer p {
+  margin: 0 0 6px;
 }
 .camp-precon-images {
   display: flex;
@@ -3796,25 +3889,6 @@ textarea:focus {
   max-height: 200px;
   object-fit: contain;
   border-radius: 8px;
-}
-.camp-boosters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-}
-.camp-offre {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.camp-offre h4 {
-  margin: 0;
-}
-.camp-offre select {
-  width: 100%;
 }
 .camp-grille {
   display: grid;
@@ -3897,8 +3971,7 @@ button.camp-tuile:hover {
     transform: none;
   }
 }
-.camp-ouverture,
-.camp-detail {
+.camp-ouverture {
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -3931,103 +4004,42 @@ button.camp-tuile:hover {
   background: var(--bg-elevated);
   padding: 8px 0;
 }
-.camp-editions {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 6px;
-}
-.camp-edition {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
-  text-align: left;
-  padding: 8px 10px;
-}
-.camp-edition-nom {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.camp-edition .camp-barre {
-  grid-column: 1 / -1;
-}
-.camp-edition-compte {
-  font-size: 13px;
-  color: var(--text-dim);
-  text-align: right;
-}
-.camp-barre {
-  display: inline-block;
-  min-width: 80px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border);
-  overflow: hidden;
-  vertical-align: middle;
-}
-.camp-barre span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.camp-filtres {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 8px 0;
-}
-.camp-pastilles {
-  display: inline-flex;
-  gap: 2px;
-}
-.camp-pastille {
-  min-width: 28px;
-  padding: 3px 6px;
-}
-.camp-pastille.actif {
-  background: var(--accent);
-  color: #fff;
-}
-.camp-classeur-titre {
-  margin: 0;
-}
-.camp-detail-corps {
-  position: relative;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px;
-  max-width: 900px;
-  width: 100%;
-  max-height: 100%;
-  overflow: auto;
-  display: grid;
-  grid-template-columns: minmax(200px, 340px) 1fr;
-  gap: 16px;
-}
-.camp-detail-image img {
-  width: 100%;
-  border-radius: 12px;
-}
-.camp-detail-fermer {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-.camp-trouver {
-  padding-left: 18px;
-  margin: 4px 0 12px;
-  font-size: 14px;
-}
 @media (prefers-reduced-motion: reduce) {
   .camp-tuile.revele {
     animation: none;
     opacity: 1;
+  }
+}
+/* Petite fenêtre (écran d'ordinateur portable, taille minimale 1024 × 680) : la barre et la main se resserrent pour
+   laisser la hauteur au champ de bataille ; la part de chacun (2/5 et 3/5) ne change pas. */
+@media (max-height: 800px), (max-width: 1200px) {
+  .toolbar {
+    gap: 4px;
+  }
+  .toolbar > button,
+  .toolbar .gear-menu > summary {
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .toolbar .key-button kbd {
+    font-size: 11px;
+  }
+  .board-mine {
+    gap: 4px;
+  }
+  .hand {
+    padding: 2px 8px;
+  }
+}
+@media (max-height: 700px) {
+  .table-main {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .board {
+    gap: 4px;
+  }
+  .hand-cards {
+    --hand-card-h: 76px;
   }
 }

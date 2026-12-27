@@ -1,4 +1,4 @@
-import { withZoneBatch } from "../reducer-effets.js";
+import { TYPE_FR, withZoneBatch } from "../reducer-effets.js";
 import { emitAttache } from "../reducer-instances.js";
 import { isLegalTarget } from "../effects-match.js";
 import { areTeammates } from "../modes.js";
@@ -57,7 +57,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const limit = creatureStats(g, tc).power;
         filter = { ...filter, minPower: limit + 1 };
       }
-      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && !(effect.exceptSelf && c.instanceId === self?.instanceId) && destroy(c, effect.noRegen)) destroyed++;
+      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && (c.instanceId === state.randomChosen || state.choisis?.includes(c.instanceId))) && !(effect.exceptSelf && c.instanceId === self?.instanceId) && destroy(c, effect.noRegen)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }
@@ -285,13 +285,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "bounce": {
       if (effect.type === "bounce" && effect.fromIndex) {
         // Une cible par adversaire : chacune encore légale retourne dans la main de son propriétaire.
-        for (const i of rangsDepuis(targets, effect.target)) {
-          const c = card(i);
-          if (!c || c.zone !== "battlefield") continue;
-          const name = cardName(g, c);
-          moveCardTo(g, c.instanceId, "hand", "top");
-          log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
-        }
+        withZoneBatch(g, () => {
+          for (const i of rangsDepuis(targets, effect.target)) {
+            const c = card(i);
+            if (!c || c.zone !== "battlefield") continue;
+            const name = cardName(g, c);
+            moveCardTo(g, c.instanceId, "hand", "top");
+            log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
+          }
+        });
         break;
       }
       const c = card(effect.target);
@@ -894,6 +896,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "regenerate": {
+      if (effect.filter) {
+        for (const c of allMatching(effect.filter)) {
+          if (c.zone !== "battlefield") continue;
+          editCardOf(g, c).regenerationShield = true;
+          log(g, null, `${cardName(g, c)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
+        }
+        break;
+      }
       let src = effect.event && ability?.eventCardId ? g.cards[ability.eventCardId] : effect.target !== undefined ? card(effect.target) : self && self.zone === "battlefield" ? self : undefined;
       if (!src || src.zone !== "battlefield") break;
       src = editCardOf(g, src);
@@ -966,10 +976,55 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       });
       break;
     }
+    case "sacrificeChosenType": {
+      // World Queller : le contrôleur choisit un type de carte (facultatif), puis chaque joueur choisit un permanent de ce type, dans l'ordre du tour (101.4) ; les sacrifices sont simultanés.
+      const order = sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source).map((o) => o.player);
+      const types = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
+      const ofType = (p: PlayerState, t: string) => p.zones.battlefield.filter((id) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!)));
+      // Le bot : le type où les autres joueurs ont le plus de permanents de plus que lui.
+      const score = (t: string) => order.reduce((n, p) => n + (p.id === caster.id ? -1 : 1) * ofType(p, t).length, 0);
+      const best = [...types].sort((a, b) => score(b) - score(a))[0]!;
+      const pick = askReplacementChoice(caster.id, `${sourceName} : choisis un type de carte`, [...(effect.optional ? [{ id: "none", label: "Aucun" }] : []), ...types.map((t) => ({ id: t, label: TYPE_FR[t] ?? t }))], effect.optional && score(best) <= 0 ? "none" : best);
+      if (pick === "none") break;
+      log(g, null, `${caster.name} choisit le type ${TYPE_FR[pick] ?? pick}.`);
+      const doomed: { p: PlayerState; c: CardInstance }[] = [];
+      for (const p of order) {
+        const options = ofType(p, pick);
+        if (options.length === 0) continue;
+        // Recommandé : un jeton, sinon le permanent de plus petite valeur de mana.
+        const cheapest = [...options].sort((a, b) => Number(!!g.cards[b]!.isToken) - Number(!!g.cards[a]!.isToken) || (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0))[0]!;
+        const chosen = options.length === 1 ? options[0]! : askReplacementChoice(p.id, `${sourceName} : choisis un permanent (${TYPE_FR[pick] ?? pick}) à sacrifier`, options.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), cheapest);
+        doomed.push({ p, c: g.cards[chosen]! });
+      }
+      withZoneBatch(g, () => {
+        for (const { p, c } of doomed) {
+          if (c.zone !== "battlefield") continue;
+          const name = cardName(g, c);
+          sacrificePermanent(g, c);
+          log(g, null, `${p.name} sacrifie ${name}.`);
+        }
+      });
+      break;
+    }
     case "sacrificeKeep": {
+      if (effect.bounce) {
+        const ordre = sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source);
+        const kept = new Set(ordre.flatMap(({ seat }) => effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? [])));
+        const partants = ordre.flatMap(({ player: p }) => p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId)));
+        withZoneBatch(g, () => {
+          for (const c of partants) moveCardTo(g, c.instanceId, "hand", "top");
+        });
+        if (partants.length > 0) log(g, null, `${partants.map((c) => cardName(g, liveCard(g, c))).join(", ")} ${partants.length > 1 ? "retournent" : "retourne"} dans la main de ${partants.length > 1 ? "leur" : "son"} propriétaire.`);
+        break;
+      }
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
         const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
+        // Divine Reckoning : « Destroy the rest » (régénération possible, 701.8).
+        if (effect.destroy) {
+          for (const c of doomed) destroy(c, false);
+          continue;
+        }
         withZoneBatch(g, () => {
           for (const c of doomed) sacrificePermanent(g, c);
         });
@@ -1010,7 +1065,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       const list =
         effect.type === "counterTarget"
-          ? (effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield")
+          ? (effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && (!effect.parmi || matchesPermanent(g, c, effect.parmi, caster.id)))
           : effect.player !== undefined
             ? owner
               ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)
@@ -1277,10 +1332,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "putSelfFromHand": {
       // Talon Gates of Madara : la carte (encore dans la main de son propriétaire) arrive sur le champ de bataille sous son contrôle.
-      if (!self || self.zone !== "hand") break;
+      // Derevi : de même, depuis la zone de commandement.
+      if (!self || self.zone !== (effect.from ?? "hand")) break;
       const name = cardName(g, self);
       const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: caster.id });
-      log(g, null, `${caster.name} met ${name} de sa main sur le champ de bataille.`);
+      log(g, null, `${caster.name} met ${name} de sa ${effect.from ? "zone de commandement" : "main"} sur le champ de bataille.`);
       if (back.zone === "battlefield") noteObject(back.instanceId);
       break;
     }

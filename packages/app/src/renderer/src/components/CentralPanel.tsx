@@ -7,7 +7,7 @@ import type { Community } from "../community";
  * groupe : connexion directe, sans clic. Sinon, nom de joueur la première fois
  * (et choix du groupe seulement si le serveur en héberge plusieurs pour ce compte).
  */
-function DiscordChoice(props: { community: Community; discordName: string; groups: CentralDiscordGroup[] }) {
+function DiscordChoice(props: { community: Community; discordName: string; discordUsername?: string; groups: CentralDiscordGroup[] }) {
   const { community, groups } = props;
   const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
   const group = groups.find((g) => g.id === groupId);
@@ -24,8 +24,13 @@ function DiscordChoice(props: { community: Community; discordName: string; group
     return (
       <>
         <p className="hint">
-          Connecté avec Discord en tant que <strong>{props.discordName}</strong>, mais ce compte n'est membre d'aucun groupe de ce
-          serveur (serveur Discord ou rôle manquant).
+          Connecté avec Discord en tant que <strong>{props.discordName}</strong>
+          {props.discordUsername && <> (nom d'utilisateur : {props.discordUsername})</>}, mais ce compte n'est membre d'aucun groupe de
+          ce serveur (serveur Discord ou rôle manquant).
+        </p>
+        <p className="hint">
+          Ce n'est pas le bon compte ? Clique sur « Annuler », relance la connexion et change de compte sur la page Discord qui
+          s'ouvre.
         </p>
         <button className="link" onClick={community.cancelDiscord}>
           Annuler
@@ -125,7 +130,7 @@ export function CentralPanel(props: { community: Community }) {
           </button>
         </>
       ) : community.discord?.phase === "choose" ? (
-        <DiscordChoice community={community} discordName={community.discord.discordName} groups={community.discord.groups} />
+        <DiscordChoice community={community} discordName={community.discord.discordName} {...(community.discord.discordUsername ? { discordUsername: community.discord.discordUsername } : {})} groups={community.discord.groups} />
       ) : (
         <>
           <p className="hint">

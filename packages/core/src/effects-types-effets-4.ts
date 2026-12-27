@@ -45,14 +45,15 @@ export type EffectPart4 =
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
   /** Talon Gates of Madara : « {4}: Put this card from your hand onto the battlefield. » (capacité activée depuis la main, 113.6b ; ce n'est pas jouer un terrain, 305.1). */
-  | { type: "putSelfFromHand" }
+  /** `from: "command"` : Derevi, « Put ~ onto the battlefield from the command zone » (ce n'est pas la lancer : pas de taxe de commandant, 903.8). */
+  | { type: "putSelfFromHand"; from?: "command" }
   /** Kozilek's Command : « Target player scries X » (701.22) : c'est le joueur visé qui range les cartes du dessus, une question (secrète) par carte, pendant la résolution. */
   | { type: "scryPlayer"; who: Who; count: Amount }
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; /** Retrofitted Transmogrant : « with two +1/+1 counters on it ». */ counters?: { kind: string; n: number }; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean; /** Journey to Eternity : « return this card to the battlefield transformed under your control » (712.14a ; sous le contrôle du contrôleur de la capacité). */ transformed?: boolean; underYou?: boolean; /** Gryff's Boon : « attached to target creature » (n° de la cible). */ attachTo?: number }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
   /** `x` : « ~ gets +1/+0 until end of turn for each creature you control », « ~ gets +X/+X …, where X is … » (quantité lue à la résolution). */
-  | { type: "pumpSelf"; /** « gains your choice of flying or lifelink » : choisi à la résolution. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
+  | { type: "pumpSelf"; /** « gains your choice of flying or lifelink » : choisi à la résolution. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean; /** « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité. */ toughnessOpposite?: true } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
   /** `each` : « goad each creature target player controls » (Maestros Confluence ; `player` : la cible joueur) ou « goad all creatures you don't control » (Disrupt Decorum). */
   | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean; /** « each creature that had (a double strike) counter(s) put on it this way » : genre du marqueur, `*` pour tous. */ thisWayCounter?: string; /** Kang, Suspicious Captain : « ~ and that creature are goaded » : la source aussi. */ withSelf?: boolean; /** « for as long as you control ~ » : provocation qui dure tant que le lanceur contrôle la source (611.2b). */ whileYouControlSource?: boolean }
@@ -110,6 +111,8 @@ export type EffectPart4 =
   /** Teyo, Geometric Tactician : « Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction … ». */
   | { type: "chooseAttackDirection" }
   | { type: "removeCounterEach"; kind: string; filter: PermanentFilter }
+  /** Thrull Parasite : « Remove a counter from target nonland permanent » (`kind` absent : n'importe quelle sorte, choisie à la résolution s'il y en a plusieurs). */
+  | { type: "removeCounterTarget"; target: number; kind?: string; count: number }
   | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean; linked?: boolean }
   /** Scarlet Witch : « you may cast a Hero or noncreature spell from among cards exiled with ~ without paying its mana cost » (`types` : l'un ou l'autre). */
   /** Alchemist's Refuge : « You may cast spells this turn as though they had flash » ; `next` : Savage Summoning, « The next creature spell you cast this turn … » (`classes` vide = tous les sorts). */
@@ -142,7 +145,7 @@ export type EffectPart4 =
    * prise (facultative, une carte au plus) en mettre une du type demandé en main ou sur le champ de
    * bataille (avec un marqueur éventuel), le reste dessous ou au cimetière.
    */
-  | { type: "digPicks"; count: number; /** Gishath : « reveal that many cards » (le nombre de l'événement, ici les blessures de combat infligées). */ countEvent?: boolean; /** Animist's Awakening : « Reveal the top X cards » (le X du sort). */ countX?: boolean; /** Muzzio, Necrosynthesis : « the top X cards, where X is … » : une quantité lue à la résolution. */ countAmount?: Amount; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; /** Fomori Vault : « where X is the number of artifacts you control » : le nombre de permanents du filtre que son contrôleur contrôle, à la résolution. */ countPermanents?: PermanentFilter; reveal: boolean; picks: DigPick[]; /** `hand` : Your Fate Is Thrice Sealed, « and the rest into your hand ». */ rest: "bottom" | "graveyard" | "hand"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
+  | { type: "digPicks"; count: number; /** Gishath : « reveal that many cards » (le nombre de l'événement, ici les blessures de combat infligées). */ countEvent?: boolean; /** Animist's Awakening : « Reveal the top X cards » (le X du sort). */ countX?: boolean; /** Muzzio, Necrosynthesis : « the top X cards, where X is … » : une quantité lue à la résolution. */ countAmount?: Amount; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; /** Fomori Vault : « where X is the number of artifacts you control » : le nombre de permanents du filtre que son contrôleur contrôle, à la résolution. */ countPermanents?: PermanentFilter; reveal: boolean; picks: DigPick[]; /** Birthing Ritual : « Then you may sacrifice a creature. If you do, … mana value X or less …, where X is 1 plus the sacrificed creature's mana value » : sacrifice facultatif après le regard ; sans lui, rien n'est pris. */ sacrifice?: { filter: PermanentFilter; mvPlus: number }; /** `hand` : Your Fate Is Thrice Sealed, « and the rest into your hand ». */ rest: "bottom" | "graveyard" | "hand"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
   /**
    * Roots of Wisdom : rendre en main une carte de son cimetière (cartes meulées juste avant comprises) d'un des
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
@@ -164,7 +167,7 @@ export type EffectPart4 =
   | { type: "drawIfGreatestPower" }
   /** « Put a +1/+1 counter on target Elemental you control. » */
   /** `x` : « Put X +1/+1 counters on target creature, where X is … » (Flame On!) : lu à la résolution. */
-  | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it » (choix à la résolution, `kind` recommandé). */ choiceKinds?: string[]; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
+  | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** Lost in the Maze : « each of those creatures you don't control » : seulement les cibles qui conviennent encore à ce filtre à la résolution. */ parmi?: PermanentFilter; /** The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it » (choix à la résolution, `kind` recommandé). */ choiceKinds?: string[]; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
   /** Nova Flame : « It deals damage equal to its power to each other creature » (la créature ciblée `source` inflige, après les marqueurs). */
   | { type: "biteAll"; source: number; /** Chandra's Ignition : « … and each opponent ». */ opponents?: boolean; /** « … to each opponent » seulement (aucune créature). */ noCreatures?: boolean }
   /** Find // Finality : « You may put two +1/+1 counters on a creature you control » : la créature est choisie à la résolution (pas une cible). */

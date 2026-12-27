@@ -36,7 +36,7 @@ export interface Community {
 
 export type DiscordLogin =
   | { phase: "waiting"; url: string; auth: CentralDiscordAuth }
-  | { phase: "choose"; url: string; auth: CentralDiscordAuth; discordName: string; groups: CentralDiscordGroup[] };
+  | { phase: "choose"; url: string; auth: CentralDiscordAuth; discordName: string; discordUsername?: string; groups: CentralDiscordGroup[] };
 
 /** La connexion Discord expire au bout de 15 minutes côté serveur. */
 const DISCORD_WAIT_MS = 10 * 60_000;
@@ -71,7 +71,7 @@ export function useCommunity(): Community {
           setDiscord(null);
           session.toast(`Connexion Discord impossible : ${r.error}`);
         } else if (r.value.status === "ready") {
-          setDiscord({ phase: "choose", url: waiting.url, auth: waiting.auth, discordName: r.value.name, groups: r.value.groups });
+          setDiscord({ phase: "choose", url: waiting.url, auth: waiting.auth, discordName: r.value.name, ...(r.value.username ? { discordUsername: r.value.username } : {}), groups: r.value.groups });
         }
       });
     }, 2000);

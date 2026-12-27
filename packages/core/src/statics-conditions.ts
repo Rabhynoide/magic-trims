@@ -9,12 +9,14 @@ import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js
 import { isCreatureSubtype } from "./statics-couts.js";
 import { isPrime } from "./statics-divers.js";
 import { battlefield } from "./statics-acces.js";
+import { isSuspended } from "./statics-mots-cles.js";
 import { conditionTourHolds, parseConditionTour } from "./statics-conditions-tour.js";
 
 /** Les types de carte (205.2a) comptés par le délire. */
 export const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
 
 
+const PREMIERS_TOURS = /^it(?:'s| is) your first(?:(?:,| or)( second))?(?:, or( third))? turn of the game$/i;
 const COUNT_WORDS: Record<string, number> = { ...NUMBER_WORDS, a: 1, an: 1, twenty: 20, thirty: 30 };
 
 export const numberOf = (w: string): number | undefined => (/^\d+$/.test(w) ? parseInt(w, 10) : COUNT_WORDS[w.toLowerCase()]);
@@ -32,6 +34,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Littjara Kinseekers, Synchronized Eviction : « you control at least two creatures that share a creature type ».
   if ((m = /^you control (?:at least (\w+)|(\w+) or more) creatures that share a creature type$/i.exec(t)) && numberOf((m[1] ?? m[2])!) !== undefined) {
     return { kind: "count", count: { kind: "memeType", filter: { types: ["creature"], whose: "you" } }, min: numberOf((m[1] ?? m[2])!)! };
+  }
+  // Endless Atlas : « you control three or more lands with the same name ».
+  if ((m = /^you control (?:at least (\w+)|(\w+) or more) (.+?) with the same name$/i.exec(t)) && numberOf((m[1] ?? m[2])!) !== undefined) {
+    const sujet = parseCount(`${m[3]!} you control`);
+    if (sujet?.kind === "permanents") return { kind: "count", count: { kind: "memeNom", filter: sujet.filter }, min: numberOf((m[1] ?? m[2])!)! };
   }
   // White Glove Gourmand : « another Human died under your control this turn » (la source, sur le champ de bataille, n'est pas morte ce tour : tout Human mort compte).
   if ((m = /^(?:another|an?) ([A-Z][a-z]+|creature) died under (your|an opponent's) control this turn$/.exec(t))) {
@@ -60,6 +67,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Temple of Power : « red sources you controlled dealt 4 or more noncombat damage this turn ».
   if ((m = /^(white|blue|black|red|green) sources you controlled dealt (\d+) or more noncombat damage this turn$/i.exec(t))) return { kind: "player", whose: "you", stat: "colorNoncombatDamageThisTurn", color: ({ white: "W", blue: "U", black: "B", red: "R", green: "G" } as Record<string, string>)[m[1]!.toLowerCase()]!, min: parseInt(m[2]!, 10) };
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
+  // Sidequest: Play Blitzball : « a player was dealt 6 or more combat damage this turn ».
+  if ((m = /^(a player|an opponent) (?:was|has been) dealt (\w+) or more combat damage this turn$/i.exec(t)) && numberOf(m[2]!) !== undefined) return { kind: "player", whose: /^a /i.test(m[1]!) ? "someone" : "opponent", stat: "combatDamageTakenThisTurn", min: numberOf(m[2]!)! };
   if ((m = /^an opponent (?:was|has been) dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   // Goblin Cohort, Silburlind Snapper : « you've cast a creature spell this turn », « … a noncreature spell this turn ».
   if ((m = /^you(?:'ve| have) cast an? ((?:non)?creature|artifact|enchantment|instant|sorcery|historic) spell this turn$/i.exec(t))) {
@@ -187,9 +196,12 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // The Reality Chip : « As long as ~ is attached to a creature » (Reconfigure, 702.151).
   if (/^(?:~|this permanent) is attached to a creature$/i.test(t)) return { kind: "self", state: "attachedToCreature" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
+  if (/^(?:~|this (?:permanent|enchantment|artifact|creature|land)) is on the battlefield$/i.test(t)) return { kind: "self", state: "onBattlefield" };
   if (/^it attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
   if (/^it(?:'s| is) not your turn$/i.test(t)) return { kind: "self", state: "opponentTurn" };
   if (/^(?:it|~|this creature)(?:'s| is) enchanted or equipped$/i.test(t)) return { kind: "any", conds: [{ kind: "self", state: "enchanted" }, { kind: "self", state: "equipped" }] };
+  // Starting Town : « it's your first, second, or third turn of the game ».
+  if ((m = PREMIERS_TOURS.exec(t))) return { kind: "premiersTours", max: m[2] ? 3 : m[1] ? 2 : 1 };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
   if (/^it(?:'s| is) the first combat phase of the turn$/i.test(t)) return { kind: "self", state: "firstCombatPhase" };
   if (/^it(?:'s| is) the first combat phase of your turn$/i.test(t)) return { kind: "self", state: "firstCombatPhaseYourTurn" };
@@ -204,7 +216,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     return n === undefined ? null : { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: n };
   }
   // « it has a +1/+1 counter on it », « it has three or more oil counters on it » ; Skyknight Squire : « ~ has three or more +1/+1 counters on it ».
-  if ((m = /^(?:it|~) has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on (?:it|~)$/i.exec(t))) {
+  if ((m = /^(?:it|~) has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on (?:it|him|her|them|~)$/i.exec(t))) {
     const q = m[1]!.toLowerCase();
     const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
     if (n === undefined) return null;
@@ -349,6 +361,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     return m[3] && /^(less|fewer)$/i.test(m[3]) ? { kind: "player", whose, stat, max: n } : { kind: "player", whose, stat, min: n };
   }
   // Karsus Depthguard, Technodrome, Stature : « ~'s power is 5 or greater », « its power is 6 or greater », « her power is 1 or less ».
+  if (/^(?:~|this card) is suspended$/i.test(t)) return { kind: "selfSuspended" };
   if ((m = /^(?:~'s|its|his|her) power is (\d+) or (greater|less)$/i.exec(t))) return m[2]!.toLowerCase() === "greater" ? { kind: "selfPower", min: parseInt(m[1]!, 10) } : { kind: "selfPower", min: Number.MIN_SAFE_INTEGER, max: parseInt(m[1]!, 10) };
   // Demon Wall : « ~ has a counter on it » ; Backstreet Bruiser : « there are two or more counters among creatures you control ».
   if (/^(?:it|~) has a counter on it$/i.test(t)) return { kind: "selfCounters", counter: "*", min: 1 };
@@ -391,7 +404,7 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
   if (cond.kind === "not") return !staticConditionHolds(g, cond.cond, source, castTargets);
   if (cond.kind === "journal" || cond.kind === "sortsLances" || cond.kind === "forceAttaque" || cond.kind === "handHas" || cond.kind === "plusQue" || cond.kind === "cimetiereSource" || cond.kind === "enTete" || cond.kind === "plusFortes" || cond.kind === "etatSource" || cond.kind === "hote") return conditionTourHolds(g, cond, source);
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "selfSuspended" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "premiersTours" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":
       return cond.conds.some((c) => staticConditionHolds(g, c, source, castTargets));
@@ -411,6 +424,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       if (cond.prime && !isPrime(n)) return false;
       return within(n);
     }
+    case "premiersTours":
+      return isActivePlayer(g, source.controllerId) && (g.players[source.controllerId]?.turnsBegun ?? 1) <= cond.max;
     case "player": {
       const value = (id: PlayerId) => {
         const p = g.players[id]!;
@@ -427,6 +442,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         if (cond.stat === "colorNoncombatDamageThisTurn") return p.noncombatDamageByColor?.turn === g.turn.number ? (p.noncombatDamageByColor.byColor[cond.color ?? ""] ?? 0) : 0;
+        if (cond.stat === "combatDamageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? (p.damageTakenThisTurn.combat ?? 0) : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
         if (cond.stat === "drewLastTurn") return (p.drawTurns ?? []).includes(g.turn.number - 1) ? 1 : 0;
         if (cond.stat === "cardsToGraveyardThisTurn") return p.cardsToGraveyardThisTurn?.turn === g.turn.number ? p.cardsToGraveyardThisTurn.count : 0;
@@ -437,6 +453,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
         if (cond.stat === "library") return p.zones.library.length;
         if (cond.stat === "lifeAboveStart") return p.life - startingLifeOf(g, id);
+        if (cond.stat === "lifeAboveNoted") return p.life - (source.notedLife ?? p.life);
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));
@@ -449,6 +466,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "creatureDied":
       return g.creatureDiedTurn === g.turn.number;
+    case "selfSuspended":
+      return isSuspended(g, source);
     case "selfPower":
       return source.zone === "battlefield" && isCreature(g, source) && creatureStats(g, source).power >= cond.min && (cond.max === undefined || creatureStats(g, source).power <= cond.max);
     case "coven": {
@@ -504,6 +523,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return isRingBearer(g, source);
         case "impendingPaid":
           return !!source.impending;
+        case "harnessed":
+          return !!g.cards[source.instanceId]?.harnessed;
+        case "onBattlefield":
+          return g.cards[source.instanceId]?.zone === "battlefield";
         case "attacking":
           return !!g.combat?.attackers[source.instanceId];
         case "blocked":

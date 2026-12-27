@@ -9,7 +9,7 @@
  */
 import type { GameAction } from "./actions.js";
 import { blockLimit, canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
-import { isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
+import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
@@ -53,7 +53,7 @@ function chooseBotActionIn(g: GameState, botId: PlayerId): GameAction | null {
 }
 
 /** L'action serait-elle acceptée ? Pour un joueur dont un autre contrôle le tour, c'est le contrôleur qui la soumet (722). */
-function accepted(g: GameState, playerId: PlayerId, action: GameAction): boolean {
+export function accepted(g: GameState, playerId: PlayerId, action: GameAction): boolean {
   // L'état est gelé (aucune action ne le modifie en place) : un essai refusé se voit alors sans copier la partie
   // (`refusalWithoutCopy`). Gelé au premier essai seulement : la plupart des choix du bot n'en font aucun.
   freezeState(g);
@@ -122,9 +122,7 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
 
   if (mustDeclareBlockers(g, botId)) {
     // Un blocage refusé par le moteur ne doit jamais figer le bot : repli sur « aucun blocage ».
-    const blocks = chooseBlocks(g, botId);
-    const wanted: GameAction = { type: "declareBlockers", blocks };
-    return blocks.length === 0 || accepted(g, botId, wanted) ? wanted : { type: "declareBlockers", blocks: [] };
+    return blockWith(g, botId);
   }
   // Répartition des blessures de combat (510.1c-d) : le bot garde la répartition proposée par le moteur.
   const assign = g.turn.step === "combatDamage" ? damageToAssign(g, botId) : undefined;
@@ -189,7 +187,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && (c.ability.targetChooser ?? c.controllerId) === botId) ?? blankCopy;
   if (waiting) {
     // Les cibles des modes choisis comptent aussi (Retreat to Kazandu : « choose one — Put a +1/+1 counter on target creature »).
-    const specs = (waiting.ability ? abilityEffects(g, waiting)?.targets : spellEffectsOf(g, waiting)?.targets) ?? [];
+    const specs = (waiting.ability ? fixerNombresDeCibles(abilityEffects(g, waiting)?.targets ?? [], waiting.ability.nombresDeCibles) : spellEffectsOf(g, waiting)?.targets) ?? [];
     const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
     const candidates = [
       ...players.map((id) => ({ kind: "player", id }) as Target),
@@ -306,6 +304,9 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const pay: GameAction = { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options.slice(0, 1) };
       return accepted(g, botId, pay) ? pay : { type: "chooseCards", cardId: picking.instanceId, cardIds: [] };
     }
+    // Grave Sifter : toutes les cartes proposées ; Birthing Ritual : pas de sacrifice sans amélioration.
+    if (choice.botTout) return { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options };
+    if (choice.botRien) return { type: "chooseCards", cardId: picking.instanceId, cardIds: [] };
     // Prolifération : il ne fait croître que ce qui est à lui (jamais les marqueurs poison ou -1/-1 d'un adversaire… ni les siens).
     if (choice.proliferate) {
       const mine = choice.options.filter((id) => g.cards[id]?.controllerId === botId && !Object.keys(g.cards[id]!.counters).some((k) => k === "-1/-1" || k === "poison"));
@@ -333,6 +334,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const valued = choice.options.filter((id, i) => choice.options.findIndex((o) => g.cardData[g.cards[o]!.cardId]?.manaValue === g.cardData[g.cards[id]!.cardId]?.manaValue) === i).slice(0, choice.max);
       return { type: "chooseCards", cardId: picking.instanceId, cardIds: valued };
     }
+    // Mount Doom : les créatures choisies survivent ; le bot garde les siennes.
+    if (choice.keepOwn) return { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options.filter((id) => g.cards[id]!.controllerId === botId).slice(0, choice.max) };
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer
       ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)
@@ -458,10 +461,10 @@ function isPermanentSpell(type: string): boolean {
  * on n'envoie que les créatures qu'aucun bloqueur adverse ne peut tuer sans
  * mourir… ou toutes si l'adversaire n'a rien pour bloquer.
  */
-function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
+function chooseAttacks(g: GameState, botId: PlayerId, free: FreeAttacks = chooseFreeAttacks): BotAttack[] {
   const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
   if (foes.length === 0) return [];
-  const chosen = chooseFreeAttacks(g, botId, foes);
+  const chosen = free(g, botId, foes);
   // Gideon Jura & co (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
   for (const card of attackersOf(g, botId)) {
     const pw = forcedAttackFor(g, botId, card.instanceId);
@@ -530,7 +533,14 @@ function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: C
   return kept;
 }
 
-type BotAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
+export type BotAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
+/** Les attaques voulues, avant les obligations (provocation, « attaque à chaque combat »…) et les taxes. */
+type FreeAttacks = (g: GameState, botId: PlayerId, foes: PlayerId[]) => BotAttack[];
+
+/** L'attaque du bot, acceptée par le moteur, à partir d'une autre façon de choisir ses attaquants (`ia/politique-suite.ts`). */
+export function attackWith(g: GameState, botId: PlayerId, free: FreeAttacks): GameAction {
+  return { type: "declareAttackers", attackers: affordableAttacks(g, botId, chooseAttacks(g, botId, free)) };
+}
 
 /**
  * Répartit les attaquants (hors planeswalkers et batailles) entre les adversaires qu'ils ont le droit d'attaquer, sans taxe d'attaque,
@@ -608,13 +618,13 @@ export function holdsManaForAttackTax(g: GameState, botId: PlayerId): boolean {
 }
 
 /** Ses créatures qui peuvent attaquer maintenant. */
-function attackersOf(g: GameState, botId: PlayerId): CardInstance[] {
+export function attackersOf(g: GameState, botId: PlayerId): CardInstance[] {
   return g.players[botId]!.zones.battlefield
     .map((id) => g.cards[id]!)
     .filter((c) => canAttackFree(g, c));
 }
 
-function untappedCreatures(g: GameState, playerId: PlayerId): CardInstance[] {
+export function untappedCreatures(g: GameState, playerId: PlayerId): CardInstance[] {
   return g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && !c.tapped);
 }
 
@@ -652,12 +662,19 @@ export function waitingForBlockers(g: GameState): boolean {
   );
 }
 
+/** Le blocage du bot, accepté par le moteur ; `worth` : il échange aussi une créature contre un attaquant qui vaut au moins autant. */
+export function blockWith(g: GameState, botId: PlayerId, worth?: (c: CardInstance) => number): GameAction {
+  const blocks = chooseBlocks(g, botId, worth);
+  const wanted: GameAction = { type: "declareBlockers", blocks };
+  return blocks.length === 0 || accepted(g, botId, wanted) ? wanted : { type: "declareBlockers", blocks: [] };
+}
+
 /**
  * Blocages : on bloque un attaquant quand un bloqueur le tue en survivant,
  * ou survit simplement ; et on sacrifie des bloqueurs quand les blessures
  * qui arrivent seraient mortelles.
  */
-function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; attackerId: CardInstanceId }[] {
+function chooseBlocks(g: GameState, botId: PlayerId, worth?: (c: CardInstance) => number): { cardId: CardInstanceId; attackerId: CardInstanceId }[] {
   const combat = g.combat!;
   const me = g.players[botId]!;
   const attackers = Object.entries(combat.attackers)
@@ -696,7 +713,12 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
         const load = loadOf(b);
         return canBlock(b, attacker) && s.toughness > a.power + load.power && s.power >= a.toughness + load.toughness && !hasKeyword(g, attacker, "Deathtouch");
       }) ??
-      available.find((b) => canBlock(b, attacker) && creatureStats(g, b).toughness > a.power + loadOf(b).power && !hasKeyword(g, attacker, "Deathtouch"));
+      available.find((b) => canBlock(b, attacker) && creatureStats(g, b).toughness > a.power + loadOf(b).power && !hasKeyword(g, attacker, "Deathtouch")) ??
+      (worth && !hasKeyword(g, attacker, "First strike") && !hasKeyword(g, attacker, "Double strike") && !hasKeyword(g, attacker, "Indestructible")
+        ? available
+            .filter((b) => canBlock(b, attacker) && taken(b).length === 0 && (creatureStats(g, b).power >= a.toughness || (creatureStats(g, b).power > 0 && hasKeyword(g, b, "Deathtouch"))) && worth(b) <= worth(attacker))
+            .sort((x, y) => worth(x) - worth(y))[0]
+        : undefined);
     if (good) {
       take(good, attacker);
       if (!hasKeyword(g, attacker, "Trample")) incoming -= a.power;

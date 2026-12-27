@@ -189,12 +189,12 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   // Ghouls' Night Out : « For each player, choose a creature card in that player's graveyard. Put those cards onto the battlefield under your control.
   // They're black Zombies in addition to their other colors and types and they gain decayed. »
   if (
-    (m = /^for each player, choose an? (creature|artifact|enchantment|land|planeswalker) card in that player's graveyard$/i.exec(s)) &&
+    (m = /^for each player, choose an? ((?:creature|artifact|enchantment|land|planeswalker)(?: or (?:creature|artifact|enchantment|land|planeswalker))*) card in that player's graveyard$/i.exec(s)) &&
     /^put those cards onto the battlefield under your control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
   ) {
     const rest = /^they're (white|blue|black|red|green) ([A-Z][a-z]+?)s? in addition to their other colors and types and they gain (decayed|haste|flying|menace)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "");
     const color = rest ? { white: "W", blue: "U", black: "B", red: "R", green: "G" }[rest[1]!.toLowerCase() as "white"] : undefined;
-    result.effects.push({ type: "reanimateEachPlayer", types: [m[1]!.toLowerCase()], colors: color ? [color] : [], creatureTypes: rest ? [rest[2]!] : [], keywords: rest ? [rest[3]!.toLowerCase()] : [] });
+    result.effects.push({ type: "reanimateEachPlayer", types: m[1]!.toLowerCase().split(" or "), colors: color ? [color] : [], creatureTypes: rest ? [rest[2]!] : [], keywords: rest ? [rest[3]!.toLowerCase()] : [] });
     followUps.push(/^put those cards onto the battlefield under your control$/i);
     if (rest) followUps.push(/^they're .+ in addition to their other colors and types and they gain (?:decayed|haste|flying|menace)$/i);
     return true;
@@ -279,6 +279,13 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).sacrificeAtEnd = true;
     return true;
   }
+  // Gwenom, Remorseless : « Until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost. »
+  if (/^until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library$/i.test(s)) {
+    result.effects.push({ type: "playTopThisTurn" });
+    followUps.push(/^if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i);
+    if (/^if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) (result.effects.at(-1) as Extract<Effect, { type: "playTopThisTurn" }>).lifeForMv = true;
+    return true;
+  }
   if (/^each player exiles all creature cards from their graveyard$/i.test(s)) {
     result.effects.push({ type: "livingDeath" });
     followUps.push(/^sacrifices all creatures they control$/i, /^puts all cards they exiled this way onto the battlefield$/i);
@@ -359,6 +366,18 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
       followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
     }
     return true;
+  }
+  // Birthing Ritual : « look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value. Put the rest on the bottom of your library in a random order. »
+  if ((m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const [sac, pose, reste] = [1, 2, 3].map((k) => (sentences[sentences.indexOf(sentence) + k] ?? "").replace(/\.$/, ""));
+    const ms = /^(?:then )?you may sacrifice an? (.+)$/i.exec(sac!);
+    const mp = /^if you do, you may put an? (creature|artifact|permanent) card with mana value X or less from among (?:those cards|them) onto the battlefield, where X is (\d+) plus the sacrificed (?:creature|artifact|permanent)'s mana value$/i.exec(pose!);
+    const filtre = ms ? parsePermanentFilter(ms[1]!) : undefined;
+    if (filtre && mp && /^put the rest on the bottom of your library in (a random|any) order$/i.test(reste!)) {
+      result.effects.push({ type: "digPicks", count: amount(m[1]!) as number, reveal: false, picks: [{ types: [mp[1]!.toLowerCase()], to: "battlefield" }], rest: "bottom", ...(/random/i.test(reste!) ? { randomOrder: true } : {}), sacrifice: { filter: filtre, mvPlus: parseInt(mp[2]!, 10) } });
+      for (const used of [sac!, pose!, reste!]) followUps.push(new RegExp(`^${escapeRe(used)}$`, "i"));
+      return true;
+    }
   }
   // Mole Module : « You may put a permanent card from among them onto the battlefield » ; Transwarp Hub : « up to two artifact cards from among them into your hand » ;
   // Szarekh : « an artifact creature card or Vehicle card from among the cards milled this way » ; Leyline Dowser : « an instant or sorcery card milled this way ».

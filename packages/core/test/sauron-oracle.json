@@ -1,0 +1,46 @@
+[
+ {
+  "name": "Afterlife from the Loam",
+  "typeLine": "Sorcery",
+  "oracleText": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nFor each player, choose up to one target creature card in that player's graveyard. Put those cards onto the battlefield under your control. They're Zombies in addition to their other types.",
+  "manaCost": "{5}{B}{B}{B}"
+ },
+ {
+  "name": "The Black Gate",
+  "typeLine": "Legendary Land — Gate",
+  "oracleText": "As The Black Gate enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.\n{1}{B}, {T}: Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player controls this turn."
+ },
+ {
+  "name": "Riddles in the Dark",
+  "typeLine": "Instant",
+  "oracleText": "Look at the top four cards of your library and separate them into a face-down pile and a face-up pile. An opponent chooses one of the piles. Put that pile into your hand and the other into your graveyard.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Shadowspear",
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Equipped creature gets +1/+1 and has trample and lifelink.\n{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.\nEquip {2}",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Haakon, Stromgald Scourge",
+  "typeLine": "Legendary Creature — Zombie Knight",
+  "oracleText": "You may cast this card from your graveyard, but not from anywhere else.\nAs long as Haakon is on the battlefield, you may cast Knight spells from your graveyard.\nWhen Haakon dies, you lose 2 life.",
+  "manaCost": "{1}{B}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Mount Doom",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}, Pay 1 life: Add {B} or {R}.\n{1}{B}{R}, {T}: Mount Doom deals 1 damage to each opponent.\n{5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest. Activate only as a sorcery."
+ },
+ {
+  "name": "Sauron, the Dark Lord",
+  "typeLine": "Legendary Creature — Avatar Horror",
+  "oracleText": "Ward—Sacrifice a legendary artifact or legendary creature.\nWhenever an opponent casts a spell, amass Orcs 1.\nWhenever an Army you control deals combat damage to a player, the Ring tempts you.\nWhenever the Ring tempts you, you may discard your hand. If you do, draw four cards.",
+  "manaCost": "{3}{U}{B}{R}",
+  "power": "7",
+  "toughness": "6"
+ }
+]

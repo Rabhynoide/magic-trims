@@ -42,7 +42,7 @@ function LocalReplays() {
       </div>
       {games !== null && games.length === 0 && <p className="hint">Aucune partie contre des bots sur ce PC pour l'instant.</p>}
       {games !== null && games.length > 0 && (
-        <ul className="replay-list">
+        <ul className="open-rooms">
           {games.map((g) => (
             <li key={g.file}>
               <button
@@ -99,7 +99,7 @@ export function HistoryPanel() {
       <section className="panel">
         <h2>Historique des parties</h2>
         <p className="hint">
-          L'historique est partagé entre les membres du serveur Discord : connecte-toi avec Discord dans l'onglet Jouer, sous ton nom. Les
+          L'historique est partagé entre les membres du serveur Discord : connecte-toi avec Discord dans « Compte et réglages ». Les
           parties que tu héberges ensuite, entre vrais joueurs, y seront inscrites toutes seules.
         </p>
         <LocalReplays />
@@ -140,8 +140,8 @@ export function HistoryPanel() {
         </button>
       </div>
       <p className="hint">
-        Seules les parties entre vrais joueurs (sans bot), hébergées avec une connexion au serveur central, sont inscrites.
-        Le journal de chaque partie sert à analyser un bug : télécharge-le et envoie-le.
+        Les parties en ligne entre vrais joueurs (sans bot), jouées sur le serveur du groupe.
+        Le journal d'une partie aide à analyser un bug : télécharge-le et joins-le à ton signalement.
       </p>
       {status === "error" && <p className="central-offline">Historique indisponible : {error}</p>}
       {status === "ok" && games.length === 0 && <p className="deck-empty hint">Aucune partie enregistrée pour l'instant.</p>}

@@ -173,6 +173,22 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Sanctuary Warden : « You may remove a counter from a creature or planeswalker you control. If you do, … » : marqueur retiré à la résolution (`mayPayCost`).
+  if ((m = /^you may (remove a counter from an? .+? you control)$/i.exec(s)) && /^if you do, /i.test(afterSac)) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost?.removeCounterFrom) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
+  // Madame Null, Power Broker : « You may pay life equal to its power. If you do, … » (119.4 : payé à la résolution).
+  if ((m = /^you may pay (life equal to (.+))$/i.exec(s)) && /^if you do, /i.test(afterSac)) {
+    const lifeOf = quantityOf(m[2]!, result.targets.length - 1);
+    if (lifeOf !== null) {
+      result.effects.push({ type: "mayPayCost", cost: { text: `pay ${m[1]!}`, lifeOf } });
+      return true;
+    }
+  }
   // Waterbending Lesson : « Then discard a card unless you waterbend {2}. » = « You may waterbend {2}. If you don't, discard a card. »
   if ((m = /^(?:then )?(.+) unless you (waterbend (?:\{\d+\})+|blight \d+|collect evidence \d+)$/i.exec(s))) {
     const cost = resolutionCostOf(m[2]!);
@@ -419,7 +435,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Finale of Devastation : « If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn. »
-  if ((m = /^if X is (\d+) or more, (?!destroy |those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
+  if ((m = /^if X is (\d+) or more, (?!destroy (?!all (?!other\b))|those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
     c.pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
@@ -430,6 +446,11 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       result.effects.push({ type: "monstrosity", count: 0, x: q });
       return true;
     }
+  }
+  // Pako, Arcane Retriever : « exile the top card of each player's library and put a fetch counter on each of them » : les cartes exilées, pas la créature de l'événement.
+  if ((m = new RegExp(`^put ${NUM} ([a-z]+) counters? on (?:it|that card|them|each of them)$`, "i").exec(s)) && result.effects.at(-1)?.type === "exileTop" && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "counterExiled", kind: counterKind(m[2]!), count: amount(m[1]!) as number });
+    return true;
   }
   // Bristly Bill, Spine Sower : « Double the number of +1/+1 counters on each creature you control. »
   if ((m = /^double the number of (each kind of counter|\+1\/\+1 counters|-1\/-1 counters|[a-z]+ counters) on each (.+? you control)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {

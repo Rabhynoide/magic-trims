@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseSpellEffects, stackAbilityEffects, stackTrigger, apresSaut, choisiesPourMot, rangCible, specAt, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, fixerNombresDeCibles, apresSaut, choisiesPourMot, rangCible, specAt, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, emplacementsVue } from "../../menus";
@@ -23,7 +23,7 @@ export function useTriggerTargets(view: GameView): { waitingName: string | null;
     // Une copie de capacité activée (Lithoform Engine, Rings of Brighthearth) attend aussi ses cibles.
     const triggerEffects = stackAbilityEffects(view.cardData[waiting.cardId], ability);
     // Modes ciblés (Titan of Industry) : les cibles des modes choisis s'ajoutent.
-    const specs = triggerEffects ? emplacementsVue(view, flattenModes(triggerEffects, waiting.modes?.chosen).targets, waiting.controllerId) : [];
+    const specs = triggerEffects ? emplacementsVue(view, fixerNombresDeCibles(flattenModes(triggerEffects, waiting.modes?.chosen).targets, ability.nombresDeCibles), waiting.controllerId) : [];
     if (specs.length === 0) return;
     asking.current = waiting.instanceId;
     const id = waiting.instanceId;
@@ -166,9 +166,9 @@ export function DecisionBanner(props: { view: GameView }) {
     if (trigger?.payMana && /\{X\}/i.test(trigger.payMana)) {
       const g = stateFromView(view);
       const max = payXMax(g, g.cards[id]!, trigger);
-      const value = await ui.ask(max === undefined ? "Valeur de X" : `Valeur de X (0 à ${max})`, String(max ?? 1), "number");
+      const value = await ui.askNumber(`${sourceName} : valeur de X${max === undefined ? "" : ` (0 à ${max})`}`, max ?? 1, 0, max);
       if (value === null) return;
-      return void act({ type: "decideOptional", cardId: id, accept: true, x: Math.max(0, Math.min(max ?? 100, Math.floor(Number(value) || 0))) });
+      return void act({ type: "decideOptional", cardId: id, accept: true, x: value });
     }
     void act({ type: "decideOptional", cardId: id, accept: true });
   };
@@ -177,7 +177,7 @@ export function DecisionBanner(props: { view: GameView }) {
       <span>
         <strong>{sourceName}</strong> :{" "}
         <ManaText text={unless
-          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : unless.xHand ? " (X = cartes dans ta main)" : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : unless.orLife ? `une carte défaussée ou ${unless.orLife} PV` : "une carte défaussée") : "", unless.permanent ? `${unless.permanent.action === "sacrifice" ? "sacrifier" : unless.permanent.action === "exile" ? "exiler" : "remettre dans ta main"} un(e) ${permanentLabel(unless.permanent.filter)}` : "", unless.exileGraveyard ? (unless.exileGraveyard.top ? `exiler la carte ${unless.exileGraveyard.type ?? ""} du dessus de ton cimetière` : "exiler une carte de ton cimetière") : "", unless.removeCounter ? `retirer un marqueur ${unless.removeCounter}` : "", unless.waterbend ? `maîtrise de l'eau ${unless.waterbend} (en engageant artefacts et créatures ou en mana)` : "", unless.blight ? `mettre ${unless.blight > 1 ? `${unless.blight} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles` : "", unless.evidence ? `rassembler des preuves ${unless.evidence}` : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
+          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : unless.xHand ? " (X = cartes dans ta main)" : unless.domainReduction ? ` (moins {${unless.domainReduction}} par type de terrain de base que tu contrôles)` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : unless.orLife ? `une carte défaussée ou ${unless.orLife} PV` : "une carte défaussée") : "", unless.permanent ? `${unless.permanent.action === "sacrifice" ? "sacrifier" : unless.permanent.action === "exile" ? "exiler" : "remettre dans ta main"} un(e) ${permanentLabel(unless.permanent.filter)}` : "", unless.exileGraveyard ? (unless.exileGraveyard.top ? `exiler la carte ${unless.exileGraveyard.type ?? ""} du dessus de ton cimetière` : "exiler une carte de ton cimetière") : "", unless.removeCounter ? `retirer un marqueur ${unless.removeCounter}` : "", unless.waterbend ? `maîtrise de l'eau ${unless.waterbend} (en engageant artefacts et créatures ou en mana)` : "", unless.blight ? `mettre ${unless.blight > 1 ? `${unless.blight} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles` : "", unless.evidence ? `rassembler des preuves ${unless.evidence}` : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
           : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : trigger?.effects.effects.some((e) => e.type === "miracleCast") ? `lancer cette carte pour son coût de miracle (tu paieras le coût ensuite) ? Réponds Oui ou Non avant de payer ou de passer.` : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
       </span>
       <span className="decision-buttons">
@@ -345,17 +345,19 @@ export function VoteBanner(props: { view: GameView }) {
     <div className="targeting-banner" role="status" data-testid="vote-deconnexion">
       <span>
         <strong>{names}</strong> {vote.absent.length > 1 ? "sont déconnectés" : "est déconnecté"}. Attendre ou mettre fin à la partie ?{" "}
-        ({counts.attendre} pour attendre, {counts.terminer} pour terminer, sur {vote.voters.length})
+        <span className="vote-compte">
+          Votes : {counts.attendre} pour attendre, {counts.terminer} pour terminer ({vote.voters.length} votant{vote.voters.length > 1 ? "s" : ""}).
+        </span>
       </span>
       {canVote && (
-        <>
+        <div className="vote-boutons">
           <button disabled={mine === "attendre"} onClick={() => session.voteDisconnect("attendre")}>
             Attendre
           </button>
           <button disabled={mine === "terminer"} onClick={() => session.voteDisconnect("terminer")}>
             Mettre fin à la partie
           </button>
-        </>
+        </div>
       )}
     </div>
   );

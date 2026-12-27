@@ -6,7 +6,7 @@
  *    seuls les meilleurs (`arms`, le coup du bot simple toujours compris) sont approfondis.
  * 2. Chaque manche tire un monde plausible (`determinize` : les cartes cachées et le hasard à venir redistribués, le
  *    bot ne voit que ce que voit un joueur) et y joue chaque coup retenu, puis la suite de la partie : tous les
- *    joueurs, le bot compris, jouent avec la politique du bot simple jusqu'à l'horizon (`horizonTurns` tours de
+ *    joueurs, le bot compris, jouent avec la politique du bot simple (ou celle de `politique-suite.ts`, option `policy`) jusqu'à l'horizon (`horizonTurns` tours de
  *    plus : les réponses des adversaires, leur attaque, son tour suivant), ou jusqu'à la fin de la partie.
  *    Récompense : la part de victoire du bot à l'arrivée (`winShares`, 1 ou 0 si la partie est finie).
  *    Tous les coups d'une manche partagent le même monde (comparaison appariée : la chance du tirage s'annule).
@@ -14,7 +14,7 @@
  *    Le coup gardé est celui de meilleure moyenne ; sans manche complète, celui de meilleure note à un coup.
  *
  * Les manches sont indépendantes : plusieurs threads peuvent chercher en même temps (graines différentes) et
- * additionner leurs résultats (`searchRoot` puis `pickFromStats`), ce que fait l'appli.
+ * additionner leurs résultats (`searchRoot` puis `decideFromStats`), ce que fait l'appli.
  *
  * Le bot passe par les mêmes actions que les joueurs : tout coup est vérifié par le moteur, sur chaque monde tiré
  * puis sur la vraie partie avant d'être joué.
@@ -25,8 +25,9 @@ import { freezeState } from "../etat-copie.js";
 import { evaluateOutcome } from "../modes.js";
 import { applyAction, tryAction } from "../reducer.js";
 import type { GameState, PlayerId } from "../types.js";
-import { onePlyValue, rootCandidates } from "./bot-evalue.js";
+import { activationEpuisee, noterActivation, onePlyValue, rootCandidates } from "./bot-evalue.js";
 import { determinize } from "./determinisation.js";
+import { chooseRolloutAction } from "./politique-suite.js";
 import { DEFAULT_WEIGHTS, winShares, type EvalWeights } from "./evaluation.js";
 
 interface SearchOptions {
@@ -44,6 +45,8 @@ interface SearchOptions {
   arms?: number;
   /** Tours joués au-delà du tour en cours dans chaque manche (défaut : 2). */
   horizonTurns?: number;
+  /** Qui joue la suite : le bot simple pour tous (défaut), ou la politique moins naïve de `politique-suite.ts`. */
+  policy?: "simple" | "suite";
   /** Actions au plus dans la suite d'un coup, par manche (défaut : 150). */
   rolloutActions?: number;
   /** Graine des tirages (défaut : tirée de la version de la partie) ; un thread de plus prend une autre graine. */
@@ -51,6 +54,15 @@ interface SearchOptions {
   /** Part du temps au plus consacrée aux notes à un coup (défaut : 0,35). */
   priorShare?: number;
 }
+
+/**
+ * Les façons d'anticiper connues, pour les comparer en duel (`scripts/bots/duel.mts --anticipation NOM`). « simple » est celle des
+ * bots de l'appli tant qu'un duel n'a pas montré mieux.
+ */
+export const ANTICIPATIONS: Record<string, Pick<SearchOptions, "policy">> = {
+  simple: { policy: "simple" },
+  suite: { policy: "suite" },
+};
 
 /** Les résultats d'une recherche, par coup candidat (même ordre pour une même partie et les mêmes options). */
 export interface RootStats {
@@ -67,13 +79,13 @@ export interface RootStats {
 let lastSearch: { candidates: number; arms: number; rounds: number; ms: number } | null = null;
 
 /** La suite de la partie jouée par le bot simple pour tous, jusqu'au tour `untilTurn` (ou `max` actions), puis la part du bot. */
-function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights): number {
+function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights, choose = chooseBotAction): number {
   for (let n = 0; n < max; n++) {
     if (g.turn.number >= untilTurn) break;
     if (evaluateOutcome(g).winners) break;
     let moved = false;
     for (const id of g.turnOrder) {
-      const action = chooseBotAction(g, id);
+      const action = choose(g, id);
       if (!action) continue;
       const r = applyAction(g, { actorId: id, action });
       if (!r.ok) continue;
@@ -130,6 +142,7 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
   let arms = order.slice(0, Math.max(1, options.arms ?? 6));
   if (arms.length <= 1) return stats;
   const untilTurn = g.turn.number + (options.horizonTurns ?? 2);
+  const choose = options.policy === "suite" ? chooseRolloutAction : chooseBotAction;
   const maxActions = options.rolloutActions ?? 150;
   let nextCut = 2;
   const maxRounds = options.maxRounds ?? Infinity;
@@ -142,7 +155,7 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
       if (Date.now() > deadline) { complete = false; break; }
       const r = applyAction(world, { actorId: botId, action: candidates[i]! });
       // Refusé dans ce monde (une carte cachée tirée autrement) : le coup ne vaut rien ici.
-      results.push([i, r.ok ? rollout(r.state, botId, untilTurn, maxActions, w) : 0]);
+      results.push([i, r.ok ? rollout(r.state, botId, untilTurn, maxActions, w, choose) : 0]);
     }
     // Une manche inachevée n'est pas comptée : les coups ne seraient plus comparés sur les mêmes mondes.
     if (!complete) break;
@@ -163,9 +176,9 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
 /**
  * Le coup retenu d'après les résultats d'un ou plusieurs threads : la meilleure moyenne parmi les coups les plus
  * joués (au moins la moitié des manches du plus joué), sinon la meilleure note à un coup ; à égalité, le premier
- * (le coup du bot simple).
+ * (le coup du bot simple). `exclu` écarte des coups ; le premier reste toujours possible.
  */
-export function pickFromStats(all: RootStats[]): GameAction | null {
+export function pickFromStats(all: RootStats[], exclu: (a: GameAction) => boolean = () => false): GameAction | null {
   const first = all[0];
   if (!first || first.candidates.length === 0) return null;
   const n = first.candidates.length;
@@ -176,19 +189,20 @@ export function pickFromStats(all: RootStats[]): GameAction | null {
     s.sum.forEach((v, i) => (sum[i]! += v));
     s.visits.forEach((v, i) => (visits[i]! += v));
   }
-  const most = Math.max(...visits);
+  const permis = first.candidates.map((a, i) => i === 0 || !exclu(a));
+  const most = Math.max(...visits.filter((_, i) => permis[i]));
   let best = 0;
   if (most > 0) {
     let bestMean = -Infinity;
     for (let i = 0; i < n; i++) {
-      if (visits[i]! * 2 < most) continue;
+      if (!permis[i] || visits[i]! * 2 < most) continue;
       const mean = sum[i]! / visits[i]!;
       if (mean > bestMean + 1e-9) { bestMean = mean; best = i; }
     }
   } else {
     let bestPrior = -Infinity;
     first.prior.forEach((p, i) => {
-      if (p !== null && p > bestPrior + 1e-9) { bestPrior = p; best = i; }
+      if (permis[i] && p !== null && p > bestPrior + 1e-9) { bestPrior = p; best = i; }
     });
   }
   return first.candidates[best]!;
@@ -198,7 +212,17 @@ export function pickFromStats(all: RootStats[]): GameAction | null {
 export function chooseSearchAction(g: GameState, botId: PlayerId, options: SearchOptions = {}): GameAction | null {
   const stats = searchRoot(g, botId, options);
   if (!stats) return null;
-  return checkedChoice(g, botId, stats.candidates[0]!, pickFromStats([stats]));
+  return decideFromStats(g, botId, stats.candidates[0]!, [stats]);
+}
+
+/**
+ * La décision du bot « recherche », prise à un seul endroit (le fil principal de l'appli) d'après les résultats de tous les threads :
+ * c'est là que se comptent les activations du tour (`MAX_ACTIVATIONS_PAR_TOUR`). Les threads, eux, examinent tous la même liste.
+ */
+export function decideFromStats(g: GameState, botId: PlayerId, baseline: GameAction, all: RootStats[]): GameAction {
+  const chosen = checkedChoice(g, botId, baseline, pickFromStats(all, (a) => activationEpuisee(g, botId, a)));
+  noterActivation(g, botId, chosen);
+  return chosen;
 }
 
 /** Le coup choisi s'il vaut sur la vraie partie, sinon celui du bot simple (premier candidat). */

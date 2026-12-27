@@ -1,0 +1,887 @@
+{
+ "lot": "yuriko-1",
+ "titre": "Deck Yuriko, lot 1",
+ "moteur": 269,
+ "cartes": [
+  {
+   "carte": {
+    "id": "a0878b20-315d-49fa-a4d7-232ba1ed6b0d",
+    "oracleId": "e6479195-cbdf-4d2b-9f45-5fd0a6ab4a77",
+    "name": "Arm with Aether",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Until end of turn, creatures you control gain \"Whenever this creature deals damage to an opponent, you may return target creature that player controls to its owner's hand.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "nph",
+    "collectorNumber": "28",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantTriggerAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "text": "Whenever ~ deals damage to an opponent, you may return target creature that player controls to its owner's hand."
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "33631d6c-c584-42ff-afe5-2647b5fb321f",
+    "oracleId": "ac1b6ffc-12a9-4d9c-a9fc-68a839a40738",
+    "name": "Captain America, Super-Soldier",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Soldier Hero",
+    "oracleText": "First strike\nCaptain America enters with a shield counter on him. (If he would be dealt damage or destroyed, remove a shield counter from him instead.)\nAs long as Captain America has a shield counter on him, you and other Heroes you control have hexproof.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "First strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "9",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "shield",
+       "count": 1
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "others": true,
+         "subtype": "Hero"
+        }
+       ],
+       "keywords": [
+        "hexproof"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "player": [
+        "hexproof"
+       ],
+       "when": {
+        "kind": "selfCounters",
+        "counter": "shield",
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "855af9a8-31fc-4290-8204-04ee026f8853",
+    "oracleId": "56fd8895-3be2-4591-86fa-87567d9cdc14",
+    "name": "Commit // Memory",
+    "manaCost": "{3}{U} // {4}{U}{U}",
+    "manaValue": 10,
+    "typeLine": "Instant // Sorcery",
+    "oracleText": "Put target spell or nonland permanent into its owner's library second from the top.\n//\nAftermath (Cast this spell only from your graveyard. Then exile it.)\nEach player shuffles their hand and graveyard into their library, then draws seven cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Aftermath"
+    ],
+    "commanderLegality": "legal",
+    "set": "lcc",
+    "collectorNumber": "147",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Commit",
+      "manaCost": "{3}{U}",
+      "typeLine": "Instant",
+      "oracleText": "Put target spell or nonland permanent into its owner's library second from the top.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889",
+       "normal": "https://cards.scryfall.io/normal/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889",
+       "large": "https://cards.scryfall.io/large/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889"
+      }
+     },
+     {
+      "name": "Memory",
+      "manaCost": "{4}{U}{U}",
+      "typeLine": "Sorcery",
+      "oracleText": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach player shuffles their hand and graveyard into their library, then draws seven cards.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889",
+       "normal": "https://cards.scryfall.io/normal/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889",
+       "large": "https://cards.scryfall.io/large/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/8/5/855af9a8-31fc-4290-8204-04ee026f8853.jpg?1783913889"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort ou permanent non-terrain",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       },
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "permanentToLibrary",
+       "target": 0,
+       "position": 1
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "shuffleHandGraveyard",
+       "who": "all"
+      },
+      {
+       "type": "draw",
+       "who": "all",
+       "count": 7
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "212e3edb-62f1-4680-884f-70323547f8ad",
+    "oracleId": "6157ade6-9037-4339-869b-493fdee71dcf",
+    "name": "Draco",
+    "manaCost": "{16}",
+    "manaValue": 16,
+    "typeLine": "Artifact Creature — Dragon",
+    "oracleText": "Domain — This spell costs {2} less to cast for each basic land type among lands you control.\nFlying\nDomain — At the beginning of your upkeep, sacrifice this creature unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Flying",
+     "Domain"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "131",
+    "duelLegality": "legal",
+    "power": "9",
+    "toughness": "9"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Domain — At the beginning of your upkeep, sacrifice this creature unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "mana": "{10}",
+        "domainReduction": 2
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfCost",
+       "amount": 2,
+       "per": {
+        "kind": "domain"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "55a14f30-4ff9-4472-90a6-c3139f1c18e5",
+    "oracleId": "fa43077b-5d8b-4fb1-8dda-2a9185e6715e",
+    "name": "Kaito, Bane of Nightmares",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Planeswalker — Kaito",
+    "oracleText": "Ninjutsu {1}{U}{B} ({1}{U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nDuring your turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof.\n+1: You get an emblem with \"Ninjas you control get +1/+1.\"\n0: Surveil 2. Then draw a card for each opponent who lost life this turn.\n−2: Tap target creature. Put two stun counters on it.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Surveil",
+     "Ninjutsu"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "220",
+    "duelLegality": "legal",
+    "loyalty": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Ninjutsu {1}{U}{B}",
+       "costText": "{1}{U}{B}, Return an unblocked attacker you control to hand",
+       "cost": {
+        "mana": "{1}{U}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "state": "unblocked"
+        },
+        "sacrificeReturn": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "ninjutsu"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "hand",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "+1: You get an emblem with \"Ninjas you control get +1/+1.\"",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "emblem",
+          "text": "Ninjas you control get +1/+1.",
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "0: Surveil 2. Then draw a card for each opponent who lost life this turn.",
+       "costText": "0",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 0
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2,
+          "surveil": true
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "opponentsHurt",
+             "how": "lostLife"
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−2: Tap target creature. Put two stun counters on it.",
+       "costText": "−2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -2
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "tap",
+          "target": 0
+         },
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "stun",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "all",
+        "conds": [
+         {
+          "kind": "self",
+          "state": "yourTurn"
+         },
+         {
+          "kind": "selfCounters",
+          "counter": "loyalty",
+          "min": 1
+         }
+        ]
+       },
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "hexproof"
+       ],
+       "basePT": {
+        "power": 3,
+        "toughness": 4
+       },
+       "setTypes": {
+        "types": [
+         "Creature"
+        ],
+        "subtypes": [
+         "Ninja"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "cec89c38-0b72-44b0-ac6c-7eb9503e1256",
+    "oracleId": "3f8e7a45-4c6e-4ee6-93d0-b7de9715ec97",
+    "name": "Lim-Dûl's Vault",
+    "manaCost": "{U}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c13",
+    "collectorNumber": "197",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "lookRepeatPay",
+       "count": 5,
+       "life": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f333193b-a95a-43dc-b50a-58412a33c8b6",
+    "oracleId": "16856e22-6f9e-4f8e-b4ee-622a7c2ee453",
+    "name": "Mistblade Shinobi",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Ninja",
+    "oracleText": "Ninjutsu {U} ({U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Ninjutsu"
+    ],
+    "commanderLegality": "legal",
+    "set": "pca",
+    "collectorNumber": "20",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "eventPlayer": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "bounce",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "Ninjutsu {U}",
+       "costText": "{U}, Return an unblocked attacker you control to hand",
+       "cost": {
+        "mana": "{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "state": "unblocked"
+        },
+        "sacrificeReturn": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "ninjutsu"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "hand",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dfaaa58d-89bb-4cb3-96a6-b480e6f6954e",
+    "oracleId": "648bd03d-247e-4d6f-87a9-12a67688cbf5",
+    "name": "Scroll Rack",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "337",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "handSwapTop"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "13063520-6e2f-4eaa-b84f-a38e5bf486f8",
+    "oracleId": "51b47053-d169-4627-982f-f29b8630d75f",
+    "name": "Sigil of Sleep",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhenever enchanted creature deals damage to a player, return target creature that player controls to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "ddi",
+    "collectorNumber": "25",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted creature deals damage to a player, return target creature that player controls to its owner's hand.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "attached": true,
+        "anyDamage": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "eventPlayer": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "bounce",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e0c53e64-69cf-4296-8a1e-f8817f25c0b4",
+    "oracleId": "9b93ff69-f195-4d72-8e1d-574c3e53bca8",
+    "name": "Sleep",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Tap all creatures target player controls. Those creatures don't untap during that player's next untap step.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m19",
+    "collectorNumber": "74",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "tapAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "player": 0
+      },
+      {
+       "type": "noUntap",
+       "on": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b07b3736-25e7-46f2-bea5-543ec13995b1",
+    "oracleId": "edb7bd88-971a-4fcc-9d76-d73f21a4926a",
+    "name": "Throatseeker",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Vampire Ninja",
+    "oracleText": "Unblocked attacking Ninjas you control have lifelink.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh1",
+    "collectorNumber": "110",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "you",
+         "subtype": "Ninja",
+         "unblocked": true,
+         "attacking": true
+        }
+       ],
+       "keywords": [
+        "lifelink"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

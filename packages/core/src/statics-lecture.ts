@@ -174,8 +174,8 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     if (a?.kind === "layered" && b?.kind === "anthem") return [a, b];
   }
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
-  // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
-  if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?)$/i.exec(l))) {
+  // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. » ; (Angelic Field Marshal) « … and creatures you control have vigilance. »
+  if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control (?:gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?|ha(?:s|ve) [a-z ]+))$/i.exec(l))) {
     const a = parseStaticLine(`As long as ${m[1]!}, ~ ${m[2]!}`);
     const b = parseStaticLine(`As long as ${m[1]!}, ${m[3]!}`);
     if (a && b) return [a, b];
@@ -395,6 +395,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^your maximum hand size is (\w+)$/i.exec(l)) && handWord(m[1]!) !== undefined) return { kind: "maxHandSize", who: "you", set: handWord(m[1]!)! };
   if (/^improvise$/i.test(l)) return { kind: "improvise" };
   if (/^ascend$/i.test(l)) return { kind: "ascend" };
+  if (/^as (?:~|this \w+) enters, note your life total$/i.test(l)) return { kind: "noteLifeOnEnter" };
   // Omniscience, One with the Multiverse, Demon of Fate's Design : coûts alternatifs donnés (`grantedAltCosts`).
   if (/^you may cast spells from your hand without paying their mana costs$/i.test(l)) return { kind: "castAltGrant", cost: "free", zones: ["hand"] };
   if (/^once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost$/i.test(l)) {
@@ -499,7 +500,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^you may have ~ enter tapped\. if you do, you get (a|one|two|three|four|five|\d+) rad counters?$/i.exec(l))) return { kind: "entersTappedForRad", count: /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()]! };
   // Spider-Woman (Authority of the Consuls, Blind Hunter) : « Artifacts and creatures your opponents control enter tapped. »
   if ((m = /^(.+?) enter tapped$/i.exec(l)) && !/~|\bthey\b|\bit\b/i.test(m[1]!)) {
-    const whose = / your opponents control$/i.test(m[1]!) ? "opponents" : / you control$/i.test(m[1]!) ? "you" : null;
+    // Orb of Dreams : « Permanents enter tapped. » (tous les joueurs, la source comprise : 614.12).
+    const whose = / your opponents control$/i.test(m[1]!) ? "opponents" : / you control$/i.test(m[1]!) ? "you" : /^(?:permanents|creatures|artifacts|lands|nonland permanents)$/i.test(m[1]!) ? "all" : null;
     const nouns = m[1]!.replace(/ (?:your opponents|you) control$/i, "").split(/,? and |, /i);
     if (whose) {
       const filters = nouns.map((n) => parsePermanentGroup(n, whose));
@@ -784,6 +786,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // « Cast ~ only during combat », « Cast this spell only if you've cast another spell this turn » (Angelic Favor, Illusory Angel).
   if ((m = /^cast (?:~|this spell) only (.+)$/i.exec(l))) return parseCastWhen(m[1]!);
+  // Serra Avenger : « You can't cast ~ during your first, second, or third turns of the game. »
+  if ((m = /^you can't cast (?:~|this spell) during your (first(?:(?:,| or) second)?(?:, or third)?) turns? of the game$/i.exec(l))) {
+    const cond = parseStaticCondition(`it's your ${m[1]!} turn of the game`);
+    return cond ? { kind: "castWhen", when: { kind: "not", cond }, label: "en dehors de tes premiers tours de la partie" } : null;
+  }
   // Rakdos, Lord of Riots : « You can't cast ~ unless an opponent lost life this turn. » (même garde que « Cast ~ only if … »).
   if ((m = /^you can't cast (?:~|this spell) unless (.+)$/i.exec(l))) return parseCastWhen(`if ${m[1]!}`);
   // Teferi, Mage of Zhalfir ; Dosan the Falling Leaf.
@@ -808,6 +815,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "opponentsCantCastOnYourTurn", abilitiesOf: m[1]!.toLowerCase().split(/,? or |, /).map((t) => t.trim().replace(/s$/, "")).filter(Boolean) };
   }
   if (/^your opponents can't cast spells during your turn$/i.test(l)) return { kind: "opponentsCantCastOnYourTurn" };
+  // Damping Engine : « A player who controls more permanents than each other player can't play lands or cast artifact, creature, or enchantment spells. That player may sacrifice … to ignore this effect until end of turn. »
+  if ((m = /^a player who controls more permanents than each other player can't (play lands)?(?: or )?(?:cast ([a-z, ]+?) spells)?(\. that player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn)?$/i.exec(l)) && (m[1] || m[2])) {
+    return { kind: "cantWhileMostPermanents", land: !!m[1], spells: (m[2] ?? "").split(/,? (?:or|and) |, /i).map((t) => t.trim().toLowerCase()).filter(Boolean), sacrificeToIgnore: !!m[3] };
+  }
+  // Angelic Arbiter : « Each opponent who cast a spell this turn can't attack with creatures. » ; « Each opponent who attacked with a creature this turn can't cast spells. »
+  if ((m = /^each (opponent|player) who (cast a spell|attacked with a creature) this turn can't (attack with creatures|cast spells)$/i.exec(l))) {
+    return { kind: "cantAfterDoing", who: m[1]!.toLowerCase() === "opponent" ? "opponents" : "all", did: /^cast/i.test(m[2]!) ? "cast" : "attack", cant: /^attack/i.test(m[3]!) ? "attack" : "cast" };
+  }
   // Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. »
   if (/^each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells$/i.test(l)) return { kind: "oneNonartifactSpellPerTurn" };
   // Grafdigger's Cage, Weathered Runestone, Soulless Jailer, Kunoros : « (Creature | Permanent | Nonland permanent) cards in graveyards (and libraries) can't enter the battlefield. »
@@ -858,6 +873,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
   if (/^players can't gain life$/i.test(l)) return { kind: "playersCantGainLife" };
+  // Angel of Jubilation : les coûts de lancer et d'activation qui ne peuvent plus être payés (118.3).
+  if ((m = /^players can't (pay life|sacrifice creatures)(?: or (pay life|sacrifice creatures))? to cast spells or activate abilities$/i.exec(l))) {
+    const mots = [m[1]!, m[2] ?? ""].map((x) => x.toLowerCase());
+    return { kind: "cantPayCosts", life: mots.includes("pay life"), sacrificeCreatures: mots.includes("sacrifice creatures") };
+  }
   if (/^damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable" };
   if (/^combat damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable", combat: true };
   if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
@@ -870,6 +890,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "noCountersOn", types: m[1]!.split(/, or |, | or /).map((t) => t.toLowerCase().replace(/s$/, "")) };
   }
   if ((m = /^(players|your opponents) can't search libraries$/i.exec(l))) return { kind: "cantSearch", who: /^players/i.test(m[1]!) ? "all" : "opponents" };
+  if (/^spells and abilities your opponents control can't cause their controller to search their library$/i.test(l)) return { kind: "cantSearchCaused" };
   if (/^if an opponent would search a library, that player searches the top four cards of that library instead$/i.test(l)) return { kind: "searchOnlyTop", count: 4 };
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
@@ -956,9 +977,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const text = (m[2] ?? m[4])!;
     const named = /^([A-Z][a-z]+) token$/.exec(text)?.[1];
     // Jetons prédéfinis (111.10, liste de `NAMED_TOKEN_RE`) ; un autre jeton se lit à la création (`parseToken`), sa forme est vérifiée ici.
-    const known = (n: string) => /^(?:Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard)$/.test(n);
+    const known = (n: string) => /^(?:Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard|Heartwood)$/.test(n);
     if ((of === "artifact" || known(of)) && (named ? known(named) : /^\d+\/\d+ .+ token(?: with .+)?$/.test(text))) return { kind: "tokenExtra", of, token: named ?? text, ...(named ? { named: true } : {}) };
   }
+  // Chatterfang, Squirrel General : « If one or more tokens would be created under your control, those tokens plus that many 1/1 green Squirrel creature tokens are created instead. »
+  if ((m = /^if one or more tokens would be created under your control, those tokens plus that many (\d+\/\d+ (?:white|blue|black|red|green|colorless) [A-Z][a-z]+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenExtra", of: "any", token: m[1]!.replace(/tokens\b/, "token"), perToken: true };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library$/i.test(l)) return { kind: "preventDamage", combat: true, bySelf: true, toCreatures: true, shuffleTarget: true };
@@ -1032,7 +1055,15 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const inner = m[1]!.replace(/\.$/, "");
     if (parseStaticLine(inner)) return { kind: "enterEmblem", text: `${inner}.` };
   }
+  // Sephiroth, Fabled SOLDIER : « Super Nova — As this creature transforms into Sephiroth, One-Winged Angel, you get an emblem with "…" ».
+  if ((m = /^(?:super nova — )?as (?:~|this creature) transforms into ~, you get an emblem with "(.+?)\.?"$/i.exec(l))) {
+    // Le texte de l'emblème est lu comme celui d'un permanent à sa création (`giveEmblem`) ; ici seulement une capacité déclenchée ou statique entre guillemets.
+    const inner = m[1]!.replace(/\.$/, "");
+    if (/^(?:when|whenever|at) /i.test(inner) || parseStaticLine(inner)) return { kind: "transformEmblem", text: `${inner}.` };
+  }
   if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "castExiledCounter", counter: m[1]!.toLowerCase(), snowAnyColor: !!m[2] };
+  if ((m = /^you may (play lands and )?cast (noncreature )?spells from among cards you exiled that have ([a-z]+) counters on them(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l)))
+    return { kind: "castExiledCounter", counter: m[3]!.toLowerCase(), snowAnyColor: false, exiledByYou: true, ...(m[1] ? { lands: true } : {}), ...(m[2] ? { nonCreature: true } : {}), ...(m[4] ? { anyColor: true } : {}) };
   if (/^during your turn, you may play cards exiled with ~\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, yourTurn: true, lifeForMv: true };
   // The Temporal Anchor, Theater of Horrors, Evendo Brushrazer : « During your turn[, if / as long as …], you may play [lands and cast spells from among] cards exiled with ~. »
   if ((m = /^during your turn, (?:(?:if|as long as) (.+?), )?you may play (?:lands and cast spells from among )?cards exiled with ~$/i.exec(l))) {
@@ -1118,6 +1149,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (rider && /^when you do/i.test(rider)) return null;
     return { kind: "playFromGraveyard", historic: true, permanentOnly: !!m[2], once, exileIfLeaves: !!rider };
   }
+  // Haakon, Stromgald Scourge : « As long as ~ is on the battlefield, you may cast Knight spells from your graveyard. » (sorts seulement, sans limite).
+  if ((m = /^(?:as long as ~ is on the battlefield, )?you may cast ([A-Z][a-z]+) spells from your graveyard$/i.exec(l)) && isCreatureSubtype(m[1]!)) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "always", exileIfLeaves: false, spellTypes: [], spellSubtype: m[1]! };
+  }
   // Raul, Trouble Shooter : « Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn. »
   if (/^once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, milledThisTurn: true };
@@ -1138,6 +1173,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^once during each of your turns, you may cast a permanent spell with mana value (\d+) or less from your graveyard$/i.exec(l))) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, maxManaValue: parseInt(m[1]!, 10) };
   }
+  // Serra Paragon : « Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains "When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life." »
+  if ((m = /^once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value (\d+) or less from your graveyard(?:\. if you do, it gains "(.+?)\.?")?$/i.exec(l))) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, maxManaValue: parseInt(m[1]!, 10), orLand: true, ...(m[2] ? { gift: m[2].endsWith(".") ? m[2] : `${m[2]}.` } : {}) };
+  }
   // Muldrotha : « During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. »
   if (/^during each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, perType: true };
@@ -1157,12 +1196,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (raidCopie && (whenCopy = parseStaticCondition(raidCopie[1]!) ?? undefined)) lc = raidCopie[2]!;
   // Undercover Operative : « except it enters with a shield counter on it if you control that creature » ; Dominion Saboteur : « If you do, it enters with additional counters on it equal to the same number
   // and kinds of counters the copied permanent has on it » ; Hulking Metamorph : « its power and toughness are equal to this creature's power and toughness » (les siennes, imprimées).
-  const copieExtra: { shieldIfControl?: true; copyCounters?: true; ptDeSoi?: true; mvMaxDepense?: true } = {};
+  const copieExtra: { shieldIfControl?: true; copyCounters?: true; ptDeSoi?: true } = {};
   if (/^you may have .+ enter as a copy of /i.test(lc)) {
     lc = lc
       .replace(/, except it enters with a shield counter on it if you control that creature$/i, () => ((copieExtra.shieldIfControl = true), ""))
       .replace(/\. if you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it$/i, () => ((copieExtra.copyCounters = true), ""))
-      .replace(/ with mana value less than or equal to the amount of mana spent to cast (?:this creature|~)(?=,|$)/i, () => ((copieExtra.mvMaxDepense = true), ""))
       .replace(/,? and its power and toughness are equal to (?:this creature's|~'s) power and toughness$/i, () => ((copieExtra.ptDeSoi = true), ""));
   }
   const extraCopie = Object.keys(copieExtra).length > 0 ? { extra: copieExtra } : {};
@@ -1207,8 +1245,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls|that entered this turn)( with (?:power|toughness|mana value) \d+ or (?:less|greater))?(?:, except (.+))?$/i.exec(lc))) {
-    // Sakashima's Protégé : « any permanent that entered this turn » ; Mockingbird : « with mana value less than or equal to the amount of mana spent to cast ~ » (`extra.mvMaxDepense`).
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls|that entered this turn)( with (?:(?:power|toughness|mana value) \d+ or (?:less|greater)|mana value less than or equal to the amount of mana spent to cast (?:~|this creature)))?(?:, except (.+))?$/i.exec(l))) {
+    // Mockingbird : « with mana value less than or equal to the amount of mana spent to cast this creature » (seuil lu sur la carte qui arrive, 0 si elle n'a pas été lancée).
     const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(`${m[3]!}${/entered/.test(m[4]!) ? ` ${m[4]!}` : ""}${m[5] ?? ""}`);
     const except = m[6] ? parseCopyExceptHook(m[6]) : undefined;
     // Moritte of the Frost : « a permanent you control » (tout permanent : pas de type exigé).
@@ -1234,6 +1272,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^no more than (one|two|three|four|five) creatures? can attack you each combat$/i.exec(l))) return { kind: "maxAttacksYou", count: NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1 };
   if (/^you may choose not to untap ~ during your untap step$/i.test(l)) return { kind: "mayStayTapped" };
   if (/^you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once$/i.test(l)) return { kind: "loyaltyTwice" };
+  if ((m = /^planeswalkers' loyalty abilities you activate cost an additional \[\+(\d+)\] to activate$/i.exec(l))) return { kind: "loyaltyExtraCost", amount: parseInt(m[1]!, 10) };
   if (/^as long as ~ entered this turn, you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", ifEntered: true };
   if (/^you may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", all: true };
   // Teferi, Master of Time : « You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant. »
@@ -1403,6 +1442,15 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.basePT ? { basePT: gr.basePT } : {}) };
     }
   }
+  // Kaito : « During your turn, as long as ~ has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof. » (205.1a : les types sont remplacés).
+  if ((m = /^([Dd]uring your turn, )?[Aa]s long as ([^,]+), (?:~|he|she|it)(?:'s| is) an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature(?: and (has .+))?$/.exec(l))) {
+    const cond = parseStaticCondition(m[2]!.replace(/^~ has\b/i, "it has"));
+    const gr = m[6] ? grant(m[6], false, true) : null;
+    if (cond && (!m[6] || (gr && !gr.perCount && !gr.addTypes && !gr.loseAll))) {
+      const condition = m[1] ? { kind: "all" as const, conds: [{ kind: "self" as const, state: "yourTurn" as const }, cond] } : cond;
+      return { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: gr?.keywords ?? [], basePT: { power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10) }, setTypes: { types: ["Creature"], subtypes: m[5]!.trim().split(/\s+/).filter(Boolean) } };
+    }
+  }
   // Imminence (702.176a) : « As long as this permanent's impending cost was paid and it has a time counter on it, it's not a creature. »
   if (/^impending \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(l)) {
     return { kind: "conditionalSelf", condition: { kind: "all", conds: [{ kind: "self", state: "impendingPaid" }, { kind: "selfCounters", counter: "time", min: 1 }] }, power: 0, toughness: 0, keywords: [], notCreature: true };
@@ -1536,6 +1584,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "chooseType", what: "option", options: m[1]!.split(/,? or |, /).map((o) => o.trim()) };
   }
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
+  // Chancellor of the Annex : « You may reveal this card from your opening hand. If you do, when each opponent casts their first spell of the game, counter that spell unless that player pays {1}. »
+  if ((m = /^you may reveal (?:~|this card) from your opening hand\. if you do, when each opponent casts their first spell of the game, counter that spell unless that player pays (\{[^}]+\}(?:\{[^}]+\})*)$/i.exec(l))) return { kind: "openingHandReveal", unlessMana: m[1]! };
+  // Nevermore, Phyrexian Revoker : « As this enchantment enters, choose a nonland card name. »
+  if (/^as ~ enters, choose a nonland card name$/i.test(l)) return { kind: "chooseType", what: "name" };
+  if (/^spells with the chosen name can't be cast$/i.test(l)) return { kind: "cantCastChosenName" };
+  if (/^activated abilities of sources with the chosen name can't be activated$/i.test(l)) return { kind: "cantActivateChosenName" };
   if (/^as ~ enters, choose a color$/i.test(l)) return { kind: "chooseType", what: "color" };
   if ((m = /^as (?:~|it) enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) };
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional one mana of (the chosen color|any color)$/i.exec(l))) {
@@ -1548,6 +1602,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Overgrowth : « …adds an additional {G}{G} » (deux mana de la même couleur).
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional \{([WUBRG])\}\{\1\}$/i.exec(l))) {
     return { kind: "auraManaBonus", color: m[1]!.toUpperCase() as "W" | "U" | "B" | "R" | "G", count: 2 };
+  }
+  // Semblance Anvil : « Spells you cast that share a card type with the exiled card cost {2} less to cast. »
+  if ((m = /^spells you cast that share a card type with the exiled card cost \{(\d+)\} less to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[1]!, 10), colors: [], types: [], notTypes: [], sharesTypeWithImprint: true };
   }
   // Herald's Horn, Urza's Incubator, Cloud Key, Morophon : le type choisi.
   if ((m = /^(creature )?spells (?:you cast )?of the chosen type (?:you cast )?cost (\{\d+\}|(?:\{[WUBRG]\})+) less to cast$/i.exec(l))) {
@@ -1643,6 +1701,13 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }
+  // Witherbloom, the Balancer : « Instant and sorcery spells you cast have affinity for creatures. » : chaque sort de ces types coûte {1} de moins par créature
+  // que l'on contrôle (702.41a : l'affinité réduit le coût total ; le sort la possède tant qu'il est lancé).
+  if ((m = /^((?:artifact|creature|enchantment|instant|sorcery|planeswalker|land)(?:,? (?:and|or) (?:artifact|creature|enchantment|instant|sorcery|planeswalker))*) spells you cast have affinity for ((?:historic |snow )?\w+)$/i.exec(l))) {
+    const filter = parsePermanentSubject(`${m[2]!} you control`);
+    const types = m[1]!.toLowerCase().split(/,? (?:and|or) /);
+    return filter ? { kind: "costReduction", amount: 1, colors: [], types, notTypes: [], per: { kind: "permanents", filter } } : null;
+  }
   // Strive (702.xx) : « costs {2}{B} more to cast for each target beyond the first » (avant le « for each » général).
   if ((m = /^(?:strive — )?~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
   if ((m = /^(?:~|this spell) costs (?:\{(\d+)\} (less|more)|\{([WUBRG])\} (less)) to cast for each (.+)$/i.exec(l))) {
@@ -1730,6 +1795,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^spells (you|your opponents) cast that target (?:this creature|~) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const opp = /opponents/i.test(m[1]!);
     return { kind: "costReduction", amount: parseInt(m[2]!, 10) * (/more/i.test(m[3]!) ? -1 : 1), colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsSource: true };
+  }
+  // Terror of the Peaks : « Spells your opponents cast that target this creature cost an additional 3 life to cast. » (PV payés avec le coût, 601.2f).
+  if ((m = /^spells (you|your opponents) cast that target (?:this creature|~) cost an additional (\d+) life to cast$/i.exec(l))) {
+    const opp = /opponents/i.test(m[1]!);
+    return { kind: "costReduction", amount: 0, colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsSource: true, extraLife: parseInt(m[2]!, 10) };
   }
   // Kasmina, Enigmatic Mentor : « Spells your opponents cast that target a creature or planeswalker you control cost {2} more to cast. »
   if ((m = /^spells your opponents cast that target an? (creature|planeswalker|artifact|enchantment|land)(?: or (creature|planeswalker|artifact|enchantment|land))? you control cost \{(\d+)\} more to cast$/i.exec(l))) {

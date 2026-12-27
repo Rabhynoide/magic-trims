@@ -62,6 +62,18 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Tidus, Yuna's Guardian (cartes simples) | `docs/regles/deck-tidus-simples.md` | 7 |
 | Deck Nekusar, the Mindrazer (cartes simples : Winds of Change, Wheel and Deal, Razorkin Needlehead, Kederekt Parasite, Valgavoth, Ob Nixilis, Crawlspace, Snapcaster Mage…) | `docs/regles/deck-nekusar-simples.md` | 10 |
 | Deck Kaalia of the Vast (cartes simples : Master of Cruelties, Kaya's Guile, Dawn Charm, Crackling Doom, Geode Golem, Sephara…) | `docs/regles/deck-kaalia-simples.md` | 17 |
+| Deck Kambal, Consul of Allocation (Orb of Dreams, Nevermore, World Queller, Lethal Vapors, Curse of the Cabal…) | `docs/regles/deck-kambal-consul.md` | 8 |
+| Deck Witherbloom, the Balancer (Chatterfang, Biorhythm, Wrap in Vigor, Verdant Command, Life // Death…) | `docs/regles/deck-witherbloom-balancer.md` | 11 |
+| Deck Giada, Font of Hope (Angel of Jubilation, Halo Fountain, Serra Paragon, Sigarda's Splendor, Sanctuary Warden, Battle Angels of Tyr…) | `docs/regles/deck-giada-font-of-hope.md` | 9 |
+| Deck Kaalia of the Vast V2 (Blast-Furnace Hellkite, Angel of Serenity, Terror of the Peaks, Drakuseth, Demonlord Belzenlok, Rakdos Patron of Chaos, Faith's Shield, Subterranean Tremors) | `docs/regles/deck-kaalia-of-the-vast-v2.md` | 8 |
+| Deck Haldan & Pako (Haldan, Pako, Run Away Together, Lost in the Maze, Tam, Spry and Mighty, Consuming Tide, Last Night Together, Dire-Strain Rampage, Veil of Secrecy, Sword Coast Sailor…) | `docs/regles/deck-haldan-pako.md` | 13 |
+| Deck Najeela (Najeela, Derevi, Final Fortune, Intuition, Lion's Eye Diamond, Mindbreak Trap, Silence, Starting Town, Mockingbird, Chain of Vapor…) | `docs/regles/deck-najeela.md` | 12 |
+| Deck Sauron (garde « sacrifie un légendaire », Shadowspear, Haakon, Mount Doom, The Black Gate, Riddles in the Dark, Afterlife from the Loam) | `docs/regles/deck-sauron.md` | 8 |
+| Deck Be'lakor (Balor, Lord Xander, Patriarch's Bidding, Gyruda, Hall of Echoes, Prince of Thralls, Madame Null…) | `docs/regles/deck-belakor.md` | 7 |
+| Deck Ashling V2 (Birthing Ritual, Grave Sifter, Semblance Anvil, Rottenmouth Viper) | `docs/regles/deck-ashling-v2.md` | 4 |
+| Deck Atraxa, Planeswalker (Compléaté, Vraska, Kasmina, Urza's Sylex, Carth the Lion, Narset Transcendent, Kaya the Inexorable, Ashiok) | `docs/regles/deck-atraxa-planeswalker.md` | 13 |
+| Deck Sephiroth, 2e liste (Endrek Sahr, Gisa, Plague of Vermin) | `docs/regles/deck-sephiroth-fabled-2.md` | 3 |
+| Deck Sephiroth, Fabled SOLDIER (Timeline Culler, The Soul Stone, Braids, Gwenom, Mortuary, Tombstone Stairwell…) | `docs/regles/deck-sephiroth-fabled.md` | 10 |
 | Deck Rograkh & Ardenn (cartes simples) | `docs/regles/deck-rograkh-ardenn.md` | 13 |
 | Deck Rograkh & Ardenn (cartes délicates : Andúril) | `docs/regles/deck-rograkh-delicates.md` | 2 |
 | Deck Wilhelt, the Rotcleaver (cartes simples) | `docs/regles/deck-wilhelt-simples.md` | 8 |

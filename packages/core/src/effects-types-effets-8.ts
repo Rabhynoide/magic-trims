@@ -35,6 +35,8 @@ export type EffectPart8 =
    * spells, … » : `whats[i]` vise la cible `targets[i]`. S'il y a moins de cibles que d'interdictions, le contrôleur les répartit à la résolution.
    */
   | { type: "banPlayers"; targets: number[]; whats: PlayerBan[] }
+  /** Silence, Ranger-Captain of Eos : « your opponents can't cast (noncreature) spells this turn » : les joueurs désignés à la résolution, pour toutes ces interdictions, jusqu'à la fin du tour. */
+  | { type: "banWho"; who: Who; whats: PlayerBan[] }
   /** My Will Is Irresistible : le contrôleur choisit jusqu'à `max` permanents qu'il ne contrôle pas, l'adversaire ciblé en choisit un, le contrôleur prend les autres. */
   | { type: "gainChosenExceptOne"; target: number; max: number; filter: PermanentFilter }
   /** Running Is Useless : « choose any number of creatures with different mana values. Destroy those creatures. » */
@@ -56,7 +58,7 @@ export type EffectPart8 =
   /** Your Own Face Mocks You : un jeton copie de chaque cible à partir de `first`, puis assez de jetons `fill` pour que `total` jetons aient été créés. */
   | { type: "copyTargetsFill"; first: number; total: number; fill: Effect }
   /** The Dead Shall Serve : les cartes de cimetière ciblées arrivent sous le contrôle du lanceur ; `attackOwner` : elles attaquent leur propriétaire à chaque combat si possible (508.1d). */
-  | { type: "reanimateTargets"; first: number; /** Sepulchral Primordial : « for each opponent, you may put … » : le joueur choisit pour chaque carte, à la résolution. */ may?: true; attackOwner?: boolean }
+  | { type: "reanimateTargets"; first: number; /** Sepulchral Primordial : « for each opponent, you may put … » : le joueur choisit pour chaque carte, à la résolution. */ may?: true; attackOwner?: boolean; /** Afterlife from the Loam : « They're Zombies in addition to their other types » (couche 4). */ creatureTypes?: string[] }
   /** My Laughter Echoes : « set that scheme in motion again » (la machination de l'événement, encore face visible). */
   | { type: "setSchemeAgain" }
   /** Plots That Span Centuries : « the next time you would set a scheme in motion, set three schemes in motion instead ». */
@@ -64,7 +66,7 @@ export type EffectPart8 =
   /** A Display of My Dark Power : « until your next turn, whenever a player taps a land for mana, … » (capacité de mana déclenchée, 605.1b). */
   | { type: "manaTapUntilNextTurn"; effect: ManaTapEffect }
   /** Choose Your Demise : les cartes du dessus séparées en un tas face cachée et un tas face visible ; un adversaire choisit celui qui va dans la main, le reste va dessous. */
-  | { type: "facePiles"; count: number }
+  | { type: "facePiles"; count: number; /** Riddles in the Dark : l'autre tas va au cimetière (sinon au-dessous de la bibliothèque). */ rest?: "graveyard" }
   /** You Live Only Because I Will It : « redistribute any number of life totals » (119.7, 119.8) : chaque joueur (ou équipe) touché reçoit l'un des totaux. */
   | { type: "redistributeLife" }
   /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */
@@ -95,7 +97,7 @@ export type EffectPart8 =
   /** Bojuka Bog : « exile target player's graveyard » (le cimetière d'un joueur ciblé). */
   | { type: "exileGraveyard"; who: Who }
   /** « Each opponent mills cards equal to the number of cards in their hand. » */
-  | { type: "mill"; who: Who; count: Amount | "theirHand" }
+  | { type: "mill"; who: Who; count: Amount | "theirHand"; /** Lord Xander : « mills half their library, rounded down » : la moitié de la bibliothèque de chaque joueur, à la place de `count` (107.1a). */ moitie?: "up" | "down" }
   /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
   | { type: "untapLands"; count: number }
   /** White Plume Adventurer : « Untap a creature you control. » (aucune cible : le contrôleur choisit à la résolution, 608.2d). */
@@ -111,6 +113,10 @@ export type EffectPart8 =
    */
   | { type: "roleToken"; role: string; host: { target: number } | "it" | { each: PermanentFilter }; /** The Rani : jeton Aura nommé (« named Mark of the Rani »), ses couleurs et son texte (pas un Rôle). */ custom?: { colors: string[]; text: string } }
   /** « Create a token that's a copy of target Elemental you control. » */
+  /** Lim-Dûl's Vault : « Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order. » */
+  | { type: "lookRepeatPay"; count: number; life: number }
+  /** Scroll Rack : « Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order. » (l'ordre = celui du choix, la première carte choisie au-dessus). */
+  | { type: "handSwapTop" }
   /** Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. » */
   | { type: "handToBottomDraw"; plus: number }
   /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
@@ -123,7 +129,7 @@ export type EffectPart8 =
   /** Ezuri's Predation : « Each of those tokens fights a different one of those creatures » : chaque jeton créé par l'effet précédent affronte une créature différente du groupe `filter` (choisie par le lanceur à la résolution). */
   | { type: "tokensFightDifferent"; filter: PermanentFilter }
   /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */
-  | { type: "fightSelf"; b: number; /** Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » (la créature de l'événement, pas la source). */ event?: boolean }
+  | { type: "fightSelf"; b: number; /** Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » (la créature de l'événement, pas la source). */ event?: boolean; /** Cartouche of Strength : « enchanted creature fights target creature » (le permanent auquel la source est ou était attachée, 608.2h). */ attached?: boolean }
   /**
    * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
    * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
@@ -180,7 +186,7 @@ export type EffectPart8 =
    */
   | { type: "exileFromHandTime"; nonland?: boolean; who: "you" | { target: number }; gainSuspend?: boolean }
   /** Pistus Strike, Fynn : « Its controller gets a poison counter », « that player gets two poison counters ». */
-  | { type: "poison"; who: Who; count: number }
+  | { type: "poison"; who: Who; count: number; /** Vraska, Betrayal's Sting : « if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference » : complète jusqu'à ce total. */ jusqua?: number }
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
@@ -190,6 +196,15 @@ export type EffectPart8 =
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
   /** Maester Seymour : « Monstrosity X, where X is the number of counters among creatures you control » (`x` : la quantité, lue à la résolution). */
   | { type: "monstrosity"; count: number; x?: Amount }
+  /** The Soul Stone : « Harness ~ » (701.64a) : « si ce permanent n'est pas exploité, il le devient » (active ses capacités « ∞ — »). */
+  | { type: "harness" }
+  /**
+   * Braids, Arisen Nightmare : « each opponent may sacrifice a permanent of their choice that shares a card type with it [le permanent sacrifié par le coût]. For each opponent who doesn't,
+   * that player loses 2 life and you draw a card » : chaque adversaire choisit à son tour (APNAP) ; les sacrifices ont lieu ensemble, puis les pertes de PV et les pioches.
+   */
+  | { type: "sacrificeSharedOpponents"; life: number; draw: number }
+  /** Gwenom : « until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library » ; `lifeForMv` : « If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost ». */
+  | { type: "playTopThisTurn"; lifeForMv?: true }
   /** Helm of the Host : « create a token that's a copy of equipped creature, except the token isn't legendary. That token gains haste. » */
   | { type: "copyEquipped"; nonLegendary: boolean; haste?: boolean }
   /**
@@ -203,7 +218,7 @@ export type EffectPart8 =
   /** Feather : une copie du sort de l'événement pour chacune des X créatures choisies (X payé), chaque copie ciblant l'une d'elles. */
   | { type: "copyEventSpellPerCreature" }
   /** Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. » (pendant sa résolution, 707.10). */
-  | { type: "copyThisSpell"; ifCastFromGraveyard?: boolean; optional?: boolean; newTargets?: boolean }
+  | { type: "copyThisSpell"; /** Chain of Vapor : « they may copy this spell » : le joueur qui décide de copier et contrôle la copie (absent : le contrôleur). */ who?: Who; ifCastFromGraveyard?: boolean; optional?: boolean; newTargets?: boolean }
   /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
   | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
   /** Rampage N (702.23a) : +N/+N jusqu'à la fin du tour pour chaque créature qui la bloque au-delà de la première. */
@@ -245,7 +260,7 @@ export type EffectPart8 =
   | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
   /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
-  | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean }
+  | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean; /** Narset Transcendent : « from your hand » : seulement un sort lancé depuis la main. */ fromHand?: boolean }
   /** « ~ deals 2 damage to each creature target player controls. » */
   /** Cible planeswalker (Flame Wave : « each creature that player or that planeswalker's controller controls ») : les créatures de son contrôleur. `filter` : « each nonartifact creature » (Seismic Wave). */
   | { type: "damageCreaturesOf"; target: number; amount: Amount; filter?: PermanentFilter }

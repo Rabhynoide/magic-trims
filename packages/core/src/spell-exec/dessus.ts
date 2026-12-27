@@ -3,7 +3,7 @@ import { noterRevelees } from "./revelees.js";
 import type { Effect } from "../effects.js";
 import type { BrancheCarte, ConditionDessus, FiltreCarte, RefNom } from "../effects-types-effets-9.js";
 import type { BorneMv } from "../effects-types-quantites.js";
-import { addContinuousEffect } from "../layers.js";
+import { addContinuousEffect, characteristics } from "../layers.js";
 import { creatureTypesInGame } from "../reducer-effets.js";
 import { auraTarget, matchesPermanent } from "../effects.js";
 import { nameOf } from "../triggers-conditions.js";
@@ -58,6 +58,7 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
   if ((b.force || b.endurance) && (d.faces?.[0]?.power ?? d.power) === undefined) return false;
   if (b.multicolore && couleurs.length < 2) return false;
   if (b.mvParmi && !b.mvParmi.includes(d.manaValue ?? 0)) return false;
+  if (b.mvParite && ((d.manaValue ?? 0) % 2 === 0) !== (b.mvParite === "pair")) return false;
   if (b.forceOuEndurance) {
     const info = objectInfo(g, x);
     const ok = compare(b.forceOuEndurance, c);
@@ -86,6 +87,14 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
     const autreLigne = autre.zone !== "battlefield" && autre.lastKnown?.typeLine ? autre.lastKnown.typeLine : cardTypeLine(g, autre);
     if (b.typeCreature && !sharesCreatureType({ typeLine: ligne, oracleText: texte }, { typeLine: autreLigne, oracleText: texteDe(c, autre) })) return false;
     if (b.typeCarte && !TYPES_DE_CARTE.some((t) => new RegExp(`\\b${t}\\b`).test(ligne) && new RegExp(`\\b${t}\\b`).test(autreLigne))) return false;
+  }
+  if (b.couleurCommune) {
+    const autreId = b.couleurCommune === "self" ? (ability?.sourceId ?? source.instanceId) : ability?.eventCardId;
+    const autre = autreId ? g.cards[autreId] : undefined;
+    if (!autre) return false;
+    // 608.2h : un objet qui a quitté le champ de bataille est lu tel qu'il y était.
+    const sesCouleurs = autre.zone !== "battlefield" && autre.lastKnown?.colors ? autre.lastKnown.colors : characteristics(g, autre).colors;
+    if (!couleurs.some((k) => sesCouleurs.includes(k as never))) return false;
   }
   if (b.typeChoisi) {
     const type = c.state.top?.typeChoisi ?? source.chosenType ?? (ability ? g.cards[ability.sourceId]?.chosenType : undefined);
@@ -276,7 +285,10 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     if (effect.to === "exile") state.exiledThisWay = [];
     const vers = effect.to ? VERS[effect.to] : "à part";
     const proprietaire = candidats[0] ? g.cards[candidats[0]]!.ownerId : caster.id;
-    const chooser = effect.chooser === "owner" ? proprietaire : caster.id;
+    // Aucun adversaire (cible devenue illégale, joueurs partis) : personne ne choisit, rien n'est mis à part (608.2d).
+    const designeur = typeof effect.chooser === "object" ? whoOf(effect.chooser.joueur)[0]?.id : effect.chooser === "owner" ? proprietaire : caster.id;
+    if (designeur === undefined) candidats = [];
+    const chooser = designeur ?? caster.id;
     const mv = (id: CardInstanceId) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0;
     let choisies: CardInstanceId[] = [];
     let budget = effect.totalMv !== undefined ? amountOf(effect.totalMv) : Infinity;
@@ -297,11 +309,11 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     } else if (!effect.may && !effect.chacune && candidats.length <= voulu) choisies = candidats;
     else
       while (choisies.length < voulu) {
-        const options = candidats.filter((id) => !choisies.includes(id) && mv(id) <= budget && (!effect.chacune || uneParBranche([...choisies, id], effect.filtre!))).sort((a, b) => mv(b) - mv(a));
+        const options = candidats.filter((id) => !choisies.includes(id) && mv(id) <= budget && (!effect.chacune || uneParBranche([...choisies, id], effect.filtre!))).sort((a, b) => (effect.moinsChere ? mv(a) - mv(b) : mv(b) - mv(a)));
         if (options.length === 0) break;
         const rep = askReplacementChoice(
           chooser,
-          `${sourceName} : quelle carte mettre ${vers}${voulu > 1 ? ` (${choisies.length}/${voulu})` : ""} ?`,
+          `${sourceName} : ${typeof effect.chooser === "object" ? "quelle carte choisis-tu" : `quelle carte mettre ${vers}`}${voulu > 1 ? ` (${choisies.length}/${voulu})` : ""} ?`,
           [...options.map((id) => ({ id, cardId: id, label: nom(id) })), ...(effect.may ? [{ id: "stop", label: choisies.length > 0 ? "Terminé" : "Aucune" }] : [])],
           effect.may && !avantageux(effect, chooser, proprietaire) ? "stop" : options[0]!,
           secret,
@@ -329,7 +341,7 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     }
     if (!effect.hits && choisies.length === 1) state.drawnRevealed = choisies[0]!;
     const cachee = secret && !effect.reveal && !["battlefield", "graveyard", "exile"].includes(effect.to ?? "");
-    log(g, null, `${g.players[chooser]!.name} ${effect.to ? "met" : "révèle"} ${cachee ? plural(choisies.length, "carte") : noms(choisies)}${effect.to ? ` ${vers}` : ""} (${sourceName}).`);
+    log(g, null, `${g.players[chooser]!.name} ${effect.to ? "met" : typeof effect.chooser === "object" ? "choisit" : "révèle"} ${cachee ? plural(choisies.length, "carte") : noms(choisies)}${effect.to ? ` ${vers}` : ""} (${sourceName}).`);
     if (!effect.to) return;
     if (effect.to === "shuffle") {
       for (const pid of new Set(choisies.map((id) => g.cards[id]!.ownerId))) shuffleLibrary(g, g.players[pid]!);

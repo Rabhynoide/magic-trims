@@ -1,0 +1,24 @@
+[
+ {
+  "name": "Endrek Sahr, Master Breeder",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Whenever you cast a creature spell, create X 1/1 black Thrull creature tokens, where X is that spell's mana value.\nWhen you control seven or more Thrulls, sacrifice Endrek Sahr.",
+  "manaCost": "{4}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Gisa, the Hellraiser",
+  "typeLine": "Legendary Creature — Human Warlock",
+  "oracleText": "Ward—{2}, Pay 2 life.\nSkeletons and Zombies you control get +1/+1 and have menace.\nWhenever you commit a crime, create two tapped 2/2 blue and black Zombie Rogue creature tokens. This ability triggers only once each turn. (Targeting opponents, anything they control, and/or cards in their graveyards is a crime.)",
+  "manaCost": "{3}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Plague of Vermin",
+  "typeLine": "Sorcery",
+  "oracleText": "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life. Each player creates a 1/1 black Rat creature token for each 1 life they paid this way.",
+  "manaCost": "{6}{B}"
+ }
+]

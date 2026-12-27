@@ -1,5 +1,5 @@
 import type { ObjetsVote } from "./effects-types-effets-10.js";
-import { editCardOf } from "./etat-copie.js";
+import { editCard, editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
@@ -259,6 +259,11 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     c.state.eventPlayerRad ??= (g.players[source.ability?.eventPlayerId ?? ""]?.counters.rad ?? 0) > 0;
     if (c.state.eventPlayerRad !== (effect.ifEventPlayerRad === "some")) return false;
   }
+  if (effect.ifEventPlayerMost) {
+    const de = (id: string) => (effect.ifEventPlayerMost === "life" ? g.players[id]!.life : effect.ifEventPlayerMost === "hand" ? g.players[id]!.zones.hand.length : g.players[id]!.zones.battlefield.filter((k) => /\bLand\b/.test(currentTypeLine(g, g.cards[k]!))).length);
+    const evId = source.ability?.eventPlayerId;
+    if (!evId || !g.players[evId] || g.turnOrder.some((id) => id !== evId && !g.players[id]!.hasConceded && de(id) >= de(evId))) return false;
+  }
   if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) return false;
   if (effect.ifEventToken && !source.ability?.eventWasToken) return false;
   if (effect.ifKicked === false && source.kicked) return false;
@@ -341,7 +346,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.type === "repeatProcess") {
       if (++repeats > 1000) continue;
       V.lot++;
-      for (let i = effect.from; i < effects.length; i++) delete c.state.moves[i];
+      for (let i = effect.from; i < effects.length; i++) {
+        if (c.state.moves[i]) c.state.repetees = [...(c.state.repetees ?? []), ...c.state.moves[i]!];
+        delete c.state.moves[i];
+      }
       at = effect.from - 1;
       continue;
     }
@@ -363,6 +371,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
         V.moveJournal = outer;
         outer?.push(...journal);
       }
+      // « Cards you exiled » (Haldan, Avid Arcanist) : le contrôleur de l'effet, noté sur la carte tant qu'elle reste en exil.
+      for (const m of journal) if (m.to === "exile" && g.cards[m.cardId]?.zone === "exile") editCard(g, m.cardId).exiledBy = caster.id;
       c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
     };
     // Choix scélérat (701.55a) : l'effet a lieu une fois pour chaque joueur qui a pris son option, « that player » étant ce joueur.
@@ -544,6 +554,12 @@ export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<
 /** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
 export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
 
+/** Grave Sifter : le type (`k` = 0) et les cartes (`k` = 1) choisis par le joueur de rang `seat`. */
+export const typeReturnKey = (index: number, seat: number, k: number) => -(70000 + index * 100 + seat * 2 + k);
+
+/** Birthing Ritual : la créature sacrifiée après le regard. */
+export const digSacrificeKey = (index: number) => -(71000 + index);
+
 /** Conniver : la pioche de l'action d'index `index` a eu lieu. */
 export const conniveKey = (index: number) => -(21000 + index);
 
@@ -626,7 +642,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "defending") {
     const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
     players = live(d ? g.players[d] : undefined);
-  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing))) players = [];
+  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing))) players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {

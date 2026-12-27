@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ui, useUi, type MenuItem } from "../ui-store";
+import { nombreSaisi, ui, useUi, type MenuItem } from "../ui-store";
 import { Modal } from "./Modal";
 
 /** Menu contextuel et invites de saisie, affichés au-dessus de la table. */
@@ -93,27 +93,33 @@ function Prompt() {
       </Modal>
     );
   }
+  const { min = 1, max } = prompt;
+  const valide = prompt.kind !== "number" || nombreSaisi(value, min, max) !== null;
   return (
     <Modal title={prompt.title} onClose={() => ui.closePrompt(null)}>
+      {/* `noValidate` : le refus du navigateur s'afficherait dans la langue du système. */}
       <form
         className="row"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          ui.closePrompt(value);
+          if (valide) ui.closePrompt(value);
         }}
       >
         <input
           autoFocus
           type={prompt.kind === "number" ? "number" : "text"}
-          min={prompt.kind === "number" ? 1 : undefined}
+          min={prompt.kind === "number" ? min : undefined}
+          max={max}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onFocus={(e) => e.target.select()}
         />
-        <button className="primary" type="submit">
+        <button className="primary" type="submit" disabled={!valide}>
           OK
         </button>
       </form>
+      {!valide && <p className="hint">{max === undefined ? `Un nombre entier, au moins ${min}.` : `Un nombre entier, de ${min} à ${max}.`}</p>}
     </Modal>
   );
 }

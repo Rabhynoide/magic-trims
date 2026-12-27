@@ -49,6 +49,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       return true;
     }
   }
+  // Verdant Command : « Counter target loyalty ability of a planeswalker. » (une capacité de loyauté sur la pile).
+  if (/^counter target loyalty ability(?: of a planeswalker)?$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "capacité de loyauté", stackAbility: { activated: true, loyalty: true } }) });
+    return true;
+  }
   const targetsYours = / that targets you or a creature you control$/i.test(s);
   if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(targetsYours ? s.replace(/ that targets you or a creature you control$/i, "").replace(/\bspell or ability$/i, "spell or activated or triggered ability") : s)) && /ability/i.test(m[1]!)) {
     // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
@@ -114,6 +119,16 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       : n === "X" || (typeof n === "number" && !Number.isNaN(n)) ? { stat: "manaValue" as const, cmp: !m[3] ? ("eq" as const) : /less/i.test(m[3]) ? ("le" as const) : ("ge" as const), amount: n } : null;
     if (base && threshold) {
       result.effects.push({ type: "counter", target: target({ label: `${spellLabel(base)} (${libelleSeuil(threshold)})`, spell: { ...base, threshold } }) });
+      return true;
+    }
+  }
+  // Repulsive Mutation : « Then counter up to one target spell unless its controller pays mana equal to the greatest power among creatures you control. »
+  if ((m = /^(?:then )?counter (up to one )?target (?:(.+) )?spell unless its controller pays mana equal to (.+)$/i.exec(s))) {
+    const spec = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
+    const q = /\bspell\b/i.test(m[3]!) ? null : quantityOf(m[3]!, -1);
+    if (spec && q !== null) {
+      const t = target({ label: spellLabel(spec), spell: spec, ...(m[1] ? { upTo: true } : {}) });
+      result.effects.push({ type: "counter", target: t, unless: { payer: "targetController", manaPer: { amount: q, each: 1 } } });
       return true;
     }
   }

@@ -72,4 +72,4 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 702.9 vol, 702.17 portée | R | `canBlock`, `declareBlockers` | | |
 | 702.13 intimidation, 702.28 ombre, 702.31 cavalerie, 702.14 marche | R | `COMBAT_KEYWORDS` | | |
 | 702.16 protection | P | `protectionColors`, `protectedFromObject`, `playerProtectedFrom` | blocage, ciblage, blessures, attachement (704.5m/n) pour couleurs, types (« protection from artifacts » imprimée comptée gérée depuis la PR 610), « everything », « each opponent » (permanent ou joueur, « until your next turn » compris). Absent : protection contre un joueur précis choisi ou ciblé (« protection from the chosen player ») : le moteur n'a pas de choix de joueur mémorisé et aucune carte connue ne l'utilise. 702.16n : une Aura « This effect doesn't remove this Aura / Auras » ne se retire pas par sa propre protection (`auraProtegee`, `keepsAttached`) | |
-
+| 509.1h attaquant non bloqué dans un filtre statique (« unblocked attacking Ninjas you control have lifelink », Throatseeker) | R | `PermFilter.unblocked`, `matchesFilter` (statics-comptage), `parsePermanentFilter` (« unblocked attacking X ») | | |

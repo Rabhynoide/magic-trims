@@ -251,6 +251,10 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${sourceName} : ${next !== undefined ? next > 1 ? `les ${next} prochaines blessures` : "la prochaine blessure" : sp.once ? "la prochaine blessure" : "les blessures"} concernées ce tour seront infligées à ${destName} à la place.`);
       break;
     }
+    case "sansRegleLegendesTour":
+      if (!g.sansRegleLegendesTour?.includes(caster.id)) (g.sansRegleLegendesTour ??= []).push(caster.id);
+      log(g, null, `La « règle des légendes » ne s'applique pas aux permanents de ${caster.name} ce tour-ci.`);
+      break;
     case "damageUnpreventableTurn":
       g.damageUnpreventableTurn = true;
       log(g, null, `${sourceName} : les blessures ne peuvent pas être prévenues ce tour.`);
@@ -420,8 +424,13 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "setLife": {
       // 119.5 : le joueur gagne ou perd la différence.
-      const value = amountOf(effect.value);
-      for (const p of whoOf(effect.who)) {
+      const parJoueur = typeof effect.value === "object" && "perPlayer" in effect.value;
+      const value0 = parJoueur ? 0 : amountOf(effect.value);
+      const joueurs = whoOf(effect.who);
+      // « the number of creatures they control » : les valeurs sont relevées avant tout changement (119.5, effet simultané).
+      const valeurs = new Map(joueurs.map((p) => [p.id, parJoueur ? amountOf(effect.value, p) : value0] as const));
+      for (const p of joueurs) {
+        const value = valeurs.get(p.id)!;
         if (p.hasConceded || p.life === value) continue;
         changeLife(g, p.id, value - p.life);
         log(g, null, `Le total de vie de ${p.name} devient ${value}.`);
@@ -498,6 +507,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const what = effect.whats[k]!;
         (g.playerBans ??= []).push({ playerId: p.id, what, untilTurnOf: caster.id, source: sourceName });
         log(g, null, `${p.name} ${label[what]} jusqu'au prochain tour de ${caster.name} (${sourceName}).`);
+      }
+      break;
+    }
+    case "banWho": {
+      const quoi = effect.whats.length > 1 ? "sort" : effect.whats[0] === "creatureSpells" ? "sort de créature" : "sort non-créature";
+      for (const p of whoOf(effect.who)) {
+        for (const what of effect.whats) (g.playerBans ??= []).push({ playerId: p.id, what, turn: g.turn.number, source: sourceName });
+        log(g, null, `${p.name} ne peut pas lancer de ${quoi} ce tour (${sourceName}).`);
       }
       break;
     }
@@ -884,7 +901,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "fight":
     case "fightSelf": {
-      const a = effect.type === "fightSelf" ? (effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : self) : legal[effect.a] ? card(effect.a) : undefined;
+      const a = effect.type === "fightSelf" ? (effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : effect.attached ? g.cards[(self?.zone === "battlefield" ? self.attachedTo : self?.lastKnown?.attachedTo) ?? ""] : self) : legal[effect.a] ? card(effect.a) : undefined;
       const b = legal[effect.b] ? card(effect.b) : undefined;
       if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
       const pa = Math.max(0, creatureStats(g, a).power);
@@ -1111,9 +1128,9 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "loseGame": {
-      const who = effect.who ? whoOf(effect.who)[0] : caster;
-      if (!who) break;
-      const losers = gameLosers(g, g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who]);
+      const quiPerd = effect.who ? whoOf(effect.who) : [caster];
+      if (quiPerd.length === 0) break;
+      const losers = gameLosers(g, quiPerd.flatMap((who) => (g.settings.sharedTeamLife ? lifeSharers(g, who.id) : [who])));
       if (losers.length === 0) break;
       for (const p of losers) p.lostReason = sourceName;
       log(g, null, `${names(losers)} perd la partie (${sourceName}).`);

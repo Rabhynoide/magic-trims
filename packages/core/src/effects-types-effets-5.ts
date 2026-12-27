@@ -4,6 +4,7 @@ import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type ResolutionCost } from "./effects-types-cibles.js";
 import { type SpellEffects } from "./effects-types-sorts.js";
 import { type Effect } from "./effects-types-condition.js";
+import { type TokenSpec } from "./effects-types-sorts.js";
 
 export type EffectPart5 =
   /** « Untap all lands you control. », « Tap all creatures your opponents control. » : tous les permanents du filtre (un marqueur d'étourdissement retenu à la place d'un dégagement, 122.1g). */
@@ -39,7 +40,7 @@ export type EffectPart5 =
    * 603.12 / 608.2c : « you may <coût>. When you do, … » (Kitt Kanto, Grist −2, Kishla Trawlers) : un coût facultatif (non de mana) payé pendant
    * la résolution ; le joueur choisit alors s'il le paie et les objets qui le paient. La capacité réflexe qui suit (`afterCost`) n'existe que s'il l'a été.
    */
-  | { type: "mayPayCost"; cost: ResolutionCost }
+  | { type: "mayPayCost"; cost: ResolutionCost; /** Chain of Vapor : « that permanent's controller may … » : le joueur qui décide et paie (absent : le contrôleur). */ who?: Who }
   /**
    * 608.2d : « you may pay {1}{G} » pendant la résolution (Springheart Nantuko) : le contrôleur répond (et paie) avant les effets ; « If you do, … » (`ifPaid`).
    * `ifAttached` : « … if ~ is attached to a creature you control » : le paiement n'est proposé que si la source est attachée à un permanent de ce genre.
@@ -50,12 +51,12 @@ export type EffectPart5 =
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
   /** `each` : « any number of target creatures each get +1/+1 … » (Desperate Stand) : toutes les cibles à partir de `target` (spécification `anyNumber`). */
-  | { type: "pumpTarget"; target: number; /** « Double the power of target creature » : la force à la résolution, négative comprise (701.10c). */ doubler?: boolean; /** « gains your choice of … » : choisi à la résolution. */ chooseKeyword?: string[]; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
+  | { type: "pumpTarget"; target: number; /** « Double the power of target creature » : la force à la résolution, négative comprise (701.10c). */ doubler?: boolean; /** « gains your choice of … » : choisi à la résolution. */ chooseKeyword?: string[]; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean; /** « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité. */ toughnessOpposite?: true }; each?: boolean }
   /** « Creatures you control gain lifelink until end of turn. » */
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
   /** `untap` : « … get +1/+1 until end of turn. Untap those creatures. » (Jeskai Ascendancy). */
-  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** Linvala, Shield of Sea Gate : « Choose hexproof or indestructible. Creatures you control gain that ability » : le contrôleur choisit à la résolution (`keywords` est alors rempli par le choix). */ chooseKeyword?: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number; /** Localized Destruction : « each creature you control with power equal to the amount of {E} paid this way » (force comparée à la résolution). */ powerEquals?: Amount; /** Phyresis Outbreak : « … gets -1/-1 until end of turn for each poison counter its controller has » : la force et l'endurance sont multipliées par les marqueurs poison du contrôleur de chaque créature. */ perControllerPoison?: boolean }
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** Faith's Shield : « you and each permanent you control gain protection from the color of your choice » : le contrôleur reçoit aussi la protection contre cette couleur (702.16e). */ andYou?: boolean; /** Linvala, Shield of Sea Gate : « Choose hexproof or indestructible. Creatures you control gain that ability » : le contrôleur choisit à la résolution (`keywords` est alors rempli par le choix). */ chooseKeyword?: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number; /** Localized Destruction : « each creature you control with power equal to the amount of {E} paid this way » (force comparée à la résolution). */ powerEquals?: Amount; /** Phyresis Outbreak : « … gets -1/-1 until end of turn for each poison counter its controller has » : la force et l'endurance sont multipliées par les marqueurs poison du contrôleur de chaque créature. */ perControllerPoison?: boolean }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
   /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
@@ -84,7 +85,7 @@ export type EffectPart5 =
   /** Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. » (chaque joueur choisit à la résolution, dans l'ordre du tour). */
   | { type: "chooseColorExileOthers" }
   | { type: "sacrificeAll"; who: Who; filter: PermanentFilter }
-  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Devastating Dreams : « sacrifices X lands » : le X payé (`count` est ignoré). */ countX?: true; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number; /** Ravenous Rotbelly : « sacrifices that many » : `count` est le `eventAmount` de la capacité réflexe. */ countEvent?: true; /** Crackling Doom : « a creature with the greatest power among creatures that player controls » : seules les créatures de plus grande force parmi celles du joueur peuvent être choisies. */ greatestPower?: true }
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Devastating Dreams : « sacrifices X lands » : le X payé (`count` est ignoré). */ countX?: true; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number; /** Curse of the Cabal : « half the permanents …, rounded down » : arrondi vers le bas. */ roundDown?: true; /** Ravenous Rotbelly : « sacrifices that many » : `count` est le `eventAmount` de la capacité réflexe. */ countEvent?: true; /** Crackling Doom : « a creature with the greatest power among creatures that player controls » : seules les créatures de plus grande force parmi celles du joueur peuvent être choisies. */ greatestPower?: true; /** Flare of Malice : « a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control » : seuls les permanents de plus grande valeur de mana parmi ceux de ce filtre (relatif au joueur qui sacrifie) peuvent être choisis. */ greatestMv?: PermanentFilter }
   /**
    * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`
    * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.
@@ -94,15 +95,20 @@ export type EffectPart5 =
    * Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » ; Promise of Loyalty :
    * « Each player puts a vow counter on a creature they control and sacrifices the rest » (`sacrificeRest`). Chaque joueur choisit, APNAP.
    */
+  /** Plague of Vermin : « Starting with you, each player may pay any amount of life. Repeat this process until no one pays life. Each player creates a token for each 1 life they paid this way. » */
+  | { type: "payLifeRounds"; token: TokenSpec }
   | { type: "eachPutCounter"; who: Who; kind: string; count: number; optional: boolean; sacrificeRest?: boolean }
   /** Orzhov Advokist : « If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn ». */
   | { type: "banAttackThisWay"; /** The Second Doctor : « Each opponent who does can't attack you or permanents you control during their next turn » : les adversaires qui ont pioché avec l'effet précédent (`drawUpTo`). */ fromDrew?: boolean }
   /** Promise of Loyalty, Immortal Obligation : « Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it ». */
   | { type: "cantAttackYouWhileCounter"; kind: string; /** Immortal Obligation : aussi provoquée par vous, et ne peut pas bloquer vos créatures. */ goaded?: boolean; cantBlockYours?: boolean }
-  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] }
+  /** World Queller : « You may choose a card type. If you do, each player sacrifices a permanent of their choice of that type. » (le contrôleur choisit le type à la résolution, puis chaque joueur son permanent, dans l'ordre du tour). */
+  | { type: "sacrificeChosenType"; who: Who; optional: boolean }
+  /** `destroy` : « Destroy the rest » (le reste est détruit, pas sacrifié : régénération possible). */
+  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[]; destroy?: boolean; /** Consuming Tide : le reste retourne en main, en même temps pour tous les joueurs. */ bounce?: true }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
   /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
-  | { type: "regenerate"; target?: number; /** Duskworker : « regenerate it » : la créature de l'événement. */ event?: true }
+  | { type: "regenerate"; target?: number; /** Wrap in Vigor : « Regenerate each creature you control » (701.19 : un bouclier par permanent du groupe). */ filter?: PermanentFilter; /** Duskworker : « regenerate it » : la créature de l'événement. */ event?: true }
   /** « tap ~ ». */
   | { type: "tapSelf" }
   /** « Tap target creature » (Dispatch). */
@@ -147,7 +153,7 @@ export type EffectPart5 =
   /** Redemption Arc : « Exile enchanted creature », « Destroy enchanted creature » ; Watery Grasp : « Enchanted creature's owner shuffles it into their library » (le permanent auquel la source est, ou était, attachée : 608.2h). */
   | { type: "removeAttached"; action: "exile" | "destroy" | "shuffle" }
   /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */
-  | { type: "pumpAttached"; /** L'hôte de l'Aura ou de l'Équipement (Firebreathing, Demonspine Whip) ; mêmes champs que `pumpSelf`. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
+  | { type: "pumpAttached"; /** L'hôte de l'Aura ou de l'Équipement (Firebreathing, Demonspine Whip) ; mêmes champs que `pumpSelf`. */ chooseKeyword?: string[]; power: number; toughness: number; keywords?: string[]; lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean; /** « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité. */ toughnessOpposite?: true } }
   /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
   | { type: "crewed" }
   /**

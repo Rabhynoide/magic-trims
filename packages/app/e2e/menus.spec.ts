@@ -3,9 +3,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
+import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -60,6 +60,12 @@ test("menu « en payant le coût supplémentaire facultatif » sur un permanent 
   expect(entrees.join(" | ")).toMatch(/en payant le coût supplémentaire facultatif \(Révéler une carte Dragon/);
 });
 
+test("menu « avec offrande » (Blast-Furnace Hellkite : sacrifier un artefact, à vitesse d'éphémère)", async () => {
+  appli = await lancer(offrande());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.join(" | ")).toMatch(/avec offrande \(sacrifier un permanent « Artifact »/);
+});
+
 test("menu « sans payer son coût » (Deflecting Swat avec un commandant)", async () => {
   appli = await lancer(sansPayer());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
@@ -70,6 +76,20 @@ test("menu du coût alternatif composé (Gush : renvoyer deux Îles dans sa main
   appli = await lancer(coutAlternatifCompose());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.some((e) => /renvoyer 2 × .* dans ta main.*coût alternatif/.test(e))).toBe(true);
+});
+
+test("raccord payé en cartes (Veil of Secrecy : renvoyer une créature bleue), puis la cible du texte ajouté", async () => {
+  appli = await lancer(raccordEnCartes());
+  const { page, ids } = appli;
+  page.on("dialog", (d) => void d.accept());
+  await menuDeCarte(page, ids.sort!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Reach Through Mists/ }).first().click();
+  await expect(page.getByText(/raccord.*renvoyer|renvoyer.*raccord/i).first()).toBeVisible();
+  await page.locator(`[data-instance-id="${ids.oiseau}"]`).first().click();
+  await page.screenshot({ path: "e2e-captures/raccord-cible.png" });
+  await page.locator(`[data-instance-id="${ids.ours}"]`).first().click();
+  // Le corbeau est revenu en main (Veil of Secrecy y reste) et le sort est sur la pile.
+  await expect(page.getByText(/MAIN \(4\)/i)).toBeVisible();
 });
 
 test("menu des mots-clés à coût alternatif : sneak, web-slinging, freerunning, puis mayhem depuis le cimetière", async () => {
@@ -142,6 +162,29 @@ test("menu d'une capacité activable par tous sur la carte d'un adversaire (Flai
   appli = await lancer(activableParTous());
   const entrees = await menuDeCarte(appli.page, appli.ids.ogre!);
   expect(entrees.filter((e) => /Activer \(.*capacité activable par tous/.test(e)).length).toBe(2);
+});
+
+test("capacité activée depuis la zone de commandement (Derevi) : proposée au menu, puis Derevi arrive en jeu", async () => {
+  appli = await lancer(activerDepuisCommandement());
+  const { page, ids } = appli;
+  const entrees = await menuDeCarte(page, ids.derevi!);
+  expect(entrees.filter((e) => /^Activer/.test(e))).toHaveLength(1);
+  await page.screenshot({ path: "e2e-captures/menu-zone-commandement.png" });
+  await page.getByTestId("menu-entree").filter({ hasText: /^Activer/ }).click();
+  await expect(page.getByText(/active Derevi, Empyrial Tactician/).first()).toBeVisible();
+});
+
+test("« Counter target blue spell » (Red Elemental Blast) : un sort vert de la pile n'est pas cliquable, un bleu l'est", async () => {
+  appli = await lancer(cibleParCouleur());
+  const { page, ids } = appli;
+  await page.locator(`[data-instance-id="${ids.contre}"]`).first().dblclick();
+  const bandeau = page.locator(".targeting-banner", { hasText: "Contre rouge" });
+  await expect(bandeau).toBeVisible();
+  await page.locator(`[data-instance-id="${ids.vert}"]`).first().click({ position: { x: 6, y: 6 } });
+  await expect(bandeau).toBeVisible();
+  await page.locator(`[data-instance-id="${ids.bleu}"]`).first().click({ position: { x: 6, y: 6 } });
+  await expect(bandeau).toBeHidden();
+  await expect(page.getByText(/lance Contre rouge/).first()).toBeVisible();
 });
 
 test("bandeau du choix du nom et du type (Psychic Paper)", async () => {
@@ -427,7 +470,7 @@ test("terrains engagés : aucun chevauchement dans la rangée", async () => {
 test("accueil : cartes gérées / légales en Commander après la version, sans l'ancienne devise", async () => {
   appli = await lancer(cadeau(), async (page) => {
     await expect(page.getByTestId("cartes-gerees")).toHaveText(/^[\d\s  ]+ \/ [\d\s  ]+ cartes gérées$/);
-    const ligne = page.locator(".home-header p");
+    const ligne = page.locator(".hp-heros footer");
     await expect(ligne).toContainText(/Version .*moteur \d+ · /);
     await expect(ligne).not.toContainText("Commander entre amis");
   });
@@ -441,7 +484,7 @@ test("salon : sleeve du deck (couleurs du commandant par défaut, autre choix, v
     "magic-trims.selectedDeck": "deck-sleeve",
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   const choix = page.getByTestId("choix-sleeve");
   await expect(choix).toBeVisible({ timeout: 20_000 });
   // Par défaut : l'identité du commandant (ordre WUBRG), dans l'aperçu et dans la liste des joueurs.
@@ -474,6 +517,23 @@ test("fond de table : « Par défaut », pierre, bois et image perso ; l'image e
   await expect(table).toHaveCSS("background-image", /wood[^"]*\.webp/);
   await choix.selectOption("stone");
   await expect(table).toHaveCSS("background-image", /stone[^"]*\.webp/);
+  // Le panneau couvre la table : un clic dessus ne le ferme pas, un clic ailleurs ou Échap oui.
+  await expect(choix).toBeVisible();
+  await page.getByTestId("turn-band").click({ position: { x: 5, y: 5 } });
+  await expect(choix).toBeHidden();
+  await page.getByTestId("engrenage").click();
+  await expect(choix).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(choix).toBeHidden();
+  // Échap aussitôt après l'ouverture n'est pas perdu.
+  await page.getByTestId("engrenage").evaluate(async (e) => {
+    (e as unknown as { click(): void }).click();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    const Touche = (globalThis as unknown as { KeyboardEvent: new (type: string, init: object) => Event }).KeyboardEvent;
+    e.dispatchEvent(new Touche("keydown", { key: "Escape", bubbles: true }));
+  });
+  await page.waitForTimeout(200);
+  await expect(choix).toBeHidden();
 });
 
 test("pile masquable : « Masquer » cache la fenêtre de pile, « Afficher » la ramène", async () => {
@@ -518,6 +578,20 @@ test("jetons : le vrai visuel officiel quand il existe, le visuel générique si
   await expect(jeton("Treasure").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
   await expect(jeton("Shapeshifter").locator("img")).toHaveCount(0);
   await expect(jeton("Shapeshifter").locator(".card-back")).toHaveText("Shapeshifter");
+});
+
+test("modes à viser un joueur différent (Balor) : pas plus de modes cochés que d'adversaires", async () => {
+  appli = await lancer(modesJoueursDifferents());
+  const { page } = appli;
+  await expect(page.getByText("Choisis de 1 à 2 modes. Chaque mode vise un joueur différent.")).toBeVisible();
+  const cases = page.locator(".modes-list input");
+  await expect(cases).toHaveCount(3);
+  for (let i = 0; i < 3; i++) await cases.nth(i).click();
+  await expect(page.locator(".modes-list input:checked")).toHaveCount(2);
+  await page.screenshot({ path: "e2e-captures/modes-joueurs-differents.png" });
+  await page.getByRole("button", { name: "Valider" }).click();
+  await expect(cases).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveCount(0);
 });
 
 test("cible choisie d'office : la source, la cible et la bande s'affichent même si la capacité se résout aussitôt", async () => {
@@ -599,7 +673,7 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
       "magic-trims.central": { url, token: "jeton", member: { id: "alice", name: "Alice" }, group: { id: "g", name: "Groupe" } },
     });
     const { page } = appli;
-    await page.getByTestId("nouvelle-partie").click();
+    await nouvellePartie(page);
     await page.getByRole("button", { name: "Choisir un deck" }).click();
     await page.getByRole("tab", { name: /Communauté/ }).click();
     const ligne = page.locator(".deck-table tbody tr", { hasText: "Deck de Bob" });
@@ -628,7 +702,7 @@ test("salon : filtres et tri des tableaux de decks (nom, couleurs, tranche, lég
     ],
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   await page.getByRole("button", { name: "Choisir un deck" }).click();
   const noms = () => page.locator(".deck-table tbody tr .deck-name strong").allTextContents();
   await expect(page.locator(".deck-table tbody tr")).toHaveCount(2, { timeout: 20_000 });
@@ -677,6 +751,7 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
     ],
   });
   const { page } = appli;
+  await ouvrirDecks(page);
   await page.getByRole("row", { name: /Deck libre/ }).getByRole("button", { name: "Modifier" }).click();
   await page.getByTestId("modifier-liste").click();
   await expect(page.getByTestId("liste-texte")).toHaveValue(/Libre Commander/);
@@ -702,7 +777,7 @@ test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec
     "magic-trims.decks": [{ id: "deck-stats", name: "Deck stats", text: "", deck, importedAt: 0 }],
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   await page.getByRole("button", { name: "Choisir un deck" }).click();
   await page.locator(".deck-table tbody tr", { hasText: "Deck stats" }).locator("td.deck-name").click();
   await page.getByTestId("onglet-stats").click();
@@ -737,6 +812,8 @@ test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas
   await expect(page.getByTestId("replays-locaux")).toContainText("Alice (Alice Commander)");
   await page.getByTestId("replay-local").first().click();
   await expect(page.getByTestId("replay")).toBeVisible();
+  // Un replay se regarde : aucune commande de jeu sur les panneaux des joueurs.
+  await expect(page.getByRole("button", { name: "aider" })).toHaveCount(0);
   const position = page.getByTestId("replay-position");
   await expect(position).toHaveAttribute("data-total", String(journal.actions.filter((a) => a.refused === undefined).length));
   await expect(position).toHaveAttribute("data-etape", "0");
@@ -821,7 +898,7 @@ test("salon : table « préconstruit aléatoire pour tous », tranche choisie av
     "magic-trims.selectedDeck": "deck-perso",
   });
   const { page } = appli;
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   const choixDecks = page.getByTestId("choix-decks-table");
   await expect(choixDecks).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Ajouter un bot").selectOption("deck-perso");
@@ -883,7 +960,7 @@ test("salon Supervillain Rumble : une pioche de machinations est tirée pour cha
       Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `Machination ${i}`, typeLine: "Scheme", manaCost: "", manaValue: 0, colors: [], colorIdentity: [], keywords: [], oracleText: "When you set this scheme in motion, draw a card." })),
     );
   });
-  await page.getByTestId("nouvelle-partie").click();
+  await nouvellePartie(page);
   for (let n = 2; n <= 3; n++) {
     await page.getByLabel("Ajouter un bot").selectOption("deck-perso", { timeout: 20_000 });
     await expect(page.locator(".player-list li")).toHaveCount(n);
@@ -893,4 +970,140 @@ test("salon Supervillain Rumble : une pioche de machinations est tirée pour cha
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-supervillain-rumble.png" });
   await page.getByRole("button", { name: "Lancer la partie" }).click();
   await expect(page.getByTestId("pioche-machinations")).toHaveCount(3, { timeout: 20_000 });
+});
+
+test("accueil sans deck : les préconstruits sont montrés, leur bouton visible sans défiler de côté", async () => {
+  appli = await lancerAccueil({});
+  const { page } = appli;
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await ouvrirDecks(page);
+  await expect(page.getByRole("tab", { name: /Préconstruits officiels/ })).toHaveAttribute("aria-selected", "true");
+  const bouton = page.locator(".deck-table td.deck-actions").first();
+  await expect(bouton).toBeVisible();
+  const droite = await bouton.evaluate((e) => [e.getBoundingClientRect().right, e.closest(".deck-table-wrap")!.getBoundingClientRect().right]);
+  expect(droite[0]!).toBeLessThanOrEqual(droite[1]! + 1);
+  // Un choix d'onglet du joueur est gardé.
+  await page.getByRole("tab", { name: /Mes decks importés/ }).click();
+  await expect(page.getByText("Aucun deck pour l'instant.")).toBeVisible();
+});
+
+test("salon : un deck enregistré après l'entrée apparaît dans la liste et pour les bots", async () => {
+  appli = await lancerAccueil({});
+  const { page } = appli;
+  await nouvellePartie(page);
+  const bots = page.getByLabel("Ajouter un bot", { exact: true });
+  await expect(bots.locator("option")).toHaveText(["Ajouter un bot avec le deck…", "🎲 Un préconstruit au hasard"]);
+  await page.evaluate((deck) => {
+    localStorage.setItem("magic-trims.decks", JSON.stringify([{ id: "d-tard", name: "Deck arrivé tard", text: "", deck, importedAt: 0 }]));
+    (globalThis as unknown as { dispatchEvent(e: Event): void }).dispatchEvent(new Event("magic-trims:decks-synced"));
+  }, fakeDeck("Tard"));
+  await expect(bots.locator("option", { hasText: "Deck arrivé tard" })).toHaveCount(1);
+});
+
+test("double-clic sur une carte injouable maintenant : le refus s'affiche sans demander de choix, au-dessus de la main", async () => {
+  appli = await lancer(choixHorsTour());
+  const { page, ids } = appli;
+  await page.locator(`[data-instance-id="${ids.icone}"]`).dblclick();
+  const message = page.locator(".toast");
+  await expect(message).toHaveCount(1);
+  await expect(page.getByText("Type de créature choisi")).toHaveCount(0);
+  const bas = await message.evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(bas).toBeLessThanOrEqual(await page.locator(".hand").evaluate((e) => e.getBoundingClientRect().top));
+  // Répété, le message ne s'empile pas.
+  await page.locator(`[data-instance-id="${ids.icone}"]`).dblclick();
+  await expect(message).toHaveCount(1);
+});
+
+test("table à cinq dans une petite fenêtre : les quatre adversaires sur une rangée, piles et cartes visibles", async () => {
+  appli = await lancer(cinqJoueurs());
+  const { page } = appli;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const zones = page.locator(".player-area.compact");
+  await expect(zones).toHaveCount(4);
+  const boites = await zones.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+  expect(new Set(boites.map(Math.round)).size).toBe(1);
+  await expect
+    .poll(() =>
+      zones.first().evaluate((zone) => {
+        const bas = zone.getBoundingClientRect().bottom;
+        const cartes = [...zone.querySelectorAll('.battlefield [data-testid="carte"]')].map((c) => c.getBoundingClientRect());
+        return cartes.filter((c) => c.bottom <= bas).length;
+      }),
+    )
+    .toBeGreaterThanOrEqual(8);
+  expect((await zones.first().locator(".pile").first().boundingBox())!.height).toBeGreaterThan(40);
+  await page.screenshot({ path: "e2e-captures/table-a-cinq.png" });
+});
+
+test("main trop pleine en fin de tour : le bouton 1 dit de défausser au lieu d'échouer, puis la touche 1 valide", async () => {
+  appli = await lancer(mainTropPleine());
+  const { page } = appli;
+  await expect(page.getByText("à défausser (0/2)")).toBeVisible();
+  const passer = page.getByTestId("touche-1");
+  await page.screenshot({ path: "e2e-captures/main-trop-pleine.png" });
+  await expect(passer).toBeDisabled();
+  await expect(passer).toContainText("Défausse d'abord 2 cartes");
+  const cartes = page.locator('.hand [data-testid="carte"]');
+  await cartes.nth(0).click();
+  await cartes.nth(1).click();
+  await page.keyboard.press("1");
+  await expect(cartes).toHaveCount(7);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("Partie libre : un bot reçoit un préconstruit au hasard, même sans aucun deck enregistré", async () => {
+  appli = await lancerAccueil({});
+  const { page, app } = appli;
+  await app.evaluate(({ ipcMain }, deck) => {
+    ipcMain.removeHandler("deck:import");
+    ipcMain.handle("deck:import", () => ({ deck, unresolved: [], issues: [] }));
+  }, fakeDeck("Hasard"));
+  await nouvellePartie(page);
+  await page.getByLabel("Ajouter un bot", { exact: true }).selectOption({ label: "🎲 Un préconstruit au hasard" });
+  await expect(page.locator(".player-list li")).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator(".player-list li").nth(1)).toContainText("Hasard");
+  await page.screenshot({ path: "e2e-captures/bot-au-hasard.png" });
+  // Le deck du bot n'est pas ajouté à ceux du joueur.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]"))).toHaveLength(0);
+});
+
+test("sort à {X} : la fenêtre nomme la carte, accepte X = 0 et refuse un nombre négatif en français", async () => {
+  appli = await lancer(creatureEnX());
+  const { page, ids } = appli;
+  await page.locator(`[data-instance-id="${ids.sort}"]`).dblclick();
+  const fenetre = page.locator(".modal", { hasText: "Hydre d'essai : valeur de X" });
+  const champ = fenetre.locator("input");
+  await champ.fill("-1");
+  await expect(fenetre).toContainText("Un nombre entier, au moins 0.");
+  await expect(fenetre.getByRole("button", { name: "OK" })).toBeDisabled();
+  await champ.fill("0");
+  await page.screenshot({ path: "e2e-captures/valeur-de-x.png" });
+  await champ.press("Enter");
+  await expect(fenetre).toHaveCount(0);
+  await expect(page.locator(`.hand [data-instance-id="${ids.sort}"]`)).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("« you may sacrifice a creature » : après « Oui », la question s'efface pour laisser cliquer la créature ; « Annuler » reste accessible journal fermé", async () => {
+  appli = await lancer(sacrificeFacultatif());
+  const { page, ids } = appli;
+  const passer = page.getByRole("button", { name: /Passer/ }).first();
+  const question = page.locator(".choice-dock .targeting-banner", { hasText: "Autel du caveau" });
+  const bandeau = page.locator(".table-main > .targeting-banner", { hasText: "à sacrifier" });
+  await page.getByTestId("bouton-journal").click();
+  await expect(page.locator(".table.log-closed")).toHaveCount(1);
+  await passer.click();
+  await expect(page.locator(".center-stack")).toBeVisible();
+  await passer.click();
+  await question.getByRole("button", { name: "Oui" }).click();
+  await expect(bandeau).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await page.screenshot({ path: "e2e-captures/sacrifice-facultatif.png" });
+  // Clic réel : Playwright échoue si un autre élément (la languette du journal) couvre le bouton.
+  await bandeau.getByRole("button", { name: "Annuler" }).click({ timeout: 5000 });
+  await question.getByRole("button", { name: "Oui" }).click();
+  await page.locator(`[data-instance-id="${ids.ours}"]`).first().click({ timeout: 5000 });
+  await expect(question).toHaveCount(0);
+  await expect(bandeau).toHaveCount(0);
+  await expect(page.locator(".player-area", { hasText: "Alice" }).last()).toContainText("Cimetière 1");
 });

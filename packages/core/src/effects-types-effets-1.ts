@@ -76,7 +76,7 @@ export type EffectPart1 =
    * « Target player discards a card », « Each opponent discards two cards », « that player discards a card at random » :
    * chaque joueur concerné choisit dans sa main (701.9b), sauf au hasard.
    */
-  | { type: "discardPlayers"; who: Who; count: number; /** Mind Sludge : « discards a card for each Swamp you control », Mind Twist : « discards X cards at random » : quantité lue avant le choix (`count` est alors ignoré, `lisibleAvantEffets`). */ countAmount?: Amount; /** Your Nightmares Are Delicious : « who has more than five cards in hand discards cards equal to the difference » (`count` est alors ignoré). */ downTo?: number; random?: boolean; /** Karn Liberated : « exiles a card from their hand » (exil choisi par le joueur, pas une défausse) ; `orPermanent` : Nicol Bolas, « … or a permanent they control ». */ exile?: boolean; orPermanent?: boolean; /** Plaguecrafter : « Each player who can't discards a card » : seulement les joueurs qui n'avaient aucun permanent à sacrifier pour le `sacrificeMany` précédent. */ ifCantSacrifice?: boolean }
+  | { type: "discardPlayers"; who: Who; count: number; /** Lord Xander : « discards half the cards in their hand, rounded down » : la moitié de la main de chaque joueur, à la place de `count` (107.1a). */ moitie?: "up" | "down"; /** Mind Sludge : « discards a card for each Swamp you control », Mind Twist : « discards X cards at random » : quantité lue avant le choix (`count` est alors ignoré, `lisibleAvantEffets`). */ countAmount?: Amount; /** Your Nightmares Are Delicious : « who has more than five cards in hand discards cards equal to the difference » (`count` est alors ignoré). */ downTo?: number; random?: boolean; /** Karn Liberated : « exiles a card from their hand » (exil choisi par le joueur, pas une défausse) ; `orPermanent` : Nicol Bolas, « … or a permanent they control ». */ exile?: boolean; orPermanent?: boolean; /** Plaguecrafter : « Each player who can't discards a card » : seulement les joueurs qui n'avaient aucun permanent à sacrifier pour le `sacrificeMany` précédent. */ ifCantSacrifice?: boolean }
   /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
   /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
   | { type: "ringTempts" }
@@ -181,7 +181,7 @@ export type EffectPart1 =
    * Replicating Ring : « create eight colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of any color." » :
    * un jeton d'artefact (non créature) défini par son nom et son texte ; `snow` : supertype neige.
    */
-  | { type: "customArtifactToken"; name: string; count: Amount; text: string; snow?: boolean; /** Roxanne : « create a tapped … token » */ tapped?: boolean }
+  | { type: "customArtifactToken"; name: string; count: Amount; text: string; snow?: boolean; /** Roxanne : « create a tapped … token » */ tapped?: boolean; /** Tamiyo's Notebook : « a legendary colorless Book artifact token ». */ legendary?: boolean; subtype?: string }
   | { type: "playFromGraveyard"; target: number }
   /** Jorn (Kaldring) : « You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped » (permission jusqu'à la fin du tour, coût normal ; `tapped` : arrive engagé). */
   | { type: "playFromGraveyardTurn"; target: number; tapped?: boolean }

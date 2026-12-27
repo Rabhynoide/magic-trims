@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useEchap } from "../../components/useEchap";
+import { useAttendus } from "./attendus";
 import { combatDamageStep, isArchenemy, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
@@ -7,7 +9,8 @@ import { MusicSettings } from "../../components/MusicSettings";
 import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
-import { act, hasPriority } from "./utils";
+import { questionAbandon, questionQuitterPartie } from "../../sortie";
+import { act, hasPriority, sameSide } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
 import { CoinFlip, DieRoll, PlanarDieRoll } from "../../components/DieRoll";
@@ -69,8 +72,9 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
   const { view } = props;
   const meState = view.players[view.viewerId];
   const stops = meState ? priorityStopsOf(meState) : [];
-  const active = view.players[view.turn.activePlayerId];
-  const mine = view.turn.activePlayerId === view.viewerId;
+  // Tours partagés (Géant à deux têtes) : c'est aussi le tour du coéquipier.
+  const mine = sameSide(view, view.turn.activePlayerId, view.viewerId);
+  const actifs = view.turnOrder.filter((id) => id !== view.viewerId && sameSide(view, view.turn.activePlayerId, id)).map((id) => view.players[id]?.name ?? "?");
   const event = useTableEvent(view);
   const order = TURN_PHASES.flatMap((p) => p.steps);
   const currentIndex = order.indexOf(view.turn.step);
@@ -80,7 +84,7 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
       <span className="turn-band-owner">
         <strong>Tour {view.turn.number}</strong>
         <small>
-          {mine ? "À toi" : (active?.name ?? "?")}
+          {mine ? ["À toi", ...actifs].join(" et ") : actifs.join(" et ")}
           {view.dayNight && (
             <span
               className="dayNight-chip"
@@ -204,9 +208,31 @@ function KeyButton(props: { touche: string; label: string; title: string; primar
 
 /** Réglages du client (engrenage) : ils ne concernent que ce joueur. */
 function GearMenu() {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const [ouvert, setOuvert] = useState(false);
+  // Le panneau couvre le champ de bataille : un clic ailleurs ou Échap le referme.
+  const fermer = () => setOuvert(false);
+  useEchap(fermer, ouvert);
+  useEffect(() => {
+    if (!ouvert) return;
+    const clic = (e: MouseEvent) => {
+      if (!menu.current?.contains(e.target as Node)) fermer();
+    };
+    window.addEventListener("mousedown", clic, true);
+    return () => window.removeEventListener("mousedown", clic, true);
+  }, [ouvert]);
   return (
-    <details className="gear-menu">
-      <summary title="Réglages" aria-label="Réglages" data-testid="engrenage">
+    <details className="gear-menu" ref={menu} open={ouvert}>
+      <summary
+        title="Réglages"
+        aria-label="Réglages"
+        data-testid="engrenage"
+        onClick={(e) => {
+          // Ouverture décidée ici : l'événement « toggle » arrive en retard, un Échap immédiat serait perdu.
+          e.preventDefault();
+          setOuvert(!ouvert);
+        }}
+      >
         ⚙
       </summary>
       <div className="gear-list">
@@ -235,12 +261,15 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   const canAuto = !choosing && !me.hasConceded;
   const auto = me.autoPass && me.autoPass.turn === view.turn.number ? me.autoPass.mode : null;
   const setAuto = (mode: AutoPassMode | null) => void act({ type: "setAutoPass", mode });
+  // Nettoyage : le tour ne passe pas avant la défausse (choisie dans la main).
+  const aDefausser = me.handSizeDiscards ?? 0;
+  const attendus = useAttendus(view);
   // Touche 1 : passer la priorité si on l'a, sinon étape suivante.
   const advance = view.priority
     ? myPriority
       ? () => void act({ type: "passPriority" })
       : null
-    : props.isActive && !choosing
+    : props.isActive && !choosing && aDefausser === 0
       ? () => void act({ type: "nextStep" })
       : null;
   const okLabel = view.priority
@@ -251,7 +280,11 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       : view.stack.length > 0
         ? `Priorité : ${view.players[view.priority.playerId]!.name}`
         : `${view.players[view.priority.playerId]!.name} peut répondre…`
-    : "OK / Passer";
+    : aDefausser > 0
+      ? `Défausse d'abord ${aDefausser} carte${aDefausser > 1 ? "s" : ""}`
+      : !advance && attendus.length > 0
+        ? `Attend ${attendus.map((id) => view.players[id]?.name ?? "?").join(", ")}`
+        : "OK / Passer";
   const okTitle = view.priority
     ? view.stack.length > 0
       ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
@@ -286,7 +319,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, canAuto, auto]);
+  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, aDefausser, canAuto, auto]);
 
   if (view.outcome.winners) {
     return (
@@ -294,7 +327,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         <GearMenu />
         <span className="spacer" />
         <BugReportButton className="" />
-        <QuitButton />
+        <QuitButton finie={view.outcome.winners !== null} />
       </div>
     );
   }
@@ -329,33 +362,30 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       )}
       <span className="spacer" />
       <BugReportButton className="" />
-      <button
-        className="danger"
-        onClick={() => {
-          if (!me.hasConceded && confirm("Abandonner la partie ?")) void act({ type: "concede" });
-        }}
-      >
-        Abandonner
-      </button>
-      <QuitButton />
+      {/* Éliminé ou partie finie : plus rien à abandonner. */}
+      {!me.hasConceded && !view.outcome.eliminated[view.viewerId] && !view.outcome.winners && (
+        <button
+          className="danger"
+          onClick={() => {
+            if (confirm(questionAbandon(session.state.lobby?.config.campagne === true))) void act({ type: "concede" });
+          }}
+        >
+          Abandonner
+        </button>
+      )}
+      <QuitButton finie={view.outcome.winners !== null} />
     </div>
   );
 }
 
-/** Quitter la table (aussi possible une fois la partie terminée). */
-function QuitButton() {
+/** Quitter la table (aussi possible une fois la partie terminée, sans question). */
+function QuitButton(props: { finie: boolean }) {
   return (
     <button
       onClick={() => {
-        const host = session.state.isHost;
-        if (
-          confirm(
-            host
-              ? "Quitter fermera la partie pour tout le monde (elle reste sauvegardée). Continuer ?"
-              : "Quitter la partie ? Tu pourras la rejoindre avec le même code.",
-          )
-        )
-          session.leave();
+        const { onlineTableId, lobby } = session.state;
+        const question = questionQuitterPartie({ enLigne: onlineTableId !== null, campagne: lobby?.config.campagne === true, finie: props.finie });
+        if (question === null || confirm(question)) session.leave();
       }}
     >
       Quitter

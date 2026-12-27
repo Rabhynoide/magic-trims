@@ -1,0 +1,4410 @@
+{
+ "lot": "haldan-pako-1",
+ "titre": "Deck Haldan & Pako, lot 1",
+ "moteur": 277,
+ "cartes": [
+  {
+   "carte": {
+    "id": "f17d2792-b075-4c47-ad38-e7a7eaee5f8c",
+    "oracleId": "172a8f58-c420-4497-b962-c5853f923667",
+    "name": "Aerid Konstrari",
+    "manaCost": "{1}{R}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Elder Sphinx",
+    "oracleText": "Flying\nWhen Aerid Konstrari enters or dies, create a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")\n{6}: Create a Heartwood token. Then Aerid Konstrari gets +X/+0 until end of turn, where X is the number of artifacts you control.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "121",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Aerid Konstrari enters, create a Heartwood token.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Heartwood",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Aerid Konstrari dies, create a Heartwood token.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Heartwood",
+          "count": 1,
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{6}: Create a Heartwood token. Then Aerid Konstrari gets +X/+0 until end of turn, where X is the number of artifacts you control.",
+       "costText": "{6}",
+       "cost": {
+        "mana": "{6}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "namedToken",
+          "name": "Heartwood",
+          "count": 1,
+          "tapped": false
+         },
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [],
+          "x": {
+           "amount": {
+            "perPermanent": {
+             "types": [
+              "artifact"
+             ],
+             "notTypes": [],
+             "controller": "you"
+            }
+           },
+           "power": true,
+           "toughness": false
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f50448e9-afe4-4d4e-b027-bbb855f17aeb",
+    "oracleId": "b2142d8b-ea53-443e-bd60-9e70d9da9bd7",
+    "name": "Agent of the Shadow Thieves",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Legendary Enchantment — Background",
+    "oracleText": "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, put a +1/+1 counter on this creature. It gains deathtouch and indestructible until end of turn.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "108",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "commander": true,
+         "owned": true,
+         "whose": "all"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "Whenever ~ attacks a player, if no opponent has more life than that player, put a +1/+1 counter on ~. It gains deathtouch and indestructible until end of turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e10ad2c6-b401-4a4e-bdce-705e2b87f492",
+    "oracleId": "61473d8e-45f1-4753-918d-04918a466031",
+    "name": "Alchor's Tomb",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "{2}, {T}: Target permanent you control becomes the color of your choice. (This effect lasts indefinitely.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me4",
+    "collectorNumber": "178",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}: Target permanent you control becomes the color of your choice.",
+       "costText": "{2}, {T}",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "permanent que tu contrôles",
+          "permanent": {
+           "types": [],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [],
+          "auChoix": true,
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c8ccb5d0-735b-443f-addd-8b70f5f2c60d",
+    "oracleId": "598a7347-b772-4839-a02f-b930076c1354",
+    "name": "Ancient Kavu",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Kavu",
+    "oracleText": "{2}: This creature becomes colorless until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "136",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}: This creature becomes colorless until end of turn.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": []
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "bfd6c695-1944-4bb0-a701-0daf47cdbcb4",
+    "oracleId": "4d74c735-8035-4c42-bfb1-1bc97e5bdd9a",
+    "name": "Aurora Griffin",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Griffin",
+    "oracleText": "Flying\n{W}: Target permanent becomes white until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "2",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{W}: Target permanent becomes white until end of turn.",
+       "costText": "{W}",
+       "cost": {
+        "mana": "{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "permanent",
+          "permanent": {
+           "types": [],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [
+           "W"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "cabf35d5-de8a-4d9d-be59-7ad7039873c6",
+    "oracleId": "a298b2aa-02e3-422a-8804-861fd6bb1068",
+    "name": "Blazing Blade Askari",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.)\n{2}: This creature becomes colorless until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flanking"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsp",
+    "collectorNumber": "146",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Flanking",
+       "condition": {
+        "on": "becomesBlockedBy",
+        "withoutKeyword": "flanking"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpEvent",
+          "power": -1,
+          "toughness": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{2}: This creature becomes colorless until end of turn.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": []
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "771808d9-d0c8-418b-ab6c-1ae6fc07ca20",
+    "oracleId": "a4b66fb3-16ea-4bf1-bce3-6df872e8883b",
+    "name": "Blitzball Stadium",
+    "manaCost": "{X}{U}",
+    "manaValue": 1,
+    "typeLine": "Artifact",
+    "oracleText": "When this artifact enters, support X. (Put a +1/+1 counter on each of up to X target creatures.)\nGo for the Goal! — {3}, {T}: Until end of turn, target creature gains \"Whenever this creature deals combat damage to a player, draw a card for each kind of counter on it\" and it can't be blocked this turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Support",
+     "Go for the Goal!"
+    ],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "34",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this artifact enters, support X.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "autre créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "another": true,
+          "anyNumber": true,
+          "distinct": true,
+          "maxX": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1,
+          "each": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Go for the Goal! — {3}, {T}: Until end of turn, target creature gains \"Whenever this creature deals combat damage to a player, draw a card for each kind of counter on it\" and it can't be blocked this turn.",
+       "costText": "{3}, {T}",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "grantTrigger",
+          "target": 0,
+          "text": "Whenever ~ deals combat damage to a player, draw a card for each kind of counter on it."
+         },
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't be blocked"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "fcad32aa-2ce1-402d-a9d8-ad5c81fe4c5b",
+    "oracleId": "7cdcfbdf-5ec7-451b-8c96-f19d75a4d76c",
+    "name": "Caldera Kavu",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Kavu",
+    "oracleText": "{1}{B}: This creature gets +1/+1 until end of turn.\n{G}: This creature becomes the color of your choice until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "58",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{B}: This creature gets +1/+1 until end of turn.",
+       "costText": "{1}{B}",
+       "cost": {
+        "mana": "{1}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 1,
+          "toughness": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{G}: This creature becomes the color of your choice until end of turn.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": [],
+          "auChoix": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d6bb237c-4e39-4879-90b4-2f507a90d3d7",
+    "oracleId": "cba6563e-96e5-4cd3-bddf-0cf1368f9e15",
+    "name": "Cartouche of Strength",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura Cartouche",
+    "oracleText": "Enchant creature you control\nWhen this Aura enters, you may have enchanted creature fight target creature an opponent controls. (Each deals damage equal to its power to the other.)\nEnchanted creature gets +1/+1 and has trample.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "akh",
+    "collectorNumber": "158",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, you may have enchanted creature fight target creature an opponent controls.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fightSelf",
+          "attached": true,
+          "b": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "trample"
+       ],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0dca4f46-0aad-484f-b4ea-ed61a4fc1a89",
+    "oracleId": "a6605c50-558e-417c-8c75-6c45b06d6e13",
+    "name": "Cerulean Wisps",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target creature becomes blue until end of turn. Untap that creature.\nDraw a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "31",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "changerCouleur",
+       "target": 0,
+       "colors": [
+        "U"
+       ]
+      },
+      {
+       "type": "untapTarget",
+       "target": 0
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "87003295-fd7c-489a-b724-b76eef187b57",
+    "oracleId": "4771f50c-0844-4d3a-90ea-406d65ebccfa",
+    "name": "Cloudchaser Kestrel",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\nWhen this creature enters, destroy target enchantment.\n{W}: Target permanent becomes white until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsp",
+    "collectorNumber": "10",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, destroy target enchantment.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "enchantement",
+          "permanent": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{W}: Target permanent becomes white until end of turn.",
+       "costText": "{W}",
+       "cost": {
+        "mana": "{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "permanent",
+          "permanent": {
+           "types": [],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [
+           "W"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "5865f0f1-28a6-49ac-b61e-135845075d1f",
+    "oracleId": "24cd8f54-c1d4-4040-93bf-a7b9b719ac30",
+    "name": "Consuming Tide",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player chooses a nonland permanent they control. Return all nonland permanents not chosen this way to their owners' hands. Then you draw a card for each opponent who has more cards in their hand than you.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vow",
+    "collectorNumber": "53",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "sacrificeKeep",
+       "who": "all",
+       "pool": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ],
+        "controller": "you"
+       },
+       "groups": [
+        {
+         "filter": {
+          "types": [],
+          "notTypes": [
+           "land"
+          ],
+          "controller": "you"
+         },
+         "count": 1
+        }
+       ],
+       "bounce": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": {
+        "q": {
+         "opponentsMoreCards": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0f4a7c01-95ca-43bf-bc53-875cfb4bffa1",
+    "oracleId": "55281479-9d30-4f3e-afd0-66b0df5de68c",
+    "name": "Dire-Strain Rampage",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target artifact, enchantment, or land. If a land was destroyed this way, its controller may search their library for up to two basic land cards, put them onto the battlefield tapped, then shuffle. Otherwise, its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.\nFlashback {3}{R}{G}",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Flashback"
+    ],
+    "commanderLegality": "legal",
+    "set": "mid",
+    "collectorNumber": "219",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou enchantement ou terrain",
+       "permanent": {
+        "types": [
+         "artifact",
+         "enchantment",
+         "land"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      },
+      {
+       "type": "topSearch",
+       "who": {
+        "controllerOf": 0
+       },
+       "zones": [
+        "library"
+       ],
+       "may": true,
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "basic",
+            "land"
+           ]
+          }
+         ],
+         "max": 2
+        }
+       ],
+       "ifThisWay": {
+        "from": "battlefield",
+        "destroyed": true,
+        "types": [
+         "Land"
+        ]
+       }
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "battlefield",
+       "tapped": true,
+       "ifThisWay": {
+        "from": "battlefield",
+        "destroyed": true,
+        "types": [
+         "Land"
+        ]
+       }
+      },
+      {
+       "type": "topShuffle",
+       "ifThisWay": {
+        "from": "battlefield",
+        "destroyed": true,
+        "types": [
+         "Land"
+        ]
+       }
+      },
+      {
+       "type": "search",
+       "may": true,
+       "types": [
+        "land"
+       ],
+       "to": "battlefield",
+       "reveal": true,
+       "who": {
+        "controllerOf": 0
+       },
+       "basic": true,
+       "tapped": true,
+       "ifThisWay": {
+        "from": "battlefield",
+        "destroyed": true,
+        "types": [
+         "Land"
+        ],
+        "aucune": true
+       }
+      },
+      {
+       "type": "shuffle",
+       "who": {
+        "controllerOf": 0
+       },
+       "ifThisWay": {
+        "from": "battlefield",
+        "destroyed": true,
+        "types": [
+         "Land"
+        ],
+        "aucune": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6d82d9b7-4b1c-447c-8044-9e114604017e",
+    "oracleId": "9c9579c5-7edf-41ca-8595-713ca9245576",
+    "name": "Distorting Lens",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "{T}: Target permanent becomes the color of your choice until end of turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "8ed",
+    "collectorNumber": "299",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target permanent becomes the color of your choice until end of turn.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "permanent",
+          "permanent": {
+           "types": [],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [],
+          "auChoix": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8dd4f686-79e3-4067-81f9-7fae0c25dc8f",
+    "oracleId": "c5829bff-9687-42b2-8bba-1f036e592cdd",
+    "name": "Fylamarid",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Squid Beast",
+    "oracleText": "Flying\nThis creature can't be blocked by blue creatures.\n{U}: Target creature becomes blue until end of turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmp",
+    "collectorNumber": "64",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}: Target creature becomes blue until end of turn.",
+       "costText": "{U}",
+       "cost": {
+        "mana": "{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [
+           "U"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "cantBeBlocked",
+       "by": {
+        "match": {
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "all",
+          "colors": [
+           "U"
+          ]
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "14ce909d-a53e-4711-a9fd-b110433d460f",
+    "oracleId": "7af1d7f9-058a-4ccb-96b7-fc391b615c09",
+    "name": "Grand Architect",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Vedalken Artificer",
+    "oracleText": "Other blue creatures you control get +1/+1.\n{U}: Target artifact creature becomes blue until end of turn.\nTap an untapped blue creature you control: Add {C}{C}. Spend this mana only to cast artifact spells or activate abilities of artifacts.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "2xm",
+    "collectorNumber": "53",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}: Target artifact creature becomes blue until end of turn.",
+       "costText": "{U}",
+       "cost": {
+        "mana": "{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact créature",
+          "permanent": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [],
+           "alsoTypes": [
+            "creature"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [
+           "U"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "Tap an untapped blue creature you control: Add {C}{C}. Spend this mana only to cast artifact spells or activate abilities of artifacts.",
+       "costText": "Tap an untapped blue creature you control",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 1,
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "colors": [
+           "U"
+          ],
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mana",
+          "mana": [
+           "C",
+           "C"
+          ],
+          "restrict": {
+           "subtype": "Artifact",
+           "abilities": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": true,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you",
+         "others": true,
+         "colors": [
+          "U"
+         ]
+        }
+       ],
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "abe5cc84-db39-4f64-b877-599880a8729a",
+    "oracleId": "aceac269-5100-428a-a4a3-bac57031e30b",
+    "name": "Guild Artisan",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Legendary Enchantment — Background",
+    "oracleText": "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, you create two Treasure tokens.\" (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "179",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "commander": true,
+         "owned": true,
+         "whose": "all"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "Whenever ~ attacks a player, if no opponent has more life than that player, you create two Treasure tokens."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "16a86a35-f7e5-434d-bf44-61ae7cb0f98b",
+    "oracleId": "6a0b78fb-3838-47d9-8d1a-b6b0c0e8927d",
+    "name": "Haldan, Avid Arcanist",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Partner with Pako, Arcane Retriever (When this creature enters, target player may put Pako into their hand from their library, then shuffle.)\nYou may play lands and cast noncreature spells from among cards you exiled that have fetch counters on them, and you may spend mana as though it were mana of any color to cast those spells.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Partner with",
+     "Partner"
+    ],
+    "commanderLegality": "legal",
+    "set": "c20",
+    "collectorNumber": "2",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Partner with Pako, Arcane Retriever",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "search",
+          "types": [],
+          "to": "hand",
+          "reveal": true,
+          "who": {
+           "target": 0
+          },
+          "names": [
+           "Pako, Arcane Retriever"
+          ]
+         },
+         {
+          "type": "shuffle",
+          "who": {
+           "target": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "castExiledCounter",
+       "counter": "fetch",
+       "snowAnyColor": false,
+       "exiledByYou": true,
+       "lands": true,
+       "nonCreature": true,
+       "anyColor": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "44498893-3ff8-4d1e-abdf-4579e0c67020",
+    "oracleId": "d0a33e9b-dc1e-4643-b179-851f3c71a99d",
+    "name": "Hardy Outlander",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Legendary Enchantment — Background",
+    "oracleText": "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, another target creature you control gets +X/+X until end of turn, where X is this creature's power.\"",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "235",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "commander": true,
+         "owned": true,
+         "whose": "all"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "Whenever ~ attacks a player, if no opponent has more life than that player, another target creature you control gets +X/+X until end of turn, where X is ~'s power."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "910a1f41-17fd-4ab0-9597-7151e79dc760",
+    "oracleId": "c8b3a070-408e-4a8f-8597-6476eeec0a5f",
+    "name": "Heartwood Crafter // Soul Tether",
+    "manaCost": "{G} // {2}{R/G}",
+    "manaValue": 1,
+    "typeLine": "Creature — Elf Artificer // Sorcery",
+    "oracleText": "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n{T}: Add {C}. This mana can't be spent to cast spells from your hand.\n//\nCreate a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Prepared"
+    ],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "105",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1",
+    "faces": [
+     {
+      "name": "Heartwood Crafter",
+      "manaCost": "{G}",
+      "typeLine": "Creature — Elf Artificer",
+      "oracleText": "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n{T}: Add {C}. This mana can't be spent to cast spells from your hand.",
+      "power": "1",
+      "toughness": "1",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630",
+       "normal": "https://cards.scryfall.io/normal/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630",
+       "large": "https://cards.scryfall.io/large/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630"
+      }
+     },
+     {
+      "name": "Soul Tether",
+      "manaCost": "{2}{R/G}",
+      "typeLine": "Sorcery",
+      "oracleText": "Create a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630",
+       "normal": "https://cards.scryfall.io/normal/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630",
+       "large": "https://cards.scryfall.io/large/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/9/1/910a1f41-17fd-4ab0-9597-7151e79dc760.jpg?1789127630"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersPrepared"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "namedToken",
+       "name": "Heartwood",
+       "count": 1,
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f16e029c-cf98-4c98-b394-923247579ee5",
+    "oracleId": "2447f1f4-3569-4afb-a119-2ad9778eaf39",
+    "name": "Horobi's Whisper",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "If you control a Swamp, destroy target nonblack creature.\nSplice onto Arcane—Exile four cards from your graveyard. (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Splice"
+    ],
+    "commanderLegality": "legal",
+    "set": "mma",
+    "collectorNumber": "88",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature non-noire",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "notColors": [
+         "B"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0,
+       "ifControls": {
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "subtype": "Swamp",
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f726437b-a41a-4ee9-b0ee-e09327508615",
+    "oracleId": "82c583ab-8158-4074-a3ff-b7a05ecc8ab1",
+    "name": "Kavu Chameleon",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Kavu",
+    "oracleText": "This spell can't be countered.\n{G}: This creature becomes the color of your choice until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "191",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}: This creature becomes the color of your choice until end of turn.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": [],
+          "auChoix": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "42e28bd2-486b-45d4-8840-6e33c19c2d57",
+    "oracleId": "bad2e3b2-ad47-4e17-b35e-0fcc13e82937",
+    "name": "Konstrari Improviser // Soul Tether",
+    "manaCost": "{1}{R/G} // {2}{R/G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Artificer // Sorcery",
+    "oracleText": "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n//\nCreate a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Prepared"
+    ],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "139",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2",
+    "faces": [
+     {
+      "name": "Konstrari Improviser",
+      "manaCost": "{1}{R/G}",
+      "typeLine": "Creature — Human Artificer",
+      "oracleText": "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)",
+      "power": "2",
+      "toughness": "2",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881",
+       "normal": "https://cards.scryfall.io/normal/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881",
+       "large": "https://cards.scryfall.io/large/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881"
+      }
+     },
+     {
+      "name": "Soul Tether",
+      "manaCost": "{2}{R/G}",
+      "typeLine": "Sorcery",
+      "oracleText": "Create a Heartwood token. (It's a red and green artifact with \"{T}: Add {R} or {G}.\")",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881",
+       "normal": "https://cards.scryfall.io/normal/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881",
+       "large": "https://cards.scryfall.io/large/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/2/42e28bd2-486b-45d4-8840-6e33c19c2d57.jpg?1789556881"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersPrepared"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "namedToken",
+       "name": "Heartwood",
+       "count": 1,
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7d4ed521-eff6-4bdd-939d-8304b26ad256",
+    "oracleId": "0ad48edf-49e2-4f3a-b50e-11231a616752",
+    "name": "Last Night Together",
+    "manaCost": "{3}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose two target creatures. Untap them. Put two +1/+1 counters on each of them. They gain vigilance, indestructible, and haste until end of turn. After this main phase, there is an additional combat phase. Only the chosen creatures can attack during that combat phase.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "who",
+    "collectorNumber": "140",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true
+      },
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "untapTarget",
+       "target": 0,
+       "each": true
+      },
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 2,
+       "each": true
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "vigilance",
+        "indestructible",
+        "haste"
+       ],
+       "each": true
+      },
+      {
+       "type": "extraPhases",
+       "phases": [
+        "combat"
+       ],
+       "during": "main",
+       "onlyTargetsFrom": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6308dc62-d945-4761-aa4c-ef8e9271e901",
+    "oracleId": "3a024389-91a1-460c-b4e8-3f212d2b8400",
+    "name": "Lost in the Maze",
+    "manaCost": "{X}{U}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "Flash\nWhen this enchantment enters, tap X target creatures. Put a stun counter on each of those creatures you don't control. (If a permanent with a stun counter would become untapped, remove one from it instead.)\nTapped creatures you control have hexproof.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "64",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, tap X target creatures. Put a stun counter on each of those creatures you don't control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "anyNumber": true,
+          "distinct": true,
+          "maxX": true,
+          "exactX": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "tap",
+          "target": 0,
+          "each": true
+         },
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "stun",
+          "count": 1,
+          "each": true,
+          "parmi": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you",
+         "tapped": true
+        }
+       ],
+       "keywords": [
+        "hexproof"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "53c08af4-b975-4d9d-baba-73e6727f2778",
+    "oracleId": "6f9bc0c6-1792-4771-a839-95a22d9c699a",
+    "name": "Meltstrider's Resolve",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature you control\nWhen this Aura enters, enchanted creature fights up to one target creature an opponent controls. (Each deals damage equal to its power to the other.)\nEnchanted creature gets +0/+2 and can't be blocked by more than one creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "199",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, enchanted creature fights up to one target creature an opponent controls.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fightSelf",
+          "attached": true,
+          "b": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "can't be blocked by more than one creature"
+       ],
+       "power": 0,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4fa9048d-1599-44a5-b4b2-45382c5b238d",
+    "oracleId": "6ab1bd6f-866b-4665-bd8b-627aafafb94d",
+    "name": "Metathran Transport",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Metathran",
+    "oracleText": "Flying\nThis creature can't be blocked by blue creatures.\n{U}: Target creature becomes blue until end of turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "62",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}: Target creature becomes blue until end of turn.",
+       "costText": "{U}",
+       "cost": {
+        "mana": "{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [
+           "U"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "cantBeBlocked",
+       "by": {
+        "match": {
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "all",
+          "colors": [
+           "U"
+          ]
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "509bf254-8a2b-4dfa-9ae5-386321b35e8b",
+    "oracleId": "19b5c94b-b4fa-41a9-b649-51c4e6f03602",
+    "name": "Might of the Meek",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gains trample until end of turn. It also gets +1/+0 until end of turn if you control a Mouse.\nDraw a card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "144",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "trample"
+       ]
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 1,
+       "toughness": 0,
+       "keywords": [],
+       "ifControls": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Mouse",
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bea1e2c4-1671-4322-b8ba-e4e1a879cf37",
+    "oracleId": "e4ecd56c-216d-4c3a-9dfa-09ae1be03e4f",
+    "name": "Niveous Wisps",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Target creature becomes white until end of turn. Tap that creature.\nDraw a card.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "15",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "changerCouleur",
+       "target": 0,
+       "colors": [
+        "W"
+       ]
+      },
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f37ef012-c566-4d16-acf8-6079244907be",
+    "oracleId": "6d819742-3d02-4d60-9b10-82caa49a9d49",
+    "name": "Novel Nunchaku",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "When this Equipment enters, attach it to target creature you control. When you do, equipped creature fights up to one target creature an opponent controls. (Each deals damage equal to its power to the other.)\nEquipped creature gets +1/+1 and has trample.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight",
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "127",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Equipment enters, attach it to target creature you control. When you do, equipped creature fights up to one target creature an opponent controls.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [
+            {
+             "label": "créature d'un adversaire",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "controller": "opponent"
+             },
+             "upTo": true
+            }
+           ],
+           "effects": [
+            {
+             "type": "fightSelf",
+             "attached": true,
+             "b": 0
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {3}",
+       "costText": "{3}",
+       "cost": {
+        "mana": "{3}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "trample"
+       ],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "295d828b-b2e7-41c7-afbc-5fb5f4eb242c",
+    "oracleId": "0d46a97a-b1d6-4bf3-b3ba-a5cdfd4c8bf5",
+    "name": "Pitiless Fists",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature you control\nWhen this Aura enters, enchanted creature fights up to one target creature an opponent controls. (Each deals damage equal to its power to the other.)\nEnchanted creature gets +2/+2.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "187",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, enchanted creature fights up to one target creature an opponent controls.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fightSelf",
+          "attached": true,
+          "b": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a196c21b-e9f5-4ae8-8a1e-668685ef4cf0",
+    "oracleId": "137e0ad2-e10a-4327-86a3-5ac7bc7fc469",
+    "name": "Raging Spirit",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "{2}: This creature becomes colorless until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "188",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}: This creature becomes colorless until end of turn.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": []
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "7e622ad2-473f-489e-b4cf-bbdcc44d0cde",
+    "oracleId": "79bf98c8-1169-477d-838e-2ebc0fa396dc",
+    "name": "Rainbow Crow",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Bird",
+    "oracleText": "Flying\n{1}: This creature becomes the color of your choice until end of turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "69",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}: This creature becomes the color of your choice until end of turn.",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": [],
+          "auChoix": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "71701c28-f113-4d38-8fd3-a19cd9749661",
+    "oracleId": "611bfaa6-b098-48d9-9e49-1e7dc8687f15",
+    "name": "Repulsive Mutation",
+    "manaCost": "{X}{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Put X +1/+1 counters on target creature you control. Then counter up to one target spell unless its controller pays mana equal to the greatest power among creatures you control.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "227",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       },
+       "upTo": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": "X"
+      },
+      {
+       "type": "counter",
+       "target": 1,
+       "unless": {
+        "payer": "targetController",
+        "manaPer": {
+         "amount": {
+          "q": {
+           "greatest": "power",
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           }
+          }
+         },
+         "each": 1
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "83456f8f-8a1a-403c-816b-25e454ba1edf",
+    "oracleId": "9d83a1d3-ef0f-4134-a38b-c992d396592b",
+    "name": "Roar of Challenge",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "All creatures able to block target creature this turn do so.\nFerocious — That creature gains indestructible until end of turn if you control a creature with power 4 or greater.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Ferocious"
+    ],
+    "commanderLegality": "legal",
+    "set": "ktk",
+    "collectorNumber": "145",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "all creatures able to block this creature do so"
+       ]
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "indestructible"
+       ],
+       "ifControls": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "minPower": 4,
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "35c56aff-1f0f-464a-b705-d67803e3d060",
+    "oracleId": "290faa28-450e-4797-9a8f-642d8af3f82a",
+    "name": "Run Away Together",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Choose two target creatures controlled by different players. Return those creatures to their owners' hands.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "67",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature (contrôleurs différents)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true,
+       "differentControllers": true
+      },
+      {
+       "label": "créature (contrôleurs différents)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "distinct": true,
+       "differentControllers": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0,
+       "fromIndex": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3c7f0a6d-4127-4ea4-be16-2ed6b263a3f3",
+    "oracleId": "779269f9-78c1-4e65-bafe-b6dea40a2b24",
+    "name": "Scrapbasket",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Scarecrow",
+    "oracleText": "{1}: This creature becomes all colors until end of turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "262",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}: This creature becomes all colors until end of turn.",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": [
+           "W",
+           "U",
+           "B",
+           "R",
+           "G"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "31e2ad37-73cf-4858-8a3a-fc1165cd21a7",
+    "oracleId": "9c0255ff-6579-4ce4-810d-01df9922ab33",
+    "name": "Sidequest: Play Blitzball // World Champion, Celestial Weapon",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment // Legendary Artifact — Equipment",
+    "oracleText": "At the beginning of combat on your turn, target creature you control gets +2/+0 until end of turn.\nAt the end of combat on your turn, if a player was dealt 6 or more combat damage this turn, transform this enchantment, then attach it to a creature you control.\n//\nDouble Overdrive — Equipped creature gets +2/+0 and has double strike.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Double Overdrive",
+     "Transform",
+     "Equip",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "158",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Sidequest: Play Blitzball",
+      "manaCost": "{2}{R}",
+      "typeLine": "Enchantment",
+      "oracleText": "At the beginning of combat on your turn, target creature you control gets +2/+0 until end of turn.\nAt the end of combat on your turn, if a player was dealt 6 or more combat damage this turn, transform this enchantment, then attach it to a creature you control.",
+      "colors": [
+       "R"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601",
+       "normal": "https://cards.scryfall.io/normal/front/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601",
+       "large": "https://cards.scryfall.io/large/front/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601"
+      }
+     },
+     {
+      "name": "World Champion, Celestial Weapon",
+      "manaCost": "",
+      "typeLine": "Legendary Artifact — Equipment",
+      "oracleText": "Double Overdrive — Equipped creature gets +2/+0 and has double strike.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+      "colors": [
+       "R"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601",
+       "normal": "https://cards.scryfall.io/normal/back/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601",
+       "large": "https://cards.scryfall.io/large/back/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/3/1/31e2ad37-73cf-4858-8a3a-fc1165cd21a7.jpg?1783906601"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, target creature you control gets +2/+0 until end of turn.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 2,
+          "toughness": 0,
+          "keywords": []
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "At the end of combat on your turn, if a player was dealt 6 or more combat damage this turn, transform this enchantment, then attach it to a creature you control.",
+       "condition": {
+        "on": "step",
+        "step": "endCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "transformSelf"
+         },
+         {
+          "type": "attachFoundToChosen",
+          "soi": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "player",
+          "whose": "someone",
+          "stat": "combatDamageTakenThisTurn",
+          "min": 6
+         }
+        }
+       ]
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Equip {3}",
+       "costText": "{3}",
+       "cost": {
+        "mana": "{3}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "double strike"
+       ],
+       "power": 2,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bbe20cc1-621a-4813-9bbb-ace006e173ff",
+    "oracleId": "3a487f20-6b1d-4be3-b51f-0c8f0a611601",
+    "name": "Sisay's Ingenuity",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature has \"{2}{U}: Target creature becomes the color of your choice until end of turn.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "33",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "{2}{U}: Target creature becomes the color of your choice until end of turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5b1b59cc-57c7-4be2-b9a3-c56703fe65f9",
+    "oracleId": "3913c7f2-86b7-4dd4-84a6-9bd4c1c66781",
+    "name": "Spiritmonger",
+    "manaCost": "{3}{B}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Whenever this creature deals damage to a creature, put a +1/+1 counter on this creature.\n{B}: Regenerate this creature.\n{G}: This creature becomes the color of your choice until end of turn.",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Regenerate"
+    ],
+    "commanderLegality": "legal",
+    "set": "plst",
+    "collectorNumber": "DMR-202",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals damage to a creature, put a +1/+1 counter on this creature.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "to": "creature"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{B}: Regenerate this creature.",
+       "costText": "{B}",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{G}: This creature becomes the color of your choice until end of turn.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "soi": true,
+          "colors": [],
+          "auChoix": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "152b7374-e991-443f-b6ca-914415635c4a",
+    "oracleId": "04cc9177-1ffc-4ac8-a64d-7995b4f33d23",
+    "name": "Spry and Mighty",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose exactly two creatures you control. You draw X cards and the chosen creatures get +X/+X and gain trample until end of turn, where X is the difference between the chosen creatures' powers.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "195",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "choisirPermanents",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "count": 2
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": {
+        "q": {
+         "ecartForceChoisis": true
+        }
+       }
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "objets": [
+         "choisis"
+        ]
+       },
+       "keywords": [
+        "trample"
+       ],
+       "power": "X",
+       "toughness": "X",
+       "xFrom": {
+        "q": {
+         "ecartForceChoisis": true
+        },
+        "negative": false
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "704f8ab7-63fd-4963-bacd-0076fffb34a1",
+    "oracleId": "71248bf6-a6a2-440e-9313-a7abce05a84b",
+    "name": "Sword Coast Sailor",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Enchantment — Background",
+    "oracleText": "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, this creature can't be blocked this turn.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "98",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "commander": true,
+         "owned": true,
+         "whose": "all"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "Whenever ~ attacks a player, if no opponent has more life than that player, ~ can't be blocked this turn."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6cb0f825-b75b-4f2a-803c-08142ca07e76",
+    "oracleId": "096a878e-cff0-430a-90b5-031ecb9bfe1b",
+    "name": "Tam, Mindful First-Year",
+    "manaCost": "{1}{G/U}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Gorgon Wizard",
+    "oracleText": "Each other creature you control has hexproof from each of its colors.\n{T}: Target creature you control becomes all colors until end of turn.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "245",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target creature you control becomes all colors until end of turn.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [
+           "W",
+           "U",
+           "B",
+           "R",
+           "G"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "you",
+         "others": true
+        }
+       ],
+       "keywords": [
+        "hexproof from each of its colors"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "375bc646-942e-4bf5-9c71-2c5471828e35",
+    "oracleId": "2fdc0d17-b683-4263-949e-4f74ec76badf",
+    "name": "Temur Battle Rage",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Target creature gains double strike until end of turn.\nFerocious — That creature also gains trample until end of turn if you control a creature with power 4 or greater.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Ferocious"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "264",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "double strike"
+       ]
+      },
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "trample"
+       ],
+       "ifControls": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "minPower": 4,
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1703306d-6a3d-4ab8-bf58-a9992236ef0f",
+    "oracleId": "571cb06d-55b5-46e4-9678-1f74aca73068",
+    "name": "Tenured Tethermage",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Artificer",
+    "oracleText": "When this creature enters, you may sacrifice a land. If you do, create two tapped Heartwood tokens. (They're red and green artifacts with \"{T}: Add {R} or {G}.\")\nTap two untapped artifacts you control: Put two +1/+1 counters on this creature.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "154",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may sacrifice a land. If you do, create two tapped Heartwood tokens.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrifice",
+          "filter": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "type": "namedToken",
+          "name": "Heartwood",
+          "count": 2,
+          "tapped": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "Tap two untapped artifacts you control: Put two +1/+1 counters on this creature.",
+       "costText": "Tap two untapped artifacts you control",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 2,
+         "filter": {
+          "types": [
+           "artifact"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "94ae9160-5bc0-4162-8ea6-ef11c387c195",
+    "oracleId": "21302f37-0632-4202-9823-f08c5aec016e",
+    "name": "The Crowd Goes Wild",
+    "manaCost": "{X}{G}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Assist (Another player can pay up to {X} of this spell's cost. You choose the value of X.)\nSupport X. (Put a +1/+1 counter on each of up to X target creatures.)\nEach creature with a +1/+1 counter on it gains trample until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Support",
+     "Assist"
+    ],
+    "commanderLegality": "legal",
+    "set": "bbd",
+    "collectorNumber": "68",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "autre créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "another": true,
+       "anyNumber": true,
+       "distinct": true,
+       "maxX": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 1,
+       "each": true
+      },
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "withCounter": "+1/+1"
+       },
+       "keywords": [
+        "trample"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a72a3051-7f46-4b6b-b4fb-0f170d9687ab",
+    "oracleId": "8fc72080-8d4d-427d-ae30-065bc8ee9a28",
+    "name": "Tidal Visionary",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Creature — Merfolk Wizard",
+    "oracleText": "{T}: Target creature becomes the color of your choice until end of turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "80",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target creature becomes the color of your choice until end of turn.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "changerCouleur",
+          "target": 0,
+          "colors": [],
+          "auChoix": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "18d00132-6c25-42d3-bfe5-5f893b63a292",
+    "oracleId": "bc6ee33a-4245-4edb-a6b3-0bdcc2883fbc",
+    "name": "Torrent of Stone",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Torrent of Stone deals 4 damage to target creature.\nSplice onto Arcane—Sacrifice two Mountains. (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Splice"
+    ],
+    "commanderLegality": "legal",
+    "set": "mma",
+    "collectorNumber": "137",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b5b0f0fd-574a-4ae7-ab55-b815112d6b3a",
+    "oracleId": "31cc5d9d-9384-4a9b-ba7f-6a4edbcb7a35",
+    "name": "Ultimate Magic: Meteor",
+    "manaCost": "{5}{R}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Ultimate Magic: Meteor deals 7 damage to each creature. If this spell was cast from exile, for each opponent, choose an artifact or land that player controls. Destroy the chosen permanents.\nForetell {5}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Foretell"
+    ],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "62",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "damageGroup",
+       "amount": 7,
+       "permanents": [
+        {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        }
+       ]
+      },
+      {
+       "type": "choisirPermanents",
+       "filter": {
+        "types": [
+         "artifact",
+         "land"
+        ],
+        "notTypes": []
+       },
+       "count": 1,
+       "parAdversaire": true,
+       "ifCastFromExile": true
+      },
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [],
+        "notTypes": [],
+        "objets": [
+         "choisis"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "329ae5c2-4f97-4315-b03f-c061eed3ed79",
+    "oracleId": "abfde51c-dfe7-4382-8aa2-f0a7ac1b7048",
+    "name": "Veil of Secrecy",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Target creature gains shroud until end of turn and can't be blocked this turn. (A creature with shroud can't be the target of spells or abilities.)\nSplice onto Arcane—Return a blue creature you control to its owner's hand. (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Splice"
+    ],
+    "commanderLegality": "legal",
+    "set": "bok",
+    "collectorNumber": "59",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "shroud",
+        "can't be blocked"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3f4f074e-914e-4924-8b5e-b80b247bc341",
+    "oracleId": "6bbf1410-800d-4d05-93d2-ba3c1656728e",
+    "name": "Veteran Soldier",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Legendary Enchantment — Background",
+    "oracleText": "Commander creatures you own have \"Whenever this creature attacks a player, if no opponent has more life than that player, for each opponent, create a 1/1 white Soldier creature token that's tapped and attacking that opponent.\"",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "48",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "commander": true,
+         "owned": true,
+         "whose": "all"
+        }
+       ],
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "Whenever ~ attacks a player, if no opponent has more life than that player, for each opponent, create a 1/1 white Soldier creature token that's tapped and attacking that opponent."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "abf17d8b-12bc-4122-865d-50cf91f04f67",
+    "oracleId": "78df47c3-b771-4377-8963-ae3065fdcf8a",
+    "name": "Waltz of Rage",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Target creature you control deals damage equal to its power to each other creature. Until end of turn, whenever a creature you control dies, exile the top card of your library. You may play it until the end of your next turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "165",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "biteAll",
+       "source": 0
+      },
+      {
+       "type": "delayedTrigger",
+       "text": "Whenever a creature you control dies, exile the top card of your library. You may play it until the end of your next turn.",
+       "once": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "828a7b4e-fc9d-4db4-bcf1-58b76cb32d0e",
+    "oracleId": "4a58954a-1d20-48b8-847c-3615de67e122",
+    "name": "Warbriar Blessing",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature you control\nWhen this Aura enters, enchanted creature fights up to one target creature you don't control. (Each deals damage equal to its power to the other.)\nEnchanted creature gets +0/+2.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "739",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, enchanted creature fights up to one target creature you don't control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu ne contrôles pas",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "fightSelf",
+          "attached": true,
+          "b": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

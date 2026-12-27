@@ -1,7 +1,7 @@
 {
  "lot": "converge-1",
  "titre": "Converge et « where X is », lot 1",
- "moteur": 237,
+ "moteur": 277,
  "cartes": [
   {
    "carte": {
@@ -622,7 +622,7 @@
           "count": 1
          },
          {
-          "type": "counterEvent",
+          "type": "counterExiled",
           "kind": "fetch",
           "count": 1
          },

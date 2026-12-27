@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { assessPlayers, JUGEMENTS } from "../src/ia/evaluation.js";
 import { abilityWorth, manaWorth } from "../src/ia/valeur-cartes.js";
+import { chooseEvaluatedAction, MAX_ACTIVATIONS_PAR_TOUR } from "../src/ia/bot-evalue.js";
+import { chooseSearchAction } from "../src/ia/recherche.js";
 import { abilitiesOf } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -66,4 +68,65 @@ describe("Jugement des capacités", () => {
     expect(after.board).toBeLessThan(before.board / 2);
     expect(after.offense).toBe(0);
   });
+});
+
+describe("Coups gratuits qui ne changent rien", () => {
+  it("n'équipe pas sans fin d'une créature à l'autre quand son huitième terrain vaut plus en main que posé", () => {
+    let g = newTestGame(2);
+    const greaves = fakeCard("Jambières", { typeLine: "Artifact — Equipment", oracleText: "Equipped creature has haste and shroud.\nEquip {0}", manaCost: "{2}", manaValue: 2 });
+    const forest = (n: number) => fakeCard(`Forêt ${n}`, { typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "", manaValue: 0 });
+    for (const card of [creature("Ours A"), creature("Ours B"), greaves]) g = put(g, "p1", card).g;
+    // Sept terrains en jeu, un huitième en main.
+    for (let n = 0; n < 7; n++) {
+      const id = g.players.p1!.zones.library[0]!;
+      g = structuredClone(g);
+      g.cardData[g.cards[id]!.cardId] = forest(n);
+      g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield", force: true });
+    }
+    const land = put(g, "p1", forest(8), "hand");
+    g = land.g;
+    for (const id of g.players.p1!.zones.hand.filter((k) => k !== land.id)) { g.cards[id]!.zone = "graveyard"; g.players.p1!.zones.graveyard.push(id); }
+    g.players.p1!.zones.hand = [land.id];
+    g.turn.step = "main2";
+    let equips = 0;
+    for (let n = 0; n < 40 && g.turn.number === 1; n++) {
+      const mover = g.turnOrder.map((id) => [id, chooseEvaluatedAction(g, id, { timeMs: Infinity, weights: JUGEMENTS.complet! })] as const).find(([, a]) => a);
+      if (!mover) break;
+      if (mover[1]!.type === "activateAbility") equips++;
+      g = act(g, mover[0], mover[1]!);
+    }
+    expect(g.cards[land.id]!.zone).toBe("battlefield");
+    expect(equips).toBeLessThan(3);
+  });
+
+  it("cesse d'activer une capacité gratuite après quelques fois dans le même tour, même si elle paraît toujours bonne", () => {
+    let g = newTestGame(2);
+    g = put(g, "p1", creature("Fabrique", "{0}: Create a 1/1 green Saproling creature token.")).g;
+    g.turn.step = "main2";
+    let activations = 0;
+    for (let n = 0; n < 80 && g.turn.number === 1; n++) {
+      const mover = g.turnOrder.map((id) => [id, chooseEvaluatedAction(g, id, { timeMs: Infinity, weights: JUGEMENTS.complet! })] as const).find(([, a]) => a);
+      if (!mover) break;
+      if (mover[1]!.type === "activateAbility") activations++;
+      g = act(g, mover[0], mover[1]!);
+    }
+    expect(activations).toBe(MAX_ACTIVATIONS_PAR_TOUR);
+    expect(g.turn.number).toBe(2);
+  });
+
+  // Même borne pour la recherche (niveaux Difficile et Expert), #1045.
+  it("le bot « recherche » cesse lui aussi d'activer sans fin une capacité gratuite", () => {
+    let g = newTestGame(2);
+    g = put(g, "p1", creature("Fabrique", "{0}: Create a 1/1 green Saproling creature token.")).g;
+    g.turn.step = "main2";
+    let activations = 0;
+    for (let n = 0; n < 80 && g.turn.number === 1; n++) {
+      const mover = g.turnOrder.map((id) => [id, chooseSearchAction(g, id, { timeMs: Infinity, maxRounds: 2, rolloutActions: 20 })] as const).find(([, a]) => a);
+      if (!mover) break;
+      if (mover[1]!.type === "activateAbility") activations++;
+      g = act(g, mover[0], mover[1]!);
+    }
+    expect(activations).toBeLessThanOrEqual(MAX_ACTIVATIONS_PAR_TOUR);
+    expect(g.turn.number).toBe(2);
+  }, 60_000);
 });

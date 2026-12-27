@@ -12,6 +12,7 @@ export async function randomCandidates(config: RandomDecksConfig, community: Sha
   const [file, oracle] = await Promise.all([loadPrecons(), loadPreconOracle()]);
   const out: RandomCandidate[] = [];
   for (const p of file.decks) {
+    await laisserRespirer();
     const s = preconSupport(p, oracle);
     if (s.total === 0 || s.full !== s.total) continue;
     if (preconBracket(p, oracle).bracket !== config.bracket) continue;
@@ -73,23 +74,39 @@ export async function drawDecksFor(
 }
 
 /**
- * Préconstruit au hasard pour un bot (salon de Campagne) : géré à 100 %, légal dans le mode, dans la limite de tranche
+ * Préconstruit au hasard pour un bot : géré à 100 %, légal dans le mode, dans la limite de tranche
  * de la table, et de préférence pas déjà à table (`pris` : commandants, comme dans le salon).
  */
 export async function drawBotDeck(mode: GameModeType, maxBracket: number | undefined, pris: string[]): Promise<ResolvedDeck> {
   const [file, oracle] = await Promise.all([loadPrecons(), loadPreconOracle()]);
   const max = maxBracket ?? 5;
-  const possibles = file.decks.filter((p) => {
-    const s = preconSupport(p, oracle);
-    return s.total > 0 && s.full === s.total && preconBracket(p, oracle).bracket <= max && !preconIssues(p, mode).some((i) => i.level === "error");
-  });
-  const libres = possibles.filter((p) => !pris.includes(preconCommanders(p)));
-  const pool = libres.length > 0 ? libres : possibles;
-  // Quelques essais : le deck réel (cartes de Scryfall) peut différer du texte embarqué.
-  for (let essai = 0; essai < 5 && pool.length > 0; essai++) {
-    const [precon] = pool.splice(Math.floor(Math.random() * pool.length), 1);
-    const deck = await resolveCandidate({ kind: "precon", id: precon!.id, name: precon!.name, precon: precon! }).catch(() => null);
+  const legaux = melanger(file.decks.filter((p) => !preconIssues(p, mode).some((i) => i.level === "error")));
+  // Dans l'ordre du tirage, d'abord les decks absents de la table : l'analyse (coûteuse) s'arrête au premier qui convient.
+  const ordre = [...legaux.filter((p) => !pris.includes(preconCommanders(p))), ...legaux.filter((p) => pris.includes(preconCommanders(p)))];
+  let essais = 0;
+  for (const precon of ordre) {
+    await laisserRespirer();
+    const s = preconSupport(precon, oracle);
+    if (s.total === 0 || s.full !== s.total || preconBracket(precon, oracle).bracket > max) continue;
+    // Quelques essais : le deck réel (cartes de Scryfall) peut différer du texte embarqué.
+    const deck = await resolveCandidate({ kind: "precon", id: precon.id, name: precon.name, precon }).catch(() => null);
     if (deck && deckFullySupported(deck) && deckBracket(deck).bracket <= max) return deck;
+    if (++essais >= 5) break;
   }
   throw new Error("aucun préconstruit jouable n'a pu être préparé (vérifie ta connexion à Internet).");
+}
+
+/** Rend la main à l'écran entre deux decks : analyser les 186 d'une traite figeait l'appli plusieurs secondes. */
+function laisserRespirer(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Copie mélangée (Fisher-Yates) : chaque ordre est aussi probable. */
+function melanger<T>(liste: readonly T[]): T[] {
+  const out = [...liste];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
 }

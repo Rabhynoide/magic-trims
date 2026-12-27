@@ -23,7 +23,7 @@ const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
 interface Boost {
   power: number;
   toughness: number;
-  x: { amount: Amount; power: boolean; toughness: boolean } | null;
+  x: { amount: Amount; power: boolean; toughness: boolean; toughnessOpposite?: true } | null;
 }
 
 /**
@@ -55,8 +55,11 @@ function readBoost(ps: string, pv: string, ts: string, tv: string, forEach: stri
   }
   const fixed = (s: string, v: string) => (/x/i.test(v) ? 0 : (s === "-" ? -1 : 1) * parseInt(v, 10));
   if (!pX && !tX) return whereX === undefined ? { power: fixed(ps, pv), toughness: fixed(ts, tv), x: null } : null;
-  // Les deux X doivent avoir le même signe (« -X/+X » : non lu).
-  if (pX && tX && ps !== ts) return null;
+  // « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité (`toughnessOpposite`), X seul ; avec « where X is » / « for each » : non lu.
+  if (pX && tX && ps !== ts) {
+    if (whereX !== undefined) return null;
+    return { power: 0, toughness: 0, x: { amount: ps === "-" ? negate("X")! : "X", power: true, toughness: true, toughnessOpposite: true } };
+  }
   const sign = pX ? ps : ts;
   let q: Amount | null;
   if (whereX !== undefined) {
@@ -345,16 +348,18 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   const others = /^(?:(?:all|each) )?other /i.test(subj);
   const filter = parsePermanentFilter(subj.replace(/^(?:all|each) /i, "").replace(/^other /i, ""));
   // « Land creatures you control get +X/+X » (Jyoti), « artifact creatures » : le type de créature est dans `alsoTypes`.
-  if (!filter?.types.includes("creature") && !filter?.alsoTypes?.includes("creature")) return null;
+  // Shadowspear : « Permanents your opponents control lose hexproof and indestructible » (seule une perte de capacités vaut pour un non-créature).
+  const perteSeule = !!filter && lose.length > 0 && kws.length === 0 && pv === "0" && tv === "0" && !forEach && !whereX;
+  if (!perteSeule && !filter?.types.includes("creature") && !filter?.alsoTypes?.includes("creature")) return null;
   // Comme pour parseGroupSentence : un type de créature seul doit être marqué (« all », un contrôleur, « creatures »).
   if (filter.subtype && !(/^(?:all|each|attacking|blocking) /i.test(subj) || RE_SUFFIXE_QUI_CONTROLE.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
-  return group(filter, undefined, others);
+  return group(filter!, undefined, others);
 
   function group(filter: NonNullable<ReturnType<typeof parsePermanentFilter>>, ofTarget?: number, others = false): Effect[] | null {
     const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);
     if (!b) return null;
     // Une partie fixe et une partie variable à la fois (« +X/+1 ») ne se lit pas pour un groupe.
-    if (b.x && (b.power || b.toughness)) return null;
+    if (b.x && (b.power || b.toughness || b.x.toughnessOpposite)) return null;
     const xNeg = b.x ? (typeof b.x.amount === "object" ? !!b.x.amount.negative : b.x.amount === "-X") : false;
     const xs: "X" | "-X" = xNeg ? "-X" : "X";
     const xFrom: Amount | undefined = b.x && b.x.amount !== "X" && b.x.amount !== "-X" ? (typeof b.x.amount === "object" ? { ...b.x.amount, negative: false } : b.x.amount) : undefined;

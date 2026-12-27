@@ -40,6 +40,22 @@ export function lireRegardMelange(c: Lecture): boolean {
     result.effects.unshift({ type: "scry", count: amount(m[1]!) as number, ifForetold: true });
     return true;
   }
+  // Lim-Dûl's Vault : regarder les N cartes du dessus, autant de fois qu'on veut payer N PV pour les mettre au-dessous et en regarder N autres, puis mélanger et remettre les dernières au-dessus.
+  if (
+    (m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) &&
+    result.effects.length === 0 &&
+    typeof amount(m[1]!) === "number"
+  ) {
+    const n = amount(m[1]!) as number;
+    const suivante = (k: number) => sentences[sentences.indexOf(sentence) + k] ?? "";
+    const suite = /^as many times as you choose, you may pay (\d+) life, put those cards on the bottom of your library in any order\.?$/i.exec(suivante(1));
+    const encore = /^look at the top (\w+) cards of your library\.?$/i.exec(suivante(2));
+    if (suite && encore && amount(encore[1]!) === n && /^then shuffle and put the last cards you looked at this way on top in any order\.?$/i.test(suivante(3))) {
+      result.effects.push({ type: "lookRepeatPay", count: n, life: parseInt(suite[1]!, 10) });
+      followUps.push(/^as many times as you choose, you may pay \d+ life, put those cards on the bottom of your library in any order$/i, /^look at the top \w+ cards of your library$/i, /^then shuffle and put the last cards you looked at this way on top in any order$/i);
+      return true;
+    }
+  }
   // Ponder : « Look at the top three cards of your library, then put them back in any order. You may shuffle. »
   if (
     (m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) &&

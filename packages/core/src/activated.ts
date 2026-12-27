@@ -103,7 +103,7 @@ export interface ActivationCost {
    * « Tap four untapped creatures you control » (Nullmage Shepherd, Voice of the Woods) : engager d'autres permanents
    * dégagés du filtre, choisis à l'activation (le mal d'invocation n'empêche pas de les engager).
    */
-  tapOthers?: { count: number; filter: PermanentFilter; /** Aryel : « Tap X untapped Knights you control ». */ countX?: boolean };
+  tapOthers?: { count: number; filter: PermanentFilter; /** Halo Fountain : « Untap two tapped creatures you control » (le coût dégage au lieu d'engager). */ untap?: boolean; /** Aryel : « Tap X untapped Knights you control ». */ countX?: boolean };
   /** « Discard X cards » (Gix) : autant de cartes de sa main que l'on veut ; X = leur nombre. */
   discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
@@ -139,7 +139,7 @@ export interface ActivatedAbility {
   cost: ActivationCost;
   effects: SpellEffects;
   /** D'où on l'active : le champ de bataille, le cimetière (« Return this card from your graveyard… ») ou la main (recyclage). */
-  zone: "battlefield" | "graveyard" | "hand";
+  zone: "battlefield" | "graveyard" | "hand" | /** Derevi : « Put ~ onto the battlefield from the command zone » (113.6b). */ "command";
   /** Commander ninjutsu (702.49d) : aussi depuis la zone de commandement. */
   commandZone?: boolean;
   /** Seulement à la vitesse d'un rituel (équipement, loyauté, « Activate only as a sorcery »). */
@@ -158,6 +158,10 @@ export interface ActivatedAbility {
   ownTurn?: boolean;
   /** « You can't activate this ability during combat. » */
   notInCombat?: boolean;
+  /** Najeela : « Activate only during combat » (toute étape de la phase de combat, 506.1). */
+  onlyCombat?: boolean;
+  /** Lion's Eye Diamond : « Activate only as an instant » : une capacité de mana qui demande quand même la priorité (jamais pendant qu'on paie un coût). */
+  instantOnly?: boolean;
   /** « Activate only during your turn, before attackers are declared. » (Loyal Retainers) */
   beforeAttackers?: boolean;
   /** « Activate only if you control your commander. » (T'Chaka) */
@@ -249,6 +253,12 @@ function parseActivationCost(text: string): ActivationCost | null {
     }
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
+    // Mount Doom : « Sacrifice Mount Doom and a legendary artifact » (la source et un autre permanent).
+    else if ((m = /^sacrifice ~ and an? (.+)$/i.exec(part)) && parsePermanentFilterText(`${m[1]!} you control`)) {
+      cost.sacrificeSelf = true;
+      cost.sacrificeOther = true;
+      cost.sacrifice = { ...parsePermanentFilterText(`${m[1]!} you control`)!, controller: "you" };
+    }
     else if (/^put ~ on the bottom of its owner's library$/i.test(part)) cost.libraryBottomSelf = true;
     else if (/^exert ~$/i.test(part)) cost.exert = true;
     // Stalking Leonin : « Reveal the player you chose » (le joueur choisi en secret ; une seule fois).
@@ -393,6 +403,13 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.tapOthers = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: { ...filter, controller: "you", state: "untapped" } };
     }
+    // Halo Fountain : « Untap a tapped creature you control », « Untap fifteen tapped creatures you control ».
+    else if ((m = /^untap (an?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\d+) tapped (.+?) you control$/i.exec(part))) {
+      const filter = parsePermanentFilterText(`${m[2]!} you control`);
+      if (!filter) return null;
+      const w = m[1]!.toLowerCase();
+      cost.tapOthers = { count: w === "a" || w === "an" ? 1 : ({ eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 } as Record<string, number>)[w] ?? NUMBER_WORDS[w] ?? parseInt(w, 10), untap: true, filter: { ...filter, controller: "you", state: "tapped" } };
+    }
     else if ((m = /^sacrifice (a|an|another) (.+)$/i.exec(part))) {
       const filter = parsePermanentFilterText(m[2]!);
       if (!filter) return null;
@@ -448,6 +465,14 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       if (motCle[1]) out.blight = parseInt(motCle[1], 10);
       if (motCle[2]) out.evidence = parseInt(motCle[2], 10);
       if (motCle[3]) out.behold = motCle[3];
+      continue;
+    }
+    // Sanctuary Warden : « remove a counter from a creature or planeswalker you control » (un marqueur de n'importe quelle sorte, sur le permanent choisi).
+    const parmi = /^remove a counter from an? (.+? you control)$/i.exec(part);
+    if (parmi) {
+      const filter = parsePermanentFilterText(parmi[1]!);
+      if (!filter || out.removeCounterFrom) return null;
+      out.removeCounterFrom = { filter: { ...filter, controller: "you" } };
       continue;
     }
     // Meanders Guide : « tap another untapped Merfolk you control » (la source n'est jamais choisie).
@@ -670,18 +695,19 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     };
   }
   // « Equip {2} », et l'équipement restreint : « Equip Shaman, Warlock, or Wizard {1} », « Equip legendary creature {3} ».
-  const equip = /^Equip(?: ([^{]+?))? (\{[^}]+\}(?:\{[^}]+\})*)(?:\. (This ability costs [^.]+))?\.?$/i.exec(line);
+  // « Equip—{2}, Pay 2 life. » (My Precious) : des PV en plus du mana (`cost.life`).
+  const equip = /^Equip(?: ([^{—]+?))?(?: |—)(\{[^}]+\}(?:\{[^}]+\})*)(?:, Pay (\d+) life)?(?:\. (This ability costs [^.]+))?\.?$/i.exec(line);
   if (equip) {
     const restriction = equip[1] ? equipFilter(equip[1]) : { types: ["creature"], notTypes: [], controller: "you" as const };
     if (!restriction) return null;
     // Arm-Mounted Anchor : « costs {2} less to activate if you have one or fewer cards in hand » ; Plate Armor, Crown of Gondor : les autres modifications du coût de la capacité.
-    const main = equip[3] ? /^This ability costs \{(\d+)\} less to activate if you have (one or fewer|no) cards in hand$/i.exec(equip[3]) : null;
-    const soi = equip[3] && !main ? lireModifCoutSoi(` ${equip[3]}.`) : undefined;
-    if (equip[3] && !main && !soi) return null;
+    const main = equip[4] ? /^This ability costs \{(\d+)\} less to activate if you have (one or fewer|no) cards in hand$/i.exec(equip[4]) : null;
+    const soi = equip[4] && !main ? lireModifCoutSoi(` ${equip[4]}.`) : undefined;
+    if (equip[4] && !main && !soi) return null;
     return {
       text: line,
-      costText: equip[2]!,
-      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false, ...(main ? { handReduction: { amount: parseInt(main[1]!, 10), maxCards: /^no/i.test(main[2]!) ? 0 : 1 } } : {}), ...(soi ? { reduction: soi.reduction } : {}) },
+      costText: equip[3] ? `${equip[2]!}, Pay ${equip[3]} life` : equip[2]!,
+      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: equip[3] ? parseInt(equip[3], 10) : 0, sacrificeSelf: false, ...(main ? { handReduction: { amount: parseInt(main[1]!, 10), maxCards: /^no/i.test(main[2]!) ? 0 : 1 } } : {}), ...(soi ? { reduction: soi.reduction } : {}) },
       effects: {
         targets: [{ label: permanentLabel(restriction), permanent: restriction }],
         effects: [{ type: "attach", target: 0 }],
@@ -826,6 +852,18 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     notInCombat = true;
     body = body.replace(/\s*You can't activate this ability during combat\.?$/i, "");
   }
+  let onlyCombat = false;
+  let instantOnly = false;
+  // Najeela, Jade Statue : « Activate only during combat [and only if <condition>] » ; Lion's Eye Diamond : « Activate only as an instant ».
+  body = body
+    .replace(/\s*Activate only during combat(?: and only (if [^.]+))?\.?$/i, (_, si?: string) => {
+      onlyCombat = true;
+      return si ? ` Activate only ${si}.` : "";
+    })
+    .replace(/\s*Activate only as an instant\.?$/i, () => {
+      instantOnly = true;
+      return "";
+    });
   // « Activate only if <condition> [and only as a sorcery / once each turn] », « Activate only as a sorcery / during your turn and only if <condition> » : la condition est lue par `parseStaticCondition` (dernier recours, après les restrictions connues).
   let activateIf: StaticCondition | undefined;
   {
@@ -857,7 +895,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     effects.unknown.push(body);
   }
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
   const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo" || e.type === "doubleMana";
@@ -865,7 +903,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());
   const mana = (effects.effects.some(manaKind) || manaText) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
+  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
 }
 
 /**

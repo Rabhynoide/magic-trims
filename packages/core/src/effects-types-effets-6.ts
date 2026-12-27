@@ -5,7 +5,7 @@ import { type Amount, type Who } from "./effects-types-quantites.js";
 
 export type EffectPart6 =
   /** Stonehewer Giant : « put it onto the battlefield, attach it to a creature you control » : la créature est choisie à la résolution (pas une cible). */
-  | { type: "attachFoundToChosen" }
+  | { type: "attachFoundToChosen"; /** Sidequest: Play Blitzball : « transform ~, then attach it to a creature you control » : la source elle-même. */ soi?: true }
   /** Brass Squire : « Attach target Equipment you control to target creature you control. » (`target` : l'Équipement, `to` : la créature). */
   | { type: "attachTargetTo"; target: number; to: number }
   /** Ardenn : « you may attach any number of Auras and Equipment you control to target permanent or player » : les Auras et Équipements sont choisis à la résolution (`to` : la cible). */
@@ -60,7 +60,7 @@ export type EffectPart6 =
   | { type: "setBasePT"; /** Belligerent Yearling : « this creature's base power become equal to that creature's power » (la source seule, sa force de base seulement ; avec `toughness`, Eldrazi Mimic : la force et l'endurance). */ selfPowerOnly?: boolean; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean; /** Mass Diminish : « creatures target player controls » (numéro de la cible joueur). */ ofTarget?: number; /** Mirror Entity : « … and gain all creature types » (couche 4, mêmes objets et même durée). */ allCreatureTypes?: boolean }
   /** Warkite Marauder : « target creature … loses all abilities … until end of turn » (couche 6, 613.1f ; effet stocké, 611.2c). */
   | { type: "loseAllAbilities"; target?: number; /** You Exist Only to Amuse : « creatures your opponents control … lose all abilities » (sans cible). */ filter?: PermanentFilter }
-  | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Hunter's Axe : « it gains your choice of trample or deathtouch until end of turn » : le contrôleur choisit à la résolution (`keywords` reçoit le choix). */ chooseKeyword?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
+  | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Hunter's Axe : « it gains your choice of trample or deathtouch until end of turn » : le contrôleur choisit à la résolution (`keywords` reçoit le choix). */ chooseKeyword?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean; /** « +X/-X » (Chatterfang) : l'endurance reçoit l'opposé de la quantité. */ toughnessOpposite?: true } }
   /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
   | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }
   /** Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » : chaque créature du lot de l'événement (`ability.batch`). */
@@ -150,13 +150,13 @@ export type EffectPart6 =
   /** Paradox Haze : « that player gets an additional upkeep step after this step ». */
   | { type: "extraUpkeep" }
   /** Time Warp : « target player takes an extra turn after this one » (500.7). */
-  | { type: "extraTurn"; who: Who; /** Time Stretch : « two extra turns ». */ count?: Amount; /** Time Bends to My Will : « Skip the untap step of that turn. » */ skipUntap?: boolean; /** All in Good Time : « Schemes can't be set in motion that turn. » (701.32) */ noSchemes?: boolean }
+  | { type: "extraTurn"; who: Who; /** Time Stretch : « two extra turns ». */ count?: Amount; /** Time Bends to My Will : « Skip the untap step of that turn. » */ skipUntap?: boolean; /** All in Good Time : « Schemes can't be set in motion that turn. » (701.32) */ noSchemes?: boolean; /** Final Fortune : « At the beginning of that turn's end step, you lose the game. » : le texte de la capacité retardée, liée à ce tour (603.7). */ endStep?: string }
   /** Mindslaver : « you control target player during that player's next turn » (722) */
   | { type: "controlPlayerTurn"; target: number }
   /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
   | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
-  | { type: "extraPhases"; /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » (types exigés des attaquants). */ onlyAttackers?: string[]; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Tifa, Overpowering Attack : « If it's the first combat phase of the turn / your main phase, there is… » (condition de cette phrase seule). */ onlyIf?: "firstCombat" | "firstCombatYourTurn" | "yourMainPhase"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
+  | { type: "extraPhases"; /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » (types exigés des attaquants). */ onlyAttackers?: string[]; /** Last Night Together : « Only the chosen creatures can attack during that combat phase » : les cibles à partir de ce rang, encore légales. */ onlyTargetsFrom?: number; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Tifa, Overpowering Attack : « If it's the first combat phase of the turn / your main phase, there is… » (condition de cette phrase seule). */ onlyIf?: "firstCombat" | "firstCombatYourTurn" | "yourMainPhase"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
   /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
   | { type: "exchangeWithEventSpell"; newTargets?: boolean }

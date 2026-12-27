@@ -28,7 +28,7 @@ import { type EffectContext } from "./spell-exec/context.js";
 import { targetName } from "./reducer-cibles.js";
 import { cardName, createReplacedTokens, drawCards, log, names, plural, registerTokenData } from "./reducer-divers.js";
 import { noteFait } from "./statics-conditions-tour.js";
-import { NAMED_TOKENS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
+import { NAMED_TOKENS, NAMED_TOKEN_COLORS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, avecPoseur, marqueursArrivee, tokenCount } from "./reducer-marqueurs.js";
 import { V } from "./reducer-variables.js";
@@ -413,7 +413,7 @@ export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
 }
 
 
-/** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard) créés sous le contrôle du joueur. */
+/** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard, Heartwood) créés sous le contrôle du joueur. */
 /** Overlord of the Hauntwoods : un jeton de terrain incolore nommé, avec ces types de terrain de base (305.6 : leurs capacités de mana). */
 export function createLandTokens(g: GameState, owner: PlayerState, name: string, subtypes: string[], n: number, tapped: boolean): void {
   n = tokenCount(g, owner.id, n);
@@ -432,7 +432,7 @@ export function createLandTokens(g: GameState, owner: PlayerState, name: string,
 }
 
 
-export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
+export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
   n = tokenCount(g, owner.id, n, { artifact: !!def || name !== "Shard", name });
   if (n <= 0) return;
   if (createReplacedTokens(g, owner, n, tapped, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${name}` })) return;
@@ -479,7 +479,7 @@ export function createIncubators(g: GameState, owner: PlayerState, counters: num
 }
 
 /** Les jetons prédéfinis eux-mêmes, une fois leur nombre fixé (doublements et remplacements déjà appliqués). */
-function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
+function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
   const id = `token:${name}`;
   g.cardData[id] ??= {
     id,
@@ -487,9 +487,9 @@ function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: num
     name,
     manaCost: "",
     manaValue: 0,
-    typeLine: def ? `Token ${def.snow ? "Snow " : ""}Artifact` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
+    typeLine: def ? `Token ${def.legendary ? "Legendary " : ""}${def.snow ? "Snow " : ""}Artifact${def.subtype ? ` — ${def.subtype}` : ""}` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"}${NAMED_TOKEN_COLORS[name] ? "" : ` — ${name}`}`,
     oracleText: def?.oracleText ?? NAMED_TOKENS[name] ?? "",
-    colors: [],
+    colors: def ? [] : [...(NAMED_TOKEN_COLORS[name] ?? [])],
     colorIdentity: [],
     keywords: [],
     commanderLegality: "legal",

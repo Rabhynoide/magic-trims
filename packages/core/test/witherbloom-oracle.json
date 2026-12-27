@@ -1,0 +1,627 @@
+[
+ {
+  "name": "Bojuka Bog",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, exile target player's graveyard.\n{T}: Add {B}."
+ },
+ {
+  "name": "Fell the Profane // Fell Mire",
+  "typeLine": "Instant // Land",
+  "oracleText": "Destroy target creature or planeswalker.\n//\nAs this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.",
+  "manaCost": "{2}{B}{B}",
+  "faces": [
+   {
+    "name": "Fell the Profane",
+    "typeLine": "Instant",
+    "oracleText": "Destroy target creature or planeswalker.",
+    "manaCost": "{2}{B}{B}"
+   },
+   {
+    "name": "Fell Mire",
+    "typeLine": "Land",
+    "oracleText": "As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}."
+   }
+  ]
+ },
+ {
+  "name": "Mirkwood Bats",
+  "typeLine": "Creature — Bat",
+  "oracleText": "Flying\nWhenever you create or sacrifice a token, each opponent loses 1 life.",
+  "manaCost": "{3}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Command Tower",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity."
+ },
+ {
+  "name": "Wolverine Riders",
+  "typeLine": "Creature — Elf Warrior",
+  "oracleText": "At the beginning of each upkeep, create a 1/1 green Elf Warrior creature token.\nWhenever another Elf you control enters, you gain life equal to its toughness.",
+  "manaCost": "{4}{G}{G}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Turbulent Fen",
+  "typeLine": "Land — Swamp Forest",
+  "oracleText": "({T}: Add {B} or {G}.)\nThis land enters tapped unless your opponents control eight or more lands."
+ },
+ {
+  "name": "Stinging Study",
+  "typeLine": "Instant",
+  "oracleText": "You draw X cards and you lose X life, where X is the mana value of a commander you own on the battlefield or in the command zone.",
+  "manaCost": "{4}{B}"
+ },
+ {
+  "name": "Pest Infestation",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy up to X target artifacts and/or enchantments. Create twice X 1/1 black and green Pest creature tokens with \"When this token dies, you gain 1 life.\"",
+  "manaCost": "{X}{X}{G}"
+ },
+ {
+  "name": "Elves of Deep Shadow",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add {B}. This creature deals 1 damage to you.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Deathrite Shaman",
+  "typeLine": "Creature — Elf Shaman",
+  "oracleText": "{T}: Exile target land card from a graveyard. Add one mana of any color. (Activate only as an instant.)\n{B}, {T}: Exile target instant or sorcery card from a graveyard. Each opponent loses 2 life.\n{G}, {T}: Exile target creature card from a graveyard. You gain 2 life.",
+  "manaCost": "{B/G}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Heroic Intervention",
+  "typeLine": "Instant",
+  "oracleText": "Permanents you control gain hexproof and indestructible until end of turn.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Sedgemoor Witch",
+  "typeLine": "Creature — Human Warlock",
+  "oracleText": "Menace\nWard—Pay 3 life. (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays 3 life.)\nMagecraft — Whenever you cast or copy an instant or sorcery spell, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Badgermole Cub",
+  "typeLine": "Creature — Badger Mole",
+  "oracleText": "When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever you tap a creature for mana, add an additional {G}.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Return of the Wildspeaker",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Draw cards equal to the greatest power among non-Human creatures you control.\n• Non-Human creatures you control get +3/+3 until end of turn.",
+  "manaCost": "{4}{G}"
+ },
+ {
+  "name": "Fists of Ironwood",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nWhen this Aura enters, create two 1/1 green Saproling creature tokens.\nEnchanted creature has trample.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Boreal Druid",
+  "typeLine": "Snow Creature — Elf Druid",
+  "oracleText": "{T}: Add {C}.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Fungal Sprouting",
+  "typeLine": "Sorcery",
+  "oracleText": "Create X 1/1 green Saproling creature tokens, where X is the greatest power among creatures you control.",
+  "manaCost": "{3}{G}"
+ },
+ {
+  "name": "Torment of Hailfire",
+  "typeLine": "Sorcery",
+  "oracleText": "Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+  "manaCost": "{X}{B}{B}"
+ },
+ {
+  "name": "Llanowar Wastes",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}: Add {B} or {G}. This land deals 1 damage to you."
+ },
+ {
+  "name": "Cabal Conditioning",
+  "typeLine": "Sorcery",
+  "oracleText": "Any number of target players each discard a number of cards equal to the greatest mana value among permanents you control.",
+  "manaCost": "{6}{B}"
+ },
+ {
+  "name": "Collective Unconscious",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw a card for each creature you control.",
+  "manaCost": "{4}{G}{G}"
+ },
+ {
+  "name": "Wrap in Vigor",
+  "typeLine": "Instant",
+  "oracleText": "Regenerate each creature you control.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Awaken the Woods",
+  "typeLine": "Sorcery",
+  "oracleText": "Create X 1/1 green Forest Dryad land creature tokens. (They're affected by summoning sickness.)",
+  "manaCost": "{X}{G}{G}"
+ },
+ {
+  "name": "Elvish Mystic",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add {G}.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Vernal Fen",
+  "typeLine": "Land — Swamp Forest",
+  "oracleText": "({T}: Add {B} or {G}.)\nThis land enters tapped unless you control two or more basic lands."
+ },
+ {
+  "name": "Biorhythm",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player's life total becomes the number of creatures they control.",
+  "manaCost": "{6}{G}{G}"
+ },
+ {
+  "name": "Arbor Elf",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Untap target Forest.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Nullmage Shepherd",
+  "typeLine": "Creature — Elf Shaman",
+  "oracleText": "Tap four untapped creatures you control: Destroy target artifact or enchantment.",
+  "manaCost": "{3}{G}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Swamp",
+  "typeLine": "Basic Land — Swamp",
+  "oracleText": "({T}: Add {B}.)"
+ },
+ {
+  "name": "Studious First-Year // Rampant Growth",
+  "typeLine": "Creature — Bear Wizard // Sorcery",
+  "oracleText": "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n//\nSearch your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+  "manaCost": "{G} // {1}{G}",
+  "power": "1",
+  "toughness": "1",
+  "faces": [
+   {
+    "name": "Studious First-Year",
+    "typeLine": "Creature — Bear Wizard",
+    "oracleText": "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)",
+    "manaCost": "{G}",
+    "power": "1",
+    "toughness": "1"
+   },
+   {
+    "name": "Rampant Growth",
+    "typeLine": "Sorcery",
+    "oracleText": "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+    "manaCost": "{1}{G}"
+   }
+  ]
+ },
+ {
+  "name": "Verdant Command",
+  "typeLine": "Instant",
+  "oracleText": "Choose two —\n• Target player creates two tapped 1/1 green Squirrel creature tokens.\n• Counter target loyalty ability of a planeswalker.\n• Exile target card from a graveyard.\n• Target player gains 3 life.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Zuko's Exile",
+  "typeLine": "Instant — Lesson",
+  "oracleText": "Exile target artifact, creature, or enchantment. Its controller creates a Clue token. (It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
+  "manaCost": "{5}"
+ },
+ {
+  "name": "Bitterbloom Bearer",
+  "typeLine": "Creature — Faerie Rogue",
+  "oracleText": "Flash\nFlying\nAt the beginning of your upkeep, you lose 1 life and create a 1/1 blue and black Faerie creature token with flying.",
+  "manaCost": "{B}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Tear Asunder",
+  "typeLine": "Instant",
+  "oracleText": "Kicker {1}{B} (You may pay an additional {1}{B} as you cast this spell.)\nExile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Skullclamp",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +1/-1.\nWhenever equipped creature dies, draw two cards.\nEquip {1}",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Chord of Calling",
+  "typeLine": "Instant",
+  "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nSearch your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle.",
+  "manaCost": "{X}{G}{G}{G}"
+ },
+ {
+  "name": "Super Combo",
+  "typeLine": "Sorcery",
+  "oracleText": "Replicate {2} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nTarget creature you control deals damage equal to its power to target creature an opponent controls.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Llanowar Elves",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add {G}.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Arasta of the Endless Web",
+  "typeLine": "Legendary Enchantment Creature — Spider",
+  "oracleText": "Reach\nWhenever an opponent casts an instant or sorcery spell, create a 1/2 green Spider creature token with reach.",
+  "manaCost": "{2}{G}{G}",
+  "power": "3",
+  "toughness": "5"
+ },
+ {
+  "name": "Finale of Devastation",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn.",
+  "manaCost": "{X}{G}{G}"
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Marionette Apprentice",
+  "typeLine": "Creature — Human Artificer",
+  "oracleText": "Fabricate 1 (When this creature enters, put a +1/+1 counter on it or create a 1/1 colorless Servo artifact creature token.)\nWhenever another creature or artifact you control is put into a graveyard from the battlefield, each opponent loses 1 life.",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Necroblossom Snarl",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal a Swamp or Forest card from your hand. If you don't, this land enters tapped.\n{T}: Add {B} or {G}."
+ },
+ {
+  "name": "Nature's Lore",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a Forest card, put that card onto the battlefield, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Fanatic of Rhonas",
+  "typeLine": "Creature — Snake Druid",
+  "oracleText": "{T}: Add {G}.\nFerocious — {T}: Add {G}{G}{G}{G}. Activate only if you control a creature with power 4 or greater.\nEternalize {2}{G}{G} ({2}{G}{G}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Snake Druid with no mana cost. Eternalize only as a sorcery.)",
+  "manaCost": "{1}{G}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Weaponcraft Enthusiast",
+  "typeLine": "Creature — Aetherborn Artificer",
+  "oracleText": "Fabricate 2 (When this creature enters, put two +1/+1 counters on it or create two 1/1 colorless Servo artifact creature tokens.)",
+  "manaCost": "{2}{B}",
+  "power": "0",
+  "toughness": "1"
+ },
+ {
+  "name": "Undergrowth Stadium",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you have two or more opponents.\n{T}: Add {B} or {G}."
+ },
+ {
+  "name": "Exsanguinate",
+  "typeLine": "Sorcery",
+  "oracleText": "Each opponent loses X life. You gain life equal to the life lost this way.",
+  "manaCost": "{X}{B}{B}"
+ },
+ {
+  "name": "Evendo, Waking Haven",
+  "typeLine": "Land — Planet",
+  "oracleText": "This land enters tapped.\n{T}: Add {G}.\nStation (Tap another creature you control: Put charge counters equal to its power on this Planet. Station only as a sorcery.)\n12+ | {G}, {T}: Add {G} for each creature you control."
+ },
+ {
+  "name": "Sinkhole Surveyor",
+  "typeLine": "Creature — Bird Scout",
+  "oracleText": "Flying\nWhenever this creature attacks, you lose 1 life and this creature endures 1. (Put a +1/+1 counter on it or create a 1/1 white Spirit creature token.)",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Darkbore Pathway // Slitherbore Pathway",
+  "typeLine": "Land // Land",
+  "oracleText": "{T}: Add {B}.\n//\n{T}: Add {G}.",
+  "faces": [
+   {
+    "name": "Darkbore Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {B}."
+   },
+   {
+    "name": "Slitherbore Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {G}."
+   }
+  ]
+ },
+ {
+  "name": "Sprout Swarm",
+  "typeLine": "Instant",
+  "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nBuyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nCreate a 1/1 green Saproling creature token.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Craterhoof Behemoth",
+  "typeLine": "Creature — Beast",
+  "oracleText": "Haste\nWhen this creature enters, creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you control.",
+  "manaCost": "{5}{G}{G}{G}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Phyrexian Altar",
+  "typeLine": "Artifact",
+  "oracleText": "Sacrifice a creature: Add one mana of any color.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Wurmcalling",
+  "typeLine": "Sorcery",
+  "oracleText": "Buyback {2}{G} (You may pay an additional {2}{G} as you cast this spell. If you do, put this card into your hand as it resolves.)\nCreate an X/X green Wurm creature token.",
+  "manaCost": "{X}{G}"
+ },
+ {
+  "name": "Revitalizing Repast // Old-Growth Grove",
+  "typeLine": "Instant // Land",
+  "oracleText": "Put a +1/+1 counter on target creature. It gains indestructible until end of turn.\n//\nThis land enters tapped.\n{T}: Add {B} or {G}.",
+  "manaCost": "{B/G}",
+  "faces": [
+   {
+    "name": "Revitalizing Repast",
+    "typeLine": "Instant",
+    "oracleText": "Put a +1/+1 counter on target creature. It gains indestructible until end of turn.",
+    "manaCost": "{B/G}"
+   },
+   {
+    "name": "Old-Growth Grove",
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped.\n{T}: Add {B} or {G}."
+   }
+  ]
+ },
+ {
+  "name": "Demolition Field",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Overgrown Tomb",
+  "typeLine": "Land — Swamp Forest",
+  "oracleText": "({T}: Add {B} or {G}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Tendershoot Dryad",
+  "typeLine": "Creature — Dryad",
+  "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAt the beginning of each upkeep, create a 1/1 green Saproling creature token.\nSaprolings you control get +2/+2 as long as you have the city's blessing.",
+  "manaCost": "{4}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "In Garruk's Wake",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures you don't control and all planeswalkers you don't control.",
+  "manaCost": "{7}{B}{B}"
+ },
+ {
+  "name": "Scute Swarm",
+  "typeLine": "Creature — Insect",
+  "oracleText": "Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token. If you control six or more lands, create a token that's a copy of this creature instead.",
+  "manaCost": "{2}{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Khalni Garden",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, create a 0/1 green Plant creature token.\n{T}: Add {G}."
+ },
+ {
+  "name": "Forest",
+  "typeLine": "Basic Land — Forest",
+  "oracleText": "({T}: Add {G}.)"
+ },
+ {
+  "name": "Arachnogenesis",
+  "typeLine": "Instant",
+  "oracleText": "Create X 1/2 green Spider creature tokens with reach, where X is the number of creatures attacking you. Prevent all combat damage that would be dealt this turn by non-Spider creatures.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Saproling Migration",
+  "typeLine": "Sorcery",
+  "oracleText": "Kicker {4} (You may pay an additional {4} as you cast this spell.)\nCreate two 1/1 green Saproling creature tokens. If this spell was kicked, create four of those tokens instead.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Scatter the Seeds",
+  "typeLine": "Instant",
+  "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nCreate three 1/1 green Saproling creature tokens.",
+  "manaCost": "{3}{G}{G}"
+ },
+ {
+  "name": "Chittering Dispatcher",
+  "typeLine": "Creature — Eldrazi Drone",
+  "oracleText": "Devoid (This card has no color.)\nMyriad\nWhen this creature leaves the battlefield, create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Lab Rats",
+  "typeLine": "Sorcery",
+  "oracleText": "Buyback {4} (You may pay an additional {4} as you cast this spell. If you do, put this card into your hand as it resolves.)\nCreate a 1/1 black Rat creature token.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Woodland Cemetery",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Swamp or a Forest.\n{T}: Add {B} or {G}."
+ },
+ {
+  "name": "Skittering Invasion",
+  "typeLine": "Kindred Sorcery — Eldrazi",
+  "oracleText": "Create five 0/1 colorless Eldrazi Spawn creature tokens. They have \"Sacrifice this token: Add {C}.\"",
+  "manaCost": "{7}"
+ },
+ {
+  "name": "Shamanic Revelation",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw a card for each creature you control.\nFerocious — You gain 4 life for each creature you control with power 4 or greater.",
+  "manaCost": "{3}{G}{G}"
+ },
+ {
+  "name": "Birds of Paradise",
+  "typeLine": "Creature — Bird",
+  "oracleText": "Flying\n{T}: Add one mana of any color.",
+  "manaCost": "{G}",
+  "power": "0",
+  "toughness": "1"
+ },
+ {
+  "name": "Life // Death",
+  "typeLine": "Sorcery // Sorcery",
+  "oracleText": "All lands you control become 1/1 creatures until end of turn. They're still lands.\n//\nReturn target creature card from your graveyard to the battlefield. You lose life equal to its mana value.",
+  "manaCost": "{G} // {1}{B}",
+  "faces": [
+   {
+    "name": "Life",
+    "typeLine": "Sorcery",
+    "oracleText": "All lands you control become 1/1 creatures until end of turn. They're still lands.",
+    "manaCost": "{G}"
+   },
+   {
+    "name": "Death",
+    "typeLine": "Sorcery",
+    "oracleText": "Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value.",
+    "manaCost": "{1}{B}"
+   }
+  ]
+ },
+ {
+  "name": "Twilight Mire",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}."
+ },
+ {
+  "name": "Diabolic Revelation",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for up to X cards, put those cards into your hand, then shuffle.",
+  "manaCost": "{X}{3}{B}{B}"
+ },
+ {
+  "name": "Fyndhorn Elves",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add {G}.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Braids, Arisen Nightmare",
+  "typeLine": "Legendary Creature — Nightmare",
+  "oracleText": "At the beginning of your end step, you may sacrifice an artifact, creature, enchantment, land, or planeswalker. If you do, each opponent may sacrifice a permanent of their choice that shares a card type with it. For each opponent who doesn't, that player loses 2 life and you draw a card.",
+  "manaCost": "{1}{B}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Dryad Arbor",
+  "typeLine": "Land Creature — Forest Dryad",
+  "oracleText": "(This land isn't a spell, it's affected by summoning sickness, and it has \"{T}: Add {G}.\")",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Growing Rites of Itlimoc // Itlimoc, Cradle of the Sun",
+  "typeLine": "Legendary Enchantment // Legendary Land",
+  "oracleText": "When Growing Rites of Itlimoc enters, look at the top four cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom of your library in any order.\nAt the beginning of your end step, if you control four or more creatures, transform Growing Rites of Itlimoc.\n//\n(Transforms from Growing Rites of Itlimoc.)\n{T}: Add {G}.\n{T}: Add {G} for each creature you control.",
+  "manaCost": "{2}{G}",
+  "faces": [
+   {
+    "name": "Growing Rites of Itlimoc",
+    "typeLine": "Legendary Enchantment",
+    "oracleText": "When Growing Rites of Itlimoc enters, look at the top four cards of your library. You may reveal a creature card from among them and put it into your hand. Put the rest on the bottom of your library in any order.\nAt the beginning of your end step, if you control four or more creatures, transform Growing Rites of Itlimoc.",
+    "manaCost": "{2}{G}"
+   },
+   {
+    "name": "Itlimoc, Cradle of the Sun",
+    "typeLine": "Legendary Land",
+    "oracleText": "(Transforms from Growing Rites of Itlimoc.)\n{T}: Add {G}.\n{T}: Add {G} for each creature you control."
+   }
+  ]
+ },
+ {
+  "name": "Breach the Multiverse",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player mills ten cards. For each player, choose a creature or planeswalker card in that player's graveyard. Put those cards onto the battlefield under your control. Then each creature you control becomes a Phyrexian in addition to its other types.",
+  "manaCost": "{5}{B}{B}"
+ },
+ {
+  "name": "Chatterfang, Squirrel General",
+  "typeLine": "Legendary Creature — Squirrel Warrior",
+  "oracleText": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)\nIf one or more tokens would be created under your control, those tokens plus that many 1/1 green Squirrel creature tokens are created instead.\n{B}, Sacrifice X Squirrels: Target creature gets +X/-X until end of turn.",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Deathcap Glade",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control two or more other lands.\n{T}: Add {B} or {G}."
+ },
+ {
+  "name": "Delighted Halfling",
+  "typeLine": "Creature — Halfling Citizen",
+  "oracleText": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Witherbloom, the Balancer",
+  "typeLine": "Legendary Creature — Elder Dragon",
+  "oracleText": "Affinity for creatures (This spell costs {1} less to cast for each creature you control.)\nFlying, deathtouch\nInstant and sorcery spells you cast have affinity for creatures.",
+  "manaCost": "{6}{B}{G}",
+  "power": "5",
+  "toughness": "5"
+ }
+]

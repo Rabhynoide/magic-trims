@@ -11,9 +11,16 @@ permissions:
   contents: read
 
 jobs:
-  tests:
+  # Les tests tournent en 2 parties parallèles (vitest --shard) : la suite
+  # (~15 000 tests) frôlait la limite de 20 min en un seul bloc.
+  tests-parties:
+    name: tests (partie ${{ matrix.partie }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2]
     permissions:
       contents: read
       pull-requests: read
@@ -21,10 +28,10 @@ jobs:
     # (et à la demande), chaque passage a son propre groupe : jamais annulé,
     # sinon une fusion rapprochée pourrait perdre sa release.
     concurrency:
-      group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      group: ci-${{ matrix.partie }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
-      # PR de pure documentation (uniquement *.md, docs/, .claude/) : le travail
+      # PR de pure documentation (uniquement *.md, images, docs/, .claude/) : le travail
       # lourd est sauté, mais le job tourne et finit « réussi », donc une
       # vérification obligatoire reste satisfaite. Tout autre fichier, et tout
       # passage sur main ou à la demande, lance les vérifications complètes.
@@ -37,7 +44,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             FICHIERS=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --paginate --jq '.[].filename' || echo "")
             # Liste vide ou illisible (échec de l'API) : par prudence, tout lancer.
-            if [ -n "$FICHIERS" ] && ! echo "$FICHIERS" | grep -vE '(^docs/|^\.claude/|\.md$)' | grep -q .; then
+            if [ -n "$FICHIERS" ] && ! echo "$FICHIERS" | grep -vE '(^docs/|^\.claude/|\.(md|png|jpe?g|gif|webp|svg|ico)$)' | grep -q .; then
               COMPLET=false
             fi
           fi
@@ -66,12 +73,26 @@ jobs:
             tsc-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'packages/*/tsconfig*.json') }}-
       - run: npm run typecheck
         if: steps.portee.outputs.complet == 'true'
-      - run: npm test
+      - run: npm run test --workspaces --if-present -- --shard=${{ matrix.partie }}/2
         if: steps.portee.outputs.complet == 'true'
       # Contrôle de ENGINE_VERSION (doit rester lisible : la release la lit).
       - name: ENGINE_VERSION lisible
-        if: steps.portee.outputs.complet == 'true'
+        if: steps.portee.outputs.complet == 'true' && matrix.partie == 1
         run: echo "ENGINE_VERSION = $(scripts/ci/version-moteur.sh)"
+
+  # Point de passage unique « tests » : réussi seulement si les deux parties
+  # le sont. Les autres jobs (needs: tests) et toute vérification obligatoire
+  # gardent ce nom.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: tests-parties
+    if: ${{ always() }}
+    steps:
+      - name: Les deux parties doivent réussir
+        run: |
+          echo "Résultat des parties : ${{ needs.tests-parties.result }}"
+          test "${{ needs.tests-parties.result }}" = "success"
 
   # Format des notes de version de la PR (changelog.d/<numéro>.md). Tourne
   # aussi sur une PR de pure documentation : un fragment est un fichier .md.

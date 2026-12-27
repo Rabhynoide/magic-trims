@@ -1,0 +1,164 @@
+/* Classement de la Campagne (maquette « façon Arena ») : ton Elo en grand à gauche, le groupe à droite. */
+.classement {
+  display: flex;
+  height: 100%;
+  color: #f3efe6;
+  font-family: "Alegreya Sans", "Segoe UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.cl-moi {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 380px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 24px 40px 20px;
+}
+.cl-moi > img,
+.cl-voile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.cl-moi > img {
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+.cl-voile {
+  background: linear-gradient(180deg, rgb(9 16 19 / 0.1) 25%, rgb(9 16 19 / 0.92) 68%);
+}
+.cl-titre {
+  margin-top: auto;
+  font-size: 22px;
+  font-weight: 700;
+}
+.cl-elo {
+  font-family: Grenze, Georgia, serif;
+  font-weight: 600;
+  font-size: 104px;
+  line-height: 0.8;
+}
+.cl-bilan {
+  font-size: 21px;
+}
+.cl-jouer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 10px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(243 239 230 / 0.35);
+}
+.classement .cl-jouer button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 28px 3px;
+  font-size: 24px;
+  box-shadow: inset 0 -4px 0 #b5430f;
+}
+.cl-credit {
+  font-size: 15px;
+  color: #c3cecf;
+}
+
+.cl-groupe {
+  flex: 2 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  padding: 32px 40px;
+}
+.cl-groupe > * {
+  flex: none;
+}
+.cl-groupe h1 {
+  margin: 0;
+  color: #f3efe6;
+  font-family: Grenze, Georgia, serif;
+  font-weight: 600;
+  font-size: 44px;
+  line-height: 1;
+}
+.cl-groupe > p {
+  margin: 0;
+}
+.cl-groupe table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.cl-groupe th,
+.cl-groupe td {
+  padding: 8px 12px;
+  text-align: right;
+  font-size: 20px;
+}
+.cl-groupe th {
+  color: #a9b8ba;
+  font-size: 17px;
+  font-weight: 500;
+}
+.cl-groupe th:nth-child(-n + 2),
+.cl-groupe td:nth-child(-n + 2) {
+  text-align: left;
+}
+.cl-groupe th:first-child,
+.cl-groupe td:first-child {
+  padding-left: 20px;
+}
+.cl-groupe th:last-child,
+.cl-groupe td:last-child {
+  padding-right: 20px;
+}
+.cl-groupe tbody tr {
+  height: 72px;
+  border-bottom: 1px solid #33454b;
+}
+.cl-groupe .cl-rang,
+.cl-groupe .cl-score {
+  font-family: Grenze, Georgia, serif;
+  font-weight: 600;
+  font-size: 32px;
+}
+.cl-groupe .cl-nom {
+  font-size: 22px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.cl-nom span {
+  display: block;
+  color: #a9b8ba;
+  font-size: 16px;
+  font-weight: 400;
+}
+.cl-groupe tr.moi {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.cl-groupe tr.moi .cl-nom span {
+  color: #45555a;
+}
+.cl-explications {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+}
+.cl-explications p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.cl-explications strong {
+  display: block;
+  font-size: 20px;
+}

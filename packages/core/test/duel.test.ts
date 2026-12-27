@@ -7,6 +7,15 @@ describe("duel ancien bot contre nouveau", () => {
     expect(placesNouveau(4, 1)).toEqual([false, true, false, true]);
   });
 
+  it("en miroir, tous les joueurs d'une table ont le même deck, et chaque deck passe avant de revenir", () => {
+    const plan = planPaires(9, 2, 12, 5, true);
+    expect(plan).toHaveLength(12);
+    for (const p of plan) expect(new Set(p.ordre).size).toBe(1);
+    expect(new Set(plan.slice(0, 9).map((p) => p.ordre[0])).size).toBe(9);
+    expect(new Set(plan.map((p) => p.graine)).size).toBe(12);
+    expect(planPaires(9, 2, 30, 5, true).slice(0, 12)).toEqual(plan);
+  });
+
   it("prolonge le même plan quand on demande plus de paires", () => {
     const court = planPaires(9, 2, 7, 5);
     expect(planPaires(9, 2, 30, 5).slice(0, 7)).toEqual(court);

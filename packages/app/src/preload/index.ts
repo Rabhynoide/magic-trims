@@ -19,6 +19,11 @@ const api: MagicApi = {
   stopHost: () => ipcRenderer.invoke("host:stop"),
   hasSavedGame: () => ipcRenderer.invoke("host:hasSavedGame"),
   importDeck: (text) => ipcRenderer.invoke("deck:import", text),
+  onScryfallPause: (listener) => {
+    const handler = (_e: unknown, ms: number) => listener(ms);
+    ipcRenderer.on("scryfall:pause", handler);
+    return () => ipcRenderer.off("scryfall:pause", handler);
+  },
   searchCards: (query) => ipcRenderer.invoke("cards:search", query),
   searchCardsPage: (request) => ipcRenderer.invoke("cards:searchPage", request),
   editionCards: (code) => ipcRenderer.invoke("cards:edition", code),

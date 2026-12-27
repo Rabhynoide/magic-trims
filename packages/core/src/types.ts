@@ -44,6 +44,8 @@ export interface CardData {
   set: string;
   collectorNumber: string;
   image?: CardImages;
+  /** Illustrateur (affiché avec l'illustration de l'accueil). */
+  artist?: string;
   /** Faces des cartes double face, scindées, à aventure… */
   faces?: CardFace[];
   /** Salle sur le champ de bataille (709.5) : l'identifiant de la carte entière, avec ses deux moitiés. */
@@ -322,6 +324,10 @@ export interface CardInstance {
   faceIndex: number;
   counters: Record<string, number>;
   isToken: boolean;
+  /** Exploité (701.64) : désignation d'un permanent, qui active ses capacités « ∞ — » ; elle disparaît quand il quitte le champ de bataille. */
+  harnessed?: boolean;
+  /** Jeton : l'objet (permanent ou sort) dont la capacité l'a créé (« tokens created with this enchantment », Tombstone Stairwell). */
+  createdBy?: CardInstanceId;
   isCommander: boolean;
   /** Carte à laquelle celle-ci est attachée (aura, équipement). */
   attachedTo?: CardInstanceId;
@@ -462,7 +468,7 @@ export interface CardInstance {
   pairedWith?: CardInstanceId;
   /** 701.27f : nombre de fois où ce permanent s'est transformé (une capacité de lui-même ne le transforme que s'il ne l'a pas fait depuis sa mise sur la pile). */
   transforms?: number;
-  cardChoice?: { index: number; /** Présentation dédiée côté interface : séparation en deux tas, choix d'un tas (cartes de chaque tas dans `piles`), vote (votes déjà exprimés dans `votes`, publics, 701.38), donjon (701.49 : choix du donjon ou de la salle suivante), ordre (401.4 : toutes les options, rangées de la plus haute à la plus basse). */ kind?: "pilesSplit" | "pilesPick" | "vote" | "venture" | "order"; piles?: CardInstanceId[][]; votes?: { name: string; option: string }[]; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Shared Summons : les cartes choisies ont toutes un nom différent. */ differentNames?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string; /** Seasons Past : les cartes choisies ont toutes une valeur de mana différente. */ differentManaValues?: boolean; /** Magnetic Mountain : ce coût de mana est payé pour chaque carte choisie. */ payManaPer?: string; /** 609.7a : la source de blessures dont la prévention est choisie (le bot prend une source adverse). */ damageSource?: boolean; /** 800.4g : le joueur qui devait choisir a quitté la partie ; le contrôleur de l'objet choisit (options « joueur:<id> ») qui fait ce choix-là à sa place. */ reassign?: Omit<NonNullable<CardInstance["cardChoice"]>, "reassign"> };
+  cardChoice?: { index: number; /** Présentation dédiée côté interface : séparation en deux tas, choix d'un tas (cartes de chaque tas dans `piles`), vote (votes déjà exprimés dans `votes`, publics, 701.38), donjon (701.49 : choix du donjon ou de la salle suivante), ordre (401.4 : toutes les options, rangées de la plus haute à la plus basse). */ kind?: "pilesSplit" | "pilesPick" | "vote" | "venture" | "order"; piles?: CardInstanceId[][]; votes?: { name: string; option: string }[]; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Shared Summons : les cartes choisies ont toutes un nom différent. */ differentNames?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string; /** Seasons Past : les cartes choisies ont toutes une valeur de mana différente. */ differentManaValues?: boolean; /** Magnetic Mountain : ce coût de mana est payé pour chaque carte choisie. */ payManaPer?: string; /** 609.7a : la source de blessures dont la prévention est choisie (le bot prend une source adverse). */ damageSource?: boolean; /** Mount Doom : les créatures choisies sont épargnées (le bot choisit les siennes). */ keepOwn?: boolean; /** Grave Sifter : le bot prend toutes les options. */ botTout?: boolean; /** Birthing Ritual : rien n'est avantageux, le bot ne choisit rien. */ botRien?: boolean; /** 800.4g : le joueur qui devait choisir a quitté la partie ; le contrôleur de l'objet choisit (options « joueur:<id> ») qui fait ce choix-là à sa place. */ reassign?: Omit<NonNullable<CardInstance["cardChoice"]>, "reassign"> };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
   /** Sort ou capacité modale sur la pile : les modes choisis (absents tant que le contrôleur n'a pas choisi). */
@@ -553,6 +559,8 @@ export interface CardInstance {
     reason: string;
     /** Les terrains aussi peuvent être joués ainsi (« You may play this card from your graveyard », Kethis). */
     lands?: boolean;
+    /** Haldan : seulement comme sort non-créature (la face lancée n'est pas une créature : une Aventure convient). */
+    nonCreature?: boolean;
     /** Le joueur qui peut la lancer, s'il n'est pas son propriétaire (Etali). */
     caster?: PlayerId;
     /** Folie : le coût à payer à la place du coût de mana (702.35a). */
@@ -614,6 +622,8 @@ export interface CardInstance {
   encodedOn?: CardInstanceId;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
+  /** Haldan, Avid Arcanist : « cards you exiled » : le contrôleur du sort ou de la capacité qui l'a exilée ; effacé quand elle quitte l'exil. */
+  exiledBy?: PlayerId;
   /** My Undead Horde Awakens : les permanents mis sur le champ de bataille par cette source (« put onto the battlefield with this scheme », 607.2). */
   putWith?: { id: CardInstanceId; /** `moves` à l'arrivée : un permanent parti puis revenu est un nouvel objet (400.7). */ moves: number }[];
   /** River Song's Diary : ce sort est exilé au lieu d'aller au cimetière en se résolvant, lié à ce permanent (`exiledWith`). */
@@ -659,6 +669,10 @@ export interface CardInstance {
   /** Suspecté (701.60) : a la menace et ne peut pas bloquer, jusqu'à ce qu'il quitte le champ de bataille ou cesse d'être suspecté. */
   /** 722.3a, 722.3c : préparé ; la copie du sort préparé, en exil, que le contrôleur peut lancer. */
   prepared?: CardInstanceId;
+  /** Sigarda's Splendor : « note your life total » (le dernier total de PV noté pour ce permanent, 614.1c / « as ~ enters »). */
+  notedLife?: number;
+  /** Serra Paragon : capacité donnée au permanent que devient ce sort (ou ce terrain) joué depuis le cimetière ; posée à son arrivée sur le champ de bataille. */
+  graveyardGift?: string;
   /** La copie en exil d'un sort préparé (722.3c) : le permanent préparé dont elle vient. */
   prepareCopyOf?: CardInstanceId;
   suspected?: boolean;
@@ -683,7 +697,7 @@ export interface CardInstance {
   /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
   imprinted?: CardInstanceId;
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
-  loopState?: { index: number; done: number; player: number; /** Réponses déjà données pour ce passage (101.4 : elles s'appliquent toutes ensemble). */ reponses?: Record<number, string>; /** Joueurs concernés, figés au début de la boucle (Torment of Hailfire). */ players?: PlayerId[] };
+  loopState?: { index: number; done: number; player: number; /** Réponses déjà données pour ce passage (101.4 : elles s'appliquent toutes ensemble). */ reponses?: Record<number, string>; /** Joueurs concernés, figés au début de la boucle (Torment of Hailfire). */ players?: PlayerId[]; /** Rottenmouth Viper : nombre de passages, figé au début. */ total?: number };
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
   /** Ojer Pakpatiq : ce sort sur la pile a gagné le rebond (« it gains rebound »). */
   gainsRebound?: boolean;
@@ -732,6 +746,8 @@ export interface CardInstance {
   kickedWith?: string[];
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
   chosenType?: string;
+  /** Patriarch's Bidding : les types de créature que chaque joueur a choisis pendant la résolution (« of a type chosen this way »). */
+  chosenTypes?: string[];
   /** Day of the Moon : les noms de carte de créature choisis pour ce permanent (« a name chosen for this enchantment »). */
   chosenNames?: string[];
   /** Sower of Discord : les joueurs choisis en arrivant. */
@@ -811,6 +827,8 @@ export interface LastKnown {
 }
 
 export interface StackAbility {
+  /** Capacité de loyauté (son coût comporte de la loyauté) : Verdant Command, « counter target loyalty ability of a planeswalker ». */
+  loyalty?: true;
   /** Le coût a retiré des marqueurs de la source (« Remove all … counters from ~ ») : leur nombre est `xValue` (« removed this way »). */
   removedByCost?: boolean;
   /** Le coût supplémentaire facultatif de la source a été payé (`CardInstance.extraPaid`), noté au déclenchement : vrai même si elle a quitté le champ de bataille depuis (608.2h). */
@@ -885,6 +903,8 @@ export interface StackAbility {
   eventStats?: { power: number; toughness: number; typesCreature?: string[] };
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
+  /** Nombre de cibles déjà fixé (« X target creatures »), par rang de spécification, tant que le contrôleur les choisit. */
+  nombresDeCibles?: Record<number, number>;
   /** Le journal annoncera la capacité avec sa cible quand le joueur la choisit (déclencheur à cibles à choisir). */
   announceOnTargets?: boolean;
   /** Bladegriff Prototype : le joueur qui choisit les cibles de la capacité (le joueur de l'événement) quand ce n'est pas son contrôleur. */
@@ -924,6 +944,8 @@ export interface PlayerState {
   tripleSchemes?: number;
   /** Numéro du dernier tour terminé de ce joueur (I Bask in Your Silent Awe : « since your last turn ended »). */
   lastTurnEnded?: number;
+  /** Starting Town : combien de tours ce joueur a commencés dans la partie, tours supplémentaires compris (absent pendant son premier tour). */
+  turnsBegun?: number;
   id: PlayerId;
   name: string;
   /** Dos de carte choisi par ce joueur (`sleeve.ts`), vu de tous ; affichage seulement. */
@@ -982,7 +1004,7 @@ export interface PlayerState {
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
   /** Total des blessures reçues pendant ce tour (Spinerock Knoll : « an opponent was dealt 7 or more damage this turn »). */
-  damageTakenThisTurn?: { turn: number; total: number };
+  damageTakenThisTurn?: { turn: number; total: number; /** Dont les blessures de combat. */ combat?: number };
   /** Temple of Power : blessures non liées au combat infligées ce tour par les sources de chaque couleur que contrôlait ce joueur (« red sources you controlled dealt 4 or more noncombat damage this turn »). */
   noncombatDamageByColor?: { turn: number; byColor: Record<string, number> };
   /** Admiral Beckett Brass : les sources qui lui ont infligé des blessures de combat ce tour, chacune une fois, avec ses types de créature à ce moment-là (« * » : changelin). */
@@ -1043,8 +1065,12 @@ export interface PlayerState {
   paradigms?: string[];
   /** Veil of Summer : le joueur a la défense talismanique contre ces couleurs (lettres) jusqu'à la fin de ce tour. */
   hexproofFrom?: { turn: number; colors: string[] };
+  /** Faith's Shield : le joueur a la protection contre ces couleurs (lettres) jusqu'à la fin de ce tour (702.16e : pas ciblé, pas blessé par une source de cette couleur). */
+  protectionFrom?: { turn: number; colors: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
   noMoreSpellsTurn?: number;
+  /** Gwenom : « until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library » : le tour de l'effet ; `lifeForMv` : « pay life equal to its mana value rather than pay its mana cost ». */
+  playTopTurn?: { turn: number; lifeForMv: boolean };
   /** Everybody Lives! : jusqu'à la fin de ce tour (numéro du tour), le joueur a la défense talismanique, ne peut pas perdre de PV, ne peut pas perdre ni gagner la partie. */
   hexproofTurn?: number;
   /** Flare of Fortitude : « until end of turn, your life total can't change » (numéro du tour). */
@@ -1101,6 +1127,10 @@ export interface PlayerState {
   hasConceded: boolean;
   /** Brine Elemental : « each opponent skips their next untap step » : nombre d'étapes de dégagement à passer (500.11). */
   skipUntapSteps?: number;
+  /** Lethal Vapors : « You skip your next turn » (614.10) : nombre de prochains tours que ce joueur ne jouera pas. */
+  skipTurns?: number;
+  /** Damping Engine : le joueur a sacrifié un permanent pour ignorer cet effet jusqu'à la fin de ce tour (numéro du tour). */
+  ignoresMostPermanentsTurn?: number;
 }
 
 /**
@@ -1300,7 +1330,7 @@ export interface GameState {
   /** Tours supplémentaires à venir (500.7) : le dernier créé a lieu en premier. */
   extraTurns?: PlayerId[];
   /** Règles propres à un tour supplémentaire, par sa position dans `extraTurns` (Time Bends to My Will, All in Good Time). */
-  extraTurnRules?: { index: number; skipUntap?: boolean; noSchemes?: boolean }[];
+  extraTurnRules?: { index: number; skipUntap?: boolean; noSchemes?: boolean; /** Final Fortune : la capacité retardée (`delayedTriggers.extraTurn`) de l'étape de fin de ce tour. */ endStep?: string }[];
   /** All in Good Time : numéro du tour pendant lequel aucune machination ne peut être mise en marche (701.32). */
   schemesBlockedTurn?: number;
   /** Contrôle du tour d'un autre joueur (722, Mindslaver) : effets résolus, qui s'appliqueront au prochain tour du joueur contrôlé (le plus récent l'emporte). */
@@ -1348,6 +1378,8 @@ export interface GameState {
   zoneBatch?: number;
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
   damageUnpreventableTurn?: boolean;
+  /** Hall of Echoes : les joueurs dont les permanents échappent à la « règle des légendes » ce tour, effacé au nettoyage. */
+  sansRegleLegendesTour?: PlayerId[];
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */
   /** Don't Blink : le tour pendant lequel les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque. */
   enterFromExileShuffle?: number;
@@ -1358,7 +1390,7 @@ export interface GameState {
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
    */
-  delayedTriggers?: { text: string; /** Dual Strike : la condition du texte (« with mana value 4 or less ») est vérifiée avant de consommer la capacité retardée « cast ». */ verifierCondition?: boolean; /** Earthbend (701.66a) : ne s'éteint pas à la fin du tour, seulement une fois déclenchée. */ forever?: boolean; /** `event` : valable jusqu'au début du prochain tour de `controllerId` (« until your next turn »). */ untilNextTurn?: boolean; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "main" | "event" | /** Windscouter : « at end of combat » (511.2). */ "endCombat"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId; /** Nuka-Nuke Launcher : valable jusqu'à la fin du prochain tour de `playerId` (après le tour `after`) ; `turn` : ce tour, une fois commencé. */ untilTurnOf?: { playerId: PlayerId; after: number; turn?: number }; /** 603.7 : la source a cessé d'exister (copie de sort, jeton, 707.10a, 111.7) ; ce qu'il en faut pour que la capacité se déclenche quand même. */ lostSource?: { cardId: string; faceIndex: number; ownerId: PlayerId; controllerId: PlayerId; isToken: boolean } }[];
+  delayedTriggers?: { text: string; /** Dual Strike : la condition du texte (« with mana value 4 or less ») est vérifiée avant de consommer la capacité retardée « cast ». */ verifierCondition?: boolean; /** Earthbend (701.66a) : ne s'éteint pas à la fin du tour, seulement une fois déclenchée. */ forever?: boolean; /** `event` : valable jusqu'au début du prochain tour de `controllerId` (« until your next turn »). */ untilNextTurn?: boolean; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "main" | "event" | /** Windscouter : « at end of combat » (511.2). */ "endCombat"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Narset Transcendent : seulement un sort lancé depuis la main. */ castFromHand?: boolean; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** Final Fortune : « at the beginning of that turn's end step » : la clé du tour supplémentaire (`extraTurnRules.endStep`) ; `turn` reçoit son numéro quand il commence. */ extraTurn?: string; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId; /** Nuka-Nuke Launcher : valable jusqu'à la fin du prochain tour de `playerId` (après le tour `after`) ; `turn` : ce tour, une fois commencé. */ untilTurnOf?: { playerId: PlayerId; after: number; turn?: number }; /** 603.7 : la source a cessé d'exister (copie de sort, jeton, 707.10a, 111.7) ; ce qu'il en faut pour que la capacité se déclenche quand même. */ lostSource?: { cardId: string; faceIndex: number; ownerId: PlayerId; controllerId: PlayerId; isToken: boolean } }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /** Ohran Viper : permanents à détruire au début de l'étape de fin de combat (capacité retardée). */
@@ -1467,8 +1499,8 @@ export interface GameState {
   /** Combat en cours (de l'étape de début de combat à la fin du combat). */
   /** Orzhov Advokist : les créatures de `attacker` ne peuvent pas attaquer `protectedId` ni ses planeswalkers jusqu'au prochain tour de `protectedId`. */
   attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
-  /** Know Evil, Choose Your Champion : ce que `playerId` ne peut pas faire jusqu'au prochain tour de `untilTurnOf` (508.1c, 601.3). */
-  playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf: PlayerId; source: string }[];
+  /** Know Evil, Choose Your Champion : ce que `playerId` ne peut pas faire jusqu'au prochain tour de `untilTurnOf`, ou pendant le tour `turn` (508.1c, 601.3). */
+  playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf?: PlayerId; /** Silence : « this turn » (514.2), le numéro de ce tour. */ turn?: number; source: string }[];
   /** Teyo, Geometric Tactician : « each player may attack only the nearest opponent in the last chosen direction » jusqu'au prochain tour de `controllerId` (gauche : le joueur suivant dans l'ordre du tour, 101.4). */
   attackDirection?: { dir: "left" | "right"; controllerId: PlayerId; source: string };
   /**
@@ -1511,9 +1543,9 @@ export interface GameState {
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
     extraPhases?: ("combat" | "main" | "beginning")[];
     /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » : types exigés, par position depuis la fin de `extraPhases` (stable quand de nouvelles phases s'ajoutent en tête). */
-    extraCombatOnly?: Record<number, string[]>;
-    /** Types exigés des attaquants de la phase de combat en cours (voir `extraCombatOnly`). */
-    attackOnly?: string[];
+    extraCombatOnly?: Record<number, string[] | { ids: string[] }>;
+    /** Types exigés des attaquants de la phase de combat en cours, ou les seules créatures qui peuvent attaquer (`ids`, Last Night Together) ; voir `extraCombatOnly`. */
+    attackOnly?: string[] | { ids: string[] };
     /** Sphinx of the Second Sun : une phase de début supplémentaire est en cours (ce n'est pas le début d'un tour). */
     extraBeginning?: boolean;
     /** Étape normale à reprendre quand les phases supplémentaires sont finies. */

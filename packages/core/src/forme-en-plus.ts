@@ -34,6 +34,8 @@ export interface FormeEnPlus {
   /** Capacités données, en texte (« Equip {2} », « When this creature dies, … »). */
   abilities?: string[];
   perdTout?: true;
+  /** « … and loses all other card types and abilities » (Vraska, Betrayal's Sting : « becomes a Treasure artifact with "…" ») : ses types de carte sont remplacés, pas ajoutés (205.1a), couche 4. */
+  remplace?: true;
   /** « is an Island », « loses all land types and abilities » (vide) : ces types de terrain remplacent les siens (305.7), couche 4. */
   terrain?: string[];
 }

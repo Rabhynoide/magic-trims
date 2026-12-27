@@ -1,0 +1,65 @@
+[
+ {
+  "name": "Tamiyo, Compleated Sage",
+  "typeLine": "Legendary Planeswalker — Tamiyo",
+  "oracleText": "Compleated ({G/U/P} can be paid with {G}, {U}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.)\n+1: Tap up to one target artifact or creature. It doesn't untap during its controller's next untap step.\n−X: Exile target nonland permanent card with mana value X from your graveyard. Create a token that's a copy of that card.\n−7: Create Tamiyo's Notebook, a legendary colorless Book artifact token with \"Spells you cast cost {2} less to cast\" and \"{T}: Draw a card.\"",
+  "manaCost": "{2}{G}{G/U/P}{U}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Vraska, Betrayal's Sting",
+  "typeLine": "Legendary Planeswalker — Vraska",
+  "oracleText": "Compleated ({B/P} can be paid with {B} or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.)\n0: You draw a card and lose 1 life. Proliferate.\n−2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities.\n−9: If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference.",
+  "manaCost": "{4}{B}{B/P}",
+  "loyalty": "6"
+ },
+ {
+  "name": "Kasmina, Enigma Sage",
+  "typeLine": "Legendary Planeswalker — Kasmina",
+  "oracleText": "Each other planeswalker you control has the loyalty abilities of Kasmina.\n+2: Scry 1.\n−X: Create a 0/0 green and blue Fractal creature token. Put X +1/+1 counters on it.\n−8: Search your library for an instant or sorcery card that shares a color with this planeswalker, exile that card, then shuffle. You may cast that card without paying its mana cost.",
+  "manaCost": "{1}{G}{U}",
+  "loyalty": "2"
+ },
+ {
+  "name": "Kaya the Inexorable",
+  "typeLine": "Legendary Planeswalker — Kaya",
+  "oracleText": "+1: Put a ghostform counter on up to one target nontoken creature. It gains \"When this creature dies or is put into exile, return it to its owner's hand and create a 1/1 white Spirit creature token with flying.\"\n−3: Exile target nonland permanent.\n−7: You get an emblem with \"At the beginning of your upkeep, you may cast a legendary spell from your hand, from your graveyard, or from among cards you own in exile without paying its mana cost.\"",
+  "manaCost": "{3}{W}{B}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Ashiok, Dream Render",
+  "typeLine": "Legendary Planeswalker — Ashiok",
+  "oracleText": "Spells and abilities your opponents control can't cause their controller to search their library.\n−1: Target player mills four cards. Then exile each opponent's graveyard.",
+  "manaCost": "{1}{U/B}{U/B}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Nissa, Ascended Animist",
+  "typeLine": "Legendary Planeswalker — Nissa",
+  "oracleText": "Compleated ({G/P} can be paid with {G} or 2 life. For each {G/P} paid with life, this planeswalker enters with two fewer loyalty counters.)\n+1: Create an X/X green Phyrexian Horror creature token, where X is Nissa's loyalty.\n−1: Destroy target artifact or enchantment.\n−7: Until end of turn, creatures you control get +1/+1 for each Forest you control and gain trample.",
+  "manaCost": "{3}{G}{G}{G/P}{G/P}",
+  "loyalty": "7"
+ },
+ {
+  "name": "Carth the Lion",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Whenever Carth enters or a planeswalker you control dies, look at the top seven cards of your library. You may reveal a planeswalker card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\nPlaneswalkers' loyalty abilities you activate cost an additional [+1] to activate.",
+  "manaCost": "{2}{B}{G}",
+  "power": "3",
+  "toughness": "5"
+ },
+ {
+  "name": "Narset Transcendent",
+  "typeLine": "Legendary Planeswalker — Narset",
+  "oracleText": "+1: Look at the top card of your library. If it's a noncreature, nonland card, you may reveal it and put it into your hand.\n−2: When you next cast an instant or sorcery spell from your hand this turn, it gains rebound. (Exile the spell as it resolves. At the beginning of your next upkeep, you may cast that card from exile without paying its mana cost.)\n−9: You get an emblem with \"Your opponents can't cast noncreature spells.\"",
+  "manaCost": "{2}{W}{U}",
+  "loyalty": "6"
+ },
+ {
+  "name": "Urza's Sylex",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "{2}{W}{W}, {T}, Exile Urza's Sylex: Each player chooses six lands they control. Destroy all other permanents. Activate only as a sorcery.\nWhen Urza's Sylex is put into exile from the battlefield, you may pay {2}. If you do, search your library for a planeswalker card, reveal it, put it into your hand, then shuffle.",
+  "manaCost": "{3}"
+ }
+]

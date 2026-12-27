@@ -1,0 +1,80 @@
+[
+  {
+    "name": "Gyruda, Doom of Depths",
+    "typeLine": "Legendary Creature — Demon Kraken",
+    "oracleText": "Companion — Your starting deck contains only cards with even mana values. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\nWhen Gyruda enters, each player mills four cards. Put a creature card with an even mana value from among the milled cards onto the battlefield under your control.",
+    "manaCost": "{4}{U/B}{U/B}",
+    "power": "6",
+    "toughness": "6"
+  },
+  {
+    "name": "Patriarch's Bidding",
+    "typeLine": "Sorcery",
+    "oracleText": "Each player chooses a creature type. Each player returns all creature cards of a type chosen this way from their graveyard to the battlefield.",
+    "manaCost": "{3}{B}{B}"
+  },
+  {
+    "name": "Balor",
+    "typeLine": "Creature — Demon",
+    "oracleText": "Flying\nWhenever this creature attacks or dies, choose one or more. Each mode must target a different player.\n• Target opponent draws three cards, then discards three cards at random.\n• Target opponent sacrifices a nontoken artifact of their choice.\n• This creature deals damage to target opponent equal to the number of cards in their hand.",
+    "manaCost": "{3}{R}{R}",
+    "power": "5",
+    "toughness": "5"
+  },
+  {
+    "name": "Demonic Counsel",
+    "typeLine": "Sorcery",
+    "oracleText": "Search your library for a Demon card, reveal it, put it into your hand, then shuffle.\nDelirium — If there are four or more card types among cards in your graveyard, instead search your library for any card, put it into your hand, then shuffle.",
+    "manaCost": "{1}{B}"
+  },
+  {
+    "name": "Madame Null, Power Broker",
+    "typeLine": "Legendary Creature — Demon Advisor",
+    "oracleText": "Deathtouch\nWhenever another creature you control enters, you may pay life equal to its power. If you do, put that many +1/+1 counters on it.",
+    "manaCost": "{2}{B}",
+    "power": "1",
+    "toughness": "3"
+  },
+  {
+    "name": "Magnus the Red",
+    "typeLine": "Legendary Creature — Demon Primarch",
+    "oracleText": "Flying\nUnearthly Power — Instant and sorcery spells you cast cost {1} less to cast for each creature token you control.\nBlade of Magnus — Whenever Magnus the Red deals combat damage to a player, create a 3/3 red Spawn creature token.",
+    "manaCost": "{3}{U}{R}",
+    "power": "4",
+    "toughness": "5"
+  },
+  {
+    "name": "Sanctum of Eternity",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {C}.\n{2}, {T}: Return target commander you own from the battlefield to your hand. Activate only during your turn."
+  },
+  {
+    "name": "Rakdos, Patron of Chaos",
+    "typeLine": "Legendary Creature — Demon",
+    "oracleText": "Flying, trample\nAt the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice. If they don't, you draw two cards.",
+    "manaCost": "{4}{B}{R}",
+    "power": "6",
+    "toughness": "6"
+  },
+  {
+    "name": "Lord Xander, the Collector",
+    "typeLine": "Legendary Creature — Vampire Demon Noble",
+    "oracleText": "When Lord Xander enters, target opponent discards half the cards in their hand, rounded down.\nWhenever Lord Xander attacks, defending player mills half their library, rounded down.\nWhen Lord Xander dies, target opponent sacrifices half the nonland permanents they control of their choice, rounded down.",
+    "manaCost": "{4}{U}{B}{R}",
+    "power": "6",
+    "toughness": "6"
+  },
+  {
+    "name": "Hall of Echoes",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {C}.\n{5}: This land becomes a copy of target creature you control until end of turn. The \"legend rule\" doesn't apply to permanents you control this turn."
+  },
+  {
+    "name": "Prince of Thralls",
+    "typeLine": "Creature — Demon",
+    "oracleText": "Whenever a permanent an opponent controls is put into a graveyard, put that card onto the battlefield under your control unless that opponent pays 3 life.",
+    "manaCost": "{4}{U}{B}{B}{R}",
+    "power": "7",
+    "toughness": "7"
+  }
+]

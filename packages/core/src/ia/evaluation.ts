@@ -55,7 +55,8 @@ export interface EvalWeights {
   manaSources: number;
 }
 
-export const DEFAULT_WEIGHTS: EvalWeights = {
+/** L'ancien jugement, sans les capacités : gardé pour les comparaisons en duel. */
+const CLASSIQUE: EvalWeights = {
   lifeLinear: 0.3,
   life: 4,
   card: 1,
@@ -79,14 +80,17 @@ export const DEFAULT_WEIGHTS: EvalWeights = {
 };
 
 /**
- * Les jugements connus, pour les comparer en duel (`scripts/bots/duel.mts --jugement NOM`) : « classique » est celui des bots de
- * l'appli tant qu'un duel n'a pas montré mieux.
+ * Le jugement de tous les bots de l'appli (« complet ») : meilleur que « classique » en duel pour le bot « evalue » (54,7 %, 51,1 à
+ * 58,2 %, 182 paires), sans écart mesuré pour le bot « recherche » (50,5 %, 46,9 à 54,1 %, 201 paires).
  */
+export const DEFAULT_WEIGHTS: EvalWeights = { ...CLASSIQUE, abilities: 1.8, manaSources: 1 };
+
+/** Les jugements connus, pour les comparer en duel (`scripts/bots/duel.mts --jugement NOM`). */
 export const JUGEMENTS: Record<string, EvalWeights> = {
-  classique: DEFAULT_WEIGHTS,
-  mana: { ...DEFAULT_WEIGHTS, manaSources: 1 },
-  capacites: { ...DEFAULT_WEIGHTS, abilities: 1.8 },
-  complet: { ...DEFAULT_WEIGHTS, abilities: 1.8, manaSources: 1 },
+  classique: CLASSIQUE,
+  mana: { ...CLASSIQUE, manaSources: 1 },
+  capacites: { ...CLASSIQUE, abilities: 1.8 },
+  complet: DEFAULT_WEIGHTS,
 };
 
 /** Bonus d'un mot-clé, en équivalent de force (proportionnel à la force pour ceux qui multiplient les blessures). */
@@ -338,7 +342,9 @@ export function winShares(g: GameState, w: EvalWeights = DEFAULT_WEIGHTS): Recor
 
 /** La note de la position pour un joueur : sa part de victoire, entre 0 et 1. */
 export function evaluatePosition(g: GameState, playerId: PlayerId, w: EvalWeights = DEFAULT_WEIGHTS): number {
-  return winShares(endOfTurnView(g), w)[playerId] ?? 0;
+  const part = winShares(endOfTurnView(g), w)[playerId] ?? 0;
+  // Final Fortune : la partie sera perdue à la fin du tour supplémentaire ; il ne vaut que s'il gagne d'ici là.
+  return g.delayedTriggers?.some((d) => d.extraTurn && d.controllerId === playerId && /\byou lose the game\b/i.test(d.text)) ? part * 0.1 : part;
 }
 
 /**

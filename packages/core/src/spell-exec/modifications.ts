@@ -132,8 +132,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "grantTrigger": {
       for (const c of effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]) {
         if (!c || c.zone !== "battlefield") continue;
-        grantAbilityText(g, c, effect.text);
-        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+        grantAbilityText(g, c, effect.text, effect.forever ? { type: "forever" } : undefined);
+        log(g, null, `${cardName(g, c)} gagne « ${effect.text} »${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
       }
       break;
     }
@@ -464,7 +464,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // Seulement le cas simple « each other creature you control » (aucun autre critère à vérifier sur la créature qui reçoit le bonus).
       if (f?.others && f.whose === "you" && f.types?.length === 1 && f.types[0] === "creature" && Object.keys(f).every((k) => ["types", "whose", "others", "notTypes"].includes(k)) && ability && pumped.instanceId !== ability.sourceId && pumped.controllerId === caster.id && isCreature(g, pumped)) xv = Math.max(0, xv - 1);
       const dPower = effect.power + (effect.x?.power ? xv : 0);
-      const dToughness = effect.toughness + (effect.x?.toughness ? xv : 0);
+      const dToughness = effect.toughness + (effect.x?.toughness ? (effect.x.toughnessOpposite ? -xv : xv) : 0);
       addPtBoost(g, pumped, dPower, dToughness);
       const keywords = effect.chooseKeyword
         ? [askReplacementChoice(caster.id, `${sourceName} : choisis une capacité`, effect.chooseKeyword.map((k) => ({ id: k, label: KEYWORD_HELP[k]?.name ?? k })), effect.chooseKeyword[0]!)]
@@ -518,7 +518,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const c of pumped) {
         if (!c || c.zone !== "battlefield") continue;
         const power = effect.doubler ? creatureStats(g, c).power : effect.power + (effect.x?.power ? x : 0);
-        const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
+        const toughness = effect.toughness + (effect.x?.toughness ? (effect.x.toughnessOpposite ? -x : x) : 0);
         if (power || toughness) {
           addPtBoost(g, c, power, toughness);
         }
@@ -580,6 +580,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         if (effect.untap && c.tapped) {
           untap(g, c);
           log(g, null, `${cardName(g, c)} se dégage.`);
+        }
+      }
+      // Faith's Shield : le contrôleur de l'effet a aussi la protection contre la couleur choisie (jusqu'à la fin du tour).
+      if (effect.andYou) {
+        const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+        const colors = chosenKeywords.flatMap((k) => { const mm = /^protection from (white|blue|black|red|green)$/i.exec(k); return mm ? [letters[mm[1]!.toLowerCase()]!] : []; });
+        if (colors.length > 0) {
+          caster.protectionFrom = { turn: g.turn.number, colors: [...new Set([...(caster.protectionFrom?.turn === g.turn.number ? caster.protectionFrom.colors : []), ...colors])] };
+          log(g, null, `${caster.name} a la protection contre ${colors.join(", ")} jusqu'à la fin du tour.`);
         }
       }
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
@@ -683,7 +692,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "attachFoundToChosen": {
       // L'Équipement mis sur le champ de bataille par la recherche juste avant (`lastObjects`).
-      const found = state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).find((x) => x && x.zone === "battlefield") : undefined;
+      const found = effect.soi ? (self?.zone === "battlefield" ? self : undefined) : state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).find((x) => x && x.zone === "battlefield") : undefined;
       const host = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
       if (found && host && host.controllerId === caster.id) attachByEffect(g, found, { kind: "card", card: host });
       break;
@@ -934,6 +943,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (answer === "oui") turnFaceUpByEffect(g, t);
       break;
     }
+    case "skipNextTurn":
+      for (const p of whoOf(effect.who)) {
+        p.skipTurns = (p.skipTurns ?? 0) + 1;
+        log(g, null, `${p.name} passera son prochain tour.`);
+      }
+      break;
     case "skipNextUntap":
       for (const p of whoOf(effect.who)) {
         p.skipUntapSteps = (p.skipUntapSteps ?? 0) + 1;

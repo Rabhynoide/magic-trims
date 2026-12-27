@@ -84,6 +84,7 @@ export function countOf(text: string): Amount | null {
 export function quantityOf(text: string, lastTarget: number): Amount | null {
   const base = quantityDeBase(text, lastTarget);
   if (base) return base;
+  if (/^the difference between the powers in question$/i.test(text.trim())) return { q: { ecartForceChoisis: true } };
   // Corpseweft : « twice the number of cards exiled this way » (le X de la capacité, doublé).
   const multiple = /^(twice|three times) (the amount of cost paid)$/i.exec(text.trim());
   if (multiple) return { q: { xPaid: true }, times: /twice/i.test(multiple[1]!) ? 2 : 3 };
@@ -114,6 +115,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if ((m = /^the (power|toughness) of the creature that died$/i.exec(t))) return { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: "event" } };
   // Jaws of Defeat : « Whenever a creature you control enters, … equal to the difference between that creature's power and its toughness ».
   if (/^the difference between that creature's power and its toughness$/i.test(t) && lastTarget < 0) return { q: { objet: { ref: "event", value: "difference" } } };
+  // Nissa, Ascended Animist : « where X is Nissa's loyalty » = les marqueurs de loyauté de la source.
+  if (/^(?:~'s|this planeswalker's) loyalty$/i.test(t)) return { q: { counters: "loyalty" } };
   if (/^the number of opponents you have$/i.test(t)) return { q: { opponentsCount: true } };
   const plusDeTerrains = /^the number of (players|opponents) who control more lands than you$/i.exec(t);
   if (plusDeTerrains) return { q: { playersMoreLands: /^opp/i.test(plusDeTerrains[1]!) ? "opponents" : true } };
@@ -153,6 +156,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (RE_CARTES_PIOCHEES_CE_TOUR.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
   // Induce Paranoia : « counter target spell … where X is the spell's mana value » (le sort ciblé) ; Dovescape : sans cible, le sort de l'événement.
+  // Madame Null, Power Broker : « that many », autant que de points de vie payés à la résolution (119.4 : les payer, c'est les perdre).
+  if (/^the amount of life paid this way$/i.test(t)) return { q: { lifeLostThisWay: true } };
   if (/^the spell's mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : { q: { eventSpell: "manaValue" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
   // Shantotto, Grandmother Goby : « the amount of mana spent to cast that spell » (107.4).
@@ -410,6 +415,9 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if (/^draw a card for each opponent who controls fewer creatures than you$/i.test(s)) {
     return [{ type: "draw", who: "you", count: { q: { opponentsFewerCreatures: true } } }];
   }
+  // Consuming Tide : « Then you draw a card for each opponent who has more cards in their hand than you. »
+  if (/^(?:then )?(?:you )?draw a card for each opponent who has more cards in (?:their )?hand than you\.?$/i.test(s))
+    return [{ type: "draw", who: "you", count: { q: { opponentsMoreCards: true } } }];
   // Pioche (impérative) : « Draw cards equal to the greatest toughness among creatures you control. », « Draw a card for each creature you control. »
   // (avec un sujet : « target player draws cards equal to … » passe par effects-subject.ts)
   // Soul's Majesty : « Draw cards equal to the power of target creature you control. » (la cible est choisie à la mise sur la pile, lue à la résolution).
@@ -576,6 +584,8 @@ export function thisWayOf(text: string): ThisWay | null {
   const net = text.trim().replace(/\bput into their graveyard this way$/i, "put into a graveyard this way").replace(/\breturned to (?:its owner's hand|their owners' hands) this way$/i, "returned this way");
   if (/^spells? countered this way$/i.test(net)) return { from: "stack" };
   if (/^cards? drawn this way$/i.test(net)) return { from: "library", to: "hand" };
+  // Demonlord Belzenlok : « for each card put into your hand this way » (toutes les répétitions de « repeat this process »).
+  if (/^cards? put into your hand this way$/i.test(net)) return { to: "hand", cumul: true };
   const lieu = /^([A-Z][a-z]+?)s? put into a graveyard this way$/.exec(net);
   if (lieu && !/^(?:Card|Creature|Artifact|Enchantment|Land|Permanent)$/.test(lieu[1]!)) return { from: "battlefield", to: "graveyard", types: [lieu[1]!] };
   // Sink into Takenuma, Barrel Down Sokenzan : « each Swamp returned this way », « the number of Mountains returned this way » (un sous-type de terrain de base).

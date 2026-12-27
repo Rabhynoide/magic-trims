@@ -176,7 +176,7 @@ export const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B
 export const CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "land", "planeswalker"];
 
 /** Phrases sans effet de jeu à appliquer (rappels, précisions). */
-export const HARMLESS = [/^dredge \d+\.?$/i, /^bargain\.?$/i, /^cipher\.?$/i, /^devoid\.?$/i, /^changeling\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^delve\.?$/i, /^retrace\.?$/i, /^casualty (?:\d+|X)\.?$/i, /^replicate (?:\{[^}]+\})+\.?$/i, /^replicate\s*[—–-]\s*tap an untapped [A-Za-z -]+?(?: you control)?\.?$/i, /^conspire\.?$/i, /^transmute (?:\{[^}]+\})+\.?$/i, /^jump-start\.?$/i, /^convoke\.?$/i, /^split second\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^harmonize (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^plot (?:\{[^}]+\})+\.?$/i, /^aftermath\.?$/i, /^fuse\.?$/i, /^miracle (?:\{[^}]+\})+\.?$/i, /^assist\.?$/i, /^splice onto arcane (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^(?:basic land|[a-z]+)cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+\.?$/i, /^multikicker (?:\{[^}]+\})+\.?$/i, /^buyback (?:\{[^}]+\})+\.?$/i, /^buyback\s*[—–-]\s*sacrifice (?:a|an) [A-Za-z -]+\.?$/i, /^buyback\s*[—–-]\s*(?:(?:discard (?:a|two|three) cards?(?: at random)?|pay \d+ life|sacrifice (?:two|three|four) [A-Za-z ]+?)(?:, )?)+\.?$/i, /^madness (?:\{[^}]+\})+\.?$/i, /^(?:dash|blitz|spectacle|surge|mutate|emerge|prowl|sneak|mayhem|freerunning|web-slinging) (?:\{[^}]+\})+\.?$/i, /^freerunning\s*[—–]\s*return an? \w+ creature you control to its owner's hand\.?$/i, /^escape\s*[—–-]\s*(?:\{[^}]+\})+, exile \w+ other cards from your graveyard\.?$/i, /^kicker\s*[—–-]\s*(?:sacrifice (?:a|an) [A-Za-z -]+|tap an untapped [A-Za-z -]+?(?: you control)?)\.?$/i, /^kicker\s*[—–-]\s*(?:(?:\{[^}]+\})+, )?(?:sacrifice (?:a|an|two|three|four) [A-Za-z -]+|pay \d+ life|return an? [a-z]+ you control to its owner's hand)\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
+export const HARMLESS = [/^[a-z]+ offering\.?$/i, /^dredge \d+\.?$/i, /^bargain\.?$/i, /^cipher\.?$/i, /^devoid\.?$/i, /^compleated\.?$/i, /^changeling\.?$/i, /^rebound\.?$/i, /^improvise\.?$/i, /^delve\.?$/i, /^retrace\.?$/i, /^casualty (?:\d+|X)\.?$/i, /^replicate (?:\{[^}]+\})+\.?$/i, /^replicate\s*[—–-]\s*tap an untapped [A-Za-z -]+?(?: you control)?\.?$/i, /^conspire\.?$/i, /^transmute (?:\{[^}]+\})+\.?$/i, /^jump-start\.?$/i, /^convoke\.?$/i, /^split second\.?$/i, /^flashback (?:\{[^}]+\})+\.?$/i, /^harmonize (?:\{[^}]+\})+\.?$/i, /^foretell (?:\{[^}]+\})+\.?$/i, /^plot (?:\{[^}]+\})+\.?$/i, /^aftermath\.?$/i, /^fuse\.?$/i, /^miracle (?:\{[^}]+\})+\.?$/i, /^assist\.?$/i, /^splice onto arcane (?:\{[^}]+\})+\.?$/i, /^cycling (?:\{[^}]+\})+\.?$/i, /^(?:basic land|[a-z]+)cycling (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+\.?$/i, /^kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+\.?$/i, /^multikicker (?:\{[^}]+\})+\.?$/i, /^buyback (?:\{[^}]+\})+\.?$/i, /^buyback\s*[—–-]\s*sacrifice (?:a|an) [A-Za-z -]+\.?$/i, /^buyback\s*[—–-]\s*(?:(?:discard (?:a|two|three) cards?(?: at random)?|pay \d+ life|sacrifice (?:two|three|four) [A-Za-z ]+?)(?:, )?)+\.?$/i, /^madness (?:\{[^}]+\})+\.?$/i, /^(?:dash|blitz|spectacle|surge|mutate|emerge|prowl|sneak|mayhem|freerunning|web-slinging) (?:\{[^}]+\})+\.?$/i, /^freerunning\s*[—–]\s*return an? \w+ creature you control to its owner's hand\.?$/i, /^escape\s*[—–-]\s*(?:\{[^}]+\})+, exile \w+ other cards from your graveyard\.?$/i, /^kicker\s*[—–-]\s*(?:sacrifice (?:a|an) [A-Za-z -]+|tap an untapped [A-Za-z -]+?(?: you control)?)\.?$/i, /^kicker\s*[—–-]\s*(?:(?:\{[^}]+\})+, )?(?:sacrifice (?:a|an|two|three|four) [A-Za-z -]+|pay \d+ life|return an? [a-z]+ you control to its owner's hand)\.?$/i, /^suspend \d+\s*[—–-]\s*(?:\{[^}]+\})+\.?$/i, /^cascade(?:, cascade)*\.?$/i, /^(it|they) can't be regenerated\.?$/i, /^~ can't be countered\.?$/i, /^round up each time\.?$/i];
 
 /**
  * « creature », « nonland permanent an opponent controls », « artifact or
@@ -503,6 +503,12 @@ const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelin
  * « token » en fin ; « with X or Y », « with X and Y » ; un type de créature suivi de « with … »), sans changer une lecture existante.
  */
 export function parsePermanentFilter(text: string): PermanentFilter | null {
+  // Tombstone Stairwell : « tokens created with this enchantment » (les jetons créés par la source).
+  const creeAvec = / created with (?:this (?:creature|artifact|enchantment|permanent|land|planeswalker)|~)$/i.exec(text);
+  if (creeAvec) {
+    const inner = parsePermanentFilter(text.slice(0, creeAvec.index));
+    return inner?.token ? { ...inner, createdWithSource: true } : null;
+  }
   const partage = / that (?:doesn't )?shares? (?:a|at least one) creature type with (it|~|this creature|that creature|enchanted creature|equipped creature|the sacrificed creature)$/i.exec(text);
   if (partage && !/doesn't/i.test(partage[0])) {
     const inner = parsePermanentFilter(text.slice(0, partage.index));
@@ -521,6 +527,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = enQuestion[2] ? null : parsePermanentFilter(enQuestion[1]);
     return inner && { ...inner, attacheA: "event" };
   }
+  // « the chosen creatures », réécrit par `lecteurs/permanents-choisis.ts`.
+  if (/^chosen (?:creature|permanent)s in question$/i.test(text.trim())) return { types: /^chosen c/i.test(text.trim()) ? ["creature"] : [], notTypes: [], objets: ["choisis"] };
   // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
   text = text.replace(/^(White|Blue|Black|Red|Green|Colorless) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
   const core = parsePermanentFilterCore(text);
@@ -601,6 +609,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Keleth : « a commander you control » (903.3 : un commandant, de n'importe quel propriétaire).
   const commandant = /^commanders?( you control| an opponent controls)$/i.exec(t);
   if (commandant) return { types: [], notTypes: [], commander: true, controller: /you control/i.test(commandant[1]!) ? "you" : "opponent" };
+  // Sanctum of Eternity : « target commander you own » (qui que ce soit qui le contrôle).
+  if (/^commanders? you own$/i.test(t)) return { types: [], notTypes: [], commander: true, owner: "you" };
   // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
   if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».
@@ -670,6 +680,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(auCombat[1] || "creature");
     const etat = auCombat[2]!.toLowerCase();
     return inner && !inner.state ? { ...inner, state: (etat === "attacking or blocking" ? "attackingOrBlocking" : etat) as PermanentFilter["state"] } : null;
+  }
+  // Throatseeker : « unblocked attacking Ninjas you control » (état + sous-type ou contrôleur).
+  const blocAtk = /^(unblocked|blocked) attacking (.+)$/i.exec(t);
+  if (blocAtk && !/^creatures?$/i.test(blocAtk[2]!)) {
+    const inner = parsePermanentFilter(blocAtk[2]!);
+    return inner && !inner.state ? { ...inner, state: blocAtk[1]!.toLowerCase() as "unblocked" | "blocked" } : null;
   }
   // Beastmaster's Magemark : « creature you control that's enchanted ».
   const enchantee = /^(.+?) that(?:'s| is| are) enchanted$/i.exec(t);

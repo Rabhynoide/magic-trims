@@ -121,7 +121,7 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     const maxSpeed = /^Max speed\s*[—–-]\s*/i.exec(line);
     if (maxSpeed) line = line.slice(maxSpeed[0].length);
     // Mot de capacité sans effet de jeu (Glistening Sphere : « Corrupted — {T}: Add … Activate only if … ») : la condition est lue après.
-    const abilityWord = !maxSpeed ? /^(?:Corrupted|Grand Summon|Metalcraft)\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
+    const abilityWord = !maxSpeed ? /^(?:Corrupted|Grand Summon|Metalcraft|Ferocious)\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
     if (abilityWord) line = line.slice(abilityWord[0].length);
     const match = /^\{T\}(?:, Pay (\d+) life)?: Add ([^.]+)\./.exec(line);
     if (!match) continue;
@@ -309,7 +309,7 @@ export type CostSymbol =
   /** Hybride à deux génériques : {2/W}. */
   | { kind: "twoOrColor"; mana: ManaType }
   /** Phyrexian : {G/P}, la couleur ou 2 points de vie. */
-  | { kind: "phyrexian"; mana: ManaType };
+  | { kind: "phyrexian"; mana: ManaType; /** Hybride phyrexian {G/U/P} (107.4f) : une des couleurs ou 2 points de vie. */ options?: ManaType[] };
 
 /** Lit un coût comme « {2}{G}{G} », « {X}{R} », « {G/W}{U/P} ». {S} = mana d'une source neige ; les autres symboles inconnus comptent comme génériques. */
 export function parseManaCost(cost: string): CostSymbol[] {
@@ -321,6 +321,7 @@ export function parseManaCost(cost: string): CostSymbol[] {
     } else if (s === "X") symbols.push({ kind: "x" });
     else if (s === "S") symbols.push({ kind: "snow" });
     else if (isManaType(s)) symbols.push({ kind: "color", mana: s });
+    else if (/^[WUBRG]\/[WUBRG]\/P$/.test(s)) symbols.push({ kind: "phyrexian", mana: s[0] as ManaType, options: [s[0] as ManaType, s[2] as ManaType] });
     else if (/^[WUBRG]\/P$/.test(s) || /^P\/[WUBRG]$/.test(s)) symbols.push({ kind: "phyrexian", mana: s.replace(/\/?P\/?/, "") as ManaType });
     else if (/^2\/[WUBRG]$/.test(s)) symbols.push({ kind: "twoOrColor", mana: s[2] as ManaType });
     else if (/^[WUBRGC]\/[WUBRGC]$/.test(s)) symbols.push({ kind: "hybrid", options: [s[0] as ManaType, s[2] as ManaType] });
@@ -383,7 +384,8 @@ export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGene
       }
       take(best);
     } else if (s.kind === "phyrexian") {
-      if (left[s.mana] > 0) take(s.mana);
+      const best = [...(s.options ?? [s.mana])].sort((a, b) => left[b] - left[a])[0]!;
+      if (left[best] > 0) take(best);
       else life += 2;
     }
   }

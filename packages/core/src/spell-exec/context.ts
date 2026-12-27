@@ -91,6 +91,9 @@ export interface EffectState {
   countersRemoved?: number;
   /** Madcap Experiment : le nombre de cartes révélées par le dernier `revealUntil`. */
   revealedCount?: number;
+  /** Les permanents retenus par `choisirPermanents`, et l'écart entre leurs forces à ce moment. */
+  choisis?: CardInstanceId[];
+  ecartForceChoisis?: number;
   /** Surrounded by Orcs : l'Armée du dernier `amass`. */
   amassed?: CardInstanceId;
   /** Stinging Study : le commandant choisi pour « a commander you own » (celui qui en a deux). */
@@ -121,6 +124,8 @@ export interface EffectState {
   current: number;
   /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
   moves: Record<number, MoveRecord[]>;
+  /** Les déplacements des tours déjà faits d'un processus répété (« repeat this process »), pour `ThisWay.cumul`. */
+  repetees?: MoveRecord[];
   /** Le type de chaque effet : « up to three target … » donne un effet par cible, comptés ensemble par « … this way ». */
   kinds: Effect["type"][];
 }
@@ -372,6 +377,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventAmount" in q) return eventAmount;
         if ("lifeLostThisWay" in q) return state.lost;
         if ("lifeDifference" in q) return Math.abs((player(q.lifeDifference[0])?.life ?? 0) - (player(q.lifeDifference[1])?.life ?? 0));
+        if ("ecartForceChoisis" in q) return state.ecartForceChoisis ?? 0;
+        if ("opponentsMoreCards" in q) return opponentsOf(g, caster.id).filter((p) => p.zones.hand.length > caster.zones.hand.length).length;
         if ("excessDamage" in q) return V.excessDamage;
         if ("revealedCount" in q) return state.revealedCount ?? 0;
         if ("timesMutated" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).timesMutated ?? 0;
@@ -541,6 +548,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "all") return ordered(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     // Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet précédent, dans l'ordre des blessures.
     if (who === "dealtThisWay") return (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+    // Angel of Destiny : « each player this creature attacked this turn ».
+    if (who === "attackedBySource") {
+      const holder = ability ? g.cards[ability.sourceId] : source;
+      return apnap((holder?.attackedPlayers?.turn === g.turn.number ? holder.attackedPlayers.ids : []).map((id) => g.players[id]!).filter((p) => p && !p.hasConceded));
+    }
     if (who === "eventController") {
       // Dingus Staff : la créature de l'événement est peut-être déjà au cimetière ; son contrôleur est alors celui d'avant (603.10a).
       const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
@@ -643,7 +655,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     // Le journal dit la destruction avant ses suites (aura qui tombe, capacités « dies ») : c'est l'ordre réel.
     log(g, null, `${name} est détruit(e).`);
     const fait = { p: c.controllerId, ...descriptionFait(g, c) };
+    const typesAvant = fait.types ?? "";
     moveCardTo(g, c.instanceId, "graveyard", "top");
+    // Karmic Justice : « a spell or ability an opponent controls destroys a noncreature permanent you control ».
+    emit(g, { type: "destroyedBy", cardId: c.instanceId, controllerId: c.controllerId, by: caster.id, isToken: !!c.isToken, typeLine: typesAvant });
     const move = [...(V.moveJournal ?? [])].reverse().find((m) => m.cardId === c.instanceId && m.from === "battlefield");
     if (move) move.destroyed = true;
     // Cobra Trap : « a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled ».
@@ -652,6 +667,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   };
   // Gary Clone : « each creature you control named ~ » : le nom de la source (201.5 : celui qu'elle a maintenant, ou en dernier).
   const selfNamed = (filter: Parameters<typeof matchesPermanent>[2]) => {
+    if (filter.objets?.includes("choisis")) {
+      const { objets: _o, ...autres } = filter;
+      return { ...autres, ids: state.choisis ?? [] };
+    }
     if (filter.named !== "~") return filter;
     const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
     return { ...filter, named: stateOf(g, src).name };
@@ -702,6 +721,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       for (let i = 0; i < n; i++) {
         const instance = newInstance(g, id, owner.id, "battlefield");
         instance.isToken = true;
+        // « tokens created with this enchantment » : la source qui a créé ce jeton.
+        instance.createdBy = ability ? ability.sourceId : source.instanceId;
         if (token.linkExile && ability) instance.exileLink = ability.sourceId;
         if (token.linkExiledCard) {
           // Ugin, the Ineffable : la carte exilée juste avant est liée à ce jeton (607.2a), et lui seul la rend en quittant le champ de bataille.
@@ -806,12 +827,15 @@ const fitsThisWay =
     (!w.colors || w.colors.every((x) => !!m.colors?.includes(x))) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
+    (w.minManaValue === undefined || m.info.manaValue >= w.minManaValue) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&
     (!w.anyTypes || w.anyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine))) &&
     !(w.notTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine));
 
 export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, playerId?: PlayerId): number {
   const fits = fitsThisWay(w, sourceId, playerId);
+  // Belzenlok : « for each card put into your hand this way » : les répétitions déjà faites (`repriseDuProcessus`) s'ajoutent à la dernière.
+  const avant = w.cumul ? (state.repetees ?? []).filter(fits).length : 0;
   for (let i = state.current; i >= -1; i--) {
     const found = deplaces(state, i).filter(fits);
     if (w.sharedTypes) {
@@ -820,7 +844,7 @@ export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, 
       if (found.length > 0) return sets.some((x, k) => sets.indexOf(x) !== k) ? 1 : 0;
       continue;
     }
-    if (found.length > 0) return found.length;
+    if (found.length > 0) return avant + found.length;
   }
-  return 0;
+  return avant;
 }

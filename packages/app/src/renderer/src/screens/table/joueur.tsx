@@ -1,3 +1,4 @@
+import { useAttendus } from "./attendus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
 import { isArchenemy, playableIds, MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
@@ -11,6 +12,8 @@ import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, hasPriority, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
 import { type CombatUi } from "./combat";
 import { DungeonBadge } from "./choix-cartes";
+import { largeurCartesAdversaire } from "./taille-cartes";
+import { estCoequipier, numeroEquipe } from "./equipes";
 import { groupIdentical, type PermanentGroup } from "./piles";
 
 /**
@@ -64,11 +67,16 @@ export function PlayerArea(props: {
   const topImg = topKnown ? cardImage(view, topKnown, "small") : null;
   const active = sameSide(view, view.turn.activePlayerId, playerId);
   const priority = hasPriority(view, playerId);
+  const attendu = useAttendus(view).includes(playerId);
   const eliminated = view.outcome.eliminated[playerId];
+  // Cartes en main que le serveur nous montre : coéquipier du Géant à deux têtes, main révélée par un effet.
+  const mainVisible = p.zones.hand.some((c) => !c.hidden);
   const size = props.compact ? "tiny" : "small";
   const { targeting, boardPick } = useUi();
   const stackTargets = useStackTargets();
   const signaledBy = useSignaledBy("player", playerId);
+  // Le salon reste tenu à jour pendant la partie : c'est lui qui dit qui a perdu la connexion.
+  const absent = useSession().lobby?.players.some((j) => j.id === playerId && !j.isBot && !j.connected) ?? false;
   const playerTarget = targeting?.specs[targeting.index]?.player && !p.hasConceded;
 
   // Une Aura ou un Équipement s'affiche sur la carte hôte, même si celle-ci est
@@ -108,9 +116,8 @@ export function PlayerArea(props: {
     const shown = groups.flatMap((g) => (unfolded.has(g.key) ? g.cards : [g.cards[0]!]));
     return { count: shown.length, tapped: shown.filter((c) => c.tapped).length };
   };
-  const cardWidth = battlefieldCardWidth(battlefieldBox.width - 2, battlefieldBox.height - 2, [rowCount(creatureGroups), rowCount(otherGroups), rowCount(landGroups)], {
-    max: props.compact ? 130 : 160,
-  });
+  const [zoneW, zoneH, rangees] = [battlefieldBox.width - 2, battlefieldBox.height - 2, [creatureGroups, otherGroups, landGroups].map(rowCount)] as const;
+  const cardWidth = props.compact ? largeurCartesAdversaire(zoneW, zoneH, rangees) : battlefieldCardWidth(zoneW, zoneH, rangees, { max: 160 });
   // Image en haute définition quand la carte est grande.
   const imageSize = cardWidth > 110 ? "medium" : size;
 
@@ -180,6 +187,11 @@ export function PlayerArea(props: {
           </button>
         )}
         {priority && <span className="badge badge-priority">priorité</span>}
+        {attendu && !priority && !absent && (
+          <span className="badge badge-priority" title="La table attend une décision de ce joueur." data-testid="joueur-attendu">
+            attendu
+          </span>
+        )}
         {view.turnControl?.controlledId === playerId && (
           <span className="badge badge-warn" title="Un effet comme Mindslaver : le contrôleur prend toutes les décisions de ce joueur pendant ce tour, avec ses cartes et ses ressources.">
             tour contrôlé par {view.players[view.turnControl.controllerId]?.name ?? "un joueur"}
@@ -187,6 +199,11 @@ export function PlayerArea(props: {
         )}
         <PlayerTags view={view} playerId={playerId} />
         {eliminated && <span className="badge badge-warn">éliminé ({eliminated})</span>}
+        {absent && !eliminated && !view.outcome.winners && (
+          <span className="badge badge-warn" title="Ce joueur a perdu la connexion : la partie l'attend." data-testid="joueur-deconnecte">
+            déconnecté
+          </span>
+        )}
         {view.monarch === playerId && (
           <span className="badge badge-ok" title="Monarque : pioche une carte au début de son étape de fin.">
             ♛ monarque
@@ -233,7 +250,19 @@ export function PlayerArea(props: {
           label="Poison"
           value={p.poison}
                   />
-        {!isMe && (
+        {!isMe && mainVisible && (
+          <button
+            className="hand-count"
+            title={`Voir la main de ${p.name} (${p.zones.hand.length} carte(s))`}
+            data-testid="voir-main"
+            onClick={() => props.onOpenZone({ zone: "hand", playerId })}
+          >
+            <span className="hand-count-icon" aria-hidden="true" />
+            {p.zones.hand.length}
+            <small>voir la main</small>
+          </button>
+        )}
+        {!isMe && !mainVisible && (
           <span className="hand-count" title={`${p.zones.hand.length} carte(s) en main`}>
             <span className="hand-count-icon" aria-hidden="true" />
             {p.zones.hand.length}
@@ -253,13 +282,13 @@ export function PlayerArea(props: {
             aide de {view.players[p.assistOffer.from]?.name} : {"{"}{p.assistOffer.amount}{"}"}
           </span>
         )}
-        {!isMe && (
+        {!isMe && !view.spectator && !view.outcome.winners && (
           <button
             className="link small"
             title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
             onClick={async () => {
-              const value = await ui.ask(`Aider ${p.name} : combien de mana générique payer au plus (0 pour retirer) ?`, "2", "number");
-              if (value !== null) void act({ type: "offerAssist", playerId, amount: Math.max(0, Math.floor(Number(value) || 0)) });
+              const value = await ui.askNumber(`Aider ${p.name} : combien de mana générique payer au plus (0 pour retirer) ?`, 2, 0);
+              if (value !== null) void act({ type: "offerAssist", playerId, amount: value });
             }}
           >
             aider
@@ -384,12 +413,13 @@ export function PlayerArea(props: {
 
 function PlayerTags(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
+  const salon = useSession().lobby;
   const tags: string[] = [];
   if (view.settings.mode !== "supervillainRumble" && isArchenemy(view, playerId)) tags.push("archenemy");
   const mode = view.settings.mode;
   if (mode === "teams" || mode === "twoHeadedGiant" || mode === "archenemy") {
-    const index = view.teams.findIndex((t) => t.includes(playerId));
-    if (mode !== "archenemy") tags.push(`équipe ${index + 1}`);
+    if (mode !== "archenemy") tags.push(`équipe ${numeroEquipe(view, playerId, salon)}`);
+    if (estCoequipier(view, playerId)) tags.push("coéquipier");
   }
   if (mode === "star" && playerId === view.viewerId) {
     tags.push(
@@ -477,7 +507,7 @@ function Stepper(props: { label: string; value: number; onChange?: (delta: numbe
   );
 }
 
-/** Blessures reçues de chaque commandant adverse. */
+/** Blessures reçues de chaque commandant adverse : comptées par le moteur, jamais modifiables à la main. */
 function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
@@ -495,25 +525,17 @@ function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
       {commanders.map((c) => {
         const dmg = p.commanderDamage[c.instanceId] ?? 0;
         const name = cardName(view, c).split(",")[0];
+        // Deux adversaires jouent le même commandant : le nom du joueur les distingue.
+        const joueur = view.players[c.ownerId]?.name ?? "?";
+        const homonyme = commanders.some((autre) => autre !== c && cardName(view, autre) === cardName(view, c));
         return (
           <span
             key={c.instanceId}
             className={`cmd-chip ${dmg >= view.settings.commanderDamageLimit ? "lethal" : ""}`}
-            title={`Blessures de ${cardName(view, c)}`}
+            title={`Blessures de combat reçues de ${cardName(view, c)} (${joueur}) : ${dmg} sur ${view.settings.commanderDamageLimit}`}
+            data-testid="blessures-commandant"
           >
-            <button
-              onClick={() =>
-                void act({ type: "adjustCommanderDamage", playerId, commanderId: c.instanceId, delta: -1 })
-              }
-            >
-              −
-            </button>
-            {name} {dmg}
-            <button
-              onClick={() => void act({ type: "adjustCommanderDamage", playerId, commanderId: c.instanceId, delta: 1 })}
-            >
-              +
-            </button>
+            <span className="cmd-chip-nom">{name}</span> {homonyme && <span>({joueur})</span>} <span>{dmg}</span>
           </span>
         );
       })}

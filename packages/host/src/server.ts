@@ -57,6 +57,9 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
   });
   const wss = new WebSocketServer({ server: http, ...WS_SERVER_OPTIONS });
   const alive = new WeakMap<WebSocket, boolean>();
+  // `ws` répète les erreurs du serveur HTTP (port déjà pris) : sans écouteur, l'appli s'arrêtait sur une fenêtre d'erreur
+  // au lieu d'afficher le message ci-dessous.
+  wss.on("error", () => undefined);
   wss.on("connection", (socket) => attachSocket(host, socket, alive));
   const stopHeartbeat = startHeartbeat(wss, alive);
 
@@ -64,7 +67,7 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     http.once("error", (err: NodeJS.ErrnoException) => {
       reject(
         err.code === "EADDRINUSE"
-          ? new Error(`Le port ${options.port ?? DEFAULT_PORT} est déjà utilisé. Une autre partie est peut-être ouverte.`)
+          ? new Error(`Le port ${options.port ?? DEFAULT_PORT} est déjà utilisé : Magic Trims est sans doute déjà ouvert dans une autre fenêtre. Ferme-la, puis réessaie.`)
           : err,
       );
     });

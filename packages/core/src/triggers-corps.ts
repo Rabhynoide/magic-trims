@@ -37,6 +37,8 @@ export function parseWard(part: string): Unless | null {
   const p = part.trim().replace(/\.$/, "");
   let m: RegExpExecArray | null;
   if ((m = /^ward ((?:\{[^}]+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]! };
+  // Gisa, the Hellraiser : « Ward—{2}, Pay 2 life. » (deux coûts à payer ensemble).
+  if ((m = /^ward\s*[—-]\s*((?:\{[^}]+\})+),\s*pay (\d+) life$/i.exec(p))) return { payer: "event", mana: m[1]!, life: parseInt(m[2]!, 10) };
   if ((m = /^ward\s*[—-]\s*pay (\d+) life$/i.exec(p))) return { payer: "event", life: parseInt(m[1]!, 10) };
   // The Unagi of Kyoshi Island, Auntie Ool, Axebane Ferox (701.67, 701.68, 701.59).
   if ((m = /^ward\s*[—-]\s*waterbend ((?:\{\d+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]!, waterbend: true };
@@ -47,6 +49,11 @@ export function parseWard(part: string): Unless | null {
   if ((m = /^ward\s*[—-]\s*sacrifice (two|three|four) ((?:nonland |noncreature )?(?:permanents|creatures|artifacts|lands))$/i.exec(p))) {
     const filter = parsePermanentFilterText(`${m[2]!.replace(/s$/, "")} you control`);
     if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: { two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]! } };
+  }
+  // Vein Ripper : « Ward—Sacrifice a creature. » ; Sauron, the Dark Lord : « … a legendary artifact or legendary creature. »
+  if ((m = /^ward\s*[—-]\s*sacrifice an? ((?:nonland |noncreature )?(?:legendary )?(?:permanent|creature|artifact|land)(?: or (?:an? )?(?:legendary )?(?:creature|artifact|land|planeswalker))?)$/i.exec(p))) {
+    const filter = parsePermanentFilterText(`${m[1]!} you control`);
+    if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: 1 } };
   }
   return null;
 }
@@ -60,6 +67,13 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
   if ((!lu || lu.effects.unknown.length > 0) && /^its controller /i.test(text)) {
     const relu = lireCorps(text.replace(/^its controller /i, "That player "));
     if (relu && relu.effects.unknown.length === 0) { text = text.replace(/^its controller /i, "That player "); lu = relu; }
+  }
+  // Najeela, Hollowsage, Jace's Erasure : « you may have its controller create … », « you may have target player discard a card » : accepter, et ce joueur le fait.
+  const faire = !lu || lu.effects.unknown.length > 0 ? /^you may have (its controller|that player|target player|target opponent|target creature(?: you control)?) (create|discard|mill|draw|lose|sacrifice|block) ([^.]+)\.?$/i.exec(text) : null;
+  if (faire) {
+    const verbe = `${faire[1]!.replace(/^its controller$/i, "that player")} ${faire[2]!}s ${faire[3]!}.`;
+    const relu = lireCorps(verbe.charAt(0).toUpperCase() + verbe.slice(1));
+    if (relu && !relu.optional && relu.effects.unknown.length === 0 && relu.effects.effects.length > 0) return { ...relu, optional: true };
   }
   // Brique « dessus de la bibliothèque » (lecteurs/dessus.ts) : le corps relu entier si rien d'autre ne le lit, ou si le « you may » de tête
   // appartient à la brique (« you may look at the top card … If you do / don't, … »).
@@ -101,11 +115,15 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (/^you may redistribute any number of life totals\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Springheart Nantuko : « you may pay {1}{G} if ~ is attached to … . If you do, … » : paiement pendant la résolution (`mayPayMana`), avec une suite si l'on ne paie pas.
   if (/^you may pay (?:\{(?:\d+|[WUBRGC])\})+ if (?:~|this (?:permanent|creature|enchantment|aura)) is attached to /i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
+  // Gwenom, Remorseless : « until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library. If you cast a spell this way, pay … » : une permission, pas un effet facultatif.
+  if (/^until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library\b/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Forgotten Cellar : « you may cast spells from your graveyard this turn, and … » : une permission pour le tour (608.2d ne s'applique pas), pas un effet facultatif.
   if (/^you may (?:play lands and )?cast spells from your graveyard this turn\b/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // 603.12 : « [You may] sacrifice X. When you do, … » : la capacité réflexe n'existe que si le sacrifice a eu lieu (Ace, Grist, Heart-Piercer Manticore, terrains à cycle).
   // Aspiring Champion : « sacrifice it. If you do, … » vaut « sacrifice it. When you do, … » (le sacrifice de soi-même est un coût, 603.12 ; seulement pour la source).
-  const bareSac = bare.replace(/^((?:you may )?sacrifice (?:~|it|this (?:land|creature|artifact|permanent|enchantment)))\. If you do, /i, "$1. When you do, ");
+  // Braids, Arisen Nightmare : « you may sacrifice an artifact, creature, … If you do, each opponent may sacrifice a permanent of their choice that shares a card type with it. … » : capacité réflexe (603.12).
+  const bareSacLie = bare.replace(/^(you may sacrifice an? [^.]+)\. If you do, (each opponent may sacrifice a permanent of their choice that shares a card type with it\.)/i, "$1. When you do, $2");
+  const bareSac = bareSacLie.replace(/^((?:you may )?sacrifice (?:~|it|this (?:land|creature|artifact|permanent|enchantment)))\. If you do, /i, "$1. When you do, ");
   const sacReflexive = /^(you may )?sacrifice (~|it|this (?:land|creature|artifact|permanent|enchantment)|another (.+?)|an? (.+?))\. When you do, (.+)$/i.exec(bareSac);
   if (sacReflexive) {
     const self = /^(~|it|this )/i.test(sacReflexive[2]!);
@@ -176,9 +194,19 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const parsed = parseSpellEffects(cap(bare), "~");
     if (parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
   }
+  // Sanctuary Warden : « you may remove a counter from a creature or planeswalker you control. If you do, … » : marqueur retiré à la résolution (608.2d).
+  if (/^you may remove a counter from an? [^.]+? you control\. If you do, /i.test(bare)) {
+    const lu = parseSpellEffects(cap(bare), "~");
+    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
   // Industrial Advancement : « you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana value. You may put … »
   // (608.2d : le sacrifice, puis la carte gardée, sont choisis pendant la résolution).
   if (/^you may sacrifice [^.]+\. If you do, look at the top X cards\b/i.test(bare)) {
+    const lu = parseSpellEffects(cap(bare), "~");
+    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
+  // Madame Null, Power Broker : « you may pay life equal to its power. If you do, … » (même principe).
+  if (/^you may pay life equal to [^.]+\. If you do, /i.test(bare)) {
     const lu = parseSpellEffects(cap(bare), "~");
     if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
   }
@@ -259,20 +287,26 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", removeCounter: unlessCounter[2]!.toLowerCase() } };
   }
   // Sangrophage, Carnophage : « tap this creature unless you pay 2 life » (la vie se paie comme le mana, à la réponse).
-  const unlessLife = /\.\s/.test(bare) ? null : /^(.+) unless (you|that player) pays? (\d+) life$/i.exec(bare);
+  const unlessLife = /\.\s/.test(bare) ? null : /^(.+) unless (you|that (?:player|opponent)) pays? (\d+) life$/i.exec(bare);
   if (unlessLife) {
     const eff = parseSpellEffects(cap(unlessLife[1]!), "~");
     if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: /^you$/i.test(unlessLife[2]!) ? "you" : "event", life: parseInt(unlessLife[3]!, 10) } };
   }
+  // Draco : « sacrifice this creature unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control. » (domaine).
+  const unlessDomain = /^(.+?) unless you pay ((?:\{[^}]+\})+)\. This cost is reduced by \{(\d+)\} for each basic land type among lands you control$/i.exec(bare);
+  if (unlessDomain) {
+    const eff = parseSpellEffects(cap(unlessDomain[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", mana: unlessDomain[2]!, domainReduction: parseInt(unlessDomain[3]!, 10) } };
+  }
   // Une seule phrase : « … unless you pay {1} » (pas la dernière phrase d'un texte plus long, comme Ashling).
-  const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
+  const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that (?:player|opponent) pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
   // « each opponent … unless they pay » (Rishadan Cutpurse) : plusieurs payeurs, non géré ; « that player … unless they pay » : le joueur de l'événement.
   if (unlessPay && /unless they pay/i.test(bare) && !/\bthat player\b/i.test(unlessPay[1]!)) return null;
   if (unlessPay && (!unlessPay[3] || unlessPay[2] === "{X}")) {
     return {
       effects: parseSpellEffects(cap(unlessPay[1]!), "~"),
       optional: false,
-      unless: { payer: /that player|they pay/i.test(text) ? "event" : "you", mana: unlessPay[2]!, ...(unlessPay[3] ? { xPower: true } : {}) },
+      unless: { payer: /that (?:player|opponent)|they pay/i.test(text) ? "event" : "you", mana: unlessPay[2]!, ...(unlessPay[3] ? { xPower: true } : {}) },
     };
   }
   // « You may pay 2 life. If you do, … », « its controller may pay 1 life. If they do, they draw a card. »
@@ -610,6 +644,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     .replace(/^for each card type among permanents your opponents control, you may put a permanent card of that type from your hand onto the battlefield\.?$/i, "")
     // My Wish Is Your Command : « You may choose a noncreature, nonland card revealed this way and cast it without paying its mana cost » (choix à la résolution, `castFree`).
     .replace(/\. You may choose an? [^.]+? card revealed this way and cast it without paying its mana cost\.?$/i, "")
+    // Birthing Ritual : « Then you may sacrifice a creature. If you do, you may put a creature card … from among those cards onto the battlefield » (deux choix à la résolution, `digPicks.sacrifice`).
+    .replace(/\bThen you may sacrifice an? [^.]+\. If you do, you may put an? [^.]+? card with mana value X or less from among those cards onto the battlefield, where X is \d+ plus the sacrificed [^.]+?\./i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
     .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
     // Dazzling Sphinx : « You may cast that card without paying its mana cost. Then … on the bottom … » (`exileUntil.castFree`).
@@ -647,7 +683,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     // Rona : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost » (choix à la résolution, `castLastFree`).
     .replace(/\bIf it's a land card, you may put it onto the battlefield under your control\. Otherwise, you may cast it without paying its mana cost\.?$/i, "")
     // My Forces Are Innumerable : « they may sacrifice two creatures of their choice. If they do, … » (choix des joueurs à la résolution, `playersMaySacrifice`).
-    .replace(/^(?:they|that player) may sacrifice (?:a|an|one|two|three) [^.]+? of their choice\./i, "")
+    .replace(/^(?:they|that player|target opponent) may sacrifice (?:a|an|one|two|three) [^.]+? of their choice\./i, "")
     // Bow to My Command : « they may tap any number of untapped creatures … » (choix des joueurs à la résolution, `playersMayTapPower`).
     .replace(/^(?:they|that player) may tap any number of untapped creatures they control with total power \d+ or greater\./i, "")
     // Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, … » (choix de chaque adversaire à la résolution, `opponentsMaySacrifice`).

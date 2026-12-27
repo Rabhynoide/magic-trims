@@ -40,10 +40,17 @@ async function fauxServeur(app: ElectronApplication): Promise<() => Promise<{ na
       return ok({ applied: true, updatedAt: deck.updatedAt });
     });
     ipcMain.removeHandler("cards:searchPage");
-    ipcMain.handle("cards:searchPage", (_e, r: { query: string }) => {
-      const cards = r.query.includes("is:commander") ? cartes.slice(0, 1) : cartes;
+    ipcMain.handle("cards:searchPage", async (_e, r: { query: string }) => {
+      // Comme Scryfall : seulement les cartes dont le nom contient les mots cherchés.
+      const mots = [...r.query.toLowerCase().matchAll(/name:"?([^"\s]+)/g)].map((m) => m[1]!);
+      const cards = cartes.filter((c, i) => (i === 0 || !r.query.includes("is:commander")) && mots.every((m) => c.name.toLowerCase().includes(m)));
+      // Réponse lente : l'écran ne doit pas garder les cartes de la recherche précédente en attendant.
+      if (mots.includes("elv")) await new Promise((fini) => setTimeout(fini, 2000));
       return { cards, total: cards.length, more: false };
     });
+    // Cartes de la collection de l'éditeur (face avant en minuscules, sans édition).
+    ipcMain.removeHandler("cards:resolve");
+    ipcMain.handle("cards:resolve", (_e, lignes: string[]) => lignes.map((l) => cartes.find((c) => `1 ${c.name}`.toLowerCase() === l.toLowerCase()) ?? null));
     ipcMain.removeHandler("cards:localize");
     ipcMain.handle("cards:localize", (_e, demandees: { id: string }[]) => Object.fromEntries(demandees.map((c) => [c.id, null])));
   }, { cartes: CARTES, collection: COLLECTION });
@@ -59,6 +66,7 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   const decks = await fauxServeur(app);
   await page.getByTestId("espace-campagne").click();
   await page.getByTestId("campagne-decks").click();
+  await page.getByTestId("vue-liste").click();
   await expect(page.getByText("Aucun deck de Campagne")).toBeVisible();
   await page.getByTestId("creer-deck-campagne").click();
 
@@ -66,10 +74,11 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   await page.getByTestId("recherche-texte").fill("marwyn");
   await resultat(page, "Marwyn, the Nurturer").click();
   // Autres cartes : Elvish Mystic n'est pas possédée, elle est masquée puis refusée.
-  await page.getByTestId("recherche-texte").fill("elf");
+  await page.getByTestId("recherche-texte").fill("elv");
   await expect(resultat(page, "Llanowar Elves")).toBeVisible();
+  await expect(resultat(page, "Marwyn, the Nurturer")).toHaveCount(0, { timeout: 800 });
   await expect(resultat(page, "Elvish Mystic")).toHaveCount(0);
-  await expect(page.getByTestId("recherche-etat")).toContainText("hors collection masquée");
+  await expect(page.getByTestId("recherche-etat")).toContainText("1 carte de ta collection");
   await page.getByTestId("recherche-collection").uncheck();
   await expect(resultat(page, "Elvish Mystic").getByTestId("carte-absente")).toBeVisible();
   await resultat(page, "Elvish Mystic").click();
@@ -77,6 +86,7 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   await page.getByTestId("recherche-collection").check();
 
   await resultat(page, "Llanowar Elves").click();
+  await page.getByTestId("recherche-texte").fill("forest");
   await resultat(page, "Forest").click();
   await page.getByTestId("nom-deck").fill("Elfes de campagne");
   await page.screenshot({ path: "e2e-captures/campagne-editeur.png" });
@@ -103,10 +113,12 @@ test("importer une liste : cartes possédées et manquantes, éditions où les t
   }, { commanders: [marwyn], cards: [{ card: llanowar, quantity: 1 }, { card: forest, quantity: 30 }, { card: solRing, quantity: 1 }, { card: cultivate, quantity: 1 }] });
   await page.getByTestId("espace-campagne").click();
   await page.getByTestId("campagne-decks").click();
+  await page.getByTestId("vue-liste").click();
   await page.getByTestId("importer-liste-campagne").click();
   await page.getByTestId("import-campagne-texte").fill("Commander\n1 Marwyn, the Nurturer\n\nDeck\n1 Llanowar Elves\n1 Sol Ring\n1 Cultivate\n30 Forest");
   await page.getByTestId("import-campagne-verifier").click();
   await expect(page.getByTestId("import-campagne-bilan")).toContainText("2 cartes possédées sur 4 différentes");
+  await expect(page.getByTestId("import-campagne-total")).toContainText("Cette liste fait 34 cartes");
   await expect(page.getByTestId("carte-manquante")).toHaveCount(2);
   await expect(page.getByTestId("carte-manquante").filter({ hasText: "Sol Ring" })).toContainText("boosters :");
   await expect(page.getByTestId("import-campagne-editions").locator("li").first()).toContainText("carte");
@@ -124,6 +136,16 @@ test("importer une liste : cartes possédées et manquantes, éditions où les t
   await page.screenshot({ path: "e2e-captures/campagne-deck-incomplet.png" });
   await page.keyboard.press("Escape");
 
+  // En vignettes : mêmes decks de Campagne, deck incomplet signalé et sans « Jouer ce deck ».
+  await page.getByTestId("vue-vignettes").click();
+  const tuile = page.getByTestId("vignette-deck");
+  await expect(tuile).toHaveAttribute("data-jouable", "non");
+  await expect(tuile).toContainText("2 cartes à obtenir");
+  await expect(page.getByTestId("barre-deck").getByRole("button", { name: "Modifier" })).toBeVisible();
+  await expect(page.getByTestId("jouer-deck")).toHaveCount(0);
+  await page.screenshot({ path: "e2e-captures/campagne-vignettes.png" });
+  await page.getByTestId("vue-liste").click();
+
   // Dans l'éditeur, elles restent dans le deck, grisées, et le deck s'enregistre.
   await page.getByRole("button", { name: "Modifier" }).click();
   await expect(page.locator('[data-testid="carte-deck"][data-possedee="non"]')).toHaveCount(2);
@@ -140,6 +162,11 @@ test("importer une liste : cartes possédées et manquantes, éditions où les t
   }, [...COLLECTION, { nom: "Sol Ring", edition: "cmm", numero: "1", depuis: 3 }, { nom: "Cultivate", edition: "cmm", numero: "2", depuis: 4 }]);
   await page.getByTestId("campagne-boutique").click();
   await page.getByTestId("campagne-decks").click();
+  await page.getByTestId("vue-liste").click();
   await expect(ligne).toHaveAttribute("data-jouable", "oui");
   await expect(page.getByTestId("deck-manquantes")).toHaveCount(0);
+  await page.getByTestId("vue-vignettes").click();
+  await page.getByTestId("jouer-deck").click();
+  await expect(page.getByTestId("panneau-jouer")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("magic-trims.selectedCampaignDeck"))).not.toBeNull();
 });

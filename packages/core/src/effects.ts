@@ -23,13 +23,13 @@ import { lireRetardesObjet } from "./lecteurs/retardes-objet.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
-export { expandTargetSpecs, graveyardLabel, multiTargetSpecs, specAt, targetGroup, apresSaut, cibleAuRang, ciblesParRang, rangCible, rangerCibles, rangsFiables, rangsValides, choisiesPourMot, cibleDuMot, depuis, placerCible, rangsDepuis, remplacerCible } from "./effects-types.js";
+export { expandTargetSpecs, fixerNombresDeCibles, graveyardLabel, multiTargetSpecs, specAt, targetGroup, apresSaut, cibleAuRang, ciblesParRang, rangCible, rangerCibles, rangsFiables, rangsValides, choisiesPourMot, cibleDuMot, depuis, placerCible, rangsDepuis, remplacerCible } from "./effects-types.js";
 export type { AdditionalCost, Amount, BorneMv, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, PreventPart, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, VillainFacing, VillainWho, Who } from "./effects-types.js";
 export { libelleAltPart, altPartChoix } from "./cout-alternatif-libelles.js";
 export type { AltPart } from "./effects-types-sorts.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { coutSupplementaireEnX, overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { printedAlternativeLine, duplicateTargetError, targetSetError, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesSelonCout, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
+export { printedAlternativeLine, duplicateTargetError, targetSetError, legaliteDesCibles, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesSelonCout, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, knownKeyword, abilityReport, auraTarget, cardSupport, optionalCostOf, printedAdditionalCost, printedOptionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
@@ -53,6 +53,8 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
   // Intrépidité (702.125a) : « This spell costs {1} less to cast for each opponent » (le rappel de la règle, lu comme la réduction ordinaire).
   oracleText = oracleText.replace(/^Undaunted(?: \([^)]*\))?$/gim, "This spell costs {1} less to cast for each opponent.");
+  // Pox Plague : « Each player loses half their life, then discards half …, then sacrifices half …. Round down each time. » (107.1a) : l'arrondi rejoint chaque moitié.
+  oracleText = oracleText.replace(/\b(Each player [^.]*\bhalf\b[^.]*)\. Round (up|down) each time\./gi, (_, phrase: string, sens: string) => phrase.split(/, then /i).map((p, i) => `${i > 0 ? "Each player " : ""}${p}${/\bhalf\b/i.test(p) ? `, rounded ${sens.toLowerCase()}` : ""}.`).join(" "));
   if (/^A deck can have /im.test(oracleText)) oracleText = oracleText.split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).join("\n");
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
   const escalateLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").find((l) => /^escalate\b/i.test(l.trim()));
@@ -111,7 +113,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.)|\. if ([^.•]+), choose both instead\.|(\. if (?:~|this spell) was kicked, choose any number instead\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.)|\. if ([^.•]+), choose both instead\.|(\. if (?:~|this spell) was kicked, choose any number instead\.)|(\. each mode must target a different player\.)|\.)\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
@@ -120,7 +122,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     const kind = modal[2]!.toLowerCase();
     const min = kind === "two" ? 2 : kind === "three" ? 3 : kind === "four" ? 4 : kind === "five" ? 5 : kind === "any number" ? 0 : 1;
     const list: { label: string; effects: Effect[]; targets?: TargetSpec[] }[] = [];
-    const bullets = modal[7]!.split("•").map((b) => b.trim()).filter(Boolean);
+    const bullets = modal[8]!.split("•").map((b) => b.trim()).filter(Boolean);
     // Blood on the Snow : la ligne « Then … » qui suit la dernière puce vaut pour chaque mode choisi (700.2), pas pour la seule dernière puce.
     let common: Effect[] = [];
     const lastBullet = bullets.at(-1);
@@ -136,6 +138,8 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       const named = /^([^—.]+?) — (.+)$/s.exec(bullet);
       const parsed = parseSpellEffects(named ? named[2]! : bullet, cardName, options);
       if (parsed.unknown.length > 0 || parsed.effects.length === 0) result.unknown.push(bullet);
+      // Balor : « Each mode must target a different player. » : la cible joueur de chaque mode dit son mode.
+      if (modal[7]) parsed.targets = parsed.targets.map((t) => (t.player ? { ...t, label: `${t.label} (mode ${list.length + 1}, un joueur différent par mode)`, distinct: true, differentPlayers: true } : t));
       // Le libellé s'arrête à la fin de la ligne : les lignes de mots-clés qui suivent (« Rebound ») n'en font pas partie.
       list.push({ label: bullet.split("\n")[0]!.trim(), effects: [...parsed.effects, ...common], ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
@@ -176,9 +180,11 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     c.s = phrase;
     if (lireFace(c)) return;
     // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
-    const retardee = lireRetardesObjet(phrase, snap.effects.at(-1), cardName, snap.targets.length);
+    const retardee = lireRetardesObjet(phrase, snap.effects.at(-1), cardName, snap.targets.length, sentences[snap.index + 1]);
     if (retardee) {
-      result.effects.push(retardee);
+      const { phraseSuivante, ...effet } = retardee;
+      result.effects.push(effet);
+      if (phraseSuivante) c.followUps.push(/^that creature is an? (?:white|blue|black|red|green) [A-Z][a-z]+ in addition to its other colors and types$/i);
       return;
     }
     Object.assign(c, etat);

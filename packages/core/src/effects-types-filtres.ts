@@ -335,6 +335,8 @@ export interface PermanentFilter {
   /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
   nontoken?: boolean;
   token?: boolean;
+  /** Tombstone Stairwell : « tokens created with this enchantment » : les jetons créés par la source (`CardInstance.createdBy`), résolus en `ids` à l'exécution (`resoudreTypes`). */
+  createdWithSource?: true;
   /** The Wasp : « creature defending player controls » : contrôlée par le joueur que la source attaque. */
   defendingPlayer?: boolean;
   /** Modifiée (700.9) : a un marqueur, est équipée, ou est enchantée par une Aura de son contrôleur (Iron Man, Araña). */
@@ -380,11 +382,14 @@ export interface PermanentFilter {
    */
   partage?: { avec: "source" | "event" | "sacrifiee" | "hote" | number; compris?: true };
   /** `chosenType` et `partage` une fois résolus (`resoudreTypes`) : au moins un des types de `parmi` (« * » : tous les types), aucun de `sauf`, ou l'objet `ouId`. */
-  typesResolus?: { parmi?: string[]; sauf?: string; ouId?: string };
+  typesResolus?: { parmi?: string[]; sauf?: string[]; ouId?: string };
   /** Lien de blocage (« blocking or blocked by ~ », « that blocked this turn ») : résolu en `ids` par `resoudreTypes` ; sinon rien ne convient. Voir `face-a-face.ts`. */
   face?: LienDeBlocage;
-  /** « that creature », « both creatures » d'un déclencheur (`lecteurs/face-a-face.ts`) : l'objet de l'événement, la source ; résolu en `ids`. */
-  objets?: ("event" | "source")[];
+  /**
+   * « that creature », « both creatures » d'un déclencheur (`lecteurs/face-a-face.ts`) : l'objet de l'événement, la source ; `choisis` : les permanents
+   * retenus par `choisirPermanents` plus tôt dans la même résolution (`lecteurs/permanents-choisis.ts`) ; résolu en `ids`.
+   */
+  objets?: ("event" | "source" | "choisis")[];
   /** Treefolk Mystic : « all Auras attached to that creature » : attaché à l'objet de l'événement ; résolu en `ids`. */
   attacheA?: "event";
   /** Seulement ces objets (`face`, `objets`, `attacheA` résolus). */
@@ -421,6 +426,10 @@ export interface SpellFilter {
   multicolored?: boolean;
   /** « monocolored spell » (une seule couleur). */
   monocolored?: boolean;
+  /** Red Elemental Blast : « blue spell », « red or green spell » : au moins une de ces couleurs (105.2). */
+  colors?: string[];
+  /** « nonblue spell » : aucune de ces couleurs. */
+  notColors?: string[];
   /** Lithoform Engine : « target instant or sorcery spell you control ». */
   youControl?: boolean;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */

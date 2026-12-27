@@ -154,12 +154,22 @@ export function lireChoixTable(c: Lecture): boolean {
     return true;
   }
   // Choose Your Demise : « look at the top four cards of your library and separate them into a face-down pile and a face-up pile. An opponent chooses one of those piles.
-  // Put the cards in that pile into your hand and the rest on the bottom of your library in any order. »
+  // Put the cards in that pile into your hand and the rest on the bottom of your library in any order. » ; Riddles in the Dark : « … Put that pile into your hand and the other into your graveyard. »
   if ((m = /^look at the top (\w+) cards of your library and separate them into a face-down pile and a face-up pile$/i.exec(s))) {
-    const rest = /^put the cards in that pile into your hand and the rest on the bottom of your library in any order$/i;
-    if (num(m[1]!) === undefined || !/^an opponent chooses one of those piles$/i.test(next(1)) || !rest.test(next(2))) return false;
-    result.effects.push({ type: "facePiles", count: num(m[1]!)! });
-    followUps.push(/^an opponent chooses one of those piles$/i, rest);
+    const rest = /^(?:put the cards in that pile into your hand and the rest on the bottom of your library in any order|put that pile into your hand and the other into your graveyard)$/i;
+    if (num(m[1]!) === undefined || !/^an opponent chooses one of (?:those|the) piles$/i.test(next(1)) || !rest.test(next(2))) return false;
+    result.effects.push({ type: "facePiles", count: num(m[1]!)!, ...(/graveyard$/i.test(next(2)) ? { rest: "graveyard" as const } : {}) });
+    followUps.push(/^an opponent chooses one of (?:those|the) piles$/i, rest);
+    return true;
+  }
+  // Afterlife from the Loam : « For each player, choose up to one target creature card in that player's graveyard. Put those cards onto the battlefield under your control. They're Zombies in addition to their other types. »
+  if ((m = /^for each player, choose up to one target (.+? card) (?:in|from) that player's graveyard$/i.exec(s)) && /^put those cards onto the battlefield under your control$/i.test(next(1))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!} from a graveyard`);
+    if (!filter) return false;
+    const types = /^they're ([A-Z][a-z]+?)s in addition to their other (?:creature )?types$/i.exec(next(2));
+    result.effects.push({ type: "reanimateTargets", first: c.target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perPlayer: true }), ...(types ? { creatureTypes: [types[1]!] } : {}) });
+    followUps.push(/^put those cards onto the battlefield under your control$/i);
+    if (types) followUps.push(/^they're .+ in addition to their other (?:creature )?types$/i);
     return true;
   }
   // You Live Only Because I Will It : « you may redistribute any number of life totals » (le « may » : garder les totaux tels quels).

@@ -1,5 +1,5 @@
 import { DETAINED, CANT_ACTIVATE } from "./text.js";
-import { playersChoosingOpeningHand } from "./modes.js";
+import { areTeammates, playersChoosingOpeningHand } from "./modes.js";
 import { manaValueOfCost } from "./triggers.js";
 import { activationRestriction, grantedTo, staticsOfData } from "./statics.js";
 import type { StaticAbility } from "./statics-types.js";
@@ -30,6 +30,18 @@ function openingHandActions(g: Parameters<Handler<"keepHand">>[0]): void {
     if (player.hasConceded) continue;
     for (const id of [...player.zones.hand]) {
       const card = g.cards[id]!;
+      // Chancellor of the Annex : révéler la carte de la main de départ (103.6) crée une capacité retardée contre le premier sort de chaque adversaire.
+      const reveal = staticsOfData(g.cardData[card.cardId], 0).find((st): st is Extract<StaticAbility, { kind: "openingHandReveal" }> => st.kind === "openingHandReveal");
+      if (reveal) {
+        const nom = cardName(g, card);
+        if (askReplacementChoice(pid, `Révéler ${nom} de ta main de départ ?`, [{ id: "yes", label: "Oui, la révéler" }, { id: "no", label: "Non" }], "yes") === "yes") {
+          log(g, pid, `${player.name} révèle ${nom} de sa main de départ.`);
+          for (const foe of g.turnOrder.filter((p) => p !== pid && !g.players[p]!.hasConceded && !areTeammates(g, p, pid))) {
+            (g.delayedTriggers ??= []).push({ text: `Whenever an opponent casts a spell, counter that spell unless that player pays ${reveal.unlessMana}.`, sourceId: id, controllerId: pid, cardId: id, step: "event", playerId: pid, onlyPlayer: foe, forever: true });
+          }
+        }
+        continue;
+      }
       const begin = staticsOfData(g.cardData[card.cardId], 0).find((st): st is Extract<StaticAbility, { kind: "openingHandBattlefield" }> => st.kind === "openingHandBattlefield");
       if (!begin) continue;
       // Gemstone Caverns : seulement si le joueur n'est pas le premier joueur.

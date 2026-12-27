@@ -132,6 +132,19 @@ describe("salon", () => {
     expect(conns[0]!.last("lobby").lobby.started).toBe(true);
   });
 
+  it("ne lance pas la partie sans un joueur prêt mais déconnecté", () => {
+    const { host, conns, welcomes } = setup(2);
+    conns.forEach((c, i) => c.send({ type: "setDeck", deck: fakeDeck(`P${i}`) }));
+    host.disconnect("c1");
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("error").message).toBe("Bruno est déconnecté : attends son retour ou retire-le de la table.");
+    expect(conns[0]!.last("lobby").lobby.started).toBe(false);
+    // Il revient : toujours prêt, la partie se lance.
+    new Conn(host, "c1bis").hello("Bruno", { token: welcomes[1]!.token });
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("lobby").lobby.started).toBe(true);
+  });
+
   it("refuse « prêt » sans deck", () => {
     const { conns } = setup(2);
     conns[1]!.send({ type: "setReady", ready: true });
@@ -663,6 +676,22 @@ describe("chrono de réflexion", () => {
     vi.advanceTimersByTime(3_600_000);
     expect(s.conns.flatMap(clocks)).toEqual([]);
     expect(Object.values(s.host.state!.players).every((p) => p.handKept === false)).toBe(true);
+  });
+
+  it("sans chrono : dit à tous qui la partie attend, seulement quand cela change, et à celui qui revient", () => {
+    const s = timed(undefined);
+    const attentes = (c: Conn) => c.received.filter((m) => m.type === "waiting");
+    expect(s.conns[1]!.last("waiting").waiting).toHaveLength(3);
+    for (const c of s.conns) c.send({ type: "action", action: { type: "keepHand" } });
+    const actif = s.host.state!.turn.activePlayerId;
+    for (const c of s.conns) expect(c.last("waiting").waiting).toEqual([actif]);
+    const avant = attentes(s.conns[0]!).length;
+    const i = s.welcomes.findIndex((w) => w.playerId === actif);
+    s.conns[i]!.send({ type: "action", action: { type: "rollDie", sides: 6 } });
+    expect(attentes(s.conns[0]!)).toHaveLength(avant);
+    // Fin de partie : plus personne n'est attendu.
+    for (const c of s.conns.filter((_, n) => n !== i)) c.send({ type: "action", action: { type: "concede" } });
+    expect(s.conns[i]!.last("waiting").waiting).toEqual([]);
   });
 
   it("refuse une durée invalide", () => {

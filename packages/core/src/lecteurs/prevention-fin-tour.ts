@@ -11,6 +11,7 @@ import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { counterKind, damageTarget } from "../effects-helpers.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { NUMBER_WORDS } from "../text.js";
+import { parseSpellEffects } from "../effects.js";
 import type { Lecture } from "./contexte.js";
 import { parseKeepGroups } from "./outils.js";
 import { RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN } from "../motifs-phrases.js";
@@ -30,6 +31,14 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Last Night Together : « Only the chosen creatures can attack during that combat phase. » (le groupe d'un « Choose two target creatures »).
+  if (/^only the chosen creatures can attack during that combat phase$/i.test(s) && c.chosenGroup.length > 1 && c.chosenGroup.at(-1) === result.targets.length - 1) {
+    const last = result.effects.at(-1);
+    if (last?.type === "extraPhases" && last.phases.includes("combat")) {
+      last.onlyTargetsFrom = c.chosenGroup[0]!;
+      return true;
+    }
+  }
   // Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. »
   if (/^each player chooses a color$/i.test(s) && /^then exile each permanent unless it's colorless or it's only the color its controller chose$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
     result.effects.push({ type: "chooseColorExileOthers" });
@@ -45,6 +54,10 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     }
   }
   // Talon Gates of Madara : « Put ~ from your hand onto the battlefield. »
+  if (/^put (?:~|this card) onto the battlefield from the command zone$/i.test(s)) {
+    result.effects.push({ type: "putSelfFromHand", from: "command" });
+    return true;
+  }
   if (/^put (?:~|this card) from your hand onto the battlefield$/i.test(s)) {
     result.effects.push({ type: "putSelfFromHand" });
     return true;
@@ -74,6 +87,17 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   // Comet, Stellar Pup : « ~ deals damage equal to the number of loyalty counters on him to a creature or player » (le lanceur choisit à la résolution).
   if (/^~ deals damage equal to the number of loyalty counters on (?:him|her|it|~) to a creature or player$/i.test(s)) {
     result.effects.push({ type: "selfCounterDamageChoice", kind: "loyalty" });
+    return true;
+  }
+  // Commit : « Put target spell or nonland permanent into its owner's library second from the top. » (un sort sur la pile ou un permanent : la cible dit la zone).
+  if ((m = /^put target spell or (.+?) into its owner's library (second|third|fourth|fifth) from the top$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    if (Object.keys(filter).some((k) => k !== "types" && k !== "notTypes")) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    const rank = { second: 2, third: 3, fourth: 4, fifth: 5 }[m[2]!.toLowerCase() as "second"];
+    result.effects.push({ type: "permanentToLibrary", target: target({ label: `sort ou ${permanentLabel(filter)}`, permanent: filter, spell: { types: [], notTypes: [] } }), position: rank - 1 });
     return true;
   }
   // Teferi, Hero of Dominaria −3 : « Put target nonland permanent into its owner's library third from the top. »
@@ -355,6 +379,21 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     result.effects.push({ type: "drawUpTo", who: "event", max: 1 });
     return true;
   }
+  // Plague of Vermin : « Starting with you, each player may pay any amount of life. Repeat this process until no one pays life. Each player creates a 1/1 black Rat
+  // creature token for each 1 life they paid this way. » : trois phrases, lues ensemble par un seul effet (`payLifeRounds`, tours de table jusqu'à ce que personne ne paie).
+  if (/^starting with you, each player may pay any amount of life$/i.test(s)) {
+    result.effects.push({ type: "payLifeRounds", token: { name: "", power: 0, toughness: 0, colors: [], types: [] } as never });
+    return true;
+  }
+  if (/^repeat this process until no one pays life$/i.test(s) && result.effects.at(-1)?.type === "payLifeRounds") return true;
+  if ((m = /^each player creates (an? .+? token) for each 1 life they paid this way$/i.exec(s)) && result.effects.at(-1)?.type === "payLifeRounds") {
+    const made = parseSpellEffects(`Create ${m[1]!}.`, "~");
+    const tok = made.unknown.length === 0 && made.effects.length === 1 ? made.effects[0]! : undefined;
+    if (tok?.type === "token") {
+      (result.effects.at(-1) as Extract<Effect, { type: "payLifeRounds" }>).token = tok.token;
+      return true;
+    }
+  }
   if (/^each player may draw a card$/i.test(s)) {
     result.effects.push({ type: "drawUpTo", who: "all", max: 1 });
     return true;
@@ -386,11 +425,42 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   if ((m = /^(each player|each opponent|that player) chooses a permanent they control of each permanent type and sacrifices the rest$/i.exec(s))) {
     s = c.s = `${m[1]!} chooses an artifact, a battle, a creature, an enchantment, a land, and a planeswalker from among the permanents they control, then sacrifices the rest`;
   }
+  // World Queller : « You may choose a card type. If you do, each player sacrifices a permanent of their choice of that type. »
+  if ((m = /^(you may )?choose a card type$/i.exec(s)) && /^(?:if you do, )?each (player|opponent) sacrifices a permanent of their choice of that type$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
+    const who = /each opponent/i.test(sentences[sentences.indexOf(sentence) + 1]!) ? "opponents" : "all";
+    result.effects.push({ type: "sacrificeChosenType", who, optional: !!m[1] });
+    followUps.push(/^(?:if you do, )?each (?:player|opponent) sacrifices a permanent of their choice of that type$/i);
+    return true;
+  }
+  // Divine Reckoning : « Each player chooses a creature they control. Destroy the rest. » (la phrase suivante est lue avec celle-ci).
+  if (/^each player chooses .+ they control$/i.test(s) && /^destroy the rest$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
+    followUps.push(/^destroy the rest$/i);
+    s = c.s = `${s}, then destroys the rest`;
+  }
   // Cataclysm, Cataclysmic Gearhulk, Planetary Annihilation, Covetous Elegy : « each player chooses … they control, then sacrifices the rest ».
-  if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then sacrifices the rest$/i.exec(s))) {
+  if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then (sacrifices|destroys) the rest$/i.exec(s))) {
     const keep = parseKeepGroups(m[3]!, m[2] ?? m[4]);
     if (keep) {
-      result.effects.push({ type: "sacrificeKeep", who: /^each player/i.test(m[1]!) ? "all" : /^each opponent/i.test(m[1]!) ? "opponents" : "event", ...keep });
+      result.effects.push({ type: "sacrificeKeep", who: /^each player/i.test(m[1]!) ? "all" : /^each opponent/i.test(m[1]!) ? "opponents" : "event", ...keep, ...(/^destroys$/i.test(m[5]!) ? { destroy: true } : {}) });
+      return true;
+    }
+  }
+  // Urza's Sylex : « Each player chooses six lands they control. Destroy all other permanents. » (le reste est détruit, pas sacrifié).
+  if ((m = /^each player chooses (.+?) they control$/i.exec(s)) && /^destroy all other permanents\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const keep = parseKeepGroups(m[1]!, "permanents");
+    if (keep) {
+      result.effects.push({ type: "sacrificeKeep", who: "all", ...keep, destroy: true });
+      followUps.push(/^destroy all other permanents$/i);
+      return true;
+    }
+  }
+  // Consuming Tide : « Each player chooses a nonland permanent they control. Return all nonland permanents not chosen this way to their owners' hands. »
+  const nonChoisis = /^return all (nonland permanents|permanents) not chosen this way to their owners' hands\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+  if (nonChoisis && (m = /^each player chooses (.+?) they control$/i.exec(s))) {
+    const keep = parseKeepGroups(m[1]!, nonChoisis[1]!);
+    if (keep) {
+      result.effects.push({ type: "sacrificeKeep", who: "all", ...keep, bounce: true });
+      followUps.push(/^return all (?:nonland )?permanents not chosen this way to their owners' hands$/i);
       return true;
     }
   }

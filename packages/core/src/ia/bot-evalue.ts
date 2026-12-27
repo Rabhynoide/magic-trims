@@ -102,6 +102,41 @@ export function onePlyValue(world: GameState, botId: PlayerId, action: GameActio
   return evaluatePosition(after, botId, weights);
 }
 
+/**
+ * Activations d'une même capacité par le bot dans un tour, au plus. Une capacité devenue gratuite (Mobilized District) ou qui se
+ * rembourse (Aethergeode Miner et ses jetons d'énergie) reste sinon « le meilleur coup » sans fin, et la partie n'avance plus.
+ */
+export const MAX_ACTIVATIONS_PAR_TOUR = 10;
+/** Ce que ce thread a déjà fait jouer pendant le tour en cours, par partie et par bot (une mémoire par thread : la borne est large). */
+const activations = new Map<string, { turn: number; version: number; count: Map<string, number> }>();
+
+function activationsDuTour(g: GameState, botId: PlayerId): Map<string, number> {
+  const key = `${g.id}|${botId}`;
+  let seen = activations.get(key);
+  // Autre tour, ou partie recommencée (la version ne fait que monter dans une partie).
+  if (!seen || seen.turn !== g.turn.number || seen.version > g.version) {
+    if (activations.size > 200) activations.clear();
+    activations.set(key, (seen = { turn: g.turn.number, version: g.version, count: new Map() }));
+  }
+  seen.version = g.version;
+  return seen.count;
+}
+const cleActivation = (a: GameAction): string | null => (a.type === "activateAbility" ? `${a.cardId}|${a.index}` : null);
+
+/** Vrai si le bot a déjà activé cette capacité autant de fois que permis pendant ce tour. */
+export function activationEpuisee(g: GameState, botId: PlayerId, a: GameAction): boolean {
+  const key = cleActivation(a);
+  return key !== null && (activationsDuTour(g, botId).get(key) ?? 0) >= MAX_ACTIVATIONS_PAR_TOUR;
+}
+
+/** Retient le coup que le bot va jouer (à appeler une fois par décision, là où elle est prise). */
+export function noterActivation(g: GameState, botId: PlayerId, a: GameAction): void {
+  const key = cleActivation(a);
+  if (key === null) return;
+  const done = activationsDuTour(g, botId);
+  done.set(key, (done.get(key) ?? 0) + 1);
+}
+
 /** Le coup du bot évalué, ou `null` s'il n'a rien à faire. */
 export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: EvalBotOptions = {}): GameAction | null {
   const baseline = chooseBotAction(g, botId);
@@ -109,16 +144,20 @@ export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: Ev
   const weights = options.weights ?? DEFAULT_WEIGHTS;
   const world = determinize(g, botId, options.seed ?? g.version * 7919 + 17);
   freezeState(world);
-  const candidates = rootCandidates(g, world, botId, baseline, options.maxCandidates ?? 24);
+  const candidates = rootCandidates(g, world, botId, baseline, options.maxCandidates ?? 24).filter((a) => a === baseline || !activationEpuisee(g, botId, a));
   if (candidates.length <= 1) return baseline;
   const deadline = Date.now() + (options.timeMs ?? 2000);
   const settleActions = options.settleActions ?? 60;
+  // Seconde phase principale, pile vide : un autre coup que celui du bot simple doit rendre la position meilleure que rester sur
+  // place. Sinon, quand avancer paraît mauvais (l'étape de fin à venir, qui arrivera de toute façon) ou qu'un terrain de trop en
+  // main vaut plus que posé, le bot enchaîne sans fin des coups gratuits qui ne changent rien (équiper {0} d'une créature à l'autre).
+  const standing = world.turn.step === "main2" && world.stack.length === 0 ? evaluatePosition(world, botId, weights) : -Infinity;
   let best = baseline;
   let bestValue = -Infinity;
   for (const action of candidates) {
     if (Date.now() > deadline && bestValue > -Infinity) break;
     const value = onePlyValue(world, botId, action, settleActions, weights);
-    if (value === null) continue;
+    if (value === null || (action !== baseline && value <= standing + 1e-9)) continue;
     // Le coup du bot simple, examiné en premier, n'est remplacé que par un coup strictement meilleur.
     if (value > bestValue + 1e-9) {
       bestValue = value;
@@ -126,5 +165,7 @@ export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: Ev
     }
   }
   // Un coup trouvé sur la partie déterminisée qui ne vaut pas sur la vraie (cartes cachées tirées autrement) : le coup du bot simple.
-  return best === baseline || tryAction(g, { actorId: botId, action: best }).ok ? best : baseline;
+  const chosen = best === baseline || tryAction(g, { actorId: botId, action: best }).ok ? best : baseline;
+  noterActivation(g, botId, chosen);
+  return chosen;
 }

@@ -8,7 +8,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, castOnlyFromGraveyard, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -25,16 +25,18 @@ import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reduce
 import { TYPE_FR } from "./reducer-effets.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { emit, samePriorityUnit } from "./reducer-instances.js";
-import { checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
+import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
 import type { AltPart } from "./effects-types-sorts.js";
+import { altPartChoix } from "./cout-alternatif-libelles.js";
+import { spliceCost } from "./raccord.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, offering, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -44,7 +46,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
     // Chaos (702.187b), Ninja Teen : la carte se lance depuis le cimetière pour ce mot-clé, sans autre permission.
-    const altGy = isAltKeyword(castAlt) && altKeywordFromGraveyard(g, actor.id, card, face ?? 0, castAlt);
+    const altGy = (isAltKeyword(castAlt) && altKeywordFromGraveyard(g, actor.id, card, face ?? 0, castAlt)) || (castAlt === "warp" && card.zone === "graveyard" && card.ownerId === actor.id && warpFromGraveyard(g.cardData[card.cardId], face ?? 0));
     const permission = !altGy && (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary) || (card.zone === "command" && card.castPermission?.fromCommand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission, grantedCost);
@@ -85,7 +87,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         const chosenCost = costs[grantedCost && costs.length > 1 ? 1 : 0];
         altCost = chosenCost?.mana;
         altParts = chosenCost?.parts ?? [];
-      } else altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
+      } else {
+        altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
+        // Distorsion (702.185a) : « Warp—{B}, Pay 2 life » : les autres coûts se paient avec le mana.
+        if (castAlt === "warp") altParts = warpCost(g.cardData[card.cardId]?.faces?.[face ?? 0]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "")?.parts ?? [];
+      }
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
       const blocked = isAltKeyword(castAlt) ? altKeywordError(g, actor.id, card, castAlt) : null;
       if (blocked) throw new ActionError(blocked);
@@ -119,6 +125,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       card.cardId = fusedData(g, card.cardId);
     }
     const faceIndex = permission?.castFace ?? gyCast?.face ?? face ?? 0;
+    if (permission?.nonCreature && /\bCreature\b/.test(g.cardData[card.cardId]?.faces?.[faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) throw new ActionError(`${permission.reason} : seulement un sort qui n'est pas une créature.`);
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
     if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
@@ -135,7 +142,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Flash du sort lui-même (Asinine Antics : « if you pay {2} more »), puis donné par un permanent ou par un effet de ce tour.
     const selfFlash = card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0, !!payOptional) : null;
     const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (flashAllowed(g, actor.id, spellInfo));
-    const fast = otherFlash || selfFlash !== null;
+    // Offrande (702.48a) : sacrifier un permanent de la qualité voulue permet de lancer le sort à vitesse d'éphémère.
+    const offeringQuality = offering ? /^([A-Za-z]+) offering\b/im.exec(faceData?.oracleText ?? data.oracleText)?.[1] : undefined;
+    if (offering && !offeringQuality) throw new ActionError("Cette carte n'a pas l'offrande.");
+    const fast = otherFlash || selfFlash !== null || !!offeringQuality;
     const offTiming = !!selfFlash && !otherFlash && !sorceryTimingNow(g, actor);
     const selfFlashExtra = offTiming ? selfFlash!.cost : "";
     // Teferi, Mage of Zhalfir / Dosan : les sorts d'un joueur ne se lancent qu'à vitesse de rituel, ou seulement pendant son tour.
@@ -159,14 +169,18 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const xValue = (permission?.free || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
-    const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
+    offerIgnoreMostPermanents(g, actor.id, typeLine);
+    const restriction = castRestriction(g, actor.id, typeLine, castThisTurn, faceData?.name ?? data.name);
     if (restriction) throw new ActionError(restriction);
+    if (card.zone !== "graveyard" && castOnlyFromGraveyard(g.cardData[card.cardId], faceIndex)) throw new ActionError(`${cardName(g, card)} ne se lance que depuis ton cimetière.`);
     const zoneBan = castZoneRestriction(g, card.zone, typeLine);
     if (zoneBan) throw new ActionError(zoneBan);
     if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
     if (permission?.alone && castThisTurn > 0) throw new ActionError("Tu as déjà lancé un sort ce tour : impossible de lancer cette carte depuis ton cimetière.");
     // Raccord (702.47) : le texte des cartes raccordées s'ajoute au sort Arcane ; elles restent dans la main.
+    // Un coût autre que du mana (Veil of Secrecy : renvoyer une créature bleue) se paie avec le sort, en cartes désignées à la fin de `altPay`.
     const spliceCosts: string[] = [];
+    const spliceParts: AltPart[] = [];
     if (splice && splice.length > 0) {
       if (!/\bArcane\b/.test(typeLine)) throw new ActionError("Le raccord ne se fait que sur un sort Arcane.");
       if (new Set(splice).size !== splice.length) throw new ActionError("Chaque carte ne se raccorde qu'une fois (702.47b).");
@@ -174,7 +188,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         const c = getCard(g, id);
         const cost = spliceCost(g.cardData[c.cardId]);
         if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || !cost) throw new ActionError("Raccord : choisis des cartes de ta main avec « Splice onto Arcane ».");
-        spliceCosts.push(cost);
+        spliceCosts.push(cost.mana);
+        spliceParts.push(...cost.parts);
         return c;
       });
       card.originalCardId = card.cardId;
@@ -319,7 +334,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // Gush, Sunscour, Snag, Fireblast… : les parties du coût alternatif composé, vérifiées avant tout paiement.
     const altPartsDue = alternative && effects?.alternativeParts ? effects.alternativeParts : altParts;
-    const altPaid = altPartsDue.length > 0 ? verifierCoutAlternatif(g, actor, card, altPartsDue, altPay, cardName(g, card)) : undefined;
+    const altCount = spliceParts.length > 0 ? altPartsDue.reduce((n, p) => n + altPartChoix(p), 0) : undefined;
+    const altPaid = altPartsDue.length > 0 ? verifierCoutAlternatif(g, actor, card, altPartsDue, altPay?.slice(0, altCount), cardName(g, card)) : undefined;
+    const splicePaid = spliceParts.length > 0 ? verifierCoutAlternatif(g, actor, card, spliceParts, altPay?.slice(altCount), cardName(g, card), "Raccord") : undefined;
+    if (splicePaid?.flat().some((c) => altPaid?.flat().includes(c))) throw new ActionError("Raccord : une même carte ne paie pas deux coûts.");
     // Sournoiserie (702.190b), lancer de toile (Ben Reilly : « the mana value of the returned creature ») : la créature renvoyée, telle qu'elle était avant de partir.
     const returned = isAltKeyword(castAlt) ? altPaid?.[0]?.[0] : undefined;
     const returnedAttack = returned && castAlt === "sneak" && g.combat?.attackers[returned.instanceId] ? { player: g.combat.attackers[returned.instanceId]!, ...(g.combat.attackTargets?.[returned.instanceId] ? { target: g.combat.attackTargets[returned.instanceId]! } : {}) } : undefined;
@@ -469,8 +487,27 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // même nul (118.9d, 601.2f) : un sort lancé sans payer son coût de mana paie la hausse de Thalia ; le total ne descend pas sous {0}.
     consumeNextReductions(g, actor.id, { typeLine, colors: data.colors });
     const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen, !!bargain);
+    // Offrande (702.48b, 702.48c, 118.7) : le permanent est sacrifié en payant le coût ; son coût de mana réduit celui du sort (générique pour générique,
+    // mana coloré pour le même mana puis, en excédent, pour du générique). Hybride et Phyrexien : un seul mana compté comme générique (approximation).
+    let offered: CardInstance | undefined;
+    const offeringColored: { color: string; toGeneric: boolean }[] = [];
+    let offeringGeneric = 0;
+    if (offering) {
+      offered = getCard(g, offering);
+      if (offered.zone !== "battlefield" || offered.controllerId !== actor.id || !new RegExp(`\\b${offeringQuality!}\\b`, "i").test(currentTypeLine(g, offered))) {
+        throw new ActionError(`Offrande : il faut sacrifier un permanent « ${offeringQuality} » que tu contrôles.`);
+      }
+      const od = g.cardData[offered.cardId];
+      const cost = offered.faceDown ? "" : od?.faces?.[offered.faceIndex]?.manaCost ?? od?.manaCost ?? "";
+      for (const sym of cost.match(/\{[^}]+\}/g) ?? []) {
+        const inner = sym.slice(1, -1);
+        if (/^\d+$/.test(inner)) offeringGeneric += parseInt(inner, 10);
+        else if (/^[WUBRGC]$/.test(inner)) offeringColored.push({ color: inner, toGeneric: true });
+        else if (inner !== "X") offeringGeneric += 1;
+      }
+    }
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    let reduction = reductions.generic + selfReduction + emergeReduction;
+    let reduction = reductions.generic + selfReduction + emergeReduction + offeringGeneric;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + striveExtraCost(g, card, faceIndex, chosen.length);
@@ -500,7 +537,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Hausses de mana coloré (Alabaster Leech…) : ajoutées au coût avant les réductions (601.2f).
     paidCost += reductions.extra;
     // Réductions colorées (Morophon, Edgewalker) : symboles de la couleur, puis hybrides, puis générique (118.7b, 118.7c), après les hausses (601.2f).
-    const coloredReductions = [...reductions.colored, ...selfCostColored(g, actor.id, card, faceIndex, chosen, !!bargain)];
+    const coloredReductions = [...reductions.colored, ...offeringColored, ...selfCostColored(g, actor.id, card, faceIndex, chosen, !!bargain)];
     if (coloredReductions.length > 0) {
       const applied = applyColoredReductions(paidCost, coloredReductions);
       paidCost = applied.cost;
@@ -517,9 +554,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       optionalLife += o.life;
     }
     // Toxic Deluge : X PV payés en coût supplémentaire (on ne peut pas payer plus de PV qu'on n'en a).
-    const lifeX = effects?.payLifeX ? xValue : 0;
+    // Terror of the Peaks : les PV demandés en plus par un effet statique (« cost an additional 3 life to cast ») se paient avec le coût (601.2f).
+    const lifeX = (effects?.payLifeX ? xValue : 0) + reductions.life;
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
-    if (lifeX > actor.life) throw new ActionError(`Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
+    if (lifeX + optionalLife > actor.life) throw new ActionError(reductions.life > 0 ? `Il faut payer ${reductions.life} PV de plus pour lancer ${name} : tu n'as que ${actor.life} PV.` : `Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
     // Improvise : chaque artefact engagé paie {1} du coût générique.
     // Harmonie (702.180a-b) : on peut engager une créature dégagée ; le coût total baisse d'autant de mana générique que sa force.
     let harmonizeTapped: CardInstance | undefined;
@@ -734,9 +772,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
-    if (lifeX > 0) payLife(g, actor, lifeX);
+    if (lifeX > 0) payLifeCost(g, actor, lifeX);
     if (optionalLife > 0) {
-      payLife(g, actor, optionalLife);
+      payLifeCost(g, actor, optionalLife);
       log(g, actor.id, `${actor.name} paie ${optionalLife} PV : ${name} coûte moins cher.`);
     }
     for (const p of counterCost ?? []) removeCounters(g, getCard(g, p.cardId), "+1/+1", p.n);
@@ -754,11 +792,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       log(g, actor.id, `${actor.name} paie ${permEnergy} {E} (valeur de mana de ${name}) à la place du coût de mana.`);
     }
     if (topLife > 0) {
-      payLife(g, actor, topLife);
+      payLifeCost(g, actor, topLife);
       log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana${grant ? ` (${cardName(g, grant.source)})` : ""}.`);
     }
     if (alternative && effects?.alternativeLife) {
-      payLife(g, actor, effects.alternativeLife);
+      payLifeCost(g, actor, effects.alternativeLife);
       log(g, actor.id, `${actor.name} paie ${effects.alternativeLife} PV à la place du coût de mana.`);
     }
     if (tappedForCost) {
@@ -795,14 +833,14 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
             const infos = cards.map((c) => sacrificedInfo(g, c));
             sacrificedTotal = { power: infos.reduce((n, i) => n + i.power, 0), toughness: infos.reduce((n, i) => n + i.toughness, 0), manaValue: infos.reduce((n, i) => n + i.manaValue, 0), count: infos.length };
           }
-          for (const c of cards) sacrificePermanent(g, c);
+          for (const c of cards) sacrificeCost(g, c);
           break;
         case "tapMany":
           for (const c of cards) tapCard(g, c);
           if (cards.length > 0) log(g, actor.id, `${actor.name} engage ${list} pour lancer ${name}.`);
           break;
         case "payLife":
-          payLife(g, actor, cost.amount);
+          payLifeCost(g, actor, cost.amount);
           break;
         case "reveal":
           log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
@@ -862,6 +900,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     const returnedStats = returned ? sacrificedInfo(g, returned) : undefined;
     if (altPaid) payerCoutAlternatif(g, actor, altPartsDue, altPaid, name);
+    if (splicePaid) payerCoutAlternatif(g, actor, spliceParts, splicePaid, name, "raccord");
     for (const c of escalateTapped) {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);
@@ -876,11 +915,15 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     if (casualtyVictim) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, casualtyVictim)} (victime).`);
-      sacrificePermanent(g, casualtyVictim);
+      sacrificeCost(g, casualtyVictim);
+    }
+    if (offered) {
+      log(g, actor.id, `${actor.name} sacrifie ${cardName(g, offered)} (offrande de ${name}).`);
+      sacrificeCost(g, offered);
     }
     if (bargained) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);
-      sacrificePermanent(g, bargained);
+      sacrificeCost(g, bargained);
     }
     // Eldritch Evolution : la créature sacrifiée telle qu'elle était (dernières informations connues).
     // Corpse Lunge, Induce Despair : la seule carte exilée ou révélée pour payer un coût supplémentaire (« the exiled card's power »).
@@ -889,7 +932,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const sacrificedStats = costObject ? sacrificedInfo(g, costObject) : undefined;
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
-      sacrificePermanent(g, sacrificed);
+      sacrificeCost(g, sacrificed);
       log(g, actor.id, `${actor.name} sacrifie ${sacName}.`);
     }
 
@@ -936,6 +979,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const colorsSpent = new Set(payment.spent.filter((t) => /^[WUBRG]$/.test(t))).size;
     if (colorsSpent > 0) cast.colorsSpent = colorsSpent;
     else delete cast.colorsSpent;
+    // Compléaté (702.150a) : des PV payés pour des symboles phyrexians font arriver le planeswalker avec deux marqueurs de loyauté de moins par symbole.
+    if (/\bPlaneswalker\b/.test(typeLine) && /^compleated\b/im.test(faceData?.oracleText ?? data.oracleText)) {
+      const printed = parseInt(faceData?.loyalty ?? data.loyalty ?? "", 10);
+      if (payment.life > 0 && Number.isFinite(printed)) cast.startingLoyalty = Math.max(0, printed - payment.life);
+      else delete cast.startingLoyalty;
+    }
     // « if {B}{B} was spent to cast it » : le mana dépensé reste noté sur le permanent (603.4, vérifié au déclenchement).
     cast.manaSpentCast = payment.spent.filter((t) => /^[WUBRGC]$/.test(t)).join("");
     cast.snowSpentCast = payment.snowSpent.join("");

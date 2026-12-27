@@ -38,7 +38,7 @@ export type EffectPart3 =
   | { type: "counterAllSpells" }
   | { type: "counter"; target: number; /** Green Slime : « If a permanent's ability is countered this way, destroy that permanent » (la source de la capacité contrée, si elle est encore sur le champ de bataille). */ destroySource?: boolean; /** Brique « unless … pays » : « unless its controller pays {3} » (Malevolent Hermit), payeur `targetController`. */ unless?: Unless; instead?: "exile" | "libraryTop"; /** Bring the Ending (Corrupted) : « Counter that spell instead if its controller has three or more poison counters » : pas de paiement possible si le contrôleur du sort a au moins N marqueurs. */ noPayIf?: { counter: string; atLeast: number } }
   /** Retirer un sort de la pile sans le contrecarrer : « exile target spell » (Ashiok's Erasure), « return target spell to its owner's hand » (Take It Back). */
-  | { type: "spellToZone"; target?: number; /** Krark, the Thumbless : « return that spell to its owner's hand » (le sort de l'événement). */ event?: boolean; to: "exile" | "hand"; /** Smirking Spelljacker : « exile target spell … » : la carte exilée est liée à la source (« exiled with it », 607.2a). */ linked?: boolean }
+  | { type: "spellToZone"; target?: number; /** Mindbreak Trap : tous les sorts ciblés à partir de `target`. */ each?: boolean; /** Krark, the Thumbless : « return that spell to its owner's hand » (le sort de l'événement). */ event?: boolean; to: "exile" | "hand"; /** Smirking Spelljacker : « exile target spell … » : la carte exilée est liée à la source (« exiled with it », 607.2a). */ linked?: boolean }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
   | { type: "counterTriggering" }
   /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
@@ -84,6 +84,8 @@ export type EffectPart3 =
   | { type: "explore"; on: "self" | "event" | { target: number; /** Toutes les cibles à partir de `target`, l'une après l'autre (701.44d). */ each?: boolean } | /** Hakbal : « each Merfolk creature you control explores » (701.44d). */ { all: PermanentFilter }; /** Jadelight Spelunker : « it explores X times ». */ times?: Amount }
   /** Ascension d'un sort (702.131a) : à la résolution, dix permanents ou plus → bénédiction de la cité (Secrets of the Golden City). */
   | { type: "ascend" }
+  /** Sigarda's Splendor : « Then note your life total. » (le total de PV du contrôleur est noté sur la source, `CardInstance.notedLife`). */
+  | { type: "noteLife" }
   /** Détenir (701.35) : jusqu'au prochain tour du contrôleur, le permanent ne peut ni attaquer, ni bloquer, ni activer ses capacités (Azorius Arrester). */
   | { type: "detain"; target: number }
   /** Koma, Cosmos Serpent : « Its activated abilities can't be activated this turn » (capacités de mana comprises, jusqu'à la fin du tour). */
@@ -94,6 +96,8 @@ export type EffectPart3 =
   | { type: "revealFaceDown"; target: number; mayTurnUpIfCreature: boolean }
   /** Brine Elemental : « each opponent skips their next untap step ». */
   | { type: "skipNextUntap"; who: Who }
+  /** Lethal Vapors : « You skip your next turn » (614.10) : ce joueur ne joue pas son prochain tour. */
+  | { type: "skipNextTurn"; who: Who }
   /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
   | { type: "connive"; /** Conniver N (701.50d) : « connives X, where X is … » (Raffine) ; rien du tout si N vaut 0 (701.50e). */ n?: Amount; on: "self" | "event" | { target: number; /** Change of Plans : « each of X target creatures you control connive » (701.50c). */ each?: boolean } | { all: PermanentFilter } | /** Lethal Scheme : « Each creature that convoked ~ connives » (701.50c, l'une après l'autre). */ "convokers" }
   /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */

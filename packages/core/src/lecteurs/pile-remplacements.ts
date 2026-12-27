@@ -259,7 +259,7 @@ export function lirePileRemplacements(c: Lecture): boolean {
     return true;
   }
   // Champion of the Path : « return the exiled card to its owner's hand » (carte exilée en payant le coût, `beholdExile`).
-  if (/^(?:return the exiled card to its owner's hand|put the exiled card into your hand)$/i.test(s)) {
+  if (/^(?:return the exiled cards? to (?:its|their) owners?'s? hands?|put the exiled card into your hand)$/i.test(s)) {
     result.effects.push({ type: "returnExiledToHand" });
     return true;
   }

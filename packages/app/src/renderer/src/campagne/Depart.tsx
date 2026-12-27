@@ -2,7 +2,9 @@ import type { EtatCampagne, PreconPropose } from "@magic-trims/core";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CardData } from "@magic-trims/core";
+import { illustration } from "../accueil/illustration";
 import { DeckCardsModal } from "../components/DeckCardsModal";
+import { Pastilles } from "../components/DeckVignettes";
 import { useHoverZoom } from "../components/useHoverZoom";
 import { loadPreconCards, loadPrecons } from "../precons";
 import { nomAffiche, imageCarte, traduite, useCommandants, useLangueCartes } from "./cartes-edition";
@@ -27,33 +29,49 @@ async function cartesDuPrecon(id: string) {
 }
 
 /** Vignette d'un préconstruit : commandants (traduits, avec image), édition, nombre de cartes, liste complète. */
-export function FichePrecon(props: { precon: PreconPropose; commandants: Map<string, CardData>; prix?: number; pieces?: number; achats: Achats; action: string; onAction(): void; testid: string }) {
+export function FichePrecon(props: { precon: PreconPropose; commandants: Map<string, CardData>; prix?: number; pieces?: number; achats: Achats; action: string; /** Question posée avant `onAction` (achat) ; sans elle, l'action part tout de suite. */ confirmer?: string; onAction(): void; testid: string; /** Présentation de la boutique : illustration en bandeau, couleurs, nom complet de l'édition. */ illustre?: boolean; edition?: string | undefined }) {
   useLangueCartes();
   const commandants = props.commandants;
   const insuffisant = props.prix !== undefined && props.pieces !== undefined && props.pieces < props.prix;
   const bloque = props.achats.enCours || !!props.achats.enAttente || insuffisant;
   const [voir, setVoir] = useState(false);
+  const [demande, setDemande] = useState(false);
+  const agir = () => (props.confirmer ? setDemande(true) : props.onAction());
   return (
-    <article className="camp-precon" data-testid={props.testid} data-precon-id={props.precon.id}>
-      <div className="camp-precon-images">
+    <article className={props.illustre ? "bq-precon" : "camp-precon"} data-testid={props.testid} data-precon-id={props.precon.id}>
+      <div className={props.illustre ? "bq-precon-art" : "camp-precon-images"}>
         {props.precon.commandants.map((n) => {
           const c = commandants.get(n);
-          const image = imageCarte(c, "normal");
+          const image = props.illustre ? illustration(c) : imageCarte(c, "normal");
           return c && image ? <ImageCommandant key={n} carte={c} image={image} nom={nomAffiche(c, n)} /> : null;
         })}
       </div>
-      <h3>{props.precon.nom}</h3>
+      <div className="camp-precon-titre">
+        <h3>{props.precon.nom}</h3>
+        {props.illustre && <Pastilles couleurs={props.precon.commandants.flatMap((n) => commandants.get(n)?.colorIdentity ?? [])} />}
+      </div>
       <p className="hint">{props.precon.commandants.map((n) => nomAffiche(commandants.get(n), n)).join(" · ")}</p>
       <p className="hint">
-        {props.precon.edition.toUpperCase()} · {props.precon.cartes} cartes
-        {props.prix !== undefined ? ` · ${props.prix} 🪙` : ""}
+        {props.edition ?? props.precon.edition.toUpperCase()} · {props.precon.cartes} cartes différentes
       </p>
       <button className="camp-precon-voir" onClick={() => setVoir(true)} data-testid="precon-voir">
         Voir les cartes
       </button>
-      <button className="primary" disabled={bloque} title={insuffisant ? "Pas assez de pièces" : undefined} onClick={props.onAction} data-testid="precon-action">
-        {props.action}
-      </button>
+      {demande && !insuffisant ? (
+        <div className="camp-confirmer" role="alertdialog" aria-label={`Acheter ${props.precon.nom}`} data-testid="precon-confirmation">
+          <p>{props.confirmer}</p>
+          <div className="row">
+            <button className="primary" disabled={bloque} onClick={() => (setDemande(false), props.onAction())} data-testid="precon-confirmer">
+              Confirmer
+            </button>
+            <button onClick={() => setDemande(false)}>Annuler</button>
+          </div>
+        </div>
+      ) : (
+        <button className="primary" disabled={bloque} title={insuffisant ? "Pas assez de pièces" : undefined} onClick={agir} data-testid="precon-action">
+          {props.action}
+        </button>
+      )}
       {voir &&
         createPortal(
           <DeckCardsModal
@@ -66,7 +84,7 @@ export function FichePrecon(props: { precon: PreconPropose; commandants: Map<str
                 ? undefined
                 : () => {
                     setVoir(false);
-                    props.onAction();
+                    agir();
                   }
             }
           />,
@@ -98,7 +116,7 @@ export function MessagesAchat(props: { achats: Achats }) {
 }
 
 /** Choix du préconstruit de départ : ses cartes entrent dans la collection (une seule fois). */
-export function Depart(props: { etat: EtatCampagne; achats: Achats }) {
+export function Depart(props: { etat: EtatCampagne; achats: Achats; onSection(section: "parties" | "decks" | "collection"): void }) {
   const [choisi, setChoisi] = useState<PreconPropose | null>(null);
   const { etat, achats } = props;
   // La confirmation est en haut de page : on l'amène sous les yeux du joueur, qui a pu défiler.
@@ -116,7 +134,14 @@ export function Depart(props: { etat: EtatCampagne; achats: Achats }) {
         <p>
           Tu as commencé la Campagne avec <strong data-testid="depart-choisi">{depart?.nom ?? etat.departId}</strong>. Ses cartes sont dans ta collection.
         </p>
-        <p className="hint">Ouvre la Boutique pour dépenser tes pièces, ou la Collection pour voir tes cartes.</p>
+        <p>Ce deck est prêt à jouer. Chaque partie finie rapporte des pièces, à dépenser à la Boutique.</p>
+        <div className="row">
+          <button className="primary" onClick={() => props.onSection("parties")} data-testid="depart-jouer">
+            Jouer une partie
+          </button>
+          <button onClick={() => props.onSection("decks")}>Voir mes decks</button>
+          <button onClick={() => props.onSection("collection")}>Voir ma collection</button>
+        </div>
       </>
     );
   }

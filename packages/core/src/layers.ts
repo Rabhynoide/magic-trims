@@ -545,8 +545,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, power, toughness }) });
         }
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
-        if (s.grantText) {
-          const texts = s.grantText;
+        if (s.grantText || s.loyautesDeSource) {
+          // Kasmina, Enigma Sage : « has the loyalty abilities of ~ » : les lignes de loyauté de la source (606.1).
+          const texts = s.grantText ?? printedTextLines(g, src).filter((l) => /^(?:[+−–-]\d+|0|[+−–-]X):/.test(l));
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((t) => !o.abilities.includes(t))] }) });
         }
         // Gemcutter Buccaneer : un Trésor devenu Équipement qui a reçu « Equipped creature gets +2/+0 » : la créature équipée reçoit le bonus (couche 7c).
@@ -658,6 +659,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (src.instanceId === self) {
           const applies = () => (holds(s.condition, src) ? target : []);
           if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...o.types.filter((t) => t !== "Creature"), ...(s.asLand && !o.types.includes("Land") ? ["Land"] : [])], subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
+          if (s.setTypes) {
+            const { types, subtypes } = s.setTypes;
+            out.push({ id: `${id}:settypes`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...types, ...o.types.filter((t) => t === "Instant" || t === "Sorcery")], subtypes: [...subtypes] }) });
+          }
           enPlus(s, id, { timestamp, exists, affects: applies });
           if (s.addTypes && s.addTypes.length > 0) {
             const add = s.addTypes;
@@ -1433,6 +1438,10 @@ export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
 
 /** Plus aucun effet ne touche ce permanent (il quitte le champ de bataille : c'est un nouvel objet, 400.7). */
 export function forgetEffectsOn(g: GameState, cardId: string): void {
+  // « Only the chosen creatures can attack » : revenue sur le champ de bataille, la carte n'est plus la créature choisie.
+  for (const seules of [g.turn.attackOnly, ...Object.values(g.turn.extraCombatOnly ?? {})]) {
+    if (seules && !Array.isArray(seules) && seules.ids.includes(cardId)) seules.ids = seules.ids.filter((id) => id !== cardId);
+  }
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects
     .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield" && e.duration.type !== "sourceControlled" && !(e.duration.type === "tantQue" && e.duration.conditions.some((c) => c === "control" || c === "battlefield" || c === "tapped" || c === "forceMax"))))

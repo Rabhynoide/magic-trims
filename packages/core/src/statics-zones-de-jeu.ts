@@ -1,4 +1,5 @@
 import { isActivePlayer } from "./modes.js";
+import type { AltPart } from "./effects-types-sorts.js";
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
@@ -26,7 +27,7 @@ export function playsTopRevealed(g: GameState, playerId: PlayerId): boolean {
 
 /** Le joueur peut-il regarder la carte du dessus de sa bibliothèque à tout moment (Realmwalker, Bolas's Citadel) ? */
 export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "lookTop");
+  return controls(g, playerId, "lookTop") || g.players[playerId]?.playTopTurn?.turn === g.turn.number;
 }
 
 
@@ -70,6 +71,13 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       else mana = true;
     }
   }
+  // Gwenom : « until end of turn, you may play cards from the top of your library » (effet de ce tour, sans source sur le champ de bataille).
+  const temporaire = g.players[playerId]!.playTopTurn;
+  if (temporaire?.turn === g.turn.number) {
+    if (temporaire.lifeForMv && !land) lifeForMv = true;
+    else mana = true;
+    unlimited = true;
+  }
   // Une permission « une fois par tour » ne sert que si aucune autre ne s'applique (le joueur garde ainsi son usage du tour).
   if (!unlimited && once) return { lifeForMv: false, mana: true, onceSource: once.id, ...(once.text ? { whenYouDo: once.text } : {}) };
   return lifeForMv || mana ? { lifeForMv, mana } : null;
@@ -79,14 +87,22 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
 const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
 
 
+/** Haakon, Stromgald Scourge : la carte ne se lance que depuis le cimetière (101.2). */
+export function castOnlyFromGraveyard(data: CardData | undefined, faceIndex = 0): boolean {
+  return /^You may cast this card from your graveyard, but not from anywhere else\.?$/m.test(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+}
+
+
 /**
  * The Eighth Doctor : la carte du cimetière peut-elle être jouée (terrain historique) ou lancée (sort de permanent historique) grâce à un
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
  * « exile it instead » en arrivant.
  */
-export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean; /** Kess, Dissident Mage : le sort lancé ainsi est exilé au lieu d'aller au cimetière. */ exileSpell?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean; /** Serra Paragon : la capacité donnée au permanent joué ainsi. */ gift?: string; /** Kess, Dissident Mage : le sort lancé ainsi est exilé au lieu d'aller au cimetière. */ exileSpell?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
   if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
   const data = g.cardData[card.cardId];
+  // Haakon : « You may cast this card from your graveyard, but not from anywhere else. » (l'interdiction ailleurs : `castOnlyFromGraveyard`).
+  if (castOnlyFromGraveyard(data, faceIndex)) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   // The Indomitable : « You may cast this card from your graveyard as long as you control three or more tapped Pirates and/or Vehicles. » (permission de la carte elle-même, sans limite par tour).
   const own = /^You may cast this card from your graveyard as long as you control (\w+) or more tapped (\w+?)s?(?: and\/or (\w+?)s?)?\.?$/im.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
   if (own) {
@@ -121,15 +137,15 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
         if (freeTypes.length === 0) continue;
         return { sourceId: source.instanceId, exileIfLeaves: false, freeTypes };
       }
-      if ((s.once === "yourTurn" && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number) continue;
+      if (s.once !== "always" && ((s.once === "yourTurn" && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number)) continue;
       if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number))) continue;
-      if (s.maxManaValue !== undefined && (/\bLand\b/.test(typeLine) || (data?.manaValue ?? 0) > s.maxManaValue)) continue;
+      if (s.maxManaValue !== undefined && ((/\bLand\b/.test(typeLine) && !s.orLand) || (!/\bLand\b/.test(typeLine) && (data?.manaValue ?? 0) > s.maxManaValue))) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
       if (s.permanentOnly && RE_EPHEMERE_RITUEL.test(typeLine)) continue;
       // Gisa and Geralf : seulement les sorts de ces types (jamais un terrain) et de ce sous-type.
       if (s.spellTypes && (/\bLand\b/.test(typeLine) || !s.spellTypes[s.spellTypesAny ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
       if (s.spellSubtype && !typeLineHasCreatureType(typeLine, data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "", s.spellSubtype)) continue;
-      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves, ...(s.exileSpell ? { exileSpell: true } : {}) };
+      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves, ...(s.exileSpell ? { exileSpell: true } : {}), ...(s.gift ? { gift: s.gift } : {}) };
     }
   }
   return null;
@@ -171,8 +187,33 @@ export function keywordAltCost(data: CardData | undefined, faceIndex: number, ki
   if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
   // Imminence (702.176a) : « Impending 4—{1}{G}{G} ».
   if (kind === "impending") return impendingInfo(data, faceIndex)?.cost ?? null;
+  if (kind === "warp") return warpCost(text)?.mana ?? null;
   const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow", warp: "Warp" }[kind];
   return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
+}
+
+
+/**
+ * Distorsion (702.185a) : « Warp {1}{R} » ou « Warp—{B}, Pay 2 life. » (Timeline Culler) : le mana et les autres coûts (PV…), payés avec lui ;
+ * `null` si le texte ne se lit pas entièrement.
+ */
+export function warpCost(text: string): { mana: string; parts: AltPart[] } | null {
+  const m = /^Warp\s*[—–-]?\s*((?:\{[^}]+\})+)((?:,\s*[^(\n]+?)*)\.?\s*(?:\(.*\))?$/m.exec(text);
+  if (!m) return null;
+  const parts: AltPart[] = [];
+  for (const brut of m[2]!.split(/,\s*/).filter(Boolean)) {
+    // Seul « Pay N life » est lu ici (pas de `lireMorceau` : il importerait `effects-support` en cycle).
+    const pv = /^Pay (\d+) life\.?$/i.exec(brut);
+    if (pv) parts.push({ kind: "life", amount: parseInt(pv[1]!, 10) });
+    else return null;
+  }
+  return { mana: m[1]!, parts };
+}
+
+
+/** Timeline Culler : « You may cast this card from your graveyard using its warp ability. » (702.185a ne vaut que depuis la main). */
+export function warpFromGraveyard(data: CardData | undefined, faceIndex = 0): boolean {
+  return /^You may cast this card from your graveyard using its warp ability\.?$/im.test(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
 }
 
 
@@ -216,13 +257,6 @@ export function prototypeInfo(data: CardData | undefined): { cost: string; power
 export function aftermathFace(data: CardData | undefined): number | null {
   const i = data?.faces?.findIndex((f) => /^Aftermath\b/m.test(f.oracleText ?? "")) ?? -1;
   return i >= 0 ? i : null;
-}
-
-
-/** Raccord (702.47a) : « Splice onto Arcane {1}{R} ». */
-export function spliceCost(data: CardData | undefined): string | null {
-  const m = /^Splice onto Arcane ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
-  return m ? m[1]! : null;
 }
 
 
@@ -328,7 +362,7 @@ export function typeChoisiEnCout(data: CardData | undefined, faceIndex = 0): boo
 
 
 /** Ce que la carte fait choisir en arrivant (« As ~ enters, choose a creature type »). */
-export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | null {
+export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | "name" | null {
   // Un rituel ou un éphémère qui commence par « Choose a creature type. » (Haunting Voyage) : choisi en le lançant.
   const face = data?.faces?.[faceIndex];
   if (data && RE_EPHEMERE_RITUEL.test(face?.typeLine ?? data.typeLine) && /(?:^|\n)Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";

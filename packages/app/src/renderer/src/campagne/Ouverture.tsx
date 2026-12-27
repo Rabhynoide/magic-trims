@@ -2,6 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ResultatAchat } from "@magic-trims/core";
 import { animationPrefs } from "../animations";
 import { useEditions, useLangueCartes } from "./cartes-edition";
+import { useEchap } from "../components/useEchap";
 import type { Demande } from "./operations";
 import { Tuile } from "./Tuile";
 
@@ -18,6 +19,7 @@ function titre(r: ResultatAchat, d: Demande | null): string {
 export function Ouverture(props: { resultat: ResultatAchat; demande: Demande | null; noms: Map<string, string>; onFermer(): void }) {
   const r = props.resultat;
   useLangueCartes();
+  useEchap(props.onFermer);
   const niveau = useSyncExternalStore(animationPrefs.subscribe, animationPrefs.getLevel);
   const codes = useMemo(() => [...new Set(r.cartes.map((c) => c.edition.toLowerCase()))], [r]);
   const { cartes } = useEditions(codes);

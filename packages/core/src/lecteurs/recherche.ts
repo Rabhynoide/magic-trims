@@ -10,7 +10,7 @@ import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { isCreatureSubtype } from "../statics.js";
 import type { Lecture } from "./contexte.js";
-import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK } from "../text.js";
+import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, NUMBER_WORDS } from "../text.js";
 
 /** Recherche dans la bibliothèque et mélange : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement. */
 export function lireRecherche(c: Lecture): boolean {
@@ -64,10 +64,15 @@ export function lireRecherche(c: Lecture): boolean {
   // Heartwarming Redemption : « Discard all the cards in your hand, then draw that many cards plus one. » ; Wheel of Fortune-like : « …, then draws that many cards ».
   // Forgotten Creation : « You may discard all the cards in your hand. If you do, draw that many cards. » (le joueur choisit de défausser ; piocher autant).
   // Dans une capacité déclenchée, le « you may » est lu par le déclencheur : seule la défausse reste (« discard … hand. If you do, draw that many cards »).
-  if ((m = /^(you may )?discard (?:all the cards in )?your hand$/i.exec(s)) && /^if you do, draw that many cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
-    result.effects.push({ type: "discardHandDraw", who: "you", minus: 0, ...(m[1] ? { optional: true } : {}) });
-    followUps.push(/^if you do, draw that many cards$/i);
-    return true;
+  // Sauron, the Dark Lord : « you may discard your hand. If you do, draw four cards » (nombre fixe ; une main vide se défausse aussi).
+  if ((m = /^(you may )?discard (?:all the cards in )?your hand$/i.exec(s))) {
+    const suite = new RegExp(`^if you do, draw (that many|${NUM}) cards\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const pioche = suite && !/^that many$/i.test(suite[1]!) ? amount(suite[1]!) : undefined;
+    if (suite && (pioche === undefined || typeof pioche === "number")) {
+      result.effects.push({ type: "discardHandDraw", who: "you", minus: 0, ...(typeof pioche === "number" ? { pioche } : {}), ...(m[1] ? { optional: true } : {}) });
+      followUps.push(new RegExp(`^if you do, draw ${suite[1]!} cards$`, "i"));
+      return true;
+    }
   }
   if ((m = /^(?:(each player|that opponent|that player|each opponent|defending player) discards|discard) (?:all the cards in )?(?:their|your) hand$/i.exec(s))) {
     const next = /^(?:then )?draws? that many cards(?: (minus|plus) (one|two|three))?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
@@ -96,6 +101,11 @@ export function lireRecherche(c: Lecture): boolean {
   // Entomb : « Search your library for a card, put that card into your graveyard, then shuffle. »
   if (/^search your library for a card, put that card into your graveyard$/i.test(s)) {
     result.effects.push({ type: "search", types: [], to: "graveyard", reveal: false });
+    return true;
+  }
+  // Increasing Ambition : « search your library for two cards and put those cards into your hand » (sans critère).
+  if ((m = /^search your library for (two|three|four) cards and put (?:those cards|them) into your hand$/i.exec(s))) {
+    result.effects.push({ type: "search", types: [], to: "hand", reveal: false, count: NUMBER_WORDS[m[1]!.toLowerCase()]! });
     return true;
   }
   // Buried Alive : « Search your library for up to three creature cards, put them into your graveyard, then shuffle. »
@@ -316,7 +326,8 @@ export function lireRecherche(c: Lecture): boolean {
     return true;
   }
   // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
-  if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+  // Demonic Counsel : « search your library for any card ».
+  if ((m = /^search your library for (?:an?|any) (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
     // Tezzeret, Artifice Master : « a permanent card » (tout type de permanent).
     // Nahiri, the Harbinger : « an artifact or creature card » (l'un ou l'autre type).
     const types = (m[2] ?? "").trim().toLowerCase().replace(/^basic /, "").split(/ or | /).filter(Boolean);
@@ -417,14 +428,15 @@ export function lireRecherche(c: Lecture): boolean {
   // Zimone, Mystery Unraveler : « manifest dread if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
   // Nissa, Leyline Tamer : « Then if this is the first time this ability has resolved this turn, reveal cards … » (condition en tête).
   // Nissa, Resurgent Animist : « Then if this is the second time this ability has resolved this turn, reveal cards … » (rang de la résolution : `ifNthResolution`).
-  const nth = /^(.+?) if this is the (first|second|third) time this ability has resolved this turn$/i.exec(s);
-  const nthHead = /^(?:then )?if this is the (first|second|third) time this ability has resolved this turn, (.+)$/i.exec(s);
+  // Sephiroth, Fabled SOLDIER : « If this is the fourth time this ability has resolved this turn, transform Sephiroth. » (jusqu'au sixième).
+  const nth = /^(.+?) if this is the (first|second|third|fourth|fifth|sixth) time this ability has resolved this turn$/i.exec(s);
+  const nthHead = /^(?:then )?if this is the (first|second|third|fourth|fifth|sixth) time this ability has resolved this turn, (.+)$/i.exec(s);
   if (nth || nthHead) {
     const rank = (nth ? nth[2]! : nthHead![1]!).toLowerCase();
     const body = nth ? nth[1]! : nthHead![2]!;
     const r = parseSpellEffects(`${body.charAt(0).toUpperCase()}${body.slice(1)}.`, cardName);
     if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
-      for (const e of r.effects) result.effects.push({ ...e, ...(rank === "first" ? { ifFirstResolution: true } : { ifNthResolution: rank === "second" ? 2 : 3 }) });
+      for (const e of r.effects) result.effects.push({ ...e, ...(rank === "first" ? { ifFirstResolution: true } : { ifNthResolution: ({ second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 } as Record<string, number>)[rank]! }) });
       return true;
     }
   }
@@ -444,6 +456,12 @@ export function lireRecherche(c: Lecture): boolean {
     const filter: PermanentFilter = { types: [], notTypes: [], faceDown: true };
     result.effects.push({ type: "revealFaceDown", target: target({ label: "permanent face cachée", permanent: filter }), mayTurnUpIfCreature: true });
     followUps.push(/^if it's a creature card, you may turn it face up$/i);
+    return true;
+  }
+  // Lethal Vapors : « You skip your next turn. » ; « Target player skips their next turn. » (614.10).
+  if ((m = /^(?:(each opponent|each player|target player|target opponent|you|that player) skips? (?:their|your)|(skip your)) next turn$/i.exec(s))) {
+    const w = (m[1] ?? "you").toLowerCase();
+    result.effects.push({ type: "skipNextTurn", who: w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "you" ? "you" : w === "that player" ? "event" : { target: target({ label: w === "target opponent" ? "adversaire" : "joueur", player: true, ...(w === "target opponent" ? { opponent: true } : {}) }) } });
     return true;
   }
   // Brine Elemental : « each opponent skips their next untap step ».
@@ -511,7 +529,7 @@ export function lireRecherche(c: Lecture): boolean {
   }
   // Otherworldly Escort : « … return it to the battlefield … It's a Spirit Detective. » (le rappel « It's no longer a Human » est retiré).
   // Infernal Vessel : « It's a Demon in addition to its other types. » : ajoutés à ses types au lieu de les remplacer.
-  if ((m = /^it's an? ([A-Z][a-z]+(?: [A-Z][a-z]+)*?)( in addition to its other (?:creature )?types)?$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
+  if ((m = /^it's an? (?!(?:white|blue|black|red|green|colorless)\b)([A-Z][a-z]+(?: [A-Z][a-z]+)*?)( in addition to its other (?:creature )?types)?$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
     const retour = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
     retour.setCreatureTypes = m[1]!.trim().split(" ");
     if (m[2]) retour.inAddition = true;

@@ -33,6 +33,8 @@ export interface Unless {
   evidence?: number;
   /** Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … » : `each` mana génériques par unité de `amount` (lu à la résolution), en plus de `mana`. */
   manaPer?: { amount: Amount; each: number };
+  /** Domaine : « This cost is reduced by {2} for each basic land type among lands you control » : `each` mana génériques de moins par type de terrain de base (lu au paiement). */
+  domainReduction?: number;
   life?: number;
   /** Satya : « unless you pay an amount of {E} equal to its mana value » (la valeur de mana de l'objet concerné, une capacité retardée par objet). */
   energy?: "manaValue";
@@ -174,6 +176,8 @@ export type Effect = EffectBase & {
   ifEventHasCounter?: { kind: string; not?: boolean };
   /** Vexing Radgull : « that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate » : le joueur de l'événement n'a aucun marqueur de radiation (`none`) ou en a (`some`), vérifié à la résolution. */
   ifEventPlayerRad?: "none" | "some";
+  /** Battle Angels of Tyr : « … if that player has more life / cards in hand / controls more lands than each other player » (le joueur de l'événement, 608.2c). */
+  ifEventPlayerMost?: "life" | "hand" | "lands";
   /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
   ifEventPower?: number;
   /** Zaffai, Reject Imperfection : « If that spell's mana value is 5 or greater / was 3 or less, … » : la valeur de mana du sort de l'événement (historique de lancers du lanceur). */

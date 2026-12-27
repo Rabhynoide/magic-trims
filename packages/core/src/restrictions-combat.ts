@@ -17,6 +17,9 @@ export const CANT_ATTACK_ALONE = "can't attack alone";
 /** Revoke Privileges : « can't attack, block, or crew Vehicles » (702.122a). */
 export const CANT_CREW = "can't crew vehicles";
 
+/** The Black Gate : « can't be blocked by creatures that player controls » (le joueur choisi suit le préfixe). */
+export const CANT_BE_BLOCKED_BY_PLAYER_PREFIX = "can't be blocked by creatures of player:";
+
 export type RestrictionCombat =
   /** Ne peut pas être bloquée par ces créatures (`except` : seulement par elles). */
   | { kind: "bloqueePar"; match: BlockerMatch; except: boolean }
@@ -84,7 +87,7 @@ export function restrictionKeyword(phrase: string): string | null {
 }
 
 /** Ce mot-clé est-il une restriction ou une permission de combat de ce module ? */
-export const estRestriction = (k: string): boolean => k === CANT_ATTACK_ALONE || k === BLOCKS_SHADOW || k === BLOCKS_LANDWALK || k === CANT_CREW || lireRestriction(k) !== null;
+export const estRestriction = (k: string): boolean => k.startsWith(CANT_BE_BLOCKED_BY_PLAYER_PREFIX) || k === CANT_ATTACK_ALONE || k === BLOCKS_SHADOW || k === BLOCKS_LANDWALK || k === CANT_CREW || lireRestriction(k) !== null;
 
 const TYPES_FR: Record<string, string> = {
   "creatures with flying": "les créatures avec le vol",
@@ -113,6 +116,7 @@ function groupeFr(desc: string): string {
 
 /** Libellé français d'une restriction, ou `null`. */
 export function restrictionFr(k: string): string | null {
+  if (k.startsWith(CANT_BE_BLOCKED_BY_PLAYER_PREFIX)) return "Ne peut pas être bloquée par les créatures du joueur choisi";
   if (k === CANT_ATTACK_ALONE) return "Ne peut pas attaquer seule";
   if (k === CANT_CREW) return "Ne peut pas piloter de véhicule";
   if (k === BLOCKS_SHADOW) return "Peut bloquer les créatures avec l'ombre";

@@ -6,6 +6,7 @@ import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { spellClassMatches } from "./statics-filtres.js";
 import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
+import { cantAfterDoing } from "./statics-divers.js";
 
 export function handTypeLine(g: GameState, id: string): string {
   const data = g.cardData[g.cards[id]!.cardId];
@@ -60,6 +61,16 @@ export function typeLineOf(g: GameState, card: CardInstance): string {
 /** Grand Abolisher : pourquoi ce joueur ne peut pas activer les capacités de ce permanent (pendant le tour de l'adversaire qui le contrôle), ou `null`. */
 export function activationRestriction(g: GameState, playerId: PlayerId, card: CardInstance): string | null {
   const type = typeLineOf(g, card).toLowerCase();
+  // Phyrexian Revoker : « Activated abilities of sources with the chosen name can't be activated. »
+  const nom = g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name;
+  if (nom) {
+    for (const owner of g.turnOrder) {
+      for (const id of g.players[owner]!.zones.battlefield) {
+        const src = g.cards[id]!;
+        if (src.chosenType && src.chosenType.toLowerCase() === nom.toLowerCase() && staticsOfKind(g, src, "cantActivateChosenName").length > 0) return `${g.cardData[src.cardId]?.name ?? "?"} : les capacités activées de ${nom} ne peuvent pas être activées.`;
+      }
+    }
+  }
   for (const owner of g.turnOrder) {
     if (owner === playerId || g.turn.activePlayerId !== owner || areTeammates(g, owner, playerId)) continue;
     for (const id of g.players[owner]!.zones.battlefield) {
@@ -73,13 +84,51 @@ export function activationRestriction(g: GameState, playerId: PlayerId, card: Ca
 }
 
 
+/**
+ * Damping Engine : le permanent qui empêche ce joueur de jouer des terrains (`what` = "land") ou de lancer un sort de cette ligne de type, ou `null`.
+ * Le joueur doit contrôler strictement plus de permanents que chaque autre joueur encore en jeu ; sacrifier un permanent lève l'effet jusqu'à la fin du tour.
+ */
+export function mostPermanentsBan(g: GameState, playerId: PlayerId, what: "land" | string): { name: string; sacrificeToIgnore: boolean } | null {
+  const me = g.players[playerId];
+  if (!me || me.ignoresMostPermanentsTurn === g.turn.number) return null;
+  const type = what.toLowerCase();
+  for (const owner of g.turnOrder) {
+    for (const id of g.players[owner]!.zones.battlefield) {
+      const card = g.cards[id]!;
+      for (const s of staticsOfKind(g, card, "cantWhileMostPermanents")) {
+        if (s.kind !== "cantWhileMostPermanents") continue;
+        if (what === "land" ? !s.land : !s.spells.some((t) => new RegExp(`\\b${t}\\b`).test(type))) continue;
+        const others = g.turnOrder.filter((p) => p !== playerId && !g.players[p]!.hasConceded);
+        if (others.every((p) => g.players[p]!.zones.battlefield.length < me.zones.battlefield.length)) return { name: g.cardData[card.cardId]?.name ?? "?", sacrificeToIgnore: s.sacrificeToIgnore };
+      }
+    }
+  }
+  return null;
+}
+
+
 /** Pourquoi ce joueur ne peut pas lancer ce sort (Steel Golem, Moderation…), ou `null`. */
-export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number): string | null {
+export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number, spellName?: string): string | null {
   const type = typeLine.toLowerCase();
-  // Know Evil, Choose Your Champion : interdiction jusqu'au prochain tour d'un joueur.
+  // Nevermore : « Spells with the chosen name can't be cast. »
+  if (spellName) {
+    for (const owner of g.turnOrder) {
+      for (const id of g.players[owner]!.zones.battlefield) {
+        const card = g.cards[id]!;
+        if (card.chosenType && card.chosenType.toLowerCase() === spellName.toLowerCase() && staticsOfKind(g, card, "cantCastChosenName").length > 0) return `${g.cardData[card.cardId]?.name ?? "?"} : les sorts nommés « ${spellName} » ne peuvent pas être lancés.`;
+      }
+    }
+  }
+  // Know Evil, Choose Your Champion : interdiction jusqu'au prochain tour d'un joueur ; Silence : ce tour.
   const kind = /\bcreature\b/.test(type) ? "creatureSpells" : "noncreatureSpells";
-  const ban = g.playerBans?.find((b) => b.playerId === playerId && b.what === kind);
-  if (ban) return `${ban.source} t'empêche de lancer ce sort jusqu'au prochain tour de ${g.players[ban.untilTurnOf]?.name ?? "?"}.`;
+  const ban = g.playerBans?.find((b) => b.playerId === playerId && b.what === kind && (b.turn === undefined || b.turn === g.turn.number));
+  if (ban) return `${ban.source} t'empêche de lancer ce sort ${ban.untilTurnOf ? `jusqu'au prochain tour de ${g.players[ban.untilTurnOf]?.name ?? "?"}` : "ce tour"}.`;
+  // Damping Engine : « A player who controls more permanents than each other player can't … cast artifact, creature, or enchantment spells. »
+  const plusDePermanents = mostPermanentsBan(g, playerId, typeLine);
+  if (plusDePermanents) return `${plusDePermanents.name} : tu contrôles plus de permanents que chaque autre joueur, tu ne peux pas lancer ce sort.`;
+  // Angelic Arbiter : « Each opponent who attacked with a creature this turn can't cast spells. »
+  const gardien = cantAfterDoing(g, playerId, "cast");
+  if (gardien) return `${gardien} : tu as attaqué ce tour, tu ne peux plus lancer de sort.`;
   // Voice of Victory, Ethersworn Canonist : les restrictions des permanents de tous les joueurs.
   const record = g.players[playerId]!.castHistory;
   const castNonartifact = record?.turn === g.turn.number && record.spells.some((r) => !/\bartifact\b/i.test(r.typeLine));
@@ -159,7 +208,7 @@ export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
 
 /** Un permanent empêche-t-il ce joueur de jouer des terrains (Aggressive Mining) ? */
 export function cantPlayLands(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "cantPlayLands");
+  return controls(g, playerId, "cantPlayLands") || mostPermanentsBan(g, playerId, "land") !== null;
 }
 
 
@@ -310,6 +359,15 @@ export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
 }
 
 
+/** Angel of Jubilation : un permanent interdit-il à tous les joueurs de payer ce genre de coût pour lancer un sort ou activer une capacité (118.3) ? */
+export function costPaymentBarred(g: GameState, what: "life" | "sacrificeCreatures"): boolean {
+  return g.turnOrder.some((id) => !g.players[id]!.hasConceded && g.players[id]!.zones.battlefield.some((cid) => {
+    const c = g.cards[cid]!;
+    return !c.faceDown && staticsOfKind(g, c, "cantPayCosts").some((s) => s.kind === "cantPayCosts" && (what === "life" ? s.life : s.sacrificeCreatures));
+  }));
+}
+
+
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
 export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
   return (
@@ -346,7 +404,7 @@ export function extraDiceFor(g: GameState, playerId: PlayerId): number {
 
 
 /** Les cartes de la bibliothèque de `ownerId` que ce joueur peut regarder en y cherchant ; `null` s'il ne peut pas chercher (Mindlock Orb, Shadow of Doubt). */
-export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId): CardInstanceId[] | null {
+export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId, /** Le contrôleur du sort ou de la capacité qui fait chercher (le chercheur par défaut ; `null` : pas de cause à juger, Ashiok ne s'applique pas). */ causedBy?: PlayerId | null): CardInstanceId[] | null {
   if (g.noSearchTurn === g.turn.number) return null;
   let library = g.players[ownerId]!.zones.library;
   for (const pid of g.turnOrder) {
@@ -356,6 +414,9 @@ export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId
       const c = g.cards[id]!;
       if (c.faceDown) continue;
       if (staticsOfKind(g, c, "cantSearch").some((s) => s.kind === "cantSearch" && (adverse || s.who === "all"))) return null;
+      // Ashiok, Dream Render : un sort ou une capacité d'un adversaire ne peut pas faire chercher son propre contrôleur.
+      const cause = causedBy === undefined ? searcherId : causedBy;
+      if (adverse && cause === searcherId && staticsOfKind(g, c, "cantSearchCaused").length > 0) return null;
       if (adverse) for (const s of staticsOfKind(g, c, "searchOnlyTop")) if (s.kind === "searchOnlyTop") library = library.slice(0, s.count);
     }
   }

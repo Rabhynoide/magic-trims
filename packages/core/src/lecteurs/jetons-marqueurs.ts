@@ -45,6 +45,18 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "customArtifactToken", name: m[4]!, count: amount(m[1]!), text, ...(m[3] ? { snow: true } : {}), ...(m[2] ? { tapped: true } : {}) });
     return true;
   }
+  // Vraska, Betrayal's Sting : « If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference. »
+  if ((m = new RegExp(`^if (target (?:player|opponent)) has fewer than ${NUM} poison counters, they get a number of poison counters equal to the difference$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+    result.effects.push({ type: "poison", who: { target: target(playerTarget(m[1]!)) }, count: 0, jusqua: amount(m[2]!) as number });
+    return true;
+  }
+  // Tamiyo, Compleated Sage : « Create Tamiyo's Notebook, a legendary colorless Book artifact token with "Spells you cast cost {2} less to cast" and "{T}: Draw a card." »
+  if ((m = /^(?:you )?create ([A-Z~][\w'~ -]*?), an? (legendary )?colorless (?:([A-Z][a-z]+) )?artifact token with ("[^"]+"(?:,? and "[^"]+")*)$/i.exec(s))) {
+    const text = [...m[4]!.matchAll(/"([^"]+)"/g)].map((q) => q[1]!.replace(/[.]?$/, ".")).join("\n");
+    // Le nom du jeton reprend celui de la carte (« Tamiyo's Notebook » : `selfToTilde` l'a remplacé par « ~ »).
+    result.effects.push({ type: "customArtifactToken", name: m[1]!.replace(/~/g, c.cardName.split(",")[0]!), count: 1, text, ...(m[2] ? { legendary: true } : {}), ...(m[3] ? { subtype: m[3] } : {}) });
+    return true;
+  }
   if ((m = /^(?:you )?create an? ((?:white|blue|black|red|green)(?: and (?:white|blue|black|red|green))?) Aura enchantment token named ([A-Z][^.]+?) attached to (.+)$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&
     (c.mm2 = /^that token has enchant creature and "(Enchanted creature [^"]+?)\.?"\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) &&
     parsePermanentAbilities(`${c.mm2[1]!}.`, m[2]!).statics.length === 1 &&
@@ -198,7 +210,9 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
   }
   if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && eachOfThem(result.effects).length > 0) {
     // Succumb to the Cold, Donatello : « Tap one or two target creatures. Put a stun counter on each of them. » : une pose par cible de la phrase précédente.
-    for (const t of eachOfThem(result.effects)) result.effects.push({ type: "counterTarget", target: t, kind: counterKind(m[2]!), count: amount(m[1]!) as number });
+    // Last Night Together : « Untap them. Put two +1/+1 counters on each of them. » : la phrase précédente vaut déjà pour toutes les cibles à partir de la sienne.
+    const dernier = result.effects.at(-1) as { each?: boolean; fromIndex?: boolean };
+    for (const t of eachOfThem(result.effects)) result.effects.push({ type: "counterTarget", target: t, kind: counterKind(m[2]!), count: amount(m[1]!) as number, ...(dernier.each || dernier.fromIndex ? { each: true } : {}) });
     return true;
   }
   if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on (?:up to ${NUM} )?(other |another )?target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[5]!) && typeof amount(m[1]!) === "number") {

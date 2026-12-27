@@ -110,14 +110,16 @@ npx tsx scripts/bots/duel.mts --sortie E:/duel --ancien origin/main
 
 - **Nouveau** = le bot du code présent (dossier de travail) ; **ancien** = le bot (`bot*.ts`, `ia/`) de `--ancien` (branche ou commit), recopié dans `packages/core/.duel/`. Les deux jouent avec le moteur de règles présent. Après la fusion d'un changement du bot, donner à `--ancien` le commit d'avant.
 - **Calculs fixes** au lieu d'un temps de réflexion : le résultat ne dépend ni de la machine ni de sa charge. `--bot evalue` (défaut : la note des positions à un coup d'avance) ; `--bot recherche --manches 2` pour juger un changement de la recherche (environ 3 fois plus lent).
-- **Jugement** : `--jugement NOM` donne au nouveau bot une autre note des positions (`JUGEMENTS` de `packages/core/src/ia/evaluation.ts` : `classique`, `mana`, `capacites`, `complet`) sans la rendre active dans l'appli. Pour décider d'activer `complet` (jugement des capacités, `ia/valeur-cartes.ts`), une série par bot, chacune dans son dossier :
+- **Jugement** : `--jugement NOM` donne au nouveau bot une autre note des positions (`JUGEMENTS` de `packages/core/src/ia/evaluation.ts` : `classique`, `mana`, `capacites`, `complet`) sans la rendre active dans l'appli, qui utilise `complet` (duels du 2026-12-27 : `docs/connaissances/etat-chantiers.md`). Avant d'activer un autre jugement : une série par bot (`evalue`, puis `--bot recherche`), chacune dans son dossier.
+- **Anticipation** (`--bot recherche` seulement) : `--anticipation suite` fait jouer la suite imaginée par le nouveau bot avec `ia/politique-suite.ts` (`ANTICIPATIONS` de `ia/recherche.ts`) sans la rendre active dans l'appli. Pour décider de l'activer (garder un cœur libre : `--fils` = nombre de cœurs moins un) :
   ```powershell
-  npx tsx scripts/bots/duel.mts --sortie E:/duel-complet --ancien origin/main --jugement complet --graine 2026
-  npx tsx scripts/bots/duel.mts --sortie E:/duel-complet-recherche --ancien origin/main --jugement complet --graine 2026 --bot recherche
+  npx tsx scripts/bots/duel.mts --sortie E:/duel-suite --ancien origin/main --bot recherche --anticipation suite --temps 1500 --miroir --graine 2027 --fils 7
   ```
+- **Temps réel** : `--temps MS` donne à chaque bot ce temps de réflexion par décision au lieu d'un nombre de calculs fixe, pour juger aussi la vitesse. Le résultat dépend alors de la charge de la machine (la même pour les deux bots), et une partie ne se rejoue pas à l'identique. Un seul thread par bot, contre quatre au plus dans l'appli.
+- **Miroir** : `--miroir` donne le même deck aux joueurs d'une table. Sinon le plus fort des deux decks gagne souvent les deux parties de la paire, qui n'apprend alors rien sur les bots.
 - **Paires** : mêmes decks, même graine, deux parties où les bots échangent leurs places. Deux bots identiques jouent deux fois la même partie (50 % pile). 2 joueurs par défaut (`--joueurs 4` : deux sièges chacun).
 - **Arrêt automatique** (test séquentiel, 5 % de risque) : « meilleur » (gain d'au moins `--gain` points, 5 par défaut) ou « pas de gain », après 40 paires au moins ; sinon jusqu'à `--paires` (1000). Un gain réel plus petit que le seuil peut être jugé « pas de gain ».
 - Résultat : `duel.md` dans le dossier de sortie. Un dossier = un duel (autre code du bot ou autres réglages : autre dossier) ; la même commande reprend.
 - Durée mesurée dans le cloud (4 cœurs virtuels, 2026-12-26) : 8 parties à 2 joueurs en 6 min 30 (`evalue`), 8 min 30 (`recherche` à 4 manches). 80 parties (le minimum pour conclure) ≈ 1 h sur cette machine, moins sur un PC plus puissant.
-- **Limite** : le duel mesure le jugement du bot à calculs égaux, pas sa vitesse : un changement qui ralentit le bot doit aussi être essayé à temps réel (`classement.mts niveaux`).
+- **Limite** : sans `--temps`, le duel mesure le bot à calculs égaux, pas sa vitesse : un changement qui le ralentit doit aussi être essayé avec `--temps`.
 

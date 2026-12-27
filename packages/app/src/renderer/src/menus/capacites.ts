@@ -66,7 +66,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       if (hasX(ability.cost.mana) || coutEnX(ability.cost)) {
         const min = ability.cost.xMin ?? 0;
         const max = maximumX(view, card as VisibleCardView, ability.cost);
-        const n = await ui.askNumber(`${name} : valeur de X (${max === undefined ? `au moins ${min}` : `de ${min} à ${max}`}) ?`, ability.cost.removeCounter?.any ? max : Math.min(1, max ?? 1), min);
+        const n = await ui.askNumber(`${name} : valeur de X (${max === undefined ? `au moins ${min}` : `de ${min} à ${max}`}) ?`, ability.cost.removeCounter?.any ? max : Math.min(1, max ?? 1), min, max);
         if (n === null || (max !== undefined && n > max)) return;
         x = n;
       }
@@ -126,7 +126,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       if (ability.cost.tapOthers) {
         const { filter, countX } = ability.cost.tapOthers;
         const count = countX ? x ?? 0 : ability.cost.tapOthers.count;
-        const chosen = await ui.chooseCards(name, id, { label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à engager`, permanent: filter, choice: true, allowSource: !ability.cost.tap }, count, count);
+        const chosen = await ui.chooseCards(name, id, { label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à ${ability.cost.tapOthers.untap ? "dégager" : "engager"}`, permanent: filter, choice: true, allowSource: !ability.cost.tap }, count, count);
         if (!chosen) return;
         tap = chosen;
       }
@@ -177,7 +177,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       // Chandra, Awakened Inferno : « −X » : on choisit X (pas plus que la loyauté du planeswalker).
       if (ability.cost.loyaltyX) {
         const have = card.counters["loyalty"] ?? 0;
-        const n = await ui.askNumber(`Combien de marqueurs de loyauté retirer (X, de 0 à ${have}) ?`, have);
+        const n = await ui.askNumber(`Combien de marqueurs de loyauté retirer (X, de 0 à ${have}) ?`, have, 0, have);
         if (n === null || n === undefined || n < 0 || n > have) return;
         x = n;
       }

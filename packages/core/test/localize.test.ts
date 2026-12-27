@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyLocalization, ScryfallClient, toCardData, type ScryfallCard } from "../src/deck/scryfall.js";
+import type { CardData } from "../src/types.js";
 
 const solRingEn: ScryfallCard = {
   id: "sol-en",
@@ -226,6 +227,22 @@ describe("limitation de débit Scryfall", () => {
     await expect(client.search("x")).rejects.toMatchObject({ status: 429 });
     expect(n).toBe(2);
     expect(sleeps).toEqual([60000]);
+  });
+
+  it("annonce la pause à celui qui attend une recherche, pas pour une traduction de fond", async () => {
+    const pauses: number[] = [];
+    let n = 0;
+    const fetch = async () => (++n === 1 ? new Response("{}", { status: 429, headers: { "Retry-After": "7" } }) : ok());
+    let reprendre = () => {};
+    const client = new ScryfallClient({ fetch, delayMs: 0, sleep: () => new Promise((r) => (reprendre = r)), onPause: (ms) => pauses.push(ms) });
+    const fond = client.localize([{ id: "a", oracleId: "a", name: "A" } as CardData], "fr");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(pauses).toEqual([]);
+    const recherche = client.search("x");
+    expect(pauses).toHaveLength(1);
+    expect(pauses[0]).toBeGreaterThan(6000);
+    reprendre();
+    await Promise.all([fond, recherche]);
   });
 
   it("ne lance jamais deux requêtes en même temps", async () => {

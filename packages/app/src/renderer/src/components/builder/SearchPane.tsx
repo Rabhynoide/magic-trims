@@ -15,7 +15,8 @@ import {
 import { localizer } from "../../localization";
 import { session } from "../../session";
 import { ManaText } from "../ManaText";
-import { CardImageTile, dragProps, SupportBadge, useLocalized, useSupports } from "./common";
+import { CardImageTile, dragProps, nomConnu, SupportBadge, useLocalized, useSupports } from "./common";
+import { chercherCollection, rechercheLocalePossible, useCartesCollection } from "./recherche-collection";
 
 const TYPES = [
   ["Creature", "Créature"],
@@ -32,7 +33,8 @@ const TYPING_MS = 450;
 /** Cartes montrées à la fois : leurs traductions sont demandées au fil du défilement. */
 const STEP = 30;
 
-type Results = { cards: CardData[]; total: number; page: number; more: boolean };
+/** `query` : recherche qui a donné ces cartes. */
+type Results = { query: string; cards: CardData[]; total: number; page: number; more: boolean };
 
 /** Colonne de recherche : filtres, résultats avec ce que le moteur gère, ajout au deck d'un clic ou en glissant. */
 export function SearchPane(props: {
@@ -47,11 +49,11 @@ export function SearchPane(props: {
   /** Recherche demandée par les suggestions (`id` change à chaque demande) : elle remplace les filtres. */
   preset?: ({ id: number } & Partial<CardSearchFilters>) | null;
 }) {
-  useLocalized();
+  const langue = useLocalized();
   const needsCommander = props.identity === null;
   const [filters, setFilters] = useState<CardSearchFilters>({ ...NO_SEARCH, commander: needsCommander });
   const [inIdentity, setInIdentity] = useState(true);
-  const [order, setOrder] = useState<SearchOrder>("edhrec");
+  const [order, setOrder] = useState<SearchOrder>(props.owned ? "name" : "edhrec");
   const [advanced, setAdvanced] = useState(false);
   const [results, setResults] = useState<Results | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,11 +76,23 @@ export function SearchPane(props: {
     const { id: _id, ...filtersAsked } = props.preset;
     setFilters({ ...NO_SEARCH, ...filtersAsked });
     setInIdentity(true);
-    setOrder("edhrec");
+    setOrder(props.owned ? "name" : "edhrec");
   }, [props.preset]);
 
   const identityKey = inIdentity && !filters.commander ? (props.identity?.join("") ?? null) : null;
   const query = useMemo(() => buildCardQuery({ ...filters, identity: identityKey === null ? null : identityKey.split("") }), [filters, identityKey]);
+
+  // Collection seulement : la recherche se fait sur ce PC, sans attendre Scryfall ni oublier de cartes.
+  const collection = useCartesCollection(owned);
+  const locale = owned !== null && onlyOwned && !collection.echec && rechercheLocalePossible(filters, order);
+  const trouvees = useMemo(
+    () => (locale && collection.cartes ? chercherCollection(collection.cartes, { ...filters, identity: identityKey === null ? null : identityKey.split("") }, order, nomConnu) : null),
+    // `langue` : une traduction qui arrive peut faire correspondre un nom français.
+    [locale, collection.cartes, filters, identityKey, order, langue],
+  );
+
+  // Nom tapé dans la langue du joueur : Scryfall complète, pour les cartes dont la traduction n'est pas encore sur ce PC.
+  const complement = locale && filters.text.trim() !== "" && localizer.lang !== "en";
 
   const load = async (page: number) => {
     const api = window.magic;
@@ -89,7 +103,7 @@ export function SearchPane(props: {
     try {
       const r = await api.searchCardsPage({ query, order, page, ...(filters.text.trim() ? { lang: localizer.lang } : {}) });
       if (id !== asked.current) return;
-      setResults((old) => ({ cards: page > 1 && old ? [...old.cards, ...r.cards] : r.cards, total: page > 1 && old ? old.total : r.total, page, more: r.more }));
+      setResults((old) => ({ query, cards: page > 1 && old ? [...old.cards, ...r.cards] : r.cards, total: page > 1 && old ? old.total : r.total, page, more: r.more }));
     } catch (err) {
       if (id === asked.current) setError(`Scryfall ne répond pas : ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -100,7 +114,7 @@ export function SearchPane(props: {
   useEffect(() => {
     setShown(STEP);
     chained.current = 0;
-    if (!query) {
+    if (!query || (locale && !complement)) {
       asked.current++;
       setBusy(false);
       return setResults(null);
@@ -108,9 +122,15 @@ export function SearchPane(props: {
     const timer = setTimeout(() => void load(1), TYPING_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, order]);
+  }, [query, order, locale, complement]);
 
-  const cards = results?.cards ?? [];
+  /** Cartes possédées trouvées par Scryfall seulement (nom traduit) ; jamais celles de la recherche précédente. */
+  const manquees = (deja: CardData[] | null, autres: CardData[] | undefined) => {
+    if (!complement || !deja || !autres) return [];
+    const vues = new Set(deja.map((c) => c.oracleId));
+    return autres.filter((c) => isOwned(c) && !vues.has(c.oracleId));
+  };
+  const cards = useMemo(() => (locale ? (query ? [...(trouvees ?? []), ...manquees(trouvees, results?.query === query ? results.cards : undefined)] : []) : (results?.cards ?? [])), [locale, complement, query, trouvees, results]);
   const supportFor = useSupports(cards);
   const supported = props.onlyFull ? cards.filter((c) => (supportFor(c)?.level ?? "full") === "full") : cards;
   const kept = owned !== null && onlyOwned ? supported.filter(isOwned) : supported;
@@ -119,16 +139,17 @@ export function SearchPane(props: {
 
   // Collection : tant qu'il manque des cartes possédées à montrer, on charge la page suivante (8 pages au plus par recherche).
   useEffect(() => {
-    if (owned === null || !onlyOwned || busy || !results?.more || kept.length >= shown || chained.current >= 8) return;
+    if (locale || owned === null || !onlyOwned || busy || !results?.more || kept.length >= shown || chained.current >= 8) return;
     chained.current++;
     void load(results.page + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owned, onlyOwned, busy, results, kept.length, shown]);
+  }, [locale, owned, onlyOwned, busy, results, kept.length, shown]);
   const visible = kept.slice(0, shown);
-  const more = kept.length > shown || Boolean(results?.more);
+  const more = kept.length > shown || (!locale && Boolean(results?.more));
+  const total = locale ? (trouvees ? cards.length : null) : (results?.total ?? null);
   const showMore = () => {
     if (busy) return;
-    if (kept.length <= shown + STEP && results?.more) void load(results.page + 1);
+    if (!locale && kept.length <= shown + STEP && results?.more) void load(results.page + 1);
     setShown((n) => n + STEP);
   };
 
@@ -230,12 +251,14 @@ export function SearchPane(props: {
         }}
       >
         <p className="hint" data-testid="recherche-etat">
-          {error ??
+          {(locale ? null : error) ??
             (!query
               ? "Tape un nom ou choisis un filtre."
-              : !results
-                ? "Recherche…"
-                : `${results.total.toLocaleString("fr-FR")} carte${results.total > 1 ? "s" : ""}${hidden > 0 ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""} (pas encore gérée${hidden > 1 ? "s" : ""} à 100 %)` : ""}${notOwned > 0 ? ` · ${notOwned} hors collection masquée${notOwned > 1 ? "s" : ""}` : ""}${busy ? " · recherche…" : ""}`)}
+              : total === null
+                ? locale
+                  ? "Chargement de ta collection…"
+                  : "Recherche…"
+                : `${total.toLocaleString("fr-FR")} carte${total > 1 ? "s" : ""}${locale ? " de ta collection" : ""}${hidden > 0 ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""} (pas encore gérée${hidden > 1 ? "s" : ""} à 100 %)` : ""}${notOwned > 0 ? ` · ${notOwned} hors collection masquée${notOwned > 1 ? "s" : ""}` : ""}${locale && collection.reste ? ` · chargement de ta collection (${collection.reste.recues} / ${collection.reste.total})…` : busy && !locale ? " · recherche…" : ""}`)}
         </p>
         {needsCommander && filters.commander && <p className="hint">Commence par choisir ton commandant : la recherche se limitera ensuite à ses couleurs.</p>}
         <div className="deck-cards-grid builder-results-grid">

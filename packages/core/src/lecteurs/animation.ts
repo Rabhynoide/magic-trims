@@ -326,7 +326,7 @@ export function lireAnimation(c: Lecture): boolean {
   {
     // Gideon, Battle-Forged : « becomes a 4/4 Human Soldier creature with indestructible that's still a planeswalker » (même sens que l'ordre inverse).
     const sa = s.replace(/ creature with ([a-z ,]+?) (that's still an? (?:planeswalker|land))$/, " creature $2 with $1");
-    const am = /^((?:[Uu]ntil end of turn, )?)(~|[Tt]hey|[Ee]ach (.+?)|(?:[Uu]p to one )?[Tt]arget (.+?)) becomes? (?:an? )?(\d+)\/(\d+) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creatures?( that's still an? (?:planeswalker|land))?(?: with (.+?))?(?: and gains? (.+?))?( until end of turn)?$/.exec(sa);
+    const am = /^((?:[Uu]ntil end of turn, )?)(~|[Tt]hey|(?:[Ee]ach|[Aa]ll) (.+?)|(?:[Uu]p to one )?[Tt]arget (.+?)) becomes? (?:an? )?(\d+)\/(\d+) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creatures?( that's still an? (?:planeswalker|land))?(?: with (.+?))?(?: and gains? (.+?))?( until end of turn)?$/.exec(sa);
     const split = (t: string | undefined): { keywords: string[]; abilities: string[] } | null => {
       if (!t) return { keywords: [], abilities: [] };
       const abilities = [...t.matchAll(/"([^"]+)"/g)].map((q) => q[1]!.replace(/~/g, "this creature"));
@@ -348,7 +348,7 @@ export function lireAnimation(c: Lecture): boolean {
     const timed = !!am && (!!am[1] || !!am[13]);
     const okSubject = who === "~" ? timed : /^they$/i.test(who) ? lastAny : !!filter;
     // Seulement les formes que la branche précédente ne lit pas (pluriel, « each », « that's still », « and gains », capacité entre guillemets).
-    const richer = !!am && (/^they$|^each /i.test(who) || !!am[10] || !!am[12] || /"/.test(am[11] ?? ""));
+    const richer = !!am && (/^they$|^(?:each|all) /i.test(who) || !!am[10] || !!am[12] || /"/.test(am[11] ?? ""));
     if (am && withPart && gainsPart && okSubject && richer) {
       const colors = (am[7] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
       const subtypes = (am[8] ?? "").trim().split(" ").filter(Boolean);
@@ -357,7 +357,7 @@ export function lireAnimation(c: Lecture): boolean {
           ? { self: true }
           : /^they$/i.test(who)
             ? { target: series ? runStart : result.targets.length - 1, each: true }
-            : /^each /i.test(who)
+            : /^(?:each|all) /i.test(who)
               ? { filter: filter! }
               : { target: target({ label: permanentLabel(filter!), permanent: filter!, ...(/^up to one/i.test(who) ? { upTo: true } : {}) }) };
       const abilities = [...withPart.abilities, ...gainsPart.abilities];
@@ -504,6 +504,14 @@ export function lireAnimation(c: Lecture): boolean {
     const from = target({ label: permanentLabel(a), permanent: a });
     result.effects.push({ type: "moveAllCounters", from, to: target({ label: permanentLabel(b), permanent: b, distinct: true }) });
     result.targets[from]!.distinct = true;
+    return true;
+  }
+  // Thrull Parasite : « Remove a counter from target nonland permanent. » ; « Remove two +1/+1 counters from target creature. »
+  if ((m = /^remove (an?|one|two|three|four|\d+) (?:([a-z+\/\d-]+) )?counters? from target (.+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+    const f = parsePermanentFilter(m[3]!)!;
+    const word = m[1]!.toLowerCase();
+    const count = /^an?$/.test(word) ? 1 : (NUMBER_WORDS[word] ?? Number(word));
+    result.effects.push({ type: "removeCounterTarget", target: target({ label: permanentLabel(f), permanent: f }), ...(m[2] ? { kind: m[2].toLowerCase() } : {}), count });
     return true;
   }
   // Nexus Mentality : « Remove all counters from target nonland permanent you control. Draw a card for each counter removed this way. »

@@ -44,10 +44,18 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (base?.on === "enters") return { ...base, ...(orSelf && !base.orSelf ? { orSelf: true } : {}), fromGraveyard: true, ...(m[2]!.toLowerCase() === "your" ? { fromYourGraveyard: true } : {}) };
     return null;
   }
+  // Kaya the Inexorable (capacité donnée) : « When ~ dies or is put into exile » (sans « from the battlefield » : la capacité n'existe que sur le champ de bataille, 700.4).
+  if (/^~ (?:dies|is put into a graveyard from the battlefield) or is put into exile$/i.test(t)) return parseTriggerCondition("~ dies or is put into exile from the battlefield");
   // God-Eternal Oketra, Psychomancer, Shard of the Void Dragon : « X dies or is put into exile from the battlefield », « X is put into a graveyard from the battlefield or is put into exile from the battlefield » (700.4 : quitte le champ de bataille pour le cimetière ou l'exil).
   if ((m = /^(.+?) (?:dies|is put into a graveyard from the battlefield) or is put into exile from the battlefield$/i.exec(t))) {
     const base = parseTriggerCondition(`${m[1]} leaves the battlefield`);
     if (base?.on === "leaves") return { ...base, to: ["graveyard", "exile"] };
+    return null;
+  }
+  // Urza's Sylex : « When ~ is put into exile from the battlefield » (700.4 : quitte le champ de bataille pour l'exil).
+  if ((m = /^(.+?) (?:is|are) put into exile from the battlefield$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} leaves the battlefield`);
+    if (base?.on === "leaves") return { ...base, to: ["exile"] };
     return null;
   }
   // Reyhan, Last of the Abzan : « a creature you control dies or is put into the command zone » (903.9b : un commandant qui irait en main ou
@@ -57,6 +65,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (base?.on === "leaves") return { ...base, to: ["graveyard", "command"] };
     return null;
   }
+  // Prince of Thralls : « a permanent an opponent controls is put into a graveyard » (même raison : depuis le champ de bataille).
+  if ((m = /^((?:an?|another) (?:(?:nontoken|token|nonland|noncreature) )?(?:permanent|creature|artifact|enchantment|land|planeswalker) (?:you control|an opponent controls|you don't control)) is put into a graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into a graveyard from the battlefield`);
   // Patron of the Nezumi : « a permanent is put into an opponent's graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
   if ((m = /^((?:an?|another) (?:nontoken |token )?(?:permanent|creature|artifact|enchantment|land|planeswalker)) is put into an opponent's graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into an opponent's graveyard from the battlefield`);
   // Boneyard Scourge : « a Dragon you control dies while ~ is in your graveyard » : la capacité fonctionne depuis le cimetière (`fromGraveyard`, posé par « return this card from your graveyard »).
@@ -154,8 +164,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const adj = (m[2] ?? "").trim().split(/\s+/);
     return {
       on: "dies",
-      self: false,
-      others: m[1] === "another",
+      self: m[1] !== "another",
+      others: true,
       whose: "you",
       ...(m[3] !== "creature" ? { subtype: m[3]! } : {}),
       ...(adj.includes("legendary") ? { legendary: true } : {}),
@@ -393,7 +403,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (cond && cond.kind === "selfCounters") return { on: "stateHolds", condition: cond };
   }
   // Merchant Ship, Drop of Honey : « you control no Islands », « there are no creatures on the battlefield » (déclencheur d'état, 603.8).
-  if (/^(?:you control no |there are no )/i.test(t)) {
+  // Endrek Sahr, Master Breeder : « When you control seven or more Thrulls, sacrifice ~ ».
+  if (/^(?:you control (?:no |\w+ or more )|there are no )/i.test(t)) {
     const cond = parseStaticCondition(t);
     if (cond && cond.kind === "count") return { on: "stateHolds", condition: cond };
   }
@@ -667,7 +678,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Kytheon, Hero of Akros : « At end of combat, … » (l'étape de fin de combat de chaque tour, 511).
   if (/^end of combat$/i.test(t)) return { on: "step", step: "endCombat", whose: "any" };
   // Rose, Cutthroat Raider : « At end of combat on your turn, … ».
-  if (/^end of combat on your turn$/i.test(t)) return { on: "step", step: "endCombat", whose: "you" };
+  if (/^(?:the )?end of combat on your turn$/i.test(t)) return { on: "step", step: "endCombat", whose: "you" };
   if (/^the beginning of enchanted player's first upkeep each turn$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true, first: true };
   if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
   // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».

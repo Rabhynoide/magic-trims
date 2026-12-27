@@ -66,7 +66,7 @@ export interface CentralApi {
   /** Ouvre la page de connexion Discord dans le navigateur (seule façon de rejoindre un groupe). */
   discordStart(url: string): Promise<CentralResult<CentralDiscordAuth>>;
   /** Où en est la connexion Discord (à interroger toutes les 2 s environ). */
-  discordPoll(url: string, auth: CentralDiscordAuth): Promise<CentralResult<{ status: "pending" } | { status: "ready"; name: string; groups: CentralDiscordGroup[] }>>;
+  discordPoll(url: string, auth: CentralDiscordAuth): Promise<CentralResult<{ status: "pending" } | { status: "ready"; name: string; username?: string; groups: CentralDiscordGroup[] }>>;
   /** Termine la connexion : rejoint le groupe du serveur Discord avec ce compte. */
   discordJoin(url: string, auth: CentralDiscordAuth, groupId: string, name: string): Promise<CentralResult<CentralJoinResult & { url: string }>>;
   /** Synchronise les decks importés privés du compte ; renvoie ce qu'il faut écrire ou supprimer ici. */
@@ -201,6 +201,8 @@ export interface MagicApi {
   stopHost(): Promise<void>;
   hasSavedGame(): Promise<boolean>;
   importDeck(text: string): Promise<DeckImportResult>;
+  /** Scryfall impose une pause (millisecondes) à une recherche que le joueur attend. */
+  onScryfallPause(listener: (ms: number) => void): () => void;
   /** Cherche des cartes par nom (jetons, plans, machinations…). */
   searchCards(query: string): Promise<CardData[]>;
   /** Une page de la recherche de l'éditeur de deck (nom cherché aussi dans la langue du joueur). */

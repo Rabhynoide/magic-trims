@@ -3,6 +3,7 @@ import { editCard, editCardOf } from "./etat-copie.js";
 import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
+import { thresholdValue, withThresholdBounds } from "./effects-match.js";
 import { sagaChapters } from "./triggers.js";
 import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
 import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
@@ -22,7 +23,7 @@ import { V } from "./reducer-variables.js";
 import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
-import { controlsCommander, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
+import { controlsCommander, grantAbilityText, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
@@ -314,8 +315,9 @@ export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: Ent
       .filter((c) => c.zone === "graveyard" && c.instanceId !== card.instanceId && !c.isToken && new RegExp(`\\b${type}\\b`).test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "") && (!own || c.ownerId === controllerId) && (!mortCeTour || (c.graveyardCause?.turn === g.turn.number && c.graveyardCause.kind === "battlefield")))
       .map((c) => c.instanceId);
   }
+  const filtre = asCopy.filter?.threshold ? withThresholdBounds(asCopy.filter, thresholdValue(g, asCopy.filter.threshold.amount, controllerId, card.instanceId)) : asCopy.filter;
   return Object.values(g.cards)
-    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)) && (!asCopy.extra?.mvMaxDepense || (g.cardData[c.cardId]?.manaValue ?? 0) <= (card.manaSpentCast?.length ?? 0)))
+    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (filtre ? matchesPermanent(g, c, filtre, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)))
     .map((c) => c.instanceId);
 }
 
@@ -448,7 +450,7 @@ export function moveCardTo(
   }
   // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
   // The Eighth Doctor : « If this permanent would leave the battlefield… » ne vaut que pour le permanent que devient le sort.
-  if (from === "stack" && to !== "battlefield") delete card.exileIfLeavesBattlefield;
+  if (from === "stack" && to !== "battlefield") { delete card.exileIfLeavesBattlefield; delete card.graveyardGift; }
   if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
     log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
     to = "exile";
@@ -712,6 +714,12 @@ export function moveCardTo(
     }
   }
 
+  // 122.2 : les marqueurs (fetch, glace…) disparaissent quand la carte quitte l'exil, avant ceux qu'elle reçoit en arrivant.
+  if (from === "exile" && to !== "exile") {
+    const time = card.counters["time"];
+    card.counters = time === undefined ? {} : { time };
+  }
+
   if (to === "battlefield" && from !== "battlefield") {
     // Face cachée dès l'arrivée (708.2, 701.40a) : une carte manifestée n'a aucun texte, donc aucun « enters with … counters »
     // (Arixmethes manifesté par Zimone n'a pas de marqueur sommeil), et une carte d'exil face cachée qui arrive face visible les reçoit.
@@ -918,6 +926,7 @@ export function moveCardTo(
     delete card.animated;
     delete card.usedAbilities;
     delete card.monstrous;
+    delete card.harnessed;
     delete card.modesChosen;
     if (g.combat) {
       removeAttacker(g.combat, card.instanceId);
@@ -931,6 +940,7 @@ export function moveCardTo(
     if (leftHost) emit(g, { type: "unattached", cardId: card.instanceId, hostId: leftHost, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
     delete card.attachedPlayer;
     delete card.chosenType;
+    delete card.chosenTypes;
     for (let other of Object.values(g.cards)) {
       if (other.attachedTo !== card.instanceId) continue;
       other = editCardOf(g, other);
@@ -1034,6 +1044,7 @@ export function moveCardTo(
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
     delete card.exiledWith;
+    delete card.exiledBy;
     delete card.rebound;
     delete card.suspended;
     delete card.gainsSuspend;
@@ -1156,7 +1167,7 @@ export function moveCardTo(
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
     const what = !entered.faceDown && !typeChoisiEnCout(g.cardData[entered.cardId], entered.faceIndex) && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
-    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
+    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : what === "name" ? nomParDefaut(g, entered.controllerId) : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
       marqueursArrivee(g, entered, counterKey(entered.chosenType), 1);
@@ -1183,20 +1194,18 @@ export function moveCardTo(
     if (!entered.faceDown) {
       for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {
         if (st.kind !== "enterEmblem") continue;
-        const owner = g.players[entered.controllerId]!;
-        const sourceName = cardName(g, entered);
-        const dataId = `emblem-${sourceName}-${st.text.length}`;
-        const text = st.text.replace(/~/g, sourceName);
-        g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: `Emblème de ${sourceName}`, manaCost: "", manaValue: 0, typeLine: "Emblem", oracleText: text, colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "emb", collectorNumber: "0" } as unknown as CardData;
-        const emblem = newInstance(g, dataId, owner.id, "command");
-        owner.zones.command.push(emblem.instanceId);
-        emblem.revealedTo = [...g.turnOrder];
-        emblem.exileLink = entered.instanceId;
-        log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
+        giveEmblem(g, entered, st.text, true);
       }
     }
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
     if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
+    // Serra Paragon : « it gains "When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life." »
+    if (entered.graveyardGift) {
+      grantAbilityText(g, entered, entered.graveyardGift, { type: "forever" });
+      delete editCardOf(g, entered).graveyardGift;
+    }
+    // Sigarda's Splendor : « As this enchantment enters, note your life total. »
+    if (!entered.faceDown && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "noteLifeOnEnter")) editCardOf(g, entered).notedLife = g.players[entered.controllerId]!.life;
     emettreMarqueursArrivee(g, entered);
     emitEnters(g, entered, from === "stack", spellX, true, from, castFromHand);
   }
@@ -1227,4 +1236,35 @@ export function askCommanderZone(g: GameState, card: CardInstance): void {
   g.commanderChoices ??= [];
   if (g.commanderChoices.some((c) => c.cardId === card.instanceId)) return;
   g.commanderChoices.push({ cardId: card.instanceId, zone: card.zone, ownerId: card.ownerId });
+}
+
+
+/**
+ * Nevermore, Phyrexian Revoker : « choose a nonland card name » sans choix (bot, copie, jeu depuis une zone) : le nom, public, d'un commandant adverse, sinon d'un
+ * permanent non-terrain d'un adversaire.
+ */
+function nomParDefaut(g: GameState, controllerId: PlayerId): string {
+  const foes = g.turnOrder.filter((p) => p !== controllerId && !areTeammates(g, p, controllerId));
+  const nonLand = (c: CardInstance) => !/\bLand\b/.test(g.cardData[c.cardId]?.typeLine ?? "");
+  const commanders = foes.flatMap((p) => Object.values(g.cards).filter((c) => c.ownerId === p && c.isCommander && nonLand(c)));
+  const onBattlefield = foes.flatMap((p) => g.players[p]!.zones.battlefield.map((id) => g.cards[id]!).filter(nonLand));
+  const pick = commanders[0] ?? onBattlefield[0];
+  return pick ? (g.cardData[pick.cardId]?.name ?? "") : "";
+}
+
+/**
+ * « As ~ enters / transforms into ~, you get an emblem with "…" » (614.1c) : le contrôleur de `source` obtient un emblème (zone de commandement).
+ * `link` : l'emblème parle de cet objet (`exileLink`, Tibalt, Cosmic Impostor).
+ */
+export function giveEmblem(g: GameState, source: CardInstance, rawText: string, link: boolean): void {
+  const owner = g.players[source.controllerId]!;
+  const sourceName = cardName(g, source);
+  const text = rawText.replace(/~/g, sourceName);
+  const dataId = `emblem-${sourceName}-${rawText.length}`;
+  g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: `Emblème de ${sourceName}`, manaCost: "", manaValue: 0, typeLine: "Emblem", oracleText: text, colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "emb", collectorNumber: "0" } as unknown as CardData;
+  const emblem = newInstance(g, dataId, owner.id, "command");
+  owner.zones.command.push(emblem.instanceId);
+  emblem.revealedTo = [...g.turnOrder];
+  if (link) emblem.exileLink = source.instanceId;
+  log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
 }

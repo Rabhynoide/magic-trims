@@ -75,6 +75,7 @@ function keywordLabelFr(keyword: string): string {
   if (k.startsWith(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX)) return `Imblocable sauf par ${k.slice(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX.length)}`;
   const protection = /^protection from (.+)$/.exec(k);
   if (protection) return `Protection contre ${protection[1]}`;
+  if (k === "hexproof from each of its colors") return "Défense talismanique contre chacune de ses couleurs";
   const hexproof = /^hexproof from (.+)$/.exec(k);
   if (hexproof) return `Défense talismanique contre ${hexproof[1]}`;
   return k.charAt(0).toUpperCase() + k.slice(1);

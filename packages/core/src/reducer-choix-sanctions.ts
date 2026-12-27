@@ -48,13 +48,75 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Répéter le processus (révéler la carte suivante) ?`, confirm: true };
     return true;
   }
+  // Braids, Arisen Nightmare : chaque adversaire, à son tour (APNAP, 101.4), peut sacrifier un permanent qui partage un type de carte avec le permanent sacrifié.
+  if (effect.type === "sacrificeSharedOpponents") {
+    const answer = card.choices?.[index];
+    if (answer && !card.loopState) return false; // terminé
+    const st = card.loopState ?? { index, done: 0, player: 0 };
+    const stats = card.ability?.sacrificedStats ?? card.sacrificedStats;
+    const typesCommuns = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker", "Kindred", "Tribal", "Instant", "Sorcery"].filter((t) => new RegExp(`\\b${t}\\b`).test(stats?.typeLine ?? ""));
+    if (!st.players) st.players = opponentsOf(g, controller.id).map((p) => p.id).sort((a, b) => apnapRank(g, a) - apnapRank(g, b));
+    const opps = st.players;
+    const present = (id: string | undefined) => !!id && !!g.players[id] && !g.players[id]!.hasConceded;
+    if (answer) {
+      (st.reponses ??= {})[st.player] = answer[0]!;
+      delete card.choices![index];
+      st.player++;
+    }
+    while (st.player < opps.length) {
+      if (!present(opps[st.player])) {
+        st.player++;
+        continue;
+      }
+      const opp = g.players[opps[st.player]!]!;
+      const options = opp.zones.battlefield.filter((id) => new RegExp(`\\b(?:${typesCommuns.join("|") || "$^"})\\b`).test(currentTypeLine(g, g.cards[id]!)));
+      if (options.length === 0) {
+        // Aucun permanent qui partage un type : il ne sacrifie pas.
+        (st.reponses ??= {})[st.player] = "";
+        st.player++;
+        continue;
+      }
+      card.loopState = st;
+      card.cardChoice = {
+        index,
+        options: [card.instanceId, ...options],
+        min: 1,
+        max: 1,
+        label: `${cardName(g, card)} : perdre ${effect.life} PV (et l'autre joueur pioche) en choisissant la capacité, ou sacrifier un permanent qui partage un type avec le permanent sacrifié (${typesCommuns.join(", ") || "aucun"})`,
+        playerId: opp.id,
+      };
+      return true;
+    }
+    // Les sacrifices ont lieu ensemble, puis chaque adversaire qui n'a pas sacrifié perd des PV et le contrôleur pioche.
+    const refus: PlayerId[] = [];
+    for (const [k, id] of opps.entries()) {
+      if (!present(id)) continue;
+      const picked = g.cards[st.reponses?.[k] ?? ""];
+      if (picked && picked.zone === "battlefield" && picked.controllerId === id) {
+        const n = cardName(g, picked);
+        sacrificePermanent(g, picked);
+        log(g, null, `${g.players[id]!.name} sacrifie ${n}.`);
+      } else refus.push(id);
+    }
+    for (const id of refus) {
+      changeLife(g, id, -effect.life);
+      drawCards(g, controller, effect.draw);
+    }
+    delete card.loopState;
+    card.choices = { ...(card.choices ?? {}), [index]: [] };
+    return false;
+  }
   // Torment of Hailfire : à chaque tour, chaque adversaire choisit : perdre les PV, sacrifier un permanent non-terrain ou défausser une carte.
   if (effect.type === "lifeUnlessSacrificeOrDiscard") {
     const answer = card.choices?.[index];
     if (answer && !card.loopState) return false; // terminé
-    const total = effect.repeatX ? Math.max(0, card.xValue ?? 0) : 1;
+    // Rottenmouth Viper : le nombre de marqueurs est lu au début de cette partie de l'effet (608.2h : dernière information connue si la source est partie).
+    const porteur = card.ability ? g.cards[card.ability.sourceId] : card;
+    const marqueurs = effect.repeatCounters ? Math.max(0, (porteur?.zone === "battlefield" ? porteur.counters : porteur?.lastKnown?.counters)?.[effect.repeatCounters] ?? 0) : 0;
+    const total = effect.repeatX ? Math.max(0, card.xValue ?? 0) : effect.repeatCounters ? (card.loopState?.total ?? marqueurs) : 1;
     // Liste des adversaires figée au début (800.4a : un joueur qui quitte la partie en cours de résolution est sauté, sans décaler les autres).
     const st = card.loopState ?? { index, done: 0, player: 0 };
+    if (effect.repeatCounters) st.total = total;
     if (!st.players) {
       // Starseer Mentor : seul l'adversaire visé (si la cible est devenue illégale, personne : 608.2b).
       const tgt = effect.target !== undefined ? targets[effect.target] : undefined;

@@ -1,10 +1,12 @@
 import { fouillable } from "./statics.js";
 import { counterLabel } from "./counters.js";
-import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
+import { matchesPermanent, permanentLabel, resoudreTypes, type Effect } from "./effects.js";
 import { creatureStats, isCreature } from "./combat.js";
-import { eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder } from "./reducer-effets.js";
+import { CREATURE_TYPE_OPTION, apnapRank, creatureTypesInGame, eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder, typeReturnKey } from "./reducer-effets.js";
+import { typeLineHasCreatureType } from "./statics.js";
 import { faceTypeLine } from "./reducer-mana.js";
 import { cardName, drawFirstCount, log, plural } from "./reducer-divers.js";
+import { opponentsOf } from "./reducer-degats.js";
 import { addRevealed } from "./reducer-instances.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
@@ -15,6 +17,43 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
  */
 export function choixChacun(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
   const { g, card, targets, legal, controller } = c;
+  // Grave Sifter : chaque joueur, dans l'ordre APNAP (101.4), choisit un type de créature puis des cartes de ce type dans son cimetière.
+  if (effect.type === "eachChooseTypeReturn") {
+    if (card.choices?.[index]) return false;
+    const joueurs = g.turnOrder.filter((id) => !g.players[id]!.hasConceded).sort((a, b) => apnapRank(g, a) - apnapRank(g, b));
+    const prises: string[] = [];
+    for (const [seat, id] of joueurs.entries()) {
+      const p = g.players[id]!;
+      const aLeType = (carte: string, type: string) => {
+        const d = g.cardData[g.cards[carte]!.cardId];
+        const face = d?.faces?.[0];
+        return typeLineHasCreatureType(face?.typeLine ?? d?.typeLine ?? "", face?.oracleText ?? d?.oracleText ?? "", type);
+      };
+      const cleType = typeReturnKey(index, seat, 0);
+      if (!card.choices?.[cleType]) {
+        const types = creatureTypesInGame(g);
+        if (types.length === 0) break;
+        // Le type le plus présent dans son cimetière en premier (le choix par défaut du bot).
+        const n = new Map(types.map((t) => [t, p.zones.graveyard.filter((c) => aLeType(c, t)).length]));
+        const options = [...types].sort((a, b) => n.get(b)! - n.get(a)!).map((t) => `${CREATURE_TYPE_OPTION}${t}`);
+        card.cardChoice = { index: cleType, options, min: 1, max: 1, label: `${cardName(g, card)} : choisis un type de créature`, playerId: id };
+        return true;
+      }
+      const type = card.choices[cleType]![0]!.slice(CREATURE_TYPE_OPTION.length);
+      const cle = typeReturnKey(index, seat, 1);
+      if (!card.choices[cle]) {
+        const options = p.zones.graveyard.filter((c) => aLeType(c, type));
+        if (options.length === 0) card.choices = { ...card.choices, [cle]: [] };
+        else {
+          card.cardChoice = { index: cle, options, min: 0, max: options.length, botTout: true, label: `${cardName(g, card)} : choisis les cartes ${type} à reprendre en main`, playerId: id };
+          return true;
+        }
+      }
+      prises.push(...card.choices![cle]!);
+    }
+    card.choices = { ...(card.choices ?? {}), [index]: prises };
+    return false;
+  }
   // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
   // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
   if (effect.type === "sacrificeMany") {
@@ -32,7 +71,17 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
         const top = Math.max(...p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map(power));
         options = options.filter((id) => power(id) === top);
       }
-      const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countX ? (card.xValue ?? 0) : effect.count;
+      // Flare of Malice : seuls les permanents de plus grande valeur de mana parmi ceux du filtre `greatestMv`.
+      if (effect.greatestMv) {
+        const mv = (id: string) => (g.cards[id]!.faceDown ? 0 : (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0));
+        const top = Math.max(0, ...p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.greatestMv!, p.id)).map(mv));
+        options = options.filter((id) => mv(id) === top);
+      }
+      const count = effect.fraction ? (effect.roundDown ? Math.floor(options.length / effect.fraction) : Math.ceil(options.length / effect.fraction)) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countX ? (card.xValue ?? 0) : effect.count;
+      if (count <= 0) {
+        card.choices = { ...(card.choices ?? {}), [key]: [] };
+        continue;
+      }
       if (options.length <= count) {
         card.choices = { ...(card.choices ?? {}), [key]: options };
         continue;
@@ -48,7 +97,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
       const key = eachSearchKey(index, seat);
       if (card.choices?.[key]) continue;
-      const options = (fouillable(g, p.id, p.id) ?? []).filter((id) => /\bBasic\b/.test(faceTypeLine(g, g.cards[id]!, 0)) && /\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+      const options = (fouillable(g, p.id, p.id, controller.id) ?? []).filter((id) => /\bBasic\b/.test(faceTypeLine(g, g.cards[id]!, 0)) && /\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [key]: [] };
         continue;
@@ -69,7 +118,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
       if (p.id === controller.id) {
         for (const o of order) for (const id of card.choices?.[eachSearchKey(index, o.seat)] ?? []) if (g.cards[id]) addRevealed(g, g.cards[id]!, g.turnOrder);
       }
-      const options = [...(fouillable(g, p.id, p.id) ?? [])];
+      const options = [...(fouillable(g, p.id, p.id, controller.id) ?? [])];
       const count = Math.min(options.length, p.id === controller.id ? effect.you : effect.others);
       if (count === options.length) {
         card.choices = { ...(card.choices ?? {}), [key]: options };
@@ -118,6 +167,29 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     }
     return false;
   }
+  // Spry and Mighty, Ultimate Magic: Meteor : le contrôleur choisit des permanents sans les cibler (608.2d), un groupe par adversaire si l'effet le dit.
+  if (effect.type === "choisirPermanents") {
+    const joueurs = effect.parAdversaire ? opponentsOf(g, controller.id) : [controller];
+    const filter = resoudreTypes(g, effect.filter, card, targets);
+    for (const [rang, p] of joueurs.entries()) {
+      const key = keepSeatKey(index, rang, 0);
+      if (card.choices?.[key]) continue;
+      const options = (effect.tous ? g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield) : p.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, filter, controller.id));
+      if (effect.tous && options.length > 0) {
+        card.cardChoice = { index: key, options, min: 0, max: Math.min(effect.count, options.length), label: `Choisis jusqu'à ${plural(effect.count, "créature")} à garder ; les autres seront détruites`, playerId: controller.id, keepOwn: true };
+        return true;
+      }
+      if (options.length <= effect.count) {
+        // « Exactly two » : s'il n'y en a pas assez, rien n'est choisi (609.3 : une instruction impossible est ignorée).
+        card.choices = { ...(card.choices ?? {}), [key]: options.length === effect.count ? options : [] };
+        continue;
+      }
+      const noun = permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
+      card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} (${noun}) ${effect.parAdversaire ? `de ${p.name}` : "que tu contrôles"}`, playerId: controller.id };
+      return true;
+    }
+    return false;
+  }
   // Cataclysm : chaque joueur choisit ce qu'il garde, dans l'ordre du tour ; le reste est sacrifié à la résolution.
   if (effect.type === "sacrificeKeep") {
     const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
@@ -131,7 +203,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
           continue;
         }
         const noun = permanentLabel(group.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
-        card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera sacrifié`, playerId: p.id };
+        card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera ${effect.bounce ? "renvoyé en main" : effect.destroy ? "détruit" : "sacrifié"}`, playerId: p.id };
         log(g, null, `${p.name} choisit ce qu'il garde pour ${cardName(g, card)}.`);
         return true;
       }

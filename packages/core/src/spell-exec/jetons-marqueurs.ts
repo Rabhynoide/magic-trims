@@ -165,7 +165,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "customArtifactToken": {
-      createNamedTokens(g, caster, effect.name, Math.max(0, amountOf(effect.count)), !!effect.tapped, { oracleText: effect.text, ...(effect.snow ? { snow: true } : {}) });
+      createNamedTokens(g, caster, effect.name.replace(/~/g, sourceName.split(",")[0]!), Math.max(0, amountOf(effect.count)), !!effect.tapped, { oracleText: effect.text, ...(effect.snow ? { snow: true } : {}), ...(effect.legendary ? { legendary: true } : {}), ...(effect.subtype ? { subtype: effect.subtype } : {}) });
       break;
     }
     case "distributeAmong": {
@@ -248,6 +248,24 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (parts.length > 0) log(g, null, `Les marqueurs de ${cardName(g, a)} passent sur ${cardName(g, b)} : ${parts.join(", ")}.`);
       break;
     }
+    case "removeCounterTarget": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield") break;
+      let left = effect.count;
+      let removed = 0;
+      // Une sorte à la fois : celle de la phrase, sinon au choix du contrôleur (122.1).
+      while (left > 0) {
+        const kinds = effect.kind ? [effect.kind].filter((k) => (t.counters[k] ?? 0) > 0) : Object.keys(t.counters).filter((k) => (t.counters[k] ?? 0) > 0);
+        if (kinds.length === 0) break;
+        const kind = kinds.length === 1 ? kinds[0]! : askReplacementChoice(caster.id, `${sourceName} : retirer un marqueur de ${cardName(g, t)} (quelle sorte ?)`, kinds.map((k) => ({ id: k, label: counterLabel(k) })), kinds[0]!);
+        const n = removeCounters(g, t, kind, 1);
+        if (n === 0) break;
+        removed += n;
+        left -= n;
+      }
+      if (removed > 0) log(g, null, `${cardName(g, t)} perd ${plural(removed, "marqueur", "marqueurs")}.`);
+      break;
+    }
     case "removeAllCounters": {
       const t = card(effect.target);
       let n = 0;
@@ -325,7 +343,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "poison": {
-      for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.count);
+      for (const p of whoOf(effect.who)) givePoison(g, p.id, effect.jusqua !== undefined ? Math.max(0, effect.jusqua - (p.poison ?? 0)) : effect.count);
       break;
     }
     case "counterTweak": {
@@ -463,6 +481,18 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       addCounters(g, self, "+1/+1", n);
       emit(g, { type: "monstrous", cardId: self.instanceId });
       log(g, null, `${cardName(g, self)} devient monstrueux (${plural(n, "marqueur +1/+1", "marqueurs +1/+1")}).`);
+      break;
+    }
+    case "playTopThisTurn": {
+      caster.playTopTurn = { turn: g.turn.number, lifeForMv: !!effect.lifeForMv };
+      log(g, null, `${caster.name} peut regarder le dessus de sa bibliothèque et en jouer les cartes jusqu'à la fin du tour${effect.lifeForMv ? " (en payant des PV égaux à leur valeur de mana)" : ""}.`);
+      break;
+    }
+    case "harness": {
+      // 701.64a : si ce permanent n'est pas exploité, il le devient (701.64b : seulement un permanent).
+      if (!self || self.zone !== "battlefield" || self.harnessed) break;
+      self.harnessed = true;
+      log(g, null, `${cardName(g, self)} est exploité (∞).`);
       break;
     }
     case "eventSpellEntersCounter": {
@@ -698,6 +728,11 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         (who.goadedWhileSource ??= []).push({ by: caster.id, source: holder.instanceId });
         log(g, null, `${cardName(g, who)} est aussi provoqué(e) par ${caster.name} tant que ${cardName(g, holder)} reste sur le champ de bataille.`);
       }
+      break;
+    }
+    case "noteLife": {
+      const holder = source.ability ? g.cards[source.ability.sourceId] : source;
+      if (holder?.zone === "battlefield") editCardOf(g, holder).notedLife = caster.life;
       break;
     }
     case "ascend":
@@ -936,12 +971,15 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "spellToZone": {
       // Pas un contre : « can't be countered » n'empêche rien (701.6).
-      const c = effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : effect.target !== undefined ? card(effect.target) : undefined;
-      if (!c || c.zone !== "stack" || c.ability) break;
-      const name = cardName(g, c);
-      const moved = moveCardTo(g, c.instanceId, effect.to, "top");
-      if (effect.linked && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability?.sourceId ?? source.instanceId;
-      log(g, null, effect.to === "exile" ? `${name} est exilé(e) de la pile.` : `${name} retourne dans la main de son propriétaire.`);
+      const evenement = effect.event && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const cibles = effect.event ? [evenement] : effect.target === undefined ? [] : (effect.each ? rangsDepuis(targets, effect.target) : [effect.target]).map((i) => card(i));
+      for (const c of cibles) {
+        if (!c || c.zone !== "stack" || c.ability) continue;
+        const name = cardName(g, c);
+        const moved = moveCardTo(g, c.instanceId, effect.to, "top");
+        if (effect.linked && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability?.sourceId ?? source.instanceId;
+        log(g, null, effect.to === "exile" ? `${name} est exilé(e) de la pile.` : `${name} retourne dans la main de son propriétaire.`);
+      }
       break;
     }
     case "counterTriggering": {

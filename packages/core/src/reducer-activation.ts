@@ -10,7 +10,7 @@ import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
+import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -18,7 +18,7 @@ import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
 import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { cardName, log, names, plural } from "./reducer-divers.js";
-import { COMBAT_STEPS, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
+import { COMBAT_STEPS, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
 import { emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
@@ -68,13 +68,14 @@ export function activateAbility(
     const mute = grantedTo(g, card).keywords;
     if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA)) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
   } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
-    throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : `Cette capacité s'active depuis ton cimetière.`);
+    throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : ability.zone === "command" ? "Cette capacité s'active depuis ta zone de commandement." : `Cette capacité s'active depuis ton cimetière.`);
   }
   // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
   if (ability.ownTurn && !isActivePlayer(g, actor.id)) throw new ActionError("Cette capacité ne s'active que pendant ton tour.");
   if (ability.onlyDraw && g.turn.step !== "draw") throw new ActionError("Cette capacité ne s'active que pendant ton étape de pioche.");
   if (ability.beforeEndStep && ["end", "cleanup"].includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant l'étape de fin de tour.");
   if (ability.notInCombat && COMBAT_STEPS.includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active pas pendant le combat.");
+  if (ability.onlyCombat && !COMBAT_STEPS.includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active que pendant le combat.");
   if (ability.beforeAttackers && !["untap", "upkeep", "draw", "main1", "beginCombat"].includes(g.turn.step)) {
     throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant la déclaration des attaquants.");
   }
@@ -91,7 +92,8 @@ export function activateAbility(
     const have = actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...need.filter, controller: "you" }, actor.id)).length;
     if (have < need.atLeast) throw new ActionError(`Il faut contrôler ${need.atLeast} ${permanentLabel({ ...need.filter, controller: undefined })} ou plus pour activer cette capacité.`);
   }
-  if (!ability.mana) {
+  // Lion's Eye Diamond : une capacité de mana « only as an instant » demande la priorité.
+  if (!ability.mana || ability.instantOnly) {
     // Forge Anew : pendant son tour, les capacités d'équipement s'activent à vitesse d'éphémère.
     const equipAtInstant = ability.equip && isActivePlayer(g, actor.id) && equipCostRules(g, actor.id).instant;
     if (ability.sorcery && !equipAtInstant && !(ability.cost.loyalty !== undefined && loyaltyAtInstantSpeed(g, card))) assertSorceryTiming(g, actor, "activer cette capacité");
@@ -274,13 +276,14 @@ export function activateAbility(
   if (cost.tapOthers) {
     const { filter } = cost.tapOthers;
     const count = cost.tapOthers.countX ? xPaid : cost.tapOthers.count;
-    const label = permanentLabel(filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "").replace(/ dégagé\(e\)$/, "");
+    const label = permanentLabel(filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "").replace(/ (?:dégagé|engagé)\(e\)$/, "");
+    const untapCost = !!cost.tapOthers.untap;
     const ids = [...new Set(tapIds)];
-    if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} dégagé(e)s différents à engager.`);
+    if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} ${untapCost ? "engagé(e)s" : "dégagé(e)s"} différents à ${untapCost ? "dégager" : "engager"}.`);
     tapped = ids.map((id) => getCard(g, id));
     for (const c of tapped) {
-      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut engager des ${label} dégagé(e)s que tu contrôles.`);
-      if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut ${untapCost ? "dégager" : "engager"} des ${label} ${untapCost ? "engagé(e)s" : "dégagé(e)s"} que tu contrôles.`);
+      if (untapCost ? !c.tapped : c.tapped) throw new ActionError(untapCost ? `${cardName(g, c)} n'est pas engagé.` : `${cardName(g, c)} est déjà engagé.`);
       if (cost.tap && c.instanceId === card.instanceId) throw new ActionError(`${name} s'engage déjà pour ce coût : choisis d'autres permanents.`);
     }
   }
@@ -426,9 +429,9 @@ export function activateAbility(
   for (const c of crew) tapCard(g, c);
   // Speedway Fanatic : « Whenever this creature crews a Vehicle » (702.122c : engagée pour payer le coût) ; seller n'est pas piloter.
   if (/\bVehicle\b/.test(currentTypeLine(g, card))) for (const c of crew) emit(g, { type: "action", action: "pilote", playerId: actor.id, cardId: c.instanceId, autreId: card.instanceId });
-  for (const c of tapped) tapCard(g, c);
+  for (const c of tapped) { if (cost.tapOthers?.untap) untap(g, c); else tapCard(g, c); }
   spendEnergy(g, actor, energyCost);
-  if (lifeCost > 0) payLife(g, actor, lifeCost);
+  if (lifeCost > 0) payLifeCost(g, actor, lifeCost);
   if (cost.loyalty !== undefined) {
     // 606.4 / 122.6 : un coût de loyauté positif met des marqueurs ; ils passent par les remplacements (Doubling Season, Vorinclex, Monstrous Raider).
     const delta = cost.loyaltyX ? -xPaid : cost.loyalty;
@@ -436,6 +439,12 @@ export function activateAbility(
       avecPoseur(actor.id, () => addCounters(g, card, "loyalty", delta), true);
       card = editCard(g, cardId);
     } else setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + delta);
+    // Carth the Lion : un coût supplémentaire « [+1] » : des marqueurs de loyauté en plus (ils passent par les remplacements, 122.6).
+    const extra = loyaltyExtraCost(g, actor.id);
+    if (extra > 0 && !countersForbiddenOn(g, card)) {
+      avecPoseur(actor.id, () => addCounters(g, card, "loyalty", extra), true);
+      card = editCard(g, cardId);
+    }
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count);
@@ -480,6 +489,8 @@ export function activateAbility(
     faceIndex: card.faceIndex,
     sourceTransforms: card.transforms ?? 0,
     activated: true,
+    // Verdant Command : « counter target loyalty ability » (602.5d : le coût de la capacité comporte de la loyauté).
+    ...(cost.loyalty !== undefined ? { loyalty: true as const } : {}),
     // « the number of pain counters removed this way » : les marqueurs retirés en coût (X de la capacité).
     ...(cost.removeCounter?.any || cost.removeCounter?.all || cost.removeCountersAmong?.countX ? { removedByCost: true } : {}),
     // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).
@@ -512,7 +523,7 @@ export function activateAbility(
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         c.exiledWith = card.instanceId;
-      } else sacrificePermanent(g, c);
+      } else sacrificeCost(g, c);
     }
     costParts.push(`en ${cost.sacrificeReturn ? "renvoyant en main" : cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
   }
@@ -561,7 +572,7 @@ export function activateAbility(
     // Capacité de mana : pas de pile.
     log(g, actor.id, `${actor.name} active ${name}${how}.`);
     const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX || cost.removeCounter?.all ? { xValue: xPaid } : {}) } as CardInstance;
-    if (cost.sacrificeSelf) sacrificePermanent(g, card);
+    if (cost.sacrificeSelf) sacrificeCost(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
     if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
     // Grinning Ignus : « {R}, Return this creature to its owner's hand: Add {C}{C}{R}. »
@@ -570,7 +581,7 @@ export function activateAbility(
     return;
   }
   if (cost.sacrificeSelf) {
-    sacrificePermanent(g, card);
+    sacrificeCost(g, card);
     costParts.push("en le sacrifiant");
   }
   if (cost.libraryBottomSelf) {

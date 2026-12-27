@@ -2,7 +2,7 @@ import { auMoinsPermanents, basePT, characteristics, characteristicsBeforePT, co
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
-import { type CountSpec, type PermFilter } from "./statics-types.js";
+import { type CountSpec, type PermFilter, filterHooks } from "./statics-types.js";
 import { hasCreatureType, isCreatureSubtype } from "./statics-couts.js";
 import { battlefield, devotionBonus } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
@@ -131,7 +131,12 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.owned && card.ownerId !== source.controllerId) return false;
   if (filter.notOwned && card.ownerId === source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
+  if (filter.attackingOpponents) {
+    const attacked = g.combat?.attackers[card.instanceId];
+    if (!attacked || g.combat?.attackTargets?.[card.instanceId] || attacked === source.controllerId || areTeammates(g, attacked, source.controllerId)) return false;
+  }
   if (filter.blocking && !g.combat?.blockers[card.instanceId]) return false;
+  if (filter.unblocked && !(g.combat?.attackers[card.instanceId] && g.combat.blocksDeclared.includes(g.combat.attackers[card.instanceId]!) && !g.combat.blocked.includes(card.instanceId))) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
   if (filter.enteredUnder && card.enteredUnder !== undefined && card.enteredUnder !== card.controllerId) return false;
@@ -144,6 +149,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
   if (filter.notColors?.some((c) => st.colors.includes(c))) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
+  if (filter.withNonManaActivated && !(filterHooks.nonManaActivated?.(g, card) ?? false)) return false;
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.multicolored && st.colors.length < 2) return false;
@@ -267,6 +273,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
     case "selfCounters":
       return spec.counter === "*" ? Object.values(source.counters).reduce((n, v) => n + (v ?? 0), 0) : (source.counters[spec.counter] ?? 0);
+    case "selfCounterKinds":
+      return Object.values(source.counters).filter((v) => (v ?? 0) > 0).length;
     case "ownCounters":
     case "ownColors":
       return 0; // lu permanent par permanent par la couche 7c (layers.ts)

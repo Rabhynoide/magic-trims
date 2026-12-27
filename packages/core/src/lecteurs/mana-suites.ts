@@ -155,8 +155,8 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
-  // Cone of Cold : « Tap all creatures your opponents control. Those creatures don't untap during their controllers' next untap steps. » (les mêmes créatures : le filtre de l'effet précédent).
-  if (/^those creatures don't untap during their controllers' next untap steps?$/i.test(s) && result.effects.at(-1)?.type === "tapAll") {
+  // Sleep : « … during that player's next untap step ». Cone of Cold : « Tap all creatures your opponents control. Those creatures don't untap during their controllers' next untap steps. » (les mêmes créatures : le filtre de l'effet précédent).
+  if (/^those creatures don't untap during (?:their controllers'|that player's) next untap steps?$/i.test(s) && result.effects.at(-1)?.type === "tapAll") {
     result.effects.push({ type: "noUntap", on: { filter: (result.effects.at(-1) as Extract<Effect, { type: "tapAll" }>).filter } });
     return true;
   }

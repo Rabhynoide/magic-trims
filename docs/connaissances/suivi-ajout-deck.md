@@ -40,3 +40,16 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-19 | Atraxa, Praetors' Voice, 11 cartes (8 simples + 3 délicates, deux fils) | Sonnet + Opus | 2 | ≈ 30 min | 11 / 11 (+12 et +11 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-20 | Faldorn, Dread Wolf Herald, 21 cartes (18 simples + 3 délicates, deux fils) | Sonnet + Opus | 2 | ≈ 1 h | 21 / 21 (+34 et +5 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-21 | Azusa, Lost but Seeking, 19 cartes (12 simples + 7 délicates, deux fils) | Sonnet + Opus | 2 | ≈ 1 h | 19 / 19 (+37 et +? Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Yuriko, the Tiger's Shadow, 8 cartes (un seul fil) | Sonnet | 1 | ≈ 1 h | 8 / 8 (+11 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Kambal, Consul of Allocation, 21 cartes (un seul fil, dont 3 délicates) | Sonnet | 1 | ≈ 3 h | 21 / 21 (+53 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Sephiroth, Fabled SOLDIER // One-Winged Angel, 12 cartes (un seul fil) | Sonnet | 1 | ≈ 4 h | 12 / 12 (+27 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Witherbloom, the Balancer, 11 cartes (un seul fil, dont 2 délicates) | Sonnet | 1 | ≈ 1 h | 11 / 11 (+22 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Giada, Font of Hope, 10 cartes (un seul fil) | Sonnet | 1 | ≈ 1 h | 10 / 10 (+10 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Sephiroth, 2e liste, 3 cartes restantes (un seul fil) | Sonnet | 1 | ≈ 1 h | 3 / 3 (+3 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Atraxa, Planeswalker, 9 cartes (un seul fil, dont 1 délicate) | Sonnet | 1 | ≈ 3 h | 9 / 9 (+10 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Kaalia of the Vast V2, 8 cartes (un seul fil, dont 1 délicate) | Sonnet | 1 | ≈ 2 h | 8 / 8 (+14 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Haldan & Pako, 18 cartes (un seul fil, dont 3 délicates) | Opus | 1 | ≈ 2 h | 18 / 18 (+53 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Najeela, the Blade-Blossom, 15 cartes (un seul fil, dont 2 délicates) | Opus | 1 | ≈ 2 h | 15 / 15 (+66 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Be'lakor, the Dark Master, 11 cartes (un seul fil, dont 2 délicates ; Rakdos déjà gérée) | Opus | 1 | ≈ 2 h | 11 / 11 (+20 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Sauron, the Dark Lord, 7 cartes (un seul fil ; Terror of the Peaks déjà gérée) | Sonnet | 1 | ≈ 0,5 h | 7 / 7 (+14 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Ashling, the Limitless V2, 4 cartes (un seul fil ; Starting Town déjà gérée) | Sonnet | 1 | ≈ 0,4 h | 4 / 4 (+4 Commander full) | oui (avec `prompt-moteur`) |

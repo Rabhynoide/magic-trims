@@ -41,9 +41,10 @@ export function applyColoredReductions(cost: string, colored: ColoredReduction[]
 }
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; /** Force du sort de créature (Goreclaw). */ power?: number; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[]; /** Dream Chisel : sort de créature lancé face cachée. */ faceDown?: boolean }): { generic: number; colored: ColoredReduction[]; /** Hausse de mana coloré (les Leech) : à ajouter au coût avant les réductions (601.2f). */ extra: string } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; /** Force du sort de créature (Goreclaw). */ power?: number; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[]; /** Dream Chisel : sort de créature lancé face cachée. */ faceDown?: boolean }): { generic: number; colored: ColoredReduction[]; /** Hausse de mana coloré (les Leech) : à ajouter au coût avant les réductions (601.2f). */ extra: string; /** PV à payer en plus (Terror of the Peaks). */ life: number } {
   let generic = 0;
   let extra = "";
+  let life = 0;
   const colored: ColoredReduction[] = [];
   const type = spell.typeLine.toLowerCase();
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
@@ -66,6 +67,11 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
         if (s.faceDown && !spell.faceDown) continue;
         if (s.multicolored && spell.colors.length < 2) continue;
         if (s.sharesTypeWithSource && !sharesCreatureType({ typeLine: spell.typeLine, oracleText: spell.oracleText ?? "" }, { typeLine: cardTypeLine(g, source), oracleText: g.cardData[source.cardId]?.oracleText ?? "" })) continue;
+        if (s.sharesTypeWithImprint) {
+          const exilee = source.imprinted ? g.cards[source.imprinted] : undefined;
+          const types = exilee?.zone === "exile" ? ["artifact", "battle", "creature", "enchantment", "instant", "kindred", "land", "planeswalker", "sorcery"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(cardTypeLine(g, exilee).replace(/—[^/]*/g, ""))) : [];
+          if (!types.some(has)) continue;
+        }
         if (s.minManaValue !== undefined && (spell.manaValue ?? 0) < s.minManaValue) continue;
         if (s.minPower !== undefined && (spell.power ?? 0) < s.minPower) continue;
         if (s.fromZone) {
@@ -120,6 +126,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
         }
         generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.per ? s.amount * countValue(g, s.per, source) : s.amount;
         if (s.extraColored) extra += s.extraColored;
+        if (s.extraLife) life += s.extraLife;
         if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => ({ color: x[1]!, toGeneric: !!s.coloredToGeneric })));
       }
     }
@@ -134,7 +141,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
       generic += r.amount;
     }
   }
-  return { generic, colored, extra };
+  return { generic, colored, extra, life };
 }
 
 

@@ -39,7 +39,7 @@ export interface TargetSpec {
   /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
   triggeredAbility?: boolean;
   /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
-  stackAbility?: { activated?: boolean; triggered?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean; /** Green Slime : « from an artifact or enchantment source » : la source de la capacité a l'un de ces types (minuscules). */ sourceTypes?: string[] };
+  stackAbility?: { activated?: boolean; triggered?: boolean; /** Verdant Command : seulement une capacité de loyauté. */ loyalty?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean; /** Green Slime : « from an artifact or enchantment source » : la source de la capacité a l'un de ces types (minuscules). */ sourceTypes?: string[] };
   /** Misdirection : « target spell with a single target » (115.7). */
   singleTarget?: boolean;
   /** Wyll's Reversal : « target spell or ability with one or more targets ». */
@@ -58,8 +58,14 @@ export interface TargetSpec {
   maxTotalManaValue?: number;
   /** Behold the Sinister Six! : « with different names ». */
   differentNames?: boolean;
+  /** Agadeem's Awakening : « any number of target creature cards that each have a different mana value » : valeurs de mana deux à deux différentes. */
+  differentManaValues?: boolean;
   /** Return from Extinction : « two target creature cards that share a creature type ». */
   shareCreatureType?: boolean;
+  /** Run Away Together : « two target creatures controlled by different players » : contrôleurs deux à deux différents (601.2c), revérifiés à la résolution (608.2b). */
+  differentControllers?: boolean;
+  /** Balor : « Each mode must target a different player » : les joueurs visés par les modes choisis sont deux à deux différents (700.2). */
+  differentPlayers?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
@@ -124,6 +130,20 @@ export interface TargetSpec {
 
 
 /** Une cible « pour chaque adversaire » devient autant de cibles facultatives que d'adversaires (voir `perOpponent`), une cible « pour chaque joueur » autant que de joueurs (`players`, coéquipiers compris). */
+/** 603.3d : le nombre de cibles d'une capacité (« X target … », « up to X target … ») fixé en la mettant sur la pile, par rang de spécification (`Ability.nombresDeCibles`). */
+export function fixerNombresDeCibles(specs: TargetSpec[], nombres: Record<number, number> | undefined): TargetSpec[] {
+  if (!nombres) return specs;
+  return specs.flatMap((s, i) => {
+    const n = nombres[i];
+    if (n === undefined) return [s];
+    const { maxX: _x, maxOf: _o, exactX, ...spec } = s;
+    if (n === 0) return [];
+    if (!exactX) return [{ ...spec, max: n }];
+    const { anyNumber: _a, ...une } = spec;
+    return Array.from({ length: n }, () => ({ ...une, distinct: true }));
+  });
+}
+
 export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlots = 30, players = opponents + 1): TargetSpec[] {
   const fiables = rangsFiables(specs);
   return specs.map((s, mot) => (fiables || s.mot !== undefined ? s : { ...s, mot })).flatMap((s) =>
@@ -292,6 +312,8 @@ export interface ResolutionCost {
   /** Engager la source (« you may tap him »). */
   tapSelf?: boolean;
   life?: number;
+  /** Madame Null, Power Broker : « pay life equal to its power » : quantité lue au paiement (`life` est alors ignoré). */
+  lifeOf?: Amount;
   energy?: number;
   sacrifice?: { filter: PermanentFilter; count: number; another?: boolean };
   /** « tap two untapped creatures you control » : d'autres permanents dégagés à engager. */
@@ -302,10 +324,14 @@ export interface ResolutionCost {
   discard?: { count: number; type?: string; subtype?: string; filter?: PermanentFilter };
   /** Marqueurs retirés de la source (« remove two oil counters from it »). */
   removeCounter?: { kind: string; count: number };
+  /** Sanctuary Warden : « you may remove a counter from a creature or planeswalker you control » : un marqueur de la sorte au choix, sur un permanent du filtre. */
+  removeCounterFrom?: { filter: PermanentFilter };
   /** Sourbread Auntie (701.68a) : « you may blight 2 » : marqueurs -1/-1 sur une créature que tu contrôles. */
   blight?: number;
   /** Waterbending Lesson (701.67a) : « you may waterbend {2} » : du mana, ou des artefacts et créatures engagés pour le générique. */
   waterbend?: string;
+  /** Chain Lightning : « that player … may pay {R}{R} » : du mana, payé pendant la résolution. */
+  mana?: string;
   /** Izoni (701.59a) : « you may collect evidence 4 » : exiler de son cimetière des cartes de valeur de mana totale N ou plus. */
   evidence?: number;
   /** Sarkhan, Dragon Ascendant (701.4a) : « you may behold a Dragon » : révéler une carte de ce type de sa main ou choisir un permanent de ce type. */

@@ -1,5 +1,6 @@
 import { areTeammates } from "./modes.js";
 import { matchesPermanent, permanentLabel, type Effect, type Target } from "./effects.js";
+import { halve } from "./effects-match.js";
 import { isCreature } from "./combat.js";
 import { type PlayerState } from "./types.js";
 import { NO_CREATURE_VOTE, NO_EXTRA_VOTE, VILLAIN_OPTIONS, WORD_OPTION, apnapRank, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, copyPerCreatureOptions, objetsDuVote, discardPlayerKey, sacrificeKey, sacrificeOrder, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
@@ -61,7 +62,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
     let waiting = false;
     for (const [seat, p] of asked.entries()) {
       const key = discardPlayerKey(index, seat);
-      const count = effect.downTo === undefined ? (effect.countAmount !== undefined ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card)) : effect.count) : Math.max(0, p.zones.hand.length - effect.downTo);
+      const count = effect.moitie ? halve(p.zones.hand.length, effect.moitie) : effect.downTo === undefined ? (effect.countAmount !== undefined ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card)) : effect.count) : Math.max(0, p.zones.hand.length - effect.downTo);
       if (card.choices?.[key]) continue;
       if (count === 0) {
         card.choices = { ...(card.choices ?? {}), [key]: [] };
@@ -143,7 +144,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
   }
   // Sevinne's Reclamation : « you may copy this spell » (seulement s'il a été lancé depuis un cimetière).
   if (effect.type === "copyThisSpell") {
-    if (card.choices?.[confirmKey(index)] || !effect.optional || card.ability || (effect.ifCastFromGraveyard && !card.castFromGraveyard)) return false;
+    if (effect.who || card.choices?.[confirmKey(index)] || !effect.optional || card.ability || (effect.ifCastFromGraveyard && !card.castFromGraveyard)) return false;
     card.cardChoice = { index: confirmKey(index), options: [card.instanceId], min: 0, max: 1, label: `Copier ${cardName(g, card)}${effect.newTargets ? " (tu pourras choisir une nouvelle cible pour la copie)" : ""} ?`, confirm: true, playerId: controller.id };
     return true;
   }

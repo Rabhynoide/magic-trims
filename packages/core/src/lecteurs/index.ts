@@ -39,6 +39,7 @@ import { lireManaDepense } from "./mana-depense.js";
 import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireCiblesEnNombre } from "./cibles-en-nombre.js";
 import { lireFaceAFace } from "./face-a-face.js";
+import { lirePermanentsChoisis } from "./permanents-choisis.js";
 import { lireControle } from "./controle.js";
 import { lireEnPlus } from "./en-plus.js";
 import { lireCibleDuJoueur, lireTantQue } from "./tant-que.js";
@@ -54,6 +55,7 @@ const lireTypes: Lecteur = lireTypesCreature(autresLecteurs);
 const lirePlus: Lecteur = lireEnPlus(() => LECTEURS.filter((l) => l !== lirePlus));
 const lireDurees: Lecteur = lireTantQue(() => LECTEURS.filter((l) => l !== lireDurees));
 const lirePrises: Lecteur = lireControle(() => LECTEURS.filter((l) => l !== lirePrises));
+const lireChoisis: Lecteur = lirePermanentsChoisis(() => LECTEURS.filter((l) => l !== lireChoisis));
 const lireCibleJoueur: Lecteur = lireCibleDuJoueur(() => LECTEURS.filter((l) => l !== lireCibleJoueur));
 const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
 
@@ -94,6 +96,7 @@ export const LECTEURS: Lecteur[] = [
   lireLancerGratuit,
   lirePlafondMarqueurs,
   lireTypes,
+  lireChoisis,
   lireCiblesEnNombre,
   lireRestrictionsSuite,
   lirePlus,

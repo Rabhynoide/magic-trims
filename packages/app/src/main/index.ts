@@ -52,7 +52,13 @@ const cardCache = new FileCardCache(join(userData, "cache-scryfall.json"));
 /** Traductions déjà cherchées (`null` : pas imprimée dans cette langue). */
 // « -v2 » : les traductions gardées avant #32 pouvaient venir d'une impression sans texte imprimé.
 const localizedCache = new FileCache<LocalizedCard | null>(join(userData, "cache-traductions-v2.json"));
-const scryfall = new ScryfallClient({ cache: cardCache, userAgent: `MagicTrims/${app.getVersion()}` });
+const scryfall = new ScryfallClient({
+  cache: cardCache,
+  userAgent: `MagicTrims/${app.getVersion()}`,
+  onPause: (ms) => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send("scryfall:pause", ms);
+  },
+});
 
 /** Parties terminées pas encore reçues par le serveur central. */
 /** Journaux des parties contre des bots : en local seulement, jamais dans l'historique du groupe. */

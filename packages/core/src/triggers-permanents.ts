@@ -84,6 +84,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     let line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     if (tag) chosenLines.set(line, tag[1]!);
+    // Infini (702.186b) : « ∞ — At the beginning of your upkeep, … » : la capacité n'existe que tant que ce permanent est exploité (« harnessed », 701.64).
+    // Seules les capacités déclenchées sont lues (condition `self harnessed`, vérifiée au déclenchement et à la résolution) ; le reste reste non lu.
+    const infini = /^∞\s*[—–-]\s*(.+)$/.exec(line);
+    if (infini) {
+      const interne = parsePermanentAbilities(infini[1]!, cardName, typeLine);
+      if (interne.unknown.length > 0 || interne.activated.length > 0 || interne.statics.length > 0 || interne.triggers.length === 0) result.unknown.push(line);
+      else for (const t of interne.triggers) result.triggers.push({ ...t, text: line, si: [...(t.si ?? []), { de: "etat", cond: { kind: "self", state: "harnessed" } }] });
+      continue;
+    }
     // Mots-clés simples (Prowess, Exalted, Bushido, Flanking, Soulshift, Storm, Écho), seuls ou dans une liste (« Flying, prowess »).
     {
       const parts = line.split(/,\s*/);
@@ -198,12 +207,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     // Garde (ward) : « Vigilance, ward {2} », « Ward—Pay 3 life. » : contrer le sort ou la capacité
     // d'un adversaire qui cible ce permanent, sauf si son contrôleur paie le coût.
-    const wards = line.split(/,\s*/).map(parseWard);
+    const parts = parseWard(line) ? [line] : line.split(/,\s*/);
+    const wards = parts.map(parseWard);
     if (wards.some(Boolean)) {
-      for (const unless of wards) {
+      for (const [i, unless] of wards.entries()) {
         if (!unless) continue;
+        const part = parts[i]!;
         result.triggers.push({
-          text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ?? (unless.life ? `— Pay ${unless.life} life` : "— Discard a card")}`,
+          text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ? (unless.life ? `${unless.mana}, pay ${unless.life} life` : unless.mana) : (unless.life ? `— Pay ${unless.life} life` : unless.permanent ? `— ${part.trim().replace(/^ward\s*[—-]\s*/i, "").replace(/\.$/, "")}` : "— Discard a card")}`,
           condition: { on: "targeted" },
           effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] },
           ifUntapped: false,
@@ -994,6 +1005,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   }
   // Dinosaurs on a Spaceship : la capacité ne fonctionne qu'en exil.
   for (const t of result.triggers) if (t.condition.on === "countersRemoved" && t.condition.exiled) t.exiledOnly = true;
+  // Curse of the Cabal : « if this card is suspended » : la capacité ne fonctionne qu'en exil.
+  for (const t of result.triggers) if (t.si?.some((c) => c.de === "etat" && c.cond.kind === "selfSuspended")) t.exiledOnly = true;
   cache.set(key, result);
   return result;
 }

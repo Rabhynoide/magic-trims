@@ -34,7 +34,7 @@ export function singularSubtype(word: string): string {
 
 
 /** Un mot qui ne peut pas être un type de créature : on renonce plutôt que de deviner. */
-export const NOT_SUBTYPES = /^(attacking|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|that|with|without|each|all|another|target)$/i;
+export const NOT_SUBTYPES = /^(attacking|unblocked|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|that|with|without|each|all|another|target)$/i;
 
 
 /**
@@ -47,6 +47,12 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
   if (stat) {
     const base = parsePermanentGroup(text.trim().slice(0, stat.index), whose);
     return base && !base.stat ? { ...base, stat: { stat: stat[1]!.toLowerCase() as "power" | "toughness", cmp: stat[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(stat[2]!, 10) } } : null;
+  }
+  // Tsabo's Web : « land with an activated ability that isn't a mana ability ».
+  const activee = / with an activated ability that isn't a mana ability$/i.exec(text.trim());
+  if (activee) {
+    const base = parsePermanentGroup(text.trim().slice(0, activee.index), whose);
+    return base ? { ...base, withNonManaActivated: true } : null;
   }
   let words = text.trim().split(/\s+/);
   const filter: PermFilter = { types: [], whose };
@@ -88,6 +94,7 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     else if (lw === "face-down") filter.faceDown = true;
     else if (lw === "face-up") filter.faceDown = false;
     else if (lw === "attacking") filter.attacking = true;
+    else if (lw === "unblocked") filter.unblocked = true;
     else if (lw === "tapped") filter.tapped = true;
     else if (lw === "untapped") filter.untapped = true;
     else if (COLOR_WORDS[lw]) (filter.colors ??= []).push(COLOR_WORDS[lw]!);
@@ -176,6 +183,11 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   }
   // « Commanders you control have protection from everything » (903.3).
   if (/^commanders you control$/i.test(t)) return { types: [], commander: true, whose: "you" };
+  // Blast-Furnace Hellkite : « creatures attacking your opponents » (un joueur adverse, pas un planeswalker).
+  if ((m = /^(.+?) attacking (?:your opponents|one of your opponents)$/i.exec(t))) {
+    const base = parsePermanentSubject(`attacking ${m[1]!} on the battlefield`);
+    return base && !base.attackingOpponents ? { ...base, attackingOpponents: true } : null;
+  }
   // « Creatures with flying your opponents control » : le mot-clé avant le contrôleur.
   if ((m = /^(.+?) (with(?:out)? [a-z ]+?) (you control|your opponents control)$/i.exec(t)) && !/counter/i.test(m[2]!)) t = `${m[1]!} ${m[3]!} ${m[2]!}`;
   const statSuffix = / with (power|toughness) (\d+) or (greater|less)$/i.exec(t);
@@ -295,6 +307,7 @@ function parseCountDeBase(text: string): CountSpec | null {
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|him|her|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Hancock, Ghoulish Mayor : « the number of counters on ~ » (tous les genres de marqueurs).
   if (/^counters? on (?:~|it|him|her|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
+  if (/^kinds? of counters? on (?:~|it|him|her|this [a-z]+)$/i.test(t)) return { kind: "selfCounterKinds" };
   // Toxrill : « for each slime counter on them » (chaque permanent touché compte ses propres marqueurs).
   if ((m = /^([a-z]+) counters? on (?:them|each of them)$/i.exec(t))) return { kind: "ownCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
@@ -637,7 +650,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }
@@ -712,7 +725,7 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
 
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with (?:an? )?(?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+|can't be blocked|can attack as though .+|can block .+)$/i.exec(l);
+  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield|attacking your opponents)(?: of the chosen type| of the chosen color| with (?:an? )?(?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+|can't be blocked|can attack as though .+|can block .+)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.
@@ -747,6 +760,11 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     const kws = grant(`have ${kwWard[1]!}`);
     const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
     if (filter && kws && kws.keywords.length > 0 && !kws.addTypes && !kws.perCount) return { kind: "anthem", filters: [filter], keywords: kws.keywords, power: kws.power, toughness: kws.toughness, grantText: [`Ward ${kwWard[2]!}`] };
+  }
+  // Kasmina, Enigma Sage : « Each other planeswalker you control has the loyalty abilities of ~. »
+  if (/^ha(?:s|ve) the loyalty abilities of (?:~|this planeswalker)$/i.test(m[2]!)) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (filter) return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, loyautesDeSource: true };
   }
   const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
   if (text) {

@@ -72,6 +72,8 @@ export type Evenement =
   | { ev: "attaques" }
   /** Icewrought Sentry : « you tap an untapped creature an opponent controls » : l'effet d'un de tes sorts ou capacités (ou un coût) l'engage. */
   | { ev: "engage"; objet: Objet; lot?: true }
+  /** Karmic Justice : « a spell or ability an opponent controls destroys a noncreature permanent you control » (`par` : le contrôleur du sort ou de la capacité). */
+  | { ev: "detruit"; filtre: PermanentFilter; par: Whose }
   /** Blood Hypnotist : « you sacrifice one or more Blood tokens ». */
   | { ev: "sacrifie"; filtre: PermanentFilter; autre?: true }
   | { ev: "action"; action: ActionSimple; par?: Whose; soi?: true; premier?: true };
@@ -115,6 +117,11 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
     return c && !c.filter && c.on !== "evenement" ? { ...c, autreJoueur: true } : null;
   }
   if (/^you attack enchanted player$/i.test(t)) return { on: "attackPlayer", whose: "you", joueurEnchante: true };
+  // Karmic Justice : « a spell or ability an opponent controls destroys a noncreature permanent you control ».
+  if ((m = /^a spell or ability (an opponent controls|you control) destroys an? (.+? you control)$/i.exec(t))) {
+    const filtre = parsePermanentFilter(m[2]!);
+    if (filtre) return evt({ ev: "detruit", filtre, par: /^you/i.test(m[1]!) ? "you" : "opponent" });
+  }
   // --- Étapes ---
   if ((m = /^the beginning of enchanted (?:player|opponent)'s (draw|end) step$/i.exec(t))) return { on: "step", step: m[1]!.toLowerCase() as "draw" | "end", whose: "any", enchanted: true };
   if (/^the beginning of the end step of enchanted creature's controller$/i.test(t)) return { on: "step", step: "end", whose: "any", attachedController: true };
@@ -375,6 +382,9 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
     case "sacrifie":
       if (event.type !== "sacrificed" || event.controllerId !== moi || (q.autre && event.cardId === source.instanceId)) return false;
       return permanentMatches({ typeLine: event.typeLine, controllerId: event.controllerId, tapped: false, attacking: false, blocking: false, isToken: event.isToken }, q.filtre, moi);
+    case "detruit":
+      if (event.type !== "destroyedBy" || !joueurOk(g, q.par, moi, event.by)) return false;
+      return permanentMatches({ typeLine: event.typeLine, controllerId: event.controllerId, tapped: false, attacking: false, blocking: false, isToken: event.isToken }, q.filtre, moi);
     case "mana":
       return event.type === "tapped" && !!event.forMana && joueurOk(g, q.par, moi, event.controllerId) && objetOk(g, q.objet, event.cardId, source);
     case "face": {
@@ -555,6 +565,10 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
     // « a source deals damage to you, … that source's controller » : le contrôleur de la source ; sinon le joueur blessé.
     if (q.joueur === "you" || /\bthat (?:source|creature|permanent)'s controller\b|\bits controller\b/i.test(ability.text)) ability.eventPlayerId = event.controllerId;
     else if (event.playerId) ability.eventPlayerId = event.playerId;
+  } else if (q.ev === "detruit" && event.type === "destroyedBy") {
+    // Karmic Justice : « that opponent » = le contrôleur du sort ou de la capacité qui a détruit.
+    carte(event.cardId, "graveyard");
+    ability.eventPlayerId = event.by;
   } else if (q.ev === "mana" && event.type === "tapped") {
     carte(event.cardId);
     ability.eventPlayerId = event.controllerId;

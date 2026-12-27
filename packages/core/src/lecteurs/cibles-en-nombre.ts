@@ -55,6 +55,9 @@ function pourChacune(e: Effect): Effect | null {
       return e.targets.length === 1 ? { ...e, fromIndex: true } : null;
     case "permanentToLibrary":
       return { ...e, each: true };
+    // Mindbreak Trap : « Exile any number of target spells ».
+    case "spellToZone":
+      return e.target !== undefined ? { ...e, each: true } : null;
     case "copyTarget":
       return { ...e, each: true };
     case "noUntap":
@@ -107,24 +110,32 @@ function lirePourChaqueAdversaire(c: Lecture): boolean {
 
 /**
  * « Put a stun counter on each of those creatures. », « Those creatures don't untap … », après une phrase à plusieurs cibles (un « any number of », « X target » ou
- * « for each opponent ») : relue avec « target creature », puis appliquée à chacune de ces mêmes cibles.
+ * « for each opponent », ou le groupe d'un « Choose two target creatures ») : relue avec « target creature », puis appliquée à chacune de ces mêmes cibles.
  */
 function lireSuiteDesCibles(c: Lecture): boolean {
   const { result, cardName } = c;
-  const i = result.targets.length - 1;
+  // Last Night Together, Run Away Together : un groupe d'emplacements fixes, encore les derniers du texte (« chacune » = toutes les cibles à partir de la première).
+  const groupe = c.chosenGroup.length > 1 && c.chosenGroup.at(-1) === result.targets.length - 1 && !c.sentences.slice(c.sentences.indexOf(c.sentence) + 1).some((p) => /\btargets?\b/i.test(p));
+  const i = groupe ? c.chosenGroup[0]! : result.targets.length - 1;
   const spec = result.targets[i];
-  if (!spec?.permanent || !(spec.anyNumber || spec.perOpponent || spec.perPlayer) || spec.repeatable || /["•]|\btarget/i.test(c.s)) return false;
+  if (!spec?.permanent || !(groupe || spec.anyNumber || spec.perOpponent || spec.perPlayer) || spec.repeatable || /["•]|\btarget/i.test(c.s)) return false;
   const nom = spec.permanent.types.length === 1 && spec.permanent.types[0] === "creature" ? "creature" : "permanent";
   const reste = "(?:creatures|permanents|artifacts|lands)";
-  let phrase = c.s.replace(new RegExp(`\\b(?:each of (?:those ${reste}|them)|those ${reste})\\b`, "i"), `target ${nom}`);
-  if (phrase === c.s) phrase = c.s.replace(/^they\b/i, `target ${nom}`).replace(/\b(on|untap|tap|goad|exile|destroy) them\b/i, `$1 target ${nom}`);
-  if (phrase === c.s || (phrase.match(/\btarget\b/g) ?? []).length !== 1 || /\b(?:those|them|they)\b/i.test(phrase)) return false;
+  // Lost in the Maze : « Put a stun counter on each of those creatures you don't control. » : une partie des cibles.
+  const tri = /\beach of those \w+ (you control|you don't control|(?:an opponent|your opponents) controls?)$/i.exec(c.s);
+  const parmi = tri ? parsePermanentFilter(`${nom} ${tri[1]!}`) : undefined;
+  if (tri && !parmi) return false;
+  const texte = tri ? c.s.slice(0, -tri[1]!.length - 1) : c.s;
+  let phrase = texte.replace(new RegExp(`\\b(?:each of (?:those ${reste}|them)|those ${reste})\\b`, "i"), `target ${nom}`);
+  if (phrase === texte) phrase = texte.replace(/^they\b/i, `target ${nom}`).replace(/\b(on|untap|tap|goad|exile|destroy) them\b/i, `$1 target ${nom}`);
+  if (phrase === texte || (phrase.match(/\btarget\b/g) ?? []).length !== 1 || /\b(?:those|them|they)\b/i.test(phrase)) return false;
   phrase = auSingulier(phrase).replace(/\btheir controllers?'s?\b/i, "its controller's").replace(/\buntap steps\b/i, "untap step").replace(/\bbecome\b/i, "becomes").replace(/\btheir\b/gi, "its");
   const lu = parseSpellEffects(`${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`, cardName);
   if (lu.unknown.length > 0 || lu.modes || lu.targets.length !== 1 || Object.keys(lu.targets[0]!).some((k) => k !== "label" && k !== "permanent")) return false;
   const effets = lu.effects.map(pourChacune);
   if (effets.length === 0 || effets.some((e) => !e || !vise(e))) return false;
-  result.effects.push(...(effets as Effect[]).map((e) => offsetTargets(e, i)));
+  if (parmi && effets.some((e) => e!.type !== "counterTarget")) return false;
+  result.effects.push(...(effets as Effect[]).map((e) => offsetTargets(parmi ? ({ ...e, parmi } as Effect) : e, i)));
   return true;
 }
 

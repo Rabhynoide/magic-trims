@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chooseEvaluatedAction } from "../../packages/core/src/ia/bot-evalue.ts";
-import { chooseSearchAction } from "../../packages/core/src/ia/recherche.ts";
+import { ANTICIPATIONS, chooseSearchAction } from "../../packages/core/src/ia/recherche.ts";
 import { JUGEMENTS, type EvalWeights } from "../../packages/core/src/ia/evaluation.ts";
 import type { GameAction } from "../../packages/core/src/actions.ts";
 import type { GameState, PlayerId } from "../../packages/core/src/types.ts";
@@ -13,7 +13,7 @@ import type { GameState, PlayerId } from "../../packages/core/src/types.ts";
 const racine = resolve(import.meta.dirname, "../..");
 const git = (...args: string[]) => execFileSync("git", args, { cwd: racine, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
-export interface Reglages { bot: "recherche" | "evalue"; manches: number; /** Jugement des positions du nouveau bot (`JUGEMENTS`) ; l'ancien garde celui de sa version. */ jugement?: string }
+export interface Reglages { bot: "recherche" | "evalue"; manches: number; /** Jugement des positions du nouveau bot (`JUGEMENTS`) ; l'ancien garde celui de sa version. */ jugement?: string; /** Façon d'anticiper du nouveau bot « recherche » (`ANTICIPATIONS`) ; l'ancien garde celle de sa version. */ anticipation?: string; /** Temps de réflexion par décision (ms) au lieu d'un nombre de calculs fixe. */ temps?: number }
 export type Choix = (g: GameState, botId: PlayerId) => GameAction | null;
 
 /** Les fichiers du bot, relatifs à packages/core/src : tout le reste (le moteur) vient du code présent. */
@@ -49,13 +49,13 @@ export function extraireAncien(commit: string, reglages: Reglages): string {
 
 type Modules = { chooseEvaluatedAction: typeof chooseEvaluatedAction; chooseSearchAction: typeof chooseSearchAction };
 
-/** Le bot d'un jeu de fonctions : temps illimité, seul le nombre de calculs compte. */
-const choix = (m: Modules, r: Reglages, weights?: EvalWeights): Choix =>
+/** Le bot d'un jeu de fonctions : temps illimité, seul le nombre de calculs compte (sauf `temps`). */
+const choix = (m: Modules, r: Reglages, weights?: EvalWeights, anticipation = {}): Choix =>
   r.bot === "evalue"
-    ? (g, id) => m.chooseEvaluatedAction(g, id, { timeMs: Infinity, weights })
-    : (g, id) => m.chooseSearchAction(g, id, { timeMs: Infinity, maxRounds: r.manches, weights });
+    ? (g, id) => m.chooseEvaluatedAction(g, id, { timeMs: r.temps ?? Infinity, weights })
+    : (g, id) => m.chooseSearchAction(g, id, { ...(r.temps === undefined ? { timeMs: Infinity, maxRounds: r.manches } : { timeMs: r.temps }), weights, ...anticipation });
 
-export const botNouveau = (r: Reglages): Choix => choix({ chooseEvaluatedAction, chooseSearchAction }, r, r.jugement === undefined ? undefined : JUGEMENTS[r.jugement]);
+export const botNouveau = (r: Reglages): Choix => choix({ chooseEvaluatedAction, chooseSearchAction }, r, r.jugement === undefined ? undefined : JUGEMENTS[r.jugement], r.anticipation === undefined ? {} : ANTICIPATIONS[r.anticipation]);
 
 export async function botAncien(dossier: string, r: Reglages): Promise<Choix> {
   const charger = (f: string) => import(pathToFileURL(join(dossier, f)).href);

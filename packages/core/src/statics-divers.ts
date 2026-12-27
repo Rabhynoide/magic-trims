@@ -61,6 +61,14 @@ export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): num
 }
 
 
+/** Carth the Lion : les marqueurs de loyauté que le joueur met en plus en activant une capacité de loyauté (coût supplémentaire « [+1] », 606.4 et 118.8). */
+export function loyaltyExtraCost(g: GameState, playerId: PlayerId): number {
+  return battlefield(g)
+    .filter((o) => o.controllerId === playerId)
+    .reduce((n, o) => n + staticsOfKind(g, o, "loyaltyExtraCost").reduce((k, s) => k + (s.kind === "loyaltyExtraCost" ? s.amount : 0), 0), 0);
+}
+
+
 /** The Wandering Emperor, emblème de Teferi, Temporal Archmage : ce planeswalker peut activer ses capacités de loyauté à la vitesse d'un éphémère (et au tour de n'importe quel joueur pour l'emblème). */
 export function loyaltyAtInstantSpeed(g: GameState, card: CardInstance): boolean {
   if (staticsOfKind(g, card, "loyaltyAtInstant").some((s) => s.kind === "loyaltyAtInstant" && s.ifEntered && card.enteredTurn === g.turn.number)) return true;
@@ -282,4 +290,24 @@ export function proliferateCount(g: GameState, playerId: PlayerId, base: number)
     for (const s of staticsOf(g, c)) if (s.kind === "proliferateTwice") n *= 2;
   }
   return Math.min(n, 99);
+}
+
+
+/** Angelic Arbiter : le nom du permanent qui interdit à ce joueur d'attaquer (`cant: "attack"`) ou de lancer des sorts (`"cast"`) à cause de ce qu'il a déjà fait ce tour, ou `null`. */
+export function cantAfterDoing(g: GameState, playerId: PlayerId, cant: "cast" | "attack"): string | null {
+  const player = g.players[playerId];
+  if (!player) return null;
+  const casted = player.castHistory?.turn === g.turn.number && player.castHistory.spells.length > 0;
+  const attacked = player.attackedTurn === g.turn.number;
+  for (const owner of g.turnOrder) {
+    const opponent = owner !== playerId && !areTeammates(g, owner, playerId);
+    for (const id of g.players[owner]!.zones.battlefield) {
+      const source = g.cards[id]!;
+      for (const s of staticsOfKind(g, source, "cantAfterDoing")) {
+        if (s.kind !== "cantAfterDoing" || s.cant !== cant || (s.who === "opponents" && !opponent)) continue;
+        if (s.did === "cast" ? casted : attacked) return g.cardData[source.cardId]?.name ?? "?";
+      }
+    }
+  }
+  return null;
 }

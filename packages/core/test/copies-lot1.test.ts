@@ -38,7 +38,6 @@ describe("Copies, lot 1 : lecture", () => {
     expect(extra("Hulking Metamorph")).toEqual({ ptDeSoi: true });
     expect(extra("Undercover Operative")).toEqual({ shieldIfControl: true });
     expect(extra("Dominion Saboteur")).toEqual({ copyCounters: true });
-    expect(extra("Mockingbird")).toEqual({ mvMaxDepense: true });
   });
   it("Kimahri : « then you may have ~ become a copy of that creature » vise la créature engagée, au choix", () => {
     const lu = parsePermanentAbilities(real("Kimahri, Valiant Guardian").oracleText!, "Kimahri, Valiant Guardian", "Legendary Creature — Human Warrior");

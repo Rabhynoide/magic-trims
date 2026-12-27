@@ -24,6 +24,7 @@ const oracle = (name: string, typeLine: string, manaCost: string, oracleText: st
   fakeCard(name, { typeLine, manaCost, oracleText, ...extra });
 
 export const CARTES = {
+  hellkite: oracle("Blast-Furnace Hellkite", "Creature — Dragon", "{7}{R}{R}", "Artifact offering (You may cast this spell as though it had flash by sacrificing an artifact and paying the difference in mana costs between this and the sacrificed artifact. Mana cost includes color.)\nFlying, double strike\nCreatures attacking your opponents have double strike.", { manaValue: 9, colors: ["R"], power: "5", toughness: "5" }),
   wearDown: oracle("Wear Down", "Sorcery", "{1}{G}", "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nDestroy target artifact or enchantment. If the gift was promised, instead destroy two target artifacts and/or enchantments.", { manaValue: 2, colors: ["G"] }),
   planarOutburst: oracle("Planar Outburst", "Sorcery", "{3}{W}{W}", "Destroy all nonland creatures.\nAwaken 4—{5}{W}{W}{W} (If you cast this spell for {5}{W}{W}{W}, also put four +1/+1 counters on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.)", { manaValue: 5, colors: ["W"] }),
   sentinelles: oracle("Scaleguard Sentinels", "Creature — Human Soldier", "{G}{G}", "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nThis creature enters with a +1/+1 counter on it if you revealed a Dragon card or controlled a Dragon as you cast this spell.", { manaValue: 2, colors: ["G"], power: "2", toughness: "3" }),
@@ -33,6 +34,9 @@ export const CARTES = {
   glutton: oracle("Gristle Glutton", "Creature — Goblin Scout", "{1}{R}", "{T}, Blight 1: Discard a card. If you do, draw a card. (To blight 1, put a -1/-1 counter on a creature you control.)", { manaValue: 2, colors: ["R"], power: "1", toughness: "3" }),
   chercheuse: oracle("Forensic Researcher", "Creature — Merfolk Detective", "{2}{U}", "{T}: Untap another target permanent you control.\n{T}, Collect evidence 3: Tap target creature you don't control. (To collect evidence 3, exile cards with total mana value 3 or greater from your graveyard.)", { manaValue: 3, colors: ["U"], power: "3", toughness: "3" }),
   bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
+  arcane: oracle("Reach Through Mists", "Instant — Arcane", "{U}", "Draw a card.", { manaValue: 1, colors: ["U"] }),
+  veil: oracle("Veil of Secrecy", "Instant — Arcane", "{1}{U}", "Target creature gains shroud until end of turn and can't be blocked this turn.\nSplice onto Arcane—Return a blue creature you control to its owner's hand. (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)", { manaValue: 2, colors: ["U"] }),
+  oiseau: oracle("Storm Crow", "Creature — Bird", "{1}{U}", "Flying", { manaValue: 2, colors: ["U"], power: "1", toughness: "2" }),
   gush: oracle("Gush", "Instant", "{4}{U}", "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nDraw two cards.", { manaValue: 5, colors: ["U"] }),
   karai: oracle("Karai, Future of the Foot", "Legendary Creature — Human Ninja", "{1}{W}{B}", "Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)\nWhenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.", { power: "3", toughness: "3", manaValue: 3, colors: ["W", "B"] }),
   electroBolt: oracle("Electro's Bolt", "Sorcery", "{2}{R}", "Electro's Bolt deals 4 damage to target creature.\nMayhem {1}{R} (You may cast this card from your graveyard for {1}{R} if you discarded it this turn. Timing rules still apply.)", { manaValue: 3, colors: ["R"] }),
@@ -75,6 +79,7 @@ export const CARTES = {
   lanceur: oracle("Pièce du caveau", "Artifact", "{2}", "{T}: Flip a coin. If you win the flip, you gain 1 life.", { manaValue: 2 }),
   rouleur: oracle("Dé du caveau", "Artifact", "{2}", "{T}: Roll a d20.", { manaValue: 2 }),
   sentinelle: oracle("Sentinelle du caveau", "Enchantment", "{1}", "At the beginning of combat on your turn, target opponent loses 1 life.", { manaValue: 1 }),
+  autel: oracle("Autel du caveau", "Enchantment", "{1}", "At the beginning of combat on your turn, you may sacrifice a creature. If you do, draw a card.", { manaValue: 1 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -138,6 +143,16 @@ export function coutFacultatifPermanent(): Scenario {
   return { game: g, ids: { sort } };
 }
 
+/** Blast-Furnace Hellkite en main, un artefact en jeu : le menu « avec offrande » (702.48). */
+export function offrande(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.hellkite);
+  let artefact: string;
+  ({ g, id: artefact } = enJeu(g, "p1", fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }), 1));
+  g = mana(g, "p1", "RRCCCCCC");
+  return { game: g, ids: { sort, artefact } };
+}
+
 /** Maîtrise de l'eau, flétrir et preuves en coût d'activation : trois créatures, deux artefacts en jeu, trois manas en réserve. */
 export function coutsMotsCles(): Scenario {
   let g = base(2);
@@ -159,6 +174,22 @@ export function eveil(): Scenario {
   return { game: g, ids: { sort } };
 }
 
+/** Une créature à {X}{G} en main et un seul mana vert : elle ne peut être lancée qu'avec X = 0. */
+export function creatureEnX(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", fakeCard("Hydre d'essai", { typeLine: "Creature — Hydra", oracleText: "This creature enters with X +1/+1 counters on it.", power: "1", toughness: "1", manaCost: "{X}{G}", manaValue: 1, colors: ["G"] }));
+  g = mana(g, "p1", "G");
+  return { game: g, ids: { sort } };
+}
+
+/** Étape de nettoyage avec 9 cartes en main : deux à défausser. */
+export function mainTropPleine(): Scenario {
+  const depart = base(2);
+  const g = act(depart, "p1", { type: "draw", count: 9 - depart.players.p1!.zones.hand.length });
+  g.turn.step = "cleanup";
+  return { game: g, ids: {} };
+}
+
 /** Deflecting Swat en main et un commandant sur le champ de bataille : « sans payer son coût ». */
 export function sansPayer(): Scenario {
   let g = base(2);
@@ -175,6 +206,19 @@ export function coutAlternatifCompose(): Scenario {
   ({ g } = enJeu(g, "p1", CARTES.ile, 1));
   ({ g } = enJeu(g, "p1", CARTES.ile, 1));
   return { game: g, ids: { sort } };
+}
+
+/** Un sort d'Arcane et Veil of Secrecy en main, une créature bleue et une Île en jeu : raccord payé en renvoyant une créature. */
+export function raccordEnCartes(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.arcane);
+  const veil = enMain(g, "p1", CARTES.veil, 1);
+  let oiseau: string;
+  let ours: string;
+  ({ g, id: oiseau } = enJeu(g, "p1", CARTES.oiseau, 2));
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours, 2));
+  ({ g } = enJeu(g, "p1", CARTES.ile, 2));
+  return { game: g, ids: { sort, veil, oiseau, ours } };
 }
 
 /** Sneak, web-slinging et freerunning en main, mayhem au cimetière (sort et terrain défaussés ce tour), un Ours engagé en jeu. */
@@ -229,6 +273,35 @@ export function activableParTous(): Scenario {
   let ogre: string;
   ({ g, id: ogre } = enJeu(g, "p2", CARTES.flailingOgre));
   return { game: g, ids: { ogre } };
+}
+
+/** Derevi dans la zone de commandement d'Alice, avec {1}{G}{W}{U} : capacité « Put Derevi onto the battlefield from the command zone. » */
+export function activerDepuisCommandement(): Scenario {
+  let g = structuredClone(base(2));
+  const derevi = g.players.p1!.zones.command[0]!;
+  const cardId = g.cards[derevi]!.cardId;
+  g.cardData[cardId] = {
+    ...oracle("Derevi, Empyrial Tactician", "Legendary Creature — Bird Wizard", "{G}{W}{U}", "Flying\nWhenever Derevi enters or a creature you control deals combat damage to a player, you may tap or untap target permanent.\n{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone."),
+    id: cardId,
+  };
+  g = mana(g, "p1", "CGWU");
+  return { game: g, ids: { derevi } };
+}
+
+/** Trois sorts d'Alice sur la pile, un vert et deux bleus, et en main « Counter target blue spell. » (comme Red Elemental Blast). */
+export function cibleParCouleur(): Scenario {
+  let g = mana(base(2), "p1", "GUUR");
+  const ids: Record<string, string> = {};
+  const sort = (nom: string, couleur: "G" | "U", n: number) => {
+    const id = enMain(g, "p1", oracle(nom, "Instant", `{${couleur}}`, "You gain 1 life.", { colors: [couleur], manaValue: 1 }), n);
+    g = act(g, "p1", { type: "castSpell", cardId: id });
+    return id;
+  };
+  ids.vert = sort("Sort vert", "G", 0);
+  ids.bleu = sort("Sort bleu", "U", 0);
+  ids.bleu2 = sort("Autre sort bleu", "U", 0);
+  ids.contre = enMain(g, "p1", oracle("Contre rouge", "Instant", "{R}", "Counter target blue spell.", { colors: ["R"], manaValue: 1 }));
+  return { game: g, ids };
 }
 
 /** The Pandorica en jeu : menu « Ne pas dégager à l'étape de dégagement ». */
@@ -341,6 +414,27 @@ export function cibleAuto(): Scenario {
   ({ g, id: sentinelle } = enJeu(g, "p1", CARTES.sentinelle));
   g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
   return { game: g, ids: { sentinelle } };
+}
+
+/** Balor attaque à trois joueurs : la capacité attend ses modes, un joueur différent par mode. */
+export function modesJoueursDifferents(): Scenario {
+  let g = base(3);
+  let balor: string;
+  ({ g, id: balor } = enJeu(g, "p1", oracle("Balor", "Creature — Demon", "{2}{R}{R}{R}", "Flying\nWhenever this creature attacks or dies, choose one or more. Each mode must target a different player.\n• Target opponent draws three cards, then discards three cards at random.\n• Target opponent sacrifices a nontoken artifact of their choice.\n• This creature deals damage to target opponent equal to the number of cards in their hand.", { manaValue: 5, colors: ["R"], power: "5", toughness: "4" })));
+  delete g.cards[balor]!.summoningSick;
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: balor, defender: "p2" }] });
+  return { game: g, ids: { balor } };
+}
+
+/** « You may sacrifice a creature. If you do… » : question Oui / Non, puis choix de la créature sur la table. */
+export function sacrificeFacultatif(): Scenario {
+  let g = base(2);
+  let ours: string;
+  ({ g } = enJeu(g, "p1", CARTES.autel));
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours, 1));
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { ours } };
 }
 
 /** Partie déjà gagnée : Alice a achevé Bruno à coups de blessures ; l'écran de fin montre le récapitulatif. */
@@ -503,4 +597,25 @@ export function journalReplay(): GameLogFile {
     finished: false,
     start: { engine: ENGINE_VERSION, state: start },
   };
+}
+
+/** Tour de l'adversaire, avec en main un artefact qui demande un type de créature en arrivant. */
+export function choixHorsTour(): Scenario {
+  let g = base(2);
+  const icone = enMain(g, "p1", oracle("Icon of Ancestry", "Artifact", "{3}", "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order.", { manaValue: 3 }));
+  g = endTurn(g, "p1");
+  return { game: g, ids: { icone } };
+}
+
+/** Table à cinq au milieu de la partie : chaque adversaire a cinq créatures et six terrains (différents : pas de pile), la place de chacun est comptée. */
+export function cinqJoueurs(): Scenario {
+  let g = base(5);
+  for (const joueur of ["p2", "p3", "p4", "p5"]) {
+    g = act(g, joueur, { type: "draw", count: 11 });
+    for (let i = 0; i < 11; i++) {
+      const carte = i < 5 ? { ...CARTES.ours, name: `Ours ${i}` } : fakeCard(`Forêt ${i}`, { typeLine: "Basic Land — Forest", manaCost: "", manaValue: 0, oracleText: "({T}: Add {G}.)" });
+      ({ g } = enJeu(g, joueur, carte));
+    }
+  }
+  return { game: g, ids: {} };
 }

@@ -57,6 +57,8 @@ interface ClientEvents {
   state: GameView;
   /** Chrono de réflexion : `remainingMs` est compté à partir de `receivedAt` (heure locale). */
   clock: (ClockState & { receivedAt: number }) | null;
+  /** Sans chrono : joueurs que la partie attend. */
+  waiting: PlayerId[];
   chat: { fromId: PlayerId; fromName: string; text: string; at: number };
   signal: { fromId: PlayerId; fromName: string; target: SignalTarget; at: number };
   error: { message: string; fatal: boolean };
@@ -70,6 +72,11 @@ interface ClientEvents {
   /** Tables en ligne : c'est à un bot que cette appli pilote de jouer (répondre par `sendBotAction`). */
   botTurn: Extract<ServerMessage, { type: "botTurn" }>;
 }
+
+/** Signe de vie demandé à l'hôte tant que la connexion est ouverte. */
+const PING_MS = 10_000;
+/** Demandes sans aucune réponse avant de tenir la connexion pour morte. */
+const PINGS_PERDUS = 2;
 
 type Listener<T> = (payload: T) => void;
 
@@ -96,6 +103,9 @@ export class GameClient {
   private fatal = false;
   private reconnectDelay = 1000;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  /** Demandes envoyées depuis le dernier message reçu. */
+  private pingsSansReponse = 0;
 
   constructor(private readonly options: GameClientOptions) {
     this.token = options.token ?? null;
@@ -139,6 +149,7 @@ export class GameClient {
   close(): void {
     this.closedByUser = true;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.stopPing();
     this.socket?.close(1000, "Au revoir");
     this.socket = null;
   }
@@ -243,7 +254,6 @@ export class GameClient {
     const socket = create(this.options.url);
     this.socket = socket;
     socket.onopen = () => {
-      this.reconnectDelay = 1000;
       const hello: ClientMessage = { type: "hello", protocol: PROTOCOL_VERSION, name: this.options.name };
       if (this.token) hello.token = this.token;
       if (this.options.hostKey) hello.hostKey = this.options.hostKey;
@@ -251,8 +261,10 @@ export class GameClient {
       if (this.options.auth) hello.auth = this.options.auth;
       if (this.options.spectator) hello.spectator = true;
       this.send(hello);
+      this.startPing(socket);
     };
     socket.onmessage = (ev) => {
+      if (this.socket === socket) this.pingsSansReponse = 0;
       let msg: ServerMessage;
       try {
         msg = JSON.parse(String(ev.data)) as ServerMessage;
@@ -269,6 +281,7 @@ export class GameClient {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.socket = null;
+      this.stopPing();
       for (const resolve of this.pending.values()) resolve({ ok: false, error: "Connexion perdue." });
       this.pending.clear();
       const willReconnect =
@@ -281,9 +294,34 @@ export class GameClient {
     };
   }
 
+  /**
+   * Une coupure silencieuse (PC sorti de veille, Wi-Fi changé, box redémarrée) ne ferme pas le WebSocket : la table
+   * resterait figée sans rien dire. Sans réponse à plusieurs demandes d'affilée, la connexion est tenue pour perdue
+   * et reprise. On compte les demandes, pas le temps : une fenêtre en arrière-plan ralentit ses minuteries.
+   */
+  private startPing(socket: WebSocketLike): void {
+    this.stopPing();
+    this.pingTimer = setInterval(() => {
+      if (this.pingsSansReponse >= PINGS_PERDUS) {
+        socket.onclose?.({});
+        socket.close();
+        return;
+      }
+      if (this.send({ type: "ping" })) this.pingsSansReponse += 1;
+    }, PING_MS);
+  }
+
+  private stopPing(): void {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.pingTimer = null;
+    this.pingsSansReponse = 0;
+  }
+
   private handle(msg: ServerMessage): void {
     switch (msg.type) {
       case "welcome":
+        // Seulement une fois assis : un serveur qui ouvre puis referme aussitôt n'est pas rappelé chaque seconde.
+        this.reconnectDelay = 1000;
         this.playerId = msg.playerId;
         this.token = msg.token;
         this.isHost = msg.isHost;
@@ -302,6 +340,9 @@ export class GameClient {
       case "clock":
         this.clock = msg.clock ? { ...msg.clock, receivedAt: Date.now() } : null;
         this.emit("clock", this.clock);
+        break;
+      case "waiting":
+        this.emit("waiting", msg.waiting);
         break;
       case "actionResult": {
         const resolve = msg.requestId ? this.pending.get(msg.requestId) : undefined;

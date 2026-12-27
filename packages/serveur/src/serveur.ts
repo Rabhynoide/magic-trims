@@ -348,8 +348,14 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
   http.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     socket.on("error", () => socket.destroy());
     const id = /^\/tables\/([0-9a-f]{16})$/.exec((req.url ?? "").split("?")[0]!)?.[1];
-    if (!id || !tables.has(id)) return refuse(socket, "404 Not Found");
+    if (!id) return refuse(socket, "404 Not Found");
     wss.handleUpgrade(req, socket, head, (ws) => {
+      // Un navigateur ne voit pas un refus HTTP : l'appli d'un joueur coupé réessaierait sans fin. On ouvre pour le lui dire.
+      if (!tables.has(id)) {
+        ws.on("error", () => ws.terminate());
+        ws.send(JSON.stringify({ type: "error", fatal: true, message: "Cette table n'existe plus : la partie est terminée, ou le serveur a été mis à jour." }));
+        return ws.close(4004, "Table inconnue");
+      }
       void admit(id, ws).catch((err: unknown) => {
         log("erreur", "Entrée à une table impossible", { table: id, erreur: (err as Error)?.message ?? String(err) });
         ws.close(1011, "Erreur du serveur");
@@ -389,7 +395,11 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     const app = hello.app as { engine?: unknown } | undefined;
     const versionProblem = engineProblem(typeof app?.engine === "number" ? app.engine : undefined);
     if (versionProblem) return refuse(4009, versionProblem);
-    if (miseAJour.entreeBloquee) return refuse(4503, "Le serveur redémarre pour une mise à jour : réessaie dans une minute.");
+    if (miseAJour.entreeBloquee) {
+      // Un joueur qui revient à sa place garde ses essais automatiques : sa table reprend après le redémarrage.
+      if (typeof hello.token === "string") return ws.close(1012, "Le serveur redémarre");
+      return refuse(4503, "Le serveur redémarre pour une mise à jour : réessaie dans une minute.");
+    }
     if (ws.readyState !== ws.OPEN) return;
     if (!tables.attach(id, ws, { account: auth.member.id, name: auth.member.name }, hello)) {
       return refuse(4029, "Table pleine ou fermée.");

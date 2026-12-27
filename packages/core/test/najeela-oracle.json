@@ -1,0 +1,103 @@
+[
+ {
+  "name": "Najeela, the Blade-Blossom",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Whenever a Warrior attacks, you may have its controller create a 1/1 white Warrior creature token that's tapped and attacking.\n{W}{U}{B}{R}{G}: Untap all attacking creatures. They gain trample, lifelink, and haste until end of turn. After this phase, there is an additional combat phase. Activate only during combat.",
+  "manaCost": "{2}{R}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Samut, Vizier of Naktamun",
+  "typeLine": "Legendary Creature — Human Warrior Cleric",
+  "oracleText": "First strike, vigilance, haste\nWhenever a creature you control deals combat damage to a player, if that creature entered this turn, draw a card.",
+  "manaCost": "{1}{R}{G}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Chain of Vapor",
+  "typeLine": "Instant",
+  "oracleText": "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land of their choice. If the player does, they may copy this spell and may choose a new target for that copy.",
+  "manaCost": "{U}"
+ },
+ {
+  "name": "Intuition",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for three cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Mindbreak Trap",
+  "typeLine": "Instant — Trap",
+  "oracleText": "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.\nExile any number of target spells.",
+  "manaCost": "{2}{U}{U}"
+ },
+ {
+  "name": "Warrior's Oath",
+  "typeLine": "Sorcery",
+  "oracleText": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+  "manaCost": "{R}{R}"
+ },
+ {
+  "name": "Silence",
+  "typeLine": "Instant",
+  "oracleText": "Your opponents can't cast spells this turn.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Final Fortune",
+  "typeLine": "Instant",
+  "oracleText": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+  "manaCost": "{R}{R}"
+ },
+ {
+  "name": "Derevi, Empyrial Tactician",
+  "typeLine": "Legendary Creature — Bird Wizard",
+  "oracleText": "Flying\nWhen Derevi enters and whenever a creature you control deals combat damage to a player, you may tap or untap target permanent.\n{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone.",
+  "manaCost": "{G}{W}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Mockingbird",
+  "typeLine": "Creature — Bird Bard",
+  "oracleText": "Flying\nYou may have this creature enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast this creature, except it's a Bird in addition to its other types and it has flying.",
+  "manaCost": "{X}{U}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Red Elemental Blast",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Counter target blue spell.\n• Destroy target blue permanent.",
+  "manaCost": "{R}"
+ },
+ {
+  "name": "Ranger-Captain of Eos",
+  "typeLine": "Creature — Human Soldier Ranger",
+  "oracleText": "When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nSacrifice this creature: Your opponents can't cast noncreature spells this turn.",
+  "manaCost": "{1}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Starting Town",
+  "typeLine": "Land — Town",
+  "oracleText": "This land enters tapped unless it's your first, second, or third turn of the game.\n{T}: Add {C}.\n{T}, Pay 1 life: Add one mana of any color."
+ },
+ {
+  "name": "The Cabbage Merchant",
+  "typeLine": "Legendary Creature — Human Citizen",
+  "oracleText": "Whenever an opponent casts a noncreature spell, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nWhenever a creature deals combat damage to you, sacrifice a Food token.\nTap two untapped Foods you control: Add one mana of any color.",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Lion's Eye Diamond",
+  "typeLine": "Artifact",
+  "oracleText": "Discard your hand, Sacrifice this artifact: Add three mana of any one color. Activate only as an instant.",
+  "manaCost": "{0}"
+ }
+]

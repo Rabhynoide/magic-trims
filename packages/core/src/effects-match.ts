@@ -4,12 +4,13 @@ import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
-import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
+import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { objetsLies } from "./face-a-face.js";
 import { areTeammates } from "./modes.js";
+import { abilitiesOfCard } from "./triggers-acces.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typesDeCreatureImprimes, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
@@ -19,7 +20,16 @@ import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED, RE_ARTEFACT_LEGENDAIRE_SAGA } 
 
 export function parseSpellFilter(text: string): SpellFilter | null {
   const filter: SpellFilter = { types: [], notTypes: [] };
-  for (const w of text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
+  const mots = text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean);
+  // Red Elemental Blast : « blue », « red or green » (des couleurs seules) ; Guttural Response : « blue instant », « red instant or sorcery » (la couleur vaut pour toute la liste).
+  if (mots.length > 0 && mots.every((w) => COLORS[w])) return { ...filter, colors: mots.map((w) => COLORS[w]!) };
+  const couleur = /^(non)?(white|blue|black|red|green)\b ?/.exec(mots[0] ?? "");
+  if (couleur) {
+    filter[couleur[1] ? "notColors" : "colors"] = [COLORS[couleur[2]!]!];
+    mots[0] = mots[0]!.slice(couleur[0].length);
+    if (!mots[0]) return mots.length === 1 ? filter : null;
+  }
+  for (const w of mots) {
     if (w === "legendary") filter.legendary = true;
     else if (w === "colorless") filter.colorless = true;
     else if (w === "multicolored") filter.multicolored = true;
@@ -47,11 +57,13 @@ export function spellLabel(f: SpellFilter): string {
     land: "de terrain",
     battle: "de bataille",
   };
+  const teintes: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+  const couleurs = `${f.colors ? ` ${f.colors.map((x) => teintes[x]).join(" ou ")}` : ""}${f.notColors ? ` non-${f.notColors.map((x) => teintes[x]).join(", non-")}` : ""}`;
   let label = "sort";
-  if (f.types.length === 0 && f.notTypes.length === 2 && f.notTypes.includes("instant") && f.notTypes.includes("sorcery")) return "sort de permanent";
+  if (f.types.length === 0 && f.notTypes.length === 2 && f.notTypes.includes("instant") && f.notTypes.includes("sorcery")) return `sort de permanent${couleurs}`;
   if (f.types.length > 0) label += ` ${f.types.map((t) => labels[t]).join(" ou ")}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => t).join(", non-")}`;
-  return label;
+  return label + couleurs;
 }
 
 function faceData(g: GameState, card: CardInstance): { typeLine: string; data: CardData | undefined } {
@@ -141,7 +153,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.typesResolus) {
     const { parmi, sauf } = filter.typesResolus;
     const siens = parmi || sauf ? (facts.changeling && RE_CREATURE_KINDRED.test(facts.typeLine) ? ["*"] : typesDeCreatureImprimes(facts.typeLine, "")) : [];
-    if ((parmi && !partagentUnType(parmi, siens)) || (sauf && partagentUnType([sauf], siens))) return false;
+    if ((parmi && !partagentUnType(parmi, siens)) || (sauf && partagentUnType(sauf, siens))) return false;
   }
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
   if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
@@ -182,7 +194,13 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   }
   if (filter.objets) {
     const { objets, ...autres } = filter;
-    filter = { ...autres, ids: objets.flatMap((o) => (o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+    filter = { ...autres, ids: objets.flatMap((o) => (o === "choisis" ? undefined : o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+  }
+  // Tombstone Stairwell : les jetons que la source de la capacité a créés (la source peut avoir quitté le champ de bataille : son identifiant reste).
+  if (filter.createdWithSource) {
+    const { createdWithSource: _c, ...autres } = filter;
+    const origine = source?.ability ? source.ability.sourceId : source?.instanceId;
+    filter = { ...autres, ids: origine ? Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && c.createdBy === origine).map((c) => c.instanceId) : [] };
   }
   if (filter.attacheA) {
     const { attacheA: _a, ...autres } = filter;
@@ -195,8 +213,10 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   const ability = source?.ability;
   const permanent = ability ? g.cards[ability.sourceId] : source;
   if (chosenType) {
+    // Harsh Mercy : « of a type chosen this way » : les types choisis par tous les joueurs.
     const choisi = source?.chosenType ?? permanent?.chosenType;
-    return { ...reste, typesResolus: chosenType === "is" ? { parmi: choisi ? [choisi] : [] } : choisi ? { sauf: choisi } : {} };
+    const choisis = source?.chosenTypes ?? (choisi ? [choisi] : []);
+    return { ...reste, typesResolus: chosenType === "is" ? { parmi: choisis } : choisis.length > 0 ? { sauf: choisis } : {} };
   }
   const typesDe = (c: CardInstance | undefined): string[] | undefined => (!c ? undefined : c.zone === "battlefield" ? typesDeCreature(g, c) : c.lastKnown?.typesCreature);
   let id: string | undefined;
@@ -423,6 +443,17 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
   return null;
 }
 
+/**
+ * 608.2b : la légalité de chaque cible (dans l'ordre de `choisies`) quand le sort ou la capacité commence à se résoudre. Deux cibles encore légales
+ * « controlled by different players » passées sous le contrôle d'un même joueur deviennent toutes les deux illégales.
+ */
+export function legaliteDesCibles(g: GameState, specs: TargetSpec[], choisies: Target[], casterId: PlayerId, sourceId: string): boolean[] {
+  const legal = choisies.map((t, i) => isLegalTarget(g, specAt(specs, rangCible(choisies, i))!, t, casterId, sourceId));
+  const controleur = (i: number) => (legal[i] && specAt(specs, rangCible(choisies, i))?.differentControllers ? g.cards[choisies[i]!.id]?.controllerId : undefined);
+  const de = choisies.map((_, i) => controleur(i));
+  return legal.map((ok, i) => ok && (de[i] === undefined || de.every((p, j) => j === i || p !== de[i])));
+}
+
 /** Les cibles d'un même sort ou capacité forment-elles un ensemble valable ? Pas de doublon (115.3), et les cartes de cimetière dans le même cimetière si la cible l'exige (« from a single graveyard », « from their graveyard »). `null` si tout va bien. */
 export function targetSetError(g: GameState, specs: TargetSpec[], targets: Target[], x?: number): string | null {
   const dup = duplicateTargetError(specs, targets);
@@ -449,8 +480,14 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
     const total = cartes((s) => s.maxTotalManaValue !== undefined).reduce((n, d) => n + (d.manaValue ?? 0), 0);
     if (total > capMv) return `La valeur de mana totale des cibles (${total}) dépasse ${capMv}.`;
   }
+  const valeurs = cartes((s) => s.differentManaValues).map((d) => d.manaValue ?? 0);
+  if (new Set(valeurs).size < valeurs.length) return "Les cartes visées doivent avoir des valeurs de mana différentes.";
   const noms = cartes((s) => s.differentNames).map((d) => d.name);
   if (new Set(noms).size < noms.length) return "Les cartes visées doivent avoir des noms différents.";
+  const controleurs = targets.flatMap((t, i) => (specOf(i)?.differentControllers && t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []));
+  if (new Set(controleurs).size < controleurs.length) return "Les cibles doivent être contrôlées par des joueurs différents.";
+  const joueurs = targets.flatMap((t, i) => (specOf(i)?.differentPlayers && t.kind === "player" ? [t.id] : []));
+  if (new Set(joueurs).size < joueurs.length) return "Chaque mode doit viser un joueur différent.";
   // Un même type commun à toutes les cibles (un permanent : ses types actuels ; une carte : ses types imprimés).
   const listes = targets
     .filter((t, i) => t.kind === "card" && specOf(i)?.shareCreatureType)
@@ -498,7 +535,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (!spec.player || !p || p.hasConceded) return false;
     if (!spec.choice && playerHasShroud(g, p.id)) return false;
     // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
-    if (!spec.choice && playerProtectedFrom(g, p.id, casterId)) return false;
+    const protSrc = sourceId ? g.cards[sourceId] : undefined;
+    if (!spec.choice && playerProtectedFrom(g, p.id, casterId, protSrc?.ability ? g.cards[protSrc.ability.sourceId] : protSrc)) return false;
     if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId)) return false;
     // Veil of Summer : « hexproof from blue and from black » : pas ciblé par les sorts et capacités adverses de ces couleurs.
     if (!spec.choice && p.hexproofFrom?.turn === g.turn.number && p.id !== casterId && !areTeammates(g, p.id, casterId)) {
@@ -566,11 +604,13 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
     // Thrun : pas ciblé par un sort ou une capacité d'un adversaire qui n'est pas de la couleur permise (un objet incolore n'est pas de cette couleur).
     if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId) && staticsOfKind(g, card, "targetOnlyByColor").some((s) => !colorsOf(g, srcPerm).includes(s.color as never))) return false;
+    // Tam, Mindful First-Year : « hexproof from each of its colors » : les couleurs que la créature a maintenant.
     // Veil of Summer : « hexproof from blue » : pas ciblé par un sort ou une capacité bleu(e) d'un adversaire.
     if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
       const names: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
       const kws = grantedTo(g, card).keywords;
-      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`))) return false;
+      const siennes = kws.includes("hexproof from each of its colors") ? colorsOf(g, card) : [];
+      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`) || siennes.includes(c))) return false;
     }
     return true;
   }
@@ -588,7 +628,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       if (!only || (only.kind === "card" && g.cards[only.id]?.zone !== "battlefield")) return false;
     }
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
-    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
+    if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.loyalty && !card.ability.loyalty) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
@@ -597,6 +637,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.multicolored && colorsOf(g, card).length < 2) return false;
     if (spec.spell.monocolored && colorsOf(g, card).length !== 1) return false;
+    if (spec.spell.colors && !colorsOf(g, card).some((x) => spec.spell!.colors!.includes(x))) return false;
+    if (spec.spell.notColors && colorsOf(g, card).some((x) => spec.spell!.notColors!.includes(x))) return false;
     if (spec.spell.maxManaValue !== undefined) {
       const face = faceData(g, card);
       const xs = (face.data?.manaCost?.match(/\{X\}/g) ?? []).length;
@@ -766,7 +808,8 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
   return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate + entwine;
 }
 
-const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "creature", "source"];
+/** Les clés qui portent un numéro de cible, quantités comprises (Balor : « the number of cards in their hand » d'un second mode vise bien le joueur de ce mode). */
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source", "ownerOf", "handOf", "libraryOf", "exileOf", "manaValueOf", "chosenTypeOf", "countersAmongOf", "of", "ofTarget"];
 
 /** Change les numéros de cible d'un effet par `f`. */
 function mapTargets<T>(value: T, f: (i: number) => number): T {
@@ -775,7 +818,7 @@ function mapTargets<T>(value: T, f: (i: number) => number): T {
   for (const [k, v] of Object.entries(copy)) {
     // Un numéro négatif désigne la source, pas une cible (`moveAllCounters.from`).
     if (TARGET_KEYS.includes(k) && typeof v === "number") copy[k] = v < 0 ? v : f(v);
-    else if (k === "targets" && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
+    else if ((k === "targets" || k === "controllersOf") && Array.isArray(v) && v.every((i) => typeof i === "number")) copy[k] = v.map(f);
     else if (v && typeof v === "object" && !Array.isArray(v) && k !== "filter" && k !== "token") copy[k] = mapTargets(v, f);
   }
   return copy as T;
@@ -918,9 +961,9 @@ export function resolveAmount(
   return a;
 }
 
-installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus });
+installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus, nonManaActivated: (g, card) => abilitiesOfCard(g, card).activated.some((a) => !a.mana && a.zone === "battlefield") });
 
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
-function halve(n: number, half: "down" | "up" | undefined): number {
+export function halve(n: number, half: "down" | "up" | undefined): number {
   return half === "down" ? Math.floor(n / 2) : half === "up" ? Math.ceil(n / 2) : n;
 }

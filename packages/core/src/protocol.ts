@@ -216,6 +216,8 @@ export type ServerMessage =
   | { type: "state"; view: GameView }
   /** Chrono de réflexion : `null` quand il est arrêté (pas de chrono, partie finie). */
   | { type: "clock"; clock: ClockState | null }
+  /** Sans chrono : joueurs (bots compris) que la partie attend ; vide quand elle est finie. Déduit de l'état public seulement. */
+  | { type: "waiting"; waiting: PlayerId[] }
   | { type: "actionResult"; requestId?: string; ok: boolean; error?: string }
   | { type: "chat"; fromId: PlayerId; fromName: string; text: string; at: number }
   /** Signalement d'un joueur : à afficher environ `SIGNAL_DURATION_MS`. */

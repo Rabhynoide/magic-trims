@@ -5,6 +5,68 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne : l'écran Classement prend le style des autres menus, avec ton Elo en grand à côté du tableau du groupe (PR 1075).
+- Campagne : l'écran Collection prend le nouveau style : éditions à gauche avec leur progression, cartes à droite, les manquantes grisées avec leur prix (PR 1074).
+- Campagne : nouvelle Boutique, avec des boosters illustrés par les cartes de chaque édition et les préconstruits présentés avec leurs commandants. (PR 1073)
+- Journal : « 2 marqueurs d'énergie » au lieu de « 2 marqueur d'énergies » (de même pour la radiation et l'expérience) (PR 1072)
+- **Deck Sauron, the Dark Lord entièrement automatique** : Sauron, Shadowspear, Haakon, Mount Doom, The Black Gate, Riddles in the Dark et Afterlife from the Loam, plus 7 autres cartes. 25 449 cartes Commander gérées, moteur 281 (PR 1071).
+- **Correctif : libellé de la garde** « sacrifiez… », qui annonçait une défausse (PR 1071).
+- Sans connexion, l'appli le dit en français ; quand Scryfall limite les recherches, elle annonce quand la suite reprend (PR 1070)
+- Page « Decks » en vignettes avec l'image du commandant, en Partie libre comme en Campagne, avec un bouton Vignettes / Liste et « Jouer ce deck » (PR 1069).
+- Salon : si un joueur prêt perd sa connexion, l'hôte le voit et la partie ne se lance plus sans lui (PR 1067)
+- Bots Difficile et Expert : une même capacité s'active au plus 10 fois par tour, comme en Moyen ; ils ne restent plus bloqués à activer sans fin une capacité gratuite (PR 1066)
+- **Correctif : question « Oui / Non » devant les cartes** : après « Oui » (par exemple sacrifier une créature pour Séphiroth), la fenêtre s'efface pour laisser cliquer la créature, et le bouton « Annuler » n'est plus caché par la languette « Journal ». Signalé sur Discord (PR 1065).
+- Nouveaux menus hors partie : bandeau noir avec l'interrupteur Partie libre / Campagne, accueil illustré par le commandant du deck, bouton « Jouer » et amis en ligne en menu déroulant (PR 1064)
+- Table en ligne : une coupure silencieuse (sortie de veille, Wi-Fi changé) est détectée et la partie reprend seule ; si la table n'existe plus, l'appli le dit au lieu de réessayer sans fin (PR 1063)
+- **Deck Be'lakor, the Dark Master entièrement automatique** : Balor, Lord Xander, Patriarch's Bidding, Gyruda, Demonic Counsel, Magnus the Red, Hall of Echoes, Prince of Thralls, Madame Null et Sanctum of Eternity, plus 10 autres cartes (Vindictive Lich, Pox Plague, Harsh Mercy…). 25 435 cartes Commander gérées, moteur 279 (PR 1062).
+- **Correctif : sorts et capacités à plusieurs modes** : une quantité liée à la cible du second mode (cartes en main, force, valeur de mana…) est maintenant comptée sur la bonne cible (PR 1062).
+- Un joueur ne peut plus modifier à la main les blessures de commandant d'un autre (PR 1061)
+- Les noms de cartes suivent la langue choisie dans les messages de refus et sur l'écran de fin ; dans le journal, plus de capacités citées en anglais à cause d'un rappel entre parenthèses (PR 1058)
+- En partie, on peut de nouveau choisir 0 dans les fenêtres de nombre : X = 0, aucune créature engagée pour Convoke ou Improvise, retirer son aide (PR 1056)
+- Bots Difficile et Expert : une façon plus réaliste d'imaginer la suite de la partie est prête mais pas encore active, en attendant qu'un duel long confirme qu'elle les rend plus forts (PR 1055).
+- **Deck Najeela, the Blade-Blossom à 100 %** : ses 15 cartes manquantes sont automatiques (Derevi depuis la zone de commandement, Intuition choisie par l'adversaire, Final Fortune, Silence, Mockingbird, Chain of Vapor…), et 51 autres cartes avec elles : 25 415 cartes Commander gérées. Moteur 278 (PR 1054).
+- **Correctif : « that creature's controller »** : quand une créature attaque ou bloque, l'effet touche bien le joueur qui la contrôle, plus le joueur attaqué (Revenge of Ravens, Contaminated Bond, Kazuul) (PR 1054).
+- **Deck Haldan & Pako à 100 % automatique** : 18 cartes de plus gérées (Haldan, Run Away Together, Tam, Spry and Mighty, Consuming Tide, Dire-Strain Rampage, Lost in the Maze, Waltz of Rage…), et 35 autres cartes au passage (changements de couleur, raccord payé en cartes, jetons Heartwood). Pako met bien ses marqueurs « fetch » sur les cartes exilées, et une capacité qui vise « X créatures » demande exactement X cibles. Moteur 277 (PR 1053).
+- Deck Kaalia of the Vast V2 : 8 cartes gérées à 100 %, 14 cartes Commander « full » en plus (moteur 276) (PR 1052)
+- **Bots Difficile et Expert : même jugement des cartes que le niveau Moyen** : ils tiennent compte de ce que rapportent les capacités (pioche, mana, suppression, effets répétés). Leur force mesurée reste la même (50,5 % contre l'ancienne version). Moteur 276 (PR 1051).
+- Deck Atraxa, Planeswalker : 9 cartes gérées à 100 %, 10 cartes Commander « full » en plus (moteur 275) (PR 1050)
+- Deck Sephiroth, 2e liste : 3 cartes gérées à 100 %, Commander full +3 (moteur 274) (PR 1047)
+- Bot de niveau Moyen : il juge mieux les cartes (pioche, mana, suppression, effets répétés) ; il gagne 54,7 % de ses duels contre l'ancien (PR 1046).
+- Corrigé : le bot pouvait déplacer sans fin un équipement gratuit comme Lightning Greaves d'une créature à l'autre, ou répéter une capacité gratuite pendant tout son tour (PR 1046).
+- Corrigé : la partie plantait quand la créature amenée par Zara, Renegade Recruiter attaquait un planeswalker (PR 1046).
+- En partie, un badge « attendu » et le bouton grisé (« Attend Bruno ») disent qui la table attend, même sans chrono (PR 1044)
+- Partie libre : la liste « Ajouter un bot » propose « Un préconstruit au hasard », même sans aucun deck enregistré (PR 1043)
+- Deck Giada, Font of Hope : 10 cartes gérées à 100 %, Commander full +10 (moteur 273) (PR 1042)
+- Fin de tour avec plus de 7 cartes en main : le bouton « OK / Passer » indique combien de cartes défausser au lieu d'afficher une erreur (PR 1041)
+- En partie, le panneau des réglages (engrenage) se ferme d'un clic ailleurs ou avec Échap ; le nom d'une carte sans image ne déborde plus (PR 1040)
+- À cinq joueurs, les quatre adversaires sont sur une seule rangée : leurs cartes, avant cachées ou coupées sur un écran d'ordinateur portable, se voient presque toutes (PR 1039)
+- Éditeur de deck de Campagne : quand on change la recherche, les cartes de la recherche précédente ne restent plus dans la liste (PR 1039).
+- **Deck Witherbloom, the Balancer** : 11 cartes gérées à 100 % (Chatterfang et ses Écureuils en plus, Biorhythm, Wrap in Vigor, Verdant Command, Life // Death, Breach the Multiverse, In Garruk's Wake, Fanatic of Rhonas, Sinkhole Surveyor, Witherbloom), +22 cartes Commander gérées. Moteur 272 (PR 1038).
+- Au salon, « Je suis prêt » et « Lancer la partie » restent toujours à l'écran, même en petite fenêtre ou en Archenemy (PR 1037)
+- Géant à deux têtes : clique sur « voir la main » de ton coéquipier (le salon l'annonçait, mais rien ne le permettait) ; les équipes gardent leur numéro du salon et le tour partagé indique « À toi et … » (PR 1036)
+- En ligne, un joueur qui perd la connexion porte « déconnecté » à côté de son nom ; si deux adversaires jouent le même commandant, les blessures reçues indiquent de quel joueur il s'agit (PR 1035)
+- En partie, les messages s'affichent au-dessus de la main et ne s'empilent plus ; une carte injouable maintenant dit pourquoi tout de suite, sans demander d'abord un type de créature ou des cibles (PR 1034)
+- Deck Sephiroth, Fabled SOLDIER : 12 cartes gérées à 100 % (Timeline Culler, My Precious, Vein Ripper, Yawgmoth, Flare of Malice, Agadeem's Awakening, Mortuary, Sephiroth, The Soul Stone, Tombstone Stairwell, Gwenom, Braids), +27 en Commander full (PR 1033).
+- Salon de Campagne : ajouter le premier bot ne fige plus l'appli pendant plusieurs secondes ; les longs liens se replient dans la discussion (PR 1032)
+- En revoyant une partie, en spectateur ou une fois la partie finie, le bouton « aider » n'apparaît plus ; à l'écran de fin, « Revanche » est le bouton mis en avant (PR 1031)
+- Salon : un deck ajouté juste avant d'entrer apparaît dès qu'il est enregistré, pour toi et pour les bots (PR 1030)
+- Quand le serveur du groupe ne répond pas, le message dit simplement ce qui se passe et ce qui reste jouable (PR 1029)
+- Deck Kambal, Consul of Allocation : les 21 cartes restantes sont gérées (Orb of Dreams, Nevermore, World Queller, Curse of the Cabal, Lethal Vapors…), +53 cartes Commander gérées (PR 1027).
+- Accueil : sans deck, les préconstruits sont montrés tout de suite ; les boutons de chaque ligne restent visibles sans défiler ; et un message clair remplace le blocage quand le jeu est déjà ouvert ailleurs (PR 1026)
+- Campagne : filtre des types en français dans la collection, éditeur de deck lisible en fenêtre étroite, et l'import prévient quand la liste ne fait pas 100 cartes (PR 1025)
+- En partie, dans une petite fenêtre ou sur un écran de portable, la barre et la main se resserrent pour laisser la place à ton champ de bataille (PR 1024)
+- Quitter ou abandonner : la question dit ce qui va vraiment se passer selon la table, une nouvelle table peut être ouverte dès qu'une partie est finie, et le deck choisi reste affiché au retour dans le salon (PR 1023)
+- En partie : les blessures de commandant ne se modifient plus d'un clic, et une coupure de connexion affiche un seul bandeau clair jusqu'au retour (PR 1022)
+- Salon : les points de vie de départ se tapent normalement à une table en ligne, et une table de Campagne ne montre plus que les réglages qui servent (PR 1021)
+- Deck Yuriko, the Tiger's Shadow entièrement géré : Ninjas non bloqués, Kaito créature pendant ton tour, coût d'entretien de Draco réduit par le domaine, Scroll Rack, Lim-Dûl's Vault, Commit, Sleep, Mistblade Shinobi ; 25 157 cartes Commander gérées (PR 1020).
+- Campagne : dans l'éditeur de deck, la recherche dans ta collection est immédiate et trouve toutes tes cartes, en français comme en anglais (PR 1018)
+- Campagne : on retrouve sa section et sa place dans la collection en revenant, et Échap ferme la fenêtre du dessus (PR 1017)
+- Connexion Discord : l’écran Discord s’affiche à chaque connexion pour pouvoir changer de compte, et le message de refus montre le nom d’utilisateur Discord utilisé (PR 1016).
+- Serveur maison : le journal indique pourquoi une connexion Discord est refusée (PR 1016).
+- Campagne : une carte achetée à l'unité ne peut plus être payée deux fois depuis sa fiche, le booster acheté est toujours celui de l'édition montrée, et l'achat d'un préconstruit demande une confirmation (PR 1014)
+- La CI coupe ses tests en 2 parties parallèles (plus rapide) et saute les tests pour une PR d'images seules (PR 1013).
+- **96 cartes de plus jouées automatiquement** : les prises de contrôle et les échanges, quel que soit le joueur qui prend le permanent et pour combien de temps : Hellkite Tyrant, Zidane, Tantalus Thief, Treasure Nabber, Karona, False God, Stiltzkin, Moogle Merchant, Legerdemain, Contested Game Ball, Inniaz, the Gale Force. Moteur 268 (PR 1012).
+- **Correctif** : une capacité permanente donnée entre guillemets jusqu'à la fin du tour (« can't be blocked by more than one creature » de Full Steam Ahead, dernière capacité de Garruk, Savage Herald) est maintenant appliquée (PR 1012).
 - **82 cartes de plus jouées automatiquement** : les effets « aussi longtemps que » (contrôle, bonus, capacité donnée, créature qui ne se dégage pas) durent exactement le temps prévu : Sower of Temptation, Rubinia Soulsinger, Vedalken Shackles, Elite Spellbinder, Glamorous Outlaw, Obsidian Fireheart, The Phasing of Zhalfir, Citadel Siege. Moteur 267 (PR 1011).
 - **Correctif** : les effets qui comptent tes Kavus, Caribous et Lammasus les reconnaissent (PR 1011).
 - **92 cartes de plus jouées automatiquement** : types et couleurs ajoutés (« devient un Ange en plus de ses autres types ») et copies d'une carte de cimetière : Body Double, Echoing Deeps, Myth Realized, Life and Limb, Deep Freeze, Biotransference, Dan Lewis, Ragost, Vihaan. Moteur 266 (PR 1010).

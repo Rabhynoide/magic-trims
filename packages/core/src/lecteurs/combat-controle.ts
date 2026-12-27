@@ -30,6 +30,15 @@ export function lireCombatControle(c: Lecture): boolean {
         last.noSchemes = true;
         return true;
       }
+      // Final Fortune, Warrior's Oath : « At the beginning of that turn's end step, you lose the game. »
+      const fin = /^at the beginning of that turn's end step, (.+)$/i.exec(c.s);
+      if (fin && last.endStep === undefined) {
+        const corps = parseSpellEffects(`${fin[1]!.charAt(0).toUpperCase()}${fin[1]!.slice(1)}.`, c.cardName);
+        if (corps.unknown.length === 0 && corps.targets.length === 0 && corps.effects.length > 0) {
+          last.endStep = fin[1]!;
+          return true;
+        }
+      }
     }
   }
   // Tevesh Szat, Doom of Fools −10 : « Put all commanders from the command zone onto the battlefield under your control. »
@@ -65,6 +74,34 @@ export function lireCombatControle(c: Lecture): boolean {
       c.result.effects.push({ type: "playersMaySacrifice", who: "event", filter, count: count as number });
       for (const e of rest.effects) c.result.effects.push({ ...e, ifPaid: true });
       c.followUps.push(new RegExp(`^${nextText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
+      return true;
+    }
+  }
+  // Rakdos, Patron of Chaos : « target opponent may sacrifice two nonland, nontoken permanents of their choice. If they don't, you draw two cards. » :
+  // le joueur ciblé choisit à la résolution (`playersMaySacrifice`) ; la suite n'a lieu que s'il n'a pas sacrifié (`ifPaid: false`).
+  {
+    const may = /^target opponent may sacrifice (a|an|one|two|three) (.+?) of their choice$/i.exec(c.s);
+    const nextText = (c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").trim().replace(/\.$/, "");
+    const next = /^if they (?:don't|do not), (.+)$/i.exec(nextText);
+    const count = may ? amount(may[1]!.replace(/^an?$/i, "one")) : NaN;
+    const filter = may && typeof count === "number" ? parsePermanentFilter(count > 1 ? may[2]!.replace(/s$/i, "") : may[2]!) : null;
+    const rest = next && filter ? c.readAlone(next[1]!) : null;
+    if (filter && rest && rest.targets.length === 0 && rest.effects.length > 0) {
+      const t = c.target(playerTarget("target opponent"));
+      c.result.effects.push({ type: "playersMaySacrifice", who: { target: t }, filter, count: count as number });
+      for (const e of rest.effects) c.result.effects.push({ ...e, ifPaid: false });
+      c.followUps.push(new RegExp(`^${nextText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
+      return true;
+    }
+  }
+  // Faith's Shield : « you and each permanent you control gain protection from the color of your choice until end of turn » : un seul choix de couleur
+  // pour le joueur et ses permanents (`andYou`).
+  const protegeTout = /^you and (?:each|all) (permanents?) you control gains? (protection from the color of your choice until end of turn)$/i.exec(c.s);
+  if (protegeTout) {
+    const lu = parseSpellEffects(`Permanents you control gain ${protegeTout[2]!}.`, c.cardName);
+    const e = lu.effects[0];
+    if (lu.unknown.length === 0 && lu.effects.length === 1 && e?.type === "grantAll") {
+      c.result.effects.push({ ...e, andYou: true });
       return true;
     }
   }
@@ -248,6 +285,12 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] === "another " ? { another: true } : m[1] ? { upTo: true } : {}) }) });
     return true;
   }
+  // Cartouche of Strength : « When this Aura enters, you may have enchanted creature fight target creature an opponent controls. »
+  if ((m = /^(?:have (?:enchanted|equipped) creature fight|(?:enchanted|equipped) creature fights) (up to one )?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "fightSelf", attached: true, b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
   // Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » :
   // « it » en tête de la première phrase d'un déclencheur = la créature de l'événement.
   if ((m = /^(?:(?:you may )?have it fight|it fights) (up to one )?target (creature.*)$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && c.index === 0 && parsePermanentFilter(m[2]!)) {
@@ -328,6 +371,18 @@ export function lireCombatControle(c: Lecture): boolean {
     const filter = parsePermanentFilter(m[1]!.replace(/s$/, ""))!;
     result.effects.push({ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true, exactX: true }), each: true });
     return true;
+  }
+  // Angel of Serenity : « exile up to three other target creatures from the battlefield and/or creature cards from graveyards » : chaque cible est
+  // une créature du champ de bataille ou une carte de créature d'un cimetière (115.1, 601.2c) ; les cartes exilées restent liées à la source (607.2a).
+  if ((m = new RegExp(`^(?:you may )?exile up to ${NUM} (other )?target (creature)s from the battlefield and/or creature cards from graveyards$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const filter = parsePermanentFilter(m[3]!);
+    if (filter) {
+      for (let i = 0; i < (amount(m[1]!) as number); i++) {
+        const t = target({ label: "créature ou carte de créature d'un cimetière", permanent: filter, graveyard: { types: ["creature"], whose: "any" }, upTo: true, distinct: true, ...(m[2] ? { another: true } : {}) });
+        result.effects.push({ type: "exile", target: t });
+      }
+      return true;
+    }
   }
   if ((m = /^exile X target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Curse of the Swine : « Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token. »
@@ -420,6 +475,15 @@ export function lireCombatControle(c: Lecture): boolean {
       const i = target({ label: permanentLabel(filter), permanent: filter, another: true });
       result.effects.push({ type: "pumpTarget", target: i, power: 0, toughness: 0, keywords: [`toxic ${m[2]!}`, HEXPROOF_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE] });
       followUps.push(/^another target creature you control gains toxic \d+ and hexproof from that color until end of turn$/i, /^it can't be blocked by creatures of that color this turn$/i);
+      return true;
+    }
+  }
+  // The Black Gate : « Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player controls this turn. »
+  if (/^choose a player with the most life or tied for most life$/i.test(s) && (m = /^target (.+?) can't be blocked by creatures that player controls this turn\.?$/i.exec(nextSentences[0] ?? ""))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "unblockableByMostLife", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      followUps.push(/^target .+? can't be blocked by creatures that player controls this turn$/i);
       return true;
     }
   }
@@ -704,9 +768,15 @@ export function lireCombatControle(c: Lecture): boolean {
     return true;
   }
   // Not of This World… : « Return target permanent you own to your hand. » (le permanent est à toi : c'est la main de son propriétaire).
-  if ((m = /^return target (.+? you own) to your hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+  if ((m = /^return target (.+? you own) (?:from the battlefield )?to your hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter = parsePermanentFilter(m[1]!)!;
     result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
+    return true;
+  }
+  // Mistblade Shinobi : « return target creature that player controls to its owner's hand » (le joueur de l'événement, ici le joueur blessé).
+  if ((m = /^return target (.+?) that player controls to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, eventPlayer: true }) });
     return true;
   }
   if ((m = /^return target (.+?) to its owner's hand$/i.exec(s))) {

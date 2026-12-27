@@ -83,6 +83,30 @@ export const LINE_SYNONYMS: Synonym[] = [
     force: true,
   },
   {
+    // Chancellor of the Annex : « counter it unless that player pays » après un lancer de sort = le sort de l'événement.
+    id: "contre-le-sort-sauf-paiement",
+    example: "Whenever an opponent casts a spell, counter it unless that player pays {1}.",
+    from: /^(Whenever an? [^,]*?casts? an? [^,]*?spell, counter) it( unless that player pays .+)$/i,
+    to: "$1 that spell$2",
+    force: true,
+  },
+  {
+    // Portcullis : « two or more other creatures » (autres que la créature entrée, déjà sur le champ de bataille) = au moins trois créatures ; l'ancien texte « Return that card … when this artifact leaves the battlefield » = « until this artifact leaves the battlefield » (610.3).
+    id: "exile-jusqua-depart-de-la-source",
+    example: "Whenever a creature enters, if there are two or more other creatures on the battlefield, exile that creature. Return that card to the battlefield under its owner's control when this artifact leaves the battlefield.",
+    from: /^(Whenever a creature enters, if there are) two or more other (creatures on the battlefield, exile that creature)\. Return that card to the battlefield under its owner's control when this (artifact|permanent|enchantment|creature) leaves the battlefield\.$/i,
+    to: "$1 three or more $2 until this $3 leaves the battlefield.",
+    force: true,
+  },
+  {
+    // Les créatures qui attaquent forment le lot de l'événement : « each of those creatures » = chaque créature attaquante (508.1, relue à la résolution).
+    id: "attaque-chacune-de-ces-creatures",
+    example: "Whenever one or more creatures attack, this enchantment deals damage to each of those creatures equal to the number of attacking creatures.",
+    from: /^(Whenever one or more creatures attack, .+? deals damage) to each of those creatures( equal to the number of attacking creatures)\.$/i,
+    to: "$1 to each attacking creature$2.",
+    force: true,
+  },
+  {
     // « a player who controls more lands than you » : la condition porte sur le joueur blessé (603.4, revérifiée à la résolution).
     id: "blesse-joueur-plus-de-terrains",
     example: "When this creature deals combat damage to a player who controls more lands than you, return it to its owner's hand.",
@@ -125,6 +149,14 @@ export const LINE_SYNONYMS: Synonym[] = [
     example: "Whenever you play a card from exile, create a Treasure token.",
     from: /^((?:[A-Z][\w' ]+ — )?)Whenever you play a card from exile, (.+)$/,
     to: "$1Whenever you cast a spell from exile, $2\n$1Whenever you play a land from exile, $2",
+  },
+  {
+    // Sephiroth, One-Winged Angel : « you may sacrifice any number of other creatures. If you do, draw that many cards » = « sacrifice any number of other creatures, then draw that many cards » (zéro sacrifice : rien à piocher).
+    id: "sacrifier-n-importe-combien-puis-piocher",
+    example: "Whenever this creature attacks, you may sacrifice any number of other creatures. If you do, draw that many cards.",
+    from: /^(.+?), you may sacrifice any number of ((?:other )?[^.,]+?)\. If you do, draw that many cards\.?$/i,
+    to: "$1, sacrifice any number of $2, then draw that many cards.",
+    force: true,
   },
   {
     // Frenzied Fugue : « When this Aura enters and at the beginning of your upkeep, X » : deux déclencheurs (603.2).
@@ -181,11 +213,17 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "sacrifie-un-autre-de-son-choix", example: "If you control six or more lands, each opponent sacrifices another creature of their choice.", from: /\b(each (?:opponent|player) sacrifices) another (creature|land|permanent) of their choice(\.?)$/i, to: "$1 a $2 of their choice$3" },
   // Scrap Trawler : « return to your hand target artifact card in your graveyard with lesser mana value » = « return target … card with lesser mana value from your graveyard to your hand ».
   { id: "main-cible-du-cimetiere", example: "Return to your hand target artifact card in your graveyard with lesser mana value.", from: /^return to your hand (target [^.,]+? card) in your graveyard( with lesser mana value)?(\.?)$/i, to: "Return $1$2 from your graveyard to your hand$3" },
+  // Agadeem's Awakening : « Return from your graveyard to the battlefield any number of target creature cards … » = « Return any number of target creature cards … from your graveyard to the battlefield ».
+  { id: "du-cimetiere-au-champ-cibles", example: "Return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less.", from: /^return from your graveyard to the (battlefield) ((?:any number of|up to \w+|\w+) target [^.]+?)(\.?)$/i, to: "Return $2 from your graveyard to the $1$3" },
   // Squirming Emergence : « Return to the battlefield target nonland permanent card in your graveyard with mana value … » = « Return target … card with mana value … from your graveyard to the battlefield ».
   { id: "champ-cible-du-cimetiere", example: "Return to the battlefield target nonland permanent card in your graveyard with mana value less than or equal to the number of permanent cards in your graveyard.", from: /^(?:Fathomless descent — )?return to the battlefield (target [^.,]+? card) in your graveyard( with [^.,]+?)?(\.?)$/i, to: "Return $1$2 from your graveyard to the battlefield$3" },
   // Blood Money : « For each nontoken creature destroyed this way, you create a tapped Treasure token. » = « Create a tapped Treasure token for each … ».
   // Kaya, Orzhov Usurper : « You gain 2 life if at least one creature card was exiled this way » = « If a creature card was exiled this way, you gain 2 life ».
   { id: "si-au-moins-une-carte-ainsi", example: "You gain 2 life if at least one creature card was exiled this way.", from: /^(.+?) if at least one (.+? (?:was|were|is|are) (?:exiled|destroyed|sacrificed|discarded|milled)(?: from (?:their|your|its owner's) (?:hand|graveyard|library))? this way)\.?$/i, to: "If one or more $2, $1" },
+  // Temur Battle Rage : « That creature also gains trample until end of turn if you control … » = « If you control …, that creature gains trample until end of turn ».
+  { id: "gagne-aussi-si-tu-controles", example: "Target creature gains double strike until end of turn. That creature also gains trample until end of turn if you control a creature with power 4 or greater.", from: /^(?:[A-Z][a-z]+ — )?((?:that creature|it) (?:also )?(?:gains|gets) [^,.;"]+? until end of turn) (if you control [^,.;"]+?)(\.?)$/i, to: "$2, $1$3" },
+  // Blitzball Stadium : « Until end of turn, target creature gains "…" and it can't be blocked this turn. » = deux phrases sur la même cible.
+  { id: "gagne-capacite-et-imblocable", example: "Until end of turn, target creature gains \"Whenever this creature deals combat damage to a player, draw a card\" and it can't be blocked this turn.", from: /^(until end of turn, target [^"]+? gains "[^"]+")(?:,)? and (?:it|that creature) (can't be blocked this turn)(\.?)$/i, to: "$1. It $2$3" },
   // Soul-Shackled Zombie : « If at least one creature card was exiled this way, each opponent loses 2 life … » = « If a creature card was exiled this way, … ».
   { id: "si-au-moins-une-carte-ainsi-en-tete", example: "If at least one creature card was exiled this way, each opponent loses 2 life and you gain 2 life.", from: /^If at least one (.+? (?:was|were|is|are) (?:exiled|destroyed|sacrificed|discarded)(?: from (?:their|your|its owner's) (?:hand|graveyard|library))? this way), (.+)$/i, to: "If one or more $1, $2" },
   // Forget : « … draws as many cards as they discarded this way » = « … draws a card for each card discarded this way ».

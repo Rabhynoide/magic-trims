@@ -119,7 +119,7 @@ function parseSubjectBase(text: string): Subject | null {
 }
 
 /** « Blood token », « Clue tokens you control » : un jeton désigné par son sous-type d'artefact. */
-function jetonNomme(text: string): PermanentFilter | null {
+export function jetonNomme(text: string): PermanentFilter | null {
   const m = /^(Treasure|Food|Clue|Blood|Gold|Map|Powerstone|Junk|Incubator|Lander|Mutagen|Shard) tokens?( you control)?$/.exec(text.trim());
   return m ? { types: [], notTypes: [], subtype: m[1]!, token: true, ...(m[2] ? { controller: "you" as const } : {}) } : null;
 }

@@ -24,6 +24,8 @@ export interface BrancheCarte {
   motsCles?: string[];
   /** Kinship : « shares a creature type with ~ » ; `event` : avec la créature de l'événement (Heirloom Blade). */
   typeCreature?: "self" | "event";
+  /** Kasmina, Enigma Sage : « that shares a color with this planeswalker » (105.4 : au moins une couleur en commun) ; `event` : avec l'objet de l'événement. */
+  couleurCommune?: "self" | "event";
   /** « shares a card type with that permanent » (Amareth). */
   typeCarte?: "event";
   /** « a card named X » (ou « X or Y ») ; « ~ » : le nom de la source. `sansNom` : « not named ~ ». */
@@ -39,6 +41,8 @@ export interface BrancheCarte {
   sansCapacite?: true;
   /** « with mana value 4 or 5 » : l'une de ces valeurs. */
   mvParmi?: number[];
+  /** Gyruda, Doom of Depths : « with an even mana value » (zéro est pair). */
+  mvParite?: "pair" | "impair";
   /** « with power or toughness 6 or greater » (Rootless Yew). */
   forceOuEndurance?: BorneMv;
   /** « an Aura card that could enchant that creature » : l'hôte. */
@@ -111,7 +115,9 @@ export type EffectPart9 =
       /** « a random creature card » (Getaway Barrel). */
       random?: true;
       /** « puts it onto the battlefield » : c'est le propriétaire de la bibliothèque qui choisit (Gate to the Aether). */
-      chooser?: "owner";
+      chooser?: "owner" | /** Intuition, Gifts Ungiven : « target opponent / an opponent chooses one of them » : ce joueur choisit parmi les cartes de l'autre. */ { joueur: Who };
+      /** Les cartes choisies par l'adversaire iront dans la main ou sur le champ de bataille : l'option recommandée est la moins chère (sinon, la plus chère). */
+      moinsChere?: true;
       /** « with a finality counter on it » ; `counterCount` : « with seven charge counters on it ». */
       counter?: string;
       counterCount?: number;
@@ -146,5 +152,17 @@ export type EffectPart9 =
   | { type: "devientBloquee"; target?: number; filter?: PermanentFilter }
   /** Elder Land Wurm : « it loses defender » : la créature de l'événement, sinon la source. */
   | { type: "perdMotsCles"; keywords: string[] }
-  /** Aisling Leprechaun : « that creature becomes green » (couche 5). */
-  | { type: "changerCouleur"; filter: PermanentFilter; colors: string[] };
+  /**
+   * Spry and Mighty : « Choose exactly two creatures you control. » ; Ultimate Magic: Meteor : « For each opponent, choose an artifact or land that player
+   * controls. » (`parAdversaire`) : le contrôleur choisit sans cibler, à la résolution (608.2d) ; moins de `count` permanents possibles : aucun choix.
+   * Les phrases suivantes les désignent par `PermanentFilter.objets` « choisis ».
+   */
+  | { type: "unblockableByMostLife"; /** The Black Gate : la cible ne peut pas être bloquée par les créatures d'un joueur choisi parmi ceux qui ont le plus de PV. */ target: number }
+  | { type: "choisirPermanents"; filter: PermanentFilter; count: number; parAdversaire?: true; /** Mount Doom : parmi les permanents de tous les joueurs, « jusqu'à » `count`. */ tous?: true }
+  /** Pako : « exile the top card of each player's library and put a fetch counter on each of them » : des marqueurs sur les cartes que l'effet précédent vient d'exiler. */
+  | { type: "counterExiled"; kind: string; count: number }
+  /**
+   * Aisling Leprechaun : « that creature becomes green » (couche 5) : un groupe (`filter`), une cible, ou la source (`soi`). Tam : « becomes all colors » ;
+   * `auChoix` : « becomes the color of your choice », choisie à la résolution (608.2d).
+   */
+  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true; colors: string[] };

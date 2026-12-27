@@ -73,7 +73,7 @@ export function damageTarget(text: string): TargetSpec | null {
 }
 
 /** Jetons prédéfinis (111.10) que le moteur sait créer : leur définition est dans `NAMED_TOKENS` (reducer.ts). */
-export const NAMED_TOKEN_RE = "Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard";
+export const NAMED_TOKEN_RE = "Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard|Heartwood";
 
 /** Mots-clés simples qu'une phrase « It has … » peut ajouter à un jeton qui vient d'être créé. */
 const TOKEN_KEYWORD = "flying|first strike|double strike|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|trample|vigilance|defender|flash";

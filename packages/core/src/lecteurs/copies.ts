@@ -281,6 +281,16 @@ export function lireCopies(c: Lecture): boolean {
     result.effects.push({ type: "copyExiledForOthers" });
     return true;
   }
+  // Scroll Rack : « Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order. »
+  if (
+    /^exile any number of cards from your hand face down$/i.test(s) &&
+    /^put that many cards from the top of your library into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^then look at the exiled cards and put them on top of your library in any order\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+  ) {
+    result.effects.push({ type: "handSwapTop" });
+    followUps.push(/^put that many cards from the top of your library into your hand$/i, /^then look at the exiled cards and put them on top of your library in any order$/i);
+    return true;
+  }
   // Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. »
   if ((m = new RegExp(`^put any number of cards from your hand on the bottom of your library, then draw that many cards plus ${NUM}$`, "i").exec(s))) {
     result.effects.push({ type: "handToBottomDraw", plus: amount(m[1]!) as number });

@@ -1,7 +1,7 @@
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
-import { lifeSharers, poisonSharers, turnDriverId } from "./modes.js";
+import { lifeSharers, turnDriverId } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, specAt, cibleAuRang, rangCible, rangerCibles, rangsValides, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
 import { stackTrigger } from "./triggers.js";
@@ -16,10 +16,10 @@ import { ActionError, type Handler } from "./reducer-types.js";
 import { annoncerDes, cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
-import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
+import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
-import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
+import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, modesVisentJoueursDifferents, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
 import { activateAbility } from "./reducer-activation.js";
 import { choisirFletrie, choisirMaitriseEau, choisirPreuves, exilerPreuves, fletrir, peutMaitriserEau, peutRassemblerPreuves } from "./reducer-mots-cles-cout.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
@@ -27,7 +27,7 @@ import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-eff
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
-export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
+export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
 
 
   revealCards(g, actor, { cardIds, to }) {
@@ -45,25 +45,6 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     const what = to === "all" ? names.join(", ") : plural(names.length, "carte");
     log(g, actor.id, `${actor.name} révèle ${what} ${audience}.`);
     announceReveal(g, actor.id, cardIds, targets);
-  },
-
-  adjustCommanderDamage(g, actor, { playerId, commanderId, delta, affectLife }) {
-    getPlayer(g, playerId);
-    const commander = getCard(g, commanderId);
-    if (!commander.isCommander) throw new ActionError("Cette carte n'est pas un commandant.");
-    const sharers = lifeSharers(g, playerId);
-    const total = Math.max(0, (g.players[playerId]!.commanderDamage[commanderId] ?? 0) + delta);
-    const counted = new Set(poisonSharers(g, playerId).map((p) => p.id));
-    for (const p of sharers) {
-      if (counted.has(p.id)) p.commanderDamage[commanderId] = total;
-      if (affectLife ?? true) p.life -= delta;
-    }
-    const verb = sharers.length > 1 ? (delta >= 0 ? "subissent" : "retirent") : delta >= 0 ? "subit" : "retire";
-    log(
-      g,
-      actor.id,
-      `${names(sharers)} ${verb} ${Math.abs(delta)} blessures de ${cardName(g, commander)} (total ${total}/${g.settings.commanderDamageLimit}).`,
-    );
   },
 
   nextStep(g, actor, { to }) {
@@ -158,6 +139,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (!exchangePairLegal(g, effects, (i) => [cibleAuRang(targets, i)].filter((t) => t !== undefined))) throw new ActionError("Ces deux cibles ne respectent pas la condition de l'échange.");
     card.targets = targets.map((t) => ({ ...t }));
     delete ability.needsTargets;
+    delete ability.nombresDeCibles;
     emitTargeted(g, card);
     if (ability.announceOnTargets) {
       delete ability.announceOnTargets;
@@ -264,7 +246,8 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
           // Maîtrise de l'eau (701.67a) : les permanents engagés d'abord, le reste en mana.
           if (u.waterbend && !peutMaitriserEau(g, actor, u.mana)) throw new ActionError("Tu n'as pas assez de mana, d'artefacts et de créatures pour payer ce coût.");
           const engages = u.waterbend ? choisirMaitriseEau(g, actor, u.mana, ability.sourceName) : [];
-          const paid = payMana(g, actor, u.mana.repeat(age), x, -engages.length, undefined, "payer ce coût");
+          const aPayer = unlessManaCost(g, ability.sourceId, u);
+          const paid = aPayer ? payMana(g, actor, aPayer.repeat(age), x, -engages.length, undefined, "payer ce coût") : { spent: [] as never[] };
           log(g, actor.id, `${actor.name} paie ${[paid.spent.length > 0 ? formatMana(paid.spent) : "", engages.length > 0 ? `en engageant ${engages.map((c) => cardName(g, c)).join(", ")}` : ""].filter(Boolean).join(", ") || "rien"}.`);
         }
         if (u.blight) {
@@ -499,6 +482,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (card.ability && card.modes.atStack) {
       const possible = legalModes(g, card);
       if (chosen.some((i) => !possible.includes(i) && !modesAlreadyChosen(g, g.cards[card.ability!.sourceId], spec).includes(i))) throw new ActionError("Ce mode n'a aucune cible légale : il ne peut pas être choisi.");
+      if (!modesVisentJoueursDifferents(g, card, chosen)) throw new ActionError("Chaque mode doit viser un joueur différent : choisis moins de modes.");
     }
     if (spec.exclusive && card.ability) {
       let source = g.cards[card.ability.sourceId];

@@ -6,7 +6,9 @@ import { parseGraveyardReturn } from "./effects-graveyard.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { quantityOf } from "./effects-variable.js";
+import { perPlayerCount } from "./effects-subject.js";
 import { knownKeyword } from "./effects-support.js";
+import { jetonNomme } from "./trigger-pieces.js";
 import { type Amount, type Effect, type ExchangeRelation, type PermanentFilter, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 /** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
 let triggerTextReadable: ((text: string) => boolean) | undefined;
@@ -183,6 +185,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const filter = parsePermanentFilter("creature");
     if (filter) return Array.from({ length: n }, () => ({ type: "counterTarget" as const, target: target({ label: "autre créature", permanent: filter, another: true, upTo: true, distinct: true }), kind: "+1/+1", count: 1 }));
   }
+  // Blitzball Stadium : « support X » : de zéro à X autres créatures, X choisi au lancement (107.3m).
+  if (/^support X$/i.test(s)) {
+    const filter = parsePermanentFilter("creature");
+    if (filter) return [{ type: "counterTarget", target: target({ label: "autre créature", permanent: filter, another: true, anyNumber: true, distinct: true, maxX: true }), kind: "+1/+1", count: 1, each: true }];
+  }
   // Adapter N (701.46) : Zegana, Utopian Speaker.
   if ((m = /^(?:then )?adapt (\d+)$/i.exec(s))) return [{ type: "adapt", count: parseInt(m[1]!, 10) }];
   // Endurer N (701.63) : « ~ endures 2 », « it endures 1 » (Warden of the Grove : le permanent de l'événement).
@@ -201,6 +208,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const w = m[1]!.toLowerCase();
     const who: Who = w === "your" ? "you" : w.startsWith("each") ? "all" : w === "that player's" ? "event" : w === "defending player's" ? "defending" : { target: target(playerTarget(w.replace(/'s$/, ""))) };
     return [{ type: "setLife", who, value: amount(m[2]!) }];
+  }
+  // Biorhythm : « Each player's life total becomes the number of creatures they control. » (valeur propre à chaque joueur, 119.5).
+  if ((m = /^each player's life total becomes (the number of .+ (?:they|that player) controls?)$/i.exec(s))) {
+    const value = perPlayerCount(m[1]!);
+    if (value) return [{ type: "setLife", who: "all", value }];
   }
   // Mortal Flesh Is Weak : « each opponent's life total becomes the lowest life total among your opponents » (valeur relevée une fois, 119.5).
   if ((m = /^each opponent's life total becomes (the (?:lowest|highest) life total among your opponents)$/i.exec(s))) {
@@ -258,7 +270,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Rancor : « return it to its owner's hand » (la carte de l'événement, là où l'événement l'a mise).
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Undying Beast, Dark Revenant : « When this creature dies, put it on top of its owner's library. »
-  if (/^put it on top of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
+  // Mortuary : « Whenever a creature is put into your graveyard from the battlefield, put that card on top of your library. » (sa carte, donc sa bibliothèque).
+  if (/^put (?:it|that card) on top of (?:its owner's|your) library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
   // Murderous Rider : « When this creature dies, put it on the bottom of its owner's library. »
   if (/^put it on the bottom of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true, libraryBottom: true }];
   // God-Eternal Oketra, Bontu : « you may put it into its owner's library third from the top ».
@@ -281,6 +294,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Phyrexian Negator : « sacrifice that many permanents » ; Barrowgoyf, Eivor : « you (may) mill that many cards ».
   if (/^sacrifice that many permanents$/i.test(s)) return [{ type: "sacrificeMany", who: "you", count: 0, countEvent: true, filter: { types: [], notTypes: [], controller: "you" } }];
   if (/^you mill that many cards$/i.test(s)) return [{ type: "mill", who: "you", count: "event" }];
+  // Angel of Destiny : « you and that player each gain that much life ».
+  if ((m = /^you and (that player|they) each (gain|lose) that much life$/i.exec(s))) {
+    const gain = m[2]!.toLowerCase() === "gain";
+    return [{ type: "life", who: "you", amount: gain ? "event" : neg("event") }, { type: "life", who: "event", amount: gain ? "event" : neg("event") }];
+  }
   // Brique « joueur de la phrase + autant que l'événement » : « each opponent gains that much life » (Grollub), « target player mills that many cards » (Towering-Wave Mystic),
   // « that player discards that many cards » (Needle Specter), « that creature's controller loses that much life » (Flayed Nim) ; le nombre est la quantité de l'événement.
   if ((m = /^(that player|that opponent|they|each opponent|each player|target player|target opponent|(?:its|that creature's|that permanent's) controller) (gains|loses|mills|discards|draws|exiles) that (much|many)(?: (life|cards?|cards from the top of their library))?$/i.exec(s))) {
@@ -510,6 +528,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^sacrifice ~ at end of combat$/i.test(s)) return [{ type: "sacrificeSelfAtEndOfCombat" }];
   if (/^sacrifice (?:~|it) unless it escaped$/i.test(s)) return [{ type: "sacrificeSelf", ifEscaped: false }];
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
+  // The Soul Stone : « Harness ~. » (701.64a).
+  if (/^harness (?:~|this \w+)$/i.test(s)) return [{ type: "harness" }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];
   // Ultimate Nullification : « Exile all creatures and graveyards. » ; le sort va ensuite au fond de la bibliothèque.
@@ -704,7 +724,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
   if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];
   // Ojer Pakpatiq : « return it to the battlefield tapped and transformed under its owner's control with three time counters on it ».
-  if ((m = /^(?:return|put) (?:it|that card) (?:to|onto) the battlefield( tapped)?( and transformed| transformed)?(?: under (your|its owner's) control)?(?: with (an?|one|two|three|four|five) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
+  if ((m = /^(?:return|put) (?:it|that card) (?:to|onto) the battlefield( tapped)?( and transformed| transformed)?(?: under (your|its owner's) control)?(?: with (an?|one|two|three|four|five) (?:additional )?(\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
     const count = m[4] ? (/^an?$/i.test(m[4]) ? 1 : NUMBER_WORDS[m[4].toLowerCase()]!) : 0;
     return [{ type: "returnEventCard", tapped: !!m[1], owner: !m[3] || /owner/i.test(m[3]), ...(m[2] ? { transformed: true } : {}), ...(m[5] ? { counters: { kind: m[5].toLowerCase(), count } } : {}) }];
   }
@@ -793,6 +813,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^you lose the game$/i.test(s)) return [{ type: "loseGame" }];
   if (/^that player loses the game$/i.test(s)) return [{ type: "loseGame", who: "event" }];
+  // Angel of Destiny : « each player this creature attacked this turn loses the game ».
+  if (/^each player (?:~|this creature) attacked this turn loses the game$/i.test(s)) return [{ type: "loseGame", who: "attackedBySource" }];
+  if (/^each opponent loses the game$/i.test(s)) return [{ type: "loseGame", who: "opponents" }];
   const lose = /^(?:then )?if there are (\w+) or more (artifact|creature|land|instant|sorcery|enchantment) cards in your graveyard, target (opponent|player) loses the game$/i.exec(s);
   const loseN = lose ? (lose[1]!.toLowerCase() === "fifteen" ? 15 : NUMBER_WORDS[lose[1]!.toLowerCase()]) : undefined;
   if (lose && loseN) {
@@ -958,13 +981,19 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Tergrid's Shadow, Ruthless Winnower ; Tribute to the Wild : « Each opponent sacrifices an artifact or enchantment of their choice. » : lu par effects-subject.ts.
   if (/^regenerate ~$/i.test(s)) return [{ type: "regenerate" }];
+  // Wrap in Vigor : « Regenerate each creature you control. »
+  if ((m = /^regenerate (?:each|all) (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) return [{ type: "regenerate", filter }];
+  }
   // Ezuri, Renegade Leader : « Regenerate another target Elf. »
   if ((m = /^regenerate (another )?target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) return [{ type: "regenerate", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) }];
   }
   if ((m = /^sacrifice (?:a|an) (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
+    // The Cabbage Merchant : « sacrifice a Food token » (un jeton désigné par son sous-type d'artefact).
+    const filter = parsePermanentFilter(m[1]!) ?? jetonNomme(m[1]!);
     if (filter) return [{ type: "sacrifice", filter: { ...filter, controller: "you" } }];
   }
   // Hercules : « put that many +1/+1 counters on him » (la quantité de l'événement : les blessures subies).

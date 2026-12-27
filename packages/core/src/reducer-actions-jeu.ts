@@ -4,7 +4,7 @@ import { formatMana } from "./mana.js";
 import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions, applyColoredReductions } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
-import { checkChosenType, payLife, sacrificePermanent, untap } from "./reducer-permanents.js";
+import { offerIgnoreMostPermanents, checkChosenType, payLife, sacrificePermanent, untap } from "./reducer-permanents.js";
 import { askReplacementChoice } from "./replacement.js";
 import { discardedThisTurn, hasPlainMayhem } from "./statics-cout-mot-cle.js";
 import { matchesPermanent } from "./effects-match.js";
@@ -40,6 +40,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (actor.landsPlayed >= landPlaysAllowed(g, actor.id)) {
       throw new ActionError(actor.landsPlayed > 1 ? `Tu as déjà joué ${actor.landsPlayed} terrains ce tour.` : "Tu as déjà joué un terrain ce tour.");
     }
+    offerIgnoreMostPermanents(g, actor.id, "land");
     if (cantPlayLands(g, actor.id)) throw new ActionError("Un de tes permanents t'empêche de jouer des terrains.");
     const what = chooseTypeOf(g.cardData[card.cardId], faceIndex);
     const chosen = what ? checkChosenType(what, chosenType, chooseOptionsOf(g.cardData[card.cardId], faceIndex)) : undefined;
@@ -143,6 +144,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     // Un sort de créature face cachée : à la vitesse d'un rituel (702.37c).
     assertSorceryTiming(g, actor, "lancer ce sort");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
+    offerIgnoreMostPermanents(g, actor.id, "Creature");
     const restriction = castRestriction(g, actor.id, "Creature", castThisTurn);
     if (restriction) throw new ActionError(restriction);
     if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");

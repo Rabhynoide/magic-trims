@@ -11,7 +11,7 @@ import { applyActionWith, type ActionResult } from "../src/reducer.js";
 import type { GameState } from "../src/types.js";
 import { counterKey, counterLabel } from "../src/counters.js";
 import { editCardOf } from "../src/etat-copie.js";
-import { lifeSharers } from "../src/modes.js";
+import { lifeSharers, poisonSharers } from "../src/modes.js";
 import { MANA_LABELS, formatMana, isManaType } from "../src/mana.js";
 import { nextTimestamp } from "../src/layers.js";
 import { PUBLIC_ZONES, type CardInstance, type CardInstanceId, type PlayerId, type Zone } from "../src/types.js";
@@ -31,6 +31,7 @@ export type PrepAction =
   | { type: "attach"; cardId: CardInstanceId; targetId: CardInstanceId | null }
   | { type: "adjustLife"; playerId: PlayerId; delta: number }
   | { type: "adjustPoison"; playerId: PlayerId; delta: number }
+  | { type: "adjustCommanderDamage"; playerId: PlayerId; commanderId: CardInstanceId; delta: number; /** Retire aussi les points de vie (vrai par défaut). */ affectLife?: boolean }
   | { type: "setMonarch"; playerId: PlayerId | null };
 
 type PrepMoveCard = {
@@ -191,6 +192,25 @@ const prepHandlers: { [T in PrepAction["type"]]: Prep<T> } = {
     for (const p of sharers) p.poison = Math.max(0, p.poison + delta);
     const total = sharers[0]!.poison;
     log(g, actor.id, `${names(sharers)} ${sharers.length > 1 ? "ont" : "a"} ${plural(total, "marqueur poison", "marqueurs poison")}.`);
+  },
+
+  adjustCommanderDamage(g, actor, { playerId, commanderId, delta, affectLife }) {
+    getPlayer(g, playerId);
+    const commander = getCard(g, commanderId);
+    if (!commander.isCommander) throw new ActionError("Cette carte n'est pas un commandant.");
+    const sharers = lifeSharers(g, playerId);
+    const total = Math.max(0, (g.players[playerId]!.commanderDamage[commanderId] ?? 0) + delta);
+    const counted = new Set(poisonSharers(g, playerId).map((p) => p.id));
+    for (const p of sharers) {
+      if (counted.has(p.id)) p.commanderDamage[commanderId] = total;
+      if (affectLife ?? true) p.life -= delta;
+    }
+    const verb = sharers.length > 1 ? (delta >= 0 ? "subissent" : "retirent") : delta >= 0 ? "subit" : "retire";
+    log(
+      g,
+      actor.id,
+      `${names(sharers)} ${verb} ${Math.abs(delta)} blessures de ${cardName(g, commander)} (total ${total}/${g.settings.commanderDamageLimit}).`,
+    );
   },
 };
 
