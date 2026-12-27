@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Connexion Discord : l’écran Discord s’affiche à chaque connexion pour pouvoir changer de compte, et le message de refus montre le nom d’utilisateur Discord utilisé (PR 1016).
+- Serveur maison : le journal indique pourquoi une connexion Discord est refusée (PR 1016).
+- Campagne : une carte achetée à l'unité ne peut plus être payée deux fois depuis sa fiche, le booster acheté est toujours celui de l'édition montrée, et l'achat d'un préconstruit demande une confirmation (PR 1014)
 - La CI coupe ses tests en 2 parties parallèles (plus rapide) et saute les tests pour une PR d'images seules (PR 1013).
 - **96 cartes de plus jouées automatiquement** : les prises de contrôle et les échanges, quel que soit le joueur qui prend le permanent et pour combien de temps : Hellkite Tyrant, Zidane, Tantalus Thief, Treasure Nabber, Karona, False God, Stiltzkin, Moogle Merchant, Legerdemain, Contested Game Ball, Inniaz, the Gale Force. Moteur 268 (PR 1012).
 - **Correctif** : une capacité permanente donnée entre guillemets jusqu'à la fin du tour (« can't be blocked by more than one creature » de Full Steam Ahead, dernière capacité de Garruk, Savage Herald) est maintenant appliquée (PR 1012).
