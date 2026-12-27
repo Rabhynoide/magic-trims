@@ -755,6 +755,11 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
     if (filter && kws && kws.keywords.length > 0 && !kws.addTypes && !kws.perCount) return { kind: "anthem", filters: [filter], keywords: kws.keywords, power: kws.power, toughness: kws.toughness, grantText: [`Ward ${kwWard[2]!}`] };
   }
+  // Kasmina, Enigma Sage : « Each other planeswalker you control has the loyalty abilities of ~. »
+  if (/^ha(?:s|ve) the loyalty abilities of (?:~|this planeswalker)$/i.test(m[2]!)) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (filter) return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, loyautesDeSource: true };
+  }
   const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
   if (text) {
     const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));

@@ -132,8 +132,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "grantTrigger": {
       for (const c of effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]) {
         if (!c || c.zone !== "battlefield") continue;
-        grantAbilityText(g, c, effect.text);
-        log(g, null, `${cardName(g, c)} gagne « ${effect.text} » jusqu'à la fin du tour.`);
+        grantAbilityText(g, c, effect.text, effect.forever ? { type: "forever" } : undefined);
+        log(g, null, `${cardName(g, c)} gagne « ${effect.text} »${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
       }
       break;
     }

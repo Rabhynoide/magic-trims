@@ -404,7 +404,7 @@ export function extraDiceFor(g: GameState, playerId: PlayerId): number {
 
 
 /** Les cartes de la bibliothèque de `ownerId` que ce joueur peut regarder en y cherchant ; `null` s'il ne peut pas chercher (Mindlock Orb, Shadow of Doubt). */
-export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId): CardInstanceId[] | null {
+export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId, /** Le contrôleur du sort ou de la capacité qui fait chercher (le chercheur par défaut ; `null` : pas de cause à juger, Ashiok ne s'applique pas). */ causedBy?: PlayerId | null): CardInstanceId[] | null {
   if (g.noSearchTurn === g.turn.number) return null;
   let library = g.players[ownerId]!.zones.library;
   for (const pid of g.turnOrder) {
@@ -414,6 +414,9 @@ export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId
       const c = g.cards[id]!;
       if (c.faceDown) continue;
       if (staticsOfKind(g, c, "cantSearch").some((s) => s.kind === "cantSearch" && (adverse || s.who === "all"))) return null;
+      // Ashiok, Dream Render : un sort ou une capacité d'un adversaire ne peut pas faire chercher son propre contrôleur.
+      const cause = causedBy === undefined ? searcherId : causedBy;
+      if (adverse && cause === searcherId && staticsOfKind(g, c, "cantSearchCaused").length > 0) return null;
       if (adverse) for (const s of staticsOfKind(g, c, "searchOnlyTop")) if (s.kind === "searchOnlyTop") library = library.slice(0, s.count);
     }
   }

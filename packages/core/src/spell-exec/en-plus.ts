@@ -31,7 +31,8 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
   const forever = effect.duration === "forever";
   const duration: ContinuousEffect["duration"] = effect.marqueur ? { type: "marqueur", counter: effect.marqueur } : forever ? { type: "forever" } : effect.duration ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" };
   const ajoute = (layer: ContinuousEffect["layer"], mod: ContinuousEffect["mod"]) => addContinuousEffect(g, { layer, duration, affected, mod });
-  if (forme.types || forme.legendary) ajoute(4, { kind: "addCardTypes", types: forme.types ?? [], ...(forme.legendary ? { supertypes: ["Legendary"] } : {}) });
+  if (forme.remplace) ajoute(4, { kind: "setCardTypes", types: forme.types ?? [] });
+  else if (forme.types || forme.legendary) ajoute(4, { kind: "addCardTypes", types: forme.types ?? [], ...(forme.legendary ? { supertypes: ["Legendary"] } : {}) });
   if (forme.subtypes) ajoute(4, { kind: "addSubtypes", subtypes: forme.subtypes });
   if (forme.addColors) ajoute(5, { kind: "addColors", colors: forme.addColors });
   if (forme.setColors) ajoute(5, { kind: "setColors", colors: forme.setColors });
@@ -69,6 +70,6 @@ export function applyEnPlusEffect(c: EffectContext, effect: Effect): boolean {
   }
   const quoi = [...(forme.legendary ? ["légendaire"] : []), ...(forme.types ?? []).map((t) => TYPES[t] ?? t), ...(forme.subtypes ?? []), ...(forme.addColors ?? forme.setColors ?? []).map((k) => COULEURS[k] ?? k), ...(forme.setColors?.length === 0 ? ["incolore"] : [])].join(" ");
   const jusqua = effect.marqueur ? ` tant qu'il porte un marqueur ${effect.marqueur}` : forever ? "" : effect.duration ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour";
-  log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${list.length > 1 ? "deviennent" : "devient"} ${quoi}${stats} en plus de ses autres types${jusqua}.`);
+  log(g, null, `${list.map((x) => cardName(g, x)).join(", ")} ${list.length > 1 ? "deviennent" : "devient"} ${quoi}${stats} ${forme.remplace ? " et perd tous ses autres types et capacités" : " en plus de ses autres types"}${jusqua}.`);
   return true;
 }

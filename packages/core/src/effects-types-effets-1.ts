@@ -181,7 +181,7 @@ export type EffectPart1 =
    * Replicating Ring : « create eight colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of any color." » :
    * un jeton d'artefact (non créature) défini par son nom et son texte ; `snow` : supertype neige.
    */
-  | { type: "customArtifactToken"; name: string; count: Amount; text: string; snow?: boolean; /** Roxanne : « create a tapped … token » */ tapped?: boolean }
+  | { type: "customArtifactToken"; name: string; count: Amount; text: string; snow?: boolean; /** Roxanne : « create a tapped … token » */ tapped?: boolean; /** Tamiyo's Notebook : « a legendary colorless Book artifact token ». */ legendary?: boolean; subtype?: string }
   | { type: "playFromGraveyard"; target: number }
   /** Jorn (Kaldring) : « You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped » (permission jusqu'à la fin du tour, coût normal ; `tapped` : arrive engagé). */
   | { type: "playFromGraveyardTurn"; target: number; tapped?: boolean }

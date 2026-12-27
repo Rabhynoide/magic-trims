@@ -10,7 +10,7 @@ import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
+import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -437,6 +437,12 @@ export function activateAbility(
       avecPoseur(actor.id, () => addCounters(g, card, "loyalty", delta), true);
       card = editCard(g, cardId);
     } else setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + delta);
+    // Carth the Lion : un coût supplémentaire « [+1] » : des marqueurs de loyauté en plus (ils passent par les remplacements, 122.6).
+    const extra = loyaltyExtraCost(g, actor.id);
+    if (extra > 0 && !countersForbiddenOn(g, card)) {
+      avecPoseur(actor.id, () => addCounters(g, card, "loyalty", extra), true);
+      card = editCard(g, cardId);
+    }
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count);

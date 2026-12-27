@@ -17,6 +17,7 @@ import { objetDe, type Objet } from "./types-creature.js";
 type EnPlus = Extract<Effect, { type: "devientEnPlus" }>;
 type Sujet = Omit<Objet, "sur"> & Pick<EnPlus, "sur" | "sauf">;
 
+const RE_PERD_AUTRES_TYPES = /,? and loses all other card types(?: and abilities)?$/i;
 const RE_PRONOM = /^(?:it|he|she|they|that (?:creature|permanent|land|artifact|card)|those (?:creatures|permanents|lands|cards)|each of (?:them|those (?:creatures|permanents|cards))|the creature)$/i;
 /** Une phrase qui met des cartes sur le champ de bataille : le pronom qui suit les désigne. */
 const RE_ARRIVEE = /\b(?:return|returns|put|puts)\b[^"]*\b(?:to|onto) the battlefield\b/i;
@@ -55,8 +56,10 @@ export function lireEnPlus(autres: () => readonly Lecteur[]): Lecteur {
   return (c) => {
     // Sorin, Vampire Lord : « Until end of turn, each Vampire you control gains "{T}: Gain control of target creature." » : une capacité donnée, sans autre changement.
     const capacite = !RE_EN_PLUS.test(c.s) && /\bgains? (?:[a-z ,]+ and )?"[^"]+"/.test(c.s);
-    if (!capacite && !RE_EN_PLUS.test(c.s)) return false;
-    let s = c.s;
+    // « becomes a Treasure artifact with "…" and loses all other card types and abilities » : même grammaire, types remplacés (205.1a).
+    const remplace = RE_PERD_AUTRES_TYPES.test(c.s);
+    if (!capacite && !RE_EN_PLUS.test(c.s) && !remplace) return false;
+    let s = remplace ? c.s.replace(RE_PERD_AUTRES_TYPES, " in addition to its other types") : c.s;
     let m: RegExpExecArray | null;
     let duree: EnPlus["duration"] = "forever";
     let marqueur: string | undefined;
@@ -86,6 +89,11 @@ export function lireEnPlus(autres: () => readonly Lecteur[]): Lecteur {
     const forme = lireFormeEnPlus(m[2]!, capacite);
     if (capacite && !forme?.abilities) return false;
     if (!forme || (forme.bonus && (duree || marqueur))) return false;
+    if (remplace) {
+      if (!forme.types) return false;
+      forme.remplace = true;
+      forme.perdTout = true;
+    }
     // Une durée au milieu (« it gains haste until end of turn, and it becomes … ») n'est pas commune à toute la phrase.
     if (/\buntil\b/i.test(m[2]!.replace(/"[^"]*"/g, ""))) return false;
     const effets = c.result.effects.length;

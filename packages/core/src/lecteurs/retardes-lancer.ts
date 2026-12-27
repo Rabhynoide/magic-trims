@@ -326,6 +326,15 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Narset Transcendent : « When you next cast an instant or sorcery spell from your hand this turn, it gains rebound. » (603.7 : capacité retardée, une seule fois ; plusieurs types, depuis la main).
+  if ((m = /^when you next cast an? ((?:creature|artifact|enchantment|instant|sorcery|planeswalker)(?: or (?:creature|artifact|enchantment|instant|sorcery|planeswalker))*) spell (from your hand )?this turn, (it gains rebound)$/i.exec(s))) {
+    const types = m[1]!.toLowerCase().split(" or ");
+    const text = `Whenever you cast ${/^[aeiou]/i.test(types[0]!) ? "an" : "a"} ${types.join(" or ")} spell${m[2] ? " from your hand" : ""}, ${m[3]!}.`;
+    if (parsePermanentAbilities(text, "~").triggers.length === 1) {
+      result.effects.push({ type: "castTriggerThisTurn", once: true, types, ...(m[2] ? { fromHand: true } : {}), text });
+      return true;
+    }
+  }
   // Yuna, Grand Summoner : « When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it. » (603.7 : capacité retardée, une seule fois).
   if ((m = /^when you next cast an? (creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn, (.+)$/i.exec(s))) {
     const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
@@ -437,6 +446,14 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const t = tf ? (filter ? target({ label: permanentLabel(filter), permanent: filter }) : -1) : result.targets.length - 1;
     if (t >= 0) {
       result.effects.push({ type: "grantTrigger", target: t, text: `${m[2]!}.` });
+      return true;
+    }
+  }
+  // Kaya the Inexorable : « Put a ghostform counter on up to one target nontoken creature. It gains "When this creature dies or is put into exile, …" » (sans durée : pour toujours, 611.2a).
+  if ((m = /^(?:it|that creature) gains "(When(?:ever)? .+?)\.?"$/i.exec(sentence.trim())) && result.targets.length > 0 && result.targets.at(-1)!.permanent && result.effects.at(-1)?.type !== "devientEnPlus" && (result.effects.at(-1) as { target?: number } | undefined)?.target === result.targets.length - 1) {
+    const granted = parsePermanentAbilities(`${m[1]!}.`, "~");
+    if (granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
+      result.effects.push({ type: "grantTrigger", target: result.targets.length - 1, text: `${m[1]!}.`, forever: true });
       return true;
     }
   }

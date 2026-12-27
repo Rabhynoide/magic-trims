@@ -433,6 +433,15 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Urza's Sylex : « Each player chooses six lands they control. Destroy all other permanents. » (le reste est détruit, pas sacrifié).
+  if ((m = /^each player chooses (.+?) they control$/i.exec(s)) && /^destroy all other permanents\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const keep = parseKeepGroups(m[1]!, "permanents");
+    if (keep) {
+      result.effects.push({ type: "sacrificeKeep", who: "all", ...keep, destroy: true });
+      followUps.push(/^destroy all other permanents$/i);
+      return true;
+    }
+  }
   // Ravener : « target creature attacks target opponent this turn if able ».
   if ((m = /^target (creature(?: an opponent controls| you control)?) attacks (target (?:opponent|player)) this turn if able$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter = parsePermanentFilter(m[1]!)!;

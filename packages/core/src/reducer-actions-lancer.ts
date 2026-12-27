@@ -941,6 +941,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const colorsSpent = new Set(payment.spent.filter((t) => /^[WUBRG]$/.test(t))).size;
     if (colorsSpent > 0) cast.colorsSpent = colorsSpent;
     else delete cast.colorsSpent;
+    // Compléaté (702.150a) : des PV payés pour des symboles phyrexians font arriver le planeswalker avec deux marqueurs de loyauté de moins par symbole.
+    if (/\bPlaneswalker\b/.test(typeLine) && /^compleated\b/im.test(faceData?.oracleText ?? data.oracleText)) {
+      const printed = parseInt(faceData?.loyalty ?? data.loyalty ?? "", 10);
+      if (payment.life > 0 && Number.isFinite(printed)) cast.startingLoyalty = Math.max(0, printed - payment.life);
+      else delete cast.startingLoyalty;
+    }
     // « if {B}{B} was spent to cast it » : le mana dépensé reste noté sur le permanent (603.4, vérifié au déclenchement).
     cast.manaSpentCast = payment.spent.filter((t) => /^[WUBRGC]$/.test(t)).join("");
     cast.snowSpentCast = payment.snowSpent.join("");

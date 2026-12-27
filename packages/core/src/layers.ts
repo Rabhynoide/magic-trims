@@ -545,8 +545,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, power, toughness }) });
         }
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
-        if (s.grantText) {
-          const texts = s.grantText;
+        if (s.grantText || s.loyautesDeSource) {
+          // Kasmina, Enigma Sage : « has the loyalty abilities of ~ » : les lignes de loyauté de la source (606.1).
+          const texts = s.grantText ?? printedTextLines(g, src).filter((l) => /^(?:[+−–-]\d+|0|[+−–-]X):/.test(l));
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((t) => !o.abilities.includes(t))] }) });
         }
         // Gemcutter Buccaneer : un Trésor devenu Équipement qui a reçu « Equipped creature gets +2/+0 » : la créature équipée reçoit le bonus (couche 7c).

@@ -44,10 +44,18 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (base?.on === "enters") return { ...base, ...(orSelf && !base.orSelf ? { orSelf: true } : {}), fromGraveyard: true, ...(m[2]!.toLowerCase() === "your" ? { fromYourGraveyard: true } : {}) };
     return null;
   }
+  // Kaya the Inexorable (capacité donnée) : « When ~ dies or is put into exile » (sans « from the battlefield » : la capacité n'existe que sur le champ de bataille, 700.4).
+  if (/^~ (?:dies|is put into a graveyard from the battlefield) or is put into exile$/i.test(t)) return parseTriggerCondition("~ dies or is put into exile from the battlefield");
   // God-Eternal Oketra, Psychomancer, Shard of the Void Dragon : « X dies or is put into exile from the battlefield », « X is put into a graveyard from the battlefield or is put into exile from the battlefield » (700.4 : quitte le champ de bataille pour le cimetière ou l'exil).
   if ((m = /^(.+?) (?:dies|is put into a graveyard from the battlefield) or is put into exile from the battlefield$/i.exec(t))) {
     const base = parseTriggerCondition(`${m[1]} leaves the battlefield`);
     if (base?.on === "leaves") return { ...base, to: ["graveyard", "exile"] };
+    return null;
+  }
+  // Urza's Sylex : « When ~ is put into exile from the battlefield » (700.4 : quitte le champ de bataille pour l'exil).
+  if ((m = /^(.+?) (?:is|are) put into exile from the battlefield$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} leaves the battlefield`);
+    if (base?.on === "leaves") return { ...base, to: ["exile"] };
     return null;
   }
   // Reyhan, Last of the Abzan : « a creature you control dies or is put into the command zone » (903.9b : un commandant qui irait en main ou
