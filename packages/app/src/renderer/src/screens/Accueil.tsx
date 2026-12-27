@@ -103,6 +103,10 @@ export function Accueil() {
   // Connecté au serveur central : le nom de joueur est celui du compte Discord, non modifiable.
   // Si le serveur ne répond pas, le champ redevient libre pour pouvoir jouer quand même.
   const nomDiscord = community.settings && community.status !== "error" ? community.settings.member.name.slice(0, 24) : null;
+  // Sans nom déjà saisi, le champ libre reprend celui du compte : une panne n'empêche pas de lancer une partie.
+  useEffect(() => {
+    if (nomDiscord) setName((n) => n || nomDiscord);
+  }, [nomDiscord]);
   const cleanName = (nomDiscord ?? name).trim();
   const updateName = (value: string) => {
     setName(value);

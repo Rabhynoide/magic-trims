@@ -41,6 +41,9 @@ export type DiscordLogin =
 /** La connexion Discord expire au bout de 15 minutes côté serveur. */
 const DISCORD_WAIT_MS = 10 * 60_000;
 
+/** Serveur injoignable au lancement (mise à jour, réseau coupé) : nouvel essai tout seul à cet intervalle. */
+const RETRY_MS = 15_000;
+
 function failure<T>(result: CentralResult<T>): string | null {
   return result.ok ? null : result.error;
 }
@@ -78,6 +81,18 @@ export function useCommunity(): Community {
     return () => window.clearInterval(timer);
   }, [api, waiting]);
 
+  const recevoir = useCallback((r: CentralResult<SharedDeck[]>) => {
+    if (r.ok) {
+      setDecks(r.value);
+      setExpired(false);
+      setStatus("ok");
+    } else {
+      setError(r.error);
+      setExpired(r.status === 401);
+      setStatus("error");
+    }
+  }, []);
+
   const refresh = useCallback(() => {
     if (!settings) {
       setStatus("off");
@@ -90,20 +105,24 @@ export function useCommunity(): Community {
       return;
     }
     setStatus("loading");
-    void api.listDecks(settings).then((r) => {
-      if (r.ok) {
-        setDecks(r.value);
-        setExpired(false);
-        setStatus("ok");
-      } else {
-        setError(r.error);
-        setExpired(r.status === 401);
-        setStatus("error");
-      }
-    });
-  }, [api, settings]);
+    void api.listDecks(settings).then(recevoir);
+  }, [api, settings, recevoir]);
 
   useEffect(refresh, [refresh]);
+
+  // Nouvel essai discret (l'état affiché ne change que si le serveur répond), sauf connexion expirée : il faut se reconnecter.
+  useEffect(() => {
+    if (!api || !settings || status !== "error" || expired) return;
+    let actif = true;
+    const essayer = () => void api.listDecks(settings).then((r) => actif && recevoir(r));
+    const timer = window.setInterval(essayer, RETRY_MS);
+    window.addEventListener("online", essayer);
+    return () => {
+      actif = false;
+      window.clearInterval(timer);
+      window.removeEventListener("online", essayer);
+    };
+  }, [api, settings, status, expired, recevoir]);
 
   const startDiscord = async (url: string) => {
     if (!api) {
