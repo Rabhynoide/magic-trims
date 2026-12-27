@@ -11,6 +11,7 @@ import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { counterKind, damageTarget } from "../effects-helpers.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { NUMBER_WORDS } from "../text.js";
+import { parseSpellEffects } from "../effects.js";
 import type { Lecture } from "./contexte.js";
 import { parseKeepGroups } from "./outils.js";
 import { RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN } from "../motifs-phrases.js";
@@ -365,6 +366,21 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   if (/^its controller may draw a card$/i.test(s)) {
     result.effects.push({ type: "drawUpTo", who: "event", max: 1 });
     return true;
+  }
+  // Plague of Vermin : « Starting with you, each player may pay any amount of life. Repeat this process until no one pays life. Each player creates a 1/1 black Rat
+  // creature token for each 1 life they paid this way. » : trois phrases, lues ensemble par un seul effet (`payLifeRounds`, tours de table jusqu'à ce que personne ne paie).
+  if (/^starting with you, each player may pay any amount of life$/i.test(s)) {
+    result.effects.push({ type: "payLifeRounds", token: { name: "", power: 0, toughness: 0, colors: [], types: [] } as never });
+    return true;
+  }
+  if (/^repeat this process until no one pays life$/i.test(s) && result.effects.at(-1)?.type === "payLifeRounds") return true;
+  if ((m = /^each player creates (an? .+? token) for each 1 life they paid this way$/i.exec(s)) && result.effects.at(-1)?.type === "payLifeRounds") {
+    const made = parseSpellEffects(`Create ${m[1]!}.`, "~");
+    const tok = made.unknown.length === 0 && made.effects.length === 1 ? made.effects[0]! : undefined;
+    if (tok?.type === "token") {
+      (result.effects.at(-1) as Extract<Effect, { type: "payLifeRounds" }>).token = tok.token;
+      return true;
+    }
   }
   if (/^each player may draw a card$/i.test(s)) {
     result.effects.push({ type: "drawUpTo", who: "all", max: 1 });

@@ -4,6 +4,7 @@ import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type ResolutionCost } from "./effects-types-cibles.js";
 import { type SpellEffects } from "./effects-types-sorts.js";
 import { type Effect } from "./effects-types-condition.js";
+import { type TokenSpec } from "./effects-types-sorts.js";
 
 export type EffectPart5 =
   /** « Untap all lands you control. », « Tap all creatures your opponents control. » : tous les permanents du filtre (un marqueur d'étourdissement retenu à la place d'un dégagement, 122.1g). */
@@ -94,6 +95,8 @@ export type EffectPart5 =
    * Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » ; Promise of Loyalty :
    * « Each player puts a vow counter on a creature they control and sacrifices the rest » (`sacrificeRest`). Chaque joueur choisit, APNAP.
    */
+  /** Plague of Vermin : « Starting with you, each player may pay any amount of life. Repeat this process until no one pays life. Each player creates a token for each 1 life they paid this way. » */
+  | { type: "payLifeRounds"; token: TokenSpec }
   | { type: "eachPutCounter"; who: Who; kind: string; count: number; optional: boolean; sacrificeRest?: boolean }
   /** Orzhov Advokist : « If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn ». */
   | { type: "banAttackThisWay"; /** The Second Doctor : « Each opponent who does can't attack you or permanents you control during their next turn » : les adversaires qui ont pioché avec l'effet précédent (`drawUpTo`). */ fromDrew?: boolean }
