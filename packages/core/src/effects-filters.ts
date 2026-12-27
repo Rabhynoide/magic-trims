@@ -182,7 +182,7 @@ export const HARMLESS = [/^dredge \d+\.?$/i, /^bargain\.?$/i, /^cipher\.?$/i, /^
  * « creature », « nonland permanent an opponent controls », « artifact or
  * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
  */
-const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf", Octopuses: "Octopus", Heroes: "Hero" };
+const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf", Octopuses: "Octopus", Heroes: "Hero", Kavus: "Kavu", Caribous: "Caribou", Lammasus: "Lammasu" };
 
 /** « Elves » → « Elf », « Zombies » → « Zombie », « Sphinxes » → « Sphinx ». */
 export function singularSubtypeName(word: string): string {

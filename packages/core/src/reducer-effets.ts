@@ -18,6 +18,7 @@ import type { TriggeredAbility } from "./triggers-lancer.js";
 import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, emit, shuffleLibrary } from "./reducer-instances.js";
+import { appliquerTantQue } from "./spell-exec/tant-que.js";
 import { conditionDessus } from "./spell-exec/dessus.js";
 import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 import { hasDesignation } from "./reducer-marqueurs.js";
@@ -352,7 +353,11 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       try {
         // 615.8 : les blessures d'un même effet sont simultanées (« deals 2 damage to each creature »).
         withDamageEvent(g, () => {
-          for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+          const applique = () => {
+            for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+          };
+          if (chosen.tantQue) appliquerTantQue(c, chosen.tantQue, applique);
+          else applique();
         });
       } finally {
         V.moveJournal = outer;

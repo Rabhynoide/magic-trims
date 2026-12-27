@@ -141,6 +141,14 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       return true;
     }
   }
+  // Elite Spellbinder : « Look at target opponent's hand. You may exile a nonland card from it. »
+  if ((m = /^you may exile an? (.+?) card from it$/i.exec(s)) && specChoix(m[1]!)) {
+    const main = result.effects.at(-1);
+    if (main?.type === "revealHand") {
+      result.effects.push({ type: "chooseDiscard", who: main.who, ...specChoix(m[1]!)!, optional: true, exile: true });
+      return true;
+    }
+  }
   // Memory Leak, Never Happened : « You choose a nonland card from that player's graveyard or hand and exile it. » ; Agonizing Remorse : « You choose a nonland card from it or a card from their graveyard. » (puis « Exile that card. »).
   if ((m = /^you choose an? (.+?) card from (?:that player's graveyard or hand and exile it|it or a card from their graveyard)$/i.exec(s)) && specChoix(m[1]!) && result.effects.some((e) => e.type === "revealHand")) {
     const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");

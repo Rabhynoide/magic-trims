@@ -23,13 +23,13 @@ const TYPES = "artifact|creature|enchantment|instant|sorcery|planeswalker|battle
 const COULEURS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
 /** Les effets qui laissent des cartes exilées « this way » (`exiledThisWay` ou `revealHits`). */
-const EXILENT = new Set<Effect["type"]>(["exileTop", "lookTopExileOne", "exile", "exileAll", "exileGraveyardCard", "exileFromEachGraveyardChoose", "exileUntilTotalMv", "chooseExiledOne", "exileHandRandom", "exileEventCard", "exileRandomGraveyard", "permissionExil", "playExiledThisTurn"]);
+const EXILENT = new Set<Effect["type"]>(["exileTop", "lookTopExileOne", "exile", "exileAll", "exileGraveyardCard", "exileFromEachGraveyardChoose", "exileUntilTotalMv", "chooseExiledOne", "exileHandRandom", "exileEventCard", "exileRandomGraveyard", "exileGraveyard", "permissionExil", "playExiledThisTurn"]);
 
 /** Le rang du dernier effet qui a exilé des cartes, ou -1. */
 export function rangExil(c: Lecture): number {
   for (let i = c.result.effects.length - 1; i >= 0; i--) {
     const e = c.result.effects[i]!;
-    if (EXILENT.has(e.type) || (e.type === "search" && e.to === "exile") || (e.type === "revealUntil" && e.to === "exile") || (e.type === "counter" && e.instead === "exile") || (e.type === "graveyardCards" && e.to === "exile") || (e.type === "discardPlayers" && e.exile && !e.orPermanent) || (e.type === "chooseDiscard" && e.exile) || (e.type === "playerGraveyardChoose" && e.to === "exile")) return i;
+    if (EXILENT.has(e.type) || (e.type === "search" && e.to === "exile") || (e.type === "revealUntil" && e.to === "exile") || (e.type === "counter" && e.instead === "exile") || (e.type === "graveyardCards" && e.to === "exile") || (e.type === "graveyardAll" && e.to === "exile") || (e.type === "discardPlayers" && e.exile && !e.orPermanent) || (e.type === "chooseDiscard" && e.exile) || (e.type === "playerGraveyardChoose" && e.to === "exile")) return i;
   }
   return -1;
 }
@@ -51,7 +51,7 @@ export function filtreDe(text: string): FiltreLancerGratuit | null {
   return f;
 }
 
-const MANA = /^(.+?)(?:,|,? and|, and) (?:(you|they) may spend mana as though it were mana of any color|mana of any type can be spent) to cast (?:that spell|it|them|those spells|spells this way|a spell this way|that card)$/i;
+const MANA = /^(.+?)(?:,|,? and|, and) (?:(you|they) may spend mana as though it were mana of any color|mana of any type can be spent) to cast (?:(?:the|a) spell|that spell|it|them|those spells|spells this way|a spell this way|that card)$/i;
 
 type Duree = Pick<PermissionExil, "until" | "when">;
 
@@ -84,6 +84,7 @@ export function lirePermission(phrase: string): PermissionExil | null {
   const p: Partial<PermissionExil> = {};
   let duree: Duree | null = null;
   let filter: FiltreLancerGratuit = {};
+  let siControle: Duree["when"];
   let m: RegExpExecArray | null;
   // « If it's a Goblin creature card, you may cast that card … » : la condition porte sur la carte exilée.
   if ((m = /^if (?:it's|that card is|the exiled card is|they're) an? (.+? card), (.+)$/i.exec(s))) {
@@ -130,6 +131,14 @@ export function lirePermission(phrase: string): PermissionExil | null {
       obj = m[1]!;
       encore = true;
     }
+    // Possibility Technician, Flameshape : « you may play it if you control a Kavu » : vérifié au moment de jouer la carte.
+    if (!duree?.when && (m = /^(.*?) if (you control (?:an?|another) [A-Za-z ]+)$/i.exec(obj))) {
+      const when = parseStaticCondition(m[2]!);
+      if (!when) return null;
+      siControle = when;
+      obj = m[1]!;
+      encore = true;
+    }
     // « without paying its mana cost this turn » : la gratuité au milieu.
     if ((m = /^(.*?) without paying (?:its|their) mana costs? (.+)$/i.exec(obj)) && !p.free) {
       p.free = true;
@@ -139,7 +148,8 @@ export function lirePermission(phrase: string): PermissionExil | null {
   }
   if (!duree) return null;
   const RESTE = "(?:those cards|them|the exiled cards|those exiled cards|(?:the )?cards exiled this way|the cards exiled this way)";
-  if (/^(?:it|them|that card|those cards|the exiled cards?|(?:the )?cards exiled this way|the chosen cards?|that exiled card)(?: from exile)?$/i.test(obj)) p.from = "thisWay";
+  if (/^~$/.test(obj) && duree.until === "exiled" && p.castOnly) p.from = "self";
+  else if (/^(?:it|them|that card|those cards|the exiled cards?|(?:the )?cards exiled this way|the chosen cards?|that exiled card)(?: from exile)?$/i.test(obj)) p.from = "thisWay";
   else if (/^cards exiled with ~$/i.test(obj)) p.from = "exiledWith";
   else if (/^a card exiled with ~$/i.test(obj)) Object.assign(p, { from: "exiledWith", oneOf: true });
   else if (new RegExp(`^one of ${RESTE}$`, "i").test(obj)) Object.assign(p, { from: "thisWay", oneOf: true });
@@ -156,7 +166,7 @@ export function lirePermission(phrase: string): PermissionExil | null {
     p.from = m[3] ? "exiledWith" : "thisWay";
     if (m[1]) p.oneOf = true;
   } else return null;
-  return { type: "permissionExil", from: p.from!, ...p, until: duree.until, ...(duree.when ? { when: duree.when } : {}), ...(Object.keys(filter).length > 0 ? { filter } : {}) };
+  return { type: "permissionExil", from: p.from!, ...p, until: duree.until, ...(siControle ?? duree.when ? { when: siControle ?? duree.when } : {}), ...(Object.keys(filter).length > 0 ? { filter } : {}) };
 }
 
 /**
@@ -265,6 +275,12 @@ export function lirePermissionExil(c: Lecture): boolean {
       else last.anyColor = true;
       return true;
     }
+  }
+  // Outrageous Robbery : « If you cast a spell this way, you may spend mana as though it were mana of any type to cast it. »
+  if ((last?.type === "permissionExil" || last?.type === "playExiledFree") && (m = /^if you cast a spell this way, you may spend mana as though it were mana of any (type|color) to cast it$/i.exec(s))) {
+    if (/type/i.test(m[1]!)) last.anyType = true;
+    else last.anyColor = true;
+    return true;
   }
   if (last?.type === "permissionExil") {
     if ((m = /^(?:a|each) spell cast this way costs \{(\d+)\} (more|less) to cast$/i.exec(s) ?? /^spells you cast this way cost \{(\d+)\} (more|less) to cast$/i.exec(s))) {

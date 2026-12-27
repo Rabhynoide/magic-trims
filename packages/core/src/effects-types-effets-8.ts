@@ -331,7 +331,7 @@ export type EffectPart8 =
  */
 export interface PermissionExil {
   type: "permissionExil";
-  from: "thisWay" | "exiledWith";
+  from: "thisWay" | "exiledWith" | /** Glamorous Outlaw : « You may cast this card for as long as it remains exiled » (la source, exilée en coût). */ "self";
   /** Qui peut les jouer : « you » par défaut, « its owner » (Aerial Extortionist), « that player / they » (Expedited Inheritance). */
   who?: "owner" | "event";
   /** « cast » : les sorts seulement ; absent pour « play » (terrains compris). */

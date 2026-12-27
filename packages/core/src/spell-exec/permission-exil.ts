@@ -27,7 +27,7 @@ export function donnerPermission(c: EffectContext, effect: Permission): void {
   const holder = ability?.sourceId ?? source.instanceId;
   const convient = filtreCartes(c, effect.filter ?? {});
   const line = (x: CardInstance) => g.cardData[x.cardId]?.faces?.[0]?.typeLine ?? g.cardData[x.cardId]?.typeLine ?? "";
-  const pool = effect.from === "thisWay" ? exileesAinsi(c) : Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken).map((x) => x.instanceId);
+  const pool = effect.from === "thisWay" ? exileesAinsi(c) : effect.from === "self" ? (g.cards[holder]?.zone === "exile" ? [holder] : []) : Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken).map((x) => x.instanceId);
   // « until you exile another card with ~ » : la carte exilée la fois d'avant n'est plus jouable.
   if (effect.until === "nextExile") {
     for (const x of Object.values(g.cards)) if (x.zone === "exile" && x.castPermission?.untilNextExileBy === holder && !pool.includes(x.instanceId)) delete editCard(g, x.instanceId).castPermission;

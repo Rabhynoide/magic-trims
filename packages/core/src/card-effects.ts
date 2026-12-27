@@ -7,7 +7,7 @@ import { restrictionsDeGroupe } from "./combat.js";
 import { restrictionFr } from "./restrictions-combat.js";
 import { characteristics } from "./layers.js";
 import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, extraBlocksOf, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
-import type { CardInstance, ContinuousEffect, EffectDuration, GameState } from "./types.js";
+import type { CardInstance, ContinuousEffect, EffectDuration, GameState, TantQue } from "./types.js";
 
 /** Un effet affiché sur une carte. */
 export interface CardEffectInfo {
@@ -82,6 +82,32 @@ function keywordLabelFr(keyword: string): string {
 
 const sign = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
+/** « tant que Seasinger reste engagé(e) » : une durée « for as long as … » en français (journal et infobulle). */
+export function dureeTantQueFr(d: { conditions: TantQue[] }, joueur: string, source: string): string {
+  const une = (c: TantQue): string => {
+    if (typeof c === "object") return `qu'il porte un marqueur ${c.marqueur}`;
+    switch (c) {
+      case "control":
+        return `que ${joueur} contrôle ${source}`;
+      case "battlefield":
+        return `que ${source} reste sur le champ de bataille`;
+      case "tapped":
+        return `que ${source} reste engagé(e)`;
+      case "pasLancee":
+        return `que ${source} n'est pas lancé(e) depuis l'exil`;
+      case "engagee":
+        return "qu'il reste engagé";
+      case "enchantee":
+        return "que la créature est enchantée";
+      case "forceMax":
+        return `que sa force ne dépasse pas celle de ${source}`;
+      case "monarque":
+        return "que ce joueur est le monarque";
+    }
+  };
+  return `tant ${d.conditions.map(une).join(" et ")}`;
+}
+
 function durationLabel(g: GameState, d: EffectDuration, sourceName?: string): string {
   switch (d.type) {
     case "endOfTurn":
@@ -98,6 +124,8 @@ function durationLabel(g: GameState, d: EffectDuration, sourceName?: string): st
       return `tant que ${g.players[d.playerId]?.name ?? "ce joueur"} contrôle ${sourceName ?? "la source"}`;
     case "marqueur":
       return `tant qu'il porte un marqueur ${d.counter}`;
+    case "tantQue":
+      return dureeTantQueFr(d, g.players[d.joueur]?.name ?? "ce joueur", sourceName ?? "la source");
     default:
       return "sans limite de durée";
   }
@@ -125,6 +153,10 @@ function fromContinuous(g: GameState, e: ContinuousEffect): CardEffectInfo[] {
       const types = e.mod.types.map((t) => noms[t] ?? t).join(" ");
       return types ? [{ ...base, kind: "type", badge: types, label: `Devient aussi : ${types}` }] : [];
     }
+    case "bonus":
+      return [{ ...base, kind: "pt", badge: `${sign(e.mod.power)}/${sign(e.mod.toughness)}`, label: `${sign(e.mod.power)}/${sign(e.mod.toughness)}` }];
+    case "pasDegager":
+      return [{ ...base, kind: "other", badge: "Ne se dégage pas", label: e.mod.jamais ? "Ne peut pas se dégager" : "Ne se dégage pas pendant l'étape de dégagement" }];
     default:
       return [];
   }

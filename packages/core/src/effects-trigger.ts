@@ -572,10 +572,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[2]!)) }, count: amount(m[1]!) }];
   }
+  // Expensive Taste, Petty Larceny : « Look at the top two cards of target opponent's library and exile those cards face down » (le lanceur les regarde, 406.3).
+  if ((m = new RegExp(`^(?:exile the top ${NUM} cards of (target opponent|target player)'s library face down|look at the top ${NUM} cards of (target opponent|target player)'s library and exile (?:those cards|them) face down)$`, "i").exec(s))) {
+    return [{ type: "exileTop", who: { target: target(playerTarget((m[2] ?? m[4])!)) }, count: amount((m[1] ?? m[3])!), faceDown: true }];
+  }
   // Fallen Shinobi, Mind's Dilation, Villainous Wealth : « [that player / target opponent] exiles the top two cards [the top card, the top X cards] of their library » (`exiledThisWay` pour la suite).
-  if ((m = new RegExp(`^(that player|target opponent|target player) exiles the top (card|${NUM} cards) of their library$`, "i").exec(s))) {
+  if ((m = new RegExp(`^(that player|target opponent|target player) exiles the top (card|${NUM} cards) of their library( face down)?$`, "i").exec(s))) {
     const who: Who = /^that/i.test(m[1]!) ? "event" : { target: target(playerTarget(m[1]!)) };
-    return [{ type: "exileTop", who, count: m[2]!.toLowerCase() === "card" ? 1 : (amount(m[3]!) as Amount) }];
+    return [{ type: "exileTop", who, count: m[2]!.toLowerCase() === "card" ? 1 : (amount(m[3]!) as Amount), ...(m[4] ? { faceDown: true } : {}) }];
   }
   // Fallen Shinobi : « Until end of turn, you may play those cards without paying their mana costs. » (terrains compris, ce tour seulement).
   if (/^until end of turn, you may play those cards without paying their mana costs?$/i.test(s)) return [{ type: "playExiledFree", lands: true, thisTurn: true }];

@@ -182,7 +182,7 @@ export function enterAsCopyOf(data: CardData | undefined, faceIndex = 0): Extrac
 /** Le joueur n'a pas de taille maximale de main. */
 export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
   const p = g.players[playerId]!;
-  return !!p.noMaxHandSizeGame || !!p.untilNextTurn?.noMaxHandSize || controls(g, playerId, "noMaxHandSize") || g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "noMaxHandSizeAll"));
+  return !!p.noMaxHandSizeGame || !!p.noMaxHandSizeWhile?.some((id) => g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === playerId) || !!p.untilNextTurn?.noMaxHandSize || controls(g, playerId, "noMaxHandSize") || g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "noMaxHandSizeAll"));
 }
 
 

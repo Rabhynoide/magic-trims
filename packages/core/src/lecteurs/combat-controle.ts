@@ -486,13 +486,13 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "selfNotCreatureTurn" });
     return true;
   }
-  if ((m = /^(up to one )?target (.+?) phases out$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[2]!);
+  if ((m = /^(up to one )?((?:an)?other )?target (.+?) phases out$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!);
     if (!filter) {
       result.unknown.push(sentence);
       return true;
     }
-    result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}), ...(m[2] ? { another: true } : {}) }) });
     return true;
   }
   if ((m = /^gain control of (target|all) (.+?)( until end of turn| for as long as you control ~)?$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
