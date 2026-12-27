@@ -248,9 +248,9 @@ function Classeur(props: {
         </span>
         <select value={filtres.type} onChange={(e) => maj({ type: e.target.value })} aria-label="Type" data-testid="filtre-type">
           <option value="">Tous les types</option>
-          {TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
+          {TYPES.map(([type, nom]) => (
+            <option key={type} value={type}>
+              {nom}
             </option>
           ))}
         </select>

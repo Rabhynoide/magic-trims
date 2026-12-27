@@ -2472,6 +2472,10 @@ textarea:focus {
 .deck-card-qty {
   left: 4px;
 }
+/* Résultats de recherche : la pastille passe sous le bandeau du titre pour ne pas cacher le nom. */
+.builder-results-grid .deck-card-qty {
+  top: 13%;
+}
 .deck-card-support {
   right: 4px;
 }
@@ -3430,6 +3434,15 @@ textarea:focus {
 .builder-spacer {
   flex: 1;
 }
+/* Fenêtre étroite : les boutons passent à la ligne entiers au lieu de se couper et de couvrir la tranche. */
+.builder-header {
+  flex-wrap: wrap;
+}
+.builder-header button,
+.builder-header .support-mark {
+  flex: none;
+  white-space: nowrap;
+}
 .builder-count {
   padding: 2px 8px;
   border-radius: 10px;
@@ -3967,6 +3980,10 @@ button.camp-tuile:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Sous la barre : le compteur s'aligne sur elle, pas sur la colonne du nom. */
+.camp-barre + .camp-edition-compte {
+  grid-column: 1 / -1;
 }
 .camp-edition .camp-barre {
   grid-column: 1 / -1;

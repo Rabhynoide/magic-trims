@@ -47,7 +47,7 @@ export function FichePrecon(props: { precon: PreconPropose; commandants: Map<str
       <h3>{props.precon.nom}</h3>
       <p className="hint">{props.precon.commandants.map((n) => nomAffiche(commandants.get(n), n)).join(" · ")}</p>
       <p className="hint">
-        {props.precon.edition.toUpperCase()} · {props.precon.cartes} cartes
+        {props.precon.edition.toUpperCase()} · {props.precon.cartes} cartes différentes
         {props.prix !== undefined ? ` · ${props.prix} 🪙` : ""}
       </p>
       <button className="camp-precon-voir" onClick={() => setVoir(true)} data-testid="precon-voir">
