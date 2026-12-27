@@ -220,6 +220,11 @@ class Localizer {
     return applyLocalization(card, localized);
   }
 
+  /** Traduction déjà reçue d'une carte, sans rien demander à Scryfall. */
+  connue(card: CardData): LocalizedCard | null {
+    return this.lang === "en" ? null : (this.found.get(card.id) ?? null);
+  }
+
   private queue(card: CardData) {
     this.asked.add(card.id);
     this.queued.set(card.id, card);

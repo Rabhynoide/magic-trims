@@ -10,6 +10,9 @@ export const useLocalized = () => useSyncExternalStore(localizer.subscribe, () =
 /** Nom affiché d'une carte (langue du joueur, anglais en repli). */
 export const shownName = (card: CardData): string => localizer.card(card).localized?.name ?? card.name;
 
+/** Même nom, sans demander la traduction si elle n'est pas déjà là (toute une collection à la fois). */
+export const nomConnu = (card: CardData): string => localizer.connue(card)?.name ?? card.name;
+
 const known = new Map<string, CardSupport>();
 /**
  * Ce que le moteur gère de chaque carte. Le calcul prend quelques millisecondes par carte : il se fait par
