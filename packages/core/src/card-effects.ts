@@ -96,6 +96,8 @@ function durationLabel(g: GameState, d: EffectDuration, sourceName?: string): st
       return `tant que ${sourceName ?? "la source"} reste sur le champ de bataille`;
     case "sourceControlled":
       return `tant que ${g.players[d.playerId]?.name ?? "ce joueur"} contrôle ${sourceName ?? "la source"}`;
+    case "marqueur":
+      return `tant qu'il porte un marqueur ${d.counter}`;
     default:
       return "sans limite de durée";
   }
@@ -118,6 +120,11 @@ function fromContinuous(g: GameState, e: ContinuousEffect): CardEffectInfo[] {
       if (e.mod.allCreatureTypes) return [{ ...base, kind: "type", badge: "Tous les types", label: "Tous les types de créature" }];
       if (e.mod.subtypes.length === 0) return [{ ...base, kind: "type", badge: "Aucun type", label: "Aucun type de créature" }];
       return [{ ...base, kind: "type", badge: e.mod.subtypes.join(" "), label: `Devient aussi : ${e.mod.subtypes.join(" ")}` }];
+    case "addCardTypes": {
+      const noms: Record<string, string> = { Artifact: "Artefact", Creature: "Créature", Enchantment: "Enchantement", Land: "Terrain" };
+      const types = e.mod.types.map((t) => noms[t] ?? t).join(" ");
+      return types ? [{ ...base, kind: "type", badge: types, label: `Devient aussi : ${types}` }] : [];
+    }
     default:
       return [];
   }

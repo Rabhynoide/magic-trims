@@ -926,7 +926,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
     actor.castNames = [...(actor.castNames ?? []), faceData?.name ?? data.name];
     const fromHand = card.zone === "hand";
-    const fromZone = card.zone === "graveyard" || card.zone === "exile" ? card.zone : undefined;
+    const fromZone = card.zone === "graveyard" || card.zone === "exile" || card.zone === "library" ? card.zone : undefined;
     const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
     cast.stormCount = stormCount;
     if (payment.riders.length > 0) applyCommanderManaRiders(g, actor, cast, payment.riders);
@@ -949,7 +949,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const castCost = faceData?.manaCost ?? data.manaCost;
     const record: CastRecord = {
       cardId: cast.instanceId,
-      typeLine: /\bCreature\b/.test(typeLine) ? typesDonnesAuxSorts(g, actor.id, typeLine) : typeLine,
+      typeLine: typesDonnesAuxSorts(g, actor.id, typeLine),
       colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors,
       manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * (castCost.match(/\{X\}/g)?.length ?? 0),
       fromHand,

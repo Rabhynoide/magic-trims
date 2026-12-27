@@ -39,6 +39,7 @@ import { lireManaDepense } from "./mana-depense.js";
 import { lireLancerGratuit } from "./lancer-gratuit.js";
 import { lireCiblesEnNombre } from "./cibles-en-nombre.js";
 import { lireFaceAFace } from "./face-a-face.js";
+import { lireEnPlus } from "./en-plus.js";
 import { lireRestrictionsSuite } from "./restrictions-suite.js";
 import { lireTypeAuChoix, lireTypesCreature } from "./types-creature.js";
 import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
@@ -48,6 +49,7 @@ const autresLecteurs = () => LECTEURS.filter((l) => l !== lireTypes && l !== lir
 /** Dernier recours (`effects.ts`) : la phrase entière, que ni les lecteurs, ni les synonymes, ni le découpage n'ont lue. */
 export const lireFace: Lecteur = lireFaceAFace(() => LECTEURS);
 const lireTypes: Lecteur = lireTypesCreature(autresLecteurs);
+const lirePlus: Lecteur = lireEnPlus(() => LECTEURS.filter((l) => l !== lirePlus));
 const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
 
 export const LECTEURS: Lecteur[] = [
@@ -89,5 +91,6 @@ export const LECTEURS: Lecteur[] = [
   lireTypes,
   lireCiblesEnNombre,
   lireRestrictionsSuite,
+  lirePlus,
   lireContresortsDernierRecours,
 ];

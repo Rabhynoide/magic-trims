@@ -87,6 +87,14 @@ export function slots(e: Effect): Slot[] {
     if (!e.countEvent && !e.optional) out.push({ value: e.count, set: (a) => (lisibleAvantEffets(a) || (typeof a === "object" && "q" in a && "thisWay" in a.q && a.q.thisWay.to === "hand") ? ((e.countAmount = a), true) : false) });
     return out;
   }
+  if (e.type === "devientEnPlus") {
+    if (e.forme.base && "power" in e.forme.base && e.forme.base.power === "X" && e.xDe === undefined) out.push({ value: "X", set: (a) => {
+          e.xDe = a;
+          e.forme = { ...e.forme, base: { power: "quantité", toughness: "quantité" } };
+          return true;
+        } });
+    return out;
+  }
   if (e.type === "animate") {
     if (e.ptX && e.ptFrom === undefined) out.push({ value: "X", set: (a) => ((e.ptFrom = a), true) });
     return out;

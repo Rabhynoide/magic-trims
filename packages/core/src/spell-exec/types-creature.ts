@@ -28,25 +28,31 @@ function typeConseille(g: GameState, moi: PlayerId, types: string[], contre: boo
   return classes[0] ?? (types.includes(courant) ? courant : types[0]!);
 }
 
+type ObjetTouche = { target?: number; each?: boolean; filter?: Extract<Effect, { type: "changerTypes" }>["filter"]; player?: number; sur?: string };
+
+/** Les permanents touchés, fixés à la résolution (611.2c). */
+export function permanentsTouches(c: EffectContext, e: ObjetTouche): CardInstance[] {
+  const { g, source, ability, targets, card, player, allMatching } = c;
+  const src = ability ? g.cards[ability.sourceId] : source;
+  let list: (CardInstance | undefined)[];
+  if (e.target !== undefined) list = e.each ? targets.slice(e.target).map((_, i) => card(e.target! + i)) : [card(e.target)];
+  else if (e.sur === "source") list = [src];
+  else if (e.sur === "hote") {
+    const id = src?.zone === "battlefield" ? src.attachedTo : src?.lastKnown?.attachedTo;
+    list = [id ? g.cards[id] : undefined];
+  } else if (e.sur === "event") list = [ability?.eventCardId ? g.cards[ability.eventCardId] : undefined];
+  else {
+    const joueur = e.player !== undefined ? player(e.player) : undefined;
+    list = e.player !== undefined && !joueur ? [] : allMatching(e.filter!).filter((x) => !joueur || x.controllerId === joueur.id);
+  }
+  // Wickerwing Effigy : « Whenever you cast a creature spell …, it becomes … » : l'effet suit le sort devenu permanent (400.7a).
+  return list.filter((x): x is CardInstance => !!x && (x.zone === "battlefield" || (e.sur === "event" && x.zone === "stack")));
+}
+
 /** Types de créature et de terrain choisis, gagnés ou perdus (couche 4). Retourne faux si l'effet n'est pas de cette famille. */
 export function applyTypesCreatureEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, caster, ability, targets, sourceName, card, player, allMatching } = c;
-  const src = ability ? g.cards[ability.sourceId] : source;
-  /** Les permanents touchés, fixés à la résolution (611.2c). */
-  const objets = (e: { target?: number; each?: boolean; filter?: Extract<Effect, { type: "changerTypes" }>["filter"]; player?: number; sur?: "source" | "hote" | "event" }): CardInstance[] => {
-    let list: (CardInstance | undefined)[];
-    if (e.target !== undefined) list = e.each ? targets.slice(e.target).map((_, i) => card(e.target! + i)) : [card(e.target)];
-    else if (e.sur === "source") list = [src];
-    else if (e.sur === "hote") {
-      const id = src?.zone === "battlefield" ? src.attachedTo : src?.lastKnown?.attachedTo;
-      list = [id ? g.cards[id] : undefined];
-    } else if (e.sur === "event") list = [ability?.eventCardId ? g.cards[ability.eventCardId] : undefined];
-    else {
-      const joueur = e.player !== undefined ? player(e.player) : undefined;
-      list = e.player !== undefined && !joueur ? [] : allMatching(e.filter!).filter((x) => !joueur || x.controllerId === joueur.id);
-    }
-    return list.filter((x): x is CardInstance => !!x && x.zone === "battlefield");
-  };
+  const { g, source, caster, ability, sourceName } = c;
+  const objets = (e: ObjetTouche) => permanentsTouches(c, e);
   const dureeDe = (d: "forever" | "untilYourNextTurn" | undefined): ContinuousEffect["duration"] =>
     d === "forever" ? { type: "forever" } : d === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" };
   const jusqua = (d: "forever" | "untilYourNextTurn" | undefined) => (d === "forever" ? "" : d ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour");

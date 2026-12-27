@@ -404,6 +404,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const parsed = parseSpellEffects(`~ becomes ${mayBecome[1]!}.${mayBecome[2] ? ` ${cap(mayBecome[2])}.` : ""}`, "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
   }
+  // Riddleform, Shadow Puppeteers : « you may have ~ / it become a 3/3 Sphinx creature with flying in addition to its other types until end of turn » (accepter = l'effet a lieu).
+  const mayEnPlus = /^you may have ([^".]+?) become ([^.]+ in addition to (?:its|their) other [^.]+)\.?$/i.exec(text);
+  if (mayEnPlus) {
+    const parsed = parseSpellEffects(cap(`${mayEnPlus[1]!} becomes ${mayEnPlus[2]!}`), "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
   if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
   // Hordewing Skaab : « you may draw cards equal to the number of opponents dealt damage this way. If you do, discard that many cards » (accepter = piocher, puis défausser autant).

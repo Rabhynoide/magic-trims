@@ -138,7 +138,12 @@ export function parseToken(text: string): TokenSpec | null {
 /** Lit « except … » d'une copie ; `null` si une partie n'est pas comprise. */
 export const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
-export function parseCopyExcept(text: string): CopyExcept | null {
+export function parseCopyExcept(texte: string): CopyExcept | null {
+  // Voq, Ezri Dax : « her name is … and she's a legendary Trill in addition to her other types » (le personnage parle de lui).
+  const text = texte
+    .split(/("[^"]*")/)
+    .map((p) => (p.startsWith('"') ? p : p.replace(/\b(?:he|she)'s /g, "it's ").replace(/\b(?:he|she) (?=has |isn't |gains )/g, "it ").replace(/\b(?:his|her) (?=name |other )/g, "its ")))
+    .join("");
   const lu = parseCopyExceptions(text) ?? parseCopyExceptions(exceptionAuSingulier(text)) ?? parseExceptionsCopie(text);
   // « This token gets … » : la capacité du jeton parle de lui-même (201.5).
   if (lu?.abilities) lu.abilities = lu.abilities.map((l) => (/\bthis token\b/i.test(l) && !capacitesLisibles([l]) ? l.replace(/\bthis token\b/gi, (w) => (/^T/.test(w) ? "This permanent" : "this permanent")) : l));
