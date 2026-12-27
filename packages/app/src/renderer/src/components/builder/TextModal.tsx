@@ -1,3 +1,4 @@
+import { texteErreur } from "../../erreurs";
 import { useState } from "react";
 import {
   builderText,
@@ -67,7 +68,7 @@ export function TextModal(props: { deck: BuilderDeck; sourceUrl?: string | undef
       // Le site ne connaît pas les notes prises ici.
       setResult({ ...r, deck: fromSite ? { ...r.deck, notes: props.deck.notes } : r.deck, fromSite });
     } catch (err) {
-      session.toast(`Lecture impossible : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Lecture impossible : ${texteErreur(err)}`);
     } finally {
       setBusy(false);
     }

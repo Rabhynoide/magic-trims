@@ -1,3 +1,4 @@
+import { texteErreur } from "../../erreurs";
 import { useEffect, useState } from "react";
 import type { CardData } from "@magic-trims/core";
 import { dataImage } from "../../cards";
@@ -16,7 +17,7 @@ export function PrintingModal(props: { card: CardData; onPick: (card: CardData) 
     let alive = true;
     window.magic?.cardPrints(props.card.oracleId).then(
       (p) => alive && setPrints(p),
-      (e) => alive && setError(e instanceof Error ? e.message : String(e)),
+      (e) => alive && setError(texteErreur(e)),
     );
     return () => {
       alive = false;
