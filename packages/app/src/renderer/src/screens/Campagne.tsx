@@ -101,8 +101,8 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
   }, [etat, boutique.catalogue]);
 
 
-  // Les decks ne servent qu'à l'accueil ; la page « Decks » charge les siens.
-  const prog = useCampagneDecks(commence && page === "accueil");
+  // Les decks servent à l'accueil et au classement (illustration) ; la page « Decks » charge les siens.
+  const prog = useCampagneDecks(commence && (page === "accueil" || page === "classement"));
   const decks = prog.decks ?? [];
   const deck = decks.find((d) => d.id === choisi) ?? decks[0];
   const choisir = (d: SavedDeck) => {
@@ -193,6 +193,8 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
           <Boutique boutique={boutique} etat={etat} achats={achats} onCollection={() => setPage("collection")} />
         ) : page === "collection" && etat && collection && commence ? (
           <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} />
+        ) : page === "classement" && etat ? (
+          <Classement conn={conn} etat={etat} deck={deck} onJouer={jouer} />
         ) : (
           <div className="home">
             <section className="panel">
@@ -203,7 +205,6 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
                 <Depart etat={etat} achats={achats} onSection={(s) => (s === "parties" ? setPanneau(true) : setPage(s))} />
               )}
               {etat && collection && (page === "collection" || page === "boutique") && verrou}
-              {etat && page === "classement" && <Classement conn={conn} etat={etat} />}
             </section>
           </div>
         )}
