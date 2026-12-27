@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- En revoyant une partie, en spectateur ou une fois la partie finie, le bouton « aider » n'apparaît plus ; à l'écran de fin, « Revanche » est le bouton mis en avant (PR 1031)
 - Salon : un deck ajouté juste avant d'entrer apparaît dès qu'il est enregistré, pour toi et pour les bots (PR 1030)
 - Quand le serveur du groupe ne répond pas, le message dit simplement ce qui se passe et ce qui reste jouable (PR 1029)
 - Deck Kambal, Consul of Allocation : les 21 cartes restantes sont gérées (Orb of Dreams, Nevermore, World Queller, Curse of the Cabal, Lethal Vapors…), +53 cartes Commander gérées (PR 1027).
