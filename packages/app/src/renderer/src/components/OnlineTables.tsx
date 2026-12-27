@@ -16,6 +16,7 @@ export interface TablesEnLigne {
 /** Liste des tables du serveur maison, relue toutes les 10 s tant que l'accueil est affiché. */
 export function useTablesEnLigne(community: Community): TablesEnLigne {
   const settings = community.status === "ok" ? community.settings : null;
+  const { refresh } = community;
   const [data, setData] = useState<OnlineTableList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -33,9 +34,13 @@ export function useTablesEnLigne(community: Community): TablesEnLigne {
         setUnavailable(true);
         void window.magic?.updates.follow(null);
       }
-      else setError(r.error);
+      else {
+        setError(r.error);
+        // Connexion refusée en cours de route : l'état du compte est relu, il propose de se reconnecter.
+        if (r.status === 401) refresh();
+      }
     });
-  }, [settings]);
+  }, [settings, refresh]);
 
   useEffect(() => {
     if (!settings) {
