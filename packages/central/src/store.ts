@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS auth_states (
   created_at INTEGER NOT NULL,
   discord_id TEXT,
   discord_name TEXT,
+  discord_username TEXT,
   -- Groupes dont l'identité Discord est membre : [{ id, nick }]
   groups_json TEXT
 );
@@ -137,10 +138,11 @@ const MAX_ACCOUNT_DECKS = 300;
 /** Un appareil dont l'horloge avance de plus que cela ne peut pas bloquer les autres. */
 const MAX_CLOCK_SKEW_MS = 10 * 60_000;
 
-/** Compte Discord (identifiant stable et nom d'affichage). */
+/** Compte Discord (identifiant stable, nom d'affichage et nom d'utilisateur). */
 export interface DiscordIdentity {
   id: string;
   name: string;
+  username?: string;
 }
 
 export type JoinResult =
@@ -209,6 +211,9 @@ export class CentralStore {
   private create(): void {
     this.sql.script(SCHEMA);
     this.sql.script(PROGRESSION_SCHEMA);
+    if (!this.sql.all<{ name: string }>("PRAGMA table_info(auth_states)").some((c) => c.name === "discord_username")) {
+      this.sql.run("ALTER TABLE auth_states ADD COLUMN discord_username TEXT");
+    }
     this.sql.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)", SCHEMA_VERSION);
     this.translations = new TranslationStore(this.sql);
   }
@@ -410,9 +415,10 @@ export class CentralStore {
     )[0];
     if (!row || row.discord_id || Date.now() - row.created_at > AUTH_TTL_MS) return false;
     this.sql.run(
-      "UPDATE auth_states SET discord_id = ?, discord_name = ?, groups_json = ? WHERE state = ?",
+      "UPDATE auth_states SET discord_id = ?, discord_name = ?, discord_username = ?, groups_json = ? WHERE state = ?",
       identity.id,
       identity.name,
+      identity.username ?? null,
       JSON.stringify(memberships),
       state,
     );
@@ -429,13 +435,15 @@ export class CentralStore {
       created_at: number;
       discord_id: string | null;
       discord_name: string | null;
+      discord_username: string | null;
       groups_json: string | null;
-    }>("SELECT secret_hash, created_at, discord_id, discord_name, groups_json FROM auth_states WHERE state = ?", state)[0];
+    }>("SELECT secret_hash, created_at, discord_id, discord_name, discord_username, groups_json FROM auth_states WHERE state = ?", state)[0];
     if (!row || Date.now() - row.created_at > AUTH_TTL_MS || row.secret_hash !== (await hashToken(secret))) return null;
     if (!row.discord_id) return "pending";
     return {
       id: row.discord_id,
       name: row.discord_name ?? "",
+      ...(row.discord_username ? { username: row.discord_username } : {}),
       memberships: row.groups_json ? (JSON.parse(row.groups_json) as { id: string; nick: string | null }[]) : [],
     };
   }

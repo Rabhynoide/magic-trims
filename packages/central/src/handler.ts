@@ -137,7 +137,8 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       authorize.searchParams.set("client_id", discord.clientId);
       authorize.searchParams.set("response_type", "code");
       authorize.searchParams.set("scope", "identify guilds.members.read");
-      authorize.searchParams.set("prompt", "none");
+      // Écran Discord à chaque connexion : il montre le compte du navigateur et permet d'en changer.
+      authorize.searchParams.set("prompt", "consent");
       authorize.searchParams.set("redirect_uri", `${url.origin}/api/auth/callback`);
       authorize.searchParams.set("state", started.state);
       return json(200, { state: started.state, secret: started.secret, url: authorize.toString() });
@@ -173,7 +174,7 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         200,
         result === "pending"
           ? { status: "pending" }
-          : { status: "ready", name: result.name, groups: store.discordChoices(result.id, result.memberships) },
+          : { status: "ready", name: result.name, username: result.username, groups: store.discordChoices(result.id, result.memberships) },
       );
     }
 
@@ -488,7 +489,8 @@ async function fetchDiscordIdentity(
   const user = (await userRes.json()) as { id?: unknown; username?: unknown; global_name?: unknown };
   if (typeof user.id !== "string") throw new Error("Profil Discord illisible.");
   const name = [user.global_name, user.username].find((n): n is string => typeof n === "string" && n.trim() !== "");
-  return { identity: { id: user.id, name: (name ?? "Joueur Discord").trim().slice(0, MAX_NAME) }, accessToken };
+  const username = typeof user.username === "string" ? user.username.trim().slice(0, MAX_NAME) : "";
+  return { identity: { id: user.id, name: (name ?? "Joueur Discord").trim().slice(0, MAX_NAME), username }, accessToken };
 }
 
 /** Groupes reliés à un serveur Discord dont le compte est membre (avec le rôle demandé, s'il y en a un). */
