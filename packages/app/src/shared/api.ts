@@ -201,6 +201,8 @@ export interface MagicApi {
   stopHost(): Promise<void>;
   hasSavedGame(): Promise<boolean>;
   importDeck(text: string): Promise<DeckImportResult>;
+  /** Scryfall impose une pause (millisecondes) à une recherche que le joueur attend. */
+  onScryfallPause(listener: (ms: number) => void): () => void;
   /** Cherche des cartes par nom (jetons, plans, machinations…). */
   searchCards(query: string): Promise<CardData[]>;
   /** Une page de la recherche de l'éditeur de deck (nom cherché aussi dans la langue du joueur). */

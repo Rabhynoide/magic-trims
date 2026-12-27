@@ -1,3 +1,4 @@
+import { texteErreur } from "./erreurs";
 import { useSyncExternalStore } from "react";
 import {
   chooseBotAction,
@@ -102,6 +103,13 @@ class Session {
     localizer.subscribe(() => {
       if (this.rawView) this.set({ view: localizer.apply(this.rawView) });
     });
+    // Une seule annonce par pause, même si plusieurs recherches attendent.
+    let annoncee = 0;
+    if (typeof window !== "undefined") window.magic?.onScryfallPause((ms) => {
+      if (Date.now() < annoncee) return;
+      annoncee = Date.now() + ms;
+      this.toast(`Scryfall limite les recherches : la suite reprend toute seule dans ${Math.ceil(ms / 1000)} s.`, "info");
+    });
   }
 
   subscribe = (listener: () => void) => {
@@ -134,7 +142,7 @@ class Session {
       await this.join(websocketUrl("127.0.0.1", info.port), name, { hostKey: info.hostKey });
     } catch (err) {
       this.set({ connecting: false });
-      this.toast(err instanceof Error ? err.message : String(err));
+      this.toast(texteErreur(err));
     }
   }
 
@@ -258,7 +266,7 @@ class Session {
         this.client = null;
         this.set({ connecting: false });
       }
-      this.toast(err instanceof Error ? err.message : String(err));
+      this.toast(texteErreur(err));
     }
   }
 

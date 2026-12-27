@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useEffect, useMemo, useState } from "react";
 import {
   cartesAbsentes,
@@ -91,7 +92,7 @@ export function Lobby() {
       session.client?.addBot(deck, botLevel);
       localizer.shareDeck(deck);
     } catch (err) {
-      session.toast(`Impossible d'ajouter un bot : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Impossible d'ajouter un bot : ${texteErreur(err)}`);
     } finally {
       setAddingBot(false);
     }
@@ -122,7 +123,7 @@ export function Lobby() {
       session.client?.assignDecks(decks);
       for (const d of decks) localizer.shareDeck(d.deck);
     } catch (err) {
-      session.toast(`Tirage impossible : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Tirage impossible : ${texteErreur(err)}`);
     } finally {
       setDrawing(false);
     }
@@ -176,7 +177,7 @@ export function Lobby() {
       if (decks.every((d) => d.length >= MIN_SCHEME_DECK)) return decks;
       session.toast("Pas assez de machinations trouvées sur Scryfall.");
     } catch (err) {
-      session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Machinations introuvables : ${texteErreur(err)}`);
     }
     return null;
   };
@@ -226,7 +227,7 @@ export function Lobby() {
       if (planes.length === 0) return session.toast("Aucun plan trouvé sur Scryfall.");
       configure({ settings: { ...config.settings, planechase: true } }, planes);
     } catch (err) {
-      session.toast(`Plans introuvables : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Plans introuvables : ${texteErreur(err)}`);
     } finally {
       setLoadingExtras(false);
     }
@@ -245,7 +246,7 @@ export function Lobby() {
     try {
       setSchemePool(await window.magic.searchCards("t:scheme -is:digital"));
     } catch (err) {
-      session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Machinations introuvables : ${texteErreur(err)}`);
     } finally {
       setLoadingExtras(false);
     }
