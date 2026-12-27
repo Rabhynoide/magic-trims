@@ -39,6 +39,7 @@ import { Overlays } from "../components/Overlays";
 import { Modal } from "../components/Modal";
 import { ManaText } from "../components/ManaText";
 import { DeckStatsPanel, TestHandPanel } from "../components/DeckStatsPanel";
+import { traduireNoms } from "../localization";
 import { shownName, useLocalized, useSupports, type Dragged } from "../components/builder/common";
 import { SearchPane } from "../components/builder/SearchPane";
 import { DeckPane } from "../components/builder/DeckPane";
@@ -410,14 +411,14 @@ export function DeckBuilder(props: {
                       Pas encore dans ta collection (grisées : le deck ne pourra pas être joué tant que tu ne les as pas) :
                       <ul>
                         {absentes.map((n) => (
-                          <li key={n}>{n}</li>
+                          <li key={n}>{traduireNoms(resolved, n)}</li>
                         ))}
                       </ul>
                     </div>
                   )}
                   {issues.map((i) => (
                     <div key={i.message} className={`issue issue-${i.level}`}>
-                      {i.message}
+                      {traduireNoms(resolved, i.message)}
                     </div>
                   ))}
                   {notFull.length > 0 && (

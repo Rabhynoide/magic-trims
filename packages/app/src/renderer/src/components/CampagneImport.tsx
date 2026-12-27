@@ -1,6 +1,8 @@
 import { texteErreur } from "../erreurs";
 import { useEffect, useMemo, useState } from "react";
-import { analyserImport, cartesAbsentes, clesPossedees, type AnalyseImport, type CarteCollection, type SourceDeCartes } from "@magic-trims/core";
+import { analyserImport, cartesAbsentes, clesPossedees, type AnalyseImport, type CarteCollection, type ResolvedDeck, type SourceDeCartes } from "@magic-trims/core";
+import { traduireNoms } from "../localization";
+import { useLocalized } from "./builder/common";
 import { Modal } from "./Modal";
 import { chargerDonnees, type DonneesCollection } from "../campagne/donnees";
 import { session } from "../session";
@@ -114,14 +116,14 @@ export function CampagneImport(props: {
           ) : (
             <>
               <p data-testid="import-campagne-bilan">
-                <strong>{analyse.possedees}</strong> cartes possédées sur {analyse.differentes} différentes ; <strong>{analyse.manquantes.length}</strong> manquante{analyse.manquantes.length > 1 ? "s" : ""} (terrains de base gratuits).
+                <strong>{analyse.possedees}</strong> carte{analyse.possedees > 1 ? "s" : ""} possédée{analyse.possedees > 1 ? "s" : ""} sur {analyse.differentes} différentes ; <strong>{analyse.manquantes.length}</strong> manquante{analyse.manquantes.length > 1 ? "s" : ""} (terrains de base gratuits).
               </p>
               {total !== 100 && (
                 <div className="issue issue-warning" data-testid="import-campagne-total">
                   Cette liste fait {total} carte{total > 1 ? "s" : ""}, commandant compris : il en faut 100 pour jouer. Tu pourras la compléter dans l'éditeur.
                 </div>
               )}
-              {analyse.manquantes.length > 0 && <Manquantes analyse={analyse} donnees={donnees} onSection={props.onSection} />}
+              {analyse.manquantes.length > 0 && <Manquantes deck={result.deck} analyse={analyse} donnees={donnees} onSection={props.onSection} />}
             </>
           )}
           <label className="field">
@@ -139,8 +141,10 @@ export function CampagneImport(props: {
   );
 }
 
-function Manquantes(props: { analyse: AnalyseImport; donnees: DonneesCollection | null; onSection: (s: "collection" | "boutique") => void }) {
+function Manquantes(props: { deck: ResolvedDeck; analyse: AnalyseImport; donnees: DonneesCollection | null; onSection: (s: "collection" | "boutique") => void }) {
   const { analyse } = props;
+  useLocalized();
+  const traduire = (texte: string) => traduireNoms(props.deck, texte);
   const [tout, setTout] = useState(false);
   const nomPrecon = (s: SourceDeCartes) => s.nom;
   const liste = (sources: SourceDeCartes[]) => (tout ? sources : sources.slice(0, TOP));
@@ -150,7 +154,7 @@ function Manquantes(props: { analyse: AnalyseImport; donnees: DonneesCollection 
       <ul className="import-missing">
         {analyse.manquantes.map((m) => (
           <li key={m.nom} data-testid="carte-manquante" data-nom={m.nom}>
-            <strong>{m.quantite > 1 ? `${m.quantite} × ` : ""}{m.nom}</strong>
+            <strong>{m.quantite > 1 ? `${m.quantite} × ` : ""}{traduire(m.nom)}</strong>
             {" — "}
             {m.ou.editions.length > 0 && <>boosters : {m.ou.editions.slice(-3).map((e) => e.nom).join(", ")}{m.ou.editions.length > 3 ? ` et ${m.ou.editions.length - 3} autre${m.ou.editions.length > 4 ? "s" : ""}` : ""}. </>}
             {m.ou.precons.length > 0 && <>préconstruits : {m.ou.precons.slice(0, 3).map((p) => p.nom).join(", ")}{m.ou.precons.length > 3 ? ` et ${m.ou.precons.length - 3} autre${m.ou.precons.length > 4 ? "s" : ""}` : ""}. </>}
@@ -165,7 +169,7 @@ function Manquantes(props: { analyse: AnalyseImport; donnees: DonneesCollection 
           <p className="hint">Classées par nombre de cartes manquantes qu'elles contiennent : un booster de l'édition choisie coûte un peu plus cher qu'un booster au hasard.</p>
           <ol data-testid="import-campagne-editions">
             {liste(analyse.editions).map((e) => (
-              <li key={e.id} title={e.cartes.join(", ")}>
+              <li key={e.id} title={traduire(e.cartes.join(", "))}>
                 {e.nom} : <strong>{e.cartes.length}</strong> carte{e.cartes.length > 1 ? "s" : ""}
               </li>
             ))}
@@ -177,7 +181,7 @@ function Manquantes(props: { analyse: AnalyseImport; donnees: DonneesCollection 
           <h3>Préconstruits</h3>
           <ol data-testid="import-campagne-precons">
             {liste(analyse.precons).map((p) => (
-              <li key={p.id} title={p.cartes.join(", ")}>
+              <li key={p.id} title={traduire(p.cartes.join(", "))}>
                 {nomPrecon(p)} : <strong>{p.cartes.length}</strong> carte{p.cartes.length > 1 ? "s" : ""}
               </li>
             ))}

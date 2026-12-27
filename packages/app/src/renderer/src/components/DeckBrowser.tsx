@@ -18,7 +18,7 @@ import {
 import { deckComplet, legaliteDuDeck, supportDuDeck, trancheDuDeck } from "../deck-analyse";
 import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
-import { localizer } from "../localization";
+import { localizer, traduireNoms } from "../localization";
 import { ManaText } from "./ManaText";
 import { PreconTable } from "./PreconTable";
 import { loadPrecons } from "../precons";
@@ -502,7 +502,7 @@ export function DeckBrowser(props: Props) {
         mention={[r.subtitle, nombre !== 100 ? `${nombre} cartes` : null, absentes.length > 0 ? "pas encore jouable" : null].filter(Boolean).join(" · ")}
         support={supportDuDeck(deck)}
         bracket={trancheDuDeck(deck)}
-        issues={(m) => legality[m] ?? []}
+        issues={(m) => issuesTraduites(deck, legality[m])}
         {...(complet
           ? {}
           : {
@@ -516,6 +516,8 @@ export function DeckBrowser(props: Props) {
     );
   }
 }
+
+const issuesTraduites = (deck: ResolvedDeck, issues: DeckIssue[] = []) => issues.map((i) => ({ ...i, message: traduireNoms(deck, i.message) }));
 
 /** Un deck en construction peut être enregistré sans commandant : il ne se joue pas encore. */
 export const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckComplet(deck);
@@ -549,7 +551,7 @@ function DeckRow(props: {
       className={`${props.selected ? "selected" : ""} ${onSelect ? "selectable" : ""} ${props.locked ? "locked" : ""}`}
       data-testid="ligne-deck"
       data-jouable={props.locked ? "non" : "oui"}
-      title={!props.locked ? undefined : props.missing?.length ? `Deck non jouable : il te manque\n${nameList(props.missing)}` : deck.deck.commanders.length === 0 ? "Deck sans commandant : il ne peut pas être joué" : "Deck non géré à 100 % par le moteur : il ne peut pas être joué"}
+      title={!props.locked ? undefined : props.missing?.length ? `Deck non jouable : il te manque\n${traduireNoms(deck.deck, nameList(props.missing))}` : deck.deck.commanders.length === 0 ? "Deck sans commandant : il ne peut pas être joué" : "Deck non géré à 100 % par le moteur : il ne peut pas être joué"}
       onClick={onSelect}
     >
       <td
@@ -585,7 +587,7 @@ function DeckRow(props: {
       </td>
       {MODES.map((m) => (
         <td key={m} className={`deck-mode-col ${m === props.currentMode ? "current" : ""}`}>
-          <LegalityMark issues={legality[m] ?? []} mode={m} />
+          <LegalityMark issues={issuesTraduites(deck.deck, legality[m])} mode={m} />
         </td>
       ))}
       {props.hasActions && (
