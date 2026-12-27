@@ -3,11 +3,16 @@ import { nomDansLigneDeDeck, type CardData, type DonneesBoosters } from "@magic-
 import { carteVitrine } from "./logique";
 
 /**
- * Cartes dont l'illustration habille les boosters de la boutique : une par édition affichée (et une
+ * Cartes dont l'illustration habille les boosters de la boutique et les éditions de la Collection : une par édition affichée (et une
  * seconde de la plus récente pour le booster au hasard, clé « hasard »). Une seule demande groupée, et
  * seulement pour les éditions pas encore connues : Scryfall est interrogé à petit débit.
  */
-export function useArtsEditions(donnees: DonneesBoosters | null, codes: string[]): Map<string, CardData> {
+export function useArtsEditions(
+  donnees: DonneesBoosters | null,
+  codes: string[],
+  /** Carte à prendre pour une édition sans booster (préconstruits, promos), par code. */
+  secours?: ReadonlyMap<string, { nom: string; numero: string }>,
+): Map<string, CardData> {
   const [arts, setArts] = useState<Map<string, CardData>>(new Map());
   const cle = codes.join(",");
   useEffect(() => {
@@ -19,8 +24,8 @@ export function useArtsEditions(donnees: DonneesBoosters | null, codes: string[]
       .flatMap((code) => {
         const hasard = code === "hasard";
         const edition = hasard ? recente : donnees.editions.find((e) => e.code === code);
-        const carte = edition && carteVitrine(donnees, edition, hasard ? 1 : 0);
-        return carte ? [{ code, ligne: `1 ${nomDansLigneDeDeck(carte.nom)} (${edition.code.toUpperCase()}) ${carte.numero}` }] : [];
+        const carte = edition ? carteVitrine(donnees, edition, hasard ? 1 : 0) : secours?.get(code);
+        return carte ? [{ code, ligne: `1 ${nomDansLigneDeDeck(carte.nom)} (${(edition?.code ?? code).toUpperCase()}) ${carte.numero}` }] : [];
       });
     if (demandes.length === 0) return;
     let vivant = true;
