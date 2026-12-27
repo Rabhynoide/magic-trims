@@ -407,6 +407,7 @@ textarea:focus {
   min-height: 60px;
 }
 .chat-line {
+  overflow-wrap: anywhere;
   padding: 2px 0;
 }
 .chat-line strong {
