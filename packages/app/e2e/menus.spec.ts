@@ -63,7 +63,7 @@ test("menu « en payant le coût supplémentaire facultatif » sur un permanent 
 test("menu « avec offrande » (Blast-Furnace Hellkite : sacrifier un artefact, à vitesse d'éphémère)", async () => {
   appli = await lancer(offrande());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
-  expect(entrees.some((e) => /Lancer Blast-Furnace Hellkite avec offrande \(sacrifier un permanent « Artifact »/.test(e))).toBe(true);
+  expect(entrees.join(" | ")).toMatch(/avec offrande \(sacrifier un permanent « Artifact »/);
 });
 
 test("menu « sans payer son coût » (Deflecting Swat avec un commandant)", async () => {

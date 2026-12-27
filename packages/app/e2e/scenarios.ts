@@ -144,7 +144,7 @@ export function offrande(): Scenario {
   let g = base(2);
   const sort = enMain(g, "p1", CARTES.hellkite);
   let artefact: string;
-  ({ g, id: artefact } = enJeu(g, "p1", fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 })));
+  ({ g, id: artefact } = enJeu(g, "p1", fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }), 1));
   g = mana(g, "p1", "RRCCCCCC");
   return { game: g, ids: { sort, artefact } };
 }
