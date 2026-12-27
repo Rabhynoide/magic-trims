@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { stateOf } from "../src/statics.js";
-import type { CardData, GameState, Target } from "../src/types.js";
+import type { Target } from "../src/effects-types.js";
+import type { CardData, GameState } from "../src/types.js";
 import { act, attackWith, mana, put, settle, toMain } from "./ahoy-aide.js";
 import { advanceUntil, fakeCard, newTestGame } from "./helpers.js";
 import lot from "./lots/blocage-1.json" with { type: "json" };
@@ -74,7 +75,7 @@ describe("les bloqueurs de la créature", () => {
   it("Trial : les bloqueurs de la créature ciblée retournent en main", () => {
     const c = combat([creature("Attaquant", 2, 2)], [creature("B1"), creature("B2")], { mains: [["p1", { ...vraie("Trial // Error") }]] });
     let g = mana(settle(c.g), "p1", "WU");
-    g = settle(act(g, "p1", { type: "castSpell", cardId: c.mains[0]!, faceIndex: 0, targets: viser(c.a[0]!) }));
+    g = settle(act(g, "p1", { type: "castSpell", cardId: c.mains[0]!, face: 0, targets: viser(c.a[0]!) }));
     expect(c.b.map((id) => zone(g, id))).toEqual(["hand", "hand"]);
     expect(zone(g, c.a[0]!)).toBe("battlefield");
   });
@@ -91,8 +92,8 @@ describe("l'autre créature de l'événement", () => {
     const vol = { oracleText: "First strike", keywords: ["First strike"] };
     const c = combat([creature("Porteur", 2, 9, vol)], [creature("B", 2, 9, vol)], { autres: [["p1", vraie("Barrow-Blade")]], attacher: [[0, 0]] });
     const g = settle(c.g);
-    expect(hasKeyword(g, g.cards[c.a[0]!]!, "first strike")).toBe(true);
-    expect(hasKeyword(g, g.cards[c.b[0]!]!, "first strike")).toBe(false);
+    expect(hasKeyword(g, g.cards[c.a[0]!]!, "First strike")).toBe(true);
+    expect(hasKeyword(g, g.cards[c.b[0]!]!, "First strike")).toBe(false);
   });
 
   it("Aisling Leprechaun : la créature devient verte pour toujours", () => {
@@ -182,8 +183,8 @@ describe("la source", () => {
   it("Elder Land Wurm : perd défenseur pour toujours", () => {
     const c = combat([creature("A", 0, 9)], [vraie("Elder Land Wurm")]);
     const g = jusqua(settle(c.g), "main2");
-    expect(hasKeyword(g, g.cards[c.b[0]!]!, "defender")).toBe(false);
-    expect(hasKeyword(g, g.cards[c.b[0]!]!, "trample")).toBe(true);
+    expect(hasKeyword(g, g.cards[c.b[0]!]!, "Defender")).toBe(false);
+    expect(hasKeyword(g, g.cards[c.b[0]!]!, "Trample")).toBe(true);
   });
 
   it("Shield Sphere : un marqueur -0/-1 par blocage", () => {
