@@ -283,6 +283,8 @@ async function tableEnLigne(noms: string[], regler: (hote: GameClient) => void =
     await page.getByRole("button", { name: "Rejoindre" }).click();
     await page.getByRole("button", { name: "Choisir un deck" }).click();
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
+    // Même avec des réglages longs ou une petite fenêtre, le bouton reste à l'écran sans défiler.
+    await expect(page.getByTestId("ready-button")).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Je suis prêt" }).click();
     for (const j of Object.values(joueurs)) {
       j.setDeck(deck);
