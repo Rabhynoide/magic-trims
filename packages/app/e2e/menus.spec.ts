@@ -908,3 +908,16 @@ test("accueil sans deck : les préconstruits sont montrés, leur bouton visible 
   await page.getByRole("tab", { name: /Mes decks importés/ }).click();
   await expect(page.getByText("Aucun deck pour l'instant.")).toBeVisible();
 });
+
+test("salon : un deck enregistré après l'entrée apparaît dans la liste et pour les bots", async () => {
+  appli = await lancerAccueil({});
+  const { page } = appli;
+  await page.getByTestId("nouvelle-partie").click();
+  const bots = page.getByLabel("Ajouter un bot", { exact: true });
+  await expect(bots.locator("option")).toHaveCount(1);
+  await page.evaluate((deck) => {
+    localStorage.setItem("magic-trims.decks", JSON.stringify([{ id: "d-tard", name: "Deck arrivé tard", text: "", deck, importedAt: 0 }]));
+    (globalThis as unknown as { dispatchEvent(e: Event): void }).dispatchEvent(new Event("magic-trims:decks-synced"));
+  }, fakeDeck("Tard"));
+  await expect(bots.locator("option", { hasText: "Deck arrivé tard" })).toHaveCount(1);
+});

@@ -28,7 +28,7 @@ import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
 import { localizer } from "../localization";
 import { session, useSession } from "../session";
-import { storage, type SavedDeck } from "../storage";
+import { DECKS_CHANGED, DECKS_SYNCED, storage, type SavedDeck } from "../storage";
 import { questionQuitterSalon } from "../sortie";
 import { ChampNombre } from "../components/ChampNombre";
 import { useEtatSalon } from "../campagne/useCampagne";
@@ -53,6 +53,16 @@ export function Lobby() {
   const campagne = lobby.config.campagne === true;
   const prog = useCampagneDecks(campagne);
   const [freeDecks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
+  // Un préconstruit ajouté à l'accueil (ses cartes viennent de Scryfall) ou un deck synchronisé peut arriver après l'entrée au salon.
+  useEffect(() => {
+    const refresh = () => setDecks(storage.getDecks());
+    window.addEventListener(DECKS_CHANGED, refresh);
+    window.addEventListener(DECKS_SYNCED, refresh);
+    return () => {
+      window.removeEventListener(DECKS_CHANGED, refresh);
+      window.removeEventListener(DECKS_SYNCED, refresh);
+    };
+  }, []);
   const decks = campagne ? (prog.decks ?? []) : freeDecks;
   const owned = useMemo(() => (campagne ? clesPossedees(prog.collection ?? []) : null), [campagne, prog.collection]);
   const [selected, setSelected] = useState<string | null>(campagne ? null : storage.getSelectedDeck());
@@ -416,7 +426,7 @@ export function Lobby() {
                 }}
               >
                 <option value="" disabled>
-                  Ajouter un bot avec le deck…
+                  {decks.some((d) => deckFullySupported(d.deck)) ? "Ajouter un bot avec le deck…" : "Bot : ajoute d'abord un deck géré à 100 %"}
                 </option>
                 {decks.filter((d) => deckFullySupported(d.deck)).map((d) => (
                   <option key={d.id} value={d.id}>
