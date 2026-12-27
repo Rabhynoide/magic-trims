@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Witherbloom, the Balancer** : 11 cartes gérées à 100 % (Chatterfang et ses Écureuils en plus, Biorhythm, Wrap in Vigor, Verdant Command, Life // Death, Breach the Multiverse, In Garruk's Wake, Fanatic of Rhonas, Sinkhole Surveyor, Witherbloom), +22 cartes Commander gérées. Moteur 272 (PR 1038).
+- Au salon, « Je suis prêt » et « Lancer la partie » restent toujours à l'écran, même en petite fenêtre ou en Archenemy (PR 1037)
 - Géant à deux têtes : clique sur « voir la main » de ton coéquipier (le salon l'annonçait, mais rien ne le permettait) ; les équipes gardent leur numéro du salon et le tour partagé indique « À toi et … » (PR 1036)
 - En ligne, un joueur qui perd la connexion porte « déconnecté » à côté de son nom ; si deux adversaires jouent le même commandant, les blessures reçues indiquent de quel joueur il s'agit (PR 1035)
 - En partie, les messages s'affichent au-dessus de la main et ne s'empilent plus ; une carte injouable maintenant dit pourquoi tout de suite, sans demander d'abord un type de créature ou des cibles (PR 1034)
