@@ -2,11 +2,13 @@
 // changement du bot le rend meilleur.
 //   npx tsx scripts/bots/duel.mts --sortie E:/duel --ancien origin/main
 // - Calculs fixes au lieu d'un temps de réflexion : parties plus courtes, résultat indépendant de la charge du PC.
+//   --temps MS : à temps réel à la place (dépend de la machine et de sa charge : garder un cœur libre), pour juger aussi la vitesse.
 //   --bot evalue (défaut : un coup d'avance, tous les coups examinés, le plus rapide) ou recherche (--manches N, défaut 2, environ 3 fois plus lent).
 // - Paires : mêmes decks et mêmes tirages joués deux fois, les bots échangeant leurs places (la chance s'annule en partie).
 // - Arrêt automatique quand l'écart est net (test séquentiel, 5 % de risque), sinon à --paires (défaut 1000).
 // Le bot de l'ancienne version joue avec le moteur de règles présent : seul le bot diffère (bot*.ts et ia/).
-// Options : --ancien REF (défaut origin/main) · --jugement NOM (note des positions du nouveau bot, `JUGEMENTS` de ia/evaluation.ts ; défaut : celle de l'appli) · --joueurs 2..5 (défaut 2) · --gain 5 (points
+//   --miroir : le même deck pour tous les joueurs d'une table (sinon le plus fort des deux decks décide souvent la paire).
+// Options : --ancien REF (défaut origin/main) · --jugement NOM (note des positions du nouveau bot, `JUGEMENTS` de ia/evaluation.ts ; défaut : celle de l'appli) · --anticipation NOM (suite imaginée par le nouveau bot recherche, `ANTICIPATIONS` de ia/recherche.ts) · --joueurs 2..5 (défaut 2) · --gain 5 (points
 //   de victoire en plus à détecter) · --paires N · --decks A,B / --exclure C (préconstruits à 100 % auto) · --graine S · --fils N ·
 //   --delai S · --duree-partie S · --max-tours N · --max-actions N · --duree-max MINUTES · --rapport-seul
 // Reprise : relancer la même commande (même --sortie).
@@ -14,6 +16,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
+import { ANTICIPATIONS } from "../../packages/core/src/ia/recherche.ts";
 import { deckSupport, foldName, JUGEMENTS, type SimDeck } from "../../packages/core/src/index.ts";
 import { allPreconSpecs, engineCommit, engineVersion, loadDecks, newSlot, root, runGame } from "./commun.mts";
 import { commitDe, extraireAncien, type Reglages } from "./duel-bots.mts";
@@ -30,10 +33,13 @@ const outDir: string = outDirOpt;
 mkdirSync(outDir, { recursive: true });
 const fichierJsonl = join(outDir, "duel.jsonl"), fichierConfig = join(outDir, "duel.json");
 
-const reglages: Reglages = { bot: (opt("bot") ?? "evalue") as Reglages["bot"], manches: num("manches", 2), ...(opt("jugement") ? { jugement: opt("jugement") } : {}) };
+const reglages: Reglages = { bot: (opt("bot") ?? "evalue") as Reglages["bot"], manches: num("manches", 2), ...(opt("jugement") ? { jugement: opt("jugement") } : {}), ...(opt("anticipation") ? { anticipation: opt("anticipation") } : {}), ...(opt("temps") ? { temps: num("temps", 0) } : {}) };
 if (reglages.jugement !== undefined && !Object.hasOwn(JUGEMENTS, reglages.jugement)) throw new Error(`--jugement attend ${Object.keys(JUGEMENTS).join(", ")}.`);
+if (reglages.anticipation !== undefined && (reglages.bot !== "recherche" || !Object.hasOwn(ANTICIPATIONS, reglages.anticipation))) throw new Error(`--anticipation attend ${Object.keys(ANTICIPATIONS).join(", ")}, avec --bot recherche.`);
+if (reglages.temps !== undefined && !(reglages.temps > 0)) throw new Error("--temps attend un nombre de millisecondes.");
 if (!["recherche", "evalue"].includes(reglages.bot)) throw new Error("--bot attend recherche ou evalue.");
 const joueurs = num("joueurs", 2), graine = num("graine", 1234), paires = num("paires", 1000), gain = num("gain", 5) / 100;
+const miroir = args.includes("--miroir");
 if (joueurs < 2 || joueurs > 5) throw new Error("--joueurs : de 2 à 5.");
 if (!(gain > 0 && gain < 0.5)) throw new Error("--gain : entre 1 et 49 points.");
 const maxTours = num("max-tours", 100), maxActions = num("max-actions", 20000);
@@ -54,16 +60,16 @@ const filtres = liste("decks"), exclus = liste("exclure");
 const contient = (nom: string, cmd: string, qs: string[]) => qs.some((q) => foldName(nom).includes(q) || foldName(cmd).includes(q));
 const specs = allPreconSpecs().filter((p) => { const c = p.commanders.map((x) => x.name).join(" "); return (!filtres.length || contient(p.name, c, filtres)) && !(exclus.length && contient(p.name, c, exclus)); });
 const decks: SimDeck[] = (await loadDecks(specs, true)).decks.filter((d) => { const s = deckSupport(d.deck); return s.full === s.total; }).sort((a, b) => a.name.localeCompare(b.name));
-if (decks.length < joueurs) throw new Error(`Il faut au moins ${joueurs} decks (${decks.length} trouvés).`);
+if (decks.length < (miroir ? 1 : joueurs)) throw new Error(`Il faut au moins ${joueurs} decks (${decks.length} trouvés).`);
 
 // --- Réglages du dossier -----------------------------------------------------------------------------
-interface Config { ancien: string; nouveau: string; bot: string; manches: number; jugement?: string; joueurs: number; graine: number; gain: number; decks: string[]; moteur: string; commit: string; date: string }
+interface Config { ancien: string; nouveau: string; bot: string; manches: number; jugement?: string; anticipation?: string; temps?: number; joueurs: number; miroir?: boolean; graine: number; gain: number; decks: string[]; moteur: string; commit: string; date: string }
 const ancienne = existsSync(fichierConfig) ? (JSON.parse(readFileSync(fichierConfig, "utf8")) as Config) : undefined;
 // À la reprise, l'ancienne version reste celle du début même si la branche (origin/main) a avancé.
 const ancien = ancienne && opt("ancien") === undefined ? ancienne.ancien : commitDe(opt("ancien") ?? "origin/main");
-const config: Config = { ancien, nouveau: empreinteBot(), ...reglages, joueurs, graine, gain, decks: decks.map((d) => d.name), moteur: engineVersion(), commit: engineCommit(), date: new Date().toISOString() };
+const config: Config = { ancien, nouveau: empreinteBot(), ...reglages, joueurs, ...(miroir ? { miroir } : {}), graine, gain, decks: decks.map((d) => d.name), moteur: engineVersion(), commit: engineCommit(), date: new Date().toISOString() };
 if (ancienne) {
-  const cles = ["ancien", "nouveau", "bot", "manches", "jugement", "joueurs", "graine", "gain", "decks", "moteur"] as const;
+  const cles = ["ancien", "nouveau", "bot", "manches", "jugement", "anticipation", "temps", "joueurs", "miroir", "graine", "gain", "decks", "moteur"] as const;
   const change = cles.filter((k) => JSON.stringify(ancienne[k]) !== JSON.stringify(config[k]));
   if (change.length) throw new Error(`Ce dossier contient un autre duel (diffère : ${change.join(", ")}) : utilise un autre --sortie.`);
 } else writeFileSync(fichierConfig, JSON.stringify(config, null, 1));
@@ -72,7 +78,7 @@ interface Ligne { cle: string; paire: number; partie: 0 | 1; decks: string[]; va
 const lignes = new Map<string, Ligne>();
 if (existsSync(fichierJsonl)) for (const l of readFileSync(fichierJsonl, "utf8").split("\n")) { if (!l) continue; try { const e = JSON.parse(l) as Ligne; lignes.set(e.cle, e); } catch { /* ligne coupée par un arrêt */ } }
 
-const plan = planPaires(decks.length, joueurs, paires, graine);
+const plan = planPaires(decks.length, joueurs, paires, graine, miroir);
 const scores = () => plan.map((_, k) => { const a = lignes.get(`p${k}a`), b = lignes.get(`p${k}b`); return a && b ? (a.part + b.part) / 2 : undefined; });
 const courant = (): Bilan => arret(scores(), gain);
 
@@ -89,7 +95,7 @@ function ecrireRapport(): void {
   const md = [
     `# Duel : bot présent contre bot de ${config.ancien}`, "",
     `**Verdict : ${resume(b)}.**`, "",
-    `Bot ${config.bot}${config.bot === "recherche" ? `, ${config.manches} manches par décision` : ""}${config.jugement ? `, jugement « ${config.jugement} » pour le nouveau` : ""}, ${config.joueurs} joueurs, ${config.decks.length} decks, graine ${config.graine}, moteur ${config.moteur} (${config.commit}).`,
+    `Bot ${config.bot}${config.temps !== undefined ? `, ${config.temps} ms par décision` : config.bot === "recherche" ? `, ${config.manches} manches par décision` : ""}${config.anticipation ? `, anticipation « ${config.anticipation} » pour le nouveau` : ""}${config.jugement ? `, jugement « ${config.jugement} » pour le nouveau` : ""}, ${config.joueurs} joueurs${config.miroir ? " (même deck pour tous)" : ""}, ${config.decks.length} decks, graine ${config.graine}, moteur ${config.moteur} (${config.commit}).`,
     `Seuil du test : +${pct(config.gain)} de victoires (risque d'erreur 5 %) ; au moins ${PAIRES_MIN} paires avant de conclure. Un gain réel plus petit que ce seuil peut être jugé « pas de gain ».`, "",
     `- ${jouees.length} parties jouées, ${secondes.toFixed(1).replace(".", ",")} s de calcul par partie en moyenne.`,
     `- ${identiques} paire(s) où les deux parties se sont déroulées à l'identique (les deux bots y jouent pareil).`,
@@ -105,7 +111,7 @@ const dossierAncien = extraireAncien(ancien, reglages);
 const restants = plan.flatMap((p, k) => ([0, 1] as const).map((partie) => ({ cle: `p${k}${partie ? "b" : "a"}`, paire: k, partie, ...p }))).filter((j) => !lignes.has(j.cle));
 const fils = Math.max(1, num("fils", availableParallelism()));
 const finMs = opt("duree-max") === undefined ? Infinity : Date.now() + num("duree-max", 0) * 60_000;
-console.log(`Duel : bot présent contre ${opt("ancien") ?? "origin/main"} (${ancien}), bot ${reglages.bot}${reglages.bot === "recherche" ? ` à ${reglages.manches} manches` : ""}, ${joueurs} joueurs, ${decks.length} decks, au plus ${paires} paires. Dossier : ${outDir}`);
+console.log(`Duel : bot présent contre ${opt("ancien") ?? "origin/main"} (${ancien}), bot ${reglages.bot}${reglages.temps !== undefined ? ` à ${reglages.temps} ms par décision` : reglages.bot === "recherche" ? ` à ${reglages.manches} manches` : ""}, ${joueurs} joueurs, ${decks.length} decks, au plus ${paires} paires. Dossier : ${outDir}`);
 let suivant = 0, stop = false, joueesIci = 0;
 const t0 = Date.now();
 process.on("SIGINT", () => { stop = true; console.log("\nArrêt demandé : les parties en cours se terminent, puis rapport."); });

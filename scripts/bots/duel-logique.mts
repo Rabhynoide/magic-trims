@@ -8,8 +8,17 @@ import { planDecks } from "./classement-logique.mjs";
  */
 export const placesNouveau = (joueurs: number, partie: 0 | 1): boolean[] => Array.from({ length: joueurs }, (_, i) => i % 2 === partie);
 
-/** Les decks (indices) et la graine de chacune des `paires` paires. Reproductible, et un nombre plus grand prolonge le même plan. */
-export function planPaires(nbDecks: number, joueurs: number, paires: number, graine: number): { ordre: number[]; graine: number }[] {
+/**
+ * Les decks (indices) et la graine de chacune des `paires` paires. Reproductible, et un nombre plus grand prolonge le même plan.
+ * `miroir` : tous les joueurs d'une table ont le même deck (tous les decks passent avant qu'un deck revienne) ; entre deux decks de
+ * force inégale, c'est le deck qui gagne les deux parties et la paire n'apprend rien sur les bots.
+ */
+export function planPaires(nbDecks: number, joueurs: number, paires: number, graine: number, miroir = false): { ordre: number[]; graine: number }[] {
+  if (miroir) {
+    return planDecks(nbDecks, 1, Math.ceil(paires / nbDecks), graine)
+      .slice(0, paires)
+      .map((p, k) => ({ ordre: Array.from({ length: joueurs }, () => p.ordre[0]!), graine: (graine * 7 + k * 13 + 1) >>> 0 }));
+  }
   const tables = Math.ceil(nbDecks / joueurs);
   return planDecks(nbDecks, joueurs, Math.ceil(paires / tables), graine)
     .slice(0, paires)
