@@ -125,7 +125,21 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await page.getByTestId("campagne-boutique").click();
     await expect(page.getByTestId("booster-hasard")).toBeVisible();
     await page.getByTestId("recherche-edition").fill("Modern Horizons 3");
-    await page.getByTestId("liste-editions").selectOption({ index: 0 });
+    await expect(page.getByTestId("acheter-booster-choisi")).toBeDisabled();
+    await page.getByTestId("liste-editions").selectOption("mh3");
+    // Une édition choisie puis sortie de la liste par la recherche ne s'achète plus : le bouton vend ce qui est montré.
+    await page.getByTestId("recherche-edition").fill("Alpha");
+    await expect(page.getByTestId("liste-editions")).toHaveValue("");
+    await expect(page.getByTestId("acheter-booster-choisi")).toBeDisabled();
+    await page.getByTestId("recherche-edition").fill("aucune édition");
+    await expect(page.getByTestId("editions-vide")).toBeVisible();
+    await page.getByTestId("recherche-edition").fill("Modérn Horizons 3");
+    await expect(page.getByTestId("acheter-booster-choisi")).toContainText("Modern Horizons 3");
+    // Un préconstruit coûte cher : une confirmation avant de payer.
+    await page.getByTestId("boutique-precon").first().getByTestId("precon-action").click();
+    await expect(page.getByTestId("precon-confirmation")).toContainText("Il te restera 200");
+    await page.getByTestId("precon-confirmation").getByRole("button", { name: "Annuler" }).click();
+    await expect(page.getByTestId("precon-confirmation")).toHaveCount(0);
     await attendreImages(page, ".camp-precon");
     await capture(page, "3-boutique");
     await page.getByTestId("acheter-booster-choisi").click();
@@ -183,6 +197,10 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await page.getByTestId("ouverture-fermer").click();
     const apres = Number((await page.getByTestId("solde").innerText()).replace(/\D/g, ""));
     expect(apres).toBeLessThan(avant);
+    // La fiche restée ouverte sait que la carte est possédée : pas de second achat possible.
+    await expect(page.getByTestId("detail-possession")).toContainText("Dans ta collection");
+    await expect(page.getByTestId("detail-confirmer")).toHaveCount(0);
+    await expect(page.getByTestId("detail-acheter")).toHaveCount(0);
     await page.getByTestId("detail-carte").getByRole("button", { name: "Fermer" }).click();
 
     // Renvoi après une coupure : l'achat est déjà passé côté serveur, le renvoyer ne débite pas une seconde fois.
