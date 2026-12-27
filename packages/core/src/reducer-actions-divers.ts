@@ -1,7 +1,7 @@
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
-import { lifeSharers, poisonSharers, turnDriverId } from "./modes.js";
+import { lifeSharers, turnDriverId } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, specAt, cibleAuRang, rangCible, rangerCibles, rangsValides, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
 import { stackTrigger } from "./triggers.js";
@@ -27,7 +27,7 @@ import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-eff
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
-export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
+export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
 
 
   revealCards(g, actor, { cardIds, to }) {
@@ -45,25 +45,6 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     const what = to === "all" ? names.join(", ") : plural(names.length, "carte");
     log(g, actor.id, `${actor.name} révèle ${what} ${audience}.`);
     announceReveal(g, actor.id, cardIds, targets);
-  },
-
-  adjustCommanderDamage(g, actor, { playerId, commanderId, delta, affectLife }) {
-    getPlayer(g, playerId);
-    const commander = getCard(g, commanderId);
-    if (!commander.isCommander) throw new ActionError("Cette carte n'est pas un commandant.");
-    const sharers = lifeSharers(g, playerId);
-    const total = Math.max(0, (g.players[playerId]!.commanderDamage[commanderId] ?? 0) + delta);
-    const counted = new Set(poisonSharers(g, playerId).map((p) => p.id));
-    for (const p of sharers) {
-      if (counted.has(p.id)) p.commanderDamage[commanderId] = total;
-      if (affectLife ?? true) p.life -= delta;
-    }
-    const verb = sharers.length > 1 ? (delta >= 0 ? "subissent" : "retirent") : delta >= 0 ? "subit" : "retire";
-    log(
-      g,
-      actor.id,
-      `${names(sharers)} ${verb} ${Math.abs(delta)} blessures de ${cardName(g, commander)} (total ${total}/${g.settings.commanderDamageLimit}).`,
-    );
   },
 
   nextStep(g, actor, { to }) {

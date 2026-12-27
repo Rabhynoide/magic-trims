@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ActionResult } from "../src/reducer.js";
+import { applyAction as applyActionDuJeu, type ActionResult } from "../src/reducer.js";
 import { applyAction } from "./preparation.js";
 import type { GameAction } from "./preparation.js";
 import { createGame } from "../src/setup.js";
@@ -159,6 +159,18 @@ describe("actions", () => {
       commanderId: g.players.p1!.zones.hand[0]!,
       delta: 1,
     })).toMatch(/commandant/);
+  });
+
+  it("le jeu refuse de régler à la main les blessures de commandant ou les points de vie (#1015)", () => {
+    const g = newTestGame();
+    const cmd = g.players.p1!.zones.command[0]!;
+    for (const action of [
+      { type: "adjustCommanderDamage", playerId: "p2", commanderId: cmd, delta: 21 },
+      { type: "adjustLife", playerId: "p2", delta: -40 },
+    ]) {
+      const r = applyActionDuJeu(g, { actorId: "p1", action: action as never });
+      expect(r).toMatchObject({ ok: false, error: "Action inconnue." });
+    }
   });
 
   it("garde les blessures de commandant quand le commandant change d'identifiant", () => {
