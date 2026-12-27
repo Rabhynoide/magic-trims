@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { counterKey, counterLabel } from "../src/counters.js";
+import { counterKey, counterLabel, playerCounterText } from "../src/counters.js";
 import { parseSpellEffects } from "../src/effects.js";
 import { parseStaticLine } from "../src/statics.js";
 import { applyAction } from "./preparation.js";
@@ -37,6 +37,15 @@ describe("Noms des marqueurs (counters.ts)", () => {
     ["âge", "age"],
   ])("« %s » → clé « %s »", (word, key) => {
     expect(counterKey(word)).toBe(key);
+  });
+
+  it.each([
+    [1, "energy", "1 marqueur d'énergie"],
+    [2, "energy", "2 marqueurs d'énergie"],
+    [3, "rad", "3 marqueurs de radiation"],
+    [2, "experience", "2 marqueurs d'expérience"],
+  ])("marqueurs d'un joueur dans le journal : %i %s → « %s » (#1057)", (n, kind, texte) => {
+    expect(playerCounterText(n, kind)).toBe(texte);
   });
 
   it("le libellé français d'une clé : étourdissement, bouclier, temps…", () => {

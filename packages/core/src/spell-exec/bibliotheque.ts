@@ -1,6 +1,6 @@
 import { editCardOf, editCard, liveCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
-import { counterLabel } from "../counters.js";
+import { counterLabel, playerCounterText } from "../counters.js";
 import { blockedBy, creatureStats, isCreature } from "../combat.js";
 import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
@@ -367,7 +367,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const had = p.counters[effect.kind] ?? 0;
           if (had <= 0) continue;
           p.counters[effect.kind] = 0;
-          log(g, null, `${p.name} perd ${plural(had, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind === "experience" ? "d'expérience" : effect.kind}`)}.`);
+          log(g, null, `${p.name} perd ${playerCounterText(had, effect.kind)}.`);
         }
         break;
       }
@@ -377,7 +377,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const got = effect.kind === "energy" ? gainEnergy(g, p, n) : playerCounterCount(g, p, effect.kind, n);
         if (effect.kind !== "energy") p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + got;
         if (got <= 0) continue;
-        log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind === "experience" ? "d'expérience" : effect.kind}`)}.`);
+        log(g, null, `${p.name} reçoit ${playerCounterText(got, effect.kind)}.`);
       }
       break;
     }

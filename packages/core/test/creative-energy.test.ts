@@ -211,6 +211,7 @@ describe("Énergie (107.14, 122.1b)", () => {
     g = settle(g);
     expect(g.cards[a]!.controllerId).toBe("p1");
     expect(energy(g)).toBe(2);
+    expect(g.log.map((l) => l.message).join("\n")).toContain("reçoit 4 marqueurs d'énergie.");
   });
   it("Payer de l'énergie : décidé quand l'effet s'applique, avec les {E} reçus plus tôt en quantité variable (608.2c)", () => {
     let g = toMain(newTestGame(2));
