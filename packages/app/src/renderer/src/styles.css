@@ -472,6 +472,19 @@ textarea:focus {
   color: #cfe0f5;
 }
 
+.coupure {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  max-width: calc(100vw - 32px);
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: #4d3a17;
+  color: #f0cd8a;
+}
 .update-banner {
   position: fixed;
   top: 12px;
@@ -943,15 +956,9 @@ textarea:focus {
   font-size: 12px;
   background: var(--bg-sunken);
   border-radius: 10px;
-  padding: 0 2px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-}
-.cmd-chip button {
-  border: none;
-  background: none;
-  padding: 0 4px;
 }
 .cmd-chip.lethal {
   background: #5a2420;
