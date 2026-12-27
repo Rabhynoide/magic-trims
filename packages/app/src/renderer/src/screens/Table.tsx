@@ -197,7 +197,8 @@ function PlayerTable() {
             <CenterStack view={view} />
             {!ended && <div className="choice-dock">
               <VoteBanner view={view} />
-              <DecisionBanner view={view} />
+              {/* Pendant le choix d'une carte (« Oui », puis la créature à sacrifier), la question s'efface : elle cachait les cartes à cliquer. « Annuler » la fait revenir. */}
+              {!targeting && <DecisionBanner view={view} />}
               {!targeting && <CopyTargetsBanner view={view} />}
               {!targeting && <MiracleBanner view={view} />}
               {!targeting && <CastPermissionBanner view={view} />}

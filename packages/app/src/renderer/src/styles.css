@@ -827,6 +827,10 @@ body:has(.toolbar) .toasts {
 .table.log-closed {
   grid-template-columns: 1fr;
 }
+/* Journal fermé : la languette « Journal » ne doit pas couvrir les boutons (« Annuler ») du bandeau du haut. */
+.table.log-closed .table-main > .targeting-banner {
+  padding-right: 120px;
+}
 /* Ouvrir / fermer la colonne du journal : languette sur le bord droit de la table. */
 .sidebar-toggle {
   position: absolute;

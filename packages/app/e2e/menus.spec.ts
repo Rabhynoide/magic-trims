@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1080,4 +1080,28 @@ test("sort à {X} : la fenêtre nomme la carte, accepte X = 0 et refuse un nombr
   await expect(fenetre).toHaveCount(0);
   await expect(page.locator(`.hand [data-instance-id="${ids.sort}"]`)).toHaveCount(0);
   await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("« you may sacrifice a creature » : après « Oui », la question s'efface pour laisser cliquer la créature ; « Annuler » reste accessible journal fermé", async () => {
+  appli = await lancer(sacrificeFacultatif());
+  const { page, ids } = appli;
+  const passer = page.getByRole("button", { name: /Passer/ }).first();
+  const question = page.locator(".choice-dock .targeting-banner", { hasText: "Autel du caveau" });
+  const bandeau = page.locator(".table-main > .targeting-banner", { hasText: "à sacrifier" });
+  await page.getByTestId("bouton-journal").click();
+  await expect(page.locator(".table.log-closed")).toHaveCount(1);
+  await passer.click();
+  await expect(page.locator(".center-stack")).toBeVisible();
+  await passer.click();
+  await question.getByRole("button", { name: "Oui" }).click();
+  await expect(bandeau).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await page.screenshot({ path: "e2e-captures/sacrifice-facultatif.png" });
+  // Clic réel : Playwright échoue si un autre élément (la languette du journal) couvre le bouton.
+  await bandeau.getByRole("button", { name: "Annuler" }).click({ timeout: 5000 });
+  await question.getByRole("button", { name: "Oui" }).click();
+  await page.locator(`[data-instance-id="${ids.ours}"]`).first().click({ timeout: 5000 });
+  await expect(question).toHaveCount(0);
+  await expect(bandeau).toHaveCount(0);
+  await expect(page.locator(".player-area", { hasText: "Alice" }).last()).toContainText("Cimetière 1");
 });
