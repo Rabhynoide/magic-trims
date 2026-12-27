@@ -885,8 +885,9 @@ body:has(.toolbar) .toasts {
 .opponents-3 {
   grid-template-columns: repeat(3, 1fr);
 }
+/* Une seule rangée : sur deux, il restait une cinquantaine de pixels de champ de bataille par adversaire. */
 .opponents-4 {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 .player-area {
   /* Fond semi-transparent : on devine le fond de table ; les cartes restent opaques. */
@@ -985,12 +986,24 @@ button.hand-count {
   margin: 4px 0;
 }
 .cmd-chip {
+  gap: 4px;
+  white-space: nowrap;
   font-size: 12px;
   background: var(--bg-sunken);
   border-radius: 10px;
   padding: 0 8px;
   display: inline-flex;
   align-items: center;
+}
+/* Adversaires : deux par ligne ; un nom long se coupe, le joueur et le nombre restent lisibles. */
+.player-area.compact .cmd-chip {
+  min-width: 0;
+  max-width: calc(50% - 2px);
+}
+.cmd-chip-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cmd-chip.lethal {
   background: #5a2420;
@@ -1127,6 +1140,9 @@ button.hand-count {
   flex-direction: column;
   gap: 6px;
   padding: 4px;
+}
+.player-area.compact .battlefield {
+  scrollbar-width: thin;
 }
 .battlefield-row {
   display: flex;

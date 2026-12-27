@@ -512,3 +512,16 @@ export function choixHorsTour(): Scenario {
   g = endTurn(g, "p1");
   return { game: g, ids: { icone } };
 }
+
+/** Table à cinq au milieu de la partie : chaque adversaire a cinq créatures et six terrains (différents : pas de pile), la place de chacun est comptée. */
+export function cinqJoueurs(): Scenario {
+  let g = base(5);
+  for (const joueur of ["p2", "p3", "p4", "p5"]) {
+    g = act(g, joueur, { type: "draw", count: 11 });
+    for (let i = 0; i < 11; i++) {
+      const carte = i < 5 ? { ...CARTES.ours, name: `Ours ${i}` } : fakeCard(`Forêt ${i}`, { typeLine: "Basic Land — Forest", manaCost: "", manaValue: 0, oracleText: "({T}: Add {G}.)" });
+      ({ g } = enJeu(g, joueur, carte));
+    }
+  }
+  return { game: g, ids: {} };
+}

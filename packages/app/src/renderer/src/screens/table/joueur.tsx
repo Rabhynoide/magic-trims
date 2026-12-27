@@ -11,6 +11,7 @@ import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, hasPriority, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
 import { type CombatUi } from "./combat";
 import { DungeonBadge } from "./choix-cartes";
+import { largeurCartesAdversaire } from "./taille-cartes";
 import { estCoequipier, numeroEquipe } from "./equipes";
 import { groupIdentical, type PermanentGroup } from "./piles";
 
@@ -113,9 +114,8 @@ export function PlayerArea(props: {
     const shown = groups.flatMap((g) => (unfolded.has(g.key) ? g.cards : [g.cards[0]!]));
     return { count: shown.length, tapped: shown.filter((c) => c.tapped).length };
   };
-  const cardWidth = battlefieldCardWidth(battlefieldBox.width - 2, battlefieldBox.height - 2, [rowCount(creatureGroups), rowCount(otherGroups), rowCount(landGroups)], {
-    max: props.compact ? 130 : 160,
-  });
+  const [zoneW, zoneH, rangees] = [battlefieldBox.width - 2, battlefieldBox.height - 2, [creatureGroups, otherGroups, landGroups].map(rowCount)] as const;
+  const cardWidth = props.compact ? largeurCartesAdversaire(zoneW, zoneH, rangees) : battlefieldCardWidth(zoneW, zoneH, rangees, { max: 160 });
   // Image en haute définition quand la carte est grande.
   const imageSize = cardWidth > 110 ? "medium" : size;
 
@@ -528,7 +528,7 @@ function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
             title={`Blessures de combat reçues de ${cardName(view, c)} (${joueur}) : ${dmg} sur ${view.settings.commanderDamageLimit}`}
             data-testid="blessures-commandant"
           >
-            {name}{homonyme ? ` (${joueur})` : ""} {dmg}
+            <span className="cmd-chip-nom">{name}</span> {homonyme && <span>({joueur})</span>} <span>{dmg}</span>
           </span>
         );
       })}
