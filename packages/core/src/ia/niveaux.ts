@@ -6,7 +6,6 @@ import type { GameAction } from "../actions.js";
 import { chooseBotAction } from "../bot.js";
 import type { GameState, PlayerId } from "../types.js";
 import { chooseEvaluatedAction } from "./bot-evalue.js";
-import { JUGEMENTS } from "./evaluation.js";
 import { chooseSearchAction } from "./recherche.js";
 
 export type BotLevel = "facile" | "moyen" | "difficile" | "expert";
@@ -27,12 +26,6 @@ export const BOT_LEVELS: Record<BotLevel, BotLevelInfo> = {
   expert: { label: "Expert", kind: "recherche", timeMs: 6000, description: "Comme Difficile, avec plus de temps (6 s au plus)." },
 };
 
-/**
- * Le jugement des positions du niveau moyen : celui des capacités, meilleur que l'ancien en duel (54,7 %, 51,1 à 58,2 %, 182 paires).
- * Difficile et Expert gardent `DEFAULT_WEIGHTS` tant que le duel du bot « recherche » n'a pas conclu.
- */
-export const JUGEMENT_MOYEN = JUGEMENTS.complet!;
-
 /** Le niveau par défaut d'un bot ajouté sans niveau (et des sauvegardes d'avant les niveaux). */
 export const DEFAULT_BOT_LEVEL: BotLevel = "moyen";
 
@@ -48,7 +41,7 @@ export function chooseLevelAction(g: GameState, botId: PlayerId, level: BotLevel
     const players = Object.fromEntries(Object.entries(g.players).map(([id, p]) => [id, id === botId || !p.autoPass ? p : (({ autoPass: _a, ...rest }) => rest)(p)]));
     g = { ...g, players };
   }
-  if (info.kind === "evalue") return chooseEvaluatedAction(g, botId, { timeMs: info.timeMs, weights: JUGEMENT_MOYEN });
+  if (info.kind === "evalue") return chooseEvaluatedAction(g, botId, { timeMs: info.timeMs });
   if (info.kind === "recherche") return chooseSearchAction(g, botId, { timeMs: info.timeMs });
   return chooseBotAction(g, botId);
 }

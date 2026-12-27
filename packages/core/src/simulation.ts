@@ -7,7 +7,6 @@
  */
 import type { GameAction } from "./actions.js";
 import { chooseBotAction } from "./bot.js";
-import { JUGEMENT_MOYEN } from "./ia/niveaux.js";
 import { chooseEvaluatedAction } from "./ia/bot-evalue.js";
 import { chooseSearchAction } from "./ia/recherche.js";
 import { chooseTestAction } from "./ia/bot-test.js";
@@ -154,7 +153,7 @@ export function playBotGame(options: SimOptions): SimGame {
         const chooser = options.choosers?.[ids.indexOf(id)];
         action =
           chooser ? chooser(g, id)
-          : kind === "evalue" ? chooseEvaluatedAction(g, id, { timeMs, weights: JUGEMENT_MOYEN })
+          : kind === "evalue" ? chooseEvaluatedAction(g, id, { timeMs })
           : kind === "recherche" ? chooseSearchAction(g, id, { timeMs })
           : kind === "test" ? chooseTestAction(g, id)
           : chooseBotAction(g, id);
