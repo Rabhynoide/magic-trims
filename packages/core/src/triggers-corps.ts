@@ -50,8 +50,8 @@ export function parseWard(part: string): Unless | null {
     const filter = parsePermanentFilterText(`${m[2]!.replace(/s$/, "")} you control`);
     if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: { two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]! } };
   }
-  // Vein Ripper : « Ward—Sacrifice a creature. »
-  if ((m = /^ward\s*[—-]\s*sacrifice an? ((?:nonland |noncreature )?(?:permanent|creature|artifact|land))$/i.exec(p))) {
+  // Vein Ripper : « Ward—Sacrifice a creature. » ; Sauron, the Dark Lord : « … a legendary artifact or legendary creature. »
+  if ((m = /^ward\s*[—-]\s*sacrifice an? ((?:nonland |noncreature )?(?:legendary )?(?:permanent|creature|artifact|land)(?: or (?:an? )?(?:legendary )?(?:creature|artifact|land|planeswalker))?)$/i.exec(p))) {
     const filter = parsePermanentFilterText(`${m[1]!} you control`);
     if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: 1 } };
   }

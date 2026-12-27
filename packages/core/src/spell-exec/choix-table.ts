@@ -1,3 +1,4 @@
+import { addContinuousEffect } from "../layers.js";
 import { rangsDepuis } from "../effects.js";
 import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -217,6 +218,7 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
         const put = moveCardTo(g, x.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (put.zone !== "battlefield") continue;
         noteObject(put.instanceId);
+        if (effect.creatureTypes) addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [put.instanceId], mod: { kind: "addSubtypes", subtypes: effect.creatureTypes } });
         if (effect.attackOwner) (g.forcedPlayerAttacks ??= []).push({ creatureId: put.instanceId, defender: put.ownerId, turn: g.turn.number, eachCombat: true });
         log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.attackOwner ? ` et attaque ${g.players[put.ownerId]!.name} à chaque combat si possible` : ""}.`);
       }
@@ -252,14 +254,15 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
       // « in any order » (401.4) : ordre choisi par le contrôleur, sans que les autres le voient.
       const left = [...(kept === down ? up : down)];
       const rest: CardInstanceId[] = [];
-      while (left.length > 1) {
+      // Riddles in the Dark : l'autre tas va au cimetière, sans ordre à choisir.
+      while (effect.rest !== "graveyard" && left.length > 1) {
         const id = askReplacementChoice(caster.id, `${sourceName} : cartes mises au-dessous de ta bibliothèque : choisis la plus haute parmi celles qui restent (place ${rest.length + 1})`, left.map((x) => ({ id: x, label: cardName(g, g.cards[x]!) })), left[0]!, true);
         rest.push(id);
         left.splice(left.indexOf(id), 1);
       }
       for (const id of kept) moveCardTo(g, id, "hand", "top");
-      for (const id of [...rest, ...left]) moveCardTo(g, id, "library", "bottom");
-      log(g, null, `${caster.name} met ${plural(kept.length, "carte")} dans sa main et ${rest.length + left.length} au-dessous de sa bibliothèque.`);
+      for (const id of [...rest, ...left]) moveCardTo(g, id, effect.rest === "graveyard" ? "graveyard" : "library", effect.rest === "graveyard" ? "top" : "bottom");
+      log(g, null, `${caster.name} met ${plural(kept.length, "carte")} dans sa main et ${rest.length + left.length} ${effect.rest === "graveyard" ? "dans son cimetière" : "au-dessous de sa bibliothèque"}.`);
       break;
     }
     case "redistributeLife": {

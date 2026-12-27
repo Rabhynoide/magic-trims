@@ -157,7 +157,8 @@ export type EffectPart9 =
    * controls. » (`parAdversaire`) : le contrôleur choisit sans cibler, à la résolution (608.2d) ; moins de `count` permanents possibles : aucun choix.
    * Les phrases suivantes les désignent par `PermanentFilter.objets` « choisis ».
    */
-  | { type: "choisirPermanents"; filter: PermanentFilter; count: number; parAdversaire?: true }
+  | { type: "unblockableByMostLife"; /** The Black Gate : la cible ne peut pas être bloquée par les créatures d'un joueur choisi parmi ceux qui ont le plus de PV. */ target: number }
+  | { type: "choisirPermanents"; filter: PermanentFilter; count: number; parAdversaire?: true; /** Mount Doom : parmi les permanents de tous les joueurs, « jusqu'à » `count`. */ tous?: true }
   /** Pako : « exile the top card of each player's library and put a fetch counter on each of them » : des marqueurs sur les cartes que l'effet précédent vient d'exiler. */
   | { type: "counterExiled"; kind: string; count: number }
   /**

@@ -1,3 +1,4 @@
+import { CANT_BE_BLOCKED_BY_PLAYER_PREFIX } from "../restrictions-combat.js";
 import { isActivePlayer } from "../modes.js";
 import { rangsDepuis } from "../effects.js";
 import { editCardOf, editCard } from "../etat-copie.js";
@@ -174,6 +175,18 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       if (c?.zone !== "battlefield") break;
       addContinuousEffect(g, { layer: 6, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: [c.instanceId], mod: { kind: "loseKeywords", keywords: effect.keywords } });
       log(g, null, `${cardName(g, c)} perd ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}.`);
+      break;
+    }
+    case "unblockableByMostLife": {
+      // The Black Gate : le joueur est choisi à la résolution (608.2d) ; la restriction vaut pour les créatures qu'il contrôle au moment du blocage (611.2c).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const alive = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+      const most = Math.max(...alive.map((p) => p.life));
+      const tied = alive.filter((p) => p.life === most);
+      const chosen = tied.length === 1 ? tied[0]!.id : askReplacementChoice(caster.id, `${sourceName} : quel joueur parmi ceux qui ont le plus de points de vie ?`, tied.map((p) => ({ id: p.id, label: p.name })), (tied.find((p) => p.id !== c.controllerId) ?? tied[0]!).id);
+      addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: [CANT_BE_BLOCKED_BY_PLAYER_PREFIX + chosen] } });
+      log(g, null, `${cardName(g, c)} ne peut pas être bloquée par les créatures de ${g.players[chosen]!.name} ce tour-ci.`);
       break;
     }
     case "choisirPermanents": {

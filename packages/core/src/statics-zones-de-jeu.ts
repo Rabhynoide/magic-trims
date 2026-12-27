@@ -87,6 +87,12 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
 const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
 
 
+/** Haakon, Stromgald Scourge : la carte ne se lance que depuis le cimetière (101.2). */
+export function castOnlyFromGraveyard(data: CardData | undefined, faceIndex = 0): boolean {
+  return /^You may cast this card from your graveyard, but not from anywhere else\.?$/m.test(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+}
+
+
 /**
  * The Eighth Doctor : la carte du cimetière peut-elle être jouée (terrain historique) ou lancée (sort de permanent historique) grâce à un
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
@@ -95,6 +101,8 @@ const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
 export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean; /** Serra Paragon : la capacité donnée au permanent joué ainsi. */ gift?: string; /** Kess, Dissident Mage : le sort lancé ainsi est exilé au lieu d'aller au cimetière. */ exileSpell?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
   if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
   const data = g.cardData[card.cardId];
+  // Haakon : « You may cast this card from your graveyard, but not from anywhere else. » (l'interdiction ailleurs : `castOnlyFromGraveyard`).
+  if (castOnlyFromGraveyard(data, faceIndex)) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   // The Indomitable : « You may cast this card from your graveyard as long as you control three or more tapped Pirates and/or Vehicles. » (permission de la carte elle-même, sans limite par tour).
   const own = /^You may cast this card from your graveyard as long as you control (\w+) or more tapped (\w+?)s?(?: and\/or (\w+?)s?)?\.?$/im.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
   if (own) {
@@ -129,7 +137,7 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
         if (freeTypes.length === 0) continue;
         return { sourceId: source.instanceId, exileIfLeaves: false, freeTypes };
       }
-      if ((s.once === "yourTurn" && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number) continue;
+      if (s.once !== "always" && ((s.once === "yourTurn" && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number)) continue;
       if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number))) continue;
       if (s.maxManaValue !== undefined && ((/\bLand\b/.test(typeLine) && !s.orLand) || (!/\bLand\b/.test(typeLine) && (data?.manaValue ?? 0) > s.maxManaValue))) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;

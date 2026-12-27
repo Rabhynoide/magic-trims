@@ -331,6 +331,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const valued = choice.options.filter((id, i) => choice.options.findIndex((o) => g.cardData[g.cards[o]!.cardId]?.manaValue === g.cardData[g.cards[id]!.cardId]?.manaValue) === i).slice(0, choice.max);
       return { type: "chooseCards", cardId: picking.instanceId, cardIds: valued };
     }
+    // Mount Doom : les créatures choisies survivent ; le bot garde les siennes.
+    if (choice.keepOwn) return { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options.filter((id) => g.cards[id]!.controllerId === botId).slice(0, choice.max) };
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer
       ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)

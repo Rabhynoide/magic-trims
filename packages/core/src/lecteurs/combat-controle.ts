@@ -478,6 +478,15 @@ export function lireCombatControle(c: Lecture): boolean {
       return true;
     }
   }
+  // The Black Gate : « Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player controls this turn. »
+  if (/^choose a player with the most life or tied for most life$/i.test(s) && (m = /^target (.+?) can't be blocked by creatures that player controls this turn\.?$/i.exec(nextSentences[0] ?? ""))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "unblockableByMostLife", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      followUps.push(/^target .+? can't be blocked by creatures that player controls this turn$/i);
+      return true;
+    }
+  }
   // Flare of Fortitude : « Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible. »
   if ((m = /^until end of turn, your life total can't change, and (.+)$/i.exec(s))) {
     const rest = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} until end of turn.`, cardName);

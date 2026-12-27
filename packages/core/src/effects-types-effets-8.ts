@@ -58,7 +58,7 @@ export type EffectPart8 =
   /** Your Own Face Mocks You : un jeton copie de chaque cible à partir de `first`, puis assez de jetons `fill` pour que `total` jetons aient été créés. */
   | { type: "copyTargetsFill"; first: number; total: number; fill: Effect }
   /** The Dead Shall Serve : les cartes de cimetière ciblées arrivent sous le contrôle du lanceur ; `attackOwner` : elles attaquent leur propriétaire à chaque combat si possible (508.1d). */
-  | { type: "reanimateTargets"; first: number; /** Sepulchral Primordial : « for each opponent, you may put … » : le joueur choisit pour chaque carte, à la résolution. */ may?: true; attackOwner?: boolean }
+  | { type: "reanimateTargets"; first: number; /** Sepulchral Primordial : « for each opponent, you may put … » : le joueur choisit pour chaque carte, à la résolution. */ may?: true; attackOwner?: boolean; /** Afterlife from the Loam : « They're Zombies in addition to their other types » (couche 4). */ creatureTypes?: string[] }
   /** My Laughter Echoes : « set that scheme in motion again » (la machination de l'événement, encore face visible). */
   | { type: "setSchemeAgain" }
   /** Plots That Span Centuries : « the next time you would set a scheme in motion, set three schemes in motion instead ». */
@@ -66,7 +66,7 @@ export type EffectPart8 =
   /** A Display of My Dark Power : « until your next turn, whenever a player taps a land for mana, … » (capacité de mana déclenchée, 605.1b). */
   | { type: "manaTapUntilNextTurn"; effect: ManaTapEffect }
   /** Choose Your Demise : les cartes du dessus séparées en un tas face cachée et un tas face visible ; un adversaire choisit celui qui va dans la main, le reste va dessous. */
-  | { type: "facePiles"; count: number }
+  | { type: "facePiles"; count: number; /** Riddles in the Dark : l'autre tas va au cimetière (sinon au-dessous de la bibliothèque). */ rest?: "graveyard" }
   /** You Live Only Because I Will It : « redistribute any number of life totals » (119.7, 119.8) : chaque joueur (ou équipe) touché reçoit l'un des totaux. */
   | { type: "redistributeLife" }
   /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */

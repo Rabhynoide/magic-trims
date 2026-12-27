@@ -128,6 +128,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Flashback (?:\{[^}]+\})+$/i.test(line) || flashbackCompose(line)) return { title: "Rétrospective", status: "auto" };
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
   if (/^Harmonize (?:\{[^}]+\})+$/i.test(line)) return { title: "Harmonie", status: "auto" };
+  if (/^You may cast this card from your graveyard, but not from anywhere else\.?$/i.test(line)) return { title: "Se lance seulement depuis le cimetière", status: "auto" };
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };
   if (/^You may cast this card from your graveyard by removing (?:two|three|four|five|six|seven|eight|nine|ten|\d+) counters from among creatures you control in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en retirant des marqueurs", status: "auto" };
   if (/^You may cast this card from your graveyard as long as you control an? [A-Z][a-z]+\.?$/.test(line)) return { title: "Lancer depuis le cimetière si tu contrôles un permanent de ce type", status: "auto" };
