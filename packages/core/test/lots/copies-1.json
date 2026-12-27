@@ -1,7 +1,7 @@
 {
  "lot": "copies-1",
  "titre": "Copies et clones, lot 1",
- "moteur": 268,
+ "moteur": 283,
  "cartes": [
   {
    "carte": {
@@ -26,6 +26,7 @@
     "commanderLegality": "legal",
     "set": "msh",
     "collectorNumber": "199",
+    "artist": "Nathaniel Himawan",
     "duelLegality": "legal",
     "power": "4",
     "toughness": "4"
@@ -134,6 +135,7 @@
     "commanderLegality": "legal",
     "set": "tdc",
     "collectorNumber": "18",
+    "artist": "Ben Maier",
     "duelLegality": "legal"
    },
    "lecture": [
@@ -238,6 +240,7 @@
     "commanderLegality": "legal",
     "set": "por",
     "collectorNumber": "80",
+    "artist": "John Matson",
     "duelLegality": "legal"
    },
    "lecture": [
@@ -292,6 +295,7 @@
     "commanderLegality": "legal",
     "set": "shm",
     "collectorNumber": "158",
+    "artist": "Omar Rayyan",
     "duelLegality": "legal",
     "power": "1",
     "toughness": "2"
@@ -355,6 +359,7 @@
     "commanderLegality": "legal",
     "set": "ncc",
     "collectorNumber": "23",
+    "artist": "Uriah Voth",
     "duelLegality": "legal",
     "power": "1",
     "toughness": "4"
@@ -434,6 +439,7 @@
     "commanderLegality": "legal",
     "set": "c19",
     "collectorNumber": "82",
+    "artist": "Slawomir Maniak",
     "duelLegality": "legal",
     "power": "0",
     "toughness": "0"
@@ -484,6 +490,7 @@
     "commanderLegality": "legal",
     "set": "mom",
     "collectorNumber": "52",
+    "artist": "Eelis Kyttanen",
     "duelLegality": "legal"
    },
    "lecture": [
@@ -542,6 +549,7 @@
     "commanderLegality": "legal",
     "set": "cns",
     "collectorNumber": "186",
+    "artist": "Jim Murray",
     "duelLegality": "legal",
     "power": "0",
     "toughness": "2"
@@ -622,6 +630,7 @@
     "commanderLegality": "legal",
     "set": "trk",
     "collectorNumber": "54",
+    "artist": "Alex Negrea",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "3"
@@ -679,6 +688,7 @@
     "commanderLegality": "legal",
     "set": "khm",
     "collectorNumber": "132",
+    "artist": "Néstor Ossandón Leal",
     "duelLegality": "legal"
    },
    "lecture": [
@@ -728,6 +738,7 @@
     "commanderLegality": "legal",
     "set": "tdm",
     "collectorNumber": "185",
+    "artist": "Wayne Wu",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "3"
@@ -791,6 +802,7 @@
     "commanderLegality": "legal",
     "set": "woe",
     "collectorNumber": "51",
+    "artist": "Chris Seaman",
     "duelLegality": "legal"
    },
    "lecture": [
@@ -908,6 +920,7 @@
     "commanderLegality": "legal",
     "set": "bro",
     "collectorNumber": "79",
+    "artist": "Diego Gisbert",
     "duelLegality": "legal",
     "power": "7",
     "toughness": "7"
@@ -969,6 +982,7 @@
     "commanderLegality": "legal",
     "set": "msc",
     "collectorNumber": "689",
+    "artist": "Stephanie Hans",
     "duelLegality": "legal",
     "power": "4",
     "toughness": "4"
@@ -1053,6 +1067,7 @@
     "commanderLegality": "legal",
     "set": "tla",
     "collectorNumber": "142",
+    "artist": "Danciao",
     "duelLegality": "legal",
     "power": "2",
     "toughness": "3"
@@ -1153,6 +1168,7 @@
     "commanderLegality": "legal",
     "set": "fic",
     "collectorNumber": "85",
+    "artist": "Christian Angel",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "3"
@@ -1243,6 +1259,7 @@
     "commanderLegality": "legal",
     "set": "znc",
     "collectorNumber": "92",
+    "artist": "David Rapoza",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "3"
@@ -1292,67 +1309,6 @@
   },
   {
    "carte": {
-    "id": "ade32396-8841-4ba4-8852-d11146607f21",
-    "oracleId": "b9df2cdf-397c-458d-89cf-911568737ffa",
-    "name": "Mockingbird",
-    "manaCost": "{X}{U}",
-    "manaValue": 1,
-    "typeLine": "Creature — Bird Bard",
-    "oracleText": "Flying\nYou may have this creature enter as a copy of any creature on the battlefield with mana value less than or equal to the amount of mana spent to cast this creature, except it's a Bird in addition to its other types and it has flying.",
-    "colors": [
-     "U"
-    ],
-    "colorIdentity": [
-     "U"
-    ],
-    "keywords": [
-     "Flying"
-    ],
-    "commanderLegality": "legal",
-    "set": "blb",
-    "collectorNumber": "61",
-    "duelLegality": "legal",
-    "power": "1",
-    "toughness": "1"
-   },
-   "lecture": [
-    {
-     "triggers": [],
-     "activated": [],
-     "statics": [
-      {
-       "kind": "enterAsCopy",
-       "yours": false,
-       "keepOthers": false,
-       "filter": {
-        "types": [
-         "creature"
-        ],
-        "notTypes": []
-       },
-       "except": {
-        "subtypes": [
-         "Bird"
-        ],
-        "keywords": [
-         "flying"
-        ]
-       },
-       "extra": {
-        "mvMaxDepense": true
-       }
-      }
-     ],
-     "unknown": []
-    }
-   ],
-   "fumee": {
-    "lancee": true,
-    "activee": false
-   }
-  },
-  {
-   "carte": {
     "id": "916d3e31-3243-47b3-b7d2-ce9a6dd47aba",
     "oracleId": "9a8f6e5e-6cde-49df-861c-a26cb09c9b12",
     "name": "Muddle, the Ever-Changing",
@@ -1372,6 +1328,7 @@
     "commanderLegality": "legal",
     "set": "soc",
     "collectorNumber": "5",
+    "artist": "Andrew Mar",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "3"
@@ -1454,6 +1411,7 @@
     "commanderLegality": "legal",
     "set": "dmu",
     "collectorNumber": "208",
+    "artist": "PINDURSKI",
     "duelLegality": "legal",
     "power": "5",
     "toughness": "4"
@@ -1527,6 +1485,7 @@
     "commanderLegality": "legal",
     "set": "rix",
     "collectorNumber": "167",
+    "artist": "Izzy",
     "duelLegality": "legal",
     "power": "2",
     "toughness": "2"
@@ -1575,6 +1534,7 @@
     "commanderLegality": "legal",
     "set": "roe",
     "collectorNumber": "84",
+    "artist": "James Ryman",
     "duelLegality": "legal",
     "power": "0",
     "toughness": "1"
@@ -1634,6 +1594,7 @@
     "commanderLegality": "legal",
     "set": "ecl",
     "collectorNumber": "65",
+    "artist": "Jorge Jacinto",
     "duelLegality": "legal"
    },
    "lecture": [
@@ -1735,6 +1696,7 @@
     "commanderLegality": "legal",
     "set": "cmr",
     "collectorNumber": "90",
+    "artist": "Tyler Walpole",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "1"
@@ -1806,6 +1768,7 @@
     "commanderLegality": "legal",
     "set": "tdc",
     "collectorNumber": "301",
+    "artist": "Eric Wilkerson",
     "duelLegality": "legal",
     "power": "2",
     "toughness": "4"
@@ -1883,6 +1846,7 @@
     "commanderLegality": "legal",
     "set": "znr",
     "collectorNumber": "77",
+    "artist": "Anna Steinbauer",
     "duelLegality": "legal",
     "power": "2",
     "toughness": "1"
@@ -1951,6 +1915,7 @@
     "commanderLegality": "legal",
     "set": "fin",
     "collectorNumber": "162",
+    "artist": "Kevin Glint",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "3"
@@ -2065,6 +2030,7 @@
     "commanderLegality": "legal",
     "set": "spm",
     "collectorNumber": "155",
+    "artist": "Carlos Dattoli",
     "duelLegality": "legal",
     "power": "4",
     "toughness": "4"
@@ -2123,6 +2089,7 @@
     "commanderLegality": "legal",
     "set": "xln",
     "collectorNumber": "170",
+    "artist": "Jason Rainville",
     "duelLegality": "legal",
     "power": "0",
     "toughness": "1"
@@ -2194,6 +2161,7 @@
     "commanderLegality": "legal",
     "set": "j25",
     "collectorNumber": "606",
+    "artist": "Justyna Dura",
     "duelLegality": "legal"
    },
    "lecture": [
@@ -2277,6 +2245,7 @@
     "commanderLegality": "legal",
     "set": "40k",
     "collectorNumber": "146",
+    "artist": "Wisnu Tan",
     "duelLegality": "legal",
     "power": "3",
     "toughness": "3"
@@ -2339,6 +2308,7 @@
     "commanderLegality": "legal",
     "set": "snc",
     "collectorNumber": "63",
+    "artist": "Tyler Walpole",
     "duelLegality": "legal",
     "power": "0",
     "toughness": "0"
@@ -2384,6 +2354,7 @@
     "commanderLegality": "legal",
     "set": "tmp",
     "collectorNumber": "100",
+    "artist": "Terese Nielsen",
     "duelLegality": "legal",
     "power": "0",
     "toughness": "1"

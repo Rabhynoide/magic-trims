@@ -1245,7 +1245,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls|that entered this turn)( with (?:(?:power|toughness|mana value) \d+ or (?:less|greater)|mana value less than or equal to the amount of mana spent to cast (?:~|this creature)))?(?:, except (.+))?$/i.exec(l))) {
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls|that entered this turn)( with (?:(?:power|toughness|mana value) \d+ or (?:less|greater)|mana value less than or equal to the amount of mana spent to cast (?:~|this creature)))?(?:, except (.+))?$/i.exec(lc))) {
     // Mockingbird : « with mana value less than or equal to the amount of mana spent to cast this creature » (seuil lu sur la carte qui arrive, 0 si elle n'a pas été lancée).
     const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(`${m[3]!}${/entered/.test(m[4]!) ? ` ${m[4]!}` : ""}${m[5] ?? ""}`);
     const except = m[6] ? parseCopyExceptHook(m[6]) : undefined;

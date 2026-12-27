@@ -33,11 +33,11 @@ describe("Copies, lot 1 : lecture", () => {
     const st = staticsOfData(data, 0).find((s) => s.kind === "enterAsCopy");
     expect(st).toMatchObject({ kind: "enterAsCopy", when: { stat: "attackedThisTurn" } });
   });
-  it("Hulking Metamorph, Undercover Operative, Mockingbird : exceptions propres au clone", () => {
-    const extra = (n: string) => (staticsOfData(real(n) as CardData, 0).find((s) => s.kind === "enterAsCopy") as { extra?: object } | undefined)?.extra;
-    expect(extra("Hulking Metamorph")).toEqual({ ptDeSoi: true });
-    expect(extra("Undercover Operative")).toEqual({ shieldIfControl: true });
-    expect(extra("Dominion Saboteur")).toEqual({ copyCounters: true });
+  it("clones : exceptions propres (bouclier, marqueurs copiés, force imprimée)", () => {
+    const extra = (oracleText: string) => (staticsOfData(fakeCard("Clone", { typeLine: "Creature — Shapeshifter", oracleText }), 0).find((s) => s.kind === "enterAsCopy") as { extra?: object } | undefined)?.extra;
+    expect(extra("You may have Clone enter as a copy of an artifact or creature you control, except it's an artifact creature in addition to its other types, and its power and toughness are equal to Clone's power and toughness.")).toEqual({ ptDeSoi: true });
+    expect(extra("You may have Clone enter as a copy of any creature on the battlefield, except it enters with a shield counter on it if you control that creature.")).toEqual({ shieldIfControl: true });
+    expect(extra("You may have Clone enter as a copy of any artifact or creature on the battlefield, except it isn't legendary. If you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it.")).toEqual({ copyCounters: true });
   });
   it("Kimahri : « then you may have ~ become a copy of that creature » vise la créature engagée, au choix", () => {
     const lu = parsePermanentAbilities(real("Kimahri, Valiant Guardian").oracleText!, "Kimahri, Valiant Guardian", "Legendary Creature — Human Warrior");
