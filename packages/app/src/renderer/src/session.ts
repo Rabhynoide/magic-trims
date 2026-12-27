@@ -39,6 +39,8 @@ export interface SessionState {
   /** Écran de chargement des traductions du serveur au lancement d'une partie (`total` 0 : encore inconnu). */
   translationsLoading: { done: number; total: number } | null;
   connected: boolean;
+  /** Coupure en cours : l'appli retente seule de rejoindre la table. */
+  reconnecting: boolean;
   playerId: string | null;
   isHost: boolean;
   /** On regarde la partie sans y jouer (mode spectateur : aucune main visible, aucune action). */
@@ -63,6 +65,7 @@ const initial: SessionState = {
   connecting: false,
   translationsLoading: null,
   connected: false,
+  reconnecting: false,
   playerId: null,
   isHost: false,
   spectator: false,
@@ -206,7 +209,8 @@ class Session {
     client.on("welcome", (w) => {
       // Un spectateur n'a pas de place à reprendre : rien n'est gardé pour la reconnexion automatique.
       if (!w.spectator) storage.setSession({ url, token: w.token, name, isHost: w.isHost });
-      this.set({ connected: true, connecting: false, playerId: w.playerId, isHost: w.isHost, spectator: w.spectator === true });
+      if (this.state.reconnecting) this.toast("Reconnecté à la table.", "info");
+      this.set({ connected: true, reconnecting: false, connecting: false, playerId: w.playerId, isHost: w.isHost, spectator: w.spectator === true });
     });
     client.on("lobby", (lobby) => {
       this.set({ lobby, screen: lobby.started ? (this.state.view ? "game" : this.state.screen) : "lobby" });
@@ -235,8 +239,8 @@ class Session {
       if (e.fatal) this.leave();
     });
     client.on("disconnected", ({ willReconnect }) => {
-      this.set({ connected: false });
-      if (willReconnect) this.toast("Connexion perdue, reconnexion…", "info");
+      // Un seul bandeau pendant toute la coupure, au lieu d'un message par essai.
+      this.set({ connected: false, reconnecting: willReconnect });
     });
 
     try {

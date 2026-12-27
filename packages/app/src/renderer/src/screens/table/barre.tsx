@@ -7,6 +7,7 @@ import { MusicSettings } from "../../components/MusicSettings";
 import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
+import { questionAbandon, questionQuitterPartie } from "../../sortie";
 import { act, hasPriority } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
@@ -294,7 +295,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         <GearMenu />
         <span className="spacer" />
         <BugReportButton className="" />
-        <QuitButton />
+        <QuitButton finie={view.outcome.winners !== null} />
       </div>
     );
   }
@@ -332,30 +333,24 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       <button
         className="danger"
         onClick={() => {
-          if (!me.hasConceded && confirm("Abandonner la partie ?")) void act({ type: "concede" });
+          if (!me.hasConceded && confirm(questionAbandon(session.state.lobby?.config.campagne === true))) void act({ type: "concede" });
         }}
       >
         Abandonner
       </button>
-      <QuitButton />
+      <QuitButton finie={view.outcome.winners !== null} />
     </div>
   );
 }
 
-/** Quitter la table (aussi possible une fois la partie terminée). */
-function QuitButton() {
+/** Quitter la table (aussi possible une fois la partie terminée, sans question). */
+function QuitButton(props: { finie: boolean }) {
   return (
     <button
       onClick={() => {
-        const host = session.state.isHost;
-        if (
-          confirm(
-            host
-              ? "Quitter fermera la partie pour tout le monde (elle reste sauvegardée). Continuer ?"
-              : "Quitter la partie ? Tu pourras la rejoindre avec le même code.",
-          )
-        )
-          session.leave();
+        const { onlineTableId, lobby } = session.state;
+        const question = questionQuitterPartie({ enLigne: onlineTableId !== null, campagne: lobby?.config.campagne === true, finie: props.finie });
+        if (question === null || confirm(question)) session.leave();
       }}
     >
       Quitter

@@ -56,6 +56,9 @@ export function CampagneImport(props: {
     }
   };
 
+  /** Cartes de la liste, commandants compris : un deck Commander en compte 100. */
+  const total = result ? result.deck.commanders.length + result.deck.cards.reduce((n, e) => n + e.quantity, 0) : 0;
+
   const save = async () => {
     if (!result) return;
     const deck: SavedDeck = {
@@ -69,7 +72,11 @@ export function CampagneImport(props: {
     const error = await props.save(deck);
     if (error) return session.toast(`Enregistrement impossible : ${error}`);
     const manque = cartesAbsentes(deck.deck, owned).length;
-    session.toast(`« ${deck.name} » est dans tes decks de Campagne${manque > 0 ? ` : jouable quand tu auras les ${manque} cartes manquantes` : ""}.`, "info");
+    const reste = [
+      ...(manque > 0 ? [`à avoir ${manque > 1 ? `les ${manque} cartes manquantes` : "la carte manquante"}`] : []),
+      ...(total !== 100 ? [`à le mettre à 100 cartes dans l'éditeur (${total} pour l'instant)`] : []),
+    ];
+    session.toast(`« ${deck.name} » est dans tes decks de Campagne${reste.length > 0 ? `. Pour le jouer, il te reste ${reste.join(" et ")}` : ""}.`, "info");
     props.onClose();
   };
 
@@ -108,6 +115,11 @@ export function CampagneImport(props: {
               <p data-testid="import-campagne-bilan">
                 <strong>{analyse.possedees}</strong> cartes possédées sur {analyse.differentes} différentes ; <strong>{analyse.manquantes.length}</strong> manquante{analyse.manquantes.length > 1 ? "s" : ""} (terrains de base gratuits).
               </p>
+              {total !== 100 && (
+                <div className="issue issue-warning" data-testid="import-campagne-total">
+                  Cette liste fait {total} carte{total > 1 ? "s" : ""}, commandant compris : il en faut 100 pour jouer. Tu pourras la compléter dans l'éditeur.
+                </div>
+              )}
               {analyse.manquantes.length > 0 && <Manquantes analyse={analyse} donnees={donnees} onSection={props.onSection} />}
             </>
           )}

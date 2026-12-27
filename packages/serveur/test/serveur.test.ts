@@ -511,6 +511,23 @@ describe("serveur unique", () => {
     await vi.waitFor(() => expect(ids()).toEqual([]));
   });
 
+  it("une partie finie et quittée par tous laisse sa place à une nouvelle table sans attendre", async () => {
+    const { serveur, url, ws } = await start({ maxTables: 1 });
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const [j1, j2, j3] = await Promise.all(["1", "2", "3"].map((d) => membre(url, group.id, d)));
+    const finie = (await (await ouvrir(url, j1!)).json()) as { id: string };
+    const p = await partieLancee(ws, finie.id, j1!, j2!);
+    expect((await ouvrir(url, j3!)).status).toBe(503);
+    await p.bruno.act({ type: "concede" });
+    // Quelqu'un regarde encore l'écran de fin : la table n'est pas fermée sous ses yeux.
+    p.bruno.close();
+    expect((await ouvrir(url, j3!)).status).toBe(503);
+    p.alice.close();
+    await vi.waitFor(() => expect(serveur.tables.list().every((t) => t.connected === 0)).toBe(true));
+    expect((await ouvrir(url, j3!)).status).toBe(201);
+    expect(serveur.tables.list().map((t) => t.id)).not.toContain(finie.id);
+  });
+
   it("ferme un salon resté vide 5 minutes et libère sa place", async () => {
     let maintenant = 1_000_000;
     const { serveur, url, dataDir } = await start({ maxTables: 1, tableOptions: { now: () => maintenant } });

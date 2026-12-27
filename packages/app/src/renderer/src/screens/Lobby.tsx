@@ -29,6 +29,8 @@ import { supportOf } from "../cards";
 import { localizer } from "../localization";
 import { session, useSession } from "../session";
 import { storage, type SavedDeck } from "../storage";
+import { questionQuitterSalon } from "../sortie";
+import { ChampNombre } from "../components/ChampNombre";
 import { useEtatSalon } from "../campagne/useCampagne";
 import { DeckImport } from "./DeckImport";
 import { SchemePicker } from "../components/SchemePicker";
@@ -262,13 +264,14 @@ export function Lobby() {
   return (
     <div className="lobby">
       <header className="lobby-header">
-        <h1>Salon</h1>
+        <h1>{campagne ? "Salon de Campagne" : "Salon"}</h1>
         <span>
           <BugReportButton />
           <button
             className="link"
             onClick={() => {
-              if (!s.isHost || confirm("Quitter fermera la partie pour tout le monde. Continuer ?")) session.leave();
+              const question = questionQuitterSalon({ enLigne: s.onlineTableId !== null, hote: s.isHost });
+              if (question === null || confirm(question)) session.leave();
             }}
           >
             Quitter
@@ -440,9 +443,12 @@ export function Lobby() {
           )}
           {!random && (
           <div className="row">
-            <span className="chosen-deck">{selectedDeck ? selectedDeck.name : <span className="hint">Aucun deck choisi</span>}</span>
-            <button className={selectedDeck ? "" : "primary"} onClick={() => setPicking(true)}>
-              {selectedDeck ? "Changer" : "Choisir un deck"}
+            {/* De retour dans le salon : le serveur a gardé le deck, même si cet écran ne sait plus lequel des siens c'était. */}
+            <span className="chosen-deck" data-testid="deck-choisi">
+              {selectedDeck ? selectedDeck.name : me?.deck ? me.deck.commanders.join(" · ") || "Deck déjà choisi" : <span className="hint">Aucun deck choisi</span>}
+            </span>
+            <button className={selectedDeck || me?.deck ? "" : "primary"} onClick={() => setPicking(true)}>
+              {selectedDeck || me?.deck ? "Changer" : "Choisir un deck"}
             </button>
             {!campagne && <button onClick={() => setImporting(true)}>Importer</button>}
           </div>
@@ -525,15 +531,13 @@ export function Lobby() {
 
           <label className="field">
             Points de vie de départ
-            <input
-              type="number"
+            <ChampNombre
+              valeur={startingLife}
               min={1}
               max={999}
-              value={startingLife}
               disabled={!s.isHost}
-              onChange={(e) =>
-                configure({ settings: { ...config.settings, startingLife: Number(e.target.value) || 1 } })
-              }
+              testid="points-de-vie"
+              onValider={(v) => configure({ settings: { ...config.settings, startingLife: v } })}
             />
           </label>
 
@@ -559,6 +563,8 @@ export function Lobby() {
             )}
           </label>
 
+          {/* Campagne : le serveur impose des decks légaux, choisis par chacun ; ces deux réglages n'y auraient aucun effet. */}
+          {!campagne && (
           <label className="field">
             Decks
             <select
@@ -579,6 +585,7 @@ export function Lobby() {
               ))}
             </select>
           </label>
+          )}
           {random && (
             <div className="random-decks" data-testid="tirage-decks">
               <label className="field">
@@ -647,6 +654,7 @@ export function Lobby() {
             </span>
           </label>
 
+          {!campagne && (
           <label className="check">
             <input
               type="checkbox"
@@ -656,6 +664,7 @@ export function Lobby() {
             />
             Autoriser les decks non légaux pour ce mode
           </label>
+          )}
 
           <label className="check">
             <input

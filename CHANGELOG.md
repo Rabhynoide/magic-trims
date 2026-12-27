@@ -5,6 +5,12 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- En partie, dans une petite fenêtre ou sur un écran de portable, la barre et la main se resserrent pour laisser la place à ton champ de bataille (PR 1024)
+- Quitter ou abandonner : la question dit ce qui va vraiment se passer selon la table, une nouvelle table peut être ouverte dès qu'une partie est finie, et le deck choisi reste affiché au retour dans le salon (PR 1023)
+- En partie : les blessures de commandant ne se modifient plus d'un clic, et une coupure de connexion affiche un seul bandeau clair jusqu'au retour (PR 1022)
+- Salon : les points de vie de départ se tapent normalement à une table en ligne, et une table de Campagne ne montre plus que les réglages qui servent (PR 1021)
+- Deck Yuriko, the Tiger's Shadow entièrement géré : Ninjas non bloqués, Kaito créature pendant ton tour, coût d'entretien de Draco réduit par le domaine, Scroll Rack, Lim-Dûl's Vault, Commit, Sleep, Mistblade Shinobi ; 25 157 cartes Commander gérées (PR 1020).
+- Campagne : dans l'éditeur de deck, la recherche dans ta collection est immédiate et trouve toutes tes cartes, en français comme en anglais (PR 1018)
 - Campagne : on retrouve sa section et sa place dans la collection en revenant, et Échap ferme la fenêtre du dessus (PR 1017)
 - Connexion Discord : l’écran Discord s’affiche à chaque connexion pour pouvoir changer de compte, et le message de refus montre le nom d’utilisateur Discord utilisé (PR 1016).
 - Serveur maison : le journal indique pourquoi une connexion Discord est refusée (PR 1016).

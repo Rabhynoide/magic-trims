@@ -85,10 +85,23 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
     await page.reload();
     await page.getByTestId("campagne-parties").click();
     await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
+    // Réglages sans effet en Campagne : absents. Points de vie : la saisie n'est pas remplacée par la réponse du serveur.
+    await expect(page.getByRole("heading", { name: "Salon de Campagne" })).toBeVisible();
+    await expect(page.getByText("Autoriser les decks non légaux")).toHaveCount(0);
+    await expect(page.getByTestId("choix-decks-table")).toHaveCount(0);
+    const vie = page.getByTestId("points-de-vie");
+    await vie.fill("");
+    await vie.pressSequentially("30", { delay: 60 });
+    await vie.press("Enter");
+    await expect(vie).toHaveValue("30");
     await page.getByRole("button", { name: "Choisir un deck" }).click();
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
     await expect(page.locator(".chosen-deck")).toContainText("Deck d'Alice");
     await page.screenshot({ path: join(CAPTURES, "20-salon-campagne.png") });
+    // Quitter le salon le laisse ouvert ; au retour, le deck déjà choisi est montré.
+    await page.getByRole("button", { name: "Quitter" }).click();
+    await page.getByRole("button", { name: "Retourner à ma table" }).click();
+    await expect(page.getByTestId("deck-choisi")).not.toContainText("Aucun deck");
 
     const table = serveur.tables.list()[0]!;
     const b = new GameClient({ url: `ws://127.0.0.1:${serveur.port}/tables/${table.id}`, name: "Bruno", autoReconnect: false, auth: bruno.token });
@@ -123,10 +136,11 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
   test.setTimeout(240_000);
   await mkdir(CAPTURES, { recursive: true });
   const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-solo-"));
-  const serveur = await startServeur({
+  const options = {
     port: 0, hostname: "127.0.0.1", dataDir: dossier, maxTables: 1, languesCartes: [], traductionsDeFond: false, trustProxy: false, version: "test",
     adminKey: "cle-admin-assez-longue-pour-le-test", discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord }, progression: donneesProgression(),
-  });
+  };
+  let serveur = await startServeur(options);
   const url = `http://127.0.0.1:${serveur.port}`;
   const groupe = serveur.store.createGroup("Les amis", { guildId: "G1" });
   const anonyme = new CentralClient({ url });
@@ -177,6 +191,17 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
     const ca = new CentralClient({ url, token: alice.token });
     const decks = await ca.listCampagneDecks();
     expect(decks.filter((d) => !d.deleted).map((d) => d.name)).toEqual([nom]);
+
+    // Blessures de commandant : affichées, jamais modifiables d'un clic (un adversaire pouvait en recevoir 21).
+    await expect(page.getByTestId("blessures-commandant").first()).toBeVisible();
+    await expect(page.getByTestId("blessures-commandant").getByRole("button")).toHaveCount(0);
+    // Coupure du serveur : un seul bandeau tant qu'elle dure, puis la partie reprend sans rien faire.
+    await serveur.close();
+    await expect(page.getByTestId("coupure")).toHaveCount(1);
+    await page.screenshot({ path: join(CAPTURES, "25-coupure.png") });
+    serveur = await startServeur({ ...options, port: Number(new URL(url).port) });
+    await expect(page.getByTestId("coupure")).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByTestId("table")).toBeVisible();
   } finally {
     await app.close();
     await serveur.close();
