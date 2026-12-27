@@ -15,6 +15,8 @@ export function Tuile(props: {
   /** Pièces rendues pour un doublon. */
   pieces?: number;
   delai?: number;
+  /** Prix à l'unité d'une carte manquante. */
+  prix?: number;
   onClick?: () => void;
   testid?: string;
   /** Survol : la carte s'affiche en grand (ouverture d'un booster). */
@@ -31,12 +33,14 @@ export function Tuile(props: {
       style={props.delai !== undefined ? { animationDelay: `${props.delai}ms` } : undefined}
       onClick={props.onClick}
       title={props.zoomable && props.data ? undefined : nom}
+      aria-label={props.prix !== undefined ? `${nom}, manquante, ${props.prix} pièces` : undefined}
       {...zoom.handlers}
       data-testid={props.testid ?? "tuile"}
       data-card-name={props.nom}
     >
       {zoom.portal}
       {image ? <img src={image} alt={nom} loading="lazy" draggable={false} /> : <span className="camp-tuile-nom">{nom}</span>}
+      {props.prix !== undefined && <span className="camp-marque prix">{props.prix} 🪙</span>}
       {props.nouveau && <span className="camp-marque nouveau">Nouveau</span>}
       {props.pieces !== undefined && props.pieces > 0 && <span className="camp-marque doublon">Doublon +{props.pieces} 🪙</span>}
     </Balise>

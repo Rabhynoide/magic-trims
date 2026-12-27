@@ -126,24 +126,28 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     // Boutique : booster d'une édition choisie.
     await page.getByTestId("campagne-boutique").click();
     await expect(page.getByTestId("booster-hasard")).toBeVisible();
-    await page.getByTestId("recherche-edition").fill("Modern Horizons 3");
-    await expect(page.getByTestId("acheter-booster-choisi")).toBeDisabled();
-    await page.getByTestId("liste-editions").selectOption("mh3");
-    // Une édition choisie puis sortie de la liste par la recherche ne s'achète plus : le bouton vend ce qui est montré.
-    await page.getByTestId("recherche-edition").fill("Alpha");
-    await expect(page.getByTestId("liste-editions")).toHaveValue("");
-    await expect(page.getByTestId("acheter-booster-choisi")).toBeDisabled();
+    // Toutes les éditions restent achetables : au-delà des premières, par la recherche ou « Afficher plus ».
+    await expect(page.getByTestId("booster-edition")).toHaveCount(11);
+    await page.getByTestId("plus-editions").click();
+    await expect(page.getByTestId("booster-edition")).toHaveCount(35);
     await page.getByTestId("recherche-edition").fill("aucune édition");
     await expect(page.getByTestId("editions-vide")).toBeVisible();
     await page.getByTestId("recherche-edition").fill("Modérn Horizons 3");
-    await expect(page.getByTestId("acheter-booster-choisi")).toContainText("Modern Horizons 3");
+    await page.locator('[data-testid=booster-edition][data-code="mh3"]').click();
+    await expect(page.getByTestId("booster-selection")).toContainText("Modern Horizons 3");
+    await expect(page.getByTestId("booster-selection")).toContainText("Il te restera");
     // Un préconstruit coûte cher : une confirmation avant de payer.
     await page.getByTestId("boutique-precon").first().getByTestId("precon-action").click();
-    await expect(page.getByTestId("precon-confirmation")).toContainText("Il te restera 200");
+    await expect(page.getByTestId("precon-confirmation")).toContainText("Il te restera 200 pièces");
     await page.getByTestId("precon-confirmation").getByRole("button", { name: "Annuler" }).click();
     await expect(page.getByTestId("precon-confirmation")).toHaveCount(0);
-    await attendreImages(page, ".camp-precon");
+    await attendreImages(page, ".bq-booster");
+    await attendreImages(page, ".bq-precon");
+    await page.getByTestId("booster-hasard").scrollIntoViewIfNeeded();
+    await page.locator(".hp-contenu").evaluate((e) => e.scrollTo(0, 0));
     await capture(page, "3-boutique");
+    await page.getByTestId("boutique-precon").first().scrollIntoViewIfNeeded();
+    await capture(page, "3b-boutique-precons");
     await page.getByTestId("acheter-booster-choisi").click();
     await expect(page.getByTestId("ouverture")).toBeVisible();
     await expect(page.getByTestId("carte-ouverte").first()).toBeVisible();
@@ -163,21 +167,28 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await expect(page.locator(".card-zoom")).toHaveCount(0);
     await page.getByTestId("ouverture-fermer").click();
 
-    // Collection : vue d'ensemble puis classeur de l'édition.
+    // Collection : éditions à gauche (les siennes d'abord), classeur à droite.
     await page.getByTestId("campagne-collection").click();
     await expect(page.getByTestId("apercu-edition").first()).toBeVisible();
-    await page.getByTestId("apercu-recherche").fill("Modern Horizons 3");
+    await attendreImages(page, ".col-editions");
+    await attendreImages(page, "[data-testid=classeur-grille]");
     await capture(page, "5-collection-apercu");
+    await page.getByTestId("apercu-toutes").click();
+    await expect(page.getByTestId("apercu-edition")).toHaveCount(30);
+    await page.getByTestId("apercu-plus").click();
+    await expect(page.getByTestId("apercu-edition")).toHaveCount(60);
+    await page.getByTestId("apercu-recherche").fill("Modern Horizons 3");
     await page.getByTestId("apercu-edition").first().click();
-    await expect(page.getByTestId("classeur-progression")).toContainText(/\d+ \/ \d+/);
+    await expect(page.getByTestId("classeur-progression")).toContainText(/\d+ cartes? sur \d+/);
     await expect(page.getByTestId("carte-manquante").first()).toBeVisible();
     await attendreImages(page, "[data-testid=classeur-grille]");
     await capture(page, "6-classeur");
-    await page.getByTestId("filtre-possession").selectOption("possedees");
+    await page.getByTestId("filtre-possession-possedees").click();
     // Booster aléatoire : sans ce filtre, aucune carte possédée n'est forcément parmi les 60 premières de l'édition.
     await expect(page.getByTestId("carte-possedee").first()).toBeVisible();
     await expect(page.getByTestId("carte-manquante")).toHaveCount(0);
-    await page.getByTestId("filtre-possession").selectOption("manquantes");
+    await page.getByTestId("filtre-possession-manquantes").click();
+    await page.getByTestId("filtres-plus").click();
     await page.getByTestId("filtre-type").selectOption("Creature");
     await page.getByTestId("filtre-commandants").check();
     await page.waitForTimeout(1500);
@@ -206,10 +217,9 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await expect(page.getByTestId("detail-possession")).toContainText("Dans ta collection");
     await expect(page.getByTestId("detail-confirmer")).toHaveCount(0);
     await expect(page.getByTestId("detail-acheter")).toHaveCount(0);
-    // Échap ferme la fiche ; retour à la liste des éditions, recherche gardée.
+    // Échap ferme la fiche ; la liste des éditions est restée à côté, recherche gardée.
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("detail-carte")).toHaveCount(0);
-    await page.getByTestId("classeur-retour").click();
     await expect(page.getByTestId("apercu-recherche")).toHaveValue("Modern Horizons 3");
     // La section ouverte est retrouvée après un passage par la Partie libre.
     await page.getByTestId("espace-libre").click();

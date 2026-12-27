@@ -40,6 +40,12 @@ export function counterLabel(key: string): string {
   return LABELS[key] ?? key;
 }
 
+/** « 1 marqueur d'énergie », « 2 marqueurs de radiation » : marqueurs d'un joueur, pour le journal. */
+export function playerCounterText(n: number, kind: string): string {
+  const label = { rad: "de radiation", energy: "d'énergie", experience: "d'expérience" }[kind] ?? kind;
+  return `${n} marqueur${n > 1 ? "s" : ""} ${label}`;
+}
+
 /** Marqueurs d'un joueur (104.3d, 122.1) : le poison est tenu à part (`poison`), les autres dans `counters` (rad, expérience, énergie…). */
 export function playerCounterAmount(p: { poison: number; counters?: Record<string, number | undefined> }, kind: string): number {
   return kind === "poison" ? p.poison : (p.counters?.[kind] ?? 0);

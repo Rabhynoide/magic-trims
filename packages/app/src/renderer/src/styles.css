@@ -3878,7 +3878,8 @@ button.hand-count {
   flex-direction: column;
   gap: 4px;
 }
-.camp-precon h3 {
+.camp-precon h3,
+.bq-precon h3 {
   margin: 4px 0 0;
   font-size: 15px;
 }
@@ -3903,25 +3904,6 @@ button.hand-count {
   max-height: 200px;
   object-fit: contain;
   border-radius: 8px;
-}
-.camp-boosters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-}
-.camp-offre {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.camp-offre h4 {
-  margin: 0;
-}
-.camp-offre select {
-  width: 100%;
 }
 .camp-grille {
   display: grid;
@@ -4004,8 +3986,7 @@ button.camp-tuile:hover {
     transform: none;
   }
 }
-.camp-ouverture,
-.camp-detail {
+.camp-ouverture {
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -4037,104 +4018,6 @@ button.camp-tuile:hover {
   bottom: -16px;
   background: var(--bg-elevated);
   padding: 8px 0;
-}
-.camp-editions {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 6px;
-}
-.camp-edition {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
-  text-align: left;
-  padding: 8px 10px;
-}
-.camp-edition-nom {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Sous la barre : le compteur s'aligne sur elle, pas sur la colonne du nom. */
-.camp-barre + .camp-edition-compte {
-  grid-column: 1 / -1;
-}
-.camp-edition .camp-barre {
-  grid-column: 1 / -1;
-}
-.camp-edition-compte {
-  font-size: 13px;
-  color: var(--text-dim);
-  text-align: right;
-}
-.camp-barre {
-  display: inline-block;
-  min-width: 80px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border);
-  overflow: hidden;
-  vertical-align: middle;
-}
-.camp-barre span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.camp-filtres {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 8px 0;
-}
-.camp-pastilles {
-  display: inline-flex;
-  gap: 2px;
-}
-.camp-pastille {
-  min-width: 28px;
-  padding: 3px 6px;
-}
-.camp-pastille.actif {
-  background: var(--accent);
-  color: #fff;
-}
-.camp-classeur-titre {
-  margin: 0;
-}
-.camp-detail-corps {
-  position: relative;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px;
-  max-width: 900px;
-  width: 100%;
-  max-height: 100%;
-  overflow: auto;
-  display: grid;
-  grid-template-columns: minmax(200px, 340px) 1fr;
-  gap: 16px;
-}
-.camp-detail-image img {
-  width: 100%;
-  border-radius: 12px;
-}
-.camp-detail-fermer {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-.camp-trouver {
-  padding-left: 18px;
-  margin: 4px 0 12px;
-  font-size: 14px;
 }
 @media (prefers-reduced-motion: reduce) {
   .camp-tuile.revele {

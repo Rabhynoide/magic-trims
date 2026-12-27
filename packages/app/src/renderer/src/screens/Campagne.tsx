@@ -189,6 +189,10 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
               jouer();
             }}
           />
+        ) : page === "boutique" && etat && collection && commence ? (
+          <Boutique boutique={boutique} etat={etat} achats={achats} onCollection={() => setPage("collection")} />
+        ) : page === "collection" && etat && collection && commence ? (
+          <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} />
         ) : (
           <div className="home">
             <section className="panel">
@@ -198,8 +202,7 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
               {etat && collection && page === "depart" && (
                 <Depart etat={etat} achats={achats} onSection={(s) => (s === "parties" ? setPanneau(true) : setPage(s))} />
               )}
-              {etat && collection && page === "collection" && (commence ? <Collection compte={compteDe(conn)} etat={etat} collection={collection} achats={achats} /> : verrou)}
-              {etat && collection && page === "boutique" && (commence ? <Boutique boutique={boutique} etat={etat} achats={achats} /> : verrou)}
+              {etat && collection && (page === "collection" || page === "boutique") && verrou}
               {etat && page === "classement" && <Classement conn={conn} etat={etat} />}
             </section>
           </div>

@@ -1,0 +1,352 @@
+/* Collection de la Campagne (maquette « façon Arena ») : éditions à gauche, classeur à droite, chacun défile seul. */
+.collection {
+  display: flex;
+  height: 100%;
+  color: #f3efe6;
+  font-family: "Alegreya Sans", "Segoe UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.col-attente {
+  padding: 24px 32px;
+}
+.collection h1,
+.collection h2,
+.collection h3 {
+  margin: 0;
+  color: #f3efe6;
+  font-family: Grenze, Georgia, serif;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.collection h1 {
+  font-size: 44px;
+}
+.collection h2 {
+  font-size: 38px;
+}
+.collection input[type="search"],
+.collection select {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #1a282d;
+  color: #f3efe6;
+}
+.col-note {
+  margin: 0;
+  color: #c3cecf;
+  font-size: 16px;
+}
+
+.col-editions {
+  flex: 0 0 310px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 24px 18px 28px 24px;
+  background: #1c3a40;
+}
+.col-editions > * {
+  flex: none;
+}
+.col-editions h2 {
+  margin-top: 10px;
+  font-size: 24px;
+}
+.col-editions ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+.col-tri {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.col-tri select {
+  flex: 1;
+  min-width: 0;
+}
+.col-case {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.collection button.col-edition {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 84px;
+  padding: 0 14px 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: #1a282d;
+  color: #fff;
+  text-align: left;
+  /* Une liste longue ne coûte que ce qui est à l'écran. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+}
+.collection button.col-edition[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px #f26b2c;
+}
+.col-edition img,
+.col-voile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.col-edition img {
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+.col-voile {
+  background: rgb(9 16 19 / 0.58);
+}
+.col-edition:hover .col-voile {
+  background: rgb(9 16 19 / 0.4);
+}
+.col-edition-texte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 100%;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+}
+.col-edition-code {
+  color: #d4dcdc;
+  font-size: 14px;
+}
+.col-edition-ligne {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.col-edition-ligne strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 600 21px/1 Grenze, Georgia, serif;
+}
+.col-edition-ligne span {
+  flex: none;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+.col-jauge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: rgb(0 0 0 / 0.6);
+}
+.col-jauge span {
+  display: block;
+  height: 100%;
+  background: #f0c05a;
+}
+
+.col-classeur {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 24px 32px 28px;
+}
+.col-classeur > * {
+  flex: none;
+}
+.col-titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  font-size: 20px;
+}
+.col-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.col-filtres input[type="search"] {
+  flex: 0 1 280px;
+}
+.col-couleurs {
+  display: flex;
+}
+.collection .col-couleurs button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.col-couleurs button span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.28);
+}
+.col-couleurs:has([aria-pressed="true"]) button[aria-pressed="false"] span {
+  opacity: 0.4;
+}
+.col-couleurs button[aria-pressed="true"] span {
+  box-shadow:
+    0 0 0 3px #0f191d,
+    0 0 0 5px #f3efe6;
+}
+.col-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.collection .col-segments button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #c3cecf;
+  font-weight: 700;
+}
+.collection .col-segments button[aria-pressed="true"] {
+  background: #f3efe6;
+  color: #0f191d;
+}
+.col-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  align-items: start;
+  gap: 18px 16px;
+}
+.collection .camp-tuile {
+  border: 0;
+  border-radius: 5%;
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.5);
+  transition: transform 0.18s;
+}
+.collection button.camp-tuile:hover {
+  transform: translateY(-5px);
+}
+.collection .camp-tuile.grisee img,
+.collection .camp-tuile.grisee .camp-tuile-nom {
+  filter: grayscale(1) brightness(0.5);
+}
+.collection .camp-marque.prix {
+  left: 50%;
+  right: auto;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: rgb(9 16 19 / 0.92);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.col-plus {
+  align-self: center;
+}
+.col-credit {
+  margin: auto 0 0;
+  color: #a9b8ba;
+  font-size: 15px;
+}
+
+.col-detail {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow-y: auto;
+  background: rgb(5 10 12 / 0.8);
+}
+.col-detail-corps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  width: 780px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 28px;
+  border-radius: 12px;
+  background: #1a282d;
+}
+.col-detail-image {
+  flex: 0 1 330px;
+  aspect-ratio: 340 / 474;
+}
+.col-detail-image img {
+  width: 100%;
+  border-radius: 16px;
+}
+.col-detail-texte {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.col-detail .col-detail-texte h2 {
+  font-size: 34px;
+}
+.col-detail .col-detail-texte h3 {
+  font-size: 22px;
+}
+.col-detail ul {
+  max-height: 180px;
+  margin: 0;
+  overflow-y: auto;
+  padding-left: 18px;
+  font-size: 16px;
+}
+.col-detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+}
+.collection button.col-acheter {
+  min-height: 56px;
+  padding: 0 16px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: #f26b2c;
+  color: #1d0c03;
+  font: 700 26px Grenze, Georgia, serif;
+  box-shadow: inset 0 -4px 0 #b5430f;
+}
+.collection button.col-acheter:disabled {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .collection .camp-tuile,
+  .collection button.camp-tuile:hover {
+    transition: none;
+    transform: none;
+  }
+}

@@ -32,7 +32,7 @@ const ORDRE_COULEURS = ["W", "U", "B", "R", "G"];
 
 const nomsCartes = (cartes: CardData[]) => cartes.map((c) => localizer.card(c).localized?.name ?? c.name).join(" & ");
 
-function Pastilles(props: { couleurs: string[] }) {
+export function Pastilles(props: { couleurs: string[] }) {
   const couleurs = props.couleurs.length > 0 ? ORDRE_COULEURS.filter((c) => props.couleurs.includes(c)) : ["C"];
   return (
     <span role="img" aria-label={`Couleurs : ${couleurs.map((c) => NOMS_COULEURS[c]).join(", ")}`} className="hp-pastilles">
