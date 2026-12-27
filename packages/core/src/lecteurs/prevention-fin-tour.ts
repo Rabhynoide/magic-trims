@@ -31,6 +31,14 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Last Night Together : « Only the chosen creatures can attack during that combat phase. » (le groupe d'un « Choose two target creatures »).
+  if (/^only the chosen creatures can attack during that combat phase$/i.test(s) && c.chosenGroup.length > 1 && c.chosenGroup.at(-1) === result.targets.length - 1) {
+    const last = result.effects.at(-1);
+    if (last?.type === "extraPhases" && last.phases.includes("combat")) {
+      last.onlyTargetsFrom = c.chosenGroup[0]!;
+      return true;
+    }
+  }
   // Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. »
   if (/^each player chooses a color$/i.test(s) && /^then exile each permanent unless it's colorless or it's only the color its controller chose$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
     result.effects.push({ type: "chooseColorExileOthers" });
@@ -439,6 +447,16 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     if (keep) {
       result.effects.push({ type: "sacrificeKeep", who: "all", ...keep, destroy: true });
       followUps.push(/^destroy all other permanents$/i);
+      return true;
+    }
+  }
+  // Consuming Tide : « Each player chooses a nonland permanent they control. Return all nonland permanents not chosen this way to their owners' hands. »
+  const nonChoisis = /^return all (nonland permanents|permanents) not chosen this way to their owners' hands\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+  if (nonChoisis && (m = /^each player chooses (.+?) they control$/i.exec(s))) {
+    const keep = parseKeepGroups(m[1]!, nonChoisis[1]!);
+    if (keep) {
+      result.effects.push({ type: "sacrificeKeep", who: "all", ...keep, bounce: true });
+      followUps.push(/^return all (?:nonland )?permanents not chosen this way to their owners' hands$/i);
       return true;
     }
   }

@@ -84,6 +84,7 @@ export function countOf(text: string): Amount | null {
 export function quantityOf(text: string, lastTarget: number): Amount | null {
   const base = quantityDeBase(text, lastTarget);
   if (base) return base;
+  if (/^the difference between the powers in question$/i.test(text.trim())) return { q: { ecartForceChoisis: true } };
   // Corpseweft : « twice the number of cards exiled this way » (le X de la capacité, doublé).
   const multiple = /^(twice|three times) (the amount of cost paid)$/i.exec(text.trim());
   if (multiple) return { q: { xPaid: true }, times: /twice/i.test(multiple[1]!) ? 2 : 3 };
@@ -412,6 +413,9 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if (/^draw a card for each opponent who controls fewer creatures than you$/i.test(s)) {
     return [{ type: "draw", who: "you", count: { q: { opponentsFewerCreatures: true } } }];
   }
+  // Consuming Tide : « Then you draw a card for each opponent who has more cards in their hand than you. »
+  if (/^(?:then )?(?:you )?draw a card for each opponent who has more cards in (?:their )?hand than you\.?$/i.test(s))
+    return [{ type: "draw", who: "you", count: { q: { opponentsMoreCards: true } } }];
   // Pioche (impérative) : « Draw cards equal to the greatest toughness among creatures you control. », « Draw a card for each creature you control. »
   // (avec un sujet : « target player draws cards equal to … » passe par effects-subject.ts)
   // Soul's Majesty : « Draw cards equal to the power of target creature you control. » (la cible est choisie à la mise sur la pile, lue à la résolution).

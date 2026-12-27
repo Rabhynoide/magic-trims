@@ -557,6 +557,8 @@ export interface CardInstance {
     reason: string;
     /** Les terrains aussi peuvent être joués ainsi (« You may play this card from your graveyard », Kethis). */
     lands?: boolean;
+    /** Haldan : seulement comme sort non-créature (la face lancée n'est pas une créature : une Aventure convient). */
+    nonCreature?: boolean;
     /** Le joueur qui peut la lancer, s'il n'est pas son propriétaire (Etali). */
     caster?: PlayerId;
     /** Folie : le coût à payer à la place du coût de mana (702.35a). */
@@ -618,6 +620,8 @@ export interface CardInstance {
   encodedOn?: CardInstanceId;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
+  /** Haldan, Avid Arcanist : « cards you exiled » : le contrôleur du sort ou de la capacité qui l'a exilée ; effacé quand elle quitte l'exil. */
+  exiledBy?: PlayerId;
   /** My Undead Horde Awakens : les permanents mis sur le champ de bataille par cette source (« put onto the battlefield with this scheme », 607.2). */
   putWith?: { id: CardInstanceId; /** `moves` à l'arrivée : un permanent parti puis revenu est un nouvel objet (400.7). */ moves: number }[];
   /** River Song's Diary : ce sort est exilé au lieu d'aller au cimetière en se résolvant, lié à ce permanent (`exiledWith`). */
@@ -895,6 +899,8 @@ export interface StackAbility {
   eventStats?: { power: number; toughness: number; typesCreature?: string[] };
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
+  /** Nombre de cibles déjà fixé (« X target creatures »), par rang de spécification, tant que le contrôleur les choisit. */
+  nombresDeCibles?: Record<number, number>;
   /** Le journal annoncera la capacité avec sa cible quand le joueur la choisit (déclencheur à cibles à choisir). */
   announceOnTargets?: boolean;
   /** Bladegriff Prototype : le joueur qui choisit les cibles de la capacité (le joueur de l'événement) quand ce n'est pas son contrôleur. */
@@ -992,7 +998,7 @@ export interface PlayerState {
   /** Le tour où ce joueur a reçu des blessures pour la dernière fois (soif de sang). */
   damagedTurn?: number;
   /** Total des blessures reçues pendant ce tour (Spinerock Knoll : « an opponent was dealt 7 or more damage this turn »). */
-  damageTakenThisTurn?: { turn: number; total: number };
+  damageTakenThisTurn?: { turn: number; total: number; /** Dont les blessures de combat. */ combat?: number };
   /** Temple of Power : blessures non liées au combat infligées ce tour par les sources de chaque couleur que contrôlait ce joueur (« red sources you controlled dealt 4 or more noncombat damage this turn »). */
   noncombatDamageByColor?: { turn: number; byColor: Record<string, number> };
   /** Admiral Beckett Brass : les sources qui lui ont infligé des blessures de combat ce tour, chacune une fois, avec ses types de créature à ce moment-là (« * » : changelin). */
@@ -1529,9 +1535,9 @@ export interface GameState {
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
     extraPhases?: ("combat" | "main" | "beginning")[];
     /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » : types exigés, par position depuis la fin de `extraPhases` (stable quand de nouvelles phases s'ajoutent en tête). */
-    extraCombatOnly?: Record<number, string[]>;
-    /** Types exigés des attaquants de la phase de combat en cours (voir `extraCombatOnly`). */
-    attackOnly?: string[];
+    extraCombatOnly?: Record<number, string[] | { ids: string[] }>;
+    /** Types exigés des attaquants de la phase de combat en cours, ou les seules créatures qui peuvent attaquer (`ids`, Last Night Together) ; voir `extraCombatOnly`. */
+    attackOnly?: string[] | { ids: string[] };
     /** Sphinx of the Second Sun : une phase de début supplémentaire est en cours (ce n'est pas le début d'un tour). */
     extraBeginning?: boolean;
     /** Étape normale à reprendre quand les phases supplémentaires sont finies. */

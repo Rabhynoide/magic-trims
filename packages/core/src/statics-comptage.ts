@@ -273,6 +273,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
     case "selfCounters":
       return spec.counter === "*" ? Object.values(source.counters).reduce((n, v) => n + (v ?? 0), 0) : (source.counters[spec.counter] ?? 0);
+    case "selfCounterKinds":
+      return Object.values(source.counters).filter((v) => (v ?? 0) > 0).length;
     case "ownCounters":
     case "ownColors":
       return 0; // lu permanent par permanent par la couche 7c (layers.ts)

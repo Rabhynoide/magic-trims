@@ -485,7 +485,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
         hurt.combatDamagedBy = { turn: g.turn.number, sources: [...known, { id: source.instanceId, subtypes: types }] };
       }
     }
-    if (sharers.length > 0) emit(g, { type: "playerDamaged", playerId: hit.player, amount: hit.amount });
+    if (sharers.length > 0) emit(g, { type: "playerDamaged", playerId: hit.player, amount: hit.amount, combat: true });
     const what = infect ? plural(hit.amount, "marqueur poison", "marqueurs poison") : plural(hit.amount, "blessure");
     log(g, null, `${sourceName} inflige ${what} à ${names(sharers)}${infect ? "" : ` (${sharers[0]?.life ?? 0} PV)`}.`);
     // Monarque : le contrôleur d'une créature qui inflige des blessures de combat au monarque le devient (règle 724.2).

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -76,6 +76,20 @@ test("menu du coût alternatif composé (Gush : renvoyer deux Îles dans sa main
   appli = await lancer(coutAlternatifCompose());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.some((e) => /renvoyer 2 × .* dans ta main.*coût alternatif/.test(e))).toBe(true);
+});
+
+test("raccord payé en cartes (Veil of Secrecy : renvoyer une créature bleue), puis la cible du texte ajouté", async () => {
+  appli = await lancer(raccordEnCartes());
+  const { page, ids } = appli;
+  page.on("dialog", (d) => void d.accept());
+  await menuDeCarte(page, ids.sort!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Reach Through Mists/ }).first().click();
+  await expect(page.getByText(/raccord.*renvoyer|renvoyer.*raccord/i).first()).toBeVisible();
+  await page.locator(`[data-instance-id="${ids.oiseau}"]`).first().click();
+  await page.screenshot({ path: "e2e-captures/raccord-cible.png" });
+  await page.locator(`[data-instance-id="${ids.ours}"]`).first().click();
+  // Le corbeau est revenu en main (Veil of Secrecy y reste) et le sort est sur la pile.
+  await expect(page.getByText(/MAIN \(4\)/i)).toBeVisible();
 });
 
 test("menu des mots-clés à coût alternatif : sneak, web-slinging, freerunning, puis mayhem depuis le cimetière", async () => {

@@ -168,10 +168,12 @@ export function lireRevelationRedirection(c: Lecture): boolean {
   }
   // Exchange of Words : deux créatures choisies, puis leurs zones de texte échangées tant que la source reste sur le champ de bataille.
   if ((m = /^choose two target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
+    // Run Away Together : « Choose two target creatures controlled by different players. »
+    const noms = m[1]!.replace(/ controlled by different players$/i, "");
+    const filter = parsePermanentFilter(noms);
     if (filter) {
-      target({ label: permanentLabel(filter), permanent: filter, distinct: true });
-      target({ label: permanentLabel(filter), permanent: filter, distinct: true });
+      const spec = { label: `${permanentLabel(filter)}${noms !== m[1] ? " (contrôleurs différents)" : ""}`, permanent: filter, distinct: true, ...(noms !== m[1] ? { differentControllers: true } : {}) };
+      c.chosenGroup = [target({ ...spec }), target({ ...spec })];
       return true;
     }
   }

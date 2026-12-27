@@ -158,6 +158,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (!exchangePairLegal(g, effects, (i) => [cibleAuRang(targets, i)].filter((t) => t !== undefined))) throw new ActionError("Ces deux cibles ne respectent pas la condition de l'échange.");
     card.targets = targets.map((t) => ({ ...t }));
     delete ability.needsTargets;
+    delete ability.nombresDeCibles;
     emitTargeted(g, card);
     if (ability.announceOnTargets) {
       delete ability.announceOnTargets;

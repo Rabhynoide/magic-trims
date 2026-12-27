@@ -9,6 +9,7 @@ import { knownKeyword } from "../effects-support.js";
 import { type Effect, type SacrificeEtait, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf, thisWayOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
+import { offsetTargets } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { parseSpellEffects } from "../effects.js";
 import { giftEffect } from "./outils.js";
@@ -117,6 +118,19 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^if two cards that share all their card types were (milled) this way, (.+)$/i.exec(s))) {
     c.pendingThisWay = { from: result.effects.length, way: { to: "graveyard", from: "library", sharedTypes: true } };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // Dire-Strain Rampage : « If a land was destroyed this way, its controller may search their library for up to two basic land cards, put them onto the
+  // battlefield tapped, then shuffle. Otherwise, its controller may search … » : la recherche entière (mélange compris) dépend de la destruction.
+  if ((m = /^(?:if (an? [a-z]+) was destroyed this way|(otherwise)), (its controller may search their library for .+)$/i.exec(s)) && result.targets.at(-1)?.permanent) {
+    const avant = m[2] ? result.effects.at(-1)?.ifThisWay : undefined;
+    const way = m[2] ? avant?.destroyed && !avant.aucune && { ...avant, aucune: true as const } : thisWayOf(`${m[1]!.replace(/^an? /i, "")} destroyed this way`);
+    const melange = !/\bshuffles?$/i.test(s) && /^(?:then )?shuffles?\.?$/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "");
+    const lu = way && parseSpellEffects(`Destroy target permanent. ${m[3]!.charAt(0).toUpperCase()}${m[3]!.slice(1)}${melange ? ", then shuffle" : ""}.`, c.cardName);
+    if (lu && lu.unknown.length === 0 && lu.targets.length === 1 && lu.effects.length > 1) {
+      if (melange) c.followUps.push(/^(?:then )?shuffles?$/i);
+      result.effects.push(...lu.effects.slice(1).map((e) => ({ ...offsetTargets(e, result.targets.length - 1), ifThisWay: way })));
+      return true;
+    }
   }
   // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
   // Arid Archway : « If another Desert was returned this way, surveil 1. » (un sous-type seul : « Desert card » ; `other` : une carte autre que la source).

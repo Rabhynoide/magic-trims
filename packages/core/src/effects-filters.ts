@@ -524,6 +524,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = enQuestion[2] ? null : parsePermanentFilter(enQuestion[1]);
     return inner && { ...inner, attacheA: "event" };
   }
+  // « the chosen creatures », réécrit par `lecteurs/permanents-choisis.ts`.
+  if (/^chosen (?:creature|permanent)s in question$/i.test(text.trim())) return { types: /^chosen c/i.test(text.trim()) ? ["creature"] : [], notTypes: [], objets: ["choisis"] };
   // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
   text = text.replace(/^(White|Blue|Black|Red|Green|Colorless) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
   const core = parsePermanentFilterCore(text);

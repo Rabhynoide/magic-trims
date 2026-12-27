@@ -307,6 +307,7 @@ function parseCountDeBase(text: string): CountSpec | null {
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|him|her|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Hancock, Ghoulish Mayor : « the number of counters on ~ » (tous les genres de marqueurs).
   if (/^counters? on (?:~|it|him|her|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
+  if (/^kinds? of counters? on (?:~|it|him|her|this [a-z]+)$/i.test(t)) return { kind: "selfCounterKinds" };
   // Toxrill : « for each slime counter on them » (chaque permanent touché compte ses propres marqueurs).
   if ((m = /^([a-z]+) counters? on (?:them|each of them)$/i.exec(t))) return { kind: "ownCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
@@ -649,7 +650,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }

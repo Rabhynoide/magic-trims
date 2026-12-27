@@ -85,7 +85,7 @@ export type TriggerEvent =
   /** Une carte quitte le cimetière de son propriétaire `playerId` (603.10a : ses types sont ceux qu'elle avait au cimetière). */
   | { type: "leftGraveyard"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string }
   /** Des blessures sont infligées à un joueur (toute source, combat compris) : Sower of Discord. */
-  | { type: "playerDamaged"; lot?: number; playerId: PlayerId; amount: number }
+  | { type: "playerDamaged"; lot?: number; playerId: PlayerId; amount: number; combat?: true }
   /** Selfless Squire : des blessures qui auraient été infligées à ce joueur ont été prévenues (615). */
   | { type: "damagePrevented"; playerId: PlayerId; amount: number }
   | { type: "step"; step: TurnStep; playerId: PlayerId }

@@ -122,6 +122,16 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       return true;
     }
   }
+  // Repulsive Mutation : « Then counter up to one target spell unless its controller pays mana equal to the greatest power among creatures you control. »
+  if ((m = /^(?:then )?counter (up to one )?target (?:(.+) )?spell unless its controller pays mana equal to (.+)$/i.exec(s))) {
+    const spec = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
+    const q = /\bspell\b/i.test(m[3]!) ? null : quantityOf(m[3]!, -1);
+    if (spec && q !== null) {
+      const t = target({ label: spellLabel(spec), spell: spec, ...(m[1] ? { upTo: true } : {}) });
+      result.effects.push({ type: "counter", target: t, unless: { payer: "targetController", manaPer: { amount: q, each: 1 } } });
+      return true;
+    }
+  }
   if ((m = /^counter target (?:(.+) )?spell(?: unless its controller pays (?:((?:\{[^}]+\})+)(?: plus an additional \{(\d+)\} for each (.+))?|\{(\d+)\} for each (.+?)|\{X\}, where X is (.+?)))?$/i.exec(s))) {
     const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
     if (!spec) {

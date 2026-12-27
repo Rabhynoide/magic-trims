@@ -248,7 +248,7 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
       card.choices = { ...(card.choices ?? {}), [index]: options };
       return false;
     }
-    card.cardChoice = { index, options, min: 1, max: 1, label: "Choisis la créature à laquelle attacher l'Équipement trouvé" };
+    card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis la créature à laquelle attacher ${effect.soi ? "l'Équipement" : "l'Équipement trouvé"}` };
     return true;
   }
   // Akiri : « You may unattach an Equipment from a creature you control » (sans ciblage).

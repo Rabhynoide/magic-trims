@@ -8,7 +8,7 @@ import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rang
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, casualtyPower, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
@@ -29,6 +29,8 @@ import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJ
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
 import type { AltPart } from "./effects-types-sorts.js";
+import { altPartChoix } from "./cout-alternatif-libelles.js";
+import { spliceCost } from "./raccord.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
@@ -123,6 +125,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       card.cardId = fusedData(g, card.cardId);
     }
     const faceIndex = permission?.castFace ?? gyCast?.face ?? face ?? 0;
+    if (permission?.nonCreature && /\bCreature\b/.test(g.cardData[card.cardId]?.faces?.[faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) throw new ActionError(`${permission.reason} : seulement un sort qui n'est pas une créature.`);
     const data = g.cardData[card.cardId]!;
     const faceData = data.faces?.[faceIndex];
     if ((face !== undefined || permission?.castFace !== undefined) && !faceData) throw new ActionError("Cette carte n'a pas cette face.");
@@ -174,7 +177,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
     if (permission?.alone && castThisTurn > 0) throw new ActionError("Tu as déjà lancé un sort ce tour : impossible de lancer cette carte depuis ton cimetière.");
     // Raccord (702.47) : le texte des cartes raccordées s'ajoute au sort Arcane ; elles restent dans la main.
+    // Un coût autre que du mana (Veil of Secrecy : renvoyer une créature bleue) se paie avec le sort, en cartes désignées à la fin de `altPay`.
     const spliceCosts: string[] = [];
+    const spliceParts: AltPart[] = [];
     if (splice && splice.length > 0) {
       if (!/\bArcane\b/.test(typeLine)) throw new ActionError("Le raccord ne se fait que sur un sort Arcane.");
       if (new Set(splice).size !== splice.length) throw new ActionError("Chaque carte ne se raccorde qu'une fois (702.47b).");
@@ -182,7 +187,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         const c = getCard(g, id);
         const cost = spliceCost(g.cardData[c.cardId]);
         if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || !cost) throw new ActionError("Raccord : choisis des cartes de ta main avec « Splice onto Arcane ».");
-        spliceCosts.push(cost);
+        spliceCosts.push(cost.mana);
+        spliceParts.push(...cost.parts);
         return c;
       });
       card.originalCardId = card.cardId;
@@ -327,7 +333,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     // Gush, Sunscour, Snag, Fireblast… : les parties du coût alternatif composé, vérifiées avant tout paiement.
     const altPartsDue = alternative && effects?.alternativeParts ? effects.alternativeParts : altParts;
-    const altPaid = altPartsDue.length > 0 ? verifierCoutAlternatif(g, actor, card, altPartsDue, altPay, cardName(g, card)) : undefined;
+    const altCount = spliceParts.length > 0 ? altPartsDue.reduce((n, p) => n + altPartChoix(p), 0) : undefined;
+    const altPaid = altPartsDue.length > 0 ? verifierCoutAlternatif(g, actor, card, altPartsDue, altPay?.slice(0, altCount), cardName(g, card)) : undefined;
+    const splicePaid = spliceParts.length > 0 ? verifierCoutAlternatif(g, actor, card, spliceParts, altPay?.slice(altCount), cardName(g, card), "Raccord") : undefined;
+    if (splicePaid?.flat().some((c) => altPaid?.flat().includes(c))) throw new ActionError("Raccord : une même carte ne paie pas deux coûts.");
     // Sournoiserie (702.190b), lancer de toile (Ben Reilly : « the mana value of the returned creature ») : la créature renvoyée, telle qu'elle était avant de partir.
     const returned = isAltKeyword(castAlt) ? altPaid?.[0]?.[0] : undefined;
     const returnedAttack = returned && castAlt === "sneak" && g.combat?.attackers[returned.instanceId] ? { player: g.combat.attackers[returned.instanceId]!, ...(g.combat.attackTargets?.[returned.instanceId] ? { target: g.combat.attackTargets[returned.instanceId]! } : {}) } : undefined;
@@ -890,6 +899,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     const returnedStats = returned ? sacrificedInfo(g, returned) : undefined;
     if (altPaid) payerCoutAlternatif(g, actor, altPartsDue, altPaid, name);
+    if (splicePaid) payerCoutAlternatif(g, actor, spliceParts, splicePaid, name, "raccord");
     for (const c of escalateTapped) {
       tapCard(g, c);
       log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (escalade de ${name}).`);

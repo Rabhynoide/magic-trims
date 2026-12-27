@@ -1,10 +1,11 @@
 import { fouillable } from "./statics.js";
 import { counterLabel } from "./counters.js";
-import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
+import { matchesPermanent, permanentLabel, resoudreTypes, type Effect } from "./effects.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder } from "./reducer-effets.js";
 import { faceTypeLine } from "./reducer-mana.js";
 import { cardName, drawFirstCount, log, plural } from "./reducer-divers.js";
+import { opponentsOf } from "./reducer-degats.js";
 import { addRevealed } from "./reducer-instances.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
@@ -128,6 +129,25 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     }
     return false;
   }
+  // Spry and Mighty, Ultimate Magic: Meteor : le contrôleur choisit des permanents sans les cibler (608.2d), un groupe par adversaire si l'effet le dit.
+  if (effect.type === "choisirPermanents") {
+    const joueurs = effect.parAdversaire ? opponentsOf(g, controller.id) : [controller];
+    const filter = resoudreTypes(g, effect.filter, card, targets);
+    for (const [rang, p] of joueurs.entries()) {
+      const key = keepSeatKey(index, rang, 0);
+      if (card.choices?.[key]) continue;
+      const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, filter, controller.id));
+      if (options.length <= effect.count) {
+        // « Exactly two » : s'il n'y en a pas assez, rien n'est choisi (609.3 : une instruction impossible est ignorée).
+        card.choices = { ...(card.choices ?? {}), [key]: options.length === effect.count ? options : [] };
+        continue;
+      }
+      const noun = permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
+      card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} (${noun}) ${effect.parAdversaire ? `de ${p.name}` : "que tu contrôles"}`, playerId: controller.id };
+      return true;
+    }
+    return false;
+  }
   // Cataclysm : chaque joueur choisit ce qu'il garde, dans l'ordre du tour ; le reste est sacrifié à la résolution.
   if (effect.type === "sacrificeKeep") {
     const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
@@ -141,7 +161,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
           continue;
         }
         const noun = permanentLabel(group.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
-        card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera ${effect.destroy ? "détruit" : "sacrifié"}`, playerId: p.id };
+        card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera ${effect.bounce ? "renvoyé en main" : effect.destroy ? "détruit" : "sacrifié"}`, playerId: p.id };
         log(g, null, `${p.name} choisit ce qu'il garde pour ${cardName(g, card)}.`);
         return true;
       }

@@ -1907,6 +1907,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       state.top = nouveauDessus(state.exiledThisWay, "exile");
       break;
     }
+    case "counterExiled": {
+      const cartes = state.exiledThisWay.map((id) => g.cards[id]).filter((c): c is CardInstance => c?.zone === "exile");
+      for (const c of cartes) {
+        const carte = editCardOf(g, c);
+        carte.counters[effect.kind] = (carte.counters[effect.kind] ?? 0) + effect.count;
+      }
+      if (cartes.length > 0) log(g, null, `${sourceName} : ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} sur ${cartes.map((c) => cardName(g, c)).join(", ")}.`);
+      break;
+    }
     case "imprint": {
       const id = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
       const c = id ? g.cards[id] : undefined;

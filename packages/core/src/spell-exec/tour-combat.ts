@@ -7,7 +7,7 @@ import { KEYWORD_HELP } from "../effects-support.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
 import { arriveAttaquant } from "../reducer-combat.js";
-import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, keepSeatKey, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import { repriseDe, type EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -102,7 +102,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const before = g.turn.extraPhases?.length ?? 0;
       g.turn.extraPhases = [...effect.phases, ...(g.turn.extraPhases ?? [])];
       // Position depuis la fin : elle ne bouge pas quand d'autres phases s'ajoutent en tête ou sont consommées (voir `extraCombatOnly`).
-      if (effect.onlyAttackers) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatOnly ??= {})[before + effect.phases.length - 1 - i] = effect.onlyAttackers!; });
+      const seules = effect.onlyTargetsFrom !== undefined ? { ids: rangsDepuis(targets, effect.onlyTargetsFrom).flatMap((i) => (card(i)?.zone === "battlefield" ? [card(i)!.instanceId] : [])) } : effect.onlyAttackers;
+      if (seules) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatOnly ??= {})[before + effect.phases.length - 1 - i] = seules; });
       log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : p === "beginning" ? "une phase de début supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
       break;
     }
@@ -171,11 +172,24 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       log(g, null, `${cardName(g, c)} perd ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}.`);
       break;
     }
+    case "choisirPermanents": {
+      const index = effects.indexOf(effect);
+      const rangs = effect.parAdversaire ? opponentsOf(g, caster.id).map((_, rang) => rang) : [0];
+      const choisis = rangs.flatMap((rang) => source.choices?.[keepSeatKey(index, rang, 0)] ?? []).flatMap((id) => (g.cards[id]?.zone === "battlefield" ? [g.cards[id]!] : []));
+      state.choisis = choisis.map((c) => c.instanceId);
+      const forces = choisis.map((c) => creatureStats(g, c).power);
+      state.ecartForceChoisis = forces.length > 1 ? Math.max(...forces) - Math.min(...forces) : 0;
+      if (choisis.length > 0) log(g, null, `${caster.name} choisit ${choisis.map((c) => cardName(g, c)).join(", ")}.`);
+      break;
+    }
     case "changerCouleur": {
-      const liste = allMatching(effect.filter);
+      const une = effect.soi ? self : effect.target !== undefined ? card(effect.target) : undefined;
+      const liste = effect.filter ? allMatching(effect.filter) : une && (une.zone === "battlefield" || une.zone === "stack") ? [une] : [];
       if (liste.length === 0) break;
-      addContinuousEffect(g, { layer: 5, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: liste.map((c) => c.instanceId), mod: { kind: "setColors", colors: effect.colors } });
-      log(g, null, `${liste.map((c) => cardName(g, c)).join(", ")} change de couleur (${effect.colors.join("")}).`);
+      const noms: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+      const colors = effect.auChoix ? [askReplacementChoice(caster.id, `${sourceName} : quelle couleur ?`, Object.keys(noms).map((k) => ({ id: k, label: noms[k]! })), "W")] : effect.colors;
+      addContinuousEffect(g, { layer: 5, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: liste.map((c) => c.instanceId), mod: { kind: "setColors", colors } });
+      log(g, null, `${liste.map((c) => cardName(g, c)).join(", ")} : ${colors.length === 5 ? "toutes les couleurs" : colors.length === 0 ? "incolore" : colors.map((k) => noms[k] ?? k).join(" et ")}${effect.duration === "forever" ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "removeFromCombat": {

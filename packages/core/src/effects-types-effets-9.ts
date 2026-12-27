@@ -148,5 +148,16 @@ export type EffectPart9 =
   | { type: "devientBloquee"; target?: number; filter?: PermanentFilter }
   /** Elder Land Wurm : « it loses defender » : la créature de l'événement, sinon la source. */
   | { type: "perdMotsCles"; keywords: string[] }
-  /** Aisling Leprechaun : « that creature becomes green » (couche 5). */
-  | { type: "changerCouleur"; filter: PermanentFilter; colors: string[] };
+  /**
+   * Spry and Mighty : « Choose exactly two creatures you control. » ; Ultimate Magic: Meteor : « For each opponent, choose an artifact or land that player
+   * controls. » (`parAdversaire`) : le contrôleur choisit sans cibler, à la résolution (608.2d) ; moins de `count` permanents possibles : aucun choix.
+   * Les phrases suivantes les désignent par `PermanentFilter.objets` « choisis ».
+   */
+  | { type: "choisirPermanents"; filter: PermanentFilter; count: number; parAdversaire?: true }
+  /** Pako : « exile the top card of each player's library and put a fetch counter on each of them » : des marqueurs sur les cartes que l'effet précédent vient d'exiler. */
+  | { type: "counterExiled"; kind: string; count: number }
+  /**
+   * Aisling Leprechaun : « that creature becomes green » (couche 5) : un groupe (`filter`), une cible, ou la source (`soi`). Tam : « becomes all colors » ;
+   * `auChoix` : « becomes the color of your choice », choisie à la résolution (608.2d).
+   */
+  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true; colors: string[] };

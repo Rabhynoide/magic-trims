@@ -13,6 +13,7 @@ import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticLine } from "../statics.js";
 import { NUMBER_WORDS } from "../text.js";
+import { lireRaccord } from "../raccord.js";
 import type { Lecture } from "./contexte.js";
 import { villainFacing, villainOptions } from "./outils.js";
 
@@ -406,7 +407,8 @@ export function lireTete(c: Lecture): boolean {
   if (/^when you cycle (?:this card|~)(?=[ ,])/i.test(s)) return true;
   // Curse of the Cabal : « At the beginning of each player's upkeep, if this card is suspended, … » est une capacité déclenchée qui fonctionne en exil, lue à part (ses deux phrases).
   if (/^at the beginning of (?:each player's|your) upkeep, if (?:this card|~) is suspended\b/i.test(s) || /^if the player does, put (?:a|one|two|three) time counters? on (?:this card|~)\.?$/i.test(s)) return true;
-  if (HARMLESS.some((re) => re.test(sentence))) return true;
+  // Veil of Secrecy : « Splice onto Arcane—Return a blue creature you control to its owner's hand. » (`raccord.ts`, payé par `castSpell`).
+  if (HARMLESS.some((re) => re.test(sentence)) || lireRaccord(sentence)) return true;
   // Kicker à coût composé (Bog Down, Dwarven Landslide) : payé par `castSpell`, rien à exécuter.
   // Dread Return, Deep Analysis : « Flashback—Sacrifice three creatures. », « Flashback—{1}{U}, Pay 3 life. », de même.
   if (/^flashback\s*[—–-]/i.test(sentence) && flashbackCompose(sentence)) return true;

@@ -385,8 +385,11 @@ export interface PermanentFilter {
   typesResolus?: { parmi?: string[]; sauf?: string; ouId?: string };
   /** Lien de blocage (« blocking or blocked by ~ », « that blocked this turn ») : résolu en `ids` par `resoudreTypes` ; sinon rien ne convient. Voir `face-a-face.ts`. */
   face?: LienDeBlocage;
-  /** « that creature », « both creatures » d'un déclencheur (`lecteurs/face-a-face.ts`) : l'objet de l'événement, la source ; résolu en `ids`. */
-  objets?: ("event" | "source")[];
+  /**
+   * « that creature », « both creatures » d'un déclencheur (`lecteurs/face-a-face.ts`) : l'objet de l'événement, la source ; `choisis` : les permanents
+   * retenus par `choisirPermanents` plus tôt dans la même résolution (`lecteurs/permanents-choisis.ts`) ; résolu en `ids`.
+   */
+  objets?: ("event" | "source" | "choisis")[];
   /** Treefolk Mystic : « all Auras attached to that creature » : attaché à l'objet de l'événement ; résolu en `ids`. */
   attacheA?: "event";
   /** Seulement ces objets (`face`, `objets`, `attacheA` résolus). */

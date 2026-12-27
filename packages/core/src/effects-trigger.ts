@@ -184,6 +184,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const filter = parsePermanentFilter("creature");
     if (filter) return Array.from({ length: n }, () => ({ type: "counterTarget" as const, target: target({ label: "autre créature", permanent: filter, another: true, upTo: true, distinct: true }), kind: "+1/+1", count: 1 }));
   }
+  // Blitzball Stadium : « support X » : de zéro à X autres créatures, X choisi au lancement (107.3m).
+  if (/^support X$/i.test(s)) {
+    const filter = parsePermanentFilter("creature");
+    if (filter) return [{ type: "counterTarget", target: target({ label: "autre créature", permanent: filter, another: true, anyNumber: true, distinct: true, maxX: true }), kind: "+1/+1", count: 1, each: true }];
+  }
   // Adapter N (701.46) : Zegana, Utopian Speaker.
   if ((m = /^(?:then )?adapt (\d+)$/i.exec(s))) return [{ type: "adapt", count: parseInt(m[1]!, 10) }];
   // Endurer N (701.63) : « ~ endures 2 », « it endures 1 » (Warden of the Grove : le permanent de l'événement).

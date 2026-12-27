@@ -62,6 +62,8 @@ export interface TargetSpec {
   differentManaValues?: boolean;
   /** Return from Extinction : « two target creature cards that share a creature type ». */
   shareCreatureType?: boolean;
+  /** Run Away Together : « two target creatures controlled by different players » : contrôleurs deux à deux différents (601.2c), revérifiés à la résolution (608.2b). */
+  differentControllers?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
@@ -126,6 +128,20 @@ export interface TargetSpec {
 
 
 /** Une cible « pour chaque adversaire » devient autant de cibles facultatives que d'adversaires (voir `perOpponent`), une cible « pour chaque joueur » autant que de joueurs (`players`, coéquipiers compris). */
+/** 603.3d : le nombre de cibles d'une capacité (« X target … », « up to X target … ») fixé en la mettant sur la pile, par rang de spécification (`Ability.nombresDeCibles`). */
+export function fixerNombresDeCibles(specs: TargetSpec[], nombres: Record<number, number> | undefined): TargetSpec[] {
+  if (!nombres) return specs;
+  return specs.flatMap((s, i) => {
+    const n = nombres[i];
+    if (n === undefined) return [s];
+    const { maxX: _x, maxOf: _o, exactX, ...spec } = s;
+    if (n === 0) return [];
+    if (!exactX) return [{ ...spec, max: n }];
+    const { anyNumber: _a, ...une } = spec;
+    return Array.from({ length: n }, () => ({ ...une, distinct: true }));
+  });
+}
+
 export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlots = 30, players = opponents + 1): TargetSpec[] {
   const fiables = rangsFiables(specs);
   return specs.map((s, mot) => (fiables || s.mot !== undefined ? s : { ...s, mot })).flatMap((s) =>

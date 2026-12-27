@@ -276,6 +276,12 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] === "another " ? { another: true } : m[1] ? { upTo: true } : {}) }) });
     return true;
   }
+  // Cartouche of Strength : « When this Aura enters, you may have enchanted creature fight target creature an opponent controls. »
+  if ((m = /^(?:have (?:enchanted|equipped) creature fight|(?:enchanted|equipped) creature fights) (up to one )?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "fightSelf", attached: true, b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
   // Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » :
   // « it » en tête de la première phrase d'un déclencheur = la créature de l'événement.
   if ((m = /^(?:(?:you may )?have it fight|it fights) (up to one )?target (creature.*)$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && c.index === 0 && parsePermanentFilter(m[2]!)) {

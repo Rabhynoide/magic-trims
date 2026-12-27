@@ -23,10 +23,14 @@ export function lireRetardesLancer(c: Lecture): boolean {
   if ((m = /^until end of turn, (whenever .+?), (.+)$/i.exec(s)) && !/\b(?:~|he|she|you activate|a player taps)\b/i.test(m[1]!)) {
     // My Wings Enfold All : « … copy it. You may choose new targets for the copy. » : la phrase suivante appartient à la capacité retardée (707.10c).
     const newTargets = /^copy (?:it|that spell)$/i.test(m[2]!) && /^you may choose new targets for the copy\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
-    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.${newTargets ? " You may choose new targets for the copy." : ""}`;
+    // Waltz of Rage : « … exile the top card of your library. You may play it until the end of your next turn. » : la permission aussi (la carte exilée par la capacité).
+    const suivante = sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "";
+    const jouer = /^exile the top card of your library$/i.test(m[2]!) && /^you may play (?:it|that card) (?:until the end of your next turn|this turn|until end of turn)$/i.test(suivante) ? suivante : "";
+    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.${newTargets ? " You may choose new targets for the copy." : jouer ? ` ${jouer}.` : ""}`;
     const ability = parsePermanentAbilities(text, cardName);
     if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
       if (newTargets) followUps.push(/^you may choose new targets for the copy$/i);
+      if (jouer) followUps.push(/^you may play (?:it|that card) (?:until the end of your next turn|this turn|until end of turn)$/i);
       result.effects.push({ type: "delayedTrigger", text, once: false });
       return true;
     }

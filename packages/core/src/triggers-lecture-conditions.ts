@@ -676,7 +676,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Kytheon, Hero of Akros : « At end of combat, … » (l'étape de fin de combat de chaque tour, 511).
   if (/^end of combat$/i.test(t)) return { on: "step", step: "endCombat", whose: "any" };
   // Rose, Cutthroat Raider : « At end of combat on your turn, … ».
-  if (/^end of combat on your turn$/i.test(t)) return { on: "step", step: "endCombat", whose: "you" };
+  if (/^(?:the )?end of combat on your turn$/i.test(t)) return { on: "step", step: "endCombat", whose: "you" };
   if (/^the beginning of enchanted player's first upkeep each turn$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true, first: true };
   if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
   // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».
