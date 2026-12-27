@@ -367,6 +367,18 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     }
     return true;
   }
+  // Birthing Ritual : « look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value. Put the rest on the bottom of your library in a random order. »
+  if ((m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const [sac, pose, reste] = [1, 2, 3].map((k) => (sentences[sentences.indexOf(sentence) + k] ?? "").replace(/\.$/, ""));
+    const ms = /^(?:then )?you may sacrifice an? (.+)$/i.exec(sac!);
+    const mp = /^if you do, you may put an? (creature|artifact|permanent) card with mana value X or less from among (?:those cards|them) onto the battlefield, where X is (\d+) plus the sacrificed (?:creature|artifact|permanent)'s mana value$/i.exec(pose!);
+    const filtre = ms ? parsePermanentFilter(ms[1]!) : undefined;
+    if (filtre && mp && /^put the rest on the bottom of your library in (a random|any) order$/i.test(reste!)) {
+      result.effects.push({ type: "digPicks", count: amount(m[1]!) as number, reveal: false, picks: [{ types: [mp[1]!.toLowerCase()], to: "battlefield" }], rest: "bottom", ...(/random/i.test(reste!) ? { randomOrder: true } : {}), sacrifice: { filter: filtre, mvPlus: parseInt(mp[2]!, 10) } });
+      for (const used of [sac!, pose!, reste!]) followUps.push(new RegExp(`^${escapeRe(used)}$`, "i"));
+      return true;
+    }
+  }
   // Mole Module : « You may put a permanent card from among them onto the battlefield » ; Transwarp Hub : « up to two artifact cards from among them into your hand » ;
   // Szarekh : « an artifact creature card or Vehicle card from among the cards milled this way » ; Leyline Dowser : « an instant or sorcery card milled this way ».
   const meule = result.effects.at(-1);

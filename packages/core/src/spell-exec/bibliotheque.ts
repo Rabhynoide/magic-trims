@@ -6,7 +6,7 @@ import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { halve, isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
-import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, digSacrificeKey, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { noteScry, searchDeclined } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -1302,6 +1302,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "eachChooseTypeReturn": {
+      // Les retours ont lieu en même temps, après tous les choix.
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const c = g.cards[id];
+        if (c?.zone !== "graveyard") continue;
+        const nom = cardName(g, c);
+        moveCardTo(g, id, "hand", "top");
+        log(g, null, `${g.players[c.ownerId]!.name} reprend ${nom} en main (${sourceName}).`);
+      }
+      break;
+    }
     case "graveyardAll": {
       // « Return all … cards from your graveyard (from all graveyards) to … » : aucune cible, aucun choix.
       const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
@@ -1755,6 +1766,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "digPicks": {
       const looked = caster.zones.library.slice(0, digPicksCount(g, source, effect));
+      if (effect.sacrifice) {
+        const id = (source.choices?.[digSacrificeKey(effects.indexOf(effect))] ?? [])[0];
+        const victime = id ? g.cards[id] : undefined;
+        if (victime?.zone === "battlefield" && victime.controllerId === caster.id) {
+          const nom = cardName(g, victime);
+          sacrificePermanent(g, victime);
+          log(g, null, `${caster.name} sacrifie ${nom}.`);
+        }
+      }
       const taken: string[] = [];
       for (const [k, pick] of effect.picks.entries()) {
         for (const id of (source.choices?.[digPickKey(effects.indexOf(effect), k)] ?? []).filter((id) => looked.includes(id) && !taken.includes(id))) {

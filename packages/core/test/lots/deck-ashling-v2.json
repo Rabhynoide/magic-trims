@@ -1,0 +1,323 @@
+{
+ "lot": "deck-ashling-v2",
+ "titre": "Deck Ashling, the Limitless V2",
+ "moteur": 282,
+ "cartes": [
+  {
+   "carte": {
+    "id": "4820d223-4ea1-4850-931c-3d2ab5eb003b",
+    "oracleId": "37a5ab64-12e4-4aad-9a09-46a26fe9953b",
+    "name": "Birthing Ritual",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment",
+    "oracleText": "At the beginning of your end step, if you control a creature, look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "146",
+    "artist": "Drew Tucker",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, if you control a creature, look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "digPicks",
+          "count": 7,
+          "reveal": false,
+          "picks": [
+           {
+            "types": [
+             "creature"
+            ],
+            "to": "battlefield"
+           }
+          ],
+          "rest": "bottom",
+          "randomOrder": true,
+          "sacrifice": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": []
+           },
+           "mvPlus": 1
+          },
+          "ifControls": {
+           "filter": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           },
+           "atLeast": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifControls": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "atLeast": 1
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76e7bae6-8da3-4e9c-a3c9-dc4173334fca",
+    "oracleId": "07a26388-773e-4614-a3de-f133c6694d59",
+    "name": "Grave Sifter",
+    "manaCost": "{5}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental Beast",
+    "oracleText": "When this creature enters, each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cma",
+    "collectorNumber": "112",
+    "artist": "Jesper Ejsing",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eachChooseTypeReturn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "735e79b1-a3a9-4ddf-8bbc-f756c8a0452b",
+    "oracleId": "2c75623c-59f4-4449-ab43-9d1225185ad9",
+    "name": "Rottenmouth Viper",
+    "manaCost": "{5}{B}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental Snake",
+    "oracleText": "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents. This spell costs {1} less to cast for each permanent sacrificed this way.\nWhenever this creature enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "107",
+    "artist": "Andrea Piparo",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterEvent",
+          "kind": "blight",
+          "count": 1
+         },
+         {
+          "type": "lifeUnlessSacrificeOrDiscard",
+          "life": 4,
+          "repeatX": false,
+          "repeatCounters": "blight"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterEvent",
+          "kind": "blight",
+          "count": 1
+         },
+         {
+          "type": "lifeUnlessSacrificeOrDiscard",
+          "life": 4,
+          "repeatX": false,
+          "repeatCounters": "blight"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0380b46d-1660-404d-9d11-705d8809ea46",
+    "oracleId": "bbd0c406-c995-46e0-898d-375fdbede203",
+    "name": "Semblance Anvil",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "Imprint — When this artifact enters, you may exile a nonland card from your hand.\nSpells you cast that share a card type with the exiled card cost {2} less to cast.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Imprint"
+    ],
+    "commanderLegality": "legal",
+    "set": "som",
+    "collectorNumber": "201",
+    "artist": "Dan Murayama Scott",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Imprint — When this artifact enters, you may exile a nonland card from your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "imprint",
+          "notTypes": [
+           "land"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 2,
+       "colors": [],
+       "types": [],
+       "notTypes": [],
+       "sharesTypeWithImprint": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

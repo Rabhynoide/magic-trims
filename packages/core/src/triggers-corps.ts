@@ -642,6 +642,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     .replace(/^for each card type among permanents your opponents control, you may put a permanent card of that type from your hand onto the battlefield\.?$/i, "")
     // My Wish Is Your Command : « You may choose a noncreature, nonland card revealed this way and cast it without paying its mana cost » (choix à la résolution, `castFree`).
     .replace(/\. You may choose an? [^.]+? card revealed this way and cast it without paying its mana cost\.?$/i, "")
+    // Birthing Ritual : « Then you may sacrifice a creature. If you do, you may put a creature card … from among those cards onto the battlefield » (deux choix à la résolution, `digPicks.sacrifice`).
+    .replace(/\bThen you may sacrifice an? [^.]+\. If you do, you may put an? [^.]+? card with mana value X or less from among those cards onto the battlefield, where X is \d+ plus the sacrificed [^.]+?\./i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
     .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
     // Dazzling Sphinx : « You may cast that card without paying its mana cost. Then … on the bottom … » (`exileUntil.castFree`).

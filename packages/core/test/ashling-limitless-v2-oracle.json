@@ -1,0 +1,30 @@
+[
+ {
+  "name": "Grave Sifter",
+  "typeLine": "Creature — Elemental Beast",
+  "oracleText": "When this creature enters, each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand.",
+  "manaCost": "{5}{G}",
+  "power": "5",
+  "toughness": "7"
+ },
+ {
+  "name": "Rottenmouth Viper",
+  "typeLine": "Creature — Elemental Snake",
+  "oracleText": "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents. This spell costs {1} less to cast for each permanent sacrificed this way.\nWhenever this creature enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+  "manaCost": "{5}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Birthing Ritual",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your end step, if you control a creature, look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Semblance Anvil",
+  "typeLine": "Artifact",
+  "oracleText": "Imprint — When this artifact enters, you may exile a nonland card from your hand.\nSpells you cast that share a card type with the exiled card cost {2} less to cast.",
+  "manaCost": "{3}"
+ }
+]

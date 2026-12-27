@@ -373,6 +373,8 @@ export type StaticAbility =
       extraLife?: number;
       /** Mistform Warchief : « Creature spells you cast that share a creature type with this creature » : un type de créature en commun avec la source. */
       sharesTypeWithSource?: boolean;
+      /** Semblance Anvil : « … that share a card type with the exiled card » (empreinte) : un type de carte en commun avec la carte exilée par la source. */
+      sharesTypeWithImprint?: boolean;
       /** Killian, Ink Duelist ; Esior, Wardwing Familiar : « Spells you cast that target a creature » : une des cibles du sort correspond au filtre (vu du contrôleur de la source). */
       targetsFilter?: PermanentFilter;
     }

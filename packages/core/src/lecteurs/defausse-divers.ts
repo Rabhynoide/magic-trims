@@ -357,6 +357,11 @@ export function lireDefausseDivers(c: Lecture): boolean {
     c.repeatProcessX = true;
     return true;
   }
+  // Rottenmouth Viper : « for each blight counter on it, each opponent loses 4 life unless that player sacrifices … or discards a card ».
+  if ((m = /^(?:then )?for each ([a-z]+) counter on (?:~|it), each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card$/i.exec(s))) {
+    result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, repeatCounters: m[1]!.toLowerCase() });
+    return true;
+  }
   // Starseer Mentor : « Target opponent loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card. »
   if ((m = /^(target opponent) loses (\d+) life unless they sacrifice a nonland permanent of their choice or discard a card$/i.exec(s))) {
     result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, target: target(playerTarget(m[1]!)) });

@@ -67,6 +67,11 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
         if (s.faceDown && !spell.faceDown) continue;
         if (s.multicolored && spell.colors.length < 2) continue;
         if (s.sharesTypeWithSource && !sharesCreatureType({ typeLine: spell.typeLine, oracleText: spell.oracleText ?? "" }, { typeLine: cardTypeLine(g, source), oracleText: g.cardData[source.cardId]?.oracleText ?? "" })) continue;
+        if (s.sharesTypeWithImprint) {
+          const exilee = source.imprinted ? g.cards[source.imprinted] : undefined;
+          const types = exilee?.zone === "exile" ? ["artifact", "battle", "creature", "enchantment", "instant", "kindred", "land", "planeswalker", "sorcery"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(cardTypeLine(g, exilee).replace(/—[^/]*/g, ""))) : [];
+          if (!types.some(has)) continue;
+        }
         if (s.minManaValue !== undefined && (spell.manaValue ?? 0) < s.minManaValue) continue;
         if (s.minPower !== undefined && (spell.power ?? 0) < s.minPower) continue;
         if (s.fromZone) {
