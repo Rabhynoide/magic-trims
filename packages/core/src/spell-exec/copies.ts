@@ -152,6 +152,20 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     case "copyThisSpell": {
       if (source.ability || source.zone !== "stack") break;
       if (effect.ifCastFromGraveyard && !source.castFromGraveyard) break;
+      // Chain of Vapor, Chain of Smog : le joueur touché décide pendant la résolution (608.2d) ; il contrôle la copie et en choisit la cible (707.10c).
+      if (effect.who) {
+        const copieur = c.whoOf(effect.who)[0];
+        if (!copieur) break;
+        const nom = cardName(g, source);
+        const oui = askReplacementChoice(copieur.id, `${nom} : copier ce sort (tu pourras choisir une nouvelle cible pour la copie) ?`, [{ id: "oui", label: "Copier" }, { id: "non", label: "Ne pas copier" }], effect.ifPaid ? "oui" : "non");
+        if (oui !== "oui") {
+          log(g, null, `${copieur.name} ne copie pas ${nom}.`);
+          break;
+        }
+        copySpellOnStack(g, source, copieur.id, effect.newTargets);
+        log(g, null, `${copieur.name} copie ${nom}.`);
+        break;
+      }
       if (effect.optional && !(source.choices?.[confirmKey(state.current)] ?? []).includes(source.instanceId)) break;
       copySpellOnStack(g, source, caster.id, effect.newTargets);
       log(g, null, `${caster.name} copie ${cardName(g, source)}.`);

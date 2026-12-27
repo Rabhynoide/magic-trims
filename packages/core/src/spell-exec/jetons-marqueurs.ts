@@ -971,12 +971,15 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "spellToZone": {
       // Pas un contre : « can't be countered » n'empêche rien (701.6).
-      const c = effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : effect.target !== undefined ? card(effect.target) : undefined;
-      if (!c || c.zone !== "stack" || c.ability) break;
-      const name = cardName(g, c);
-      const moved = moveCardTo(g, c.instanceId, effect.to, "top");
-      if (effect.linked && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability?.sourceId ?? source.instanceId;
-      log(g, null, effect.to === "exile" ? `${name} est exilé(e) de la pile.` : `${name} retourne dans la main de son propriétaire.`);
+      const evenement = effect.event && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const cibles = effect.event ? [evenement] : effect.target === undefined ? [] : (effect.each ? rangsDepuis(targets, effect.target) : [effect.target]).map((i) => card(i));
+      for (const c of cibles) {
+        if (!c || c.zone !== "stack" || c.ability) continue;
+        const name = cardName(g, c);
+        const moved = moveCardTo(g, c.instanceId, effect.to, "top");
+        if (effect.linked && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability?.sourceId ?? source.instanceId;
+        log(g, null, effect.to === "exile" ? `${name} est exilé(e) de la pile.` : `${name} retourne dans la main de son propriétaire.`);
+      }
       break;
     }
     case "counterTriggering": {

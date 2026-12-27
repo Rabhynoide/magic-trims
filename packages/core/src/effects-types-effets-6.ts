@@ -150,7 +150,7 @@ export type EffectPart6 =
   /** Paradox Haze : « that player gets an additional upkeep step after this step ». */
   | { type: "extraUpkeep" }
   /** Time Warp : « target player takes an extra turn after this one » (500.7). */
-  | { type: "extraTurn"; who: Who; /** Time Stretch : « two extra turns ». */ count?: Amount; /** Time Bends to My Will : « Skip the untap step of that turn. » */ skipUntap?: boolean; /** All in Good Time : « Schemes can't be set in motion that turn. » (701.32) */ noSchemes?: boolean }
+  | { type: "extraTurn"; who: Who; /** Time Stretch : « two extra turns ». */ count?: Amount; /** Time Bends to My Will : « Skip the untap step of that turn. » */ skipUntap?: boolean; /** All in Good Time : « Schemes can't be set in motion that turn. » (701.32) */ noSchemes?: boolean; /** Final Fortune : « At the beginning of that turn's end step, you lose the game. » : le texte de la capacité retardée, liée à ce tour (603.7). */ endStep?: string }
   /** Mindslaver : « you control target player during that player's next turn » (722) */
   | { type: "controlPlayerTurn"; target: number }
   /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */

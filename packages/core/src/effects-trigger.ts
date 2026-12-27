@@ -8,6 +8,7 @@ import { parseSpellFilter, spellLabel } from "./effects-match.js";
 import { quantityOf } from "./effects-variable.js";
 import { perPlayerCount } from "./effects-subject.js";
 import { knownKeyword } from "./effects-support.js";
+import { jetonNomme } from "./trigger-pieces.js";
 import { type Amount, type Effect, type ExchangeRelation, type PermanentFilter, type TargetSpec, type Who, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 /** Lecture d'une capacité déclenchée entière (installée par `triggers.ts`, pour éviter un import circulaire). */
 let triggerTextReadable: ((text: string) => boolean) | undefined;
@@ -991,7 +992,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "regenerate", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) }];
   }
   if ((m = /^sacrifice (?:a|an) (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
+    // The Cabbage Merchant : « sacrifice a Food token » (un jeton désigné par son sous-type d'artefact).
+    const filter = parsePermanentFilter(m[1]!) ?? jetonNomme(m[1]!);
     if (filter) return [{ type: "sacrifice", filter: { ...filter, controller: "you" } }];
   }
   // Hercules : « put that many +1/+1 counters on him » (la quantité de l'événement : les blessures subies).

@@ -1332,10 +1332,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "putSelfFromHand": {
       // Talon Gates of Madara : la carte (encore dans la main de son propriétaire) arrive sur le champ de bataille sous son contrôle.
-      if (!self || self.zone !== "hand") break;
+      // Derevi : de même, depuis la zone de commandement.
+      if (!self || self.zone !== (effect.from ?? "hand")) break;
       const name = cardName(g, self);
       const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: caster.id });
-      log(g, null, `${caster.name} met ${name} de sa main sur le champ de bataille.`);
+      log(g, null, `${caster.name} met ${name} de sa ${effect.from ? "zone de commandement" : "main"} sur le champ de bataille.`);
       if (back.zone === "battlefield") noteObject(back.instanceId);
       break;
     }

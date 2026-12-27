@@ -284,7 +284,10 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     if (effect.to === "exile") state.exiledThisWay = [];
     const vers = effect.to ? VERS[effect.to] : "à part";
     const proprietaire = candidats[0] ? g.cards[candidats[0]]!.ownerId : caster.id;
-    const chooser = effect.chooser === "owner" ? proprietaire : caster.id;
+    // Aucun adversaire (cible devenue illégale, joueurs partis) : personne ne choisit, rien n'est mis à part (608.2d).
+    const designeur = typeof effect.chooser === "object" ? whoOf(effect.chooser.joueur)[0]?.id : effect.chooser === "owner" ? proprietaire : caster.id;
+    if (designeur === undefined) candidats = [];
+    const chooser = designeur ?? caster.id;
     const mv = (id: CardInstanceId) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0;
     let choisies: CardInstanceId[] = [];
     let budget = effect.totalMv !== undefined ? amountOf(effect.totalMv) : Infinity;
@@ -305,11 +308,11 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     } else if (!effect.may && !effect.chacune && candidats.length <= voulu) choisies = candidats;
     else
       while (choisies.length < voulu) {
-        const options = candidats.filter((id) => !choisies.includes(id) && mv(id) <= budget && (!effect.chacune || uneParBranche([...choisies, id], effect.filtre!))).sort((a, b) => mv(b) - mv(a));
+        const options = candidats.filter((id) => !choisies.includes(id) && mv(id) <= budget && (!effect.chacune || uneParBranche([...choisies, id], effect.filtre!))).sort((a, b) => (effect.moinsChere ? mv(a) - mv(b) : mv(b) - mv(a)));
         if (options.length === 0) break;
         const rep = askReplacementChoice(
           chooser,
-          `${sourceName} : quelle carte mettre ${vers}${voulu > 1 ? ` (${choisies.length}/${voulu})` : ""} ?`,
+          `${sourceName} : ${typeof effect.chooser === "object" ? "quelle carte choisis-tu" : `quelle carte mettre ${vers}`}${voulu > 1 ? ` (${choisies.length}/${voulu})` : ""} ?`,
           [...options.map((id) => ({ id, cardId: id, label: nom(id) })), ...(effect.may ? [{ id: "stop", label: choisies.length > 0 ? "Terminé" : "Aucune" }] : [])],
           effect.may && !avantageux(effect, chooser, proprietaire) ? "stop" : options[0]!,
           secret,
@@ -337,7 +340,7 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
     }
     if (!effect.hits && choisies.length === 1) state.drawnRevealed = choisies[0]!;
     const cachee = secret && !effect.reveal && !["battlefield", "graveyard", "exile"].includes(effect.to ?? "");
-    log(g, null, `${g.players[chooser]!.name} ${effect.to ? "met" : "révèle"} ${cachee ? plural(choisies.length, "carte") : noms(choisies)}${effect.to ? ` ${vers}` : ""} (${sourceName}).`);
+    log(g, null, `${g.players[chooser]!.name} ${effect.to ? "met" : typeof effect.chooser === "object" ? "choisit" : "révèle"} ${cachee ? plural(choisies.length, "carte") : noms(choisies)}${effect.to ? ` ${vers}` : ""} (${sourceName}).`);
     if (!effect.to) return;
     if (effect.to === "shuffle") {
       for (const pid of new Set(choisies.map((id) => g.cards[id]!.ownerId))) shuffleLibrary(g, g.players[pid]!);

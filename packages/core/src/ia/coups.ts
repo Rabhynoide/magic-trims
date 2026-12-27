@@ -559,7 +559,7 @@ export function testBotExtras(g: GameState, playerId: PlayerId, limit = 6): { sp
     if (testBotCastsFromHand(g, card)) castVariants(ctx, card);
   }
   const spells = ctx.out.splice(0);
-  const sources = [...me.zones.battlefield.filter((id) => g.cards[id]!.controllerId === playerId), ...me.zones.graveyard];
+  const sources = [...me.zones.battlefield.filter((id) => g.cards[id]!.controllerId === playerId), ...me.zones.graveyard, ...me.zones.command];
   for (const id of sources) activationVariants(ctx, g.cards[id]!);
   return { spells, abilities: ctx.out.splice(0) };
 }

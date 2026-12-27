@@ -391,6 +391,8 @@ export function flushTriggers(g: GameState): boolean {
     const fired = new Set<number>();
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
     g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || (d.untilNextTurn ? !(g.turn.number > (d.turn ?? 0) && g.turn.activePlayerId === d.controllerId) : d.turn === g.turn.number) || !!d.untilTurnOf || !!d.forever);
+    // Final Fortune : le tour supplémentaire a fini sans étape de fin (723.1) : plus rien à attendre.
+    g.delayedTriggers = g.delayedTriggers.filter((d) => !d.extraTurn || d.turn === undefined || d.turn >= g.turn.number);
     // Nuka-Nuke Launcher : « until the end of defending player's next turn » : la capacité vit jusqu'à la fin du premier tour de ce joueur après sa création.
     g.delayedTriggers = g.delayedTriggers.flatMap((d) => {
       const u = d.untilTurnOf;
@@ -423,6 +425,8 @@ export function flushTriggers(g: GameState): boolean {
         for (const cast of d.repeat ? casts : casts.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: cast, trigger, grantedText: d.text });
         return;
       }
+      // Final Fortune : seulement l'étape de fin du tour supplémentaire créé avec elle.
+      if (d.extraTurn && d.turn !== g.turn.number) return;
       // Mana Drain : « your next main phase » (première ou seconde, 505.1).
       const stepEvent = events.find((e) => e.type === "step" && (e.step === d.step || (d.step === "main" && (e.step === "main1" || e.step === "main2"))) && (d.afterTurn !== undefined ? g.turn.number > d.afterTurn : e.playerId === d.playerId));
       if (!stepEvent) return;
@@ -574,6 +578,8 @@ export function flushTriggers(g: GameState): boolean {
     // « that creature's controller » (Burning Sands, Genesis Chamber) : le contrôleur de la créature disparue ou arrivée est « le joueur de l'événement ».
     if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\b(?:(?:that|the) (?:creature|permanent|artifact|land|planeswalker)'s|its) controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
+    // Najeela, Revenge of Ravens, Contaminated Bond : « its controller », « that creature's controller » d'un « Whenever a creature attacks / blocks » : le contrôleur de cette créature, pas le joueur attaqué.
+    if ((ev.type === "attacks" || ev.type === "blocks") && trigger.condition.on === "combat" && trigger.condition.anyCreature && g.cards[ev.cardId] && /\b(?:its|that creature's) controller\b/i.test(trigger.text) && !/\b(?:that|defending) player\b/i.test(trigger.text)) instance.ability.eventPlayerId = g.cards[ev.cardId]!.controllerId;
     if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
     // Rona : « that source's controller » (la source de blessures de l'événement).
     if (ev.type === "damaged" && trigger.condition.on === "damaged" && trigger.condition.sourceController && ev.sourceControllerId) instance.ability.eventPlayerId = ev.sourceControllerId;

@@ -211,7 +211,7 @@ export function lirePrise(phrase: string, etat: Etat): Effect[] | null {
     const reste = lirePrise("exile the rest", etat);
     return prise && reste && [...prise, ...reste];
   }
-  if (etat.choisies) s = s.replace(/^puts? the revealed cards? /i, "put those cards ");
+  if (etat.choisies) s = s.replace(/^puts? the revealed cards? /i, "put those cards ").replace(/^(?:puts?|(shuffles?)) the chosen cards? (?=into )/i, "put those cards ");
   if (etat.toutes) s = s.replace(/^((?:(?:that player|they) )?puts?) (?:those cards|them) /i, "$1 the rest ");
   if ((m = new RegExp(`^(?:(?:you|that player|the player|they) )?(?:puts?|shuffles?) ${RESTE} ${FIN}$`, "i").exec(s))) {
     if (!etat.regard || !m[1]) return null;
@@ -435,6 +435,22 @@ function lireCondition(s: string, c: Lecture, etat: Etat): { cond: ConditionDess
   return null;
 }
 
+/**
+ * Intuition, Gifts Ungiven : « Target opponent chooses one. », « An opponent chooses two of those cards. » ; Animal Magnetism : « … chooses a creature card from
+ * among them. » : les cartes sont mises à part, la phrase suivante les range (« Put that card … and the rest … »).
+ */
+function lireChoixAdverse(s: string, c: Lecture, etat: Etat): boolean {
+  const m = /^(target opponent|an opponent) chooses (.+)$/i.exec(s);
+  if (!m || c.group || !etat.regard) return false;
+  const lue = lirePrise(/ cards? from among /i.test(m[2]!) ? `reveal ${m[2]!}` : `reveal ${m[2]!.replace(/ of (?:them|those cards)$/i, "")} of those cards`, etat);
+  const prise = lue?.length === 1 && lue[0]!.type === "topTake" ? lue[0] : null;
+  if (!prise || prise.to || prise.may || prise.max === "all" || prise.max === "any") return false;
+  const { reveal: _r, ...reste } = prise;
+  const suite = c.sentences[c.index + 1] ?? "";
+  c.result.effects.push({ ...reste, chooser: { joueur: /^target/i.test(m[1]!) ? { target: c.target(playerTarget("target opponent")) } : { choix: "adversaire" } }, ...(/^put (?:that card|the chosen cards?|those cards) (?:into your hand|onto the battlefield)\b/i.test(suite) ? { moinsChere: true as const } : {}) });
+  return true;
+}
+
 /** « repeat this process » reprend au regard (ou à la meule) qui précède. */
 function ajouter(c: Lecture, effets: Effect[]): void {
   const src = sourceDe(c);
@@ -569,7 +585,7 @@ export function lireDessus(c: Lecture): boolean {
       ajouter(c, prise);
       return true;
     }
-    if (lireFouille(s, c)) return true;
+    if (lireFouille(s, c) || lireChoixAdverse(s, c, etat)) return true;
     const prise = lirePrise(s, etat);
     if (prise) {
       ajouter(c, prise);

@@ -54,6 +54,10 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     }
   }
   // Talon Gates of Madara : « Put ~ from your hand onto the battlefield. »
+  if (/^put (?:~|this card) onto the battlefield from the command zone$/i.test(s)) {
+    result.effects.push({ type: "putSelfFromHand", from: "command" });
+    return true;
+  }
   if (/^put (?:~|this card) from your hand onto the battlefield$/i.test(s)) {
     result.effects.push({ type: "putSelfFromHand" });
     return true;

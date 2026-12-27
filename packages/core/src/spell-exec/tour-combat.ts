@@ -63,7 +63,11 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         if (p.hasConceded) continue;
         for (let i = 0; i < tours; i++) {
           (g.extraTurns ??= []).push(p.id);
-          if (effect.skipUntap || effect.noSchemes) (g.extraTurnRules ??= []).push({ index: g.extraTurns.length - 1, ...(effect.skipUntap ? { skipUntap: true } : {}), ...(effect.noSchemes ? { noSchemes: true } : {}) });
+          const index = g.extraTurns.length - 1;
+          const cle = effect.endStep ? `${source.instanceId}:${g.turn.number}:${index}` : undefined;
+          if (effect.skipUntap || effect.noSchemes || cle) (g.extraTurnRules ??= []).push({ index, ...(effect.skipUntap ? { skipUntap: true } : {}), ...(effect.noSchemes ? { noSchemes: true } : {}), ...(cle ? { endStep: cle } : {}) });
+          // 603.7 : la capacité retardée existe dès maintenant ; elle attend l'étape de fin du tour supplémentaire (`extraTurn`).
+          if (cle) (g.delayedTriggers ??= []).push({ text: `At the beginning of the end step, ${effect.endStep}.`, sourceId: ability?.sourceId ?? source.instanceId, controllerId: caster.id, cardId: source.instanceId, step: "end", playerId: p.id, extraTurn: cle });
         }
         log(g, null, `${p.name} prendra ${tours > 1 ? `${tours} tours supplémentaires` : "un tour supplémentaire"} après celui-ci.`);
       }

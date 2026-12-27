@@ -241,21 +241,33 @@ export function passTurn(g: GameState, actor: PlayerState): void {
     const rule = g.extraTurnRules?.find((r) => r.index === g.extraTurns!.length);
     if (rule) g.extraTurnRules = g.extraTurnRules!.filter((r) => r !== rule);
     if (g.extraTurnRules?.length === 0) delete g.extraTurnRules;
-    if (g.players[id]!.hasConceded) continue;
+    // Final Fortune : si ce tour n'a pas lieu (joueur parti, tour sauté), sa capacité retardée ne se déclenchera jamais.
+    const retardee = rule?.endStep;
+    const sansTour = () => {
+      if (retardee && g.delayedTriggers) g.delayedTriggers = g.delayedTriggers.filter((d) => d.extraTurn !== retardee);
+      if (g.delayedTriggers?.length === 0) delete g.delayedTriggers;
+    };
+    if (g.players[id]!.hasConceded) {
+      sansTour();
+      continue;
+    }
     // 614.10 : « skip your next turn » saute aussi un tour supplémentaire à venir.
     if ((g.players[id]!.skipTurns ?? 0) > 0) {
       sauteLeTour(g, id);
+      sansTour();
       continue;
     }
     const skipper = extraTurnSkippedBy(g, id);
     if (skipper) {
       log(g, null, `${g.players[id]!.name} passe son tour supplémentaire (effet de ${g.players[skipper]!.name}).`);
+      sansTour();
       continue;
     }
     {
       extra = id;
       // Time Bends to My Will : « Skip the untap step of that turn » (500.11) ; All in Good Time : pas de machination pendant ce tour (701.32).
       if (rule?.skipUntap) g.players[id]!.skipUntapSteps = (g.players[id]!.skipUntapSteps ?? 0) + 1;
+      if (retardee && g.delayedTriggers) g.delayedTriggers = g.delayedTriggers.map((d) => (d.extraTurn === retardee ? { ...d, turn: g.turn.number + 1 } : d));
       if (rule?.noSchemes) g.schemesBlockedTurn = g.turn.number + 1;
       break;
     }

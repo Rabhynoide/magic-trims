@@ -113,7 +113,9 @@ export type EffectPart9 =
       /** « a random creature card » (Getaway Barrel). */
       random?: true;
       /** « puts it onto the battlefield » : c'est le propriétaire de la bibliothèque qui choisit (Gate to the Aether). */
-      chooser?: "owner";
+      chooser?: "owner" | /** Intuition, Gifts Ungiven : « target opponent / an opponent chooses one of them » : ce joueur choisit parmi les cartes de l'autre. */ { joueur: Who };
+      /** Les cartes choisies par l'adversaire iront dans la main ou sur le champ de bataille : l'option recommandée est la moins chère (sinon, la plus chère). */
+      moinsChere?: true;
       /** « with a finality counter on it » ; `counterCount` : « with seven charge counters on it ». */
       counter?: string;
       counterCount?: number;

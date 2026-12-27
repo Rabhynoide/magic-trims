@@ -41,6 +41,8 @@ export type SiDeclencheur = (
 
 type Lire = (text: string) => PermanentAbilities;
 
+/** Événements dont l'objet (`cardId`) est un permanent encore en jeu. */
+const OBJET_EN_JEU = new Set<TriggerCondition["on"]>(["combatDamage", "combat"]);
 const NOMBRES: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 /** Relit la ligne `tilde` ; `null` si elle reste non lue. */
@@ -244,6 +246,8 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
     }
     if ((m = /^it had no (?:([^ ]+) )?counters on it$/i.exec(t))) return [{ de: "sansMarqueur", ...(m[1] ? { marqueur: m[1].toLowerCase() } : {}) }];
   }
+  // Samut, Vizier of Naktamun : « Whenever a creature you control deals combat damage to a player, if that creature entered this turn, … ».
+  if (OBJET_EN_JEU.has(c.on) && !soi && /^(?:it|that creature|that permanent) entered(?: the battlefield)? this turn$/i.test(t)) return [{ de: "objet", filtre: { types: [], notTypes: [], enteredThisTurn: true } }];
   // --- L'objet qui arrive, ou le sort lancé ---
   if (c.on === "enters" || c.on === "cast") {
     if (c.on === "enters") {

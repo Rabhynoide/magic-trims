@@ -143,7 +143,8 @@ export function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, 
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
     const ability = (card as VisibleCardView).ability;
     if (ability) return spec.triggeredAbility ? !ability.activated && card.controllerId === view.viewerId : !!spec.stackAbility && (ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered);
-    return Boolean(spec.spell) && spellMatches(typeLine, spec.spell!);
+    // Red Elemental Blast : la couleur du sort se lit avec les règles du moteur (colorless, multicolored… de même).
+    return Boolean(spec.spell) && spellMatches(typeLine, spec.spell!) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   }
   if (card.zone === "hand") return Boolean(spec.hand) && card.ownerId === view.viewerId;
   if (card.zone === "graveyard") return Boolean(spec.graveyard) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);

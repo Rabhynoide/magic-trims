@@ -40,7 +40,7 @@ export type EffectPart5 =
    * 603.12 / 608.2c : « you may <coût>. When you do, … » (Kitt Kanto, Grist −2, Kishla Trawlers) : un coût facultatif (non de mana) payé pendant
    * la résolution ; le joueur choisit alors s'il le paie et les objets qui le paient. La capacité réflexe qui suit (`afterCost`) n'existe que s'il l'a été.
    */
-  | { type: "mayPayCost"; cost: ResolutionCost }
+  | { type: "mayPayCost"; cost: ResolutionCost; /** Chain of Vapor : « that permanent's controller may … » : le joueur qui décide et paie (absent : le contrôleur). */ who?: Who }
   /**
    * 608.2d : « you may pay {1}{G} » pendant la résolution (Springheart Nantuko) : le contrôleur répond (et paie) avant les effets ; « If you do, … » (`ifPaid`).
    * `ifAttached` : « … if ~ is attached to a creature you control » : le paiement n'est proposé que si la source est attachée à un permanent de ce genre.

@@ -74,6 +74,11 @@ export function peutMaitriserEau(g: GameState, actor: PlayerState, cost: string)
   return !manaInsuffisant(g, actor, cost, 0, -Math.min(manaGenerique(cost), engageablesMaitriseEau(g, actor.id).length));
 }
 
+/** Ce joueur peut-il payer ce coût de mana pendant une résolution (Chain Lightning) ? */
+export function peutPayerMana(g: GameState, actor: PlayerState, cost: string): boolean {
+  return !manaInsuffisant(g, actor, cost, 0, 0);
+}
+
 /** 701.68a : les créatures sur lesquelles ce joueur peut mettre des marqueurs -1/-1 en flétrissant. */
 export function creaturesAFletrir(g: GameState, playerId: PlayerId): CardInstance[] {
   return g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((k) => k.controllerId === playerId && isCreature(g, k) && !countersForbiddenOn(g, k));

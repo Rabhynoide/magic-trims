@@ -68,6 +68,13 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
     const relu = lireCorps(text.replace(/^its controller /i, "That player "));
     if (relu && relu.effects.unknown.length === 0) { text = text.replace(/^its controller /i, "That player "); lu = relu; }
   }
+  // Najeela, Hollowsage, Jace's Erasure : « you may have its controller create … », « you may have target player discard a card » : accepter, et ce joueur le fait.
+  const faire = !lu || lu.effects.unknown.length > 0 ? /^you may have (its controller|that player|target player|target opponent|target creature(?: you control)?) (create|discard|mill|draw|lose|sacrifice|block) ([^.]+)\.?$/i.exec(text) : null;
+  if (faire) {
+    const verbe = `${faire[1]!.replace(/^its controller$/i, "that player")} ${faire[2]!}s ${faire[3]!}.`;
+    const relu = lireCorps(verbe.charAt(0).toUpperCase() + verbe.slice(1));
+    if (relu && !relu.optional && relu.effects.unknown.length === 0 && relu.effects.effects.length > 0) return { ...relu, optional: true };
+  }
   // Brique « dessus de la bibliothèque » (lecteurs/dessus.ts) : le corps relu entier si rien d'autre ne le lit, ou si le « you may » de tête
   // appartient à la brique (« you may look at the top card … If you do / don't, … »).
   const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook" || e.type === "topSearch");

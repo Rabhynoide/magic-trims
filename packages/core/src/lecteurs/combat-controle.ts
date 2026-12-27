@@ -30,6 +30,15 @@ export function lireCombatControle(c: Lecture): boolean {
         last.noSchemes = true;
         return true;
       }
+      // Final Fortune, Warrior's Oath : « At the beginning of that turn's end step, you lose the game. »
+      const fin = /^at the beginning of that turn's end step, (.+)$/i.exec(c.s);
+      if (fin && last.endStep === undefined) {
+        const corps = parseSpellEffects(`${fin[1]!.charAt(0).toUpperCase()}${fin[1]!.slice(1)}.`, c.cardName);
+        if (corps.unknown.length === 0 && corps.targets.length === 0 && corps.effects.length > 0) {
+          last.endStep = fin[1]!;
+          return true;
+        }
+      }
     }
   }
   // Tevesh Szat, Doom of Fools −10 : « Put all commanders from the command zone onto the battlefield under your control. »

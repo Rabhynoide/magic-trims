@@ -32,7 +32,7 @@ function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
     if (g.attackBans.length === 0) delete g.attackBans;
   }
   if (g.playerBans) {
-    g.playerBans = g.playerBans.filter((b) => !active.includes(b.untilTurnOf));
+    g.playerBans = g.playerBans.filter((b) => (b.untilTurnOf ? !active.includes(b.untilTurnOf) : b.turn === g.turn.number));
     if (g.playerBans.length === 0) delete g.playerBans;
   }
   if (g.manaTapEffects) {
@@ -55,7 +55,11 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   const counts = Object.values(g.players).map((p) => ({ id: p.id, n: p.castHistory?.turn === g.turn.number ? p.castHistory.spells.length : 0 }));
   const previousActive = g.turn.activePlayerId;
   g.lastTurnSpells = { turn: g.turn.number, total: counts.reduce((s, c) => s + c.n, 0), max: Math.max(0, ...counts.map((c) => c.n)), byActive: counts.find((c) => c.id === previousActive)?.n ?? 0 };
-  for (const p of activePlayers(g)) p.lastTurnEnded = g.turn.number;
+  for (const p of activePlayers(g)) {
+    p.lastTurnEnded = g.turn.number;
+    // Le premier tour de la partie ne passe pas par ici.
+    p.turnsBegun ??= 1;
+  }
   // 800.4m : les effets « jusqu'au prochain tour » d'un joueur parti durent jusqu'au moment où son tour aurait commencé.
   if (!extra) {
     const order = g.turnOrder;
@@ -110,6 +114,7 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   g.combat = null;
   // Les permanents des joueurs actifs ne sont plus « malades » (règle 302.6).
   for (const p of activePlayers(g)) {
+    p.turnsBegun = (p.turnsBegun ?? 0) + 1;
     for (const id of p.zones.battlefield) delete editCard(g, id).summoningSick;
   }
   log(g, null, `Tour ${g.turn.number}${extra ? " (supplémentaire)" : ""} : c'est à ${activeNames(g)}.`);

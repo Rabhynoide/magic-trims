@@ -8,7 +8,7 @@ import { sacrificedInfo } from "../combat.js";
 import { isLegalTarget, matchesCardInHand, matchesPermanent, permanentLabel } from "../effects.js";
 import { graveyardLabel, type Effect } from "../effects-types.js";
 import { addCounters, cardName, currentTypeLine, discardCard, log, moveCardTo, payLife, plural, removeCounters, sacrificePermanent, spendEnergy, tapCard } from "../reducer.js";
-import { choisirFletrie, choisirMaitriseEau, choisirPreuves, creaturesAFletrir, exilerPreuves, peutMaitriserEau, peutRassemblerPreuves } from "../reducer-mots-cles-cout.js";
+import { choisirFletrie, choisirMaitriseEau, choisirPreuves, creaturesAFletrir, exilerPreuves, peutMaitriserEau, peutPayerMana, peutRassemblerPreuves } from "../reducer-mots-cles-cout.js";
 import { payMana } from "../reducer-pile.js";
 import { askReplacementChoice } from "../replacement.js";
 import { typeLineHasCreatureType } from "../statics.js";
@@ -16,7 +16,10 @@ import type { CardInstance, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
 export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type: "mayPayCost" }>): void {
-  const { g, caster, ability, sourceName, state, source } = c;
+  const { g, ability, sourceName, state, source } = c;
+  // Chain of Vapor : « that permanent's controller may … » ; ce joueur parti, personne ne paie.
+  const caster = effect.who ? c.whoOf(effect.who)[0] : c.caster;
+  if (!caster) return;
   const cost = effect.cost;
   const sourceId = ability?.sourceId ?? source.instanceId;
   const host = g.cards[sourceId];
@@ -58,12 +61,12 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
         return typeLineHasCreatureType(k.zone === "battlefield" ? currentTypeLine(g, k) : (data?.typeLine ?? ""), data?.faces?.[k.faceIndex]?.oracleText ?? data?.oracleText ?? "", cost.behold!);
       })
     : [];
-  const faisable = (!cost.blight || flechissables.length > 0) && (!cost.evidence || peutRassemblerPreuves(g, caster.id, cost.evidence)) && (!cost.waterbend || peutMaitriserEau(g, caster, cost.waterbend)) && (!cost.behold || vus.length > 0);
+  const faisable = (!cost.blight || flechissables.length > 0) && (!cost.evidence || peutRassemblerPreuves(g, caster.id, cost.evidence)) && (!cost.waterbend || peutMaitriserEau(g, caster, cost.waterbend)) && (!cost.mana || peutPayerMana(g, caster, cost.mana)) && (!cost.behold || vus.length > 0);
   if (!payable || !faisable) {
     log(g, null, `${sourceName} : ${caster.name} ne peut pas ${cost.text.replace(/^you may /i, "")}.`);
     return;
   }
-  const yes = askReplacementChoice(caster.id, `${sourceName} : payer « ${cost.text} » ?`, [{ id: "yes", label: "Payer" }, { id: "no", label: "Ne pas payer" }], "yes");
+  const yes = askReplacementChoice(caster.id, `${sourceName} : payer « ${cost.text} » ?`, [{ id: "yes", label: "Payer" }, { id: "no", label: "Ne pas payer" }], effect.who ? "no" : "yes");
   if (yes !== "yes") {
     log(g, null, `${caster.name} ne paie pas « ${cost.text} » (${sourceName}).`);
     return;
@@ -98,6 +101,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   const aExilerPreuves = cost.evidence ? choisirPreuves(g, caster.id, cost.evidence, sourceName) : [];
   const engages = cost.waterbend ? choisirMaitriseEau(g, caster, cost.waterbend, sourceName) : [];
   if (cost.waterbend) payMana(g, caster, cost.waterbend, 0, -engages.length, undefined, `payer « ${cost.text} »`);
+  if (cost.mana) payMana(g, caster, cost.mana, 0, 0, undefined, `payer « ${cost.text} »`);
   const objects = [...(aDemarquer ? [aDemarquer] : []), ...toSacrifice, ...toTap, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages].map((k) => cardName(g, k));
   if (cost.tapSelf && host) tapCard(g, editCardOf(g, host));
   for (const k of toTap) tapCard(g, editCardOf(g, k));
