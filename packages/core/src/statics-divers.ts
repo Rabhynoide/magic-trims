@@ -238,11 +238,23 @@ export function everyCreatureTypeSpells(g: GameState, playerId: PlayerId): boole
 
 /** Arcane Adaptation, Conspiracy : « The same is true for creature spells you control » : la ligne de type du sort de créature avec le type choisi. */
 export function typesDonnesAuxSorts(g: GameState, playerId: PlayerId, typeLine: string): string {
+  if (RE_EPHEMERE_RITUEL.test(typeLine)) return typeLine;
+  const creature = /\bCreature\b/.test(typeLine);
   let ligne = typeLine;
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const source = g.cards[id]!;
     for (const s of staticsOf(g, source)) {
-      if (s.kind !== "layered" || !s.sortsAussi || !source.chosenType) continue;
+      // Biotransference, Roshan : les types et sous-types ajoutés à ces permanents le sont aussi aux sorts de créature.
+      if (s.kind === "anthem" && s.sortsAussi) {
+        if (!creature && s.sortsAussi === "creature") continue;
+        const [types, sous = ""] = ligne.split(/\s*—\s*/) as [string, string?];
+        const sousTypes = [...new Set([...sous.split(/\s+/).filter(Boolean), ...(s.addTypes ?? [])])];
+        const enTete = (s.addCardTypes ?? []).filter((t) => !new RegExp(`\\b${t}\\b`).test(types));
+        const sup = /^((?:Legendary|Basic|Snow|World)\s+)*/.exec(types)![0];
+        ligne = `${sup}${enTete.map((t) => `${t} `).join("")}${types.slice(sup.length)}${sousTypes.length > 0 ? ` — ${sousTypes.join(" ")}` : ""}`;
+        continue;
+      }
+      if (s.kind !== "layered" || !s.sortsAussi || !creature || !source.chosenType) continue;
       const [types, sous = ""] = ligne.split(/\s*—\s*/);
       const gardes = sous.split(/\s+/).filter((t) => t && !(s.remplaceTypesCreature && isCreatureSubtype(t)));
       ligne = `${types} — ${[...gardes, source.chosenType].join(" ")}`;

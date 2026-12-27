@@ -9,7 +9,7 @@ import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
 import type { Effect, PermanentFilter, PreventPart, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
-import type { GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
+import type { CountSpec, GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
 import type { DamageModify } from "./damage-modify.js";
 import type { ManaOrigin, ManaPool, ManaTapEffect, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
@@ -222,7 +222,9 @@ export type EffectDuration =
   /** Jusqu'au début du prochain tour de ce joueur (« until your next turn »). */
   | { type: "untilTurnOf"; playerId: PlayerId }
   /** « For as long as you control ~ » (Kellogg, 611.2b) : tant que la source est sur le champ de bataille sous le contrôle de ce joueur. */
-  | { type: "sourceControlled"; playerId: PlayerId };
+  | { type: "sourceControlled"; playerId: PlayerId }
+  /** « For as long as it has a flood counter on it » (Aquitect's Will) : tant que l'objet touché porte un marqueur de ce genre (611.2b). */
+  | { type: "marqueur"; counter: string };
 
 /** Ce que fait un effet continu stocké. */
 type EffectMod =
@@ -239,7 +241,7 @@ type EffectMod =
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
   /** Couche 4 : gagne ces types de carte en plus des siens (Liquimetal Torque : « becomes an artifact in addition to its other types »), 205.1b. */
-  | { kind: "addCardTypes"; types: string[] }
+  | { kind: "addCardTypes"; types: string[]; /** « becomes a legendary Spider Hero in addition to its other types » : supertypes ajoutés (205.4b). */ supertypes?: string[] }
   /** Couche 4 : perd ces types de carte et leurs sous-types (« ~ isn't a creature until end of turn »). */
   | { kind: "removeCardTypes"; types: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */
@@ -253,7 +255,7 @@ type EffectMod =
   /** Couche 5 : gagne ces couleurs en plus des siennes (Liliana, Death's Majesty : « That creature is a black Zombie in addition to its other colors and types », 105.3, 613.1e). */
   | { kind: "addColors"; colors: string[] }
   /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
-  | { kind: "basePT"; power?: number; toughness?: number }
+  | { kind: "basePT"; power?: number; toughness?: number; /** Myth Realized : « gains "This creature's power and toughness are each equal to …" » : recalculé en continu (613.4b : une capacité gagnée n'est pas une CDA, 604.3). */ compte?: CountSpec }
   /** Couche 6 : perd toutes ses capacités (Warkite Marauder : « loses all abilities … until end of turn », 613.1f). */
   | { kind: "loseAllAbilities" };
 

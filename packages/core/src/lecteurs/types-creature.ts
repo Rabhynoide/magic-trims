@@ -13,7 +13,7 @@ import type { Effect, PermanentFilter } from "../effects-types.js";
 import type { Lecteur, Lecture } from "./contexte.js";
 
 type ChangerTypes = Extract<Effect, { type: "changerTypes" }>;
-type Objet = Pick<ChangerTypes, "target" | "each" | "sur" | "filter" | "player">;
+export type Objet = Pick<ChangerTypes, "target" | "each" | "sur" | "filter" | "player">;
 
 const RE_SOURCE = /^(?:~|this (?:creature|permanent|land|vehicle|artifact|enchantment)|it)$/i;
 
@@ -29,7 +29,7 @@ function relire(c: Lecture, phrase: string, autres: () => readonly Lecteur[]): b
 }
 
 /** L'objet dont les types changent : la source, le permanent enchanté, une cible (ajoutée aux cibles) ou un groupe. */
-function objetDe(c: Lecture, texte: string, autres: () => readonly Lecteur[]): Objet | null {
+export function objetDe(c: Lecture, texte: string, autres: () => readonly Lecteur[]): Objet | null {
   if (RE_SOURCE.test(texte)) return /^it$/i.test(texte) && (c.result.targets.length > 0 || c.index > 0) ? null : { sur: "source" };
   if (/^(?:enchanted|equipped) creature$/i.test(texte)) return { sur: "hote" };
   if (/\btarget\b/i.test(texte)) {

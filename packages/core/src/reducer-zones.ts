@@ -306,6 +306,12 @@ export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: Ent
       .filter((c) => c.zone === "exile" && !c.faceDown && (c.counters[asCopy.exileCounter!] ?? 0) > 0 && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))
       .map((c) => c.instanceId);
   }
+  if (asCopy.cimetiere) {
+    const { type, own, mortCeTour } = asCopy.cimetiere;
+    return Object.values(g.cards)
+      .filter((c) => c.zone === "graveyard" && c.instanceId !== card.instanceId && !c.isToken && new RegExp(`\\b${type}\\b`).test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "") && (!own || c.ownerId === controllerId) && (!mortCeTour || (c.graveyardCause?.turn === g.turn.number && c.graveyardCause.kind === "battlefield")))
+      .map((c) => c.instanceId);
+  }
   return Object.values(g.cards)
     .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || !areTeammates(g, c.controllerId, controllerId)))
     .map((c) => c.instanceId);
@@ -313,7 +319,7 @@ export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: Ent
 
 /** Les données de l'objet qui arrive en copie de `copied` (707.9), et les marqueurs en plus de Spark Double ; rien si `copied` n'est plus là. */
 export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterAsCopy, copied: CardInstance | undefined): string | undefined {
-  if (!copied || !(copied.zone === "battlefield" || (asCopy.exileCounter && copied.zone === "exile"))) return undefined;
+  if (!copied || !(copied.zone === "battlefield" || (asCopy.exileCounter && copied.zone === "exile") || (asCopy.cimetiere && copied.zone === "graveyard"))) return undefined;
   // Une carte en exil : ses valeurs imprimées (707.2).
   const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
   let copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
@@ -347,7 +353,7 @@ function selfCopyEntry(g: GameState, card: CardInstance, controllerId: PlayerId)
   const NONE = "aucune";
   const answer = askReplacementChoice(
     controllerId,
-    `${name} : arriver en copie de quel${asCopy.exileCounter ? "le carte exilée" : " permanent"} ?`,
+    `${name} : arriver en copie de quel${asCopy.exileCounter ? "le carte exilée" : asCopy.cimetiere ? "le carte d'un cimetière" : " permanent"} ?`,
     [...options.map((cid) => ({ id: cid, cardId: cid, label: `${cardName(g, g.cards[cid]!)} (${g.players[g.cards[cid]!.controllerId]?.name ?? "?"})` })), { id: NONE, label: "Arriver sans copier" }],
     best,
   );

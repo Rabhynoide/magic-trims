@@ -876,6 +876,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (n && (!p || !t || p === t)) return [{ type: "pumpEvent", power: 0, toughness: 0, x: { amount: { q: { sharedTypeAttackers: true }, times: Math.abs(n), ...(n < 0 ? { negative: true } : {}) }, power: p !== 0, toughness: t !== 0 } }];
   }
   // Obligations de blocage (509.1c) : « ~ must be blocked this turn if able », « All creatures able to block ~ this turn do so ».
+  // Enlarge, Vengeant Earth : « Target creature …. It must be blocked this turn if able. » : « it » est la cible, pas la source.
+  if (/^it must be blocked this turn if able$/i.test(s) && lastTarget() === 0) return [{ type: "pumpTarget", target: 0, power: 0, toughness: 0, keywords: [MUST_BE_BLOCKED] }];
   if ((m = /^(?:~|it|this creature) must be blocked (?:this turn |this combat |each combat this turn )?if able$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [MUST_BE_BLOCKED] }];
   if ((m = /^all creatures able to block (?:~|it|this creature)(?: this turn)? do so$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [ALL_MUST_BLOCK] }];
   // « ~ can't be blocked this turn », « ~ gets +1/+0 and can't be blocked this turn ».

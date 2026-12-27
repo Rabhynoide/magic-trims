@@ -1,6 +1,7 @@
 import type { GraveyardFilter, PermanentFilter } from "./effects-types-filtres.js";
 import type { Amount, Who } from "./effects-types-quantites.js";
 import type { CopyExcept } from "./effects-types-sorts.js";
+import type { FormeEnPlus } from "./forme-en-plus.js";
 
 /** Effets des votes (701.38), des lancers de dés (706) et des portes de Salle (709.5) : exécution dans `spell-exec/votes-des-salles.ts`. */
 export type EffectPart10 =
@@ -76,6 +77,13 @@ export type EffectPart10 =
   | { type: "changerTypes"; mode: "choisi" | "tous" | "aucun"; target?: number; each?: boolean; sur?: "source" | "hote" | "event"; filter?: PermanentFilter; player?: number; enPlus?: true; duration?: "forever" | "untilYourNextTurn" }
   /** Sea Snidd : « Target land becomes the basic land type of your choice until end of turn » (305.7 : sans `enPlus`, il perd ses capacités imprimées). */
   | { type: "changerTerrain"; target?: number; each?: boolean; filter?: PermanentFilter; enPlus?: true; duration?: "forever" }
+  /**
+   * Types et couleurs ajoutés (205.1b, 105.3) : « becomes a 4/4 green Bear creature with flying in addition to its other colors and types » (`forme`, lue par
+   * `lireFormeEnPlus`). Objet : une cible (`each` : et les suivantes), la source, l'objet de l'événement, un groupe, ou les permanents que la résolution vient de
+   * mettre sur le champ de bataille (`sur: "arrives"`). `xDe` : « where X is … » ; `marqueur` : « for as long as it has a flood counter on it » ;
+   * `siPas` : « If it isn't a creature, … » (seulement les objets qui n'ont pas ce type de carte) ; `siEst` : « If it's a creature, … ».
+   */
+  | { type: "devientEnPlus"; forme: FormeEnPlus; target?: number; each?: boolean; sur?: "source" | "hote" | "event" | "arrives"; filter?: PermanentFilter; sauf?: "source"; player?: number; xDe?: Amount; marqueur?: string; siPas?: string; siEst?: string; duration?: "forever" | "untilYourNextTurn" }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
   | { type: "changerDePlan" };
 

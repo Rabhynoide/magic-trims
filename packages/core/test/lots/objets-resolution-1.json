@@ -1,7 +1,7 @@
 {
  "lot": "objets-resolution-1",
  "titre": "Quantités, lot 2 : valeurs d'un objet de l'effet (1)",
- "moteur": 237,
+ "moteur": 266,
  "cartes": [
   {
    "carte": {
@@ -4822,7 +4822,8 @@
        }
       },
       {
-       "type": "pumpSelf",
+       "type": "pumpTarget",
+       "target": 0,
        "power": 0,
        "toughness": 0,
        "keywords": [

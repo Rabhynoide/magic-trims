@@ -111,7 +111,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       if (!chosen) {
         const options = enterAsCopyOptions(g, card, asCopy, card.controllerId);
         if (options.length > 0) {
-          card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
+          card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis ${asCopy.cimetiere ? "la carte" : "la créature"} que ${name} copie en arrivant (ou aucune)` };
           log(g, null, `${g.players[card.controllerId]!.name} choisit si ${name} arrive en copie d'une créature.`);
           return;
         }

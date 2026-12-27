@@ -16,6 +16,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
 import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilter, matchesFilterState, rawStaticsOf, type PermFilter, staticConditionHolds, type StaticAbility, type StaticCondition, partagentUnType, typesDeCreatureDe } from "./statics.js";
+import type { StatiqueEnPlus } from "./statics-types.js";
 import type { CardData, CardInstance, ContinuousEffect, GameState, PlayerId } from "./types.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
@@ -429,6 +430,26 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   let readsKeywords = false;
   const notStripped = (id: string) => (w: ReadonlyMap<string, CardState>) => !(w.get(id)?.noPrinted ?? false);
 
+  /** « … in addition to its other colors and types » : types de carte (couche 4) et couleurs (couche 5) d'un effet statique. */
+  const enPlus = (s: StatiqueEnPlus, id: string, commun: Omit<Eff, "id" | "layer" | "apply">): void => {
+    const { addCardTypes, addColors, setColors } = s;
+    if (addCardTypes?.length || s.legendary || s.tousTerrains) {
+      out.push({
+        ...commun,
+        id: `${id}:cardTypes`,
+        layer: 4,
+        apply: (o) => ({
+          ...o,
+          types: [...new Set([...o.types, ...(addCardTypes ?? [])])],
+          ...(s.legendary ? { supertypes: [...new Set([...o.supertypes, "Legendary"])] } : {}),
+          ...(s.tousTerrains ? { subtypes: [...new Set([...o.subtypes, ...BASIC_LAND_TYPES])] } : {}),
+        }),
+      });
+    }
+    if (addColors) out.push({ ...commun, id: `${id}:couleursEnPlus`, layer: 5, apply: (o) => ({ ...o, colors: [...new Set([...o.colors, ...addColors])] }) });
+    if (setColors) out.push({ ...commun, id: `${id}:couleurs`, layer: 5, apply: (o) => ({ ...o, colors: [...setColors] }) });
+  };
+
   for (const src of sources) {
     const exists = notStripped(src.instanceId);
     const timestamp = stamp(src);
@@ -456,13 +477,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             !(c.yourTurn && !isActivePlayer(g, src.controllerId));
           return c.not ? !ok : ok;
         };
-        if (s.addCardTypes && s.addCardTypes.length > 0) {
-          const add = s.addCardTypes;
-          out.push({ id: `${id}:cardTypes`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, types: [...new Set([...o.types, ...add])] }) });
-        }
+        enPlus(s, id, { group, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []) });
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
-          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
         if (s.everyCreatureType) out.push({ id: `${id}:tousTypes`, group, layer: 4, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, allCreatureTypes: true }) });
         if (s.loseAll) out.push({ id: `${id}:loseAll`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
@@ -519,6 +537,12 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+        }
+        enPlus(s, id, { group, timestamp, exists, affects: applies, affectsOne: appliesOne });
+        if (s.loseAll) out.push({ id: `${id}:loseAll`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
+        if (s.basePT) {
+          const { power, toughness } = s.basePT;
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, power, toughness }) });
         }
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, donne: s.keywords, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.grantText) {
@@ -634,6 +658,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (src.instanceId === self) {
           const applies = () => (holds(s.condition, src) ? target : []);
           if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...o.types.filter((t) => t !== "Creature"), ...(s.asLand && !o.types.includes("Land") ? ["Land"] : [])], subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
+          enPlus(s, id, { timestamp, exists, affects: applies });
           if (s.addTypes && s.addTypes.length > 0) {
             const add = s.addTypes;
             out.push({ id: `${id}:types`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
@@ -765,8 +790,8 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...types], subtypes: types.includes("Creature") ? o.subtypes : o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
     } else if (e.mod.kind === "addCardTypes") {
-      const types = e.mod.types;
-      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...new Set([...o.types, ...types])] }) });
+      const { types, supertypes } = e.mod;
+      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...new Set([...o.types, ...types])], ...(supertypes ? { supertypes: [...new Set([...o.supertypes, ...supertypes])] } : {}) }) });
     } else if (e.mod.kind === "removeCardTypes") {
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: o.types.filter((t) => !types.includes(t)), subtypes: types.includes("Creature") ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes }) });
@@ -777,8 +802,17 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       const colors = e.mod.colors;
       out.push({ id: e.id, layer: 5, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, colors: [...new Set([...o.colors, ...colors])] }) });
     } else if (e.mod.kind === "basePT") {
-      const { power, toughness } = e.mod;
-      out.push({ id: e.id, layer: "7b", timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, power: power ?? o.power, toughness: toughness ?? o.toughness }) });
+      const { power, toughness, compte } = e.mod;
+      out.push({
+        id: e.id,
+        layer: "7b",
+        timestamp: e.timestamp,
+        affects: () => target,
+        apply: (o) => {
+          const n = compte ? count(compte, card) : undefined;
+          return { ...o, power: n ?? power ?? o.power, toughness: n ?? toughness ?? o.toughness };
+        },
+      });
     } else if (e.mod.kind === "loseAllAbilities") {
       // Une capacité donnée plus tard (horodatage plus récent) s'ajoute après : l'ordre des effets de la couche 6 la garde (613.7).
       out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
@@ -1267,7 +1301,10 @@ export function addContinuousEffect(g: GameState, effect: Omit<ContinuousEffect,
 export function pruneContinuousEffects(g: GameState): void {
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects
-    .map((e) => ({ ...e, affected: e.affected.filter((id) => g.cards[id]?.zone === "battlefield") }))
+    .map((e) => {
+      const marqueur = e.duration.type === "marqueur" ? e.duration.counter : undefined;
+      return { ...e, affected: e.affected.filter((id) => /^(?:battlefield|stack)$/.test(g.cards[id]?.zone ?? "") && (!marqueur || (g.cards[id]!.counters[marqueur] ?? 0) > 0)) };
+    })
     .filter((e) => {
       if (e.affected.length === 0) return false;
       // Un échange de zones de texte n'a plus lieu si l'un des deux objets est parti.

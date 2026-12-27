@@ -13,6 +13,7 @@ import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";
 import { parseAltKeywordGrant } from "./statics-lecture-mots-cles-cout.js";
+import { parseStatiqueEnPlus } from "./statics-en-plus.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import type { Effect, SpellEffects } from "./effects-types.js";
 import { conditionManaDepense, origineDe } from "./lecteurs/mana-depense.js";
@@ -278,6 +279,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   if (during) line = `During your turn, ${during[1]!.toLowerCase()} ${during[2]!.toLowerCase()} ${during[3]!}`;
   const read = parseStaticLineRaw(line, opts) ?? tousLesTypes(line, opts);
   if (read) return read;
+  const enPlus = parseStatiqueEnPlus(line);
+  if (enPlus) return enPlus;
   // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
   const word = /^(?!Revolt\b|Metalcraft\b|Max speed\b)[A-Z][A-Za-z'!?,.]*(?: [A-Za-z'!?,.]+)* — (.+)$/.exec(line);
   return word ? parseStaticLineRaw(word[1]!, opts) : null;
@@ -1177,10 +1180,18 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^you may have (?:~|[A-Z][\w-]*(?: [A-Z][\w-]*)*) enter as a copy of a creature card in exile with an? ([a-z]+) counter on it$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
     return { kind: "enterAsCopy", yours: false, keepOthers: false, exileCounter: m[1]! };
   }
-  // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
-  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)(?:, except (.+))?$/i.exec(l))) {
-    const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(m[3]!);
+  // Body Double, Echoing Deeps, Activated Sleeper : « … as a copy of any creature card in a graveyard [that was put there from the battlefield this turn][, except …] ».
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of an?y? (creature|land|artifact|enchantment) card in (a|your) graveyard( that was put there from the battlefield this turn)?(?:, except (.+))?$/i.exec(l))) {
     const except = m[5] ? parseCopyExceptHook(m[5]) : undefined;
+    if (except !== null) {
+      const type = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
+      return { kind: "enterAsCopy", yours: false, keepOthers: false, cimetiere: { type, ...(/^your$/i.test(m[3]!) ? { own: true as const } : {}), ...(m[4] ? { mortCeTour: true as const } : {}) }, ...(except ? { except } : {}), ...(m[1] ? { tapped: true } : {}) };
+    }
+  }
+  // Phyrexian Metamorph, Copy Artifact, Vesuva, Mercurial Pretender : toute autre copie à l'arrivée (un filtre de permanent, des exceptions).
+  if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)( with (?:power|toughness|mana value) \d+ or (?:less|greater))?(?:, except (.+))?$/i.exec(l))) {
+    const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(`${m[3]!}${m[5] ?? ""}`);
+    const except = m[6] ? parseCopyExceptHook(m[6]) : undefined;
     // Moritte of the Frost : « a permanent you control » (tout permanent : pas de type exigé).
     if (base && (base.types.length > 0 || /^permanent$/i.test(m[3]!)) && except !== null) {
       const yours = /you control/i.test(m[4]!);

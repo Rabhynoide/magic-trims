@@ -49,6 +49,8 @@ function pourChacune(e: Effect): Effect | null {
     case "takeControl":
     case "phaseOut":
       return { ...e, fromIndex: true } as Effect;
+    case "devientEnPlus":
+      return e.target !== undefined ? { ...e, each: true } : null;
     case "goad":
       return e.targets.length === 1 ? { ...e, fromIndex: true } : null;
     case "permanentToLibrary":

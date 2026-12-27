@@ -1,3 +1,4 @@
+import { lireFormeEnPlus } from "./forme-en-plus.js";
 import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
@@ -917,7 +918,7 @@ export function resolveAmount(
   return a;
 }
 
-installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost });
+installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus });
 
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
 function halve(n: number, half: "down" | "up" | undefined): number {

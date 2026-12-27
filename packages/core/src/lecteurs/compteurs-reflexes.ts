@@ -18,6 +18,7 @@ import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
 
 const COPIE_DE_JETON = /^create [^"]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of [^"]*$/i;
 const SUITE_DU_JETON = /^(?:(?:it|they|(?:that|the|those) tokens?) gains? haste\b[^.]*|(?:sacrifice|exile) (?:it|them|(?:that|the|those) tokens?) at (?:the beginning of the next end step|end of combat))\.?$/i;
+const SUITE_DE_LA_CIBLE = /^(?:(?:it|that creature) (?:gains|gets|becomes|doesn't untap)\b|it's an? .+ in addition to its other )/i;
 
 /** Marqueurs, capacités réflexes et conditions sur la cible : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ». */
 export function lireCompteursReflexes(c: Lecture): boolean {
@@ -217,6 +218,11 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     if (COPIE_DE_JETON.test(m[1]!)) {
       const i = sentences.indexOf(sentence);
       while (SUITE_DU_JETON.test(sentences[i + 1]?.trim() ?? "")) m[1] += `. ${sentences.splice(i + 1, 1)[0]!.trim().replace(/\.$/, "")}`;
+    }
+    // Inti, Guide of Souls, Terror of Towashi : « When you do, put … on target creature. It gains … / It becomes … » : « it » est la cible de la capacité réflexe.
+    if (/\btarget (?!player|opponent)/i.test(m[1]!)) {
+      const i = sentences.indexOf(sentence);
+      while (SUITE_DE_LA_CIBLE.test(sentences[i + 1]?.trim() ?? "")) m[1] += `. ${sentences.splice(i + 1, 1)[0]!.trim().replace(/\.$/, "")}`;
     }
     const may = /^you may (.+)$/i.exec(m[1]!);
     const mayBody = may ? parseSpellEffects(may[1]!.charAt(0).toUpperCase() + may[1]!.slice(1), "~") : undefined;
