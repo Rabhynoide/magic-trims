@@ -25,7 +25,7 @@ import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reduce
 import { TYPE_FR } from "./reducer-effets.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { emit, samePriorityUnit } from "./reducer-instances.js";
-import { checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
+import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
 import type { AltPart } from "./effects-types-sorts.js";
@@ -159,7 +159,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const xValue = (permission?.free || (isAltKeyword(castAlt) && altCost && !/\{X\}/.test(altCost))) && /\{X\}/.test(faceData?.manaCost ?? data.manaCost) ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
-    const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
+    offerIgnoreMostPermanents(g, actor.id, typeLine);
+    const restriction = castRestriction(g, actor.id, typeLine, castThisTurn, faceData?.name ?? data.name);
     if (restriction) throw new ActionError(restriction);
     const zoneBan = castZoneRestriction(g, card.zone, typeLine);
     if (zoneBan) throw new ActionError(zoneBan);

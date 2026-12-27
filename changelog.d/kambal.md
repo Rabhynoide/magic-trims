@@ -1,0 +1,1 @@
+- Deck Kambal, Consul of Allocation : les 21 cartes restantes sont gérées (Orb of Dreams, Nevermore, World Queller, Curse of the Cabal, Lethal Vapors…), +53 cartes Commander gérées (PR à numéroter).

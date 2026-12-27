@@ -704,7 +704,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
   if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];
   // Ojer Pakpatiq : « return it to the battlefield tapped and transformed under its owner's control with three time counters on it ».
-  if ((m = /^(?:return|put) (?:it|that card) (?:to|onto) the battlefield( tapped)?( and transformed| transformed)?(?: under (your|its owner's) control)?(?: with (an?|one|two|three|four|five) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
+  if ((m = /^(?:return|put) (?:it|that card) (?:to|onto) the battlefield( tapped)?( and transformed| transformed)?(?: under (your|its owner's) control)?(?: with (an?|one|two|three|four|five) (?:additional )?(\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
     const count = m[4] ? (/^an?$/i.test(m[4]) ? 1 : NUMBER_WORDS[m[4].toLowerCase()]!) : 0;
     return [{ type: "returnEventCard", tapped: !!m[1], owner: !m[3] || /owner/i.test(m[3]), ...(m[2] ? { transformed: true } : {}), ...(m[5] ? { counters: { kind: m[5].toLowerCase(), count } } : {}) }];
   }

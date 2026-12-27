@@ -283,3 +283,23 @@ export function proliferateCount(g: GameState, playerId: PlayerId, base: number)
   }
   return Math.min(n, 99);
 }
+
+
+/** Angelic Arbiter : le nom du permanent qui interdit à ce joueur d'attaquer (`cant: "attack"`) ou de lancer des sorts (`"cast"`) à cause de ce qu'il a déjà fait ce tour, ou `null`. */
+export function cantAfterDoing(g: GameState, playerId: PlayerId, cant: "cast" | "attack"): string | null {
+  const player = g.players[playerId];
+  if (!player) return null;
+  const casted = player.castHistory?.turn === g.turn.number && player.castHistory.spells.length > 0;
+  const attacked = player.attackedTurn === g.turn.number;
+  for (const owner of g.turnOrder) {
+    const opponent = owner !== playerId && !areTeammates(g, owner, playerId);
+    for (const id of g.players[owner]!.zones.battlefield) {
+      const source = g.cards[id]!;
+      for (const s of staticsOfKind(g, source, "cantAfterDoing")) {
+        if (s.kind !== "cantAfterDoing" || s.cant !== cant || (s.who === "opponents" && !opponent)) continue;
+        if (s.did === "cast" ? casted : attacked) return g.cardData[source.cardId]?.name ?? "?";
+      }
+    }
+  }
+  return null;
+}

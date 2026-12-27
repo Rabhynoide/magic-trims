@@ -1,0 +1,448 @@
+[
+ {
+  "name": "Bojuka Bog",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, exile target player's graveyard.\n{T}: Add {B}."
+ },
+ {
+  "name": "Darksteel Mutation",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nEnchanted creature is an Insect artifact creature with base power and toughness 0/1 and has indestructible, and it loses all other abilities, card types, and creature types.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Tithe Drinker",
+  "typeLine": "Creature — Vampire",
+  "oracleText": "Lifelink (Damage dealt by this creature also causes you to gain that much life.)\nExtort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)",
+  "manaCost": "{W}{B}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Increasing Ambition",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a card and put that card into your hand. If this spell was cast from a graveyard, instead search your library for two cards and put those cards into your hand. Then shuffle.\nFlashback {7}{B} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "manaCost": "{4}{B}"
+ },
+ {
+  "name": "Nevermore",
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, choose a nonland card name.\nSpells with the chosen name can't be cast.",
+  "manaCost": "{1}{W}{W}"
+ },
+ {
+  "name": "Spelltithe Enforcer",
+  "typeLine": "Creature — Elephant Wizard",
+  "oracleText": "Whenever an opponent casts a spell, that player sacrifices a permanent of their choice unless they pay {1}.",
+  "manaCost": "{3}{W}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Arena of the Ancients",
+  "typeLine": "Artifact",
+  "oracleText": "Legendary creatures don't untap during their controllers' untap steps.\nWhen this artifact enters, tap all legendary creatures.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Diabolic Tutor",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a card, put that card into your hand, then shuffle.",
+  "manaCost": "{2}{B}{B}"
+ },
+ {
+  "name": "Divine Reckoning",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player chooses a creature they control. Destroy the rest.\nFlashback {5}{W}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "manaCost": "{2}{W}{W}"
+ },
+ {
+  "name": "Silent Arbiter",
+  "typeLine": "Artifact Creature — Construct",
+  "oracleText": "No more than one creature can attack each combat.\nNo more than one creature can block each combat.",
+  "manaCost": "{4}",
+  "power": "1",
+  "toughness": "5"
+ },
+ {
+  "name": "Greed",
+  "typeLine": "Enchantment",
+  "oracleText": "{B}, Pay 2 life: Draw a card.",
+  "manaCost": "{3}{B}"
+ },
+ {
+  "name": "Lightmine Field",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever one or more creatures attack, this enchantment deals damage to each of those creatures equal to the number of attacking creatures.",
+  "manaCost": "{2}{W}{W}"
+ },
+ {
+  "name": "Chalice of Life // Chalice of Death",
+  "typeLine": "Artifact // Artifact",
+  "oracleText": "{T}: You gain 1 life. Then if you have at least 10 life more than your starting life total, transform this artifact.\n//\n{T}: Target player loses 5 life.",
+  "manaCost": "{3}",
+  "faces": [
+   {
+    "name": "Chalice of Life",
+    "typeLine": "Artifact",
+    "oracleText": "{T}: You gain 1 life. Then if you have at least 10 life more than your starting life total, transform this artifact.",
+    "manaCost": "{3}"
+   },
+   {
+    "name": "Chalice of Death",
+    "typeLine": "Artifact",
+    "oracleText": "{T}: Target player loses 5 life."
+   }
+  ]
+ },
+ {
+  "name": "World Queller",
+  "typeLine": "Creature — Avatar",
+  "oracleText": "At the beginning of your upkeep, you may choose a card type. If you do, each player sacrifices a permanent of their choice of that type.",
+  "manaCost": "{3}{W}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Orb of Dreams",
+  "typeLine": "Artifact",
+  "oracleText": "Permanents enter tapped.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Ghost Quarter",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Open the Armory",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for an Aura or Equipment card, reveal it, put it into your hand, then shuffle.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Return to Dust",
+  "typeLine": "Instant",
+  "oracleText": "Exile target artifact or enchantment. If you cast this spell during your main phase, you may exile up to one other target artifact or enchantment.",
+  "manaCost": "{2}{W}{W}"
+ },
+ {
+  "name": "Angelic Arbiter",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nEach opponent who cast a spell this turn can't attack with creatures.\nEach opponent who attacked with a creature this turn can't cast spells.",
+  "manaCost": "{5}{W}{W}",
+  "power": "5",
+  "toughness": "6"
+ },
+ {
+  "name": "Damping Engine",
+  "typeLine": "Artifact",
+  "oracleText": "A player who controls more permanents than each other player can't play lands or cast artifact, creature, or enchantment spells. That player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Merciless Eviction",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one —\n• Exile all artifacts.\n• Exile all creatures.\n• Exile all enchantments.\n• Exile all planeswalkers.",
+  "manaCost": "{4}{W}{B}"
+ },
+ {
+  "name": "Ashen Rider",
+  "typeLine": "Creature — Archon",
+  "oracleText": "Flying\nWhen this creature enters or dies, exile target permanent.",
+  "manaCost": "{4}{W}{W}{B}{B}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Kambal, Consul of Allocation",
+  "typeLine": "Legendary Creature — Human Advisor",
+  "oracleText": "Whenever an opponent casts a noncreature spell, that player loses 2 life and you gain 2 life.",
+  "manaCost": "{1}{W}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Authority of the Consuls",
+  "typeLine": "Enchantment",
+  "oracleText": "Creatures your opponents control enter tapped.\nWhenever a creature an opponent controls enters, you gain 1 life.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Swamp",
+  "typeLine": "Basic Land — Swamp",
+  "oracleText": "({T}: Add {B}.)"
+ },
+ {
+  "name": "Isolation Cell",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever an opponent casts a creature spell, that player loses 2 life unless they pay {2}.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Thrull Parasite",
+  "typeLine": "Creature — Thrull",
+  "oracleText": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\n{T}, Pay 2 life: Remove a counter from target nonland permanent.",
+  "manaCost": "{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Orzhov Guildgate",
+  "typeLine": "Land — Gate",
+  "oracleText": "This land enters tapped.\n{T}: Add {W} or {B}."
+ },
+ {
+  "name": "Harvester of Souls",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhenever another nontoken creature dies, you may draw a card.",
+  "manaCost": "{4}{B}{B}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Doom Blade",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target nonblack creature.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Blind Obedience",
+  "typeLine": "Enchantment",
+  "oracleText": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\nArtifacts and creatures your opponents control enter tapped.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Debt to the Deathless",
+  "typeLine": "Sorcery",
+  "oracleText": "Each opponent loses two times X life. You gain life equal to the life lost this way.",
+  "manaCost": "{X}{W}{W}{B}{B}"
+ },
+ {
+  "name": "Portcullis",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever a creature enters, if there are two or more other creatures on the battlefield, exile that creature. Return that card to the battlefield under its owner's control when this artifact leaves the battlefield.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Phyrexian Reclamation",
+  "typeLine": "Enchantment",
+  "oracleText": "{1}{B}, Pay 2 life: Return target creature card from your graveyard to your hand.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Magus of the Abyss",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "At the beginning of each player's upkeep, destroy target nonartifact creature that player controls of their choice. It can't be regenerated.",
+  "manaCost": "{3}{B}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Death Cloud",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player loses X life, discards X cards, sacrifices X creatures of their choice, then sacrifices X lands of their choice.",
+  "manaCost": "{X}{B}{B}{B}"
+ },
+ {
+  "name": "Hero's Demise",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target legendary creature.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Basilica Screecher",
+  "typeLine": "Creature — Bat",
+  "oracleText": "Flying\nExtort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Phyrexian Revoker",
+  "typeLine": "Artifact Creature — Phyrexian Horror",
+  "oracleText": "As this creature enters, choose a nonland card name.\nActivated abilities of sources with the chosen name can't be activated.",
+  "manaCost": "{2}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Defiant Bloodlord",
+  "typeLine": "Creature — Vampire",
+  "oracleText": "Flying\nWhenever you gain life, target opponent loses that much life.",
+  "manaCost": "{5}{B}{B}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Chancellor of the Annex",
+  "typeLine": "Creature — Phyrexian Angel",
+  "oracleText": "You may reveal this card from your opening hand. If you do, when each opponent casts their first spell of the game, counter that spell unless that player pays {1}.\nFlying\nWhenever an opponent casts a spell, counter it unless that player pays {1}.",
+  "manaCost": "{4}{W}{W}{W}",
+  "power": "5",
+  "toughness": "6"
+ },
+ {
+  "name": "Grave Betrayal",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you don't control dies, return it to the battlefield under your control with an additional +1/+1 counter on it at the beginning of the next end step. That creature is a black Zombie in addition to its other colors and types.",
+  "manaCost": "{5}{B}{B}"
+ },
+ {
+  "name": "Sphere of Safety",
+  "typeLine": "Enchantment",
+  "oracleText": "Creatures can't attack you or planeswalkers you control unless their controller pays {X} for each of those creatures, where X is the number of enchantments you control.",
+  "manaCost": "{4}{W}"
+ },
+ {
+  "name": "Decree of Pain",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures. They can't be regenerated. Draw a card for each creature destroyed this way.\nCycling {3}{B}{B} ({3}{B}{B}, Discard this card: Draw a card.)\nWhen you cycle this card, all creatures get -2/-2 until end of turn.",
+  "manaCost": "{6}{B}{B}"
+ },
+ {
+  "name": "Mana Tithe",
+  "typeLine": "Instant",
+  "oracleText": "Counter target spell unless its controller pays {1}.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Nevinyrral's Disk",
+  "typeLine": "Artifact",
+  "oracleText": "This artifact enters tapped.\n{1}, {T}: Destroy all artifacts, creatures, and enchantments.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Tsabo's Web",
+  "typeLine": "Artifact",
+  "oracleText": "When this artifact enters, draw a card.\nEach land with an activated ability that isn't a mana ability doesn't untap during its controller's untap step.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Thought Vessel",
+  "typeLine": "Artifact",
+  "oracleText": "You have no maximum hand size.\n{T}: Add {C}.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Karmic Justice",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Lethal Vapors",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature enters, destroy it.\n{0}: Destroy this enchantment. You skip your next turn. Any player may activate this ability.",
+  "manaCost": "{2}{B}{B}"
+ },
+ {
+  "name": "Darksteel Ingot",
+  "typeLine": "Artifact",
+  "oracleText": "Indestructible (Effects that say \"destroy\" don't destroy this artifact.)\n{T}: Add one mana of any color.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Lodestone Golem",
+  "typeLine": "Artifact Creature — Golem",
+  "oracleText": "Nonartifact spells cost {1} more to cast.",
+  "manaCost": "{4}",
+  "power": "5",
+  "toughness": "3"
+ },
+ {
+  "name": "Orzhov Basilica",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {W}{B}."
+ },
+ {
+  "name": "Syphon Mind",
+  "typeLine": "Sorcery",
+  "oracleText": "Each other player discards a card. You draw a card for each card discarded this way.",
+  "manaCost": "{3}{B}"
+ },
+ {
+  "name": "Worn Powerstone",
+  "typeLine": "Artifact",
+  "oracleText": "This artifact enters tapped.\n{T}: Add {C}{C}.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Nihil Spellbomb",
+  "typeLine": "Artifact",
+  "oracleText": "{T}, Sacrifice this artifact: Exile target player's graveyard.\nWhen this artifact is put into a graveyard from the battlefield, you may pay {B}. If you do, draw a card.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Plains",
+  "typeLine": "Basic Land — Plains",
+  "oracleText": "({T}: Add {W}.)"
+ },
+ {
+  "name": "Oblivion Ring",
+  "typeLine": "Enchantment",
+  "oracleText": "When this enchantment enters, exile another target nonland permanent.\nWhen this enchantment leaves the battlefield, return the exiled card to the battlefield under its owner's control.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Unmake",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature.",
+  "manaCost": "{W/B}{W/B}{W/B}"
+ },
+ {
+  "name": "Swiftfoot Boots",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature has hexproof and haste. (It can't be the target of spells or abilities your opponents control. It can attack and {T} no matter when it came under your control.)\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Curse of the Cabal",
+  "typeLine": "Sorcery",
+  "oracleText": "Target player sacrifices half the permanents they control of their choice, rounded down.\nSuspend 2—{2}{B}{B} (Rather than cast this card from your hand, you may pay {2}{B}{B} and exile it with two time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)\nAt the beginning of each player's upkeep, if this card is suspended, that player may sacrifice a permanent of their choice. If the player does, put two time counters on this card.",
+  "manaCost": "{9}{B}"
+ },
+ {
+  "name": "Scoured Barrens",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, you gain 1 life.\n{T}: Add {W} or {B}."
+ },
+ {
+  "name": "Pestilence",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment.\n{B}: This enchantment deals 1 damage to each creature and each player.",
+  "manaCost": "{2}{B}{B}"
+ },
+ {
+  "name": "Bloodgift Demon",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nAt the beginning of your upkeep, target player draws a card and loses 1 life.",
+  "manaCost": "{3}{B}{B}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Aura of Silence",
+  "typeLine": "Enchantment",
+  "oracleText": "Artifact and enchantment spells your opponents cast cost {2} more to cast.\nSacrifice this enchantment: Destroy target artifact or enchantment.",
+  "manaCost": "{1}{W}{W}"
+ },
+ {
+  "name": "Obzedat's Aid",
+  "typeLine": "Sorcery",
+  "oracleText": "Return target permanent card from your graveyard to the battlefield.",
+  "manaCost": "{3}{W}{B}"
+ },
+ {
+  "name": "Mortify",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target creature or enchantment.",
+  "manaCost": "{1}{W}{B}"
+ }
+]

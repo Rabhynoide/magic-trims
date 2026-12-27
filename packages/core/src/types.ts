@@ -1101,6 +1101,10 @@ export interface PlayerState {
   hasConceded: boolean;
   /** Brine Elemental : « each opponent skips their next untap step » : nombre d'étapes de dégagement à passer (500.11). */
   skipUntapSteps?: number;
+  /** Lethal Vapors : « You skip your next turn » (614.10) : nombre de prochains tours que ce joueur ne jouera pas. */
+  skipTurns?: number;
+  /** Damping Engine : le joueur a sacrifié un permanent pour ignorer cet effet jusqu'à la fin de ce tour (numéro du tour). */
+  ignoresMostPermanentsTurn?: number;
 }
 
 /**

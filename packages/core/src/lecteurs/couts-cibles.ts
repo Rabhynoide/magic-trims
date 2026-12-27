@@ -293,13 +293,16 @@ export function lireCoutsCibles(c: Lecture): boolean {
     // Mysterious Limousine : « exile up to one other target creature until ~ leaves the battlefield ».
     const untilLeaves = /^exile/i.test(m[1]!) && / until ~ leaves the battlefield$/i.test(m[4]!);
     // The Spear of Bashenga : « destroy target tapped nonland permanent that player controls » (le joueur attaqué).
+    // Magus of the Abyss : « destroy target nonartifact creature that player controls of their choice » : ce joueur choisit la cible (601.2c, `chosenByEvent`).
+    const deSonChoix = / that (?:player|opponent) controls of their choice$/i.test(m[4]!);
+    if (deSonChoix) m[4] = m[4]!.replace(/ of their choice$/i, "");
     const eventPlayer = / that (?:player|opponent) controls$/i.test(m[4]!);
     const filter = parsePermanentFilter(m[4]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ until ~ leaves the battlefield$/i, "").replace(/ that (?:player|opponent) controls$/i, ""));
     if (!filter) {
       result.unknown.push(sentence);
       return true;
     }
-    const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}), ...(m[3] ? { another: true } : {}), ...(eventPlayer ? { eventPlayer: true } : {}) });
+    const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}), ...(m[3] ? { another: true } : {}), ...(eventPlayer ? { eventPlayer: true } : {}), ...(deSonChoix ? { chosenByEvent: true } : {}) });
     result.effects.push(m[1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t, ...(untilMonarch ? { untilMonarch: true } : {}), ...(untilLeaves ? { untilLeaves: true } : {}) });
     return true;
   }

@@ -176,9 +176,11 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
     c.s = phrase;
     if (lireFace(c)) return;
     // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
-    const retardee = lireRetardesObjet(phrase, snap.effects.at(-1), cardName, snap.targets.length);
+    const retardee = lireRetardesObjet(phrase, snap.effects.at(-1), cardName, snap.targets.length, sentences[snap.index + 1]);
     if (retardee) {
-      result.effects.push(retardee);
+      const { phraseSuivante, ...effet } = retardee;
+      result.effects.push(effet);
+      if (phraseSuivante) c.followUps.push(/^that creature is an? (?:white|blue|black|red|green) [A-Z][a-z]+ in addition to its other colors and types$/i);
       return;
     }
     Object.assign(c, etat);

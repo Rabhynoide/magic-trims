@@ -499,7 +499,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^you may have ~ enter tapped\. if you do, you get (a|one|two|three|four|five|\d+) rad counters?$/i.exec(l))) return { kind: "entersTappedForRad", count: /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()]! };
   // Spider-Woman (Authority of the Consuls, Blind Hunter) : « Artifacts and creatures your opponents control enter tapped. »
   if ((m = /^(.+?) enter tapped$/i.exec(l)) && !/~|\bthey\b|\bit\b/i.test(m[1]!)) {
-    const whose = / your opponents control$/i.test(m[1]!) ? "opponents" : / you control$/i.test(m[1]!) ? "you" : null;
+    // Orb of Dreams : « Permanents enter tapped. » (tous les joueurs, la source comprise : 614.12).
+    const whose = / your opponents control$/i.test(m[1]!) ? "opponents" : / you control$/i.test(m[1]!) ? "you" : /^(?:permanents|creatures|artifacts|lands|nonland permanents)$/i.test(m[1]!) ? "all" : null;
     const nouns = m[1]!.replace(/ (?:your opponents|you) control$/i, "").split(/,? and |, /i);
     if (whose) {
       const filters = nouns.map((n) => parsePermanentGroup(n, whose));
@@ -808,6 +809,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "opponentsCantCastOnYourTurn", abilitiesOf: m[1]!.toLowerCase().split(/,? or |, /).map((t) => t.trim().replace(/s$/, "")).filter(Boolean) };
   }
   if (/^your opponents can't cast spells during your turn$/i.test(l)) return { kind: "opponentsCantCastOnYourTurn" };
+  // Damping Engine : « A player who controls more permanents than each other player can't play lands or cast artifact, creature, or enchantment spells. That player may sacrifice … to ignore this effect until end of turn. »
+  if ((m = /^a player who controls more permanents than each other player can't (play lands)?(?: or )?(?:cast ([a-z, ]+?) spells)?(\. that player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn)?$/i.exec(l)) && (m[1] || m[2])) {
+    return { kind: "cantWhileMostPermanents", land: !!m[1], spells: (m[2] ?? "").split(/,? (?:or|and) |, /i).map((t) => t.trim().toLowerCase()).filter(Boolean), sacrificeToIgnore: !!m[3] };
+  }
+  // Angelic Arbiter : « Each opponent who cast a spell this turn can't attack with creatures. » ; « Each opponent who attacked with a creature this turn can't cast spells. »
+  if ((m = /^each (opponent|player) who (cast a spell|attacked with a creature) this turn can't (attack with creatures|cast spells)$/i.exec(l))) {
+    return { kind: "cantAfterDoing", who: m[1]!.toLowerCase() === "opponent" ? "opponents" : "all", did: /^cast/i.test(m[2]!) ? "cast" : "attack", cant: /^attack/i.test(m[3]!) ? "attack" : "cast" };
+  }
   // Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. »
   if (/^each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells$/i.test(l)) return { kind: "oneNonartifactSpellPerTurn" };
   // Grafdigger's Cage, Weathered Runestone, Soulless Jailer, Kunoros : « (Creature | Permanent | Nonland permanent) cards in graveyards (and libraries) can't enter the battlefield. »
@@ -1523,6 +1532,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "chooseType", what: "option", options: m[1]!.split(/,? or |, /).map((o) => o.trim()) };
   }
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
+  // Chancellor of the Annex : « You may reveal this card from your opening hand. If you do, when each opponent casts their first spell of the game, counter that spell unless that player pays {1}. »
+  if ((m = /^you may reveal (?:~|this card) from your opening hand\. if you do, when each opponent casts their first spell of the game, counter that spell unless that player pays (\{[^}]+\}(?:\{[^}]+\})*)$/i.exec(l))) return { kind: "openingHandReveal", unlessMana: m[1]! };
+  // Nevermore, Phyrexian Revoker : « As this enchantment enters, choose a nonland card name. »
+  if (/^as ~ enters, choose a nonland card name$/i.test(l)) return { kind: "chooseType", what: "name" };
+  if (/^spells with the chosen name can't be cast$/i.test(l)) return { kind: "cantCastChosenName" };
+  if (/^activated abilities of sources with the chosen name can't be activated$/i.test(l)) return { kind: "cantActivateChosenName" };
   if (/^as ~ enters, choose a color$/i.test(l)) return { kind: "chooseType", what: "color" };
   if ((m = /^as (?:~|it) enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) };
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional one mana of (the chosen color|any color)$/i.exec(l))) {

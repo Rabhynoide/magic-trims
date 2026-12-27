@@ -303,7 +303,10 @@ export function enterAsByOthers(g: GameState, card: CardInstance): { power: numb
 export function entersTappedByOthers(g: GameState, card: CardInstance): boolean {
   // Cone of Cold : « Until your next turn, creatures your opponents control enter tapped » (effet d'un sort, porté par le joueur).
   if (Object.values(g.players).some((p) => p.untilNextTurn?.opponentsCreaturesEnterTapped && p.id !== card.controllerId && !areTeammates(g, p.id, card.controllerId) && /\bCreature\b/.test(cardTypeLine(g, card)))) return true;
-  return battlefield(g).some((other) => other.instanceId !== card.instanceId && staticsOfKind(g, other, "othersEnterTapped").some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
+  const sources = battlefield(g);
+  // Orb of Dreams : « Permanents enter tapped » s'applique aussi à elle-même (614.12), même si elle n'est pas encore sur le champ de bataille.
+  if (!sources.some((o) => o.instanceId === card.instanceId)) sources.push(card);
+  return sources.some((other) => staticsOfKind(g, other, "othersEnterTapped").some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
 }
 
 

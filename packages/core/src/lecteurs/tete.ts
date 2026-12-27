@@ -404,6 +404,8 @@ export function lireTete(c: Lecture): boolean {
   }
   // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée du cimetière (702.29d), lue à part : pas un effet du sort.
   if (/^when you cycle (?:this card|~)(?=[ ,])/i.test(s)) return true;
+  // Curse of the Cabal : « At the beginning of each player's upkeep, if this card is suspended, … » est une capacité déclenchée qui fonctionne en exil, lue à part (ses deux phrases).
+  if (/^at the beginning of (?:each player's|your) upkeep, if (?:this card|~) is suspended\b/i.test(s) || /^if the player does, put (?:a|one|two|three) time counters? on (?:this card|~)\.?$/i.test(s)) return true;
   if (HARMLESS.some((re) => re.test(sentence))) return true;
   // Kicker à coût composé (Bog Down, Dwarven Landslide) : payé par `castSpell`, rien à exécuter.
   // Dread Return, Deep Analysis : « Flashback—Sacrifice three creatures. », « Flashback—{1}{U}, Pay 3 life. », de même.

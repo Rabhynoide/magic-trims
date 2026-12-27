@@ -231,6 +231,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const fraction = { half: 2, third: 3, quarter: 4, tenth: 10 }[m[1]!.toLowerCase() as "half"]!;
     if (filter) return [{ type: "sacrificeMany", who: who(), count: 1, fraction, filter: { ...filter, controller: "you" } }];
   }
+  // Curse of the Cabal : « Target player sacrifices half the permanents they control of their choice, rounded down. » (107.1a : arrondi indiqué).
+  if ((m = /^sacrifices? half (?:of )?the (.+?) they control(?: of their choice)?, rounded (up|down)$/i.exec(rest)) && /^(?:each player|each opponent|target player|target opponent|that player)$/i.test(subject)) {
+    const filter = parsePermanentFilter(m[1]!.replace(/s$/i, ""));
+    if (filter) return [{ type: "sacrificeMany", who: who(), count: 1, fraction: 2, ...(/down/i.test(m[2]!) ? { roundDown: true } : {}), filter: { ...filter, controller: "you" } }];
+  }
   // Ravenous Rotbelly : « each opponent sacrifices that many creatures of their choice » (autant que de Zombies sacrifiés, `eventAmount` de la capacité réflexe).
   if ((m = /^sacrifices? that many (.+?)(?: of their choice)?$/i.exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[1]!.replace(/^creatures$/i, "creature"));

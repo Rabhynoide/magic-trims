@@ -4,7 +4,7 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature } from "./statics.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature } from "./statics.js";
 import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -387,6 +387,8 @@ export function cantAttack(g: GameState, card: CardInstance): boolean {
   if (g.turn.attackOnly && !g.turn.attackOnly.every((t) => new RegExp(`\\b${t}\\b`, "i").test(cardTypeLine(g, card)))) return true;
   // Know Evil, Choose Your Champion : « can't attack with creatures » jusqu'au prochain tour d'un joueur.
   if (g.playerBans?.some((b) => b.what === "attack" && b.playerId === card.controllerId)) return true;
+  // Angelic Arbiter : « Each opponent who cast a spell this turn can't attack with creatures. »
+  if (cantAfterDoing(g, card.controllerId, "attack")) return true;
   return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || groupCantAttack(g, card) || restrictionsDe(g, card).some((k) => k === DETAINED || k === CANT_ATTACK);
 }
 

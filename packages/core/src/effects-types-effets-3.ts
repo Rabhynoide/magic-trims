@@ -94,6 +94,8 @@ export type EffectPart3 =
   | { type: "revealFaceDown"; target: number; mayTurnUpIfCreature: boolean }
   /** Brine Elemental : « each opponent skips their next untap step ». */
   | { type: "skipNextUntap"; who: Who }
+  /** Lethal Vapors : « You skip your next turn » (614.10) : ce joueur ne joue pas son prochain tour. */
+  | { type: "skipNextTurn"; who: Who }
   /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
   | { type: "connive"; /** Conniver N (701.50d) : « connives X, where X is … » (Raffine) ; rien du tout si N vaut 0 (701.50e). */ n?: Amount; on: "self" | "event" | { target: number; /** Change of Plans : « each of X target creatures you control connive » (701.50c). */ each?: boolean } | { all: PermanentFilter } | /** Lethal Scheme : « Each creature that convoked ~ connives » (701.50c, l'une après l'autre). */ "convokers" }
   /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */

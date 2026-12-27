@@ -506,6 +506,14 @@ export function lireAnimation(c: Lecture): boolean {
     result.targets[from]!.distinct = true;
     return true;
   }
+  // Thrull Parasite : « Remove a counter from target nonland permanent. » ; « Remove two +1/+1 counters from target creature. »
+  if ((m = /^remove (an?|one|two|three|four|\d+) (?:([a-z+\/\d-]+) )?counters? from target (.+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+    const f = parsePermanentFilter(m[3]!)!;
+    const word = m[1]!.toLowerCase();
+    const count = /^an?$/.test(word) ? 1 : (NUMBER_WORDS[word] ?? Number(word));
+    result.effects.push({ type: "removeCounterTarget", target: target({ label: permanentLabel(f), permanent: f }), ...(m[2] ? { kind: m[2].toLowerCase() } : {}), count });
+    return true;
+  }
   // Nexus Mentality : « Remove all counters from target nonland permanent you control. Draw a card for each counter removed this way. »
   if ((m = /^remove all counters from target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const f = parsePermanentFilter(m[1]!)!;

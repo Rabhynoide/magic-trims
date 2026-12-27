@@ -80,8 +80,10 @@ export function splitPropositions(s: string): string[] | null {
   const thenMay = new RegExp(`^(.+?), then (you may (?:${ACTION})\\b.+)$`, "i").exec(text);
   if (thenMay && !/\b(?:may|unless|if|where|for each)\b/i.test(thenMay[1]!) && new RegExp(`^(?:${ACTION})\\b`, "i").test(thenMay[1]!)) return [`${cap(thenMay[1]!)}.`, `${cap(thenMay[2]!)}.`];
   // Points de coupe : « , and then », « and then », « , and », « and » devant un début de proposition ; « , » seulement dans une énumération qui finit par « , and ».
-  const serial = new RegExp(`, and (?:then )?${START}`, "i").test(text);
-  const cut = new RegExp(`(?:,? and (?:then )?${serial ? `|, (?:then )?` : ""})(?=${START})`, "gi");
+  // Death Cloud : « Each player loses X life, discards X cards, sacrifices X creatures of their choice » (énumération sans « and », sujet commun).
+  const sansAnd = /^(?:each (?:player|opponent)|target (?:player|opponent)|that player) \w+s\b[^,]*, (?:\w+s\b[^,]*, )*\w+s\b/i.test(text) && new RegExp(`, (?:then )?(?:${ACTION})s?\\b`, "i").test(text);
+  const serial = sansAnd || new RegExp(`, and (?:then )?${START}`, "i").test(text);
+  const cut = new RegExp(`(?:,? and (?:then )?${serial ? `|, (?:then )?` : ""})(?=${sansAnd ? `(?:${ACTION})s?\\b|` : ""}${START})`, "gi");
   const pieces = text.split(cut).map((p) => p.trim()).filter(Boolean);
   if (pieces.length < 2) return null;
   // Une proposition facultative ou conditionnelle ne se coupe pas : « you may tap it and draw a card » n'est pas « tap it » + « draw a card ».

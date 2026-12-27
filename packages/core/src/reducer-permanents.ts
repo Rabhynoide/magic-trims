@@ -2,8 +2,8 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, rangCible, specAt, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
-import { opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
-import { resolveReplacements, type Replacement } from "./replacement.js";
+import { mostPermanentsBan, opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { countValue } from "./statics-comptage.js";
@@ -187,6 +187,26 @@ export function tokenShielded(g: GameState, card: CardInstance): boolean {
   const shielded = g.players[card.controllerId]!.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "triggersSpareTokens").some((s) => s.kind === "triggersSpareTokens"));
   if (shielded) log(g, null, `${cardName(g, card)} reste sur le champ de bataille : une capacité déclenchée de son contrôleur ne peut pas sacrifier ou exiler ses jetons de créature.`);
   return shielded;
+}
+
+
+/**
+ * Damping Engine : « That player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn. » Avant de refuser un terrain
+ * ou un sort, le joueur concerné peut sacrifier un permanent (choix au moment de jouer ou de lancer) ; l'effet est alors ignoré jusqu'à la fin du tour.
+ */
+export function offerIgnoreMostPermanents(g: GameState, playerId: PlayerId, what: "land" | string): void {
+  const ban = mostPermanentsBan(g, playerId, what);
+  if (!ban?.sacrificeToIgnore) return;
+  const me = g.players[playerId]!;
+  const answer = askReplacementChoice(playerId, `${ban.name} : sacrifier un permanent pour ignorer cet effet jusqu'à la fin du tour ?`, [{ id: "no", label: "Non" }, { id: "yes", label: "Sacrifier un permanent" }], "no");
+  if (answer !== "yes") return;
+  const options = me.zones.battlefield.map((id) => g.cards[id]!);
+  const pick = askReplacementChoice(playerId, `${ban.name} : quel permanent sacrifier ?`, options.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), [...options].sort((a, b) => Number(!!b.isToken) - Number(!!a.isToken) || (g.cardData[a.cardId]?.manaValue ?? 0) - (g.cardData[b.cardId]?.manaValue ?? 0))[0]!.instanceId);
+  const card = g.cards[pick];
+  if (!card || card.zone !== "battlefield" || card.controllerId !== playerId) return;
+  log(g, playerId, `${me.name} sacrifie ${cardName(g, card)} pour ignorer ${ban.name} jusqu'à la fin du tour.`);
+  sacrificePermanent(g, card);
+  me.ignoresMostPermanentsTurn = g.turn.number;
 }
 
 
@@ -409,7 +429,7 @@ export function releasePhased(g: GameState, source: CardInstance): void {
 
 
 /** Le type choisi en arrivant : un type de créature (un mot), ou un type de carte (Cloud Key). */
-export function checkChosenType(what: "creature" | "card" | "color" | "option", value: string | undefined, options: string[] | null = null): string | undefined {
+export function checkChosenType(what: "creature" | "card" | "color" | "option" | "name", value: string | undefined, options: string[] | null = null): string | undefined {
   if (value === undefined || value === "") return undefined;
   const v = value.trim();
   if (what === "option") {
@@ -417,6 +437,8 @@ export function checkChosenType(what: "creature" | "card" | "color" | "option", 
     if (!found) throw new ActionError(`Choisis : ${(options ?? []).join(" ou ")}.`);
     return found;
   }
+  // Nevermore, Phyrexian Revoker : « choose a nonland card name » : un nom de carte (écrit en anglais, sans distinction de casse).
+  if (what === "name") return v;
   if (what === "color") {
     const c = COLOR_LETTERS[v.toLowerCase()] ?? v.toUpperCase();
     if (!["W", "U", "B", "R", "G"].includes(c)) throw new ActionError("Choisis une couleur : W, U, B, R ou G.");
