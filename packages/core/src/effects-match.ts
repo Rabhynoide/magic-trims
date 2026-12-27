@@ -7,6 +7,7 @@ import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
+import { objetsLies } from "./face-a-face.js";
 import { areTeammates } from "./modes.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typesDeCreatureImprimes, typeLineHasCreatureType } from "./statics.js";
@@ -162,12 +163,32 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
   return hasTypes(typeLine, filter.types, filter.notTypes) && (!filter.legendary || /\bLegendary\b/.test(typeLine));
 }
 
+/** « ~ and that creature », « both creatures » vus de la source : elle-même, ou la créature à laquelle elle est attachée (Dead-Iron Sledge ; 608.2h si elle est partie). */
+function laCreature(g: GameState, source: CardInstance | undefined): string | undefined {
+  if (!source) return undefined;
+  const hote = source.zone === "battlefield" ? source.attachedTo : source.lastKnown?.attachedTo;
+  return hote && !/\bCreature\b/.test(faceData(g, source).typeLine) ? hote : source.instanceId;
+}
+
 /**
  * « of the chosen type », « that shares a creature type with … » : les types comparés, fixés d'après `source` (le permanent, le sort ou la
  * capacité sur la pile). L'objet de comparaison parti du champ de bataille est lu sur sa dernière information connue (608.2h).
  */
 export function resoudreTypes(g: GameState, filter: PermanentFilter, source: CardInstance | undefined, targets?: Target[]): PermanentFilter {
-  if (filter.anyOf?.some((f) => f.chosenType || f.partage)) filter = { ...filter, anyOf: filter.anyOf.map((f) => resoudreTypes(g, f, source, targets)) };
+  if (filter.face) {
+    const { face, ...autres } = filter;
+    filter = { ...autres, ids: objetsLies(g, face, source, targets) };
+  }
+  if (filter.objets) {
+    const { objets, ...autres } = filter;
+    filter = { ...autres, ids: objets.flatMap((o) => (o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+  }
+  if (filter.attacheA) {
+    const { attacheA: _a, ...autres } = filter;
+    const hote = source?.ability?.eventCardId;
+    filter = { ...autres, ids: hote ? Object.values(g.cards).filter((c) => c.attachedTo === hote && c.zone === "battlefield").map((c) => c.instanceId) : [] };
+  }
+  if (filter.anyOf?.some((f) => f.chosenType || f.partage || f.face)) filter = { ...filter, anyOf: filter.anyOf.map((f) => resoudreTypes(g, f, source, targets)) };
   if (filter.typesResolus || (!filter.chosenType && !filter.partage)) return filter;
   const { chosenType, partage, ...reste } = filter;
   const ability = source?.ability;
@@ -198,6 +219,7 @@ export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>)
 }
 function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
+  if (filter.face || filter.objets || filter.attacheA || (filter.ids && !filter.ids.includes(card.instanceId))) return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
     return anyOf.some((f) => matchesPermanent(g, card, { ...rest, ...f, controller: f.controller ?? rest.controller }, casterId));
@@ -499,7 +521,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.partage)) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
+    if (spec.permanent && (spec.permanent.chosenType || spec.permanent.partage || spec.permanent.face || spec.permanent.anyOf?.some((f) => f.face))) spec = { ...spec, permanent: resoudreTypes(g, spec.permanent, sourceId ? g.cards[sourceId] : undefined) };
     if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId, xValue)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;

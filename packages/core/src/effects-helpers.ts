@@ -16,7 +16,12 @@ export const counterKind = counterKey;
  */
 export function parseDamageGroup(text: string): { permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean } | null {
   let t = text.trim();
-  if (/\b(?:target|that|those|this way|chosen|defending|blocked|blocking it)\b/i.test(t)) return null;
+  // Battle-Scarred Goblin, Warpath : « creature blocking it », « creature it blocked this turn ».
+  if (/\b(?:blocking|blocked)\b/i.test(t) && /\b(?:it|~|combat|turn)\b/i.test(t)) {
+    const face = parsePermanentFilter(t);
+    return face?.face ? { permanents: [face] } : null;
+  }
+  if (/\b(?:target|that|those|this way|chosen|defending|blocked(?! creatures?\b)|blocking it)\b/i.test(t)) return null;
   let controller: PermanentFilter["controller"];
   const suffix = / (they control|your opponents control|an opponent controls|you don't control|you control)$/i.exec(t);
   if (suffix) {

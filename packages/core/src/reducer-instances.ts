@@ -327,6 +327,12 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
     const sort = g.cards[event.cardId];
     return noteFait(g, { k: "contre", p: event.lanceur, par: event.playerId, id: event.cardId, types: sort ? currentTypeLine(g, sort) : "", couleurs: sort ? colorsOf(g, sort) : [] });
   }
+  if (event.type === "blockedBy") {
+    const [bloqueur, attaquant] = [g.cards[event.blockerId], g.cards[event.cardId]];
+    if (!bloqueur || !attaquant) return;
+    const decrit = (c: CardInstance): FaitDuTour => ({ k: "bloque", p: c.controllerId, ...descriptionFait(g, c), id: c.instanceId });
+    return noteFait(g, { ...decrit(bloqueur), face: decrit(attaquant), combat: g.turn.combats ?? 0 });
+  }
   if (event.type === "sacrificed") return noteFait(g, { k: "sacrifie", p: event.controllerId, types: event.typeLine, ...(event.isToken ? { jeton: true as const } : {}) });
   if (event.type !== "enters" && event.type !== "putIntoExile" && event.type !== "countersPut") return;
   const card = g.cards[event.cardId];

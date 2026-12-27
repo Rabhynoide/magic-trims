@@ -15,7 +15,7 @@ import { parseReferentSentence } from "./effects-referent.js";
 import { rewriteSentence } from "./effects-synonyms.js";
 import type { Effect, SpellEffects, TargetSpec } from "./effects-types.js";
 import { nouvelleLecture } from "./lecteurs/contexte.js";
-import { LECTEURS } from "./lecteurs/index.js";
+import { LECTEURS, lireFace } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
@@ -165,6 +165,28 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       return lu.unknown.length === 0 && !lu.modes && lu.effects.length > snap.effects.length && pareil(snap.effects, lu.effects) && pareil(snap.targets, lu.targets) ? lu : null;
     });
   };
+  /** Dernier recours de tous, sur la phrase entière ; non lue, elle est gardée dans `unknown`. */
+  const dernierRecours = (snap: NonNullable<typeof c.current>): void => {
+    // Rien n'est lu : tout est remis comme avant l'essai (Frost Bite : la phrase d'avant garde « sinon » de son « instead »).
+    const etat = { ...c };
+    const avant = { effects: structuredClone(result.effects), targets: structuredClone(result.targets), unknown: [...result.unknown] };
+    restore(snap);
+    const phrase = stripAbilityWord(snap.sentence.replace(/\.$/, ""));
+    // « that creature » d'un déclencheur, lu comme un groupe d'un seul objet (Dead-Iron Sledge, Talruum Champion).
+    c.s = phrase;
+    if (lireFace(c)) return;
+    // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
+    const retardee = lireRetardesObjet(phrase, snap.effects.at(-1), cardName, snap.targets.length);
+    if (retardee) {
+      result.effects.push(retardee);
+      return;
+    }
+    Object.assign(c, etat);
+    result.effects.splice(0, result.effects.length, ...avant.effects);
+    result.targets.splice(0, result.targets.length, ...avant.targets);
+    result.unknown.splice(0, result.unknown.length, ...avant.unknown);
+    if (avant.unknown.at(-1) !== snap.sentence) result.unknown.push(snap.sentence);
+  };
   const garder = (lu: Pick<SpellEffects, "effects" | "targets">) => {
     result.targets.push(...lu.targets.slice(result.targets.length));
     result.effects.push(...lu.effects.slice(result.effects.length));
@@ -191,7 +213,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
         // Dernier recours : la phrase entière, relue à la suite des précédentes (ses morceaux, essayés, ne sont pas gardés).
         const relu = lireALaSuite(group, group.index - 1);
         if (relu) garder(relu);
-        else result.unknown.push(group.sentence);
+        else dernierRecours(group);
       }
       c.group = null;
     } else if (!c.group && c.current && result.unknown.length > c.current.unknown && result.unknown.at(-1) === c.current.sentence) {
@@ -222,12 +244,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
             restore(c.current);
             garder(relu);
           } else {
-            // Dernier recours de tous : « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
-            const retardee = lireRetardesObjet(stripAbilityWord(c.current.sentence.replace(/\.$/, "")), c.current.effects.at(-1), cardName, c.current.targets.length);
-            if (retardee) {
-              restore(c.current);
-              result.effects.push(retardee);
-            }
+            dernierRecours(c.current);
           }
         }
       }

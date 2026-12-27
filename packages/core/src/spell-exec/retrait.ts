@@ -93,10 +93,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "exileEventCard": {
       const id = ability?.eventCardId;
       let c = id ? g.cards[id] : undefined;
-      if (c && c.zone === (ability?.eventZone ?? "graveyard")) {
+      // 610.3b : la source est déjà partie, l'objet n'est pas exilé.
+      if (effect.untilLeaves && g.cards[ability?.sourceId ?? ""]?.zone !== "battlefield") break;
+      if (c && c.zone === (effect.untilLeaves ? "battlefield" : (ability?.eventZone ?? "graveyard"))) {
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         if (ability) c.exiledWith = ability.sourceId;
+        if (effect.untilLeaves && ability && !c.isToken && c.zone === "exile") c.exiledUntilLeaves = ability.sourceId;
         if (c.zone === "exile") (state.exiledThisWay.push(c.instanceId), (state.optionalDone = true));
         log(g, null, `${cardName(g, c)} est exilé(e).`);
       }
@@ -358,7 +361,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (!c || c.zone === "stack" || c.zone === "library") continue;
         (g.delayedTriggers ??= []).push({
           text: `${effect.step === "endCombat" ? "At end of combat" : "At the beginning of the end step"}, ${effect.text}.`,
-          sourceId: c.instanceId,
+          sourceId: effect.porteur ? (ability?.sourceId ?? source.instanceId) : c.instanceId,
           controllerId: caster.id,
           cardId: c.instanceId,
           step: effect.step === "endCombat" ? "endCombat" : "end",
@@ -528,6 +531,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const moved = moveCardTo(g, c.instanceId, "exile", "top");
         // Heartless Conscription : « For each card exiled this way, you may play that card … ».
         if (moved.zone === "exile" && !moved.isToken) state.exiledThisWay.push(moved.instanceId);
+        // Wall of Nets : « return all cards exiled with it » (607.2a).
+        if (ability && moved.zone === "exile") editCardOf(g, moved).exiledWith = ability.sourceId;
         log(g, null, `${name} est exilé(e).`);
       }
       break;
@@ -888,7 +893,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "regenerate": {
-      let src = effect.target !== undefined ? card(effect.target) : self && self.zone === "battlefield" ? self : undefined;
+      let src = effect.event && ability?.eventCardId ? g.cards[ability.eventCardId] : effect.target !== undefined ? card(effect.target) : self && self.zone === "battlefield" ? self : undefined;
       if (!src || src.zone !== "battlefield") break;
       src = editCardOf(g, src);
       src.regenerationShield = true;

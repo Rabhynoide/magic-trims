@@ -3,7 +3,8 @@ import { rangsDepuis } from "../effects.js";
 import { editCardOf, editCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
-import { nextTimestamp } from "../layers.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
 import { arriveAttaquant } from "../reducer-combat.js";
 import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
@@ -150,6 +151,31 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const attacker = g.turn.activePlayerId;
       if (attacker === caster.id || !opponentsOf(g, caster.id).some((p) => p.id === attacker)) break;
       applySpellEffects(g, { ...source, controllerId: attacker }, effect.effects, [], []);
+      break;
+    }
+    case "devientBloquee": {
+      // 509.1h : elle devient bloquée et le reste jusqu'à la fin du combat, sans bloqueur ; 509.3c : « becomes blocked » se déclenche.
+      const liste = effect.filter ? allMatching(effect.filter) : [card(effect.target!)];
+      for (const c of liste) {
+        if (!c || c.zone !== "battlefield" || !g.combat?.attackers[c.instanceId] || g.combat.blocked.includes(c.instanceId)) continue;
+        g.combat.blocked.push(c.instanceId);
+        emit(g, { type: "blocked", cardId: c.instanceId });
+        log(g, null, `${cardName(g, c)} devient bloqué(e).`);
+      }
+      break;
+    }
+    case "perdMotsCles": {
+      const c = g.cards[ability?.eventCardId ?? ability?.sourceId ?? source.instanceId];
+      if (c?.zone !== "battlefield") break;
+      addContinuousEffect(g, { layer: 6, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: [c.instanceId], mod: { kind: "loseKeywords", keywords: effect.keywords } });
+      log(g, null, `${cardName(g, c)} perd ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}.`);
+      break;
+    }
+    case "changerCouleur": {
+      const liste = allMatching(effect.filter);
+      if (liste.length === 0) break;
+      addContinuousEffect(g, { layer: 5, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: liste.map((c) => c.instanceId), mod: { kind: "setColors", colors: effect.colors } });
+      log(g, null, `${liste.map((c) => cardName(g, c)).join(", ")} change de couleur (${effect.colors.join("")}).`);
       break;
     }
     case "removeFromCombat": {

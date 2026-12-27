@@ -1,3 +1,4 @@
+import type { LienDeBlocage } from "./face-a-face.js";
 import { thresholdOf } from "./effects-filters.js";
 
 
@@ -380,6 +381,14 @@ export interface PermanentFilter {
   partage?: { avec: "source" | "event" | "sacrifiee" | "hote" | number; compris?: true };
   /** `chosenType` et `partage` une fois résolus (`resoudreTypes`) : au moins un des types de `parmi` (« * » : tous les types), aucun de `sauf`, ou l'objet `ouId`. */
   typesResolus?: { parmi?: string[]; sauf?: string; ouId?: string };
+  /** Lien de blocage (« blocking or blocked by ~ », « that blocked this turn ») : résolu en `ids` par `resoudreTypes` ; sinon rien ne convient. Voir `face-a-face.ts`. */
+  face?: LienDeBlocage;
+  /** « that creature », « both creatures » d'un déclencheur (`lecteurs/face-a-face.ts`) : l'objet de l'événement, la source ; résolu en `ids`. */
+  objets?: ("event" | "source")[];
+  /** Treefolk Mystic : « all Auras attached to that creature » : attaché à l'objet de l'événement ; résolu en `ids`. */
+  attacheA?: "event";
+  /** Seulement ces objets (`face`, `objets`, `attacheA` résolus). */
+  ids?: string[];
   /**
    * Union de filtres aux adjectifs différents : « enchantment, tapped artifact, or tapped creature » (Nahiri, the Harbinger),
    * « legendary creature and planeswalker you control » (Mobilized District). Le permanent correspond à l'un d'eux ;

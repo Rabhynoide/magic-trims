@@ -479,7 +479,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (equalPower && lastTarget() < 0) return [{ type: "counterEvent", kind: counterKind(equalPower[1]!), count: 1, times: { q: { stat: "power", of: "event" } } }];
   }
   // The Great Henge : « put a +1/+1 counter on it » (la créature arrivée ; « … and draw a card » : découpage en propositions).
-  if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature|each of them)$`, "i").exec(s)) && lastTarget() < 0) {
+  if ((m = new RegExp(`^put ${NUM} ([+-]\\d/[+-]\\d|\\w+) counters? on (?:it|that creature|each of them)$`, "i").exec(s)) && lastTarget() < 0) {
     const n = amount(m[1]!);
     if (typeof n === "number") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: n }];
     if (n === "X") return [{ type: "counterEvent", kind: counterKind(m[2]!), count: 1, times: "X" }];
@@ -967,7 +967,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Clockwork Steed : « put up to X +1/+0 counters on ~ » (le joueur choisit combien).
   if ((m = /^put up to X (\+\d+\/\+\d+|-\d+\/-\d+) counters on ~$/i.exec(s))) return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 1, times: "X", upTo: true }];
-  if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|\\w+) counters? on ~$`, "i").exec(s))) {
+  if ((m = new RegExp(`^put ${NUM} ([+-]\\d/[+-]\\d|\\w+) counters? on ~$`, "i").exec(s))) {
     // Nev, the Practical Dean : « put X +1/+1 counters on ~ » : X est la valeur du sort lancé (un nombre, jamais le mot « X »).
     if (m[1]!.toLowerCase() === "x") return [{ type: "counterSelf", kind: counterKind(m[2]!), count: 1, times: "X" }];
     return [{ type: "counterSelf", kind: counterKind(m[2]!), count: amount(m[1]!) as number }];

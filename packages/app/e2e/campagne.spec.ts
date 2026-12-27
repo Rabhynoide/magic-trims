@@ -154,11 +154,12 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await capture(page, "5-collection-apercu");
     await page.getByTestId("apercu-edition").first().click();
     await expect(page.getByTestId("classeur-progression")).toContainText(/\d+ \/ \d+/);
-    await expect(page.getByTestId("carte-possedee").first()).toBeVisible();
     await expect(page.getByTestId("carte-manquante").first()).toBeVisible();
     await attendreImages(page, "[data-testid=classeur-grille]");
     await capture(page, "6-classeur");
     await page.getByTestId("filtre-possession").selectOption("possedees");
+    // Booster aléatoire : sans ce filtre, aucune carte possédée n'est forcément parmi les 60 premières de l'édition.
+    await expect(page.getByTestId("carte-possedee").first()).toBeVisible();
     await expect(page.getByTestId("carte-manquante")).toHaveCount(0);
     await page.getByTestId("filtre-possession").selectOption("manquantes");
     await page.getByTestId("filtre-type").selectOption("Creature");

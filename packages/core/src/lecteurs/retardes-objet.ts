@@ -14,7 +14,7 @@ import { parsePermanentAbilities } from "../triggers.js";
 const REFERENT = /(?<!\w)(~|this (?:creature|artifact|permanent|enchantment|land|aura|equipment|vehicle|card)|it|that (?:token|creature|card|permanent)|the token|those (?:tokens|creatures|cards|permanents|lands)|the tokens|them|each of them)(?!\w)/i;
 /** Effets dont l'objet est noté pour l'effet suivant (jeton créé, carte revenue, copie) : « it » les désigne. */
 const NOTE = new Set(["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard", "returnEventCard", "populate", "returnCards"]);
-const QUAND = "at the beginning of (?:the|your) next end step|at end of combat";
+const QUAND = "at the beginning of (?:the|your) next end step|at (?:this turn's next )?end of combat";
 
 /** L'effet de la phrase `s` (sans le point final), ou `null` : `prev` est l'effet qui la précède (l'objet qu'il note est celui que « it » désigne), `targetCount` le nombre de cibles déjà lues (« it » ne peut être l'objet de l'événement que sans cible : sinon il peut désigner une cible que `prev` ne porte pas). */
 export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName: string, targetCount: number): Extract<Effect, { type: "delayedObject" }> | null {
@@ -35,9 +35,18 @@ export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName:
   const step = /end of combat/i.test(when) ? "endCombat" : /your next end step/i.test(when) ? "yourEnd" : "end";
   const intro = step === "endCombat" ? "At end of combat" : "At the beginning of the end step";
   // Le corps est relu tel qu'il le sera au moment de l'étape (l'objet est la source de la capacité retardée) : « ~ », sinon « it » (retours de carte).
-  for (const body of [clause.replace(REFERENT, "~"), clause.replace(REFERENT, "it")]) {
+  // « ~ deals 1 damage to that creature » parle de deux objets : lu plus bas.
+  const autreObjet = selfWord && /\b(?:that|the other) creature(?!')/i.test(clause);
+  for (const body of autreObjet ? [] : [clause.replace(REFERENT, "~"), clause.replace(REFERENT, "it")]) {
     const lu = parsePermanentAbilities(`${intro}, ${body}.`, cardName);
     if (lu.unknown.length === 0 && lu.triggers.length === 1 && lu.triggers[0]!.effects.unknown.length === 0) return { type: "delayedObject", text: body, step, of };
+  }
+  // Sawtooth Ogre, Tolarian Entrancer, Venom : l'objet n'est pas la source de la capacité retardée (« ~ deals 1 damage to that creature at end of combat ») :
+  // la source la garde, l'objet de l'événement reste « that creature ».
+  if (!prev && targetCount === 0 && /\b(?:that creature|the other creature)(?!')/i.test(clause)) {
+    const body = clause.replace(/\bthe other creature\b/i, "that creature");
+    const lu = parsePermanentAbilities(`${intro}, ${body}.`, cardName);
+    if (lu.unknown.length === 0 && lu.triggers.length === 1 && lu.triggers[0]!.effects.unknown.length === 0) return { type: "delayedObject", text: body, step, of: "event", porteur: true };
   }
   return null;
 }

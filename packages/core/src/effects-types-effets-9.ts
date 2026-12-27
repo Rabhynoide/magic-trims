@@ -141,4 +141,10 @@ export type EffectPart9 =
    * `text` = corps lu de la capacité, avec « ~ » pour l'objet (relu à la création de la capacité retardée) ; `of` : l'objet (la source de la capacité,
    * la carte de l'événement, les objets de l'effet précédent, une cible) ; `step` : prochaine étape de fin (`yourEnd` : la vôtre) ou fin de combat.
    */
-  | { type: "delayedObject"; text: string; step: "end" | "yourEnd" | "endCombat"; of: "self" | "event" | "last" | { target: number } };
+  | { type: "delayedObject"; text: string; step: "end" | "yourEnd" | "endCombat"; of: "self" | "event" | "last" | { target: number }; /** Sawtooth Ogre : la source de la capacité retardée reste la source d'origine, l'objet est « that creature » dans `text`. */ porteur?: true }
+  /** Curtain of Light, Trap Runner, Fog Patch : « … becomes blocked » (509.1h) : l'attaquant devient bloqué sans bloqueur. */
+  | { type: "devientBloquee"; target?: number; filter?: PermanentFilter }
+  /** Elder Land Wurm : « it loses defender » : la créature de l'événement, sinon la source. */
+  | { type: "perdMotsCles"; keywords: string[] }
+  /** Aisling Leprechaun : « that creature becomes green » (couche 5). */
+  | { type: "changerCouleur"; filter: PermanentFilter; colors: string[] };

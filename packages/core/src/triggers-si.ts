@@ -219,6 +219,11 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
     return cond ? [{ de: "equipe", cond }] : null;
   }
   // --- L'objet de l'événement qui a quitté le champ de bataille ---
+  // Fyndhorn Druid, Guildsworn Prowler : « When ~ dies, if it was blocked this turn / wasn't blocking » : la source, vue juste avant de partir (608.2h).
+  if (soi && PARTI.has(c.on) && /^it (?:was|wasn't) (?:blocked this turn|blocking|attacking)$/i.test(t)) {
+    const cond = parseStaticCondition(t.replace(/^it/i, "~"));
+    return cond ? [{ de: "etat", cond }] : null;
+  }
   if (PARTI.has(c.on)) {
     if ((m = /^(?:it|that creature|that permanent)(?: (was|wasn't|is|isn't)|('s)( not)?) (an? )?(.+)$/i.exec(t))) {
       const negatif = /n't$/i.test(m[1] ?? "") || !!m[3];

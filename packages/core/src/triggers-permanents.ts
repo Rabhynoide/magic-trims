@@ -814,7 +814,16 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         conditions = conditions?.map((c) => (c.on === "dealsDamage" ? { ...c, excess: true } : c)) ?? null;
         body = excessIf[1]!.replace(/\bX (\{E\}|damage|life|cards?)(.*?), where X is that excess damage/i, "that many $1$2");
       }
-      const parsed = parseTriggerBody(body);
+      let parsed = parseTriggerBody(body);
+      // Spined Sliver : « Whenever a Sliver becomes blocked, that Sliver gets … » : le type nommé par l'événement désigne sa créature.
+      if (condition && parsed && parsed.effects.unknown.length > 0) {
+        const genre = /^(?:an?|another) ([A-Z][a-z]+)\b/.exec(m[2]!)?.[1];
+        const nomme = genre && condition.filter?.subtype === genre && body.replace(new RegExp(`\\bthat ${genre}\\b`, "g"), "that creature");
+        if (nomme && nomme !== body) {
+          body = nomme;
+          parsed = parseTriggerBody(body);
+        }
+      }
       if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
         const relus = V.noLineRewrite ? null : relireDeclencheur(tilde, (texte) => parsePermanentAbilities(texte, cardName, typeLine));
         if (relus) result.triggers.push(...relus.map((t) => ({ ...t, text: line })));
@@ -855,8 +864,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (ifState?.evolve) parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "counterSelf" && e.kind === "+1/+1" && e.count > 0 ? { ...e, evolve: true } : e));
       // « Whenever equipped creature attacks, … it gets +X/+X » : « it » est la créature qui attaque, pas la source.
       // Asari Captain : « a Samurai or Warrior you control attacks alone, it gets +1/+0 … for each … ».
-      if (condition.on === "combat" && (condition.attached || (condition.filter && condition.subject !== "self" && conditions!.length === 1)) && /\bit gets\b/i.test(body)) {
-        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "pumpSelf" ? { ...e, type: "pumpEvent" as const } : e)) as typeof parsed.effects.effects;
+      // Berserk Murlodont, General Marhault Elsdragon : « … becomes blocked, it gets +1/+1 … for each creature blocking it » ; Angelic Exaltation : « a creature you control attacks alone, it gets +X/+X … ».
+      const autreCreature =
+        (condition.on === "combat" && (condition.attached || (condition.filter && condition.subject !== "self" && conditions!.length === 1))) ||
+        (condition.on === "becomesBlocked" && conditions!.length === 1 && (!!condition.whose || (!!condition.filter && condition.subject !== "self"))) ||
+        (condition.on === "attack" && conditions!.length === 1 && !!condition.alone);
+      if (autreCreature && /\b(?:it|that creature) gets\b/i.test(body)) {
+        const vuDe = <T,>(x: T): T => (JSON.stringify(x ?? null).includes('"blockingSelf"') ? (JSON.parse(JSON.stringify(x).replace('"blockingSelf":true', '"blockingSelf":true,"evenement":true')) as T) : x);
+        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "pumpSelf" || e.type === "pumpEvent" ? { ...e, type: "pumpEvent" as const, ...(e.x ? { x: vuDe(e.x) } : {}) } : e)) as typeof parsed.effects.effects;
       }
       // 603.4 : « At …, if Y, Z » dont le corps garde la condition (« if you control five or more Deserts », « if you have fewer than seven cards in hand ») :
       // sans Y, la capacité ne se déclenche pas ; les effets la revérifient aussi à la résolution.
