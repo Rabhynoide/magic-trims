@@ -34,9 +34,10 @@ export function EndScreen(props: { view: GameView }) {
   if (closed) return rematchButton ? <div className="rematch-floating">{rematchButton}</div> : null;
   const mine = winners.includes(view.viewerId);
   // Spectateur : ni victoire ni défaite, seulement le résultat de la partie.
-  const result = winners.length === 0 ? "draw" : mine ? "victory" : "defeat";
+  const result = winners.length === 0 ? "draw" : mine ? "victory" : view.spectator ? "neutral" : "defeat";
   const title = result === "draw" ? "Égalité" : view.spectator ? "Fin de la partie" : result === "victory" ? "Victoire !" : "Défaite";
-  const names = winners.map((id) => view.players[id]!.name).join(" et ");
+  // Le vainqueur ne lit pas son propre nom parmi ses coéquipiers.
+  const names = winners.filter((id) => id !== view.viewerId).map((id) => view.players[id]!.name).join(" et ");
   const detail = winners.length === 0 ? "Tous les joueurs sont éliminés." : result === "victory" ? "Bien joué !" : `Victoire de ${names}.`;
   return (
     <div className={`end-screen ${result} anim-${level}`} data-testid="fin-de-partie" role="status" onClick={() => setClosed(true)}>

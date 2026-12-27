@@ -387,6 +387,7 @@ textarea:focus {
 }
 .sleeve-picker .field {
   flex: 1;
+  min-width: 0;
 }
 .chat-panel {
   display: flex;
@@ -946,6 +947,10 @@ body:has(.toolbar) .toasts {
   padding: 1px 8px;
   font-size: 18px;
   font-weight: 600;
+}
+button.hand-count {
+  line-height: inherit;
+  cursor: pointer;
 }
 .hand-count small {
   color: var(--text-dim);
