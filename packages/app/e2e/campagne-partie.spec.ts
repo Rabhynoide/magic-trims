@@ -98,6 +98,10 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
     await expect(page.locator(".chosen-deck")).toContainText("Deck d'Alice");
     await page.screenshot({ path: join(CAPTURES, "20-salon-campagne.png") });
+    // Quitter le salon le laisse ouvert ; au retour, le deck déjà choisi est montré.
+    await page.getByRole("button", { name: "Quitter" }).click();
+    await page.getByRole("button", { name: "Retourner à ma table" }).click();
+    await expect(page.getByTestId("deck-choisi")).not.toContainText("Aucun deck");
 
     const table = serveur.tables.list()[0]!;
     const b = new GameClient({ url: `ws://127.0.0.1:${serveur.port}/tables/${table.id}`, name: "Bruno", autoReconnect: false, auth: bruno.token });
