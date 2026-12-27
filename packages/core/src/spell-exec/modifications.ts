@@ -11,6 +11,7 @@ import type { CardInstance, GameState, PlayerId } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
+import { controleVoisin, prendreControle, quandControlePerdu } from "./controle.js";
 
 /**
  * Attache un Équipement ou une Aura à un permanent (ou à un joueur) par un effet (701.3). Rien ne se passe si l'objet ne peut pas légalement y être attaché :
@@ -72,7 +73,7 @@ export function enchanter(g: GameState, aura: CardInstance, host: CardInstance):
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state, whoOf, noteObject } = c;
+  const { g, destroy, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state, whoOf, noteObject } = c;
   switch (effect.type) {
     case "noMaxHandSize":
       if (effect.duration === "forever") caster.noMaxHandSizeGame = true;
@@ -731,6 +732,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "gainControl": {
+      if (effect.suivi) state.optionalDone = false;
       const p = effect.player === "event" ? (eventPlayer && !eventPlayer.hasConceded ? eventPlayer : undefined) : player(effect.player);
       if (effect.fromIndex && typeof effect.permanent === "number") {
         // Coveted Falcon : chaque cible encore légale (toujours à toi) passe sous le contrôle du joueur ciblé.
@@ -755,6 +757,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       giveControl(g, c, p.id);
       // Yes Man : « When they do, … » (603.12) : la capacité réflexe suppose que le contrôle a bien changé.
       state.paid = !already && g.cards[c.instanceId]?.controllerId === p.id;
+      if (effect.suivi) state.optionalDone = state.paid;
       break;
     }
     case "takeControlChosen": {
@@ -788,23 +791,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${sourceName} : ${cardName(g, pick)} est tiré au hasard.`);
       break;
     }
-    case "takeControl": {
-      const chosen = effect.chosen ? (state.randomChosen ? g.cards[state.randomChosen] : undefined) : undefined;
-      const host = effect.attached ? (ability ? g.cards[ability.sourceId] : self)?.attachedTo : undefined;
-      const taken = effect.attached ? [host ? g.cards[host] : undefined].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? (effect.fromIndex ? rangsDepuis(targets, effect.target!).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
-      for (const c of taken) {
-        // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
-        // Kellogg : « for as long as you control ~ » : l'effet prend fin si la source part ou change de contrôleur (611.2b).
-        const src = ability ? g.cards[ability.sourceId] : self;
-        if (effect.duration === "whileControlSource" && (!src || src.zone !== "battlefield" || src.controllerId !== caster.id)) break;
-        giveControl(g, c, caster.id, effect.duration === "whileControlSource" ? { type: "sourceControlled", playerId: caster.id } : effect.duration === "forever" ? { type: "forever" } : { type: "endOfTurn" }, effect.duration === "whileControlSource" ? src!.instanceId : undefined);
-        if (effect.untap) untap(g, c);
-        if (effect.haste) grantKeywords(g, c, ["haste"]);
-        if (effect.keywords) grantKeywords(g, c, effect.keywords);
-        if (effect.attackOwner && c.ownerId !== caster.id) (g.forcedPlayerAttacks ??= []).push({ creatureId: c.instanceId, defender: c.ownerId, turn: g.turn.number });
-      }
+    case "takeControl":
+      prendreControle(c, effect);
       break;
-    }
+    case "quandControlePerdu":
+      quandControlePerdu(c, effect);
+      break;
+    case "controleVoisin":
+      controleVoisin(c, effect);
+      break;
     case "commandersFromCommandZone": {
       // Tevesh Szat, Doom of Fools : chaque commandant (de chaque joueur) qui est dans une zone de commandement, dans l'ordre du tour.
       const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.command.filter((id) => g.cards[id]?.isCommander && !g.cards[id]!.ability));
@@ -872,6 +867,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "exchangeControl": {
       const a = card(effect.a);
       const b = card(effect.b);
+      if (effect.suivi) state.optionalDone = false;
       if (!a || !b || a.controllerId === b.controllerId) break;
       if (effect.relation && !exchangeRelationHolds(g, a, b, effect.relation)) {
         log(g, null, `L'échange de contrôle n'a pas lieu : les deux permanents ne remplissent plus la condition.`);
@@ -880,6 +876,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const [ca, cb] = [a.controllerId, b.controllerId];
       giveControl(g, a, cb);
       giveControl(g, b, ca);
+      if (effect.suivi) state.optionalDone = true;
+      if (effect.detruireAuras) for (const x of allMatching({ types: [], notTypes: [], subtype: "Aura" })) if (x.attachedTo === a.instanceId || x.attachedTo === b.instanceId) destroy(x);
       break;
     }
     case "exchangeControlSelf": {

@@ -403,7 +403,7 @@ export interface PermanentFilter {
 
 
 /** Condition entre les deux permanents échangés, vérifiée à la résolution. */
-export type ExchangeRelation = "differentPlayers" | "sharePermanentType" | "shareCardType" | "lesserManaValue";
+export type ExchangeRelation = "differentPlayers" | "sharePermanentType" | "shareCardType" | "lesserManaValue" | /** Spawnbroker : la force de la seconde est au plus celle de la première. */ "lesserPower" | /** Legerdemain, Gauntlets of Chaos : « that shares one of those types with it » : un de ces types en commun. */ { types: string[] };
 
 
 export interface SpellFilter {

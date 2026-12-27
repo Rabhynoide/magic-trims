@@ -812,6 +812,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const res = source.choices?.[clashResultKey(state.current)] ?? [];
       state.clashWon = res[0] === "win";
       if (res[1]) {
+        // Captivating Glance : « Otherwise, that player gains control of … » : l'adversaire de l'affrontement.
+        c.eventPlayer = g.players[res[1]];
         emit(g, { type: "clashed", playerId: caster.id, won: state.clashWon });
         emit(g, { type: "clashed", playerId: res[1], won: res[2] === "win" });
       }

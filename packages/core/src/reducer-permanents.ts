@@ -475,12 +475,14 @@ export function requiredTargets(specs: { upTo?: boolean; anyNumber?: boolean }[]
 
 export function exchangeRelationHolds(g: GameState, a: CardInstance, b: CardInstance, relation: ExchangeRelation): boolean {
   const typesOf = (c: CardInstance, list: string[]) => {
-    const data = g.cardData[c.cardId];
-    const line = (data?.faces?.[c.faceIndex]?.typeLine ?? data?.typeLine ?? "").toLowerCase().split("—")[0]!;
+    const line = currentTypeLine(g, c).toLowerCase().split("—")[0]!;
     return list.filter((t) => new RegExp(`\\b${t}\\b`).test(line));
   };
   const shares = (list: string[]) => typesOf(a, list).some((t) => typesOf(b, list).includes(t));
+  if (typeof relation === "object") return shares(relation.types);
   switch (relation) {
+    case "lesserPower":
+      return creatureStats(g, b).power <= creatureStats(g, a).power;
     case "differentPlayers":
       return a.controllerId !== b.controllerId;
     case "sharePermanentType":

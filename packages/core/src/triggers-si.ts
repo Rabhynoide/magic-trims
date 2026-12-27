@@ -100,6 +100,8 @@ function renvoieALaCondition(si: string, corps: string): boolean {
   if (/\b(?:that (?:many|much)|the difference)\b/i.test(corps)) return true;
   if (/\b(?:a player|an opponent|another player)\b/i.test(si) && /\b(?:that player|that opponent|they|their)\b/i.test(corps)) return true;
   // « if you control an Equipment, attach it » : « it » serait l'objet de la condition ; « that creature », « those creatures » de même.
+  // Might Makes Right : « gain control of target creature … Untap that creature » : la cible, pas l'objet de la condition.
+  if (/^[^"]*?\btarget (?:creature|permanent|artifact|land)\b/i.test(corps.split(/\b(?:that (?:creature|permanent|artifact|land|card)|those)\b/i)[0]!)) return false;
   return /^you (?:control|sacrificed)\b/i.test(si) && /\bthat (?:creature|permanent|artifact|land|card)\b|\bthose\b/i.test(corps);
 }
 

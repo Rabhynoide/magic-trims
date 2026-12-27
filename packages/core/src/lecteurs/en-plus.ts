@@ -53,7 +53,9 @@ export function sujetDe(c: Lecture, texte: string, autres: () => readonly Lecteu
 
 export function lireEnPlus(autres: () => readonly Lecteur[]): Lecteur {
   return (c) => {
-    if (!RE_EN_PLUS.test(c.s)) return false;
+    // Sorin, Vampire Lord : « Until end of turn, each Vampire you control gains "{T}: Gain control of target creature." » : une capacité donnée, sans autre changement.
+    const capacite = !RE_EN_PLUS.test(c.s) && /\bgains? (?:[a-z ,]+ and )?"[^"]+"/.test(c.s);
+    if (!capacite && !RE_EN_PLUS.test(c.s)) return false;
     let s = c.s;
     let m: RegExpExecArray | null;
     let duree: EnPlus["duration"] = "forever";
@@ -81,7 +83,8 @@ export function lireEnPlus(autres: () => readonly Lecteur[]): Lecteur {
     }
     s = s.replace(/^(it|he|she)'s /i, "$1 is ").replace(/^they're /i, "they are ").replace(/^have (.+?) become /i, "$1 becomes ");
     if (!(m = /^(.+?) (?=(?:gets?|gains?|has|have|is|are|becomes?|loses?) )(.+)$/i.exec(s))) return false;
-    const forme = lireFormeEnPlus(m[2]!);
+    const forme = lireFormeEnPlus(m[2]!, capacite);
+    if (capacite && !forme?.abilities) return false;
     if (!forme || (forme.bonus && (duree || marqueur))) return false;
     // Une durée au milieu (« it gains haste until end of turn, and it becomes … ») n'est pas commune à toute la phrase.
     if (/\buntil\b/i.test(m[2]!.replace(/"[^"]*"/g, ""))) return false;

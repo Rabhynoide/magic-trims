@@ -432,6 +432,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(an opponent|a player|you) searche?s? (?:their|your) library$/i.exec(t))) return { on: "searchedLibrary", whose: m[1]!.toLowerCase() === "an opponent" ? "opponent" : m[1]!.toLowerCase() === "you" ? "you" : "any" };
   if (/^you fully unlock a room$/i.test(t)) return { on: "fullyUnlocked", whose: "you" };
   if ((m = /^you unlock (?:this door|door ([01]))$/i.exec(t))) return { on: "unlockDoor", ...(m[1] ? { door: Number(m[1]) as 0 | 1 } : {}) };
+  // Inniaz, the Gale Force : « three or more creatures you control with flying attack ».
+  if ((m = /^(two|three|four|five) or more creatures you control(?: (with [a-z ]+))? attack$/i.exec(t))) {
+    const f = parsePermanentFilterText(`creature${m[2] ? ` ${m[2]}` : ""}`);
+    if (f) return { on: "attack", whose: "you", min: NUMBER_WORDS[m[1]!.toLowerCase()]!, attackersWith: f };
+  }
   if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
@@ -455,6 +460,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
   if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
+  if ((m = /^an opponent gains control of an? (.+?) from you$/i.exec(t))) {
+    const filtre = parsePermanentFilterText(m[1]!);
+    return filtre && !filtre.controller ? { on: "controlePris", filtre } : null;
+  }
   if (/^~ exiles a card this way$/i.test(t)) return { on: "replacedExile" };
   if ((m = /^(a player|an opponent) loses the game$/i.exec(t))) return { on: "playerLost", whose: whose(m[1]!)! };
   // Ordeal of Nylea : « When you sacrifice this Aura » (la source elle-même).

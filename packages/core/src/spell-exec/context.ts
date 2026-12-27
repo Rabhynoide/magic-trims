@@ -14,7 +14,7 @@ import { ATTACKS_EACH_COMBAT } from "../text.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
-import { noteFait } from "../statics-conditions-tour.js";
+import { joueursEnTete, noteFait } from "../statics-conditions-tour.js";
 import { descriptionFait } from "../reducer-instances.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
@@ -549,6 +549,15 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return p && !p.hasConceded ? [p] : [];
     }
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
+    if (who === "droite") {
+      const vivants = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+      return [g.players[vivants[(vivants.indexOf(caster.id) - 1 + vivants.length) % vivants.length]!]!];
+    }
+    if (typeof who === "object" && ("choix" in who || "enTete" in who)) {
+      const ids = "enTete" in who ? joueursEnTete(g, who.enTete, who.min) : who.choix === "autre" ? g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded) : opponentsOf(g, caster.id).map((p) => p.id);
+      const pick = ids.length > 1 ? askReplacementChoice(caster.id, `${sourceName} : choisis ${"enTete" in who ? "un des joueurs à égalité" : who.choix === "autre" ? "un autre joueur" : "un adversaire"}`, ids.map((id) => ({ id, label: g.players[id]!.name })), ids[0]!) : ids[0];
+      return pick ? [g.players[pick]!] : [];
+    }
     if (who === "mostLifeOpponent") {
       const known = state.mostLifeOpponent ? g.players[state.mostLifeOpponent] : undefined;
       if (known) return known.hasConceded ? [] : [known];

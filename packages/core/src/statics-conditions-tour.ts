@@ -8,7 +8,7 @@
  */
 import { areTeammates } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
-import { isCreature } from "./combat.js";
+import { creatureStats, isCreature } from "./combat.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import type { CardInstance, CardInstanceId, FaitDuTour, GameState, PlayerId } from "./types.js";
 import type { PermanentFilter } from "./effects-types.js";
@@ -140,6 +140,13 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if ((m = /^you have more (life|cards in hand) than (an|each) opponent$/i.exec(t))) return { kind: "plusQue", stat: /life/i.test(m[1]!) ? "life" : "hand", que: /^an$/i.test(m[2]!) ? "opponent" : "eachOpponent" };
   if (/^you have the most life or (?:are )?tied for (?:the )?most life$/i.test(t)) return { kind: "plusQue", stat: "life", que: "tied" };
 
+  // Wild Dogs, Sokenzan Renegade, Wild Mammoth : un joueur seul en tête.
+  if ((m = /^a player (?:has more (life|cards in hand)|controls more (.+)) than each other player$/i.exec(t))) {
+    const de = m[2] ? filterHooks.parse?.(m[2]) : /life/i.test(m[1]!) ? "vie" : "main";
+    return de ? { kind: "enTete", de } : null;
+  }
+  if (/^you control each creature on the battlefield with the greatest power$/i.test(t)) return { kind: "plusFortes" };
+
   // --- Permanents ---
   if ((m = /^you don't control an? (.+)$/i.exec(t))) return non(lire(`you control a ${m[1]!}`));
   if ((m = /^you don't control another (.+)$/i.exec(t))) return non(lire(`you control another ${m[1]!}`));
@@ -269,6 +276,15 @@ export function faitCorrespond(f: FaitDuTour, filtre: PermanentFilter): boolean 
   return true;
 }
 
+/** Les joueurs qui ont le plus (`min` : le moins) de points de vie, de cartes en main ou de permanents de ce filtre. */
+export function joueursEnTete(g: GameState, de: "vie" | "main" | PermanentFilter, min = false): PlayerId[] {
+  const joueurs = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+  const n = (id: PlayerId) => (de === "vie" ? g.players[id]!.life : de === "main" ? g.players[id]!.zones.hand.length : g.players[id]!.zones.battlefield.filter((x) => filterHooks.match?.(g, g.cards[x]!, de, id)).length);
+  const valeurs = joueurs.map(n);
+  const extreme = min ? Math.min(...valeurs) : Math.max(...valeurs);
+  return joueurs.filter((_, i) => valeurs[i] === extreme);
+}
+
 /** Les conditions propres à ce module (voir `parseConditionTour`). */
 export function conditionTourHolds(g: GameState, cond: ConditionTour, source: CardInstance): boolean {
   const moi = source.controllerId;
@@ -303,6 +319,14 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
       if (i < 0) return false;
       const creatures = (ids: CardInstanceId[]) => ids.filter((id) => /\bCreature\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine.split("//")[0] ?? ""));
       return cond.seule ? creatures(pile).join() === source.instanceId : creatures(pile.slice(i + 1)).length >= cond.auDessus!;
+    }
+    case "enTete":
+      return joueursEnTete(g, cond.de).length === 1;
+    case "plusFortes": {
+      const creatures = Object.values(g.cards).filter((c) => c.zone === "battlefield" && isCreature(g, c));
+      const forces = creatures.map((c) => creatureStats(g, c).power);
+      const max = Math.max(...forces);
+      return creatures.length > 0 && creatures.every((c, i) => forces[i]! < max || c.controllerId === moi);
     }
     case "plusQue": {
       const de = (id: PlayerId) => (cond.stat === "life" ? g.players[id]!.life : g.players[id]!.zones.hand.length);

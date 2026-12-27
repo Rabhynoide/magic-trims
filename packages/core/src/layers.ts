@@ -1390,7 +1390,7 @@ export function pruneContinuousEffects(g: GameState): void {
 /** Fin des effets « jusqu'à la fin du tour » (514.2). */
 export function endTurnEffects(g: GameState): void {
   if (!g.continuousEffects) return;
-  g.continuousEffects = g.continuousEffects.filter((e) => e.duration.type !== "endOfTurn" && e.duration.type !== "endOfCombat");
+  g.continuousEffects = g.continuousEffects.filter((e) => e.duration.type !== "endOfTurn" && e.duration.type !== "endOfCombat" && !(e.duration.type === "finDuTourDe" && e.duration.playerId === g.turn.activePlayerId && g.turn.number > e.duration.apres));
   if (g.continuousEffects.length === 0) delete g.continuousEffects;
 }
 

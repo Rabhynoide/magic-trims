@@ -81,7 +81,7 @@ export type EffectPart6 =
    * `fromIndex` : Coveted Falcon, « gains control of any number of target permanents you control » (toutes les cibles à partir
    * de `permanent`) ; `drawPer` : « Draw a card for each one they gained control of this way ».
    */
-  | { type: "gainControl"; permanent: number | "self"; player: number | "event"; fromIndex?: boolean; drawPer?: boolean }
+  | { type: "gainControl"; permanent: number | "self"; player: number | "event"; fromIndex?: boolean; drawPer?: boolean; /** « If they do, … » suit : noter si le contrôle a changé (`ifPaid`). */ suivi?: true }
   /** Exchange of Words : « choose two target creatures. For as long as … remains on the battlefield, exchange the text boxes of those creatures » (612.5). */
   | { type: "exchangeText"; a: number; b: number }
   /** New Blood : « change the text of that creature by replacing all instances of one creature type with Vampire » (612.2), le type est choisi à la résolution. */
@@ -92,7 +92,7 @@ export type EffectPart6 =
    * du joueur suivant dans ce sens (`exceptSelf` : sauf la source). Gauche = sens du tour.
    */
   | { type: "rotateControl"; filter: PermanentFilter; exceptSelf?: boolean }
-  | { type: "exchangeControl"; a: number; b: number; relation?: ExchangeRelation }
+  | { type: "exchangeControl"; a: number; b: number; relation?: ExchangeRelation; /** « If you do, … » suit : noter si l'échange a eu lieu (`ifPaid`). */ suivi?: true; /** Gauntlets of Chaos : « If those permanents are exchanged this way, destroy all Auras attached to them ». */ detruireAuras?: true }
   /** Gilded Drake : « exchange control of ~ and up to one target creature an opponent controls » (la source et la cible `b`, 701.12b) ;
    *  `sacrificeIfNot` : « If you don't or can't make an exchange, sacrifice ~ » (aucune cible, cible illégale, source partie ou même contrôleur). */
   | { type: "exchangeControlSelf"; b: number; sacrificeIfNot?: true }
@@ -107,7 +107,15 @@ export type EffectPart6 =
   | { type: "takeControlChosen"; who: Who; attacking?: boolean }
   /** The Nipton Lottery : « Choose a creature at random » (le permanent tiré devient « that creature » pour la suite). */
   | { type: "chooseRandomPermanent"; filter: PermanentFilter }
-  | { type: "takeControl"; target?: number; /** My Crushing Masterstroke : « Each of them attacks its owner this turn if able » (508.1d). */ attackOwner?: boolean; /** Frenzied Fugue : « enchanted permanent » (l'objet auquel la source est attachée). */ attached?: boolean; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untap?: boolean; haste?: boolean; /** Hideous Taskmaster : « They gain trample, haste, and annihilator 1 until end of turn ». */ keywords?: string[]; /** « for each opponent, … up to one target … » : toutes les cibles à partir de `target`. */ fromIndex?: boolean; /** Durée : `duration` (sans : jusqu'à la fin du tour ; « forever » sans durée écrite, « whileControlSource » pour Kellogg, 611.2b). */ }
+  | { type: "takeControl"; target?: number; /** My Crushing Masterstroke : « Each of them attacks its owner this turn if able » (508.1d). */ attackOwner?: boolean; /** Frenzied Fugue : « enchanted permanent » (l'objet auquel la source est attachée). */ attached?: boolean; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untap?: boolean; haste?: boolean; /** Hideous Taskmaster : « They gain trample, haste, and annihilator 1 until end of turn ». */ keywords?: string[]; /** « for each opponent, … up to one target … » : toutes les cibles à partir de `target`. */ fromIndex?: boolean; /** Durée : `duration` (sans : jusqu'à la fin du tour ; « forever » sans durée écrite, « whileControlSource » pour Kellogg, 611.2b). */
+      /** Qui prend le contrôle (absent : le contrôleur de l'effet) ; `proprietaire` : celui de chaque permanent (Brooding Saurian). */ pour?: Who | "proprietaire";
+      /** L'objet, sinon une cible ou un groupe : la source (« ~ »), le permanent enchanté, l'objet de l'événement. */ sur?: "source" | "hote" | "event" | "arrives"; each?: boolean;
+      /** Avec `filter` : seulement les permanents que contrôle ce joueur (« all artifacts that player controls ») ; `sauf` : « all other … ». */ chez?: Who; sauf?: "source";
+      /** « If they do, … » suit : noter si le contrôle a changé (`ifPaid`). */ suivi?: true }
+  /** Ray of Command, Ogre Geargrabber : « When you lose control of that creature, tap it / unattach it » (capacité retardée, 603.7, ce tour). */
+  | { type: "quandControlePerdu"; target: number; action: "tap" | "unattach" }
+  /** Inniaz : « each player gains control of a nonland permanent of your choice controlled by the player to their right » (tous choisis, puis échangés ensemble). */
+  | { type: "controleVoisin"; filter: PermanentFilter }
   /** Chaos Warp : le propriétaire mélange le permanent dans sa bibliothèque ; `revealPermanent` : puis révèle et met en jeu un permanent. */
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */

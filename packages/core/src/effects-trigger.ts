@@ -1002,7 +1002,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^you become the monarch$/i.test(s)) return [{ type: "monarch", who: "you" }];
   if ((m = /^(target opponent|target player) becomes the monarch$/i.exec(s))) return [{ type: "monarch", who: { target: target(playerTarget(m[1]!)) } }];
   if (/^untap ~$/i.test(s)) return [{ type: "untapSelf" }];
-  if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
+  if (/^untap (?:enchanted|equipped) (?:creature|permanent|artifact|land)$/i.test(s)) return [{ type: "untapAttached" }];
   // Waterknot, Claustrophobia : « When this Aura enters, tap enchanted creature. »
   if (/^tap (?:enchanted|equipped) (?:creature|permanent|artifact|land)$/i.test(s)) return [{ type: "tapAttached" }];
   if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land) phases out$/i.test(s)) return [{ type: "phaseOutAttached" }];
@@ -1010,6 +1010,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^remove it from combat$/i.test(s) && lastTarget() >= 0) return [{ type: "removeFromCombat", target: lastTarget() }];
   // Gustcloak Runner : « untap it and remove it from combat » (la créature de l'événement : elle a été bloquée).
   if (/^(untap it and )?remove it from combat$/i.test(s) && lastTarget() < 0) return [...(/^untap/i.test(s) ? [{ type: "untapSelf" as const, event: true as const }] : []), { type: "removeEventFromCombat" }];
+  // Bill Ferny : « remove Bill Ferny from combat » (la source).
+  if (/^remove ~ from combat$/i.test(s)) return [{ type: "removeEventFromCombat", soi: true }];
   if ((m = /^remove target (.+) from combat$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const f = parsePermanentFilter(m[1]!)!;
     return [{ type: "removeFromCombat", target: target({ label: permanentLabel(f), permanent: f }) }];
