@@ -16,6 +16,7 @@ import {
   type SignalTarget,
 } from "@magic-trims/core";
 import type { HostInfo } from "../../shared/api";
+import { localizeLogMessage } from "./cards";
 import { localizer } from "./localization";
 import { signals } from "./signals";
 import { storage } from "./storage";
@@ -301,7 +302,8 @@ class Session {
     if (this.rawGameView?.outcome.winners) return false;
     this.lastActAt = Date.now();
     const result = await this.client.act(action);
-    if (!result.ok && result.error) this.toast(result.error);
+    // Le moteur nomme les cartes en anglais : le refus suit la langue choisie, comme le journal.
+    if (!result.ok && result.error) this.toast(this.state.view ? localizeLogMessage(this.state.view, result.error) : result.error);
     return result.ok;
   }
 

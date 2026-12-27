@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { GainCampagne, GameRecap, GameView } from "@magic-trims/core";
 import { animationPrefs } from "../animations";
+import { localizeLogMessage } from "../cards";
 import { session, useSession } from "../session";
 
 /** Écran de fin de partie : victoire, défaite ou égalité ; un clic le ferme. */
@@ -46,7 +47,7 @@ export function EndScreen(props: { view: GameView }) {
         <p>{detail}</p>
         {result === "victory" && winners.length > 1 && <p>Avec {names}.</p>}
         {lobby?.config.campagne && !view.spectator && <Gains gains={campaignGains?.gameId === view.id ? campaignGains.gains : null} playerId={playerId} />}
-        {view.recap && <Recap recap={view.recap} />}
+        {view.recap && <Recap view={view} recap={view.recap} />}
         <div className="end-actions">
           {rematchButton}
           <button className={rematchButton ? "" : "primary"} onClick={() => setClosed(true)}>
@@ -79,7 +80,7 @@ function Gains(props: { gains: GainCampagne[] | null; playerId: string | null })
 }
 
 /** Récapitulatif : qui a éliminé qui, blessures par joueur, plus gros tour, carte MVP. */
-function Recap({ recap }: { recap: GameRecap }) {
+export function Recap({ view, recap }: { view: GameView; recap: GameRecap }) {
   return (
     <div className="end-recap" data-testid="recap-partie" onClick={(e) => e.stopPropagation()}>
       {recap.eliminations.length > 0 && (
@@ -88,7 +89,7 @@ function Recap({ recap }: { recap: GameRecap }) {
           <ul>
             {recap.eliminations.map((e) => (
               <li key={e.player}>
-                <strong>{e.player}</strong> {e.by ? `éliminé par ${e.by} (${e.source})` : `éliminé : ${e.reason}`}
+                <strong>{e.player}</strong> {e.by ? `éliminé par ${e.by} (${localizeLogMessage(view, e.source ?? "")})` : `éliminé : ${e.reason}`}
               </li>
             ))}
           </ul>
@@ -113,7 +114,7 @@ function Recap({ recap }: { recap: GameRecap }) {
       )}
       {recap.mvp && (
         <p data-testid="recap-mvp">
-          Carte MVP : <strong>{recap.mvp.card}</strong> ({recap.mvp.player}, {recap.mvp.amount} blessures).
+          Carte MVP : <strong>{localizeLogMessage(view, recap.mvp.card)}</strong> ({recap.mvp.player}, {recap.mvp.amount} blessures).
         </p>
       )}
     </div>
