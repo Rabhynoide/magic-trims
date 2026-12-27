@@ -28,6 +28,11 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     return true;
   }
   // Reconfigurer (702.151a) : « Attach this permanent to another target creature you control. » / « Unattach this permanent. »
+  // Sidequest: Play Blitzball : « transform ~, then attach it to a creature you control » (créature choisie à la résolution, 608.2d).
+  if (/^attach ~ to a creature you control$/i.test(s) || (/^(?:then )?attach it to a creature you control$/i.test(s) && result.effects.at(-1)?.type === "transformSelf")) {
+    result.effects.push({ type: "attachFoundToChosen", soi: true });
+    return true;
+  }
   if (/^attach ~ to another target creature you control$/i.test(s)) {
     const filter = { types: ["creature"], notTypes: [], controller: "you" as const };
     result.effects.push({ type: "attach", target: target({ label: "autre créature que vous contrôlez", permanent: filter, another: true }) });

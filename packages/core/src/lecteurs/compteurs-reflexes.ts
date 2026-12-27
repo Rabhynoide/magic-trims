@@ -439,6 +439,11 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Pako, Arcane Retriever : « exile the top card of each player's library and put a fetch counter on each of them » : les cartes exilées, pas la créature de l'événement.
+  if ((m = new RegExp(`^put ${NUM} ([a-z]+) counters? on (?:it|that card|them|each of them)$`, "i").exec(s)) && result.effects.at(-1)?.type === "exileTop" && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "counterExiled", kind: counterKind(m[2]!), count: amount(m[1]!) as number });
+    return true;
+  }
   // Bristly Bill, Spine Sower : « Double the number of +1/+1 counters on each creature you control. »
   if ((m = /^double the number of (each kind of counter|\+1\/\+1 counters|-1\/-1 counters|[a-z]+ counters) on each (.+? you control)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
     const kind = /^each kind/i.test(m[1]!) ? undefined : counterKind(m[1]!.replace(/ counters$/i, ""));

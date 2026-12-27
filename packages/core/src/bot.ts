@@ -9,7 +9,7 @@
  */
 import type { GameAction } from "./actions.js";
 import { blockLimit, canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
-import { isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
+import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
@@ -189,7 +189,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && (c.ability.targetChooser ?? c.controllerId) === botId) ?? blankCopy;
   if (waiting) {
     // Les cibles des modes choisis comptent aussi (Retreat to Kazandu : « choose one — Put a +1/+1 counter on target creature »).
-    const specs = (waiting.ability ? abilityEffects(g, waiting)?.targets : spellEffectsOf(g, waiting)?.targets) ?? [];
+    const specs = (waiting.ability ? fixerNombresDeCibles(abilityEffects(g, waiting)?.targets ?? [], waiting.ability.nombresDeCibles) : spellEffectsOf(g, waiting)?.targets) ?? [];
     const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
     const candidates = [
       ...players.map((id) => ({ kind: "player", id }) as Target),

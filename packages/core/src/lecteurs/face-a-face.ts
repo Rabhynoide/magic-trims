@@ -22,7 +22,7 @@ const PLURIEL: [RegExp, string][] = [
 const auPluriel = (s: string): string => PLURIEL.reduce((t, [re, mot]) => t.replace(re, mot), s);
 
 /** Relit la phrase réécrite, dans le même contexte ; rétablit tout si aucun lecteur ne la lit. */
-function relire(c: Lecture, phrase: string, autres: () => readonly Lecteur[]): boolean {
+export function relire(c: Lecture, phrase: string, autres: () => readonly Lecteur[]): boolean {
   const s = c.s;
   const { effects, targets, unknown } = c.result;
   const avant = [effects.length, targets.length, unknown.length] as const;
@@ -51,6 +51,16 @@ export function lireFaceAFace(autres: () => readonly Lecteur[]): Lecteur {
       const filter = parsePermanentFilter(m[1]!);
       if (!filter) return false;
       result.effects.push({ type: "devientBloquee", filter });
+      return true;
+    }
+    // Tam, Mindful First-Year : « Target creature you control becomes all colors until end of turn » ; « ~ becomes the color of your choice until end of turn » (613.1e).
+    if ((m = /^(?:target (.+?)|(~)) becomes? (white|blue|black|red|green|colorless|all colors|the color of your choice)( until end of turn)?$/i.exec(s))) {
+      const mot = m[3]!.toLowerCase();
+      const couleurs: Record<string, string[]> = { white: ["W"], blue: ["U"], black: ["B"], red: ["R"], green: ["G"], colorless: [], "all colors": ["W", "U", "B", "R", "G"] };
+      const filter = m[1] ? parsePermanentFilter(m[1]) : null;
+      if (m[1] && !filter) return false;
+      const sur = filter ? { target: c.target({ label: permanentLabel(filter), permanent: filter }) } : { soi: true as const };
+      result.effects.push({ type: "changerCouleur", ...sur, colors: couleurs[mot] ?? [], ...(couleurs[mot] ? {} : { auChoix: true }), ...(m[4] ? {} : { duration: "forever" as const }) });
       return true;
     }
     // Groupes : « creatures you control phase out » (702.26), « … lose all abilities until end of turn » (613.1f).

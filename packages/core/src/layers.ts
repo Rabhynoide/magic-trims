@@ -1438,6 +1438,10 @@ export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
 
 /** Plus aucun effet ne touche ce permanent (il quitte le champ de bataille : c'est un nouvel objet, 400.7). */
 export function forgetEffectsOn(g: GameState, cardId: string): void {
+  // « Only the chosen creatures can attack » : revenue sur le champ de bataille, la carte n'est plus la créature choisie.
+  for (const seules of [g.turn.attackOnly, ...Object.values(g.turn.extraCombatOnly ?? {})]) {
+    if (seules && !Array.isArray(seules) && seules.ids.includes(cardId)) seules.ids = seules.ids.filter((id) => id !== cardId);
+  }
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects
     .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield" && e.duration.type !== "sourceControlled" && !(e.duration.type === "tantQue" && e.duration.conditions.some((c) => c === "control" || c === "battlefield" || c === "tapped" || c === "forceMax"))))

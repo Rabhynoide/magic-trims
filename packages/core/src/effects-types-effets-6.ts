@@ -5,7 +5,7 @@ import { type Amount, type Who } from "./effects-types-quantites.js";
 
 export type EffectPart6 =
   /** Stonehewer Giant : « put it onto the battlefield, attach it to a creature you control » : la créature est choisie à la résolution (pas une cible). */
-  | { type: "attachFoundToChosen" }
+  | { type: "attachFoundToChosen"; /** Sidequest: Play Blitzball : « transform ~, then attach it to a creature you control » : la source elle-même. */ soi?: true }
   /** Brass Squire : « Attach target Equipment you control to target creature you control. » (`target` : l'Équipement, `to` : la créature). */
   | { type: "attachTargetTo"; target: number; to: number }
   /** Ardenn : « you may attach any number of Auras and Equipment you control to target permanent or player » : les Auras et Équipements sont choisis à la résolution (`to` : la cible). */
@@ -156,7 +156,7 @@ export type EffectPart6 =
   /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
   | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
-  | { type: "extraPhases"; /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » (types exigés des attaquants). */ onlyAttackers?: string[]; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Tifa, Overpowering Attack : « If it's the first combat phase of the turn / your main phase, there is… » (condition de cette phrase seule). */ onlyIf?: "firstCombat" | "firstCombatYourTurn" | "yourMainPhase"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
+  | { type: "extraPhases"; /** Bumi, Unleashed : « Only land creatures can attack during that combat phase » (types exigés des attaquants). */ onlyAttackers?: string[]; /** Last Night Together : « Only the chosen creatures can attack during that combat phase » : les cibles à partir de ce rang, encore légales. */ onlyTargetsFrom?: number; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Tifa, Overpowering Attack : « If it's the first combat phase of the turn / your main phase, there is… » (condition de cette phrase seule). */ onlyIf?: "firstCombat" | "firstCombatYourTurn" | "yourMainPhase"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
   /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
   | { type: "exchangeWithEventSpell"; newTargets?: boolean }

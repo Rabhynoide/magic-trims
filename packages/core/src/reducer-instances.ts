@@ -283,7 +283,8 @@ export function emit(g: GameState, event: TriggerEvent): void {
   if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) {
     const hit = g.players[event.playerId]!;
     hit.damagedTurn = g.turn.number;
-    hit.damageTakenThisTurn = { turn: g.turn.number, total: (hit.damageTakenThisTurn?.turn === g.turn.number ? hit.damageTakenThisTurn.total : 0) + event.amount };
+    const deja = hit.damageTakenThisTurn?.turn === g.turn.number ? hit.damageTakenThisTurn : undefined;
+    hit.damageTakenThisTurn = { turn: g.turn.number, total: (deja?.total ?? 0) + event.amount, combat: (deja?.combat ?? 0) + (event.combat ? event.amount : 0) };
   }
   if ((event.type === "attacks" || event.type === "enters") && g.cards[event.cardId]) noteTurnSeen(g, g.cards[event.cardId]!, event.type === "attacks" ? "attacked" : "entered");
   if (event.type === "toGraveyard" && g.players[event.playerId]) {
@@ -514,7 +515,12 @@ export const NAMED_TOKENS: Record<string, string> = {
   Lander: "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
   Mutagen: "{1}, {T}, Sacrifice this artifact: Put a +1/+1 counter on target creature. Activate only as a sorcery.",
   Shard: "{2}, Sacrifice this enchantment: Scry 1, then draw a card.",
+  // Heartwood Crafter : « It's a red and green artifact with "{T}: Add {R} or {G}." » (sans sous-type).
+  Heartwood: "{T}: Add {R} or {G}.",
 };
+
+/** Les jetons prédéfinis colorés et sans sous-type. */
+export const NAMED_TOKEN_COLORS: Record<string, string[]> = { Heartwood: ["R", "G"] };
 
 
 /** Index des capacités déclenchées données (Malakir Rebirth), pour les distinguer de celles de la carte. */

@@ -91,6 +91,9 @@ export interface EffectState {
   countersRemoved?: number;
   /** Madcap Experiment : le nombre de cartes révélées par le dernier `revealUntil`. */
   revealedCount?: number;
+  /** Les permanents retenus par `choisirPermanents`, et l'écart entre leurs forces à ce moment. */
+  choisis?: CardInstanceId[];
+  ecartForceChoisis?: number;
   /** Surrounded by Orcs : l'Armée du dernier `amass`. */
   amassed?: CardInstanceId;
   /** Stinging Study : le commandant choisi pour « a commander you own » (celui qui en a deux). */
@@ -374,6 +377,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventAmount" in q) return eventAmount;
         if ("lifeLostThisWay" in q) return state.lost;
         if ("lifeDifference" in q) return Math.abs((player(q.lifeDifference[0])?.life ?? 0) - (player(q.lifeDifference[1])?.life ?? 0));
+        if ("ecartForceChoisis" in q) return state.ecartForceChoisis ?? 0;
+        if ("opponentsMoreCards" in q) return opponentsOf(g, caster.id).filter((p) => p.zones.hand.length > caster.zones.hand.length).length;
         if ("excessDamage" in q) return V.excessDamage;
         if ("revealedCount" in q) return state.revealedCount ?? 0;
         if ("timesMutated" in q) return ((ability ? g.cards[ability.sourceId] : undefined) ?? source).timesMutated ?? 0;
@@ -662,6 +667,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   };
   // Gary Clone : « each creature you control named ~ » : le nom de la source (201.5 : celui qu'elle a maintenant, ou en dernier).
   const selfNamed = (filter: Parameters<typeof matchesPermanent>[2]) => {
+    if (filter.objets?.includes("choisis")) {
+      const { objets: _o, ...autres } = filter;
+      return { ...autres, ids: state.choisis ?? [] };
+    }
     if (filter.named !== "~") return filter;
     const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
     return { ...filter, named: stateOf(g, src).name };

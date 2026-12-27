@@ -252,13 +252,6 @@ export function aftermathFace(data: CardData | undefined): number | null {
 }
 
 
-/** Raccord (702.47a) : « Splice onto Arcane {1}{R} ». */
-export function spliceCost(data: CardData | undefined): string | null {
-  const m = /^Splice onto Arcane ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
-  return m ? m[1]! : null;
-}
-
-
 /** Miracle (702.94a) : « Miracle {1}{W} ». */
 export function miracleCost(data: CardData | undefined): string | null {
   const m = /^Miracle ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");

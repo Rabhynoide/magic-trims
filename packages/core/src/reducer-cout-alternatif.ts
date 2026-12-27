@@ -19,12 +19,12 @@ function carteDeLaMain(card: CardInstance, c: CardInstance, actor: PlayerState):
  * Vérifie les cartes de `altPay` (dans l'ordre des parties) et renvoie, pour chaque partie, les cartes à payer.
  * Les cartes d'une même partie sont distinctes, et aucune carte ne sert deux parties.
  */
-export function verifierCoutAlternatif(g: GameState, actor: PlayerState, card: CardInstance, parts: AltPart[], altPay: CardInstanceId[] | undefined, nom: string): CardInstance[][] {
+export function verifierCoutAlternatif(g: GameState, actor: PlayerState, card: CardInstance, parts: AltPart[], altPay: CardInstanceId[] | undefined, nom: string, quoi = "Coût alternatif"): CardInstance[][] {
   const reste = [...(altPay ?? [])];
   const used = new Set<CardInstanceId>();
   const out: CardInstance[][] = [];
   const fail = (part: AltPart): never => {
-    throw new ActionError(`Coût alternatif de ${nom} : il faut ${libelleAltPart(part)}.`);
+    throw new ActionError(`${quoi} de ${nom} : il faut ${libelleAltPart(part)}.`);
   };
   for (const part of parts) {
     const need = altPartChoix(part);
@@ -57,17 +57,17 @@ export function verifierCoutAlternatif(g: GameState, actor: PlayerState, card: C
         break;
       case "life":
         // 119.4 : on ne paie pas plus de PV qu'on n'en a ; 119.8 : PV figés.
-        if (actor.life < part.amount) throw new ActionError(`Coût alternatif de ${nom} : il faut ${libelleAltPart(part)} (tu n'as pas assez de PV).`);
+        if (actor.life < part.amount) throw new ActionError(`${quoi} de ${nom} : il faut ${libelleAltPart(part)} (tu n'as pas assez de PV).`);
         break;
     }
     out.push(cards);
   }
-  if (reste.length > 0) throw new ActionError(`Coût alternatif de ${nom} : trop de cartes choisies.`);
+  if (reste.length > 0) throw new ActionError(`${quoi} de ${nom} : trop de cartes choisies.`);
   return out;
 }
 
 /** Paie les parties déjà vérifiées. */
-export function payerCoutAlternatif(g: GameState, actor: PlayerState, parts: AltPart[], payees: CardInstance[][], nom: string): void {
+export function payerCoutAlternatif(g: GameState, actor: PlayerState, parts: AltPart[], payees: CardInstance[][], nom: string, quoi = "coût alternatif"): void {
   parts.forEach((part, i) => {
     const cards = payees[i] ?? [];
     const noms = cards.map((c) => cardName(g, c)).join(", ");
@@ -75,26 +75,26 @@ export function payerCoutAlternatif(g: GameState, actor: PlayerState, parts: Alt
       case "exileHand":
       case "exileGraveyard":
         for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
-        log(g, actor.id, `${actor.name} exile ${noms} ${part.kind === "exileHand" ? "de sa main" : "de son cimetière"} (coût alternatif de ${nom}).`);
+        log(g, actor.id, `${actor.name} exile ${noms} ${part.kind === "exileHand" ? "de sa main" : "de son cimetière"} (${quoi} de ${nom}).`);
         break;
       case "discard":
         for (const c of cards) discardCard(g, c.instanceId, { cost: true });
-        log(g, actor.id, `${actor.name} défausse ${noms} (coût alternatif de ${nom}).`);
+        log(g, actor.id, `${actor.name} défausse ${noms} (${quoi} de ${nom}).`);
         break;
       case "sacrifice":
         for (const c of cards) sacrificePermanent(g, c);
-        log(g, actor.id, `${actor.name} sacrifie ${noms} (coût alternatif de ${nom}).`);
+        log(g, actor.id, `${actor.name} sacrifie ${noms} (${quoi} de ${nom}).`);
         break;
       case "bounce":
         for (const c of cards) moveCardTo(g, c.instanceId, "hand", "top");
-        log(g, actor.id, `${actor.name} renvoie ${noms} dans sa main (coût alternatif de ${nom}).`);
+        log(g, actor.id, `${actor.name} renvoie ${noms} dans sa main (${quoi} de ${nom}).`);
         break;
       case "life":
         payLife(g, actor, part.amount);
-        log(g, actor.id, `${actor.name} paie ${part.amount} PV (coût alternatif de ${nom}).`);
+        log(g, actor.id, `${actor.name} paie ${part.amount} PV (${quoi} de ${nom}).`);
         break;
       case "revealHand":
-        log(g, actor.id, `${actor.name} révèle sa main : ${actor.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "vide"} (coût alternatif de ${nom}).`);
+        log(g, actor.id, `${actor.name} révèle sa main : ${actor.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "vide"} (${quoi} de ${nom}).`);
         break;
     }
   });

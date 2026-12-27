@@ -3,7 +3,7 @@ import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
 import { depenserMana, type Depense } from "./choix-mana.js";
 import { parseManaCost, payFromPool, type ManaType } from "./mana.js";
-import { cardSupport, ciblesParRang, isLegalTarget, rangCible, specAt, spellEffectsOf, auraTarget } from "./effects.js";
+import { cardSupport, ciblesParRang, isLegalTarget, legaliteDesCibles, spellEffectsOf, auraTarget } from "./effects.js";
 import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuousEffects } from "./layers.js";
@@ -44,7 +44,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       return;
     }
     const choisies = card.targets!;
-    const { targets, legal: legales } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
+    const { targets, legal: legales } = ciblesParRang(choisies, legaliteDesCibles(g, effects.targets, choisies, card.controllerId, card.instanceId), effects.targets);
     // 608.2b : la légalité des cibles se vérifie une fois, au début ; une résolution qui reprend après un choix garde ce résultat.
     const legal = card.pause?.legal ?? legales;
     // Toutes ses cibles sont devenues invalides : le sort ne fait rien (règle 608.2b).

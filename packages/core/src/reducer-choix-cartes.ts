@@ -38,7 +38,7 @@ const ETAPES: ((c: ContexteChoix, effect: Effect, index: number) => boolean | un
 /** Les effets dont le choix se fait par `cardChoice` (étapes `reducer-choix-*.ts`) : ceux qui les précèdent ont lieu d'abord (608.2c). */
 const AVEC_CHOIX = new Set<Effect["type"]>([
   "amass", "attachAnyNumber", "attachFoundToChosen", "bolster", "bounceOwnChoose", "castExiledWithFree", "castFromHandFree",
-  "chooseAttackDirection", "chooseDiscard", "chooseDrawn", "chooseKeepExileOthers", "chooseParity", "chooseSecretOpponent",
+  "chooseAttackDirection", "chooseDiscard", "chooseDrawn", "chooseKeepExileOthers", "chooseParity", "chooseSecretOpponent", "choisirPermanents",
   "clash", "connive", "copyEventSpellPerCreature", "copyThisSpell", "counter", "counterChosen", "counterTweak",
   "defenderSacrifices", "delayedCopyTriggers", "digPicks", "digTop", "discardChoose", "distributeAmong",
   "distributeCounters", "donateSelfGoaded", "eachPutCounter", "endure", "exileChosenOwn", "exileCounterToHand",

@@ -31,6 +31,8 @@ export type SiDeclencheur = (
   | { de: "sansMarqueur"; marqueur?: string }
   /** Suppressor Skyguard : « if that player has another opponent who isn't being attacked » (508.1b : un planeswalker ou une bataille attaqués ne comptent pas). */
   | { de: "adversaireNonAttaque" }
+  /** Sword Coast Sailor : « Whenever this creature attacks a player, if no opponent has more life than that player, … » : aucun adversaire du contrôleur n'a plus de PV que le joueur attaqué. */
+  | { de: "attaqueLePlusHaut" }
   /** « if it has greater power or toughness than ~ », « if that creature's power is greater than ~'s ». */
   | { de: "plusFort"; endurance?: true }
   /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
@@ -205,6 +207,7 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   // --- Joueurs ---
   if (AVEC_JOUEUR.has(c.on) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];
   if (c.on === "attack" && /^that player has another opponent who isn't being attacked$/i.test(t)) return [{ de: "adversaireNonAttaque" }];
+  if (c.on === "combat" && c.attacks && !c.blocks && /^no opponent has more life than that player$/i.test(t)) return [{ de: "attaqueLePlusHaut" }];
   if (/^(?:that player|they) /i.test(t) && !/\bopponents?\b/i.test(t)) {
     if (!AVEC_JOUEUR.has(c.on)) return null;
     const cond = parseStaticCondition(enVous(t));
@@ -331,6 +334,11 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       return pour(ctx.eventPlayerId, s.cond);
     case "defenseur":
       return pour(ctx.eventCardId ? (g.combat?.attackers[ctx.eventCardId] ?? g.combat?.formerAttackers?.[ctx.eventCardId]) : undefined, s.cond);
+    case "attaqueLePlusHaut": {
+      const attaquant = ctx.eventCardId ?? ctx.sourceId;
+      const attaque = g.players[g.combat?.attackers[attaquant] ?? g.combat?.formerAttackers?.[attaquant] ?? ""];
+      return !!attaque && g.turnOrder.every((id) => id === ctx.controllerId || areTeammates(g, id, ctx.controllerId) || g.players[id]!.hasConceded || g.players[id]!.life <= attaque.life);
+    }
     case "adversaireNonAttaque": {
       const attaquant = ctx.eventPlayerId;
       if (!attaquant) return false;

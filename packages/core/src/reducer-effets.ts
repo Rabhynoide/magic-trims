@@ -1,5 +1,5 @@
 import type { ObjetsVote } from "./effects-types-effets-10.js";
-import { editCardOf } from "./etat-copie.js";
+import { editCard, editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
@@ -371,6 +371,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
         V.moveJournal = outer;
         outer?.push(...journal);
       }
+      // « Cards you exiled » (Haldan, Avid Arcanist) : le contrôleur de l'effet, noté sur la carte tant qu'elle reste en exil.
+      for (const m of journal) if (m.to === "exile" && g.cards[m.cardId]?.zone === "exile") editCard(g, m.cardId).exiledBy = caster.id;
       c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
     };
     // Choix scélérat (701.55a) : l'effet a lieu une fois pour chaque joueur qui a pris son option, « that player » étant ce joueur.

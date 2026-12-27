@@ -105,7 +105,7 @@ export type EffectPart5 =
   /** World Queller : « You may choose a card type. If you do, each player sacrifices a permanent of their choice of that type. » (le contrôleur choisit le type à la résolution, puis chaque joueur son permanent, dans l'ordre du tour). */
   | { type: "sacrificeChosenType"; who: Who; optional: boolean }
   /** `destroy` : « Destroy the rest » (le reste est détruit, pas sacrifié : régénération possible). */
-  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[]; destroy?: boolean }
+  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[]; destroy?: boolean; /** Consuming Tide : le reste retourne en main, en même temps pour tous les joueurs. */ bounce?: true }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
   /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
   | { type: "regenerate"; target?: number; /** Wrap in Vigor : « Regenerate each creature you control » (701.19 : un bouclier par permanent du groupe). */ filter?: PermanentFilter; /** Duskworker : « regenerate it » : la créature de l'événement. */ event?: true }

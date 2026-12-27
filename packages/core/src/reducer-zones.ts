@@ -699,6 +699,12 @@ export function moveCardTo(
     }
   }
 
+  // 122.2 : les marqueurs (fetch, glace…) disparaissent quand la carte quitte l'exil, avant ceux qu'elle reçoit en arrivant.
+  if (from === "exile" && to !== "exile") {
+    const time = card.counters["time"];
+    card.counters = time === undefined ? {} : { time };
+  }
+
   if (to === "battlefield" && from !== "battlefield") {
     // Face cachée dès l'arrivée (708.2, 701.40a) : une carte manifestée n'a aucun texte, donc aucun « enters with … counters »
     // (Arixmethes manifesté par Zimone n'a pas de marqueur sommeil), et une carte d'exil face cachée qui arrive face visible les reçoit.
@@ -1022,6 +1028,7 @@ export function moveCardTo(
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
     delete card.exiledWith;
+    delete card.exiledBy;
     delete card.rebound;
     delete card.suspended;
     delete card.gainsSuspend;

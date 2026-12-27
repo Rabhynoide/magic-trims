@@ -28,7 +28,7 @@ import { type EffectContext } from "./spell-exec/context.js";
 import { targetName } from "./reducer-cibles.js";
 import { cardName, createReplacedTokens, drawCards, log, names, plural, registerTokenData } from "./reducer-divers.js";
 import { noteFait } from "./statics-conditions-tour.js";
-import { NAMED_TOKENS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
+import { NAMED_TOKENS, NAMED_TOKEN_COLORS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, avecPoseur, marqueursArrivee, tokenCount } from "./reducer-marqueurs.js";
 import { V } from "./reducer-variables.js";
@@ -413,7 +413,7 @@ export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
 }
 
 
-/** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard) créés sous le contrôle du joueur. */
+/** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard, Heartwood) créés sous le contrôle du joueur. */
 /** Overlord of the Hauntwoods : un jeton de terrain incolore nommé, avec ces types de terrain de base (305.6 : leurs capacités de mana). */
 export function createLandTokens(g: GameState, owner: PlayerState, name: string, subtypes: string[], n: number, tapped: boolean): void {
   n = tokenCount(g, owner.id, n);
@@ -487,9 +487,9 @@ function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: num
     name,
     manaCost: "",
     manaValue: 0,
-    typeLine: def ? `Token ${def.legendary ? "Legendary " : ""}${def.snow ? "Snow " : ""}Artifact${def.subtype ? ` — ${def.subtype}` : ""}` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
+    typeLine: def ? `Token ${def.legendary ? "Legendary " : ""}${def.snow ? "Snow " : ""}Artifact${def.subtype ? ` — ${def.subtype}` : ""}` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"}${NAMED_TOKEN_COLORS[name] ? "" : ` — ${name}`}`,
     oracleText: def?.oracleText ?? NAMED_TOKENS[name] ?? "",
-    colors: [],
+    colors: def ? [] : [...(NAMED_TOKEN_COLORS[name] ?? [])],
     colorIdentity: [],
     keywords: [],
     commanderLegality: "legal",

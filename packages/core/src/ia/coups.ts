@@ -21,7 +21,7 @@ import { coutEnX } from "../activated.js";
 import { activeTurnControl } from "../clock.js";
 import { blockLimit, blockersOf, canAttack, canAttackFree, canBlock, canBlockFree, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { attackersBlockedBy } from "../reducer-combat.js";
-import { coutSupplementaireEnX, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
+import { coutSupplementaireEnX, fixerNombresDeCibles, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
 import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type TargetSpec } from "../effects-types.js";
 import { matchesPermanent } from "../effects-match.js";
@@ -260,6 +260,7 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
       // Même objet deux fois pour une même spécification développée : seulement si elle le permet (blessures réparties).
       // Emplacements « distincts » issus d'un même mot « target » (Aether Gale : « six target nonland permanents », 115.3) : jamais deux fois le même objet.
       if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && (specs[rangs[j]!] === spec || (spec.distinct && specs[rangs[j]!]!.distinct && specKey(specs[rangs[j]!]!) === specKey(spec))))) continue;
+      if (spec.differentControllers && picked.some((p, j) => specs[rangs[j]!]!.differentControllers && g.cards[p.id]?.controllerId === g.cards[t.id]?.controllerId)) continue;
       picked.push(placerCible(specs, i, picked.length, t));
       rangs.push(i);
       const go = rec(i + 1);
@@ -406,7 +407,7 @@ function stackChoices(ctx: Ctx): boolean {
   const waiting = stack.find((c) => c.ability?.needsTargets && (c.ability.targetChooser ?? c.controllerId) === playerId);
   if (waiting) {
     // Avec les cibles des modes choisis (Retreat to Kazandu, Grenzo).
-    const specs = abilityEffects(g, waiting)?.targets ?? [];
+    const specs = fixerNombresDeCibles(abilityEffects(g, waiting)?.targets ?? [], waiting.ability!.nombresDeCibles);
     for (const targets of targetSequences(ctx, expand(g, specs, playerId), playerId, waiting.instanceId)) {
       offer(ctx, { type: "chooseTargets", cardId: waiting.instanceId, targets });
     }

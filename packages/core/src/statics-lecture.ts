@@ -972,7 +972,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const text = (m[2] ?? m[4])!;
     const named = /^([A-Z][a-z]+) token$/.exec(text)?.[1];
     // Jetons prédéfinis (111.10, liste de `NAMED_TOKEN_RE`) ; un autre jeton se lit à la création (`parseToken`), sa forme est vérifiée ici.
-    const known = (n: string) => /^(?:Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard)$/.test(n);
+    const known = (n: string) => /^(?:Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard|Heartwood)$/.test(n);
     if ((of === "artifact" || known(of)) && (named ? known(named) : /^\d+\/\d+ .+ token(?: with .+)?$/.test(text))) return { kind: "tokenExtra", of, token: named ?? text, ...(named ? { named: true } : {}) };
   }
   // Chatterfang, Squirrel General : « If one or more tokens would be created under your control, those tokens plus that many 1/1 green Squirrel creature tokens are created instead. »
@@ -1057,6 +1057,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (/^(?:when|whenever|at) /i.test(inner) || parseStaticLine(inner)) return { kind: "transformEmblem", text: `${inner}.` };
   }
   if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "castExiledCounter", counter: m[1]!.toLowerCase(), snowAnyColor: !!m[2] };
+  if ((m = /^you may (play lands and )?cast (noncreature )?spells from among cards you exiled that have ([a-z]+) counters on them(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l)))
+    return { kind: "castExiledCounter", counter: m[3]!.toLowerCase(), snowAnyColor: false, exiledByYou: true, ...(m[1] ? { lands: true } : {}), ...(m[2] ? { nonCreature: true } : {}), ...(m[4] ? { anyColor: true } : {}) };
   if (/^during your turn, you may play cards exiled with ~\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, yourTurn: true, lifeForMv: true };
   // The Temporal Anchor, Theater of Horrors, Evendo Brushrazer : « During your turn[, if / as long as …], you may play [lands and cast spells from among] cards exiled with ~. »
   if ((m = /^during your turn, (?:(?:if|as long as) (.+?), )?you may play (?:lands and cast spells from among )?cards exiled with ~$/i.exec(l))) {

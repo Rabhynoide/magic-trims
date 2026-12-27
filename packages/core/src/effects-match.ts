@@ -183,7 +183,7 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   }
   if (filter.objets) {
     const { objets, ...autres } = filter;
-    filter = { ...autres, ids: objets.flatMap((o) => (o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+    filter = { ...autres, ids: objets.flatMap((o) => (o === "choisis" ? undefined : o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
   }
   // Tombstone Stairwell : les jetons que la source de la capacité a créés (la source peut avoir quitté le champ de bataille : son identifiant reste).
   if (filter.createdWithSource) {
@@ -430,6 +430,17 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
   return null;
 }
 
+/**
+ * 608.2b : la légalité de chaque cible (dans l'ordre de `choisies`) quand le sort ou la capacité commence à se résoudre. Deux cibles encore légales
+ * « controlled by different players » passées sous le contrôle d'un même joueur deviennent toutes les deux illégales.
+ */
+export function legaliteDesCibles(g: GameState, specs: TargetSpec[], choisies: Target[], casterId: PlayerId, sourceId: string): boolean[] {
+  const legal = choisies.map((t, i) => isLegalTarget(g, specAt(specs, rangCible(choisies, i))!, t, casterId, sourceId));
+  const controleur = (i: number) => (legal[i] && specAt(specs, rangCible(choisies, i))?.differentControllers ? g.cards[choisies[i]!.id]?.controllerId : undefined);
+  const de = choisies.map((_, i) => controleur(i));
+  return legal.map((ok, i) => ok && (de[i] === undefined || de.every((p, j) => j === i || p !== de[i])));
+}
+
 /** Les cibles d'un même sort ou capacité forment-elles un ensemble valable ? Pas de doublon (115.3), et les cartes de cimetière dans le même cimetière si la cible l'exige (« from a single graveyard », « from their graveyard »). `null` si tout va bien. */
 export function targetSetError(g: GameState, specs: TargetSpec[], targets: Target[], x?: number): string | null {
   const dup = duplicateTargetError(specs, targets);
@@ -460,6 +471,8 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   if (new Set(valeurs).size < valeurs.length) return "Les cartes visées doivent avoir des valeurs de mana différentes.";
   const noms = cartes((s) => s.differentNames).map((d) => d.name);
   if (new Set(noms).size < noms.length) return "Les cartes visées doivent avoir des noms différents.";
+  const controleurs = targets.flatMap((t, i) => (specOf(i)?.differentControllers && t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []));
+  if (new Set(controleurs).size < controleurs.length) return "Les cibles doivent être contrôlées par des joueurs différents.";
   // Un même type commun à toutes les cibles (un permanent : ses types actuels ; une carte : ses types imprimés).
   const listes = targets
     .filter((t, i) => t.kind === "card" && specOf(i)?.shareCreatureType)
@@ -576,11 +589,13 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
     // Thrun : pas ciblé par un sort ou une capacité d'un adversaire qui n'est pas de la couleur permise (un objet incolore n'est pas de cette couleur).
     if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId) && staticsOfKind(g, card, "targetOnlyByColor").some((s) => !colorsOf(g, srcPerm).includes(s.color as never))) return false;
+    // Tam, Mindful First-Year : « hexproof from each of its colors » : les couleurs que la créature a maintenant.
     // Veil of Summer : « hexproof from blue » : pas ciblé par un sort ou une capacité bleu(e) d'un adversaire.
     if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
       const names: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
       const kws = grantedTo(g, card).keywords;
-      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`))) return false;
+      const siennes = kws.includes("hexproof from each of its colors") ? colorsOf(g, card) : [];
+      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`) || siennes.includes(c))) return false;
     }
     return true;
   }
@@ -776,7 +791,7 @@ export function modesCost(effects: SpellEffects | null | undefined, chosen: numb
   return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate + entwine;
 }
 
-const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "creature", "source"];
+const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf", "first", "from", "to", "targetsFrom", "onlyTargetsFrom", "creature", "source"];
 
 /** Change les numéros de cible d'un effet par `f`. */
 function mapTargets<T>(value: T, f: (i: number) => number): T {

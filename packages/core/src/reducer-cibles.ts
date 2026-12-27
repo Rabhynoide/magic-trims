@@ -2,7 +2,7 @@ import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
 import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
-import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, expandTargetSpecs, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { auraTarget, thresholdValue, isLegalTarget, matchesPermanent, targetSetError, legaliteDesCibles, expandTargetSpecs, fixerNombresDeCibles, specAt, rangCible, rangerCibles, rangsValides, remplacerCible, ciblesParRang, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { siTient } from "./triggers-si.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown, staticsOfKind } from "./statics.js";
@@ -191,7 +191,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     editCardOf(g, onceSource).usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
     ability.onceClaimed = true;
   }
-  const { targets, legal: legales } = ciblesParRang(choisies, choisies.map((t, i) => isLegalTarget(g, specAt(effects.targets, rangCible(choisies, i))!, t, card.controllerId, card.instanceId)), effects.targets);
+  const { targets, legal: legales } = ciblesParRang(choisies, legaliteDesCibles(g, effects.targets, choisies, card.controllerId, card.instanceId), effects.targets);
   // 608.2b : la légalité des cibles se vérifie une fois, au début ; une résolution qui reprend après un choix garde ce résultat.
   const legal = reprise?.legal ?? legales;
   if (!reprise && targets.length > 0 && legal.every((ok) => !ok) && !effects.resolvesIfTargetIllegal) {
@@ -317,20 +317,40 @@ export function splitSecondSpell(g: GameState): string | undefined {
 /** Emplacements dont le nombre de cibles est fixé quand la capacité déclenchée va sur la pile (`kickedTargetSpecs`). */
 export const nombreFixeSurLaPile = (s: TargetSpec): boolean => !!(s.maxKicks || s.maxEventAmount || s.maxX || s.maxOf !== undefined);
 
+/** Le nombre de cibles de chaque spécification « X target … », « up to X target …, where X is Q » d'une capacité mise sur la pile. */
+function nombresDeCibles(g: GameState, specs: TargetSpec[], instance: CardInstance, eventAmount: number): Record<number, number> {
+  const nombres: Record<number, number> = {};
+  specs.forEach((s, i) => {
+    if (s.maxX || s.maxOf !== undefined) nombres[i] = Math.max(0, thresholdValue(g, s.maxOf ?? "X", instance.controllerId, instance.instanceId, instance.xValue, eventAmount));
+  });
+  return nombres;
+}
+
+/** 115.3, 603.3d : y a-t-il assez d'objets différents pour les emplacements obligatoires « distincts » (« tap X target creatures » avec X = 2 et une seule créature : non) ? */
+function assezDeCiblesDistinctes(specs: TargetSpec[], choix: Target[][], obligatoires: number[]): boolean {
+  const dernier = Math.max(-1, ...obligatoires.filter((i) => specs[i]!.distinct));
+  const prises = new Map<string, number>();
+  const placer = (i: number, vus: Set<string>): boolean => {
+    for (const t of choix[i]!) {
+      const cle = `${t.kind}:${t.id}`;
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      const occupant = prises.get(cle);
+      if (occupant !== undefined && !placer(occupant, vus)) continue;
+      prises.set(cle, i);
+      return true;
+    }
+    return false;
+  };
+  return obligatoires.filter((i) => i <= dernier).every((i) => placer(i, new Set()));
+}
+
 /** Marshal's Anthem : les cibles « up to X, where X is the number of times ~ was kicked » (aucune quand X = 0). */
 export function kickedTargetSpecs(g: GameState, sourceId: CardInstanceId, specs: TargetSpec[], eventAmount = 0, instance?: CardInstance): TargetSpec[] {
   // Capacité déclenchée, « up to X target …, where X is Q » (Rot Hulk) ou X du sort (Lost in the Maze, 107.3m) : le nombre est fixé en la mettant
   // sur la pile (603.3d) ; « X target … » (exactement X) : autant d'emplacements obligatoires, la capacité est retirée s'il manque des cibles.
   if (instance && specs.some((s) => s.maxX || s.maxOf !== undefined)) {
-    specs = specs.flatMap((s) => {
-      if (!s.maxX && s.maxOf === undefined) return [s];
-      const n = Math.max(0, thresholdValue(g, s.maxOf ?? "X", instance.controllerId, instance.instanceId, instance.xValue, eventAmount));
-      const { maxX: _x, maxOf: _o, exactX, ...spec } = s;
-      if (n === 0) return [];
-      if (!exactX) return [{ ...spec, max: n }];
-      const { anyNumber: _a, ...une } = spec;
-      return Array.from({ length: n }, () => ({ ...une, distinct: true }));
-    });
+    specs = fixerNombresDeCibles(specs, nombresDeCibles(g, specs, instance, eventAmount));
   }
   if (specs.some((s) => s.maxEventAmount)) specs = eventAmount > 0 ? specs.map((s) => (s.maxEventAmount ? { ...s, max: eventAmount } : s)) : specs.filter((s) => !s.maxEventAmount);
   if (!specs.some((s) => s.maxKicks)) return specs;
@@ -347,6 +367,7 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
     return true;
   }
   // Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked » (X fixé maintenant ; 0 : aucune cible).
+  const nombres = specs.some((s) => s.maxX || s.maxOf !== undefined) ? nombresDeCibles(g, specs, instance, ability.eventAmount ?? 0) : undefined;
   if (specs.some(nombreFixeSurLaPile)) {
     specs = kickedTargetSpecs(g, ability.sourceId, specs, ability.eventAmount ?? 0, instance);
     if (specs.length === 0) {
@@ -367,7 +388,7 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
   }
   const required = obligatoires(specs);
   const optional = specs.map((_, i) => i).filter((i) => !required.includes(i));
-  if (required.some((i) => choices[i]!.length === 0) || !exchangePairLegal(g, effects, (i) => choices[i] ?? [])) {
+  if (required.some((i) => choices[i]!.length === 0) || !assezDeCiblesDistinctes(specs, choices, required) || !exchangePairLegal(g, effects, (i) => choices[i] ?? [])) {
     g.stack = g.stack.filter((id) => id !== instance.instanceId);
     delete g.cards[instance.instanceId];
     return false;
@@ -379,6 +400,7 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
   else {
     instance.targets = [];
     ability.needsTargets = true;
+    if (nombres) ability.nombresDeCibles = nombres;
   }
   emitTargeted(g, instance);
   return true;

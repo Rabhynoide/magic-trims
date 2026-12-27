@@ -66,6 +66,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Temple of Power : « red sources you controlled dealt 4 or more noncombat damage this turn ».
   if ((m = /^(white|blue|black|red|green) sources you controlled dealt (\d+) or more noncombat damage this turn$/i.exec(t))) return { kind: "player", whose: "you", stat: "colorNoncombatDamageThisTurn", color: ({ white: "W", blue: "U", black: "B", red: "R", green: "G" } as Record<string, string>)[m[1]!.toLowerCase()]!, min: parseInt(m[2]!, 10) };
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
+  // Sidequest: Play Blitzball : « a player was dealt 6 or more combat damage this turn ».
+  if ((m = /^(a player|an opponent) (?:was|has been) dealt (\w+) or more combat damage this turn$/i.exec(t)) && numberOf(m[2]!) !== undefined) return { kind: "player", whose: /^a /i.test(m[1]!) ? "someone" : "opponent", stat: "combatDamageTakenThisTurn", min: numberOf(m[2]!)! };
   if ((m = /^an opponent (?:was|has been) dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   // Goblin Cohort, Silburlind Snapper : « you've cast a creature spell this turn », « … a noncreature spell this turn ».
   if ((m = /^you(?:'ve| have) cast an? ((?:non)?creature|artifact|enchantment|instant|sorcery|historic) spell this turn$/i.exec(t))) {
@@ -435,6 +437,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         if (cond.stat === "colorNoncombatDamageThisTurn") return p.noncombatDamageByColor?.turn === g.turn.number ? (p.noncombatDamageByColor.byColor[cond.color ?? ""] ?? 0) : 0;
+        if (cond.stat === "combatDamageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? (p.damageTakenThisTurn.combat ?? 0) : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
         if (cond.stat === "drewLastTurn") return (p.drawTurns ?? []).includes(g.turn.number - 1) ? 1 : 0;
         if (cond.stat === "cardsToGraveyardThisTurn") return p.cardsToGraveyardThisTurn?.turn === g.turn.number ? p.cardsToGraveyardThisTurn.count : 0;

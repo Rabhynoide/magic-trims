@@ -692,7 +692,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "attachFoundToChosen": {
       // L'Équipement mis sur le champ de bataille par la recherche juste avant (`lastObjects`).
-      const found = state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).find((x) => x && x.zone === "battlefield") : undefined;
+      const found = effect.soi ? (self?.zone === "battlefield" ? self : undefined) : state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).find((x) => x && x.zone === "battlefield") : undefined;
       const host = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
       if (found && host && host.controllerId === caster.id) attachByEffect(g, found, { kind: "card", card: host });
       break;

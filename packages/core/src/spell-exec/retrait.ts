@@ -285,13 +285,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "bounce": {
       if (effect.type === "bounce" && effect.fromIndex) {
         // Une cible par adversaire : chacune encore légale retourne dans la main de son propriétaire.
-        for (const i of rangsDepuis(targets, effect.target)) {
-          const c = card(i);
-          if (!c || c.zone !== "battlefield") continue;
-          const name = cardName(g, c);
-          moveCardTo(g, c.instanceId, "hand", "top");
-          log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
-        }
+        withZoneBatch(g, () => {
+          for (const i of rangsDepuis(targets, effect.target)) {
+            const c = card(i);
+            if (!c || c.zone !== "battlefield") continue;
+            const name = cardName(g, c);
+            moveCardTo(g, c.instanceId, "hand", "top");
+            log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);
+          }
+        });
         break;
       }
       const c = card(effect.target);
@@ -1005,6 +1007,16 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "sacrificeKeep": {
+      if (effect.bounce) {
+        const ordre = sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source);
+        const kept = new Set(ordre.flatMap(({ seat }) => effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? [])));
+        const partants = ordre.flatMap(({ player: p }) => p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId)));
+        withZoneBatch(g, () => {
+          for (const c of partants) moveCardTo(g, c.instanceId, "hand", "top");
+        });
+        if (partants.length > 0) log(g, null, `${partants.map((c) => cardName(g, liveCard(g, c))).join(", ")} ${partants.length > 1 ? "retournent" : "retourne"} dans la main de ${partants.length > 1 ? "leur" : "son"} propriétaire.`);
+        break;
+      }
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
         const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
@@ -1053,7 +1065,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const owner = effect.type === "counterAll" && effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       const list =
         effect.type === "counterTarget"
-          ? (effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield")
+          ? (effect.each ? rangsDepuis(targets, effect.target).map((i) => card(i)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && (!effect.parmi || matchesPermanent(g, c, effect.parmi, caster.id)))
           : effect.player !== undefined
             ? owner
               ? allMatching(effect.filter).filter((c) => c.controllerId === owner.id)

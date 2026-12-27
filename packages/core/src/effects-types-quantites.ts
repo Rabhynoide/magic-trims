@@ -162,6 +162,10 @@ export type Quantity =
   | { excessDamage: true }
   /** Madcap Experiment : « the number of cards revealed this way » (`revealUntil`). */
   | { revealedCount: true }
+  /** Spry and Mighty : « the difference between the chosen creatures' powers », fixée quand elles sont choisies (608.2h). */
+  | { ecartForceChoisis: true }
+  /** Consuming Tide : « each opponent who has more cards in hand than you ». */
+  | { opponentsMoreCards: true }
   /** Skullmulcher : « for each creature it devoured » (702.82b) ; Voracious Dragon : « the number of Goblins it devoured » (`devoured` : le type voulu, ou ""). */
   | { devoured: string }
   /** Porcuparrot : « the number of times this creature has mutated » (702.140). */

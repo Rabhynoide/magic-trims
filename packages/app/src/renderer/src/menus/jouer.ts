@@ -1,6 +1,6 @@
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
+import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -26,8 +26,8 @@ export async function chooseManaSources(view: GameView, title: string, action: G
 }
 
 /** Les cartes à désigner pour une partie d'un coût alternatif composé : dans la main, le cimetière ou parmi ses permanents. */
-function altPartSpec(part: AltPart): Parameters<typeof ui.chooseCards>[2] {
-  const label = `${libelleAltPart(part)} (coût alternatif)`;
+function altPartSpec(part: AltPart, quoi = "coût alternatif"): Parameters<typeof ui.chooseCards>[2] {
+  const label = `${libelleAltPart(part)} (${quoi})`;
   switch (part.kind) {
     case "exileHand":
     case "discard":
@@ -209,7 +209,11 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
     entries.push({ face: undefined, name: data.name, oracleName: data.name, typeLine: faces[0]!.typeLine ?? data.typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), fuse: true });
   }
   // Les dos des cartes à transformer ne se lancent pas : seulement les faces avec un coût, ou des terrains.
+  // Haldan : « cast noncreature spells from among cards you exiled » : pas les faces de créature.
+  const enExil = stateFromView(view).cards[id];
+  const sansCreature = enExil?.zone === "exile" && !!enExil.castPermission?.nonCreature;
   return entries
+    .filter((f) => !sansCreature || !/\bCreature\b/.test(f.typeLine))
     .filter((f, i) => i === 0 || f.manaCost || /\bLand\b/.test(f.typeLine))
     .filter((f) => onlyFace === undefined || (f.face ?? 0) === onlyFace)
     .flatMap((f): MenuItem[] => {
@@ -288,6 +292,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const faceData = faces ? faces[f.face ?? 0] : data;
           // Raccord (splice onto Arcane) : les cartes de la main dont le texte s'ajoute au sort.
           const splice: string[] = [];
+          // Un raccord payé en cartes (Veil of Secrecy) : les cartes désignées, envoyées à la fin de `altPay`.
+          const splicePay: string[] = [];
           let spellText = f.fuse
             ? faces!.map((h) => (h.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(h.name, data.name)).join("\n")
             : (faceData?.oracleText ?? data.oracleText);
@@ -297,7 +303,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               const d = c.instanceId && c.instanceId !== id ? cardData(view, c) : undefined;
               const cost = spliceCost(d);
               if (!d || !cost || !c.instanceId) continue;
-              if (!confirm(`Raccorder ${cardName(view, c)} (${cost}) à ${f.name} ?`)) continue;
+              if (!confirm(`Raccorder ${cardName(view, c)} (${libelleRaccord(cost)}) à ${f.name} ?`)) continue;
+              for (const part of cost.parts) {
+                const n = altPartChoix(part);
+                if (n === 0) continue;
+                const chosen = await ui.chooseCards(cardName(view, c), id, altPartSpec(part, "raccord"), n, n);
+                if (!chosen) return;
+                splicePay.push(...chosen);
+              }
               splice.push(c.instanceId);
               spellText += "\n" + d.oracleText.split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(d.name, f.oracleName);
             }
@@ -592,7 +605,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(tapCost ? { tapCost } : {}),
             ...(extraCosts.length > 0 ? { extraCosts } : {}),
             ...(altTap.length > 0 ? { altTap } : {}),
-            ...(altPay.length > 0 ? { altPay } : {}),
+            ...(altPay.length + splicePay.length > 0 ? { altPay: [...altPay, ...splicePay] } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(castAlt ? { castAlt } : {}),

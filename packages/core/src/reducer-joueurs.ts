@@ -344,9 +344,10 @@ export function exileCounterPermissions(g: GameState): void {
       if (st.kind !== "castExiledCounter") continue;
       const me = src.controllerId;
       for (const c of Object.values(g.cards)) {
-        if (c.zone !== "exile" || c.faceDown || (c.counters[st.counter] ?? 0) <= 0 || c.ownerId === me || areTeammates(g, c.ownerId, me)) continue;
-        if (c.castPermission && exilePermissionHolds(g, c)) continue;
-        editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: cardName(g, src), caster: me, whileOnBattlefield: src.instanceId, ...(st.snowAnyColor ? { snowAnyColor: true } : {}) };
+        if (c.zone !== "exile" || c.faceDown || (c.counters[st.counter] ?? 0) <= 0 || (st.exiledByYou ? c.exiledBy !== me : c.ownerId === me || areTeammates(g, c.ownerId, me))) continue;
+        // Une permission de cette même source se met à jour si son contrôleur a changé.
+        if (c.castPermission && exilePermissionHolds(g, c) && !(c.castPermission.whileOnBattlefield === src.instanceId && c.castPermission.caster !== me)) continue;
+        editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: cardName(g, src), caster: me, whileOnBattlefield: src.instanceId, ...(st.snowAnyColor ? { snowAnyColor: true } : {}), ...(st.lands ? { lands: true } : {}), ...(st.nonCreature ? { nonCreature: true } : {}), ...(st.anyColor ? { anyColor: true } : {}) };
       }
     }
   }

@@ -210,7 +210,9 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
   }
   if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && eachOfThem(result.effects).length > 0) {
     // Succumb to the Cold, Donatello : « Tap one or two target creatures. Put a stun counter on each of them. » : une pose par cible de la phrase précédente.
-    for (const t of eachOfThem(result.effects)) result.effects.push({ type: "counterTarget", target: t, kind: counterKind(m[2]!), count: amount(m[1]!) as number });
+    // Last Night Together : « Untap them. Put two +1/+1 counters on each of them. » : la phrase précédente vaut déjà pour toutes les cibles à partir de la sienne.
+    const dernier = result.effects.at(-1) as { each?: boolean; fromIndex?: boolean };
+    for (const t of eachOfThem(result.effects)) result.effects.push({ type: "counterTarget", target: t, kind: counterKind(m[2]!), count: amount(m[1]!) as number, ...(dernier.each || dernier.fromIndex ? { each: true } : {}) });
     return true;
   }
   if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on (?:up to ${NUM} )?(other |another )?target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[5]!) && typeof amount(m[1]!) === "number") {
