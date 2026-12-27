@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Haldan & Pako à 100 % automatique** : 18 cartes de plus gérées (Haldan, Run Away Together, Tam, Spry and Mighty, Consuming Tide, Dire-Strain Rampage, Lost in the Maze, Waltz of Rage…), et 35 autres cartes au passage (changements de couleur, raccord payé en cartes, jetons Heartwood). Pako met bien ses marqueurs « fetch » sur les cartes exilées, et une capacité qui vise « X créatures » demande exactement X cibles. Moteur 277 (PR 1053).
 - Deck Kaalia of the Vast V2 : 8 cartes gérées à 100 %, 14 cartes Commander « full » en plus (moteur 276) (PR 1052)
 - **Bots Difficile et Expert : même jugement des cartes que le niveau Moyen** : ils tiennent compte de ce que rapportent les capacités (pioche, mana, suppression, effets répétés). Leur force mesurée reste la même (50,5 % contre l'ancienne version). Moteur 276 (PR 1051).
 - Deck Atraxa, Planeswalker : 9 cartes gérées à 100 %, 10 cartes Commander « full » en plus (moteur 275) (PR 1050)
