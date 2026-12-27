@@ -1,3 +1,4 @@
+import { useAttendus } from "./attendus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
 import { isArchenemy, playableIds, MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
@@ -66,6 +67,7 @@ export function PlayerArea(props: {
   const topImg = topKnown ? cardImage(view, topKnown, "small") : null;
   const active = sameSide(view, view.turn.activePlayerId, playerId);
   const priority = hasPriority(view, playerId);
+  const attendu = useAttendus(view).includes(playerId);
   const eliminated = view.outcome.eliminated[playerId];
   // Cartes en main que le serveur nous montre : coéquipier du Géant à deux têtes, main révélée par un effet.
   const mainVisible = p.zones.hand.some((c) => !c.hidden);
@@ -185,6 +187,11 @@ export function PlayerArea(props: {
           </button>
         )}
         {priority && <span className="badge badge-priority">priorité</span>}
+        {attendu && !priority && !absent && (
+          <span className="badge badge-priority" title="La table attend une décision de ce joueur." data-testid="joueur-attendu">
+            attendu
+          </span>
+        )}
         {view.turnControl?.controlledId === playerId && (
           <span className="badge badge-warn" title="Un effet comme Mindslaver : le contrôleur prend toutes les décisions de ce joueur pendant ce tour, avec ses cartes et ses ressources.">
             tour contrôlé par {view.players[view.turnControl.controllerId]?.name ?? "un joueur"}

@@ -310,6 +310,15 @@ test("table en ligne à trois : joueur déconnecté signalé, vote, abandon, pui
     // Même commandant partout : le nom du joueur les distingue.
     await expect(page.getByTestId("blessures-commandant").filter({ hasText: "(Bruno)" }).first()).toBeVisible();
     await expect(page.getByTestId("joueur-deconnecte")).toHaveCount(0);
+    // Sans chrono : la table dit qui elle attend après deux secondes, sauf à ce joueur lui-même.
+    const aQui = (await page.getByTestId("turn-band").textContent())!;
+    const attendu = ["Bruno", "Chloé"].find((n) => aQui.includes(n));
+    await page.waitForTimeout(2_500);
+    if (attendu) {
+      await expect(page.locator(".player-header", { hasText: attendu }).getByTestId("joueur-attendu")).toBeVisible();
+      await expect(page.getByTestId("touche-1")).toContainText(`Attend ${attendu}`);
+    } else await expect(page.getByTestId("joueur-attendu")).toHaveCount(0);
+    await page.screenshot({ path: join(CAPTURES, "39-joueur-attendu.png") });
     joueurs["Chloé"]!.close();
     await expect(page.locator(".player-header", { hasText: "Chloé" }).getByTestId("joueur-deconnecte")).toBeVisible();
     const vote = page.getByTestId("vote-deconnexion");
