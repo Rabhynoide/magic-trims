@@ -170,8 +170,18 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell. »
-  if ((m = /^when you next cast an? (instant or sorcery) spell this turn, copy that spell$/i.exec(s))) {
-    result.effects.push({ type: "delayedCopyCast", types: ["instant", "sorcery"] });
+  // Dual Strike, Gadwick's First Duel : « … spell with mana value 4 or less … » ; Twinferno : « When you cast your next … » ; Complete the Circuit : « copy that spell twice » ;
+  // Jeong Jeong : « When you next cast a Lesson spell this turn, copy it » ; Flamehold Grappler, Sea Gate Stormcaller : « copy the next spell you cast this turn when you cast it ».
+  const COPIE_PROCHAIN = /^(?:when you (?:next cast an?|cast your next) (instant or sorcery|[a-z]+|[A-Z][a-z]+) spell(?: with mana value (\d+) or less)? this turn, copy (?:that spell|it)( twice)?(, and you may choose new targets for the cop(?:y|ies)| and you may choose new targets for the cop(?:y|ies))?|copy the next (instant or sorcery |)spell(?: with mana value (\d+) or less)? you cast this turn when you cast it)$/i;
+  if ((m = COPIE_PROCHAIN.exec(s))) {
+    const type = (m[1] ?? m[5] ?? "").trim();
+    const types = type ? type.toLowerCase() === "instant or sorcery" ? ["instant", "sorcery"] : [type.toLowerCase() === "instant" || type.toLowerCase() === "sorcery" || /^(?:creature|artifact|enchantment|planeswalker|land)$/i.test(type) ? type.toLowerCase() : type.charAt(0).toUpperCase() + type.slice(1).toLowerCase()] : [];
+    const mv = m[2] ?? m[6];
+    // Sea Gate Stormcaller : « If this creature was kicked, copy that spell twice instead. » (le nombre de copies dépend du kicker de la source).
+    const kickee = /^if (?:this creature|~|it) was kicked, copy that spell twice instead$/i;
+    const siKick = kickee.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    if (siKick) followUps.push(kickee);
+    result.effects.push({ type: "delayedCopyCast", types, ...(mv ? { maxMv: parseInt(mv, 10) } : {}), ...(m[3] ? { times: 2 } : {}), ...(m[4] ? { newTargets: true } : {}), ...(siKick ? { timesKicked: 2 } : {}) });
     return true;
   }
   if (NOUVELLES_CIBLES_SUITE.test(s) && prev?.type === "delayedCopyCast") {

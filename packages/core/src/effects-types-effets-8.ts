@@ -145,7 +145,7 @@ export type EffectPart8 =
   | { type: "biteController"; a: number }
   /** Special Move : « Then sacrifice it. » après une morsure : la créature ciblée, si on la contrôle encore (701.21a). */
   | { type: "sacrificeTarget"; target: number }
-  | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number }
+  | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number; /** Sea Gate Stormcaller : « If this creature was kicked, copy that spell twice instead » (nombre de copies si la source a été kickée). */ timesKicked?: number }
   /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
   | { type: "forceBlock"; target: number; /** Fighter Class : « blocks it this combat if able » : l'attaquant est la créature de l'événement (et non la source). */ attackerIsEvent?: boolean }
   /**
@@ -251,7 +251,7 @@ export type EffectPart8 =
   | { type: "copyAllOnStack"; abilities: boolean; newTargets?: boolean }
   | { type: "copyStackSpell"; target: number; times: number; newTargets?: boolean }
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
-  | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
+  | { type: "delayedCopyCast"; /** Types (minuscules) ou sous-type (« Lesson ») du sort ; vide = tout sort (Flamehold Grappler). */ types: string[]; newTargets?: boolean; /** Dual Strike : « with mana value 4 or less ». */ maxMv?: number; /** Complete the Circuit : « copy that spell twice ». */ times?: number; /** Sea Gate Stormcaller : « If this creature was kicked, copy that spell twice instead » (nombre de copies si la source a été kickée). */ timesKicked?: number }
   /** Idris (Empreinte) : « exile another artifact you control until ~ leaves the battlefield » (choisi à la résolution, sans cible). */
   | { type: "exileChosenOwn"; filter: PermanentFilter; another?: boolean; untilLeaves?: boolean; /** Abdel Adrian : « exile any number of other nonland permanents you control » (`"any"`) ou « up to N » : de 0 à N permanents au lieu d'un seul obligatoire. */ upTo?: number | "any" }
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */

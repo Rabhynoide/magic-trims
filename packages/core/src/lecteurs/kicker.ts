@@ -31,6 +31,13 @@ export function lireKicker(c: Lecture): boolean {
     const instead = /^instead,? (.+)$/i.exec(s) ?? (/would die this turn, exile it instead$/i.test(s) ? null : /^(.+) instead$/i.exec(s));
     if (instead) {
       s = instead[1]!;
+      // Sea Gate Stormcaller : « copy that spell twice instead » complète la copie retardée (`timesKicked`), ce n'est pas une copie immédiate.
+      const copieRetardee = result.effects.at(-1);
+      if (/^copy that spell twice$/i.test(s) && copieRetardee?.type === "delayedCopyCast") {
+        copieRetardee.timesKicked = 2;
+        c.pendingKicked = null;
+        return true;
+      }
       // « …, then shuffle. » forme sa propre phrase : remonter à la phrase d'avant (Grow from the Ashes).
       const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;
       for (const e of result.effects.slice(from, c.sentenceStart)) e.ifKicked = false;

@@ -415,9 +415,10 @@ export function flushTriggers(g: GameState): boolean {
         return;
       }
       if (d.step === "cast") {
-        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (!d.castTypes || d.castTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine))) && (!d.castFromHand || !!g.cards[e.cardId]?.castFromHand));
         const src = delayedSource(g, d);
         const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
+        // Dual Strike : « with mana value 4 or less » : seul un sort qui correspond consomme la capacité retardée (603.7).
+        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (!d.castTypes || d.castTypes.length === 0 || d.castTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine))) && (!d.castFromHand || !!g.cards[e.cardId]?.castFromHand) && (!d.verifierCondition || !trigger || conditionMatches(g, trigger.condition, e, { instanceId: d.sourceId, controllerId: d.controllerId })));
         if (casts.length === 0) return;
         // Glimpse of Nature : « Whenever you cast … this turn » se répète jusqu'à la fin du tour ; Galvanic Iteration ne sert qu'une fois.
         if (!d.repeat) fired.add(i);

@@ -1,0 +1,2403 @@
+{
+ "lot": "copies-1",
+ "titre": "Copies et clones, lot 1",
+ "moteur": 283,
+ "cartes": [
+  {
+   "carte": {
+    "id": "7114ef87-53ff-43e9-864c-9faa455d86ef",
+    "oracleId": "ec8e310f-e871-498f-8d80-c3617c5e1433",
+    "name": "Absorbing Man",
+    "manaCost": "{1}{G}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Villain",
+    "oracleText": "Vigilance\nAt the beginning of your first main phase, until your next turn, Absorbing Man becomes a copy of up to one target artifact, non-Aura enchantment, or land, except his name is Absorbing Man, he's a legendary 4/4 Human Villain creature in addition to his other types, and he has vigilance.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Vigilance"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "199",
+    "artist": "Nathaniel Himawan",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your first main phase, until your next turn, Absorbing Man becomes a copy of up to one target artifact, non-Aura enchantment, or land, except his name is Absorbing Man, he's a legendary 4/4 Human Villain creature in addition to his other types, and he has vigilance.",
+       "condition": {
+        "on": "step",
+        "step": "main1",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "artefact ou enchantement ou terrain",
+          "permanent": {
+           "types": [
+            "artifact",
+            "enchantment",
+            "land"
+           ],
+           "notTypes": [],
+           "anyOf": [
+            {
+             "types": [
+              "artifact"
+             ],
+             "notTypes": []
+            },
+            {
+             "types": [
+              "enchantment"
+             ],
+             "notTypes": [],
+             "notSubtype": "Aura"
+            },
+            {
+             "types": [
+              "land"
+             ],
+             "notTypes": []
+            }
+           ]
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "target": 0,
+          "except": {
+           "power": "4",
+           "toughness": "4",
+           "legendary": true,
+           "types": [
+            "Creature"
+           ],
+           "subtypes": [
+            "Human",
+            "Villain"
+           ],
+           "keywords": [
+            "vigilance"
+           ],
+           "name": "~"
+          },
+          "duration": "untilYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "654a1564-0356-44ad-b1ab-8c1a556fc244",
+    "oracleId": "a6657fcf-f08c-4b03-8ec8-cb0b194eb553",
+    "name": "Adaptive Training Post",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "Whenever you cast an instant or sorcery spell, if this artifact has fewer than three charge counters on it, put a charge counter on it.\nRemove three charge counters from this artifact: When you next cast an instant or sorcery spell this turn, copy it and you may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "18",
+    "artist": "Ben Maier",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell, if this artifact has fewer than three charge counters on it, put a charge counter on it.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "charge",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "si": [
+        {
+         "de": "etat",
+         "cond": {
+          "kind": "selfCounters",
+          "counter": "charge",
+          "max": 2
+         }
+        }
+       ]
+      }
+     ],
+     "activated": [
+      {
+       "text": "Remove three charge counters from this artifact: When you next cast an instant or sorcery spell this turn, copy it and you may choose new targets for the copy.",
+       "costText": "Remove three charge counters from ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "removeCounter": {
+         "kind": "charge",
+         "count": 3
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b80e8fe0-eccb-4268-a6ce-1365c68e6b13",
+    "oracleId": "76da2150-34b9-4483-99df-131e1c5468d5",
+    "name": "Assassin's Blade",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Cast this spell only during the declare attackers step and only if you've been attacked this step.\nDestroy target nonblack attacking creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "por",
+    "collectorNumber": "80",
+    "artist": "John Matson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature non-noire attaquant(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "attacking",
+        "notColors": [
+         "B"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "eec3b06b-d8c5-459c-aae5-3e51059cfdf1",
+    "oracleId": "7e93ea61-bc16-4d22-a5e5-e6ba0f7ae14f",
+    "name": "Cemetery Puca",
+    "manaCost": "{1}{U/B}{U/B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Shapeshifter",
+    "oracleText": "Whenever a creature dies, you may pay {1}. If you do, this creature becomes a copy of that creature, except it has this ability.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "158",
+    "artist": "Omar Rayyan",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature dies, you may pay {1}. If you do, this creature becomes a copy of that creature, except it has this ability.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "deEvenement": true,
+          "except": {
+           "thisAbility": true
+          },
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{1}"
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a77d91f7-f7c9-47e4-b5c5-46c921335e42",
+    "oracleId": "cfb41a2b-4d8b-47e3-a074-95a1bd502227",
+    "name": "Cephalid Facetaker",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Octopus Rogue",
+    "oracleText": "This creature can't be blocked.\nAt the beginning of combat on your turn, you may have this creature become a copy of another target creature until end of turn, except it's 1/4 and has \"This creature can't be blocked.\"",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "23",
+    "artist": "Uriah Voth",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, you may have this creature become a copy of another target creature until end of turn, except it's 1/4 and has \"This creature can't be blocked.\"",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "target": 0,
+          "except": {
+           "power": "1",
+           "toughness": "4",
+           "abilities": [
+            "this permanent can't be blocked."
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "cantBeBlocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c0516453-3e6a-4b7f-8df6-72a6e207169a",
+    "oracleId": "d4ec0df9-a4a3-48cf-a0aa-b1aea5c49142",
+    "name": "Clever Impersonator",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Shapeshifter",
+    "oracleText": "You may have this creature enter as a copy of any nonland permanent on the battlefield.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c19",
+    "collectorNumber": "82",
+    "artist": "Slawomir Maniak",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enterAsCopy",
+       "yours": false,
+       "keepOthers": false,
+       "filter": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cdf5de96-9418-48f1-a18e-01a0108c4f97",
+    "oracleId": "402506fa-6bd5-4814-8353-90c148dd576c",
+    "name": "Complete the Circuit",
+    "manaCost": "{5}{U}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nYou may cast sorcery spells this turn as though they had flash.\nWhen you next cast an instant or sorcery spell this turn, copy that spell twice. You may choose new targets for the copies.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Convoke"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "52",
+    "artist": "Eelis Kyttanen",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "flashGrant",
+       "classes": [
+        {
+         "colors": [],
+         "types": [
+          "sorcery"
+         ],
+         "notTypes": []
+        }
+       ],
+       "next": false
+      },
+      {
+       "type": "delayedCopyCast",
+       "types": [
+        "instant",
+        "sorcery"
+       ],
+       "times": 2,
+       "newTargets": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "61c8b201-1e40-4c52-8fe9-b7fa3562062a",
+    "oracleId": "1916f120-4418-404a-aed5-b95ebf60d3a3",
+    "name": "Dimir Doppelganger",
+    "manaCost": "{1}{U}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Shapeshifter",
+    "oracleText": "{1}{U}{B}: Exile target creature card from a graveyard. This creature becomes a copy of that card, except it has this ability.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "186",
+    "artist": "Jim Murray",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{U}{B}: Exile target creature card from a graveyard. This creature becomes a copy of that card, except it has this ability.",
+       "costText": "{1}{U}{B}",
+       "cost": {
+        "mana": "{1}{U}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature d'un cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "any"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "exileGraveyardCard",
+          "target": 0
+         },
+         {
+          "type": "becomeCopy",
+          "target": 0,
+          "except": {
+           "thisAbility": true
+          },
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "207c4369-220a-4eff-81dc-65872d6fc264",
+    "oracleId": "af03149b-9307-443c-aefa-69bda52607ba",
+    "name": "Dominion Saboteur",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Shapeshifter",
+    "oracleText": "You may have this creature enter as a copy of any artifact or creature on the battlefield, except it isn't legendary. If you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "trk",
+    "collectorNumber": "54",
+    "artist": "Alex Negrea",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enterAsCopy",
+       "yours": false,
+       "keepOthers": false,
+       "filter": {
+        "types": [
+         "artifact",
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "except": {
+        "nonLegendary": true
+       },
+       "extra": {
+        "copyCounters": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6ef580f8-efec-4d31-8dc3-2018dd48b6f4",
+    "oracleId": "a498ca5f-7743-47b7-a57a-471efa1a99e8",
+    "name": "Dual Strike",
+    "manaCost": "{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "When you next cast an instant or sorcery spell with mana value 4 or less this turn, copy that spell. You may choose new targets for the copy.\nForetell {R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Foretell"
+    ],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "132",
+    "artist": "Néstor Ossandón Leal",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "delayedCopyCast",
+       "types": [
+        "instant",
+        "sorcery"
+       ],
+       "maxMv": 4,
+       "newTargets": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cc8443a6-282f-4218-9dc8-144b5570d891",
+    "oracleId": "e2d21635-182f-4ebf-a6f5-d4c1fd7f9705",
+    "name": "Flamehold Grappler",
+    "manaCost": "{U}{R}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Monk",
+    "oracleText": "First strike\nWhen this creature enters, copy the next spell you cast this turn when you cast it. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)",
+    "colors": [
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "First strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "185",
+    "artist": "Wayne Wu",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, copy the next spell you cast this turn when you cast it. You may choose new targets for the copy.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [],
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "af07c47f-8b4e-43cb-b469-2efb82aa5590",
+    "oracleId": "322e3bc1-2dfa-4d5f-848f-a82d9ce02a67",
+    "name": "Gadwick's First Duel",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Saga",
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Create a Cursed Role token attached to up to one target creature. (If you control another Role on it, put that one into the graveyard. Enchanted creature is 1/1.)\nII — Scry 2.\nIII — When you next cast an instant or sorcery spell with mana value 3 or less this turn, copy that spell. You may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Role token",
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "51",
+    "artist": "Chris Seaman",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "I — Create a Cursed Role token attached to up to one target creature.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "roleToken",
+          "role": "Cursed",
+          "host": {
+           "target": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "II — Scry 2.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         2
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "III — When you next cast an instant or sorcery spell with mana value 3 or less this turn, copy that spell. You may choose new targets for the copy.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         3
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "maxMv": 3,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "420f0b81-8b87-4854-9dc4-6da84cc38623",
+    "oracleId": "b2b09dc3-8239-4f3b-91d2-e7cbbdc062f7",
+    "name": "Hulking Metamorph",
+    "manaCost": "{9}",
+    "manaValue": 9,
+    "typeLine": "Artifact Creature — Shapeshifter",
+    "oracleText": "Prototype {2}{U}{U} — 3/3 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\nYou may have this creature enter as a copy of an artifact or creature you control, except it's an artifact creature in addition to its other types, and its power and toughness are equal to this creature's power and toughness.",
+    "colors": [],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Prototype"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "79",
+    "artist": "Diego Gisbert",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enterAsCopy",
+       "yours": true,
+       "keepOthers": false,
+       "filter": {
+        "types": [
+         "artifact",
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "except": {
+        "types": [
+         "Artifact",
+         "Creature"
+        ]
+       },
+       "extra": {
+        "ptDeSoi": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6358d9ec-7542-4364-8bba-ca29fe470338",
+    "oracleId": "c92f20c4-838d-43a1-8a71-dae205789d94",
+    "name": "Hulkling, Young Avenger",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Kree Skrull Hero",
+    "oracleText": "Flying\nWhenever you cast a noncreature spell, Hulkling becomes a copy of up to one other target creature until end of turn, except his name is Hulkling, Young Avenger, he's 4/4, and he has flying and this ability.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "689",
+    "artist": "Stephanie Hans",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a noncreature spell, Hulkling becomes a copy of up to one other target creature until end of turn, except his name is Hulkling, Young Avenger, he's 4/4, and he has flying and this ability.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [
+         "creature"
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "another": true,
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "target": 0,
+          "except": {
+           "power": "4",
+           "toughness": "4",
+           "keywords": [
+            "flying"
+           ],
+           "thisAbility": true,
+           "name": "~"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a9f63d3b-bee5-48bc-8b04-d8b24b0bda6e",
+    "oracleId": "2158c73d-421b-4c94-af06-dd89cb8d3126",
+    "name": "Jeong Jeong, the Deserter",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Rebel Ally",
+    "oracleText": "Firebending 1 (Whenever this creature attacks, add {R}. This mana lasts until end of combat.)\nExhaust — {3}: Put a +1/+1 counter on Jeong Jeong. When you next cast a Lesson spell this turn, copy it and you may choose new targets for the copy. (Activate each exhaust ability only once.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Exhaust",
+     "Firebending"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "142",
+    "artist": "Danciao",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, add {R}. This mana lasts until end of combat.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mana",
+          "mana": [
+           "R"
+          ],
+          "persistCombat": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Exhaust — {3}: Put a +1/+1 counter on Jeong Jeong. When you next cast a Lesson spell this turn, copy it and you may choose new targets for the copy.",
+       "costText": "{3}",
+       "cost": {
+        "mana": "{3}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "Lesson"
+          ],
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "exhaust": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "42006bd4-f6f0-4638-a50e-46d9d7a54b6e",
+    "oracleId": "6d42e81a-84d3-4c90-9c69-c0d562c66cac",
+    "name": "Kimahri, Valiant Guardian",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Cat Warrior",
+    "oracleText": "Vigilance\nRonso Rage — At the beginning of combat on your turn, put a +1/+1 counter on Kimahri and tap target creature an opponent controls. Then you may have Kimahri become a copy of that creature, except its name is Kimahri, Valiant Guardian and it has vigilance and this ability.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Vigilance",
+     "Ronso Rage"
+    ],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "85",
+    "artist": "Christian Angel",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Ronso Rage — At the beginning of combat on your turn, put a +1/+1 counter on Kimahri and tap target creature an opponent controls. Then you may have Kimahri become a copy of that creature, except its name is Kimahri, Valiant Guardian and it has vigilance and this ability.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "tap",
+          "target": 0
+         },
+         {
+          "type": "becomeCopy",
+          "target": 0,
+          "optional": true,
+          "except": {
+           "keywords": [
+            "vigilance"
+           ],
+           "thisAbility": true,
+           "name": "~"
+          },
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "003dc436-a3af-4e65-b4f8-387155fbcb85",
+    "oracleId": "8027a610-613e-4640-9840-c8778694f312",
+    "name": "Lazav, Dimir Mastermind",
+    "manaCost": "{U}{U}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Shapeshifter",
+    "oracleText": "Hexproof\nWhenever a creature card is put into an opponent's graveyard from anywhere, you may have Lazav become a copy of that card, except its name is Lazav, Dimir Mastermind, it's legendary in addition to its other types, and it has hexproof and this ability.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "znc",
+    "collectorNumber": "92",
+    "artist": "David Rapoza",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature card is put into an opponent's graveyard from anywhere, you may have Lazav become a copy of that card, except its name is Lazav, Dimir Mastermind, it's legendary in addition to its other types, and it has hexproof and this ability.",
+       "condition": {
+        "on": "toGraveyard",
+        "whose": "opponent",
+        "cardType": "creature"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "deEvenement": true,
+          "except": {
+           "legendary": true,
+           "keywords": [
+            "hexproof"
+           ],
+           "thisAbility": true,
+           "name": "~"
+          },
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "916d3e31-3243-47b3-b7d2-ce9a6dd47aba",
+    "oracleId": "9a8f6e5e-6cde-49df-861c-a26cb09c9b12",
+    "name": "Muddle, the Ever-Changing",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Elemental Otter Shapeshifter",
+    "oracleText": "Whenever you cast an instant or sorcery spell, Muddle becomes a copy of up to one target nonlegendary creature you control until end of turn, except it has myriad. (Whenever it attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "5",
+    "artist": "Andrew Mar",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an instant or sorcery spell, Muddle becomes a copy of up to one target nonlegendary creature you control until end of turn, except it has myriad.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature non-légendaire que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [
+            "legendary"
+           ],
+           "controller": "you"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "target": 0,
+          "except": {
+           "keywords": [
+            "myriad"
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9017ee70-761b-434e-bc44-705cf14336fa",
+    "oracleId": "2a7504b9-220d-412e-9381-b6a8a3750241",
+    "name": "Najal, the Storm Runner",
+    "manaCost": "{2}{U}{U}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Efreet Wizard",
+    "oracleText": "You may cast sorcery spells as though they had flash.\nWhenever Najal attacks, you may pay {2}. If you do, when you next cast an instant or sorcery spell this turn, copy it. You may choose new targets for the copy.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "208",
+    "artist": "PINDURSKI",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Najal attacks, you may pay {2}. If you do, when you next cast an instant or sorcery spell this turn, copy it. You may choose new targets for the copy.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{2}"
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "flashFor",
+       "types": [
+        "sorcery"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "41ed9247-16c0-4ca4-9b46-d3da5a375e4c",
+    "oracleId": "b2f6a75e-5637-41a8-a32b-56666716492d",
+    "name": "Protean Raider",
+    "manaCost": "{1}{U}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Shapeshifter Pirate",
+    "oracleText": "Raid — If you attacked this turn, you may have this creature enter as a copy of any creature on the battlefield.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Raid"
+    ],
+    "commanderLegality": "legal",
+    "set": "rix",
+    "collectorNumber": "167",
+    "artist": "Izzy",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enterAsCopy",
+       "yours": false,
+       "keepOthers": false,
+       "when": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "attackedThisTurn",
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f6453040-38a3-4d3a-8e4b-51b72aa80186",
+    "oracleId": "08528c5e-9a01-42a4-a00b-c1ec5eaae64d",
+    "name": "Renegade Doppelganger",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Shapeshifter",
+    "oracleText": "Whenever another creature you control enters, you may have this creature become a copy of that creature until end of turn. (If it does, it loses this ability for the rest of the turn.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "roe",
+    "collectorNumber": "84",
+    "artist": "James Ryman",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another creature you control enters, you may have this creature become a copy of that creature until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "deEvenement": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4f8931b2-ff3f-4167-8a40-f33460c2d27e",
+    "oracleId": "c33e99c6-189e-4dcf-8b6a-64937dbad361",
+    "name": "Rimefire Torque",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "As this artifact enters, choose a creature type.\nWhenever a permanent you control of the chosen type enters, put a charge counter on this artifact.\n{T}, Remove three charge counters from this artifact: When you next cast an instant or sorcery spell this turn, copy it. You may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "65",
+    "artist": "Jorge Jacinto",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a permanent you control of the chosen type enters, put a charge counter on this artifact.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "whose": "you",
+        "chosenType": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "charge",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{T}, Remove three charge counters from this artifact: When you next cast an instant or sorcery spell this turn, copy it. You may choose new targets for the copy.",
+       "costText": "{T}, Remove three charge counters from ~",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "removeCounter": {
+         "kind": "charge",
+         "count": 3
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "creature"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cce06cd4-099b-445f-af95-76564ee24668",
+    "oracleId": "cf127842-5fb1-44df-8d91-8cc0f48c559a",
+    "name": "Sakashima's Protege",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Shapeshifter",
+    "oracleText": "Flash\nCascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)\nYou may have this creature enter as a copy of any permanent that entered this turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flash",
+     "Cascade"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "90",
+    "artist": "Tyler Walpole",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cascade",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "cascade"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enterAsCopy",
+       "yours": false,
+       "keepOthers": false,
+       "filter": {
+        "types": [],
+        "notTypes": [],
+        "enteredThisTurn": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "49d64e6b-563f-486c-ba04-4a254a9a971d",
+    "oracleId": "bbcae463-ba05-4cfe-9c25-13f2e64698c7",
+    "name": "Sarkhan, Soul Aflame",
+    "manaCost": "{1}{U}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Shaman",
+    "oracleText": "Dragon spells you cast cost {1} less to cast.\nWhenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "301",
+    "artist": "Eric Wilkerson",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": true,
+        "subtype": "Dragon",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "deEvenement": true,
+          "except": {
+           "legendary": true,
+           "name": "~"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 1,
+       "colors": [],
+       "types": [],
+       "notTypes": [],
+       "subtypes": [
+        "Dragon"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1e14e677-9bfa-4bcc-9772-8e7758d7538a",
+    "oracleId": "675de007-a71e-4036-8204-140c67871b7f",
+    "name": "Sea Gate Stormcaller",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "Kicker {4}{U}\nWhen this creature enters, copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. If this creature was kicked, copy that spell twice instead. You may choose new targets for the copies.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "77",
+    "artist": "Anna Steinbauer",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. If this creature was kicked, copy that spell twice instead. You may choose new targets for the copies.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "maxMv": 2,
+          "timesKicked": 2,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d0e5cbd4-401b-4456-80bf-d90beadfd1f8",
+    "oracleId": "b6b22bac-853a-45a8-a74d-9904ec2b34fd",
+    "name": "Summon: G.F. Cerberus",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Enchantment Creature — Saga Dog",
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\nII — Double — When you next cast an instant or sorcery spell this turn, copy it. You may choose new targets for the copy.\nIII — Triple — When you next cast an instant or sorcery spell this turn, copy it twice. You may choose new targets for the copies.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Surveil",
+     "Double"
+    ],
+    "commanderLegality": "legal",
+    "set": "fin",
+    "collectorNumber": "162",
+    "artist": "Kevin Glint",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "I — Surveil 1.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 1,
+          "surveil": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "II — Double — When you next cast an instant or sorcery spell this turn, copy it. You may choose new targets for the copy.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         2
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "III — Triple — When you next cast an instant or sorcery spell this turn, copy it twice. You may choose new targets for the copies.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         3
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "times": 2,
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ad4adc3e-ec41-4406-8ff2-59ba8067cf4e",
+    "oracleId": "636cc915-9d1b-4ffe-9e74-795b78663911",
+    "name": "Superior Spider-Man",
+    "manaCost": "{2}{U}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Spider Human Hero",
+    "oracleText": "Mind Swap — You may have Superior Spider-Man enter as a copy of any creature card in a graveyard, except his name is Superior Spider-Man and he's a 4/4 Spider Human Hero in addition to his other types. When you do, exile that card.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Mind Swap"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "155",
+    "artist": "Carlos Dattoli",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enterAsCopy",
+       "yours": false,
+       "keepOthers": false,
+       "cimetiere": {
+        "type": "Creature"
+       },
+       "except": {
+        "power": "4",
+        "toughness": "4",
+        "subtypes": [
+         "Spider",
+         "Human",
+         "Hero"
+        ],
+        "name": "~"
+       },
+       "exileCopied": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "aab2765d-cfc4-4381-8cce-adce5aaf05ad",
+    "oracleId": "23df9146-9fce-4769-b017-87aa36c79300",
+    "name": "Tilonalli's Skinshifter",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Shaman",
+    "oracleText": "Haste\nWhenever this creature attacks, it becomes a copy of another target nonlegendary attacking creature until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "xln",
+    "collectorNumber": "170",
+    "artist": "Jason Rainville",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, it becomes a copy of another target nonlegendary attacking creature until end of turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature non-légendaire attaquant(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [
+            "legendary"
+           ],
+           "state": "attacking"
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "647ca708-a758-4b59-8b8b-195c5fd778c6",
+    "oracleId": "93989dd7-2d3e-46e2-8e92-8d0479796087",
+    "name": "Twinferno",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Choose one —\n• When you cast your next instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.\n• Target creature you control gains double strike until end of turn. (It deals both first-strike and regular combat damage.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "606",
+    "artist": "Justyna Dura",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "When you cast your next instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "newTargets": true
+         }
+        ]
+       },
+       {
+        "label": "Target creature you control gains double strike until end of turn.",
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "double strike"
+          ]
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b7b8c9d1-34a2-4754-904a-c7d061a6ce0a",
+    "oracleId": "1d55a1c5-fd0b-44d2-9e7c-550052fef262",
+    "name": "Tzaangor Shaman",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Mutant Shaman",
+    "oracleText": "Flying\nSorcerous Elixir — Whenever this creature deals combat damage to a player, copy the next instant or sorcery spell you cast this turn when you cast it. You may choose new targets for the copy.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Sorcerous Elixir"
+    ],
+    "commanderLegality": "legal",
+    "set": "40k",
+    "collectorNumber": "146",
+    "artist": "Wisnu Tan",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Sorcerous Elixir — Whenever this creature deals combat damage to a player, copy the next instant or sorcery spell you cast this turn when you cast it. You may choose new targets for the copy.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedCopyCast",
+          "types": [
+           "instant",
+           "sorcery"
+          ],
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4ecec953-ab86-409b-b618-04bb07ff3eac",
+    "oracleId": "0bd57503-b544-45f8-bcd2-f5b2170010f6",
+    "name": "Undercover Operative",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Shapeshifter Rogue",
+    "oracleText": "You may have this creature enter as a copy of any creature on the battlefield, except it enters with a shield counter on it if you control that creature. (If it would be dealt damage or destroyed, remove a shield counter from it instead.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "63",
+    "artist": "Tyler Walpole",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "enterAsCopy",
+       "yours": false,
+       "keepOthers": false,
+       "extra": {
+        "shieldIfControl": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "84e8cbd4-f49d-420d-a027-3be64ca58989",
+    "oracleId": "6a71deb3-6659-47ea-8687-136cf75fa381",
+    "name": "Unstable Shapeshifter",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Shapeshifter",
+    "oracleText": "Whenever another creature enters, this creature becomes a copy of that creature, except it has this ability.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tmp",
+    "collectorNumber": "100",
+    "artist": "Terese Nielsen",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another creature enters, this creature becomes a copy of that creature, except it has this ability.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "whose": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "deEvenement": true,
+          "except": {
+           "thisAbility": true
+          },
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

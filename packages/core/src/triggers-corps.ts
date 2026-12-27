@@ -433,7 +433,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   // Sunfrill Imitator : « you may have it become a copy of another target Dinosaur you control, except … » (accepter = la copie a lieu).
   // Gogo, Mysterious Mime : « … become a copy of another target creature you control until end of turn, except its name is ~. If you do, … »
   // (la suite n'a lieu que si la copie a eu lieu : accepter = la copie, puis la suite).
-  const mayBecome = /^you may have (?:it|~|this creature) become (a copy of [^.]+?)(?:\. If you do, (.+?))?\.?$/i.exec(text);
+  const mayBecome = /^you may have (?:it|~|this creature) become (a copy of (?:[^."]|"[^"]*")+?)(?:\. If you do, (.+?))?\.?$/i.exec(text);
   if (mayBecome) {
     const parsed = parseSpellEffects(`~ becomes ${mayBecome[1]!}.${mayBecome[2] ? ` ${cap(mayBecome[2])}.` : ""}`, "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
@@ -621,6 +621,8 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
   // Mole Man : un « you may » entre guillemets (capacité donnée à un jeton) n'est pas un choix de la résolution.
   if (/\bmay\b/i.test(text.replace(/"[^"]*"/g, "").replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)(?:\.?$|\.(?= If it's a permanent spell, the cop(?:y|ies) gains? ))/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may (?:look at and )?play (?:that card|them|those cards|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\bIts controller may sacrifice it\./i, "").replace(/\bhas cascade and you may planeswalk\.?$/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value [^.,]+? from your hand onto the battlefield( tapped)?\.?$/i, "")
+    // Kimahri : « Then you may have ~ become a copy of that creature, except … » (`becomeCopy.optional` : choix à la résolution).
+    .replace(/(?:\. Then|, then) you may have (?:~|it|this creature) become a copy of [^.]*(?:"[^"]*"[^.]*)*\.?$/i, "")
     // Paladin Elizabeth Taggerdy : « then you may put a creature card with mana value X or less … tapped and attacking, where X is ~'s power » (choix à la résolution).
     .replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is ~'s power\.?$/i, "")
     // The Caves of Androzani : « You may put an additional counter of that kind on that permanent » (choix par permanent, `extraCounterKindEach`).
