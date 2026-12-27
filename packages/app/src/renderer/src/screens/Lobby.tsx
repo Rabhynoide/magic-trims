@@ -690,26 +690,30 @@ export function Lobby() {
           </label>
 
           {s.isHost ? (
-            <button className="primary big" disabled={!canStart} onClick={() => session.client?.start()}>
-              Lancer la partie
-            </button>
+            <div className="lancement">
+              <button className="primary big" disabled={!canStart} onClick={() => session.client?.start()}>
+                Lancer la partie
+              </button>
+            </div>
           ) : (
             <>
-              <button
-                className={me?.ready ? "" : "primary big"}
-                data-testid="ready-button"
-                disabled={!me?.deck}
-                title={me?.deck ? undefined : "Choisis d'abord ton deck."}
-                onClick={() => session.client?.setReady(!me?.ready)}
-              >
-                {me?.ready ? "Je ne suis plus prêt" : "Je suis prêt"}
-              </button>
+              <div className="lancement">
+                <button
+                  className={me?.ready ? "big" : "primary big"}
+                  data-testid="ready-button"
+                  disabled={!me?.deck}
+                  title={me?.deck ? undefined : "Choisis d'abord ton deck."}
+                  onClick={() => session.client?.setReady(!me?.ready)}
+                >
+                  {me?.ready ? "Je ne suis plus prêt" : "Je suis prêt"}
+                </button>
+              </div>
               <p className="hint">L'hôte lancera la partie quand tout le monde sera prêt.</p>
             </>
           )}
           {s.isHost && sansAdversaire && <p className="hint">Ajoute un bot, ou attends qu'un ami te rejoigne.</p>}
           {s.isHost && allDecks && notReady.length > 0 && (
-            <p className="hint">En attente que {notReady.map((p) => p.name).join(", ")} se déclare(nt) prêt(s).</p>
+            <p className="hint">Pas encore {notReady.length > 1 ? "prêts" : "prêt"} : {notReady.map((p) => p.name).join(", ")}.</p>
           )}
           {overBracket.length > 0 && (
             <p className="hint" data-testid="limite-tranche">
