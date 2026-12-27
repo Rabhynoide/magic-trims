@@ -113,7 +113,17 @@ export interface InfosCarte {
   geree: boolean;
 }
 
-export const TYPES = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Land", "Battle"] as const;
+/** Types de carte du filtre : le mot anglais lu dans la ligne de type, et son nom affiché. */
+export const TYPES = [
+  ["Creature", "Créature"],
+  ["Instant", "Éphémère"],
+  ["Sorcery", "Rituel"],
+  ["Artifact", "Artefact"],
+  ["Enchantment", "Enchantement"],
+  ["Planeswalker", "Planeswalker"],
+  ["Land", "Terrain"],
+  ["Battle", "Bataille"],
+] as const;
 
 /** Faut-il les informations Scryfall pour appliquer ces filtres ? */
 export function filtresAvances(f: Filtres): boolean {

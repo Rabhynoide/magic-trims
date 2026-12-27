@@ -111,6 +111,7 @@ test("importer une liste : cartes possédées et manquantes, éditions où les t
   await page.getByTestId("import-campagne-texte").fill("Commander\n1 Marwyn, the Nurturer\n\nDeck\n1 Llanowar Elves\n1 Sol Ring\n1 Cultivate\n30 Forest");
   await page.getByTestId("import-campagne-verifier").click();
   await expect(page.getByTestId("import-campagne-bilan")).toContainText("2 cartes possédées sur 4 différentes");
+  await expect(page.getByTestId("import-campagne-total")).toContainText("Cette liste fait 34 cartes");
   await expect(page.getByTestId("carte-manquante")).toHaveCount(2);
   await expect(page.getByTestId("carte-manquante").filter({ hasText: "Sol Ring" })).toContainText("boosters :");
   await expect(page.getByTestId("import-campagne-editions").locator("li").first()).toContainText("carte");
