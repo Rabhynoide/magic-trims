@@ -141,3 +141,10 @@ describe("serveur de partie", () => {
     expect((await state).players[again.playerId!]!.life).toBe(40);
   });
 });
+
+describe("port déjà pris", () => {
+  it("rend une erreur lisible sans arrêter le processus", async () => {
+    const premier = await start();
+    await expect(startHostServer({ port: premier.port })).rejects.toThrow(/déjà utilisé/);
+  });
+});

@@ -112,7 +112,9 @@ class Session {
 
   toast(text: string, kind: Toast["kind"] = "error") {
     const id = ++this.toastSeq;
-    this.set({ toasts: [...this.state.toasts, { id, text, kind }] });
+    // Electron préfixe les erreurs du processus principal (« Error invoking remote method … ») : le joueur lit le message seul.
+    const message = text.replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, "");
+    this.set({ toasts: [...this.state.toasts, { id, text: message, kind }] });
     setTimeout(() => this.set({ toasts: this.state.toasts.filter((t) => t.id !== id) }), 5000);
   }
 

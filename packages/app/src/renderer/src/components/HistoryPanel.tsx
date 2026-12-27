@@ -140,8 +140,8 @@ export function HistoryPanel() {
         </button>
       </div>
       <p className="hint">
-        Seules les parties entre vrais joueurs (sans bot), hébergées avec une connexion au serveur central, sont inscrites.
-        Le journal de chaque partie sert à analyser un bug : télécharge-le et envoie-le.
+        Les parties en ligne entre vrais joueurs (sans bot), jouées sur le serveur du groupe.
+        Le journal d'une partie aide à analyser un bug : télécharge-le et joins-le à ton signalement.
       </p>
       {status === "error" && <p className="central-offline">Historique indisponible : {error}</p>}
       {status === "ok" && games.length === 0 && <p className="deck-empty hint">Aucune partie enregistrée pour l'instant.</p>}
