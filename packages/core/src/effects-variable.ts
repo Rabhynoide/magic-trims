@@ -156,6 +156,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (RE_CARTES_PIOCHEES_CE_TOUR.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
   // Induce Paranoia : « counter target spell … where X is the spell's mana value » (le sort ciblé) ; Dovescape : sans cible, le sort de l'événement.
+  // Madame Null, Power Broker : « that many », autant que de points de vie payés à la résolution (119.4 : les payer, c'est les perdre).
+  if (/^the amount of life paid this way$/i.test(t)) return { q: { lifeLostThisWay: true } };
   if (/^the spell's mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : { q: { eventSpell: "manaValue" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
   // Shantotto, Grandmother Goby : « the amount of mana spent to cast that spell » (107.4).

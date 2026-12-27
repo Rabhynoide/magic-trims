@@ -79,6 +79,14 @@ export function legalModes(g: GameState, card: CardInstance): number[] {
 }
 
 
+/** Balor : « Each mode must target a different player » : y a-t-il un joueur différent à viser pour chacun des modes choisis (700.2b) ? */
+export function modesVisentJoueursDifferents(g: GameState, card: CardInstance, chosen: number[]): boolean {
+  const base = card.ability && stackAbilityEffects(g.cardData[card.cardId], card.ability);
+  const specs = chosen.flatMap((i) => base?.modes?.list[i]?.targets ?? []).filter((s) => s.differentPlayers);
+  return assezDeCiblesDistinctes(specs, specs.map((s) => legalTargets(g, s, card.controllerId, card.instanceId)), obligatoires(specs));
+}
+
+
 /** Les rangs des cibles obligatoires (601.2c) : un « up to one target » peut rester vide, même suivi d'une cible obligatoire. */
 function obligatoires(specs: TargetSpec[]): number[] {
   return specs.flatMap((s, i) => (s.upTo || s.anyNumber ? [] : [i]));

@@ -363,14 +363,15 @@ export function expandKeywordReminders(text: string): string {
 
 /**
  * Mot de capacité (« Venom Blast — », « Cosmic Awareness — », « Landfall — ») : un simple mot d'ambiance, sans effet de jeu.
- * Retire le préfixe quand ce qui suit est une capacité (déclencheur, statique, effet ou capacité activée : « Blind Betrayal — Sacrifice … : »),
- * jamais « Revolt — » devant autre chose qu'une capacité déclenchée (Narnam Renegade, lu par statics.ts) ni « Choose one — », ni un mot-clé suivi d'un coût (Exhaust, Power-up, Boast, Forecast, Max speed).
+ * Retire le préfixe quand ce qui suit est une capacité (déclencheur, statique, effet ou capacité activée : « Blind Betrayal — Sacrifice … : »).
+ * Magnus the Red : « Blade of ~ — » : le nom de la carte peut être dans le mot d'ambiance.
+ * Jamais « Revolt — » devant autre chose qu'une capacité déclenchée (Narnam Renegade, lu par statics.ts) ni « Choose one — », ni un mot-clé suivi d'un coût (Exhaust, Power-up, Boast, Forecast, Max speed).
  */
 export function stripAbilityWord(line: string): string {
   // Converge (Prismatic Ending, Arcane Omens…) : mot de capacité devant n'importe quel effet (« Target … », « Return up to X … », « Gain control … »).
   const converge = /^\s*(?:Converge|Fathomless descent) — (?=\S)/.exec(line);
   if (converge) return line.slice(converge[0].length);
-  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+ — )(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?: [A-Za-zÀ-ſ'.!-]+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
+  const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+ — )(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?: (?:[A-Za-zÀ-ſ'.!-]+|~))*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }
 

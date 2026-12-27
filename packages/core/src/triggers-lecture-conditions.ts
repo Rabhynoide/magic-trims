@@ -65,6 +65,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (base?.on === "leaves") return { ...base, to: ["graveyard", "command"] };
     return null;
   }
+  // Prince of Thralls : « a permanent an opponent controls is put into a graveyard » (même raison : depuis le champ de bataille).
+  if ((m = /^((?:an?|another) (?:(?:nontoken|token|nonland|noncreature) )?(?:permanent|creature|artifact|enchantment|land|planeswalker) (?:you control|an opponent controls|you don't control)) is put into a graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into a graveyard from the battlefield`);
   // Patron of the Nezumi : « a permanent is put into an opponent's graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
   if ((m = /^((?:an?|another) (?:nontoken |token )?(?:permanent|creature|artifact|enchantment|land|planeswalker)) is put into an opponent's graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into an opponent's graveyard from the battlefield`);
   // Boneyard Scourge : « a Dragon you control dies while ~ is in your graveyard » : la capacité fonctionne depuis le cimetière (`fromGraveyard`, posé par « return this card from your graveyard »).

@@ -415,6 +415,17 @@ export function cibleAuto(): Scenario {
   return { game: g, ids: { sentinelle } };
 }
 
+/** Balor attaque à trois joueurs : la capacité attend ses modes, un joueur différent par mode. */
+export function modesJoueursDifferents(): Scenario {
+  let g = base(3);
+  let balor: string;
+  ({ g, id: balor } = enJeu(g, "p1", oracle("Balor", "Creature — Demon", "{2}{R}{R}{R}", "Flying\nWhenever this creature attacks or dies, choose one or more. Each mode must target a different player.\n• Target opponent draws three cards, then discards three cards at random.\n• Target opponent sacrifices a nontoken artifact of their choice.\n• This creature deals damage to target opponent equal to the number of cards in their hand.", { manaValue: 5, colors: ["R"], power: "5", toughness: "4" })));
+  delete g.cards[balor]!.summoningSick;
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: balor, defender: "p2" }] });
+  return { game: g, ids: { balor } };
+}
+
 /** Partie déjà gagnée : Alice a achevé Bruno à coups de blessures ; l'écran de fin montre le récapitulatif. */
 export function finDePartie(): Scenario {
   const g = base(2);

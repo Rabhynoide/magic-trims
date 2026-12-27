@@ -382,7 +382,7 @@ export interface PermanentFilter {
    */
   partage?: { avec: "source" | "event" | "sacrifiee" | "hote" | number; compris?: true };
   /** `chosenType` et `partage` une fois résolus (`resoudreTypes`) : au moins un des types de `parmi` (« * » : tous les types), aucun de `sauf`, ou l'objet `ouId`. */
-  typesResolus?: { parmi?: string[]; sauf?: string; ouId?: string };
+  typesResolus?: { parmi?: string[]; sauf?: string[]; ouId?: string };
   /** Lien de blocage (« blocking or blocked by ~ », « that blocked this turn ») : résolu en `ids` par `resoudreTypes` ; sinon rien ne convient. Voir `face-a-face.ts`. */
   face?: LienDeBlocage;
   /**

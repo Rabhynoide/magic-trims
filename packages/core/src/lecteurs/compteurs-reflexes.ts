@@ -181,6 +181,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Madame Null, Power Broker : « You may pay life equal to its power. If you do, … » (119.4 : payé à la résolution).
+  if ((m = /^you may pay (life equal to (.+))$/i.exec(s)) && /^if you do, /i.test(afterSac)) {
+    const lifeOf = quantityOf(m[2]!, result.targets.length - 1);
+    if (lifeOf !== null) {
+      result.effects.push({ type: "mayPayCost", cost: { text: `pay ${m[1]!}`, lifeOf } });
+      return true;
+    }
+  }
   // Waterbending Lesson : « Then discard a card unless you waterbend {2}. » = « You may waterbend {2}. If you don't, discard a card. »
   if ((m = /^(?:then )?(.+) unless you (waterbend (?:\{\d+\})+|blight \d+|collect evidence \d+)$/i.exec(s))) {
     const cost = resolutionCostOf(m[2]!);

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -578,6 +578,20 @@ test("jetons : le vrai visuel officiel quand il existe, le visuel générique si
   await expect(jeton("Treasure").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
   await expect(jeton("Shapeshifter").locator("img")).toHaveCount(0);
   await expect(jeton("Shapeshifter").locator(".card-back")).toHaveText("Shapeshifter");
+});
+
+test("modes à viser un joueur différent (Balor) : pas plus de modes cochés que d'adversaires", async () => {
+  appli = await lancer(modesJoueursDifferents());
+  const { page } = appli;
+  await expect(page.getByText("Choisis de 1 à 2 modes. Chaque mode vise un joueur différent.")).toBeVisible();
+  const cases = page.locator(".modes-list input");
+  await expect(cases).toHaveCount(3);
+  for (let i = 0; i < 3; i++) await cases.nth(i).click();
+  await expect(page.locator(".modes-list input:checked")).toHaveCount(2);
+  await page.screenshot({ path: "e2e-captures/modes-joueurs-differents.png" });
+  await page.getByRole("button", { name: "Valider" }).click();
+  await expect(cases).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveCount(0);
 });
 
 test("cible choisie d'office : la source, la cible et la bande s'affichent même si la capacité se résout aussitôt", async () => {

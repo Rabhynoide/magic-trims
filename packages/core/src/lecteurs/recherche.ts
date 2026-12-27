@@ -321,7 +321,8 @@ export function lireRecherche(c: Lecture): boolean {
     return true;
   }
   // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
-  if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+  // Demonic Counsel : « search your library for any card ».
+  if ((m = /^search your library for (?:an?|any) (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
     // Tezzeret, Artifice Master : « a permanent card » (tout type de permanent).
     // Nahiri, the Harbinger : « an artifact or creature card » (l'un ou l'autre type).
     const types = (m[2] ?? "").trim().toLowerCase().replace(/^basic /, "").split(/ or | /).filter(Boolean);

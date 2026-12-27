@@ -50,3 +50,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-27 | Kaalia of the Vast V2, 8 cartes (un seul fil, dont 1 délicate) | Sonnet | 1 | ≈ 2 h | 8 / 8 (+14 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Haldan & Pako, 18 cartes (un seul fil, dont 3 délicates) | Opus | 1 | ≈ 2 h | 18 / 18 (+53 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Najeela, the Blade-Blossom, 15 cartes (un seul fil, dont 2 délicates) | Opus | 1 | ≈ 2 h | 15 / 15 (+66 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Be'lakor, the Dark Master, 11 cartes (un seul fil, dont 2 délicates ; Rakdos déjà gérée) | Opus | 1 | ≈ 2 h | 11 / 11 (+20 Commander full) | oui (avec `prompt-moteur`) |

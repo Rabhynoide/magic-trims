@@ -64,6 +64,8 @@ export interface TargetSpec {
   shareCreatureType?: boolean;
   /** Run Away Together : « two target creatures controlled by different players » : contrôleurs deux à deux différents (601.2c), revérifiés à la résolution (608.2b). */
   differentControllers?: boolean;
+  /** Balor : « Each mode must target a different player » : les joueurs visés par les modes choisis sont deux à deux différents (700.2). */
+  differentPlayers?: boolean;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
@@ -310,6 +312,8 @@ export interface ResolutionCost {
   /** Engager la source (« you may tap him »). */
   tapSelf?: boolean;
   life?: number;
+  /** Madame Null, Power Broker : « pay life equal to its power » : quantité lue au paiement (`life` est alors ignoré). */
+  lifeOf?: Amount;
   energy?: number;
   sacrifice?: { filter: PermanentFilter; count: number; another?: boolean };
   /** « tap two untapped creatures you control » : d'autres permanents dégagés à engager. */

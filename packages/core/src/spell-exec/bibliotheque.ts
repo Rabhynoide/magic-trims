@@ -4,7 +4,7 @@ import { counterLabel } from "../counters.js";
 import { blockedBy, creatureStats, isCreature } from "../combat.js";
 import { noterRevelees } from "./revelees.js";
 import { depuis, type Effect, typeLineMatches } from "../effects.js";
-import { isLegalTarget, matchesPermanent } from "../effects-match.js";
+import { halve, isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
 import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { noteScry, searchDeclined } from "../reducer-effets.js";
@@ -469,12 +469,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "discardPlayers": {
       const index = effects.indexOf(effect);
-      const nombre = effect.countAmount !== undefined ? Math.max(0, amountOf(effect.countAmount)) : effect.count;
+      const demande = effect.countAmount !== undefined ? Math.max(0, amountOf(effect.countAmount)) : effect.count;
       if (effect.downTo !== undefined) state.discardedThisWay = [];
       state.discardUnable = whoOf(effect.who).filter((p) => p.zones.hand.length === 0).length;
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
       for (const p of whoOf(effect.who)) {
         if (effect.ifCantSacrifice && !(state.sacrificeUnable ?? []).includes(p.id)) continue;
+        const nombre = effect.moitie ? halve(p.zones.hand.length, effect.moitie) : demande;
         let chosen = picked.filter((id) => (g.cards[id]?.zone === "hand" || (effect.orPermanent && g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === p.id)) && g.cards[id]!.ownerId === p.id);
         if (effect.random) {
           const hand = [...p.zones.hand];
@@ -1092,7 +1093,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "mill":
       state.milledThisWay = [];
       for (const p of whoOf(effect.who)) {
-        const n = effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count, p);
+        const n = effect.moitie ? halve(p.zones.library.length, effect.moitie) : effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count, p);
         let milled = 0;
         const ids: CardInstanceId[] = [];
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {
@@ -1309,6 +1310,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const movers = (victim ? [victim] : effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
         .flatMap((p) => p.zones.graveyard.map((id) => g.cards[id]!))
         .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId))
+        .filter((c) => !effect.typesChoisis || (source.chosenTypes ?? []).some((t) => typeLineHasCreatureType(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.faces?.[0]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "", t)))
         .filter((c) => !effect.manaValueX || (g.cardData[c.cardId]?.manaValue ?? 0) === (source.xValue ?? 0));
       for (const c of movers) {
         const name = cardName(g, c);

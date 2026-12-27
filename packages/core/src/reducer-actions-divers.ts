@@ -19,7 +19,7 @@ import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDo
 import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
-import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
+import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, modesVisentJoueursDifferents, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
 import { activateAbility } from "./reducer-activation.js";
 import { choisirFletrie, choisirMaitriseEau, choisirPreuves, exilerPreuves, fletrir, peutMaitriserEau, peutRassemblerPreuves } from "./reducer-mots-cles-cout.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
@@ -482,6 +482,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     if (card.ability && card.modes.atStack) {
       const possible = legalModes(g, card);
       if (chosen.some((i) => !possible.includes(i) && !modesAlreadyChosen(g, g.cards[card.ability!.sourceId], spec).includes(i))) throw new ActionError("Ce mode n'a aucune cible légale : il ne peut pas être choisi.");
+      if (!modesVisentJoueursDifferents(g, card, chosen)) throw new ActionError("Chaque mode doit viser un joueur différent : choisis moins de modes.");
     }
     if (spec.exclusive && card.ability) {
       let source = g.cards[card.ability.sourceId];

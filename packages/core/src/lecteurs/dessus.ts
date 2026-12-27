@@ -116,6 +116,7 @@ export function filtreCarte(text: string, x: Amount = "X"): FiltreCarte | null {
         plus[k[1]!.toLowerCase() === "mana value" ? "mv" : k[1]!.toLowerCase() === "power" ? "force" : "endurance"] = b;
       } else if (/^with \{X\} in its mana cost$/i.test(suite)) plus.coutX = true;
       else if ((k = /^with mana value (\d+) or (\d+)$/i.exec(suite))) plus.mvParmi = [parseInt(k[1]!, 10), parseInt(k[2]!, 10)];
+      else if ((k = /^with an (even|odd) mana value$/i.exec(suite))) plus.mvParite = /even/i.test(k[1]!) ? "pair" : "impair";
       else if ((k = /^with power or toughness (\w+ or (?:less|greater))$/i.exec(suite))) {
         const b = borne(k[1]!, x);
         if (!b) return null;

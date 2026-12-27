@@ -759,7 +759,7 @@ export function lireCombatControle(c: Lecture): boolean {
     return true;
   }
   // Not of This World… : « Return target permanent you own to your hand. » (le permanent est à toi : c'est la main de son propriétaire).
-  if ((m = /^return target (.+? you own) to your hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+  if ((m = /^return target (.+? you own) (?:from the battlefield )?to your hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter = parsePermanentFilter(m[1]!)!;
     result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
     return true;

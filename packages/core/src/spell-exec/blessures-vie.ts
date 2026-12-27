@@ -251,6 +251,10 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${sourceName} : ${next !== undefined ? next > 1 ? `les ${next} prochaines blessures` : "la prochaine blessure" : sp.once ? "la prochaine blessure" : "les blessures"} concernées ce tour seront infligées à ${destName} à la place.`);
       break;
     }
+    case "sansRegleLegendesTour":
+      if (!g.sansRegleLegendesTour?.includes(caster.id)) (g.sansRegleLegendesTour ??= []).push(caster.id);
+      log(g, null, `La « règle des légendes » ne s'applique pas aux permanents de ${caster.name} ce tour-ci.`);
+      break;
     case "damageUnpreventableTurn":
       g.damageUnpreventableTurn = true;
       log(g, null, `${sourceName} : les blessures ne peuvent pas être prévenues ce tour.`);

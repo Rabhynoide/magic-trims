@@ -41,6 +41,8 @@ export interface BrancheCarte {
   sansCapacite?: true;
   /** « with mana value 4 or 5 » : l'une de ces valeurs. */
   mvParmi?: number[];
+  /** Gyruda, Doom of Depths : « with an even mana value » (zéro est pair). */
+  mvParite?: "pair" | "impair";
   /** « with power or toughness 6 or greater » (Rootless Yew). */
   forceOuEndurance?: BorneMv;
   /** « an Aura card that could enchant that creature » : l'hôte. */

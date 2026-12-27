@@ -68,7 +68,7 @@ export type EffectPart10 =
    * « Choose a creature type » à la résolution (608.2d) : le choix devient le type choisi de la capacité ou du sort (`chosenType`).
    * `sauf` : « other than Wall » ; `terrain` : « choose a basic land type » ; `contre` : l'effet nuit aux créatures de ce type (conseil par défaut).
    */
-  | { type: "choixType"; terrain?: true; sauf?: string; contre?: true }
+  | { type: "choixType"; /** Patriarch's Bidding : « Each player chooses a creature type » (101.4 : dans l'ordre du tour) : tous les types choisis (`chosenTypes`). */ chacun?: true; terrain?: true; sauf?: string; contre?: true }
   /**
    * Changer les types de créature (couche 4) : « becomes the creature type of your choice » (`mode: "choisi"`), « gains all creature types » (`tous`),
    * « loses all creature types » (`aucun`). Sur la cible `target` (`each` : et les suivantes), la source, le permanent enchanté, l'objet de
