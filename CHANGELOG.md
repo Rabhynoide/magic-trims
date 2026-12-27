@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Page « Decks » en vignettes avec l'image du commandant, en Partie libre comme en Campagne, avec un bouton Vignettes / Liste et « Jouer ce deck » (PR 1069).
+- Salon : si un joueur prêt perd sa connexion, l'hôte le voit et la partie ne se lance plus sans lui (PR 1067)
 - Bots Difficile et Expert : une même capacité s'active au plus 10 fois par tour, comme en Moyen ; ils ne restent plus bloqués à activer sans fin une capacité gratuite (PR 1066)
 - **Correctif : question « Oui / Non » devant les cartes** : après « Oui » (par exemple sacrifier une créature pour Séphiroth), la fenêtre s'efface pour laisser cliquer la créature, et le bouton « Annuler » n'est plus caché par la languette « Journal ». Signalé sur Discord (PR 1065).
 - Nouveaux menus hors partie : bandeau noir avec l'interrupteur Partie libre / Campagne, accueil illustré par le commandant du deck, bouton « Jouer » et amis en ligne en menu déroulant (PR 1064)
