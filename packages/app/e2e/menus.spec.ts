@@ -933,7 +933,7 @@ test("salon : un deck enregistré après l'entrée apparaît dans la liste et po
   const { page } = appli;
   await page.getByTestId("nouvelle-partie").click();
   const bots = page.getByLabel("Ajouter un bot", { exact: true });
-  await expect(bots.locator("option")).toHaveCount(1);
+  await expect(bots.locator("option")).toHaveText(["Ajouter un bot avec le deck…", "🎲 Un préconstruit au hasard"]);
   await page.evaluate((deck) => {
     localStorage.setItem("magic-trims.decks", JSON.stringify([{ id: "d-tard", name: "Deck arrivé tard", text: "", deck, importedAt: 0 }]));
     (globalThis as unknown as { dispatchEvent(e: Event): void }).dispatchEvent(new Event("magic-trims:decks-synced"));
@@ -990,4 +990,20 @@ test("main trop pleine en fin de tour : le bouton 1 dit de défausser au lieu d'
   await page.keyboard.press("1");
   await expect(cartes).toHaveCount(7);
   await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("Partie libre : un bot reçoit un préconstruit au hasard, même sans aucun deck enregistré", async () => {
+  appli = await lancerAccueil({});
+  const { page, app } = appli;
+  await app.evaluate(({ ipcMain }, deck) => {
+    ipcMain.removeHandler("deck:import");
+    ipcMain.handle("deck:import", () => ({ deck, unresolved: [], issues: [] }));
+  }, fakeDeck("Hasard"));
+  await page.getByTestId("nouvelle-partie").click();
+  await page.getByLabel("Ajouter un bot", { exact: true }).selectOption({ label: "🎲 Un préconstruit au hasard" });
+  await expect(page.locator(".player-list li")).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator(".player-list li").nth(1)).toContainText("Hasard");
+  await page.screenshot({ path: "e2e-captures/bot-au-hasard.png" });
+  // Le deck du bot n'est pas ajouté à ceux du joueur.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]"))).toHaveLength(0);
 });
