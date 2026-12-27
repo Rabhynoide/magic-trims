@@ -257,11 +257,12 @@ export function Lobby() {
   const blockedByLegality = config.allowIllegalDecks === false && illegal.length > 0;
   const overBracket = lobby.players.filter((p) => p.deck?.bracket !== undefined && p.deck.bracket > (config.maxBracket ?? 5));
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
+  const absents = lobby.players.filter((p) => !p.isBot && !p.connected);
   const notDrawn = random ? lobby.players.filter((p) => p.drawnDeck === undefined) : [];
   const noSchemes = rumble ? lobby.players.filter((p) => p.schemeCount === 0) : [];
   // Campagne : pas de partie seul (et pas de départ pendant que le deck du bot se prépare).
   const sansAdversaire = campagne && lobby.players.length < 2;
-  const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
+  const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && absents.length === 0 && !blockedByLegality && overBracket.length === 0;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
   const amArchenemy = archenemies.some((p) => p.id === s.playerId);
 
@@ -720,6 +721,11 @@ export function Lobby() {
             </>
           )}
           {s.isHost && sansAdversaire && <p className="hint">Ajoute un bot, ou attends qu'un ami te rejoigne.</p>}
+          {s.isHost && absents.length > 0 && (
+            <p className="hint" data-testid="absents">
+              {absents.map((p) => p.name).join(", ")} {absents.length > 1 ? "sont déconnectés : attends leur retour ou retire-les" : "est déconnecté : attends son retour ou retire-le"} de la table.
+            </p>
+          )}
           {s.isHost && allDecks && notReady.length > 0 && (
             <p className="hint">Pas encore {notReady.length > 1 ? "prêts" : "prêt"} : {notReady.map((p) => p.name).join(", ")}.</p>
           )}
