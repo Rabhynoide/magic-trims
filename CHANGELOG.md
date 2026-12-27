@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Bots Difficile et Expert : une même capacité s'active au plus 10 fois par tour, comme en Moyen ; ils ne restent plus bloqués à activer sans fin une capacité gratuite (PR 1066)
+- **Correctif : question « Oui / Non » devant les cartes** : après « Oui » (par exemple sacrifier une créature pour Séphiroth), la fenêtre s'efface pour laisser cliquer la créature, et le bouton « Annuler » n'est plus caché par la languette « Journal ». Signalé sur Discord (PR 1065).
+- Nouveaux menus hors partie : bandeau noir avec l'interrupteur Partie libre / Campagne, accueil illustré par le commandant du deck, bouton « Jouer » et amis en ligne en menu déroulant (PR 1064)
 - Table en ligne : une coupure silencieuse (sortie de veille, Wi-Fi changé) est détectée et la partie reprend seule ; si la table n'existe plus, l'appli le dit au lieu de réessayer sans fin (PR 1063)
 - **Deck Be'lakor, the Dark Master entièrement automatique** : Balor, Lord Xander, Patriarch's Bidding, Gyruda, Demonic Counsel, Magnus the Red, Hall of Echoes, Prince of Thralls, Madame Null et Sanctum of Eternity, plus 10 autres cartes (Vindictive Lich, Pox Plague, Harsh Mercy…). 25 435 cartes Commander gérées, moteur 279 (PR 1062).
 - **Correctif : sorts et capacités à plusieurs modes** : une quantité liée à la cible du second mode (cartes en main, force, valeur de mana…) est maintenant comptée sur la bonne cible (PR 1062).

@@ -123,6 +123,20 @@ function activationsDuTour(g: GameState, botId: PlayerId): Map<string, number> {
 }
 const cleActivation = (a: GameAction): string | null => (a.type === "activateAbility" ? `${a.cardId}|${a.index}` : null);
 
+/** Vrai si le bot a déjà activé cette capacité autant de fois que permis pendant ce tour. */
+export function activationEpuisee(g: GameState, botId: PlayerId, a: GameAction): boolean {
+  const key = cleActivation(a);
+  return key !== null && (activationsDuTour(g, botId).get(key) ?? 0) >= MAX_ACTIVATIONS_PAR_TOUR;
+}
+
+/** Retient le coup que le bot va jouer (à appeler une fois par décision, là où elle est prise). */
+export function noterActivation(g: GameState, botId: PlayerId, a: GameAction): void {
+  const key = cleActivation(a);
+  if (key === null) return;
+  const done = activationsDuTour(g, botId);
+  done.set(key, (done.get(key) ?? 0) + 1);
+}
+
 /** Le coup du bot évalué, ou `null` s'il n'a rien à faire. */
 export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: EvalBotOptions = {}): GameAction | null {
   const baseline = chooseBotAction(g, botId);
@@ -130,12 +144,7 @@ export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: Ev
   const weights = options.weights ?? DEFAULT_WEIGHTS;
   const world = determinize(g, botId, options.seed ?? g.version * 7919 + 17);
   freezeState(world);
-  const done = activationsDuTour(g, botId);
-  const exhausted = (a: GameAction) => {
-    const key = cleActivation(a);
-    return key !== null && (done.get(key) ?? 0) >= MAX_ACTIVATIONS_PAR_TOUR;
-  };
-  const candidates = rootCandidates(g, world, botId, baseline, options.maxCandidates ?? 24).filter((a) => a === baseline || !exhausted(a));
+  const candidates = rootCandidates(g, world, botId, baseline, options.maxCandidates ?? 24).filter((a) => a === baseline || !activationEpuisee(g, botId, a));
   if (candidates.length <= 1) return baseline;
   const deadline = Date.now() + (options.timeMs ?? 2000);
   const settleActions = options.settleActions ?? 60;
@@ -157,7 +166,6 @@ export function chooseEvaluatedAction(g: GameState, botId: PlayerId, options: Ev
   }
   // Un coup trouvé sur la partie déterminisée qui ne vaut pas sur la vraie (cartes cachées tirées autrement) : le coup du bot simple.
   const chosen = best === baseline || tryAction(g, { actorId: botId, action: best }).ok ? best : baseline;
-  const key = cleActivation(chosen);
-  if (key !== null) done.set(key, (done.get(key) ?? 0) + 1);
+  noterActivation(g, botId, chosen);
   return chosen;
 }

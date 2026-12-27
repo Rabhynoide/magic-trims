@@ -79,6 +79,7 @@ export const CARTES = {
   lanceur: oracle("Pièce du caveau", "Artifact", "{2}", "{T}: Flip a coin. If you win the flip, you gain 1 life.", { manaValue: 2 }),
   rouleur: oracle("Dé du caveau", "Artifact", "{2}", "{T}: Roll a d20.", { manaValue: 2 }),
   sentinelle: oracle("Sentinelle du caveau", "Enchantment", "{1}", "At the beginning of combat on your turn, target opponent loses 1 life.", { manaValue: 1 }),
+  autel: oracle("Autel du caveau", "Enchantment", "{1}", "At the beginning of combat on your turn, you may sacrifice a creature. If you do, draw a card.", { manaValue: 1 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -424,6 +425,16 @@ export function modesJoueursDifferents(): Scenario {
   g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
   g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: balor, defender: "p2" }] });
   return { game: g, ids: { balor } };
+}
+
+/** « You may sacrifice a creature. If you do… » : question Oui / Non, puis choix de la créature sur la table. */
+export function sacrificeFacultatif(): Scenario {
+  let g = base(2);
+  let ours: string;
+  ({ g } = enJeu(g, "p1", CARTES.autel));
+  ({ g, id: ours } = enJeu(g, "p1", CARTES.ours, 1));
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { ours } };
 }
 
 /** Partie déjà gagnée : Alice a achevé Bruno à coups de blessures ; l'écran de fin montre le récapitulatif. */
