@@ -289,6 +289,16 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
     card.cardChoice = { index, options, min: 0, max: options.length, label: `Choisis les permanents dont retirer un marqueur ${counterLabel(effect.kind)}` };
     return true;
   }
+  // Scroll Rack : les cartes de la main à exiler face cachée (autant qu'on veut, dans l'ordre où elles reviendront sur la bibliothèque).
+  if (effect.type === "handSwapTop") {
+    const options = [...controller.zones.hand].filter((id) => id !== card.instanceId);
+    if (options.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les cartes de ta main à exiler face cachée (la première choisie reviendra au-dessus de ta bibliothèque) ; tu en prends autant du dessus de ta bibliothèque" };
+    return true;
+  }
   // Valakut Awakening : les cartes de la main à mettre au-dessous de la bibliothèque (autant qu'on veut, dans l'ordre choisi).
   if (effect.type === "handToBottomDraw") {
     const options = [...controller.zones.hand].filter((id) => id !== card.instanceId);

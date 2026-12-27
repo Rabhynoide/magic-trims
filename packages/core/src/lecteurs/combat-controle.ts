@@ -709,6 +709,12 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
     return true;
   }
+  // Mistblade Shinobi : « return target creature that player controls to its owner's hand » (le joueur de l'événement, ici le joueur blessé).
+  if ((m = /^return target (.+?) that player controls to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, eventPlayer: true }) });
+    return true;
+  }
   if ((m = /^return target (.+?) to its owner's hand$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (!filter) {

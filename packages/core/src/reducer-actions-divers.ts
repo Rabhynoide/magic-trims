@@ -16,7 +16,7 @@ import { ActionError, type Handler } from "./reducer-types.js";
 import { annoncerDes, cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
-import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
+import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
 import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
@@ -264,7 +264,8 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
           // Maîtrise de l'eau (701.67a) : les permanents engagés d'abord, le reste en mana.
           if (u.waterbend && !peutMaitriserEau(g, actor, u.mana)) throw new ActionError("Tu n'as pas assez de mana, d'artefacts et de créatures pour payer ce coût.");
           const engages = u.waterbend ? choisirMaitriseEau(g, actor, u.mana, ability.sourceName) : [];
-          const paid = payMana(g, actor, u.mana.repeat(age), x, -engages.length, undefined, "payer ce coût");
+          const aPayer = unlessManaCost(g, ability.sourceId, u);
+          const paid = aPayer ? payMana(g, actor, aPayer.repeat(age), x, -engages.length, undefined, "payer ce coût") : { spent: [] as never[] };
           log(g, actor.id, `${actor.name} paie ${[paid.spent.length > 0 ? formatMana(paid.spent) : "", engages.length > 0 ? `en engageant ${engages.map((c) => cardName(g, c)).join(", ")}` : ""].filter(Boolean).join(", ") || "rien"}.`);
         }
         if (u.blight) {

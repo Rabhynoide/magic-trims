@@ -1381,6 +1381,15 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       return { kind: "conditionalSelf", condition: { kind: "self", state: /^your/i.test(m[1]!) ? "yourTurn" : "opponentTurn" }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.basePT ? { basePT: gr.basePT } : {}) };
     }
   }
+  // Kaito : « During your turn, as long as ~ has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof. » (205.1a : les types sont remplacés).
+  if ((m = /^([Dd]uring your turn, )?[Aa]s long as ([^,]+), (?:~|he|she|it)(?:'s| is) an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature(?: and (has .+))?$/.exec(l))) {
+    const cond = parseStaticCondition(m[2]!.replace(/^~ has\b/i, "it has"));
+    const gr = m[6] ? grant(m[6], false, true) : null;
+    if (cond && (!m[6] || (gr && !gr.perCount && !gr.addTypes && !gr.loseAll))) {
+      const condition = m[1] ? { kind: "all" as const, conds: [{ kind: "self" as const, state: "yourTurn" as const }, cond] } : cond;
+      return { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: gr?.keywords ?? [], basePT: { power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10) }, setTypes: { types: ["Creature"], subtypes: m[5]!.trim().split(/\s+/).filter(Boolean) } };
+    }
+  }
   // Imminence (702.176a) : « As long as this permanent's impending cost was paid and it has a time counter on it, it's not a creature. »
   if (/^impending \d+\s*[—–-]\s*(?:\{[^}]+\})+$/i.test(l)) {
     return { kind: "conditionalSelf", condition: { kind: "all", conds: [{ kind: "self", state: "impendingPaid" }, { kind: "selfCounters", counter: "time", min: 1 }] }, power: 0, toughness: 0, keywords: [], notCreature: true };

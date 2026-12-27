@@ -111,6 +111,10 @@ export type EffectPart8 =
    */
   | { type: "roleToken"; role: string; host: { target: number } | "it" | { each: PermanentFilter }; /** The Rani : jeton Aura nommé (« named Mark of the Rani »), ses couleurs et son texte (pas un Rôle). */ custom?: { colors: string[]; text: string } }
   /** « Create a token that's a copy of target Elemental you control. » */
+  /** Lim-Dûl's Vault : « Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order. » */
+  | { type: "lookRepeatPay"; count: number; life: number }
+  /** Scroll Rack : « Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order. » (l'ordre = celui du choix, la première carte choisie au-dessus). */
+  | { type: "handSwapTop" }
   /** Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. » */
   | { type: "handToBottomDraw"; plus: number }
   /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */

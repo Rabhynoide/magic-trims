@@ -1,0 +1,93 @@
+[
+ {
+  "name": "Higure, the Still Wind",
+  "typeLine": "Legendary Creature — Human Ninja",
+  "oracleText": "Ninjutsu {2}{U}{U} ({2}{U}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever Higure deals combat damage to a player, you may search your library for a Ninja card, reveal it, put it into your hand, then shuffle.\n{2}: Target Ninja creature can't be blocked this turn.",
+  "manaCost": "{3}{U}{U}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Sensei's Divining Top",
+  "typeLine": "Artifact",
+  "oracleText": "{1}: Look at the top three cards of your library, then put them back in any order.\n{T}: Draw a card, then put this artifact on top of its owner's library.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Mistblade Shinobi",
+  "typeLine": "Creature — Human Ninja",
+  "oracleText": "Ninjutsu {U} ({U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.",
+  "manaCost": "{2}{U}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Lim-Dûl's Vault",
+  "typeLine": "Instant",
+  "oracleText": "Look at the top five cards of your library. As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any order.",
+  "manaCost": "{U}{B}"
+ },
+ {
+  "name": "Commit // Memory",
+  "typeLine": "Instant // Sorcery",
+  "oracleText": "Put target spell or nonland permanent into its owner's library second from the top.\n//\nAftermath (Cast this spell only from your graveyard. Then exile it.)\nEach player shuffles their hand and graveyard into their library, then draws seven cards.",
+  "manaCost": "{3}{U} // {4}{U}{U}",
+  "faces": [
+   {
+    "name": "Commit",
+    "typeLine": "Instant",
+    "oracleText": "Put target spell or nonland permanent into its owner's library second from the top.",
+    "manaCost": "{3}{U}"
+   },
+   {
+    "name": "Memory",
+    "typeLine": "Sorcery",
+    "oracleText": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nEach player shuffles their hand and graveyard into their library, then draws seven cards.",
+    "manaCost": "{4}{U}{U}"
+   }
+  ]
+ },
+ {
+  "name": "Draco",
+  "typeLine": "Artifact Creature — Dragon",
+  "oracleText": "Domain — This spell costs {2} less to cast for each basic land type among lands you control.\nFlying\nDomain — At the beginning of your upkeep, sacrifice this creature unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control.",
+  "manaCost": "{16}",
+  "power": "9",
+  "toughness": "9"
+ },
+ {
+  "name": "Scroll Rack",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Sleep",
+  "typeLine": "Sorcery",
+  "oracleText": "Tap all creatures target player controls. Those creatures don't untap during that player's next untap step.",
+  "manaCost": "{2}{U}{U}"
+ },
+ {
+  "name": "Yuriko, the Tiger's Shadow",
+  "typeLine": "Legendary Creature — Human Ninja",
+  "oracleText": "Commander ninjutsu {U}{B} ({U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand or the command zone tapped and attacking.)\nWhenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card into your hand. Each opponent loses life equal to that card's mana value.",
+  "manaCost": "{1}{U}{B}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Throatseeker",
+  "typeLine": "Creature — Vampire Ninja",
+  "oracleText": "Unblocked attacking Ninjas you control have lifelink.",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Kaito, Bane of Nightmares",
+  "typeLine": "Legendary Planeswalker — Kaito",
+  "oracleText": "Ninjutsu {1}{U}{B} ({1}{U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nDuring your turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof.\n+1: You get an emblem with \"Ninjas you control get +1/+1.\"\n0: Surveil 2. Then draw a card for each opponent who lost life this turn.\n−2: Tap target creature. Put two stun counters on it.",
+  "manaCost": "{2}{U}{B}",
+  "loyalty": "4"
+ }
+]

@@ -6,6 +6,7 @@ import { opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters,
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { staticConditionHolds } from "./statics-conditions.js";
+import { countValue } from "./statics-comptage.js";
 import { finirDureesDegagee } from "./layers.js";
 import { type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -209,6 +210,18 @@ export function sacrificePermanent(g: GameState, card: CardInstance): void {
   emit(g, event);
 }
 
+
+/** Coût en mana d'un « unless … pays » : le montant imprimé, moins {N} par type de terrain de base parmi les terrains de la source (Draco, 207.2c domaine). */
+export function unlessManaCost(g: GameState, sourceId: CardInstanceId, u: { mana?: string; domainReduction?: number }): string {
+  const mana = u.mana ?? "";
+  const src = g.cards[sourceId];
+  if (!u.domainReduction || !src) return mana;
+  const moins = countValue(g, { kind: "domain" }, src) * u.domainReduction;
+  const generic = /\{(\d+)\}/.exec(mana);
+  if (!generic) return mana;
+  const reste = Math.max(0, parseInt(generic[1]!, 10) - moins);
+  return mana.replace(generic[0], reste > 0 ? `{${reste}}` : "");
+}
 
 /** X d'un « unless … pays {X}, where X is this creature's power » : la force actuelle de la source (ou imprimée si elle est partie). */
 export function unlessX(g: GameState, sourceId: CardInstanceId): number {

@@ -42,7 +42,7 @@ const AVEC_CHOIX = new Set<Effect["type"]>([
   "clash", "connive", "copyEventSpellPerCreature", "copyThisSpell", "counter", "counterChosen", "counterTweak",
   "defenderSacrifices", "delayedCopyTriggers", "digPicks", "digTop", "discardChoose", "distributeAmong",
   "distributeCounters", "donateSelfGoaded", "eachPutCounter", "endure", "exileChosenOwn", "exileCounterToHand",
-  "exileFromEachGraveyardChoose", "exileFromHandTime", "exileMilledBecomeCopy", "exileNamedAll", "goadChosenName", "handToBottomDraw",
+  "exileFromEachGraveyardChoose", "exileFromHandTime", "exileMilledBecomeCopy", "exileNamedAll", "goadChosenName", "handSwapTop", "handToBottomDraw",
   "handToTop", "hideaway", "imprint", "keepOnePerPlayer", "lifeUnlessSacrificeOrDiscard", "lookSplit", "lookTopChosen",
   "lookTopKeepOne", "mayPayMana", "moveCountersFromSelf", "namedRevealUntil", "opponentChoosesHand", "othersBecomeCopy",
   "payLifeOrTop", "phaseOutProliferated", "populate", "proliferate", "putExiledLand", "putFromHand", "removeCounterEach",

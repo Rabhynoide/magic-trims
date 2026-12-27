@@ -204,7 +204,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     return n === undefined ? null : { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: n };
   }
   // « it has a +1/+1 counter on it », « it has three or more oil counters on it » ; Skyknight Squire : « ~ has three or more +1/+1 counters on it ».
-  if ((m = /^(?:it|~) has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on (?:it|~)$/i.exec(t))) {
+  if ((m = /^(?:it|~) has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on (?:it|him|her|them|~)$/i.exec(t))) {
     const q = m[1]!.toLowerCase();
     const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
     if (n === undefined) return null;

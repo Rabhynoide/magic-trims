@@ -34,7 +34,7 @@ export function singularSubtype(word: string): string {
 
 
 /** Un mot qui ne peut pas être un type de créature : on renonce plutôt que de deviner. */
-export const NOT_SUBTYPES = /^(attacking|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|that|with|without|each|all|another|target)$/i;
+export const NOT_SUBTYPES = /^(attacking|unblocked|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|that|with|without|each|all|another|target)$/i;
 
 
 /**
@@ -88,6 +88,7 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     else if (lw === "face-down") filter.faceDown = true;
     else if (lw === "face-up") filter.faceDown = false;
     else if (lw === "attacking") filter.attacking = true;
+    else if (lw === "unblocked") filter.unblocked = true;
     else if (lw === "tapped") filter.tapped = true;
     else if (lw === "untapped") filter.untapped = true;
     else if (COLOR_WORDS[lw]) (filter.colors ??= []).push(COLOR_WORDS[lw]!);

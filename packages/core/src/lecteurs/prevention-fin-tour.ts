@@ -76,6 +76,17 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     result.effects.push({ type: "selfCounterDamageChoice", kind: "loyalty" });
     return true;
   }
+  // Commit : « Put target spell or nonland permanent into its owner's library second from the top. » (un sort sur la pile ou un permanent : la cible dit la zone).
+  if ((m = /^put target spell or (.+?) into its owner's library (second|third|fourth|fifth) from the top$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    if (Object.keys(filter).some((k) => k !== "types" && k !== "notTypes")) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    const rank = { second: 2, third: 3, fourth: 4, fifth: 5 }[m[2]!.toLowerCase() as "second"];
+    result.effects.push({ type: "permanentToLibrary", target: target({ label: `sort ou ${permanentLabel(filter)}`, permanent: filter, spell: { types: [], notTypes: [] } }), position: rank - 1 });
+    return true;
+  }
   // Teferi, Hero of Dominaria −3 : « Put target nonland permanent into its owner's library third from the top. »
   if ((m = /^put (up to one )?target (.+?) into its owner's library (second|third|fourth|fifth) from the top$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);

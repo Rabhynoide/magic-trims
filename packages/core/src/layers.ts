@@ -658,6 +658,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (src.instanceId === self) {
           const applies = () => (holds(s.condition, src) ? target : []);
           if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...o.types.filter((t) => t !== "Creature"), ...(s.asLand && !o.types.includes("Land") ? ["Land"] : [])], subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
+          if (s.setTypes) {
+            const { types, subtypes } = s.setTypes;
+            out.push({ id: `${id}:settypes`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...types, ...o.types.filter((t) => t === "Instant" || t === "Sorcery")], subtypes: [...subtypes] }) });
+          }
           enPlus(s, id, { timestamp, exists, affects: applies });
           if (s.addTypes && s.addTypes.length > 0) {
             const add = s.addTypes;
