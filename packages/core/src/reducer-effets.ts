@@ -346,7 +346,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.type === "repeatProcess") {
       if (++repeats > 1000) continue;
       V.lot++;
-      for (let i = effect.from; i < effects.length; i++) delete c.state.moves[i];
+      for (let i = effect.from; i < effects.length; i++) {
+        if (c.state.moves[i]) c.state.repetees = [...(c.state.repetees ?? []), ...c.state.moves[i]!];
+        delete c.state.moves[i];
+      }
       at = effect.from - 1;
       continue;
     }

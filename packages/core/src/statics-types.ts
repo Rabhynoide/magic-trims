@@ -369,6 +369,8 @@ export type StaticAbility =
       multicolored?: boolean;
       /** Les Leech de Planar Chaos : « Black spells you cast cost {B} more to cast » : mana coloré en plus (601.2f), en plus du générique (`amount`). */
       extraColored?: string;
+      /** Terror of the Peaks : « Spells your opponents cast that target this creature cost an additional 3 life to cast » : PV payés en plus du coût (601.2f). */
+      extraLife?: number;
       /** Mistform Warchief : « Creature spells you cast that share a creature type with this creature » : un type de créature en commun avec la source. */
       sharesTypeWithSource?: boolean;
       /** Killian, Ink Duelist ; Esior, Wardwing Familiar : « Spells you cast that target a creature » : une des cibles du sort correspond au filtre (vu du contrôleur de la source). */
@@ -835,6 +837,8 @@ export interface PermFilter {
   commander?: boolean;
   /** « Attacking Elves you control » : seulement les créatures qui attaquent. */
   attacking?: boolean;
+  /** Blast-Furnace Hellkite : « creatures attacking your opponents » : attaquants qui attaquent un adversaire de la source (un joueur, pas un planeswalker ni une bataille). */
+  attackingOpponents?: boolean;
   /** Throatseeker : « unblocked attacking Ninjas » (509.1h : attaquant non bloqué, une fois les blocages déclarés). */
   unblocked?: boolean;
   /** Márton Stromgald : « blocking creature other than ~ » : seulement les créatures qui bloquent. */

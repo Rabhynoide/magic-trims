@@ -121,6 +121,8 @@ export interface EffectState {
   current: number;
   /** Les cartes déplacées par chaque effet de la résolution (« … this way »), par indice d'effet. */
   moves: Record<number, MoveRecord[]>;
+  /** Les déplacements des tours déjà faits d'un processus répété (« repeat this process »), pour `ThisWay.cumul`. */
+  repetees?: MoveRecord[];
   /** Le type de chaque effet : « up to three target … » donne un effet par cible, comptés ensemble par « … this way ». */
   kinds: Effect["type"][];
 }
@@ -816,12 +818,15 @@ const fitsThisWay =
     (!w.colors || w.colors.every((x) => !!m.colors?.includes(x))) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
+    (w.minManaValue === undefined || m.info.manaValue >= w.minManaValue) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&
     (!w.anyTypes || w.anyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine))) &&
     !(w.notTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine));
 
 export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, playerId?: PlayerId): number {
   const fits = fitsThisWay(w, sourceId, playerId);
+  // Belzenlok : « for each card put into your hand this way » : les répétitions déjà faites (`repriseDuProcessus`) s'ajoutent à la dernière.
+  const avant = w.cumul ? (state.repetees ?? []).filter(fits).length : 0;
   for (let i = state.current; i >= -1; i--) {
     const found = deplaces(state, i).filter(fits);
     if (w.sharedTypes) {
@@ -830,7 +835,7 @@ export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string, 
       if (found.length > 0) return sets.some((x, k) => sets.indexOf(x) !== k) ? 1 : 0;
       continue;
     }
-    if (found.length > 0) return found.length;
+    if (found.length > 0) return avant + found.length;
   }
-  return 0;
+  return avant;
 }

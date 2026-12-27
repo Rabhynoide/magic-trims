@@ -175,6 +175,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Madness (?:\{[^}]+\})+$/i.test(line)) return { title: "Folie", status: "auto" };
   if (/^Miracle (?:\{[^}]+\})+$/i.test(line)) return { title: "Miracle", status: "auto" };
   if (/^Casualty (?:\d+|X)$/i.test(line)) return { title: "Victime", status: "auto" };
+  // Offrande (702.48) : « Artifact offering », « Fox offering » : sacrifier un permanent de cette qualité (`offering` de `castSpell`).
+  if (/^[A-Za-z]+ offering$/i.test(line)) return { title: "Offrande", status: "auto" };
   if (/^Replicate (?:\{[^}]+\})+$/i.test(line)) return { title: "Réplique", status: "auto" };
   // Exterminate! : « Replicate—Tap an untapped Dalek you control » (un permanent engagé par paiement).
   const repTap = /^Replicate\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/i.exec(line);

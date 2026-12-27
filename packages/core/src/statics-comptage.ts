@@ -131,6 +131,10 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.owned && card.ownerId !== source.controllerId) return false;
   if (filter.notOwned && card.ownerId === source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
+  if (filter.attackingOpponents) {
+    const attacked = g.combat?.attackers[card.instanceId];
+    if (!attacked || g.combat?.attackTargets?.[card.instanceId] || attacked === source.controllerId || areTeammates(g, attacked, source.controllerId)) return false;
+  }
   if (filter.blocking && !g.combat?.blockers[card.instanceId]) return false;
   if (filter.unblocked && !(g.combat?.attackers[card.instanceId] && g.combat.blocksDeclared.includes(g.combat.attackers[card.instanceId]!) && !g.combat.blocked.includes(card.instanceId))) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;

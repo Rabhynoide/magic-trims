@@ -230,6 +230,10 @@ export interface ThisWay {
   sharedTypes?: boolean;
   /** Arid Archway : « If another Desert was returned this way » (une carte autre que la source). */
   other?: boolean;
+  /** « If the card's mana value is 4 or greater » : la carte déplacée a cette valeur de mana ou plus. */
+  minManaValue?: number;
+  /** « for each card put into your hand this way » après « repeat this process » : toutes les répétitions du processus comptent, pas seulement la dernière. */
+  cumul?: boolean;
 }
 
 

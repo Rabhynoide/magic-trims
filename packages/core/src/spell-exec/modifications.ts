@@ -582,6 +582,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           log(g, null, `${cardName(g, c)} se dégage.`);
         }
       }
+      // Faith's Shield : le contrôleur de l'effet a aussi la protection contre la couleur choisie (jusqu'à la fin du tour).
+      if (effect.andYou) {
+        const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+        const colors = chosenKeywords.flatMap((k) => { const mm = /^protection from (white|blue|black|red|green)$/i.exec(k); return mm ? [letters[mm[1]!.toLowerCase()]!] : []; });
+        if (colors.length > 0) {
+          caster.protectionFrom = { turn: g.turn.number, colors: [...new Set([...(caster.protectionFrom?.turn === g.turn.number ? caster.protectionFrom.colors : []), ...colors])] };
+          log(g, null, `${caster.name} a la protection contre ${colors.join(", ")} jusqu'à la fin du tour.`);
+        }
+      }
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       const parts = [
         ...(power || toughness ? [effect.perControllerPoison ? `${sign(power)}/${sign(toughness)} par marqueur poison de leur contrôleur` : `${sign(power)}/${sign(toughness)}`] : []),

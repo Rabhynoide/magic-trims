@@ -189,7 +189,9 @@ function isOpponent(g: GameState, playerId: PlayerId, otherId: PlayerId): boolea
  * de tout, y compris de ses propres sorts ; « protection from each opponent » : seulement de ce que contrôlent ses adversaires.
  * Ni ciblé par ses sorts et capacités, ni blessé par ses sources.
  */
-export function playerProtectedFrom(g: GameState, playerId: PlayerId, controllerId: PlayerId): boolean {
+export function playerProtectedFrom(g: GameState, playerId: PlayerId, controllerId: PlayerId, source?: CardInstance): boolean {
+  const pf = g.players[playerId]?.protectionFrom;
+  if (pf?.turn === g.turn.number && source && colorsOf(g, source).some((c) => pf.colors.includes(c))) return true;
   const shield = g.players[playerId]?.untilNextTurn;
   if (!shield) return false;
   return !!shield.protection || (!!shield.protectionFromOpponents && isOpponent(g, playerId, controllerId));

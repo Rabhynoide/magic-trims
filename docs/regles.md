@@ -65,6 +65,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Kambal, Consul of Allocation (Orb of Dreams, Nevermore, World Queller, Lethal Vapors, Curse of the Cabal…) | `docs/regles/deck-kambal-consul.md` | 8 |
 | Deck Witherbloom, the Balancer (Chatterfang, Biorhythm, Wrap in Vigor, Verdant Command, Life // Death…) | `docs/regles/deck-witherbloom-balancer.md` | 11 |
 | Deck Giada, Font of Hope (Angel of Jubilation, Halo Fountain, Serra Paragon, Sigarda's Splendor, Sanctuary Warden, Battle Angels of Tyr…) | `docs/regles/deck-giada-font-of-hope.md` | 9 |
+| Deck Kaalia of the Vast V2 (Blast-Furnace Hellkite, Angel of Serenity, Terror of the Peaks, Drakuseth, Demonlord Belzenlok, Rakdos Patron of Chaos, Faith's Shield, Subterranean Tremors) | `docs/regles/deck-kaalia-of-the-vast-v2.md` | 8 |
 | Deck Atraxa, Planeswalker (Compléaté, Vraska, Kasmina, Urza's Sylex, Carth the Lion, Narset Transcendent, Kaya the Inexorable, Ashiok) | `docs/regles/deck-atraxa-planeswalker.md` | 13 |
 | Deck Sephiroth, 2e liste (Endrek Sahr, Gisa, Plague of Vermin) | `docs/regles/deck-sephiroth-fabled-2.md` | 3 |
 | Deck Sephiroth, Fabled SOLDIER (Timeline Culler, The Soul Stone, Braids, Gwenom, Mortuary, Tombstone Stairwell…) | `docs/regles/deck-sephiroth-fabled.md` | 10 |

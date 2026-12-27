@@ -102,6 +102,8 @@ export type GameAction =
       protector?: PlayerId;
       /** Bargain (702.166) : l'artefact, l'enchantement ou le jeton sacrifié en lançant le sort. */
       bargain?: CardInstanceId;
+      /** Offrande (702.48) : le permanent sacrifié en coût supplémentaire facultatif ; le sort se lance alors à vitesse d'éphémère et coûte son coût de mana de moins. */
+      offering?: CardInstanceId;
       /** Victime (casualty N, 702.153) : la créature de force N ou plus sacrifiée en lançant le sort ; le sort est alors copié. */
       casualty?: CardInstanceId;
       /** Kicker : payer le coût supplémentaire facultatif (« Kicker {3} », règle 702.33). */

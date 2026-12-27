@@ -68,6 +68,34 @@ export function lireCombatControle(c: Lecture): boolean {
       return true;
     }
   }
+  // Rakdos, Patron of Chaos : « target opponent may sacrifice two nonland, nontoken permanents of their choice. If they don't, you draw two cards. » :
+  // le joueur ciblé choisit à la résolution (`playersMaySacrifice`) ; la suite n'a lieu que s'il n'a pas sacrifié (`ifPaid: false`).
+  {
+    const may = /^target opponent may sacrifice (a|an|one|two|three) (.+?) of their choice$/i.exec(c.s);
+    const nextText = (c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").trim().replace(/\.$/, "");
+    const next = /^if they (?:don't|do not), (.+)$/i.exec(nextText);
+    const count = may ? amount(may[1]!.replace(/^an?$/i, "one")) : NaN;
+    const filter = may && typeof count === "number" ? parsePermanentFilter(count > 1 ? may[2]!.replace(/s$/i, "") : may[2]!) : null;
+    const rest = next && filter ? c.readAlone(next[1]!) : null;
+    if (filter && rest && rest.targets.length === 0 && rest.effects.length > 0) {
+      const t = c.target(playerTarget("target opponent"));
+      c.result.effects.push({ type: "playersMaySacrifice", who: { target: t }, filter, count: count as number });
+      for (const e of rest.effects) c.result.effects.push({ ...e, ifPaid: false });
+      c.followUps.push(new RegExp(`^${nextText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
+      return true;
+    }
+  }
+  // Faith's Shield : « you and each permanent you control gain protection from the color of your choice until end of turn » : un seul choix de couleur
+  // pour le joueur et ses permanents (`andYou`).
+  const protegeTout = /^you and (?:each|all) (permanents?) you control gains? (protection from the color of your choice until end of turn)$/i.exec(c.s);
+  if (protegeTout) {
+    const lu = parseSpellEffects(`Permanents you control gain ${protegeTout[2]!}.`, c.cardName);
+    const e = lu.effects[0];
+    if (lu.unknown.length === 0 && lu.effects.length === 1 && e?.type === "grantAll") {
+      c.result.effects.push({ ...e, andYou: true });
+      return true;
+    }
+  }
   // Bow to My Command : « they may tap any number of untapped creatures they control with total power 8 or greater. If they do, abandon this scheme. »
   {
     const may = /^(?:they|that player) may tap any number of untapped creatures they control with total power (\d+) or greater$/i.exec(c.s);
@@ -328,6 +356,18 @@ export function lireCombatControle(c: Lecture): boolean {
     const filter = parsePermanentFilter(m[1]!.replace(/s$/, ""))!;
     result.effects.push({ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true, exactX: true }), each: true });
     return true;
+  }
+  // Angel of Serenity : « exile up to three other target creatures from the battlefield and/or creature cards from graveyards » : chaque cible est
+  // une créature du champ de bataille ou une carte de créature d'un cimetière (115.1, 601.2c) ; les cartes exilées restent liées à la source (607.2a).
+  if ((m = new RegExp(`^(?:you may )?exile up to ${NUM} (other )?target (creature)s from the battlefield and/or creature cards from graveyards$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const filter = parsePermanentFilter(m[3]!);
+    if (filter) {
+      for (let i = 0; i < (amount(m[1]!) as number); i++) {
+        const t = target({ label: "créature ou carte de créature d'un cimetière", permanent: filter, graveyard: { types: ["creature"], whose: "any" }, upTo: true, distinct: true, ...(m[2] ? { another: true } : {}) });
+        result.effects.push({ type: "exile", target: t });
+      }
+      return true;
+    }
   }
   if ((m = /^exile X target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Curse of the Swine : « Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token. »

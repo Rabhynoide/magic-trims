@@ -507,7 +507,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (!spec.player || !p || p.hasConceded) return false;
     if (!spec.choice && playerHasShroud(g, p.id)) return false;
     // Protection contre tout (Teferi's Protection) : ni ses propres sorts ni ceux des autres ne le ciblent.
-    if (!spec.choice && playerProtectedFrom(g, p.id, casterId)) return false;
+    const protSrc = sourceId ? g.cards[sourceId] : undefined;
+    if (!spec.choice && playerProtectedFrom(g, p.id, casterId, protSrc?.ability ? g.cards[protSrc.ability.sourceId] : protSrc)) return false;
     if (!spec.choice && playerHasHexproof(g, p.id) && p.id !== casterId && !areTeammates(g, p.id, casterId)) return false;
     // Veil of Summer : « hexproof from blue and from black » : pas ciblé par les sorts et capacités adverses de ces couleurs.
     if (!spec.choice && p.hexproofFrom?.turn === g.turn.number && p.id !== casterId && !areTeammates(g, p.id, casterId)) {
