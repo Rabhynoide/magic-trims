@@ -580,6 +580,8 @@ export function conditionMatches(
       return c.on === "manifestedDread" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "scried":
       return c.on === "scried" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "evidenceCollected":
+      return c.on === "evidenceCollected" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "proliferated":
       return c.on === "proliferated" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "surveilled":

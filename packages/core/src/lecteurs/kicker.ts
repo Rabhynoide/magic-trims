@@ -4,13 +4,12 @@
  * Premier lecteur de `LECTEURS` : il retire « If ~ was kicked, » (et « instead ») puis laisse la suite de la phrase à tous les autres
  * lecteurs ; les effets lus sont ensuite marqués `ifKicked` (contexte, `flushIf`). Ne consomme jamais la phrase.
  */
+import { parseSpellEffects } from "../effects.js";
+import { parsePermanentFilter } from "../effects-filters.js";
 import { KEYWORD_HELP } from "../effects-support.js";
-import { BLOCKS_EACH_COMBAT, CANT_BE_REGENERATED, keywordList, NUMBER_WORDS } from "../text.js";
+import { BLOCKS_EACH_COMBAT, CANT_BE_REGENERATED, COND_EXTRA, keywordList, NUMBER_WORDS } from "../text.js";
 import type { Effect } from "../effects-types.js";
 import type { Lecture } from "./contexte.js";
-
-/** Les conditions d'un coût supplémentaire facultatif payé (`ifExtra`). */
-const COND_EXTRA = "(?:(?:this spell's|~'s|its) additional cost was paid|evidence was collected|an? [a-z]+ was beheld|you revealed an? [a-z]+ card or controlled an? [a-z]+ as you cast (?:this spell|~)|(?:this spell|~) was cast using teamwork)";
 
 export function lireKicker(c: Lecture): boolean {
   const { result } = c;
@@ -47,6 +46,33 @@ export function lireKicker(c: Lecture): boolean {
   {
     let mx: RegExpExecArray | null;
     let not = false;
+    // Bite Down on Crime : « ~ costs {2} less to cast if evidence was collected » : réduction portée par le coût facultatif payé (601.2f).
+    if ((mx = new RegExp(`^(?:~|this spell) costs \\{(\\d+)\\} less to cast if ${COND_EXTRA}$`, "i").exec(s)) && result.optionalCost) {
+      result.optionalCost.cost.less = parseInt(mx[1]!, 10);
+      return true;
+    }
+    // Dragonlord's Prerogative : « If you revealed a Dragon card …, ~ can't be countered » : lu sur le sort par `cantBeCountered` (`extraPaid`).
+    if (result.optionalCost && new RegExp(`^if ${COND_EXTRA}, (?:~|this spell) can't be countered$`, "i").test(s)) return true;
+    // Undergrowth : « Prevent all combat damage …. If this spell's additional cost was paid, this effect doesn't affect combat damage that would be dealt by red creatures. »
+    const sauf = new RegExp(`^if ${COND_EXTRA}, this effect doesn't affect combat damage that would be dealt by (.+? creatures)$`, "i").exec(s);
+    const prevention = result.effects.at(-1);
+    const epargnees = sauf ? parsePermanentFilter(sauf[1]!) : null;
+    if (epargnees && prevention?.type === "preventDamage" && prevention.combat && !prevention.by && !prevention.to) {
+      result.effects.push({ ...prevention, by: { creatures: { exceptFilter: epargnees } }, ifExtra: true });
+      prevention.ifExtra = false;
+      return true;
+    }
+    // Katara, Seeking Revenge : « draw a card, then discard a card unless her additional cost was paid » : la condition ne porte que sur la fin de la phrase.
+    const fin = new RegExp(`^(.+?), then (.+? (?:unless|if) ${COND_EXTRA})$`, "i").exec(s);
+    if (fin && !/^if\b/i.test(s)) {
+      const i = c.sentences.indexOf(c.sentence);
+      const tete = parseSpellEffects(`${fin[1]!}.`, c.cardName);
+      if (tete.unknown.length === 0 && tete.targets.length === 0 && tete.effects.length > 0) {
+        result.effects.push(...tete.effects);
+        c.sentences.splice(i + 1, 0, `${fin[2]!.charAt(0).toUpperCase()}${fin[2]!.slice(1)}.`);
+        return true;
+      }
+    }
     if ((mx = new RegExp(`^(.+?),? instead if ${COND_EXTRA}$`, "i").exec(s))) s = `instead, ${mx[1]!}`;
     else if (!/^if\b/i.test(s) && (mx = new RegExp(`^(.+?),? if ${COND_EXTRA}$`, "i").exec(s))) s = mx[1]!.replace(/^also /i, "");
     else if ((mx = new RegExp(`^(.+?),? unless ${COND_EXTRA}$`, "i").exec(s))) {

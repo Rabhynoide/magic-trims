@@ -40,6 +40,8 @@ export type TriggerEvent =
   | { type: "proliferated"; playerId: PlayerId }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
   | { type: "investigated"; playerId: PlayerId }
+  /** `playerId` a rassemblé des preuves (701.59). */
+  | { type: "evidenceCollected"; playerId: PlayerId }
   /** Affrontement terminé (Sylvan Echoes : « whenever you clash and win »). */
   | { type: "clashed"; playerId: PlayerId; won: boolean }
   /** Pile ou face gagné ou perdu (705.2) : Tavern Scoundrel, Chance Encounter (« whenever you win a coin flip »). */
@@ -302,6 +304,8 @@ type TriggerConditionBase =
   | { on: "scried"; whose: Whose; orSurveil?: boolean; /** River Song : « scries, surveils, or searches their library ». */ orSearch?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
+  /** Surveillance Monitor, Evidence Examiner : « Whenever you collect evidence ». */
+  | { on: "evidenceCollected"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }
   /** Tide of War : « Whenever one or more creatures block ». */
   | { on: "blockersDeclared" }
@@ -566,6 +570,8 @@ export interface CastFilter {
   notOwned?: boolean;
   /** « a kicked spell » (Roost of Drakes) : lancé avec son coût de kicker (702.33). */
   kicked?: boolean;
+  /** « a spell using teamwork » (Virtual Assistant) : lancé en payant sa collaboration. */
+  teamwork?: boolean;
   /** « a spell with cascade », « another spell that has convoke » : le sort a ce mot-clé. */
   keyword?: string;
   /** « a creature spell that has an Adventure » (Garenbrig Squire) : une carte à aventure (715). */

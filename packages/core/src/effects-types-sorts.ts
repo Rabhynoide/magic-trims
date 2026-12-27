@@ -103,7 +103,9 @@ export type AdditionalCost = (
   | { kind: "discard"; count: number | "X"; random?: boolean; land?: boolean; /** Aether Tide : « discard X creature cards » (minuscules). */ cardType?: string; /** Surge of Strength : « discard a red or green card » (lettres de couleur, une suffit). */ colors?: string[] }
   | { kind: "bounce"; /** 1 si absent. */ count?: number | "X"; filter: PermanentFilter }
   | { kind: "sacrificeMany"; /** Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a). Corpse Cobble : « any number » (de zéro à tous). */ count: number | "X" | "any"; filter: PermanentFilter }
-  | { kind: "tapMany"; count: number; filter: PermanentFilter }
+  | { kind: "tapMany"; /** Explosive Singularity : « tap any number of untapped creatures you control ». */ count: number | "any"; filter: PermanentFilter }
+  /** March of Otherworldly Light : « exile any number of white cards from your hand » (de zéro à toutes, lettre de la couleur). */
+  | { kind: "exileHand"; count: "any"; color?: string }
   | { kind: "payLife"; amount: number }
   | { kind: "reveal"; subtype: string }
   /** Champion of the Path (701.4a) : « behold an Elemental and exile it » : une carte de la main ou un permanent que tu contrôles de ce type, exilé(e) (lié(e) au sort par `exiledWith`). */
@@ -122,7 +124,11 @@ export type AdditionalCost = (
   | { kind: "tapPower"; power: number }
   /** Coût facultatif en mana (« waterbend {5} », « pay {2}{R} ») : ajouté au coût du sort (la maîtrise de l'eau, 701.67, se paie aussi en engageant des artefacts et créatures : approximée par du mana). */
   | { kind: "payMana"; mana: string }
-) & { orMana?: string };
+) & {
+  orMana?: string;
+  /** « This spell costs {2} less to cast for each card exiled this way » (March of Otherworldly Light) : réduction générique par carte du coût (« any number »), ou une seule fois si le coût est payé (Bite Down on Crime). */
+  less?: number;
+};
 
 
 export interface SpellEffects {
@@ -188,7 +194,7 @@ export interface SpellEffects {
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
   /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
   escalate?: { mana?: string; tap?: PermanentFilter };
-  modes?: { min: number; max: number; maxWithCommander?: number; /** Inscriptions : « If this spell was kicked, choose any number instead. » (601.2b) : tous les modes sont permis avec le kicker. */ maxIfKicked?: boolean; /** You Exist Only to Amuse : « If you control six or more lands, choose both instead » : tous les modes, sans choix, si la condition tient (modes sans cible). */ allIf?: StaticCondition; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Parapet Thrasher : « that hasn't been chosen this turn » (la liste des modes pris repart à zéro chaque tour). */ exclusiveThisTurn?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; /** Jinxed Choker : « put a counter on ~ or remove one from it » : pas un sort modal (700.2), le choix se fait à la résolution (608.2d). */ atResolution?: boolean; /** Intrication (702.42) : coût payé pour choisir tous les modes à la place d'un seul (« Entwine {2} »). */ entwine?: string; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** Inscriptions : « If this spell was kicked, choose any number instead. » (601.2b) : tous les modes sont permis avec le kicker. */ maxIfKicked?: boolean; /** Collaboration, Pyrrhic Strike : « If this spell's additional cost was paid, choose both instead. » (601.2b) : tous les modes, sans choix, si le coût facultatif est payé. */ allIfExtra?: boolean; /** You Exist Only to Amuse : « If you control six or more lands, choose both instead » : tous les modes, sans choix, si la condition tient (modes sans cible). */ allIf?: StaticCondition; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Parapet Thrasher : « that hasn't been chosen this turn » (la liste des modes pris repart à zéro chaque tour). */ exclusiveThisTurn?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; /** Jinxed Choker : « put a counter on ~ or remove one from it » : pas un sort modal (700.2), le choix se fait à la résolution (608.2d). */ atResolution?: boolean; /** Intrication (702.42) : coût payé pour choisir tous les modes à la place d'un seul (« Entwine {2} »). */ entwine?: string; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
   paradigm?: boolean;

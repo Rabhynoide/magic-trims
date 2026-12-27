@@ -454,6 +454,12 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "phaseOutAll", filter });
     return true;
   }
+  // March of Swirling Mist : « Up to X target creatures phase out. »
+  if ((m = /^up to X target (.+?)s phase out$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true }), fromIndex: true });
+    return true;
+  }
   // Guardian of Faith : « any number of other target creatures you control phase out » (pas la source).
   if ((m = /^any number of (?:other )?target (.+?) phase out$/i.exec(s))) {
     // Clever Concealment : « Any number of target nonland permanents you control phase out. » (choisies en lançant le sort, 601.2c).

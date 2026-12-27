@@ -173,6 +173,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
     return { q: { graveyard: { types, notTypes } } };
   }
   if (/^your devotion to that color$/i.test(t)) return { q: { devotionToChosen: true } };
+  // Redemptor Dreadnought : « the power of the exiled card » (la carte exilée pour le coût, liée à la source, 607.2a).
+  if ((m = /^the (power|toughness) of the exiled card$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness", linked: true } };
   // Corpse Cobble : « the total power of the sacrificed creatures » (« sacrifice any number of creatures » : les valeurs sont des totaux).
   if ((m = /^the total (power|toughness|mana value) of the sacrificed (?:creatures|permanents)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() === "mana value" ? "manaValue" : (m[1]!.toLowerCase() as "power" | "toughness") } };
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };

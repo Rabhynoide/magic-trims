@@ -17,7 +17,7 @@ import type { Effect, SpellEffects, TargetSpec } from "./effects-types.js";
 import { nouvelleLecture } from "./lecteurs/contexte.js";
 import { LECTEURS } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
-import { RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
+import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
 import { lireRetardesObjet } from "./lecteurs/retardes-objet.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
@@ -29,9 +29,9 @@ export { libelleAltPart, altPartChoix } from "./cout-alternatif-libelles.js";
 export type { AltPart } from "./effects-types-sorts.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { coutSupplementaireEnX, overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { printedAlternativeLine, duplicateTargetError, targetSetError, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
+export { printedAlternativeLine, duplicateTargetError, targetSetError, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesSelonCout, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
-export { KEYWORD_HELP, knownKeyword, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
+export { KEYWORD_HELP, knownKeyword, abilityReport, auraTarget, cardSupport, optionalCostOf, printedAdditionalCost, printedOptionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
 export { AWAKEN_RE } from "./lecteurs/outils.js";
 
@@ -140,11 +140,13 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       list.push({ label: bullet.split("\n")[0]!.trim(), effects: [...parsed.effects, ...common], ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
     // You Exist Only to Amuse : « Choose one. If you control six or more lands, choose both instead. » (modes sans cible seulement).
-    const allIf = modal[5] ? parseStaticCondition(modal[5]) : null;
-    if (modal[5] && (!allIf || list.some((mode) => mode.targets))) result.unknown.push(`If ${modal[5]}, choose both instead.`);
+    // Collaboration, Pyrrhic Strike : « If this spell was cast using teamwork, choose both instead. » : les deux modes si le coût facultatif est payé (601.2b).
+    const allIfExtra = !!modal[5] && !!result.optionalCost && new RegExp(`^${COND_EXTRA}$`, "i").test(modal[5]);
+    const allIf = modal[5] && !allIfExtra ? parseStaticCondition(modal[5]) : null;
+    if (modal[5] && !allIfExtra && (!allIf || list.some((mode) => mode.targets))) result.unknown.push(`If ${modal[5]}, choose both instead.`);
     // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
     const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
-    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(allIf ? { allIf } : {}), ...(modal[6] ? { maxIfKicked: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}), ...(/choose one that hasn't been chosen this turn/i.test(oracleText) ? { exclusiveThisTurn: true } : {}) };
+    result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(allIf ? { allIf } : {}), ...(allIfExtra ? { allIfExtra } : {}), ...(modal[6] ? { maxIfKicked: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}), ...(/choose one that hasn't been chosen this turn/i.test(oracleText) ? { exclusiveThisTurn: true } : {}) };
     return result;
   }
   // Contexte de lecture (lecteurs/contexte.ts) : résultat, aides de cible, conditions en attente. Les phrases sont lues par les

@@ -26,6 +26,7 @@ const oracle = (name: string, typeLine: string, manaCost: string, oracleText: st
 export const CARTES = {
   wearDown: oracle("Wear Down", "Sorcery", "{1}{G}", "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nDestroy target artifact or enchantment. If the gift was promised, instead destroy two target artifacts and/or enchantments.", { manaValue: 2, colors: ["G"] }),
   planarOutburst: oracle("Planar Outburst", "Sorcery", "{3}{W}{W}", "Destroy all nonland creatures.\nAwaken 4—{5}{W}{W}{W} (If you cast this spell for {5}{W}{W}{W}, also put four +1/+1 counters on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.)", { manaValue: 5, colors: ["W"] }),
+  sentinelles: oracle("Scaleguard Sentinels", "Creature — Human Soldier", "{G}{G}", "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nThis creature enters with a +1/+1 counter on it if you revealed a Dragon card or controlled a Dragon as you cast this spell.", { manaValue: 2, colors: ["G"], power: "2", toughness: "3" }),
   voltageSurge: oracle("Voltage Surge", "Instant", "{1}{R}", "As an additional cost to cast this spell, you may sacrifice an artifact.\nVoltage Surge deals 2 damage to target creature or planeswalker. If this spell's additional cost was paid, Voltage Surge deals 4 damage instead.", { manaValue: 2, colors: ["R"] }),
   deflectingSwat: oracle("Deflecting Swat", "Instant", "{2}{R}", "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability.", { manaValue: 3, colors: ["R"] }),
   bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
@@ -124,6 +125,14 @@ export function coutFacultatif(): Scenario {
   const sort = enMain(g, "p1", CARTES.voltageSurge);
   g = mana(g, "p1", "RR");
   return { game: g, ids: { sort, artefact } };
+}
+
+/** Scaleguard Sentinels en main : le même menu pour un permanent (coût facultatif lu sur le texte imprimé). */
+export function coutFacultatifPermanent(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.sentinelles);
+  g = mana(g, "p1", "GG");
+  return { game: g, ids: { sort } };
 }
 
 /** Planar Outburst en main : menu « avec éveil ». */

@@ -4,7 +4,7 @@ import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
 import { parseActivatedLine } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { parsePermanentFilterText, selfToTilde } from "./effects.js";
-import { joinModes, keywordReminderLines, stripAbilityWord } from "./text.js";
+import { COND_EXTRA, joinModes, keywordReminderLines, stripAbilityWord } from "./text.js";
 import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStaticCondition } from "./statics.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { V } from "./triggers-variables.js";
@@ -709,6 +709,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         if (wasKicked[2]) ifKickedTimes = 2;
         body = wasKicked[3]!;
       }
+      // Vitu-Ghazi Inspector, Orator of Ojutai : « When ~ enters, if evidence was collected, … » (603.4) ; la condition reste aussi sur l'effet (`ifExtra`), revérifiée à la résolution.
+      const ifExtra = condition?.on === "enters" && condition.self && new RegExp(`^if ${COND_EXTRA}, `, "i").test(body);
       // Incarnations (Deceit, Emptiness, Vibrance) : « if {B}{B} was spent to cast it, … » (intervening if, 603.4).
       let ifManaSpent: string | undefined;
       const manaWasSpent = /^if ((?:\{[WUBRGC]\})+) was spent to cast (?:it|~|this (?:spell|creature|permanent|artifact))(?:,| and) (.+)$/i.exec(body);
@@ -888,6 +890,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifHadCounterKind ? { ifHadCounterKind } : {}),
         ...(ifWasAttached ? { ifWasAttached } : {}),
         ...(ifKicked ? { ifKicked } : {}),
+        ...(ifExtra ? { ifExtra } : {}),
         ...(ifKickedWith ? { ifKickedWith } : {}),
         ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),

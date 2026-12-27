@@ -1,0 +1,3348 @@
+{
+ "lot": "cout-facultatif-2",
+ "titre": "Coûts supplémentaires facultatifs, lot 2 (permanents, blight, preuves, « any number »)",
+ "moteur": 261,
+ "cartes": [
+  {
+   "carte": {
+    "id": "40bc4380-055d-4913-93cb-280c9c1d1a87",
+    "oracleId": "b5c8e24a-f4d7-42dc-8117-905ad0bad888",
+    "name": "Atlantis Attacks",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Teamwork 4 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 4 or more.)\nChoose one. If this spell was cast using teamwork, choose both instead.\n• Target player creates a 6/5 blue Leviathan creature token with hexproof.\n• Return one or two target nonland permanents to their owners' hands.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "46",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 4
+      }
+     },
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Target player creates a 6/5 blue Leviathan creature token with hexproof.",
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "6",
+           "toughness": "5",
+           "colors": [
+            "U"
+           ],
+           "subtypes": [
+            "Leviathan"
+           ],
+           "keywords": [
+            "Hexproof"
+           ],
+           "artifact": false
+          },
+          "tapped": false,
+          "who": {
+           "target": 0
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ]
+       },
+       {
+        "label": "Return one or two target nonland permanents to their owners' hands.",
+        "effects": [
+         {
+          "type": "bounce",
+          "target": 0
+         },
+         {
+          "type": "bounce",
+          "target": 1
+         }
+        ],
+        "targets": [
+         {
+          "label": "permanent non-terrain",
+          "permanent": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ]
+          },
+          "distinct": true
+         },
+         {
+          "label": "permanent non-terrain",
+          "permanent": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ]
+          },
+          "upTo": true,
+          "distinct": true
+         }
+        ]
+       }
+      ],
+      "allIfExtra": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "29bbfe93-8225-444c-835b-33ffa006ef66",
+    "oracleId": "ff387264-31da-4f6b-88c6-2843f56acbda",
+    "name": "Bite Down on Crime",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may collect evidence 6. This spell costs {2} less to cast if evidence was collected. (To collect evidence 6, exile cards with total mana value 6 or greater from your graveyard.)\nTarget creature you control gets +2/+0 until end of turn. It deals damage equal to its power to target creature you don't control.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Collect evidence"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "154",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "label": "créature que tu ne contrôles pas",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "notYou"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "pumpTarget",
+       "target": 0,
+       "power": 2,
+       "toughness": 0,
+       "keywords": []
+      },
+      {
+       "type": "bite",
+       "a": 0,
+       "b": 1
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "collectEvidence",
+       "count": 6,
+       "less": 2
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3515531a-45d6-4fe0-96a3-7ca1ce545068",
+    "oracleId": "a294968e-9a7f-4d66-bde0-e775ae5f8197",
+    "name": "Blighted Blackthorn",
+    "manaCost": "{4}{B}",
+    "manaValue": 5,
+    "typeLine": "Creature — Treefolk Warlock",
+    "oracleText": "Whenever this creature enters or attacks, you may blight 2. If you do, you draw a card and lose 1 life. (To blight 2, put two -1/-1 counters on a creature you control.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "90",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature enters or attacks, you may blight 2. If you do, you draw a card and lose 1 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 2",
+           "blight": 2
+          }
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifPaid": true
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -1,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature enters or attacks, you may blight 2. If you do, you draw a card and lose 1 life.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 2",
+           "blight": 2
+          }
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifPaid": true
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -1,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "aaeb9c9c-0f15-49dc-ae6d-2a958680f327",
+    "oracleId": "ac65ed8c-abe8-4044-9ce5-70b1370d0e19",
+    "name": "Boggart Mischief",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Kindred Enchantment — Goblin",
+    "oracleText": "When this enchantment enters, you may blight 1. If you do, create two 1/1 black and red Goblin creature tokens. (To blight 1, put a -1/-1 counter on a creature you control.)\nWhenever a Goblin creature you control dies, each opponent loses 1 life and you gain 1 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "92",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, you may blight 1. If you do, create two 1/1 black and red Goblin creature tokens.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 1",
+           "blight": 1
+          }
+         },
+         {
+          "type": "token",
+          "count": 2,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "B",
+            "R"
+           ],
+           "subtypes": [
+            "Goblin"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a Goblin creature you control dies, each opponent loses 1 life and you gain 1 life.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "subtype": "Goblin"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": -1
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b5918fa5-1d13-447b-8838-633b6b61e791",
+    "oracleId": "77217a66-4ba8-443f-b915-178cfcc233e1",
+    "name": "Chaos Spewer",
+    "manaCost": "{2}{B/R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Goblin Warlock",
+    "oracleText": "When this creature enters, you may pay {2}. If you don't, blight 2. (To blight 2, put two -1/-1 counters on a creature you control.)",
+    "colors": [
+     "B",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "210",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may pay {2}. If you don't, blight 2.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "blight",
+          "who": "you",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "you",
+        "mana": "{2}"
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dc4ac597-38f0-48b5-ac2d-dfb0b169f834",
+    "oracleId": "5e238e67-00f2-4656-bf69-0115e47321a5",
+    "name": "Crimestopper Sprite",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Faerie Detective",
+    "oracleText": "As an additional cost to cast this spell, you may collect evidence 6. (Exile cards with total mana value 6 or greater from your graveyard.)\nFlying\nWhen this creature enters, tap target creature. If evidence was collected, put a stun counter on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Collect evidence"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "49",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, tap target creature. If evidence was collected, put a stun counter on it.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "tap",
+          "target": 0
+         },
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "stun",
+          "count": 1,
+          "ifExtra": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "53f2d2b3-6e48-413e-ad8f-9ce40c7ff167",
+    "oracleId": "46bc0aaf-987f-4c8d-b98b-50b90f97c9a3",
+    "name": "Dragonlord's Prerogative",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nIf you revealed a Dragon card or controlled a Dragon as you cast this spell, this spell can't be countered.\nDraw four cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dtk",
+    "collectorNumber": "52",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 4
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "reveal",
+       "subtype": "Dragon"
+      },
+      "alsoControls": "Dragon"
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3573f425-9251-4c17-9619-15278ce5d8fb",
+    "oracleId": "c7e4bc5d-e1d9-4fbc-8d53-0cec73086828",
+    "name": "Dream Seizer",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Faerie Rogue",
+    "oracleText": "Flying\nWhen this creature enters, you may blight 1. If you do, each opponent discards a card. (To blight 1, put a -1/-1 counter on a creature you control.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Blight",
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "101",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may blight 1. If you do, each opponent discards a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 1",
+           "blight": 1
+          }
+         },
+         {
+          "type": "discardPlayers",
+          "who": "opponents",
+          "count": 1,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1d96dbc9-c2fd-42c1-9d55-5c14fa1c1c6f",
+    "oracleId": "ebdace8f-8e8e-411b-b1d5-5b27cca7d9fb",
+    "name": "Duskmourn's Domination",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nYou control enchanted creature.\nEnchanted creature gets -3/-0 and loses all abilities.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "50",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "controlAttached"
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": -3,
+       "toughness": 0,
+       "loseAll": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f53a6ee7-86e1-4d2d-994c-214e0ec08dad",
+    "oracleId": "a3468804-26ad-4919-b030-a1906a7029e8",
+    "name": "Evidence Examiner",
+    "manaCost": "{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Merfolk Detective",
+    "oracleText": "At the beginning of combat on your turn, you may collect evidence 4. (Exile cards with total mana value 4 or greater from your graveyard.)\nWhenever you collect evidence, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Collect evidence",
+     "Investigate"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "201",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, you may collect evidence 4.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "collect evidence 4",
+           "evidence": 4
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you collect evidence, investigate.",
+       "condition": {
+        "on": "evidenceCollected",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "investigate",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e6cdd822-44a1-4d58-9de4-69fc56eae255",
+    "oracleId": "30d79f61-f9d9-441a-b600-83721af8553b",
+    "name": "Explosive Singularity",
+    "manaCost": "{8}{R}{R}",
+    "manaValue": 10,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may tap any number of untapped creatures you control. This spell costs {1} less to cast for each creature tapped this way.\nExplosive Singularity deals 10 damage to any target.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "140",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 10
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "tapMany",
+       "count": "any",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "state": "untapped"
+       },
+       "less": 1
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ba09360a-067e-48a5-bdc5-a19fd066a785",
+    "oracleId": "0b299983-9f0f-404a-acd1-8f142572b1f1",
+    "name": "Extus, Oriq Overlord // Awaken the Blood Avatar",
+    "manaCost": "{1}{W}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Warlock // Sorcery",
+    "oracleText": "Double strike\nMagecraft — Whenever you cast or copy an instant or sorcery spell, return target nonlegendary creature card from your graveyard to your hand.\n//\nAs an additional cost to cast this spell, you may sacrifice any number of creatures. This spell costs {2} less to cast for each creature sacrificed this way.\nEach opponent sacrifices a creature of their choice. Create a 3/6 black and red Avatar creature token with haste and \"Whenever this token attacks, it deals 3 damage to each opponent.\"",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Magecraft",
+     "Double strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "stx",
+    "collectorNumber": "149",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Extus, Oriq Overlord",
+      "manaCost": "{1}{W}{B}{B}",
+      "typeLine": "Legendary Creature — Human Warlock",
+      "oracleText": "Double strike\nMagecraft — Whenever you cast or copy an instant or sorcery spell, return target nonlegendary creature card from your graveyard to your hand.",
+      "power": "2",
+      "toughness": "4",
+      "colors": [
+       "B",
+       "W"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337",
+       "normal": "https://cards.scryfall.io/normal/front/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337",
+       "large": "https://cards.scryfall.io/large/front/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337"
+      }
+     },
+     {
+      "name": "Awaken the Blood Avatar",
+      "manaCost": "{6}{B}{R}",
+      "typeLine": "Sorcery",
+      "oracleText": "As an additional cost to cast this spell, you may sacrifice any number of creatures. This spell costs {2} less to cast for each creature sacrificed this way.\nEach opponent sacrifices a creature of their choice. Create a 3/6 black and red Avatar creature token with haste and \"Whenever this token attacks, it deals 3 damage to each opponent.\"",
+      "colors": [
+       "B",
+       "R"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337",
+       "normal": "https://cards.scryfall.io/normal/back/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337",
+       "large": "https://cards.scryfall.io/large/back/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/b/a/ba09360a-067e-48a5-bdc5-a19fd066a785.jpg?1783927337"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, return target nonlegendary creature card from your graveyard to your hand.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "orCopy": true,
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you",
+           "notLegendary": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "sacrificeMany",
+       "who": "opponents",
+       "count": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      },
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "3",
+        "toughness": "6",
+        "colors": [
+         "B",
+         "R"
+        ],
+        "subtypes": [
+         "Avatar"
+        ],
+        "keywords": [
+         "Haste"
+        ],
+        "abilities": [
+         "Whenever this token attacks, it deals 3 damage to each opponent."
+        ],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "sacrificeMany",
+       "count": "any",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "less": 2
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "96f7af08-ac05-45d0-979f-282943130c61",
+    "oracleId": "77f1734d-ea0b-4344-8a9e-9d1a34eb6164",
+    "name": "Fresh Start",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature\nEnchanted creature gets -5/-0 and loses all abilities.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "46",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": -5,
+       "toughness": 0,
+       "loseAll": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "152a7b5b-2d95-45d3-8fd9-0ca1d5a79f8b",
+    "oracleId": "0efe1357-bfbb-42c0-9cc9-6a919d686c66",
+    "name": "Go Nuts!",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Teamwork 3 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 3 or more.)\nChoose one. If this spell was cast using teamwork, choose both instead.\n• Put a +1/+1 counter on target creature.\n• Target creature you control fights target creature an opponent controls.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight",
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "168",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 3
+      }
+     },
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Put a +1/+1 counter on target creature.",
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Target creature you control fights target creature an opponent controls.",
+        "effects": [
+         {
+          "type": "fight",
+          "a": 0,
+          "b": 1
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ]
+       }
+      ],
+      "allIfExtra": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9ff74349-693d-4373-a194-9796316dd1f1",
+    "oracleId": "322c1c8f-ef8a-4a9f-b9ce-927720bad1d6",
+    "name": "Gutsplitter Gang",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Goblin Berserker",
+    "oracleText": "At the beginning of your first main phase, you may blight 2. If you don't, you lose 3 life. (To blight 2, put two -1/-1 counters on a creature you control.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "106",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your first main phase, you may blight 2. If you don't, you lose 3 life.",
+       "condition": {
+        "on": "step",
+        "step": "main1",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 2",
+           "blight": 2
+          }
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -3,
+          "ifPaid": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dfe7b8bf-c150-4be0-aef4-e8bb6f09787a",
+    "oracleId": "dd27c5fa-4355-4e5c-8219-b74cfe209da0",
+    "name": "High Perfect Morcant",
+    "manaCost": "{2}{B}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Elf Noble",
+    "oracleText": "Whenever High Perfect Morcant or another Elf you control enters, each opponent blights 1. (They each put a -1/-1 counter on a creature they control.)\nTap three untapped Elves you control: Proliferate. Activate only as a sorcery. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Blight",
+     "Proliferate"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "229",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever High Perfect Morcant or another Elf you control enters, each opponent blights 1.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "subtype": "Elf",
+        "orSelf": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "blight",
+          "who": "opponents",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Tap three untapped Elves you control: Proliferate. Activate only as a sorcery.",
+       "costText": "Tap three untapped Elves you control",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 3,
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "subtype": "Elf",
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "proliferate"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "374ffb3e-0753-4682-936a-ae6921ace475",
+    "oracleId": "5f97d49c-d0fa-4776-9455-93c1a172cd83",
+    "name": "HULK SMASH!",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 4 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 4 or more.)\nChoose one. If this spell was cast using teamwork, choose both instead.\n• Destroy target noncreature artifact.\n• Target creature you control deals damage equal to its power to target creature an opponent controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "135",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 4
+      }
+     },
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Destroy target noncreature artifact.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "artefact non-créature",
+          "permanent": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": [
+            "creature"
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "label": "Target creature you control deals damage equal to its power to target creature an opponent controls.",
+        "effects": [
+         {
+          "type": "bite",
+          "a": 0,
+          "b": 1
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "label": "créature d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "opponent"
+          }
+         }
+        ]
+       }
+      ],
+      "allIfExtra": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "70ea66cd-587a-4ca9-9ca8-d7d2046bfbed",
+    "oracleId": "8074afbf-190b-4a24-b939-cc559bdffe38",
+    "name": "Izoni, Center of the Web",
+    "manaCost": "{4}{B}{G}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Elf Detective",
+    "oracleText": "Menace\nWhenever Izoni enters or attacks, you may collect evidence 4. If you do, create two 2/1 black and green Spider creature tokens with reach and menace.\nSacrifice four tokens: Surveil 2, then draw two cards. You gain 2 life.",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [
+     "Collect evidence",
+     "Surveil",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "209",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Izoni enters or attacks, you may collect evidence 4. If you do, create two 2/1 black and green Spider creature tokens with reach and menace.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "collect evidence 4",
+           "evidence": 4
+          }
+         },
+         {
+          "type": "token",
+          "count": 2,
+          "token": {
+           "power": "2",
+           "toughness": "1",
+           "colors": [
+            "B",
+            "G"
+           ],
+           "subtypes": [
+            "Spider"
+           ],
+           "keywords": [
+            "Reach",
+            "Menace"
+           ],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Izoni enters or attacks, you may collect evidence 4. If you do, create two 2/1 black and green Spider creature tokens with reach and menace.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "collect evidence 4",
+           "evidence": 4
+          }
+         },
+         {
+          "type": "token",
+          "count": 2,
+          "token": {
+           "power": "2",
+           "toughness": "1",
+           "colors": [
+            "B",
+            "G"
+           ],
+           "subtypes": [
+            "Spider"
+           ],
+           "keywords": [
+            "Reach",
+            "Menace"
+           ],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Sacrifice four tokens: Surveil 2, then draw two cards. You gain 2 life.",
+       "costText": "Sacrifice four tokens",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [],
+         "notTypes": [],
+         "token": true,
+         "controller": "you"
+        },
+        "sacrificeCount": 4
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2,
+          "surveil": true
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a1c3f58b-9323-44ea-93f0-64d5992c5674",
+    "oracleId": "124cc815-0877-40f2-98c8-e7c4f8cd6598",
+    "name": "Katara, Seeking Revenge",
+    "manaCost": "{3}{U/B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Warrior Ally",
+    "oracleText": "As an additional cost to cast this spell, you may waterbend {2}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)\nWhen Katara enters, draw a card, then discard a card unless her additional cost was paid.\nKatara gets +1/+1 for each Lesson card in your graveyard.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Waterbend"
+    ],
+    "commanderLegality": "legal",
+    "set": "tle",
+    "collectorNumber": "148",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Katara enters, draw a card, then discard a card unless her additional cost was paid.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "discardChoose",
+          "count": 1,
+          "ifExtra": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfPump",
+       "power": 1,
+       "toughness": 1,
+       "count": {
+        "kind": "graveyard",
+        "types": [],
+        "whose": "you",
+        "subtype": "Lesson"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0e223d99-408a-413d-abb1-cb2f11ae521d",
+    "oracleId": "a81fd70c-c2bc-4863-97a0-facde86f024c",
+    "name": "March of Burgeoning Life",
+    "manaCost": "{X}{G}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may exile any number of green cards from your hand. This spell costs {2} less to cast for each card exiled this way.\nChoose target creature with mana value less than X. Search your library for a creature card with the same name as that creature, put it onto the battlefield tapped, then shuffle.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "201",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature (valeur de mana < X)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "threshold": {
+         "stat": "manaValue",
+         "cmp": "lt",
+         "amount": "X"
+        }
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "topSearch",
+       "who": "you",
+       "zones": [
+        "library"
+       ],
+       "lots": [
+        {
+         "filtre": [
+          {
+           "mots": [
+            "creature"
+           ],
+           "memeNom": {
+            "target": 0
+           }
+          }
+         ],
+         "max": 1
+        }
+       ]
+      },
+      {
+       "type": "topTake",
+       "hits": true,
+       "max": "all",
+       "to": "battlefield",
+       "tapped": true
+      },
+      {
+       "type": "topShuffle"
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "exileHand",
+       "count": "any",
+       "color": "G",
+       "less": 2
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "553fb946-2706-475b-89f9-e4355ec9ea2b",
+    "oracleId": "ed06e421-480c-40c8-8c3e-1e466e5327b2",
+    "name": "March of Otherworldly Light",
+    "manaCost": "{X}{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may exile any number of white cards from your hand. This spell costs {2} less to cast for each card exiled this way.\nExile target artifact, creature, or enchantment with mana value X or less.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "28",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou créature ou enchantement de valeur de mana X ou moins",
+       "permanent": {
+        "types": [
+         "artifact",
+         "creature",
+         "enchantment"
+        ],
+        "notTypes": [],
+        "manaValueX": "max"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "exileHand",
+       "count": "any",
+       "color": "W",
+       "less": 2
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "100171d8-7436-44c8-b4cb-0101ffa05c25",
+    "oracleId": "debc69ea-372a-4720-838a-16856cd50b07",
+    "name": "March of Swirling Mist",
+    "manaCost": "{X}{U}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may exile any number of blue cards from your hand. This spell costs {2} less to cast for each card exiled this way.\nUp to X target creatures phase out. (While they're phased out, they're treated as though they don't exist. Each one phases in before its controller untaps during their next untap step.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "61",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "anyNumber": true,
+       "distinct": true,
+       "maxX": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "phaseOut",
+       "target": 0,
+       "fromIndex": true
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "exileHand",
+       "count": "any",
+       "color": "U",
+       "less": 2
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "050a604e-6146-4e2e-88a5-863ecb3dfa1f",
+    "oracleId": "6e638332-fba1-4e91-9237-fdff23826640",
+    "name": "March of Wretched Sorrow",
+    "manaCost": "{X}{B}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may exile any number of black cards from your hand. This spell costs {2} less to cast for each card exiled this way.\nMarch of Wretched Sorrow deals X damage to target creature or planeswalker and you gain X life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "111",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature ou planeswalker",
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": "X"
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": "X"
+      }
+     ],
+     "unknown": [],
+     "additionalCosts": [
+      {
+       "kind": "exileHand",
+       "count": "any",
+       "color": "B",
+       "less": 2
+      }
+     ]
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "98df64ca-39c3-47e6-8143-4106c8e9cf59",
+    "oracleId": "36330947-5ef9-4bff-b541-bfbddd9715a3",
+    "name": "Murdock's Crusade",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Teamwork 4 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 4 or more.)\nChoose one. If this spell was cast using teamwork, choose both instead.\n• Street Justice — Exile target creature with toughness 4 or greater.\n• Legal Justice — Exile target enchantment with mana value 4 or greater.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Street Justice",
+     "Legal Justice",
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "24",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 4
+      }
+     },
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Street Justice — Exile target creature with toughness 4 or greater.",
+        "effects": [
+         {
+          "type": "exile",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature d'endurance 4 ou plus",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "minToughness": 4
+          }
+         }
+        ]
+       },
+       {
+        "label": "Legal Justice — Exile target enchantment with mana value 4 or greater.",
+        "effects": [
+         {
+          "type": "exile",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "enchantement de valeur de mana 4 ou plus",
+          "permanent": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "minManaValue": 4
+          }
+         }
+        ]
+       }
+      ],
+      "allIfExtra": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "627c2111-b7d7-40bc-aa30-57d72338b32d",
+    "oracleId": "fdd423d5-f19b-4bb2-98ca-75cc3c058d32",
+    "name": "Mystic Subdual",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature\nEnchanted creature gets -2/-0 and loses all abilities. (Mutating onto the creature won't give it new abilities. It can gain abilities in other ways.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "57",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": -2,
+       "toughness": 0,
+       "loseAll": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "46f90a7e-e11c-43bd-b4a2-a0970848fe1b",
+    "oracleId": "fbed6f1a-e224-413c-b13e-3555caaef02a",
+    "name": "Orator of Ojutai",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Bird Monk",
+    "oracleText": "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nDefender, flying\nWhen this creature enters, if you revealed a Dragon card or controlled a Dragon as you cast this spell, draw a card.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Defender"
+    ],
+    "commanderLegality": "legal",
+    "set": "c17",
+    "collectorNumber": "67",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, if you revealed a Dragon card or controlled a Dragon as you cast this spell, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1,
+          "ifExtra": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifExtra": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cce5b16d-07fb-4e64-8ec9-b8b29ba86cff",
+    "oracleId": "5ea1d89c-8650-4373-9835-e369587020ef",
+    "name": "Pyrrhic Strike",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may blight 2. (You may put two -1/-1 counters on a creature you control.)\nChoose one. If this spell's additional cost was paid, choose both instead.\n• Destroy target artifact or enchantment.\n• Destroy target creature with mana value 3 or greater.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "30",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "blight",
+       "count": 2
+      }
+     },
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Destroy target artifact or enchantment.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "artefact ou enchantement",
+          "permanent": {
+           "types": [
+            "artifact",
+            "enchantment"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Destroy target creature with mana value 3 or greater.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature de valeur de mana 3 ou plus",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "minManaValue": 3
+          }
+         }
+        ]
+       }
+      ],
+      "allIfExtra": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ebeca5ab-ab9b-4f63-8313-5e2322617693",
+    "oracleId": "4e18d20f-f153-4607-9201-3e22591474db",
+    "name": "Quantum Reduction",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Teamwork 2 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 2 or more.)\nYou may cast this spell as though it had flash if it's cast using teamwork.\nEnchant creature\nEnchanted creature gets -5/-0 and loses all abilities.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant",
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "635",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfFlash",
+       "ifExtra": true
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": -5,
+       "toughness": 0,
+       "loseAll": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "73b09833-c60b-4818-baa6-0bee7558c6f8",
+    "oracleId": "bcd48403-7c4b-4b57-8a28-4007b36fe4d7",
+    "name": "Redemptor Dreadnought",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact Creature — Astartes Dreadnought",
+    "oracleText": "Fallen Warrior — As an additional cost to cast this spell, you may exile a creature card from your graveyard.\nTrample\nPlasma Incinerator — Whenever this creature attacks, if a card is exiled with it, it gets +X/+X until end of turn, where X is the power of the exiled card.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Trample",
+     "Plasma Incinerator",
+     "Fallen Warrior"
+    ],
+    "commanderLegality": "legal",
+    "set": "40k",
+    "collectorNumber": "164",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Plasma Incinerator — Whenever this creature attacks, if a card is exiled with it, it gets +X/+X until end of turn, where X is the power of the exiled card.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "x": {
+           "amount": {
+            "q": {
+             "sacrificed": "power",
+             "linked": true
+            }
+           },
+           "power": true,
+           "toughness": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "count",
+         "count": {
+          "kind": "exiledWith"
+         },
+         "min": 1
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76f7480c-82cc-4ddd-b619-c1a609c29a13",
+    "oracleId": "566b65bb-fa5d-4da6-a766-b08128ee0049",
+    "name": "Sample Collector",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Troll Detective",
+    "oracleText": "Whenever this creature attacks, you may collect evidence 3. When you do, put a +1/+1 counter on target creature you control. (To collect evidence 3, exile cards with total mana value 3 or greater from your graveyard.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Collect evidence"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "175",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, you may collect evidence 3. When you do, put a +1/+1 counter on target creature you control.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "collect evidence 3",
+           "evidence": 3
+          }
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [
+            {
+             "label": "créature que tu contrôles",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "controller": "you"
+             }
+            }
+           ],
+           "effects": [
+            {
+             "type": "counterTarget",
+             "target": 0,
+             "kind": "+1/+1",
+             "count": 1
+            }
+           ],
+           "unknown": []
+          },
+          "afterCost": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "701da01c-0f27-4cb2-8bfa-407239778982",
+    "oracleId": "5c0c01c1-c207-4348-aaec-fbefa77cfcd4",
+    "name": "Scaleguard Sentinels",
+    "manaCost": "{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Soldier",
+    "oracleText": "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nThis creature enters with a +1/+1 counter on it if you revealed a Dragon card or controlled a Dragon as you cast this spell.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dtk",
+    "collectorNumber": "201",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "condition": "extraPaid"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0ea4a895-19c0-47af-ad9c-5db88ea9ae05",
+    "oracleId": "af38d683-77a3-4599-ad2a-1c293ae01d45",
+    "name": "Scuzzback Scrounger",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "At the beginning of your first main phase, you may blight 1. If you do, create a Treasure token. (To blight 1, put a -1/-1 counter on a creature you control. A Treasure token is an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Blight",
+     "Treasure"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "153",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your first main phase, you may blight 1. If you do, create a Treasure token.",
+       "condition": {
+        "on": "step",
+        "step": "main1",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 1",
+           "blight": 1
+          }
+         },
+         {
+          "type": "namedToken",
+          "name": "Treasure",
+          "count": 1,
+          "tapped": false,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "939a4eaa-4d9b-47d1-94a4-fb1e9a95e539",
+    "oracleId": "fcd2142e-ba84-4693-9b29-ecc43feba2b8",
+    "name": "Sinister Gnarlbark",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Treefolk Warlock",
+    "oracleText": "At the beginning of your end step, draw a card and blight 1. (Put a -1/-1 counter on a creature you control.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecc",
+    "collectorNumber": "12",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, draw a card and blight 1.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "blight",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "32fd226f-d1c6-432c-b846-9482f1944363",
+    "oracleId": "6b087ae1-1412-4dd9-9b96-3b45be52d386",
+    "name": "Sourbread Auntie",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "When this creature enters, you may blight 2. If you do, create two 1/1 black and red Goblin creature tokens. (To blight 2, put two -1/-1 counters on a creature you control.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "158",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may blight 2. If you do, create two 1/1 black and red Goblin creature tokens.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 2",
+           "blight": 2
+          }
+         },
+         {
+          "type": "token",
+          "count": 2,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "B",
+            "R"
+           ],
+           "subtypes": [
+            "Goblin"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0c019e76-c88e-4d1b-a546-0f4e462ef44a",
+    "oracleId": "68979160-b5ce-4787-8a1e-1f40e614c3b0",
+    "name": "Spirit Water Revival",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "As an additional cost to cast this spell, you may waterbend {6}. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)\nDraw two cards. If this spell's additional cost was paid, instead shuffle your graveyard into your library, draw seven cards, and you have no maximum hand size for the rest of the game.\nExile Spirit Water Revival.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Waterbend"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "73",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 2,
+       "ifExtra": false
+      },
+      {
+       "type": "shuffleGraveyard",
+       "who": "you",
+       "ifExtra": true
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 7,
+       "ifExtra": true
+      },
+      {
+       "type": "noMaxHandSize",
+       "duration": "forever",
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "payMana",
+       "mana": "{6}"
+      }
+     },
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "703b874d-6739-4063-9891-e9c040dd9618",
+    "oracleId": "9be5a350-c38e-425f-9d6a-8eb111132a89",
+    "name": "Surveillance Monitor",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Vedalken Detective",
+    "oracleText": "When this creature enters, you may collect evidence 4. (Exile cards with total mana value 4 or greater from your graveyard.)\nWhenever you collect evidence, create a 1/1 colorless Thopter artifact creature token with flying.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Collect evidence"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "73",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may collect evidence 4.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "collect evidence 4",
+           "evidence": 4
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you collect evidence, create a 1/1 colorless Thopter artifact creature token with flying.",
+       "condition": {
+        "on": "evidenceCollected",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [],
+           "subtypes": [
+            "Thopter"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": true
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9ade0829-8b90-4ed2-99f3-dd748e7706b8",
+    "oracleId": "f125b6b0-c5ff-44d1-bf99-ebc537d37fc3",
+    "name": "Undergrowth",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "As an additional cost to cast this spell, you may pay {2}{R}.\nPrevent all combat damage that would be dealt this turn. If this spell's additional cost was paid, this effect doesn't affect combat damage that would be dealt by red creatures.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "all",
+    "collectorNumber": "102a",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "preventDamage",
+       "combat": true,
+       "ifExtra": false
+      },
+      {
+       "type": "preventDamage",
+       "combat": true,
+       "by": {
+        "creatures": {
+         "exceptFilter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "colors": [
+           "R"
+          ]
+         }
+        }
+       },
+       "ifExtra": true
+      }
+     ],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "payMana",
+       "mana": "{2}{R}"
+      }
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "89d43d64-eb3b-4152-90f7-2fca851499c6",
+    "oracleId": "69db9cb8-9152-4d1b-9ac9-16aac42c0908",
+    "name": "Virtual Assistant",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Artifact Creature — Illusion Advisor",
+    "oracleText": "Defender\nWhenever you cast a spell using teamwork, create a 1/1 colorless Robot Hero artifact creature token with flying.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Defender"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "643",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a spell using teamwork, create a 1/1 colorless Robot Hero artifact creature token with flying.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "teamwork": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [],
+           "subtypes": [
+            "Robot",
+            "Hero"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": true
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "664d15d7-2724-4a9b-b5a7-8042d4b7da7b",
+    "oracleId": "22a33139-a730-4792-9dd5-2c0f99f96855",
+    "name": "Vitu-Ghazi Inspector",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elf Detective",
+    "oracleText": "As an additional cost to cast this spell, you may collect evidence 6. (Exile cards with total mana value 6 or greater from your graveyard.)\nReach\nWhen this creature enters, if evidence was collected, put a +1/+1 counter on target creature and you gain 2 life.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Collect evidence",
+     "Reach"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "183",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, if evidence was collected, put a +1/+1 counter on target creature and you gain 2 life.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1,
+          "ifExtra": true
+         },
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 2,
+          "ifExtra": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifExtra": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8f067a14-6667-4acf-b33d-e1149188a84d",
+    "oracleId": "20c3c8ab-e996-462e-a1f6-87421fc3ee55",
+    "name": "Warren Torchmaster",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "At the beginning of combat on your turn, you may blight 1. When you do, target creature gains haste until end of turn. (To blight 1, put a -1/-1 counter on a creature you control.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Blight"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "163",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, you may blight 1. When you do, target creature gains haste until end of turn.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "blight 1",
+           "blight": 1
+          }
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [
+            {
+             "label": "créature",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": []
+             }
+            }
+           ],
+           "effects": [
+            {
+             "type": "pumpTarget",
+             "target": 0,
+             "power": 0,
+             "toughness": 0,
+             "keywords": [
+              "haste"
+             ]
+            }
+           ],
+           "unknown": []
+          },
+          "afterCost": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dbee18af-9ade-4251-81a1-f6e7ffbf480f",
+    "oracleId": "39f2a632-30d2-4b35-9e7f-fef27713a4f7",
+    "name": "Widow's Bite",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Teamwork 3 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 3 or more.)\nChoose one. If this spell was cast using teamwork, choose both instead.\n• Target creature gains deathtouch until end of turn.\n• Target creature gets -2/-2 until end of turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Teamwork"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "122",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "optionalCost": {
+      "cost": {
+       "kind": "tapPower",
+       "power": 3
+      }
+     },
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Target creature gains deathtouch until end of turn.",
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "deathtouch"
+          ]
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Target creature gets -2/-2 until end of turn.",
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": -2,
+          "toughness": -2,
+          "keywords": []
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       }
+      ],
+      "allIfExtra": true
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

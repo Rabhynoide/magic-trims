@@ -2,7 +2,7 @@ import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
-import { blockMoreKeyword, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { COND_EXTRA, blockMoreKeyword, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
@@ -548,6 +548,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const spec = parseCount(m[2]!);
     if (spec) return { kind: "entersWithCounters", counter: m[1]!, count: 1, per: spec, condition: "kicked" };
   }
+  // Scaleguard Sentinels : « ~ enters with a +1/+1 counter on it if you revealed a Dragon card or controlled a Dragon as you cast this spell » (coût supplémentaire facultatif payé).
+  if ((m = new RegExp(`^~ enters with (a|an|one|two|three|four|five|\\d+) (\\+1/\\+1) counters? on it if ${COND_EXTRA}$`, "i").exec(l))) {
+    return { kind: "entersWithCounters", counter: m[2]!, count: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), condition: "extraPaid" };
+  }
   // Soif de sang (702.54) : « If an opponent was dealt damage this turn, ~ enters with N +1/+1 counters on it. »
   if ((m = /^if an opponent was dealt damage this turn, ~ enters with (a|an|one|two|three|four|five|six|\d+) (\+1\/\+1) counters? on it$/i.exec(l))) {
     const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
@@ -704,6 +708,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Asinine Antics, Hungering Yeti, Silver Scrutiny : le sort lui-même se lance comme s'il avait le flash (depuis la main).
   if ((m = /^you may cast (?:~|this spell) as though it had flash if you pay ((?:\{[^}]+\})+) more to cast it$/i.exec(l))) return { kind: "selfFlash", extraCost: m[1]! };
+  if (/^you may cast (?:~|this spell) as though it had flash if it's cast using teamwork$/i.test(l)) return { kind: "selfFlash", ifExtra: true };
   if (/^you may cast (?:~|this spell) as though it had flash$/i.test(l)) return { kind: "selfFlash" };
   if (/^you may cast (?:~|this spell) as though it had flash\. if you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step$/i.test(l)) return { kind: "selfFlash", sacrificeOffTiming: true };
   if ((m = /^you may cast (?:~|this spell) as though it had flash if x is (\w+) or less$/i.exec(l)) && (NUMBER_WORDS[m[1]!.toLowerCase()] !== undefined || /^\d+$/.test(m[1]!))) {

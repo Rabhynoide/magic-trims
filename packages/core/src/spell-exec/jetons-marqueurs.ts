@@ -12,6 +12,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
 import type { PermanentFilter } from "../effects-types.js";
 import type { CardInstance, CardInstanceId, PlayerState } from "../types.js";
+import { choisirFletrie } from "./cout-resolution.js";
 import type { EffectContext } from "./context.js";
 
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
@@ -758,6 +759,16 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         }
       };
       for (let k = 0; k < fois; k++) chacunSonTour(explorers, "Choisis la créature qui explore maintenant (701.44d)", explorer1);
+      break;
+    }
+    case "blight": {
+      // 701.68a, 101.4 : chaque joueur choisit sa créature dans l'ordre APNAP, puis tous les marqueurs sont mis.
+      const choix = [...whoOf(effect.who)].sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id)).map((p) => ({ p, k: choisirFletrie(g, p.id, effect.count, sourceName) }));
+      for (const { p, k } of choix) {
+        if (!k) continue;
+        const mis = addCounters(g, k, "-1/-1", effect.count);
+        if (mis > 0) log(g, null, `${p.name} met ${plural(mis, "marqueur -1/-1", "marqueurs -1/-1")} sur ${cardName(g, liveCard(g, k))} (${sourceName}).`);
+      }
       break;
     }
     case "investigate": {

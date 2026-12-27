@@ -373,3 +373,6 @@ export function stripAbilityWord(line: string): string {
   const m = /^\s*(?!Revolt — (?!When|Whenever|At)\b)(?![IVX]+ — )(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-zÀ-ſ0-9'.!-]*|~)(?: [A-Za-zÀ-ſ'.!-]+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Search your|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }
+
+/** Les conditions d'un coût supplémentaire facultatif payé (`ifExtra`). */
+export const COND_EXTRA = "(?:(?:this spell's|~'s|its|her|his) additional cost was paid|evidence was collected|an? [a-z]+ was beheld|you revealed an? [a-z]+ card or controlled an? [a-z]+ as you cast (?:this spell|~)|(?:this spell|~) was cast using teamwork)";

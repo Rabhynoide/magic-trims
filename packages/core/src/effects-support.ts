@@ -1,8 +1,8 @@
 /** Niveau de support d'une carte et rapport sur ses capacités. */
 import { COMBAT_KEYWORDS } from "./combat.js";
 import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
-import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-helpers.js";
-import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
+import { coutAuChoix, overloadCost, overloadedText, parseAdditionalCost, parseOptionalCost, reductionParCarte } from "./effects-helpers.js";
+import { type AdditionalCost, type SpellEffects, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
@@ -77,7 +77,11 @@ const DECKBUILDING_LINES: [RegExp, string][] = [
 export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnType<typeof parsePermanentFilter>; tapCost?: ReturnType<typeof parsePermanentFilter>; discard?: number; additional?: AdditionalCost[] } | null {
   const out: { sacrifice?: NonNullable<ReturnType<typeof parsePermanentFilter>>; tapCost?: NonNullable<ReturnType<typeof parsePermanentFilter>>; discard?: number; additional?: AdditionalCost[] } = {};
   for (const raw of oracleText.split("\n")) {
-    const line = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
+    const entiere = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
+    // Torgaar : « …, you may sacrifice any number of creatures. This spell costs {2} less to cast for each creature sacrificed this way. »
+    const suite = /^(as an additional cost to cast (?:this spell|~), .+?)\. (this spell costs .+)$/i.exec(entiere);
+    const parCarte = suite ? reductionParCarte(suite[2]!) : null;
+    const line = parCarte !== null ? suite![1]! : entiere;
     let m: RegExpExecArray | null;
     if ((m = /^as an additional cost to cast (?:this spell|~), sacrifice (?:a|an) (.+)$/i.exec(line)) && parsePermanentFilter(m[1]!)) {
       // Deadly Dispute : « sacrifice an artifact or creature » est un seul sacrifice (filtre à deux types), comme le lit `parseSpellEffects` ;
@@ -89,11 +93,29 @@ export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnT
     } else if (/^as an additional cost to cast (?:this spell|~), discard a card$/i.test(line)) out.discard = 1;
     else if ((m = /^as an additional cost to cast (?:this spell|~), (.+)$/i.exec(line))) {
       // Makeshift Mauler, Thunderherd Migration : « exile a creature card from your graveyard », « reveal a Dinosaur card from your hand or pay {1} »…
-      const cost = parseAdditionalCost(m[1]!);
-      if (cost) (out.additional ??= []).push(cost);
+      const auChoix = /^you may /i.test(m[1]!);
+      const cost = parseAdditionalCost(m[1]!.replace(/^you may /i, ""));
+      // « You may » : seul « any number of » est un coût ordinaire (de zéro à tous) ; les autres sont facultatifs (`printedOptionalCost`).
+      if (cost && (auChoix ? coutAuChoix(cost) : true)) (out.additional ??= []).push(parCarte !== null ? { ...cost, less: parCarte } : cost);
     }
   }
   return out.sacrifice || out.tapCost || out.discard || out.additional ? out : null;
+}
+
+/** Coût supplémentaire facultatif imprimé sur un permanent (601.2b) : « As an additional cost to cast this spell, you may collect evidence 6 », « Teamwork 2 » (Vitu-Ghazi Inspector, Katara, Redemptor Dreadnought). */
+export function printedOptionalCost(oracleText: string): NonNullable<SpellEffects["optionalCost"]> | null {
+  for (const raw of oracleText.split("\n")) {
+    const line = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
+    const m = /^(?:[A-Z][\w' ]+ — )?as an additional cost to cast (?:this spell|~), you may (.+)$/i.exec(line) ?? /^(teamwork \d+)$/i.exec(line);
+    const cost = m && parseOptionalCost(m[1]!);
+    if (cost) return cost;
+  }
+  return null;
+}
+
+/** Le coût supplémentaire facultatif d'une face, sort ou permanent. */
+export function optionalCostOf(oracleText: string, typeLine: string, name: string): NonNullable<SpellEffects["optionalCost"]> | null {
+  return /\b(?:Instant|Sorcery)\b/.test(typeLine) ? parseSpellEffects(oracleText, name).optionalCost ?? null : printedOptionalCost(oracleText);
 }
 
 function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
@@ -129,6 +151,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^as an additional cost to cast this spell, you may exile any number of [a-z]+ cards from your graveyard\. This spell costs \{\d+\} less to cast for each card exiled this way\.?$/i.test(line)) return { title: "Coût additionnel : exiler des cartes du cimetière", status: "auto" };
   // Caller of the Hunt : le type est choisi en lançant le sort (`chooseTypeOf`).
   if (/^as an additional cost to cast this spell, choose a creature type\.?$/i.test(line)) return { title: "Coût supplémentaire", status: "auto" };
+  if (printedOptionalCost(line)) return { title: "Coût supplémentaire facultatif", status: "auto" };
   if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   // Thieving Skydiver : « Kicker {X}. X can't be 0. » (`kickerInfo().minX`).

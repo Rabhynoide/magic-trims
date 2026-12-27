@@ -45,6 +45,8 @@ export async function chooseSacrifice(sourceName: string, sourceId: string, filt
 
 export const COLOR_CHOICES: ManaType[] = ["W", "U", "B", "R", "G"];
 
+const COULEUR_CARTES: Record<string, string> = { W: "blanches", U: "bleues", B: "noires", R: "rouges", G: "vertes" };
+
 /** Un coût supplémentaire de sort, en français. */
 export function extraCostLabel(cost: AdditionalCost): string {
   const n = (k: number, one: string, many: string) => (k > 1 ? `${k} ${many}` : `un(e) ${one}`);
@@ -58,7 +60,9 @@ export function extraCostLabel(cost: AdditionalCost): string {
     case "sacrificeMany":
       return `Sacrifier ${cost.count === "any" ? "autant que tu veux de" : cost.count === "X" ? "X ×" : cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "tapMany":
-      return `Engager ${cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}`;
+      return `Engager ${cost.count === "any" ? "autant que tu veux de" : cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}`;
+    case "exileHand":
+      return `Exiler autant que tu veux de cartes${cost.color ? ` ${COULEUR_CARTES[cost.color]}` : ""} de ta main`;
     case "payLife":
       return `Payer ${cost.amount} PV`;
     case "reveal":
@@ -87,6 +91,8 @@ export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
   switch (cost.kind) {
     case "exileGraveyard":
       return { label: "carte de ton cimetière à exiler", graveyard: { types: cost.types ?? [], whose: "you", ...(cost.color ? { colors: [cost.color] } : {}) }, choice: true };
+    case "exileHand":
+      return { label: `cartes${cost.color ? ` ${COULEUR_CARTES[cost.color]}` : ""} de ta main à exiler${cost.less ? ` ({${cost.less}} de moins par carte)` : ""}`, hand: true, choice: true };
     case "discard":
       return cost.random ? null : { label: "carte de ta main à défausser", hand: true, choice: true };
     case "reveal":
@@ -97,7 +103,7 @@ export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
     case "sacrificeMany":
     case "tapMany":
     case "exilePermanent":
-      return { label: `${permanentLabel(cost.filter)}`, permanent: cost.filter, choice: true };
+      return { label: `${permanentLabel(cost.filter)}${"less" in cost && cost.less ? ` ({${cost.less}} de moins chacun)` : ""}`, permanent: cost.filter, choice: true };
     case "behold":
       return { label: `${cost.subtype} (permanent que tu contrôles ou carte de ta main)`, hand: true, permanent: { types: [], notTypes: [], subtype: cost.subtype, controller: "you" }, choice: true };
     case "blight":

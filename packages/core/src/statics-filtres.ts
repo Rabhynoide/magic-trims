@@ -439,6 +439,12 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
       }
     }
   }
+  // Quantum Reduction : « gets -5/-0 and loses all abilities » (couches 6 et 7c).
+  const perdTout = allowBase ? /,?(?: and)? loses all abilities$/i.exec(rest) : null;
+  if (perdTout && !loseAll) {
+    loseAll = true;
+    rest = rest.slice(0, perdTout.index).trim();
+  }
   // Faith's Fetters, Gelid Shackles : « …, and its activated abilities can't be activated (unless they're mana abilities) » (fin de phrase).
   const noActivate = /,?(?: and)? its activated abilities can't be activated( unless they're mana abilities)?$/i.exec(rest);
   if (noActivate) {

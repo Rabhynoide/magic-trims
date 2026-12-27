@@ -790,6 +790,8 @@ export interface LastKnown {
 export interface StackAbility {
   /** Le coût a retiré des marqueurs de la source (« Remove all … counters from ~ ») : leur nombre est `xValue` (« removed this way »). */
   removedByCost?: boolean;
+  /** Le coût supplémentaire facultatif de la source a été payé (`CardInstance.extraPaid`), noté au déclenchement : vrai même si elle a quitté le champ de bataille depuis (608.2h). */
+  extraPaid?: true;
   /** Force et endurance de l'objet de l'événement au déclenchement (« if it has greater power than ~ », évolution), si c'est un jeton qui cesse d'exister. */
   statsAuDeclenchement?: { power: number; toughness: number };
   sourceId: CardInstanceId;

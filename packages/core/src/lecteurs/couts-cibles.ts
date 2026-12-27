@@ -5,7 +5,7 @@
  * Effets produits : `fromGraveyard`, `tap`, `noUntap`, `destroy`, `chooseRandomPermanent`, `takeControl`, `destroyAll`, `grantAll`, `draw`, `life`, `mana`, `exile`, `returnAllExiledWith`, `returnExiledWith`, `pumpTarget`, `handToTop`, `shuffleEventCard`, `putFromHand`, `eachDealsDamage`, `castFromHandFree`, `phaseOutProliferated`, `extraLand`, `delayedAtEnd`.
  */
 import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
-import { parseAdditionalCost, parseOptionalCost } from "../effects-helpers.js";
+import { coutAuChoix, parseAdditionalCost, parseOptionalCost, reductionParCarte } from "../effects-helpers.js";
 import { knownKeyword } from "../effects-support.js";
 import { parseTriggerSentence } from "../effects-trigger.js";
 import type { Amount, Effect, PermanentFilter, TargetSpec, Who } from "../effects-types.js";
@@ -63,9 +63,23 @@ export function lireCoutsCibles(c: Lecture): boolean {
   }
   // Coût supplémentaire facultatif (601.2b) : « As an additional cost to cast this spell, you may blight 1 » ; Collaboration : « Teamwork 3 ».
   if ((m = /^as an additional cost to cast ~, you may (.+)$/i.exec(s)) || (m = /^(teamwork \d+)$/i.exec(s))) {
+    const auChoix = parseAdditionalCost(m[1]!);
+    if (auChoix && coutAuChoix(auChoix)) {
+      (result.additionalCosts ??= []).push(auChoix);
+      return true;
+    }
     const optional = parseOptionalCost(m[1]!);
     if (optional && !result.optionalCost) {
       result.optionalCost = optional;
+      return true;
+    }
+  }
+  // March of Otherworldly Light, Awaken the Blood Avatar : « ~ costs {2} less to cast for each card exiled this way » : portée par le coût « any number » qui précède (601.2f).
+  {
+    const parCarte = reductionParCarte(s);
+    const cout = result.additionalCosts?.at(-1);
+    if (parCarte !== null && cout && coutAuChoix(cout)) {
+      cout.less = parCarte;
       return true;
     }
   }
