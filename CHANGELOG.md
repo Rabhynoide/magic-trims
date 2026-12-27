@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Quand le serveur du groupe ne répond pas, le message dit simplement ce qui se passe et ce qui reste jouable (PR 1029)
 - Deck Kambal, Consul of Allocation : les 21 cartes restantes sont gérées (Orb of Dreams, Nevermore, World Queller, Curse of the Cabal, Lethal Vapors…), +53 cartes Commander gérées (PR 1027).
 - Accueil : sans deck, les préconstruits sont montrés tout de suite ; les boutons de chaque ligne restent visibles sans défiler ; et un message clair remplace le blocage quand le jeu est déjà ouvert ailleurs (PR 1026)
 - Campagne : filtre des types en français dans la collection, éditeur de deck lisible en fenêtre étroite, et l'import prévient quand la liste ne fait pas 100 cartes (PR 1025)
