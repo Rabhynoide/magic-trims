@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { areTeammates, choisiesPourMot, isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
+import { areTeammates, choisiesPourMot, isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, timingBlockedIds, type GameAction, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
 import { Card, DRAG_TYPE } from "../../components/Card";
 import { cardData, cardManaOptions, cardName } from "../../cards";
 import { prioritySound } from "../../sound";
@@ -175,9 +175,24 @@ export function targetProps(view: GameView, targeting: Targeting, card: CardView
   return { selected, onSelect: () => ui.pickTarget({ kind: "card", id }) };
 }
 
+/**
+ * Carte que le moteur refuse maintenant pour une raison de timing : l'action nue, pour lire aussitôt son refus, au lieu
+ * de demander d'abord un type de créature ou des cibles pour rien. `null` si la carte peut se jouer autrement (autre
+ * face, lancer « comme si elle avait le flash »).
+ */
+function actionRefusee(view: GameView, card: CardView): GameAction | null {
+  const id = card.instanceId;
+  const data = cardData(view, card);
+  if (!id || !data || (data.faces?.length ?? 1) > 1 || /as though (?:it|they) had flash/i.test(data.oracleText ?? "")) return null;
+  if (!timingBlockedIds(view).has(id)) return null;
+  return /\bLand\b/.test(data.typeLine) ? { type: "playLand", cardId: id } : { type: "castSpell", cardId: id };
+}
+
 export function playCard(e: React.MouseEvent, view: GameView, card: CardView) {
   if (card.ownerId !== view.viewerId) return;
   const items = playItems(view, card);
+  const refus = items.length === 1 ? actionRefusee(view, card) : null;
+  if (refus) return void act(refus);
   if (items.length === 1) return void items[0]!.onClick?.();
   if (items.length > 1) ui.openMenu(e.clientX, e.clientY, items);
 }

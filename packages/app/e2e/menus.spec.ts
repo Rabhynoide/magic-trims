@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
+import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -922,4 +922,18 @@ test("salon : un deck enregistré après l'entrée apparaît dans la liste et po
     (globalThis as unknown as { dispatchEvent(e: Event): void }).dispatchEvent(new Event("magic-trims:decks-synced"));
   }, fakeDeck("Tard"));
   await expect(bots.locator("option", { hasText: "Deck arrivé tard" })).toHaveCount(1);
+});
+
+test("double-clic sur une carte injouable maintenant : le refus s'affiche sans demander de choix, au-dessus de la main", async () => {
+  appli = await lancer(choixHorsTour());
+  const { page, ids } = appli;
+  await page.locator(`[data-instance-id="${ids.icone}"]`).dblclick();
+  const message = page.locator(".toast");
+  await expect(message).toHaveCount(1);
+  await expect(page.getByText("Type de créature choisi")).toHaveCount(0);
+  const bas = await message.evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(bas).toBeLessThanOrEqual(await page.locator(".hand").evaluate((e) => e.getBoundingClientRect().top));
+  // Répété, le message ne s'empile pas.
+  await page.locator(`[data-instance-id="${ids.icone}"]`).dblclick();
+  await expect(message).toHaveCount(1);
 });

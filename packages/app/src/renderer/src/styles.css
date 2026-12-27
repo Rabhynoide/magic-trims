@@ -471,6 +471,10 @@ textarea:focus {
   z-index: 100;
   pointer-events: none;
 }
+/* En partie : au-dessus de la main et des boutons, qui restent visibles pendant qu'un message s'affiche. */
+body:has(.toolbar) .toasts {
+  bottom: min(30vh, 260px);
+}
 .toast {
   padding: 8px 14px;
   border-radius: 6px;

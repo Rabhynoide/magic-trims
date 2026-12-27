@@ -504,3 +504,11 @@ export function journalReplay(): GameLogFile {
     start: { engine: ENGINE_VERSION, state: start },
   };
 }
+
+/** Tour de l'adversaire, avec en main un artefact qui demande un type de créature en arrivant. */
+export function choixHorsTour(): Scenario {
+  let g = base(2);
+  const icone = enMain(g, "p1", oracle("Icon of Ancestry", "Artifact", "{3}", "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order.", { manaValue: 3 }));
+  g = endTurn(g, "p1");
+  return { game: g, ids: { icone } };
+}
