@@ -155,7 +155,7 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       try {
         const found = await fetchDiscordIdentity(discord, code, `${url.origin}/api/auth/callback`);
         identity = found.identity;
-        memberships = await discordMemberships(discord, found.accessToken, store.discordGroups());
+        memberships = await discordMemberships(discord, found.accessToken, store.discordGroups(), identity.username || identity.id);
       } catch (err) {
         console.error(err);
         return page(502, "Connexion impossible", "Discord n'a pas répondu comme prévu. Ferme cet onglet et réessaie dans l'appli.");
@@ -498,6 +498,8 @@ async function discordMemberships(
   discord: NonNullable<HandlerOptions["discord"]>,
   accessToken: string,
   groups: { id: string; guildId: string; roleId: string | null }[],
+  /** Compte concerné, pour le journal du serveur. */
+  account: string,
 ): Promise<{ id: string; nick: string | null }[]> {
   const call = discord.fetch ?? fetch;
   const found: { id: string; nick: string | null }[] = [];
@@ -506,10 +508,18 @@ async function discordMemberships(
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     // 404 : pas membre du serveur ; 403 : serveur inconnu de l'application.
-    if (res.status === 404 || res.status === 403) continue;
+    // La raison est journalisée : le joueur ne voit qu'un refus commun à tous les cas.
+    if (res.status === 404 || res.status === 403) {
+      const { code } = ((await res.json().catch(() => null)) ?? {}) as { code?: unknown };
+      console.warn(`Discord : compte ${account} refusé pour le serveur ${g.guildId} (réponse ${res.status}, code ${String(code ?? "?")}).`);
+      continue;
+    }
     if (!res.ok) throw new Error(`Discord a refusé la lecture de l'appartenance (${res.status}).`);
     const member = (await res.json()) as { nick?: unknown; roles?: unknown };
-    if (g.roleId && !(Array.isArray(member.roles) && member.roles.includes(g.roleId))) continue;
+    if (g.roleId && !(Array.isArray(member.roles) && member.roles.includes(g.roleId))) {
+      console.warn(`Discord : compte ${account} sans le rôle ${g.roleId} du serveur ${g.guildId}.`);
+      continue;
+    }
     found.push({ id: g.id, nick: typeof member.nick === "string" && member.nick.trim() ? member.nick.trim().slice(0, MAX_NAME) : null });
   }
   return found;
