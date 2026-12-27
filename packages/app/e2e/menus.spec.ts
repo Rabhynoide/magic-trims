@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
+import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -936,4 +936,25 @@ test("double-clic sur une carte injouable maintenant : le refus s'affiche sans d
   // Répété, le message ne s'empile pas.
   await page.locator(`[data-instance-id="${ids.icone}"]`).dblclick();
   await expect(message).toHaveCount(1);
+});
+
+test("table à cinq dans une petite fenêtre : les quatre adversaires sur une rangée, piles et cartes visibles", async () => {
+  appli = await lancer(cinqJoueurs());
+  const { page } = appli;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const zones = page.locator(".player-area.compact");
+  await expect(zones).toHaveCount(4);
+  const boites = await zones.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+  expect(new Set(boites.map(Math.round)).size).toBe(1);
+  await expect
+    .poll(() =>
+      zones.first().evaluate((zone) => {
+        const bas = zone.getBoundingClientRect().bottom;
+        const cartes = [...zone.querySelectorAll('.battlefield [data-testid="carte"]')].map((c) => c.getBoundingClientRect());
+        return cartes.filter((c) => c.bottom <= bas).length;
+      }),
+    )
+    .toBeGreaterThanOrEqual(8);
+  expect((await zones.first().locator(".pile").first().boundingBox())!.height).toBeGreaterThan(40);
+  await page.screenshot({ path: "e2e-captures/table-a-cinq.png" });
 });
