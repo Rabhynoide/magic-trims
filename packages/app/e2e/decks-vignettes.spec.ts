@@ -56,3 +56,13 @@ test("decks en vignettes : choix, recherche, cartes, liste en option et « Jouer
   await barre.getByTestId("jouer-deck").click();
   await expect(page.getByTestId("panneau-jouer")).toContainText("Second deck");
 });
+
+test("page Decks à 1024 px de large : les onglets restent sur une ligne", async () => {
+  appli = await lancerAccueil({});
+  const { page } = appli;
+  await page.setViewportSize({ width: 1024, height: 680 });
+  await page.getByTestId("onglet-decks").click();
+  const hauts = await page.locator(".deck-tab").evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+  expect(hauts).toHaveLength(3);
+  expect(new Set(hauts).size).toBe(1);
+});
