@@ -146,6 +146,15 @@ export function localizeLogMessage(view: GameView, message: string): string {
   if (!entry) {
     const map = new Map<string, string>();
     const strip = (t: string | undefined) => (t ?? "").split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()).filter(Boolean);
+    // Le moteur cite certaines capacités sans l'espace laissée par un rappel retiré (« {E}{E} (…). » → « {E}{E}. ») : on reconnaît les deux formes.
+    const add = (en: string[], fr: string[]) => {
+      if (en.length !== fr.length) return;
+      en.forEach((l, j) => {
+        const texte = fr[j]!.replace(/ {2,}/g, " ").replace(/ +(?=[.,])/g, "");
+        map.set(l, texte);
+        map.set(l.replace(/ (?=[ .,])/g, ""), texte);
+      });
+    };
     for (const data of Object.values(view.cardData)) {
       const loc = data.localized;
       if (!loc) continue;
@@ -154,13 +163,9 @@ export function localizeLogMessage(view: GameView, message: string): string {
       faces.forEach((f, i) => {
         const lf = loc.faces?.[i];
         if (lf?.name && lf.name !== f.name) map.set(f.name, lf.name);
-        const en = strip(f.oracleText);
-        const fr = strip(lf?.oracleText);
-        if (en.length === fr.length) en.forEach((l, j) => map.set(l, fr[j]!));
+        add(strip(f.oracleText), strip(lf?.oracleText));
       });
-      const en = strip(data.oracleText);
-      const fr = strip(loc.oracleText);
-      if (en.length === fr.length) en.forEach((l, j) => map.set(l, fr[j]!));
+      add(strip(data.oracleText), strip(loc.oracleText));
     }
     for (const [k, v] of [...map]) if (k.length < 4 || k === v) map.delete(k);
     const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));

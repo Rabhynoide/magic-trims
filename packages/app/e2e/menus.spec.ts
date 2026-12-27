@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, modesJoueursDifferents, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1063,4 +1063,21 @@ test("Partie libre : un bot reçoit un préconstruit au hasard, même sans aucun
   await page.screenshot({ path: "e2e-captures/bot-au-hasard.png" });
   // Le deck du bot n'est pas ajouté à ceux du joueur.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]"))).toHaveLength(0);
+});
+
+test("sort à {X} : la fenêtre nomme la carte, accepte X = 0 et refuse un nombre négatif en français", async () => {
+  appli = await lancer(creatureEnX());
+  const { page, ids } = appli;
+  await page.locator(`[data-instance-id="${ids.sort}"]`).dblclick();
+  const fenetre = page.locator(".modal", { hasText: "Hydre d'essai : valeur de X" });
+  const champ = fenetre.locator("input");
+  await champ.fill("-1");
+  await expect(fenetre).toContainText("Un nombre entier, au moins 0.");
+  await expect(fenetre.getByRole("button", { name: "OK" })).toBeDisabled();
+  await champ.fill("0");
+  await page.screenshot({ path: "e2e-captures/valeur-de-x.png" });
+  await champ.press("Enter");
+  await expect(fenetre).toHaveCount(0);
+  await expect(page.locator(`.hand [data-instance-id="${ids.sort}"]`)).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveCount(0);
 });

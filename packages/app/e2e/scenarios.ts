@@ -173,6 +173,14 @@ export function eveil(): Scenario {
   return { game: g, ids: { sort } };
 }
 
+/** Une créature à {X}{G} en main et un seul mana vert : elle ne peut être lancée qu'avec X = 0. */
+export function creatureEnX(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", fakeCard("Hydre d'essai", { typeLine: "Creature — Hydra", oracleText: "This creature enters with X +1/+1 counters on it.", power: "1", toughness: "1", manaCost: "{X}{G}", manaValue: 1, colors: ["G"] }));
+  g = mana(g, "p1", "G");
+  return { game: g, ids: { sort } };
+}
+
 /** Étape de nettoyage avec 9 cartes en main : deux à défausser. */
 export function mainTropPleine(): Scenario {
   const depart = base(2);

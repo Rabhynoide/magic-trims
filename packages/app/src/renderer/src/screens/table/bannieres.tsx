@@ -166,9 +166,9 @@ export function DecisionBanner(props: { view: GameView }) {
     if (trigger?.payMana && /\{X\}/i.test(trigger.payMana)) {
       const g = stateFromView(view);
       const max = payXMax(g, g.cards[id]!, trigger);
-      const value = await ui.ask(max === undefined ? "Valeur de X" : `Valeur de X (0 à ${max})`, String(max ?? 1), "number");
+      const value = await ui.askNumber(`${sourceName} : valeur de X${max === undefined ? "" : ` (0 à ${max})`}`, max ?? 1, 0, max);
       if (value === null) return;
-      return void act({ type: "decideOptional", cardId: id, accept: true, x: Math.max(0, Math.min(max ?? 100, Math.floor(Number(value) || 0))) });
+      return void act({ type: "decideOptional", cardId: id, accept: true, x: value });
     }
     void act({ type: "decideOptional", cardId: id, accept: true });
   };
