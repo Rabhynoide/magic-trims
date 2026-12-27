@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyLocalization, ScryfallClient, toCardData, type ScryfallCard } from "../src/deck/scryfall.js";
+import type { CardData } from "../src/types.js";
 
 const solRingEn: ScryfallCard = {
   id: "sol-en",
