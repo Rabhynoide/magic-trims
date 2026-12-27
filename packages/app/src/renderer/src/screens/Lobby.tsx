@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   cartesAbsentes,
   clesPossedees,
-  deckFullySupported,
   BOT_LEVELS,
   type BotLevel,
   niveauConseille,
@@ -19,7 +18,6 @@ import {
   type PlayerId,
   type ResolvedDeck,
   bracketLimitProblem,
-  deckBracket,
   RANDOM_DECK_BRACKETS,
   RANDOM_DECK_POOLS,
   type RandomDeckPool,
@@ -28,6 +26,7 @@ import { drawBotDeck, drawDecksFor, randomCandidates, type RandomCandidate } fro
 import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
 import { localizer } from "../localization";
+import { deckComplet, trancheDuDeck } from "../deck-analyse";
 import { session, useSession } from "../session";
 import { DECKS_CHANGED, DECKS_SYNCED, storage, type SavedDeck } from "../storage";
 import { questionQuitterSalon } from "../sortie";
@@ -145,11 +144,11 @@ export function Lobby() {
       session.toast(`Deck non jouable : ${manquantes.length} carte${manquantes.length > 1 ? "s" : ""} pas encore dans ta collection (${manquantes.slice(0, 5).join(", ")}${manquantes.length > 5 ? "…" : ""}).`);
       return;
     }
-    if (!deckFullySupported(deck.deck)) {
+    if (!deckComplet(deck.deck)) {
       session.toast("Ce deck n'est pas géré à 100 % par le moteur : il ne peut pas être joué.");
       return;
     }
-    const tooStrong = bracketLimitProblem(deckBracket(deck.deck).bracket, config.maxBracket);
+    const tooStrong = bracketLimitProblem(trancheDuDeck(deck.deck).bracket, config.maxBracket);
     if (tooStrong) {
       session.toast(tooStrong);
       return;
@@ -166,7 +165,7 @@ export function Lobby() {
   // Renvoie automatiquement le dernier deck choisi en arrivant dans le salon.
   useEffect(() => {
     const saved = decks.find((d) => d.id === selected);
-    if (selected && me && !me.deck && saved && deckFullySupported(saved.deck) && !lobby.config.randomDecks) chooseDeck(selected);
+    if (selected && me && !me.deck && saved && deckComplet(saved.deck) && !lobby.config.randomDecks) chooseDeck(selected);
     // Les decks de Campagne arrivent du serveur après l'entrée au salon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id, decks.length > 0]);
@@ -389,7 +388,7 @@ export function Lobby() {
                   if (e.target.value === BOT_AU_HASARD) return void addRandomBot();
                   const deck = decks.find((d) => d.id === e.target.value);
                   if (!deck) return;
-                  const tooStrong = bracketLimitProblem(deckBracket(deck.deck).bracket, config.maxBracket);
+                  const tooStrong = bracketLimitProblem(trancheDuDeck(deck.deck).bracket, config.maxBracket);
                   if (tooStrong) return session.toast(tooStrong);
                   session.client?.addBot(deck.deck, botLevel);
                 }}
@@ -398,7 +397,7 @@ export function Lobby() {
                   {addingBot ? "Ajout du bot…" : "Ajouter un bot avec le deck…"}
                 </option>
                 <option value={BOT_AU_HASARD}>🎲 Un préconstruit au hasard</option>
-                {decks.filter((d) => deckFullySupported(d.deck)).map((d) => (
+                {decks.filter((d) => deckComplet(d.deck)).map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>

@@ -3,13 +3,9 @@ import {
   bracketTitle,
   cartesAbsentes,
   estPossedee,
-  deckBracket,
   tauxVictoireMesure,
   type DeckBracket,
   deckColorIdentity,
-  deckLegalityByMode,
-  deckFullySupported,
-  deckSupport,
   deckSupportPercent,
   GAME_MODES,
   isDeckLegal,
@@ -19,6 +15,7 @@ import {
   type ResolvedDeck,
   type SharedDeck,
 } from "@magic-trims/core";
+import { deckComplet, legaliteDuDeck, supportDuDeck, trancheDuDeck } from "../deck-analyse";
 import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
 import { localizer } from "../localization";
@@ -199,7 +196,7 @@ export function DeckBrowser(props: Props) {
         : [];
   const percents = useMemo(() => {
     const m = new Map<string, number | null>();
-    for (const r of rows) m.set(r.deck.id, deckSupportPercent(deckSupport(r.deck.deck)));
+    for (const r of rows) m.set(r.deck.id, deckSupportPercent(supportDuDeck(r.deck.deck)));
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.decks, community?.decks, category]);
@@ -209,10 +206,10 @@ export function DeckBrowser(props: Props) {
   const facts = useMemo(() => {
     const m = new Map<string, DeckFacts>();
     for (const r of rows) {
-      const legality = needsLegality ? deckLegalityByMode(r.deck.deck, MODES) : null;
+      const legality = needsLegality ? legaliteDuDeck(r.deck.deck) : null;
       m.set(r.deck.id, {
         colors: deckColorIdentity(r.deck.deck),
-        bracket: needsBracket ? deckBracket(r.deck.deck)?.bracket : undefined,
+        bracket: needsBracket ? trancheDuDeck(r.deck.deck)?.bracket : undefined,
         legalIn: (mode) => (legality ? isDeckLegal(legality[mode] ?? []) : true),
       });
     }
@@ -466,7 +463,7 @@ export function DeckBrowser(props: Props) {
           ? `${absentes} carte${absentes > 1 ? "s" : ""} à obtenir`
           : r.deck.deck.commanders.length === 0
             ? "Sans commandant"
-            : deckFullySupported(r.deck.deck)
+            : deckComplet(r.deck.deck)
               ? null
               : percent === null
                 ? "Cartes inconnues"
@@ -492,19 +489,19 @@ export function DeckBrowser(props: Props) {
 
   function barre(r: (typeof sortedRows)[number], absentes: string[]) {
     const deck = r.deck.deck;
-    const complet = deckFullySupported(deck);
+    const complet = deckComplet(deck);
     const jouable = absentes.length === 0 && isPlayable(deck);
     const commandants = deck.commanders.map((c) => c.name).join(" & ");
     const nombre = deck.commanders.length + deck.cards.reduce((n, c) => n + c.quantity, 0);
-    const legality = deckLegalityByMode(deck, MODES);
+    const legality = legaliteDuDeck(deck);
     const mien = category === "imported" ? props.decks.find((d) => d.id === r.deck.id) : undefined;
     return (
       <BarreDeck
         nom={r.deck.name}
         cartes={deck.commanders}
         mention={[r.subtitle, nombre !== 100 ? `${nombre} cartes` : null, absentes.length > 0 ? "pas encore jouable" : null].filter(Boolean).join(" · ")}
-        support={deckSupport(deck)}
-        bracket={deckBracket(deck)}
+        support={supportDuDeck(deck)}
+        bracket={trancheDuDeck(deck)}
         issues={(m) => legality[m] ?? []}
         {...(complet
           ? {}
@@ -521,7 +518,7 @@ export function DeckBrowser(props: Props) {
 }
 
 /** Un deck en construction peut être enregistré sans commandant : il ne se joue pas encore. */
-export const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckFullySupported(deck);
+export const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckComplet(deck);
 
 function DeckRow(props: {
   deck: DeckLike;
@@ -539,10 +536,10 @@ function DeckRow(props: {
   missing?: string[];
 }) {
   const { deck, onSelect } = props;
-  const legality = useMemo(() => deckLegalityByMode(deck.deck, MODES), [deck.deck]);
-  const support = useMemo(() => deckSupport(deck.deck), [deck.deck]);
-  const complete = deckFullySupported(deck.deck);
-  const bracket = useMemo(() => deckBracket(deck.deck), [deck.deck]);
+  const legality = legaliteDuDeck(deck.deck);
+  const support = supportDuDeck(deck.deck);
+  const complete = deckComplet(deck.deck);
+  const bracket = trancheDuDeck(deck.deck);
   const colors = deckColorIdentity(deck.deck);
   const commanders = deck.deck.commanders.map((c) => c.name).join(" & ");
   const cardCount = deck.deck.commanders.length + deck.deck.cards.reduce((n, c) => n + c.quantity, 0);
