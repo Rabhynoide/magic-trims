@@ -100,6 +100,7 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / with mana value (\d+) or greater$/i.exec(t))) f.minManaValue = parseInt(m[1]!, 10);
     else if ((m = / with mana value (\d+) or less$/i.exec(t))) f.maxManaValue = parseInt(m[1]!, 10);
     else if ((m = / with \{X\} in its mana cost$/i.exec(t))) f.hasX = true;
+    else if ((m = / using teamwork$/i.exec(t))) f.teamwork = true;
     else break;
     t = t.slice(0, m.index);
   }
@@ -184,12 +185,13 @@ function parseCastTargets(text: string): CastFilter["targets"] | null {
 /** Ce qui se lit sur l'objet lancé lui-même (kicker, mot-clé, aventure, cibles), pour le filtre et chacune de ses variantes. */
 export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, controllerId: PlayerId): boolean {
   if (f.anyOf && !f.anyOf.some((x) => castExtrasMatch(g, x, spellId, controllerId))) return false;
-  if (!f.kicked && !f.keyword && !f.adventure && !f.targets && !f.notOwned && !f.minPower && !f.commander && !f.memeNomCimetiere) return true;
+  if (!f.kicked && !f.teamwork && !f.keyword && !f.adventure && !f.targets && !f.notOwned && !f.minPower && !f.commander && !f.memeNomCimetiere) return true;
   const spell = g.cards[spellId];
   const data = spell && g.cardData[spell.cardId];
   if (!spell || !data) return false;
   if (f.notOwned && spell.ownerId === controllerId) return false;
   if (f.kicked && !spell.kicked) return false;
+  if (f.teamwork && !(spell.extraPaid && /^Teamwork \d/m.test(data.faces?.[spell.faceIndex]?.oracleText ?? data.oracleText))) return false;
   if (f.commander && !(spell.isCommander && spell.ownerId === controllerId)) return false;
   // Dragonlord Kolaghan, Pyromancer Ascension : une carte du même nom dans le cimetière du lanceur (201.2a) ; le sort lui-même est sur la pile.
   if (f.memeNomCimetiere) {
@@ -335,6 +337,8 @@ export interface TriggeredAbility {
   ifWasAttached?: boolean;
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
+  /** « When ~ enters, if evidence was collected, … » : le coût supplémentaire facultatif du sort a été payé (603.4). */
+  ifExtra?: true;
   /** Plusieurs kickers (702.33b) : « if it was kicked with its {W} kicker ». */
   ifKickedWith?: string;
   /** « if it was kicked twice » : au moins autant de paiements du kicker. */

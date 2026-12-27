@@ -454,6 +454,15 @@ export function parseAdditionalCost(text: string, uneOption = false): Additional
     const filter = parsePermanentFilter(mm[1]!) ?? parsePermanentFilter(singular(mm[1]!));
     if (filter) return withMana({ kind: "sacrificeMany", count: "any", filter: { ...filter, controller: "you" } });
   }
+  // Explosive Singularity : « tap any number of untapped creatures you control ».
+  if ((mm = /^tap any number of untapped (.+?) you control$/i.exec(body))) {
+    const filter = parsePermanentFilter(mm[1]!) ?? parsePermanentFilter(singular(mm[1]!));
+    if (filter) return withMana({ kind: "tapMany", count: "any", filter: { ...filter, controller: "you", state: "untapped" } });
+  }
+  // March of Otherworldly Light : « exile any number of white cards from your hand ».
+  if ((mm = /^exile any number of (?:(white|blue|black|red|green) )?cards from your hand$/i.exec(body))) {
+    return withMana({ kind: "exileHand", count: "any", ...(mm[1] ? { color: COLORS[mm[1].toLowerCase()]! } : {}) });
+  }
   if ((mm = /^sacrifice (a|an|one|two|three|\d+) (.+)$/i.exec(body)) && count(mm[1]!)) {
     const n = count(mm[1]!)!;
     const filter = parsePermanentFilter(n > 1 ? mm[2]! : singular(mm[2]!).replace(/^(\w+) or (\w+)$/, "$1 or $2")) ?? (n > 1 ? parsePermanentFilter(singular(mm[2]!)) : null);
@@ -494,8 +503,19 @@ export function parseOptionalCost(text: string): NonNullable<SpellEffects["optio
   // Hulk's Thunderclap : « behold a Gamma creature » = behold un permanent ou une carte de ce sous-type.
   if ((mm = /^behold an? ([A-Z][A-Za-z]+) creature$/.exec(body))) return { cost: { kind: "behold", subtype: mm[1]! } };
   const cost = parseAdditionalCost(body);
-  if (!cost || cost.orMana || cost.kind === "choice" || (cost.kind === "sacrificeMany" && cost.count !== 1)) return null;
+  if (!cost || cost.orMana || coutAuChoix(cost) || cost.kind === "choice" || (cost.kind === "sacrificeMany" && cost.count !== 1)) return null;
   return { cost };
+}
+
+/** « You may sacrifice any number of … » : de zéro à tous. Le « you may » n'ajoute rien : c'est un coût supplémentaire ordinaire (`additionalCosts`), pas un coût facultatif payé ou non. */
+export function coutAuChoix(cost: AdditionalCost | null): boolean {
+  return !!cost && "count" in cost && cost.count === "any";
+}
+
+/** « This spell costs {2} less to cast for each card exiled / creature sacrificed / permanent sacrificed / creature tapped this way » : la réduction par carte du coût « any number », ou `null`. */
+export function reductionParCarte(text: string): number | null {
+  const m = /^(?:~|this spell) costs \{(\d+)\} less to cast for each (?:[a-z]+ )?(?:cards?|creatures?|permanents?|artifacts?|lands?|enchantments?) (?:exiled|sacrificed|tapped) this way\.?$/i.exec(text.trim());
+  return m ? parseInt(m[1]!, 10) : null;
 }
 
 /** Le X d'un sort est-il annoncé pour un coût supplémentaire (« discard X cards ») et non pour du mana (107.3a) ? */

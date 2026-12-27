@@ -199,11 +199,12 @@ export function consumeFlashGrant(g: GameState, playerId: PlayerId, spell: { typ
 
 
 /** Le sort lui-même se lance-t-il avec le flash depuis la main ? Rend le mana ajouté au coût (« if you pay {2} more »), ou `null` s'il ne le peut pas. */
-export function selfFlashCost(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, x: number): { cost: string; sacrifice: boolean } | null {
+export function selfFlashCost(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, x: number, extraPaid = false): { cost: string; sacrifice: boolean } | null {
   const source = { ...card, controllerId: playerId };
   for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
     if (s.kind !== "selfFlash") continue;
     if (s.maxX !== undefined && x > s.maxX) continue;
+    if (s.ifExtra && !extraPaid) continue;
     if (s.when && !staticConditionHolds(g, s.when, source)) continue;
     return { cost: s.extraCost ?? "", sacrifice: !!s.sacrificeOffTiming };
   }

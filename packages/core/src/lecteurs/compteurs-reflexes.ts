@@ -172,6 +172,15 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Sourbread Auntie, Izoni, Sarkhan : « You may blight 2 / collect evidence 4 / behold a Dragon. [If you do / If you don't, …] » (la suite est facultative : Evidence Examiner).
+  // (« … a copy of the blighted creature » : non lu, 701.68c.)
+  if ((m = /^you may ((?:blight \d+|collect evidence \d+|behold an? [A-Z][a-z]+))$/i.exec(s))) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
   // God-Pharaoh's Gift : « You may exile a creature card from your graveyard. If you do, create a token that's a copy of that card, … » (jetons copies, `jetons-copies.ts`).
   if ((m = /^you may (exile an? [^.]+ card from your graveyard)$/i.exec(s)) && /^if you do, create .*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of\b/i.test(afterSac)) {
     const cost = resolutionCostOf(m[1]!);

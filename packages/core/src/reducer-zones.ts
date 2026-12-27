@@ -787,6 +787,7 @@ export function moveCardTo(
         if (when && !staticConditionHolds(g, when, card)) continue;
         if (manaSpent && !(from === "stack" && manaSpentCondHolds(card.manaSpentCast, card.snowSpentCast, manaSpent, card.originSpentCast))) continue;
         if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
+        if (condition === "extraPaid" && !(from === "stack" && card.extraPaid)) continue;
         if (ifCastAlt && !(from === "stack" && card.castAlt === ifCastAlt)) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;

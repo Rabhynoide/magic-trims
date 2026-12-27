@@ -123,6 +123,8 @@ export type EffectPart9 =
    * deviennent « it / them » pour `topTake`, `topRest` et `ifTop`. `auChoix` : « library and/or graveyard », le joueur choisit où il cherche.
    */
   | { type: "topSearch"; who: Who; chez?: Who; zones: ZoneFouille[]; auChoix?: true; may?: true; lots: LotFouille[]; nomsDifferents?: true; totalMv?: Amount; reveal?: true }
+  /** 701.68a « blight N » imposé (Sinister Gnarlbark : « draw a card and blight 1 » ; High Perfect Morcant : « each opponent blights 1 ») : chaque joueur met N marqueurs -1/-1 sur une créature qu'il contrôle. */
+  | { type: "blight"; who: Who; count: number }
   /** Shadow of Doubt : « Players can't search libraries this turn. » */
   | { type: "noSearchTurn" }
   /** Chaque bibliothèque fouillée par `topSearch` est mélangée (aucune si le joueur n'a pas cherché). */

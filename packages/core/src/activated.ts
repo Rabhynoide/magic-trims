@@ -427,6 +427,14 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       out.exileSelfFromGraveyard = true;
       continue;
     }
+    // 701.68a, 701.59a, 701.4a : « blight 2 », « collect evidence 4 », « behold a Dragon ».
+    const motCle = /^(?:blight (\d+)|collect evidence (\d+)|behold an? ([A-Z][a-z]+))$/i.exec(part);
+    if (motCle) {
+      if (motCle[1]) out.blight = parseInt(motCle[1], 10);
+      if (motCle[2]) out.evidence = parseInt(motCle[2], 10);
+      if (motCle[3]) out.behold = motCle[3];
+      continue;
+    }
     // Meanders Guide : « tap another untapped Merfolk you control » (la source n'est jamais choisie).
     const another = /^tap another untapped (.+? you control)$/i.exec(part);
     if (another) {

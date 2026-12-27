@@ -66,6 +66,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Officious Interrogation : « Investigate X times, where X is the total number of creatures those players control. »
   if ((m = /^investigate X times, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) return [{ type: "investigate", count: quantityOf(m[1]!, -1)! }];
+  // Flétrir (701.68) : « Blight 1. », « each opponent blights 1 », « target opponent blights 2 ».
+  if ((m = /^(?:then )?(?:(you|each opponent|each player|target opponent|target player) )?blights? (\d+)$/i.exec(s))) {
+    const w = m[1]?.toLowerCase();
+    const who: Who = !w || w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w)) };
+    return [{ type: "blight", who, count: parseInt(m[2]!, 10) }];
+  }
   // Incuber (701.53) : « Incubate 3. », « incubate X, where X is … », « Incubate X twice, where X is … » (Glistening Dawn).
   if ((m = /^(?:then )?incubate (\d+|X)( twice)?(?:, where X is (.+))?$/i.exec(s))) {
     const counters: Amount | null = /^X$/i.test(m[1]!) ? (m[3] ? quantityOf(m[3], -1) ?? null : null) : parseInt(m[1]!, 10);

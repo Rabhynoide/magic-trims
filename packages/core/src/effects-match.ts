@@ -711,6 +711,11 @@ function graveyardKindOk(a: GraveyardFilter, data: CardData | undefined, typeLin
 }
 
 /** Les modes ont-ils des cibles (et se choisissent donc en lançant le sort ou en mettant la capacité sur la pile) ? */
+/** « If this spell was cast using teamwork, choose both instead » : le coût facultatif payé impose tous les modes (601.2b). */
+export function modesSelonCout(modes: NonNullable<SpellEffects["modes"]>, extraPaid: boolean): NonNullable<SpellEffects["modes"]> {
+  return modes.allIfExtra && extraPaid ? { ...modes, min: modes.list.length, max: modes.list.length } : modes;
+}
+
 /** Le nombre maximal de modes, selon que le lanceur contrôle un commandant. */
 export function modesMax(modes: NonNullable<SpellEffects["modes"]>, controlsCommander: boolean, kicked = false): number {
   if (modes.entwine || (kicked && modes.maxIfKicked)) return modes.list.length;

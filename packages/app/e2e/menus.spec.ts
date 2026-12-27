@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif } from "./scenarios.js";
+import { blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -33,6 +33,12 @@ test("menu « en payant le coût supplémentaire facultatif » (Voltage Surge : 
   appli = await lancer(coutFacultatif());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.join(" | ")).toMatch(/en payant le coût supplémentaire facultatif \(Sacrifier un\(e\) artefact/);
+});
+
+test("menu « en payant le coût supplémentaire facultatif » sur un permanent (Scaleguard Sentinels : révéler un Dragon)", async () => {
+  appli = await lancer(coutFacultatifPermanent());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.join(" | ")).toMatch(/en payant le coût supplémentaire facultatif \(Révéler une carte Dragon/);
 });
 
 test("menu « sans payer son coût » (Deflecting Swat avec un commandant)", async () => {

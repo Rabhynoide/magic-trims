@@ -227,6 +227,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
   if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) manifests? dread$/i.exec(t))) return { on: "manifestedDread", whose: whose(m[1]!)! };
+  if ((m = /^(you|a player|an opponent) collects? evidence$/i.exec(t))) return { on: "evidenceCollected", whose: whose(m[1]!)! };
   if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
   if (RE_LA_TENTATION_DE_LANNEAU.test(t)) return { on: "ringTempted", whose: "you" };
   if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };

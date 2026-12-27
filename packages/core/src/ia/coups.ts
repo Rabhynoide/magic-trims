@@ -817,7 +817,11 @@ function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCos
       // « Any number » : le bot n'en sacrifie qu'un seul (ou aucun).
       if (cost.kind === "sacrificeMany" && cost.count === "any") return [{ cards: [] }, ...pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), 1)];
       return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), nombre(cost.count));
+    case "exileHand":
+      // March of Otherworldly Light : le bot exile au plus une carte (ou aucune).
+      return [{ cards: [] }, ...pick(me.zones.hand.filter((id) => id !== card.instanceId && (!cost.color || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).includes(cost.color))), 1)];
     case "tapMany":
+      if (cost.count === "any") return [{ cards: [] }];
       return pick(mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.count);
     case "reveal":
       return pick(me.zones.hand.filter((id) => new RegExp(`\\b${cost.subtype}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")), 1);

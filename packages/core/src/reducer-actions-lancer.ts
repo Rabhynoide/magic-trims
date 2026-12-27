@@ -4,7 +4,7 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
+import { thresholdValue, isLegalTarget, targetSetError, specAt, cibleDuMot, rangCible, rangerCibles, rangsValides, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesSelonCout, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost, printedOptionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
@@ -132,7 +132,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (card.zone !== "graveyard" && /^Aftermath\b/m.test(faceData?.oracleText ?? "")) throw new ActionError("Cette moitié (après-coup) ne se lance que depuis ton cimetière.");
     const spellInfo = { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText };
     // Flash du sort lui-même (Asinine Antics : « if you pay {2} more »), puis donné par un permanent ou par un effet de ce tour.
-    const selfFlash = card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0) : null;
+    const selfFlash = card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0, !!payOptional) : null;
     const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (flashAllowed(g, actor.id, spellInfo));
     const fast = otherFlash || selfFlash !== null;
     const offTiming = !!selfFlash && !otherFlash && !sorceryTimingNow(g, actor);
@@ -198,8 +198,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Coût supplémentaire facultatif (601.2b) : payé, il pose `extraPaid` ; « or controlled a Dragon as you cast this spell » compte aussi sans paiement.
     kickState.extraPaid = !!payOptional;
     let parsedEffects = spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined, kickState);
-    if (payOptional && !parsedEffects?.optionalCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût supplémentaire facultatif.`);
-    const alsoControls = parsedEffects?.optionalCost?.alsoControls;
+    // Permanent (Vitu-Ghazi Inspector, Quantum Reduction) : le coût facultatif est lu sur le texte imprimé.
+    const optionalCost = parsedEffects?.optionalCost ?? printedOptionalCost(g.cardData[card.cardId]?.faces?.[faceIndex]?.oracleText ?? g.cardData[card.cardId]?.oracleText ?? "");
+    if (payOptional && !optionalCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût supplémentaire facultatif.`);
+    const alsoControls = optionalCost?.alsoControls;
     if (!payOptional && alsoControls && actor.zones.battlefield.some((id) => { const c = g.cards[id]!; return typeLineHasCreatureType(currentTypeLine(g, c), g.cardData[c.cardId]?.faces?.[c.faceIndex]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "", alsoControls); })) {
       kickState.extraPaid = true;
       parsedEffects = spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined, kickState);
@@ -207,8 +209,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis en lançant le sort,
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
-    const spec = parsedEffects?.modes;
-    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || (modesAtCast(parsedEffects) && modes !== undefined));
+    const spec = parsedEffects?.modes && modesSelonCout(parsedEffects.modes, !!kickState.extraPaid);
+    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || !!spec.allIfExtra || (modesAtCast(parsedEffects) && modes !== undefined));
     const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue, kickState.kicked) : undefined;
     const effects = parsedEffects && earlyModes ? kickerEffects(flattenModes(parsedEffects, earlyModes), kickState) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
@@ -563,7 +565,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const extraPlan: { cost: AdditionalCost; cards: CardInstance[] }[] = [];
     let sacrificedTotal: { power: number; toughness: number; manaValue: number; count: number } | undefined;
     let extraMana = "";
-    const coutsEnPlus = [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? []), ...(gyCast?.extra ?? []), ...(payOptional && effects?.optionalCost ? [effects.optionalCost.cost] : [])];
+    let coutReduit = 0;
+    const coutsEnPlus = [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? []), ...(gyCast?.extra ?? []), ...(payOptional && optionalCost ? [optionalCost.cost] : [])];
     if (coutSupplementaireEnX(coutsEnPlus) && x === undefined) throw new ActionError(`Choisis X pour le coût supplémentaire de ${name}.`);
     coutsEnPlus.forEach((costBrut, i) => {
       const given = extraCosts?.[i];
@@ -611,6 +614,14 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
             for (const c of cards) {
               if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.land && !/\bLand\b/.test(currentTypeLine(g, c))) || (cost.cardType && !new RegExp(`\\b${cost.cardType}\\b`, "i").test(currentTypeLine(g, c))) || (cost.colors && !cost.colors.some((k) => colorsOf(g, c).includes(k)))) throw new ActionError(`${cardName(g, c)} ne peut pas être défaussée pour lancer ${name}.`);
             }
+          }
+          break;
+        }
+        case "exileHand": {
+          // March of Otherworldly Light : de zéro à toutes les cartes de cette couleur de sa main.
+          cards = [...new Set(given?.cards ?? [])].map((id) => getCard(g, id));
+          for (const c of cards) {
+            if (c.zone !== "hand" || c.ownerId !== actor.id || c.instanceId === card.instanceId || (cost.color && !colorsOf(g, c).includes(cost.color))) throw new ActionError(`${cardName(g, c)} ne peut pas être exilée pour lancer ${name}.`);
           }
           break;
         }
@@ -685,6 +696,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         }
       }
+      // 601.2f : « costs {2} less to cast for each card exiled this way » (une fois pour un coût facultatif payé).
+      if (cost.less) coutReduit += cost.less * ("count" in cost && cost.count === "any" ? cards.length : 1);
       extraPlan.push({ cost, cards });
     });
     paidCost += extraMana;
@@ -701,14 +714,14 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (!helper || helper.id === actor.id || !offer || offer.from === actor.id || offer.from !== helper.id || offer.turn !== g.turn.number || assist.amount > offer.amount) {
         throw new ActionError("Aide : ce joueur n'a pas proposé de payer autant ce tour.");
       }
-      const generic = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length - (cutCounters.reduction + cutExile.reduction) - convoked.generic + (parseManaCost(payableCost).some((s) => s.kind === "x") ? xValue : 0);
+      const generic = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic + (parseManaCost(payableCost).some((s) => s.kind === "x") ? xValue : 0);
       if (assist.amount > generic) throw new ActionError(`Aide : au plus ${Math.max(0, generic)} mana générique à payer.`);
       payMana(g, helper, `{${assist.amount}}`, 0, 0, card.instanceId, `aider à lancer ${name}`);
       assisted = assist.amount;
       delete actor.assistOffer;
       log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
     }
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
     if (optionalLife > 0) {
@@ -745,8 +758,16 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       const list = cards.map((c) => cardName(g, c)).join(", ");
       switch (cost.kind) {
         case "exileGraveyard":
-          for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
+          for (const c of cards) {
+            const exiled = moveCardTo(g, c.instanceId, "exile", "top");
+            // Redemptor Dreadnought : « if a card is exiled with it » (607.2a : la carte exilée pour payer le coût facultatif est liée au permanent).
+            if (!effects && cost === optionalCost?.cost && exiled.zone === "exile") editCardOf(g, exiled).exiledWith = card.instanceId;
+          }
           log(g, actor.id, `${actor.name} exile ${list} de son cimetière pour lancer ${name}.`);
+          break;
+        case "exileHand":
+          for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
+          if (cards.length > 0) log(g, actor.id, `${actor.name} exile ${list} de sa main pour lancer ${name}.`);
           break;
         case "discard":
           log(g, actor.id, `${actor.name} défausse ${list}${cost.random ? " (au hasard)" : ""} pour lancer ${name}.`);
@@ -757,7 +778,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           log(g, actor.id, `${actor.name} renvoie ${list} dans sa main pour lancer ${name}.`);
           break;
         case "sacrificeMany":
-          log(g, actor.id, `${actor.name} sacrifie ${list} pour lancer ${name}.`);
+          if (cards.length > 0) log(g, actor.id, `${actor.name} sacrifie ${list} pour lancer ${name}.`);
           // « Any number » : les totaux de force, d'endurance et de valeur de mana, lus avant le sacrifice (Corpse Cobble).
           if (cost.count === "any") {
             const infos = cards.map((c) => sacrificedInfo(g, c));
@@ -767,7 +788,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "tapMany":
           for (const c of cards) tapCard(g, c);
-          log(g, actor.id, `${actor.name} engage ${list} pour lancer ${name}.`);
+          if (cards.length > 0) log(g, actor.id, `${actor.name} engage ${list} pour lancer ${name}.`);
           break;
         case "payLife":
           payLife(g, actor, cost.amount);
@@ -792,6 +813,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "collectEvidence":
           for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
           log(g, actor.id, `${actor.name} rassemble des preuves : exile ${list} de son cimetière pour lancer ${name}.`);
+          emit(g, { type: "evidenceCollected", playerId: actor.id });
           break;
         case "tapPower":
           for (const c of cards) tapCard(g, c);

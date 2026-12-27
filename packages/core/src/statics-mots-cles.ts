@@ -1,7 +1,7 @@
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
+import { COND_EXTRA, BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, NUMBER_WORDS, selfToTilde } from "./text.js";
 import { isCreature } from "./combat.js";
 import { RE_TYPE_PERMANENT } from "./motifs-types.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
@@ -134,6 +134,8 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
   // Banefire : « If X is 5 or more, this spell can't be countered … » ; Demonfire : « Hellbent — If you have no cards in hand, … ».
   const si = /^(?:[A-Z]\w+ — )?if ([^,\n]+), (?:this spell|~) can't be countered\b/im.exec(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name));
   if (si) {
+    // Dragonlord's Prerogative : coût supplémentaire facultatif payé (`extraPaid`).
+    if (spell.extraPaid && new RegExp(`^${COND_EXTRA}$`, "i").test(si[1]!)) return true;
     const x = /^X is (\d+) or more$/i.exec(si[1]!);
     const cond = x ? null : parseStaticCondition(si[1]!);
     if (x ? (spell.xValue ?? 0) >= parseInt(x[1]!, 10) : !!cond && staticConditionHolds(g, cond, spell)) return true;
@@ -213,7 +215,7 @@ export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks" | "colorsSpent" | "returnedMv"; per?: CountSpec; kickedWith?: string; keywords?: string[]; abilities?: string[]; each?: number; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand"; when?: StaticCondition; manaSpent?: ManaSpentCond; ifCastAlt?: string }[] {
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks" | "colorsSpent" | "returnedMv"; per?: CountSpec; kickedWith?: string; keywords?: string[]; abilities?: string[]; each?: number; condition?: "kicked" | "extraPaid" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand"; when?: StaticCondition; manaSpent?: ManaSpentCond; ifCastAlt?: string }[] {
   return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}), ...(s.kickedWith ? { kickedWith: s.kickedWith } : {}), ...(s.keywords ? { keywords: s.keywords } : {}), ...(s.abilities ? { abilities: s.abilities } : {}), ...(s.each ? { each: s.each } : {}), ...(s.when ? { when: s.when } : {}), ...(s.manaSpent ? { manaSpent: s.manaSpent } : {}), ...(s.ifCastAlt ? { ifCastAlt: s.ifCastAlt } : {}) }] : []));
 }
 

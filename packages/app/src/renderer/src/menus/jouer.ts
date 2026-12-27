@@ -1,6 +1,6 @@
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
-import { areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
+import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -303,7 +303,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let modes: number[] | undefined;
           if (parsed?.modes && modesAtCast(parsed)) {
             const withCommander = view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false;
-            const picked = await ui.chooseModes(`Modes de ${f.name}`, parsed.modes.list.map((m) => m.label), parsed.modes.min, modesMax(parsed.modes, withCommander, !!kicked), parsed.modes.repeat);
+            // Collaboration : « choose both instead » : le coût facultatif payé impose tous les modes, sans choix.
+            const spec = modesSelonCout(parsed.modes, !!payOptional);
+            const picked = spec !== parsed.modes ? spec.list.map((_, i) => i) : await ui.chooseModes(`Modes de ${f.name}`, spec.list.map((m) => m.label), spec.min, modesMax(spec, withCommander, !!kicked), spec.repeat);
             if (!picked) return;
             modes = picked;
           }
@@ -384,7 +386,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Coûts supplémentaires (Makeshift Mauler, Deprive, Spark Harvest…) : les cartes à choisir pour chacun, ou « or pay {N} » à la place.
           // Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a).
-          const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : []), ...(payOptional && parsed?.optionalCost ? [parsed.optionalCost.cost] : [])];
+          const facultatif = payOptional ? optionalCostOf(faceData?.oracleText ?? data.oracleText, f.typeLine, f.oracleName) : null;
+          const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : []), ...(payOptional && facultatif ? [facultatif.cost] : [])];
           if (coutSupplementaireEnX(additionalCosts) && x === undefined) {
             const value = await ui.askNumber("Valeur de X (coût supplémentaire)", 1, 0);
             if (value === null) return;
@@ -412,7 +415,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           // Kicker (702.33g) : les cibles d'une partie qui n'a lieu que si le sort est kické (ou seulement s'il ne l'est pas) en dépendent.
           const kickOptions = Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0)?.options : undefined;
           const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire";
-          const aimed = effects ? kickerEffects(effects, { kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
+          const aimed = effects ? kickerEffects(effects, { extraPaid: !!payOptional, kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
           if (aimed && aimed.targets.length > 0) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, emplacementsVue(view, aimed.targets));
             if (!chosen) return;
@@ -676,7 +679,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const giftLine = /^Gift (an? [^(\n]+?)\s*(?:\(|$)/m.exec(faceText);
       if (giftLine) items.push({ label: `Lancer ${f.name} en promettant un cadeau (${giftLabel(giftLine[1]!)})`, onClick: cast(false, undefined, undefined, undefined, undefined, true) });
       // Coût supplémentaire facultatif (601.2b) : blight, preuves, collaboration, mana, révéler un Dragon… ; les effets « if the additional cost was paid » en dépendent.
-      const optionalCost = /\b(?:Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.oracleName).optionalCost : undefined;
+      const optionalCost = optionalCostOf(faceText, f.typeLine, f.oracleName);
       if (optionalCost) items.push({ label: `Lancer ${f.name} en payant le coût supplémentaire facultatif (${extraCostLabel(optionalCost.cost)})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true) });
       // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
       const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;

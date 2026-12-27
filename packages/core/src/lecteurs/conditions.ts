@@ -381,6 +381,14 @@ export function lireConditions(c: Lecture): boolean {
     // Scarlet Spider, Kaine : « If you do, put a +1/+1 counter on him » : la source (seul un objet non nommé serait « it »).
     s = c.s = (m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1)).replace(/^(Put an? \+1\/\+1 counter on) (?:him|her)$/, "$1 ~");
   }
+  // Gutsplitter Gang : « you may blight 2. If you don't, you lose 3 life. »
+  if ((m = /^if you don't, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "mayPayCost") {
+    const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifPaid: false })));
+      return true;
+    }
+  }
   // Giant Opportunity : « You may sacrifice two Foods. If you do, … Otherwise, create three Food tokens. » (seulement si le coût facultatif n'a pas été payé).
   if ((m = /^otherwise, (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "mayPayCost") && result.effects.at(-1)?.ifPaid) {
     const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);

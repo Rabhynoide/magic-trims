@@ -161,6 +161,17 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
       if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
     }
   }
+  // Chaos Spewer : « you may pay {2}. If you don't, blight 2. » = « blight 2 unless you pay {2} » (brique `Unless`).
+  const sinon = /^you may pay ((?:\{[^}]+\})+)\. If you don't, ([^.]+)$/i.exec(bare);
+  if (sinon) {
+    const lu = parseTriggerBody(`${sinon[2]!} unless you pay ${sinon[1]!}`);
+    if (lu?.unless && lu.effects.unknown.length === 0) return lu;
+  }
+  // « you may blight 1. If you do, create a Treasure token. », « you may collect evidence 4. » : choix, paiement et suite pendant la résolution (608.2d), pas une capacité facultative.
+  if (/^you may (?:blight \d+|collect evidence \d+|behold an? [A-Z][a-z]+)\b/i.test(bare)) {
+    const parsed = parseSpellEffects(cap(bare), "~");
+    if (parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
+  }
   // Industrial Advancement : « you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana value. You may put … »
   // (608.2d : le sacrifice, puis la carte gardée, sont choisis pendant la résolution).
   if (/^you may sacrifice [^.]+\. If you do, look at the top X cards\b/i.test(bare)) {

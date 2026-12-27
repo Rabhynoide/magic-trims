@@ -273,6 +273,7 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
           if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
           if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
+          if (trigger.ifExtra && !g.cards[card.instanceId]?.extraPaid) return;
           if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
           if (trigger.ifCastFromGraveyard && !g.cards[card.instanceId]?.castFromGraveyard) return;
           if (trigger.ifManaSpent && !manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaSpent)) return;
@@ -476,7 +477,7 @@ export function flushTriggers(g: GameState): boolean {
     instance.faceIndex = p.faceIndex;
     instance.ownerId = p.controllerId;
     instance.revealedTo = [...g.turnOrder];
-    instance.ability = { sourceId: p.source.instanceId, sourceName, text: trigger.text, index: p.index, faceIndex: p.faceIndex, sourceTransforms: g.cards[p.source.instanceId]?.transforms ?? 0 };
+    instance.ability = { sourceId: p.source.instanceId, sourceName, text: trigger.text, index: p.index, faceIndex: p.faceIndex, sourceTransforms: g.cards[p.source.instanceId]?.transforms ?? 0, ...(g.cards[p.source.instanceId]?.extraPaid ? { extraPaid: true as const } : {}) };
     if (p.grantedText) instance.ability.grantedText = p.grantedText;
     const ev = p.event;
     // 608.2h : l'objet du champ de bataille dont elle vient (aussi quand il est parti avec l'événement : 603.10a).
