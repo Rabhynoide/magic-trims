@@ -255,6 +255,17 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), amount: amount(m[1]!), fromIndex: true });
     return true;
   }
+  // Drakuseth, Maw of Flames : « ~ deals 4 damage to any target and 3 damage to each of up to two other targets. » : une première cible, puis
+  // N cibles de plus, différentes de la première et entre elles (115.3).
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (any target|target .+?) and ${NUM} damage to each of (up to )?${NUM} other (targets|target .+)$`, "i").exec(s)) && damageTarget(m[2]!) && eachOfTargets(m[5]!, m[6]!)) {
+    const firstSpec = damageTarget(m[2]!)!;
+    const specs = eachOfTargets(m[5]!, m[6]!)!;
+    result.effects.push({ type: "damage", target: target(firstSpec), amount: amount(m[1]!) });
+    for (let i = 0; i < specs.count; i++) {
+      result.effects.push({ type: "damage", target: target({ ...specs.spec, distinct: true, otherThanPrevious: true, ...(m[4] ? { upTo: true } : {}) }), amount: amount(m[3]!) });
+    }
+    return true;
+  }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each of (up to )?(${NUM}) (?:other )?(targets|target .+)$`, "i").exec(s)) && eachOfTargets(m[3]!, m[5]!)) {
     // Meteor Blast (sans X), Cast into the Fire : « ~ deals 2 damage to each of up to three target creatures. » : autant de cibles distinctes.
     const specs = eachOfTargets(m[3]!, m[5]!)!;

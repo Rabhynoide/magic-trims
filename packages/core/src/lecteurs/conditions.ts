@@ -139,6 +139,15 @@ export function lireConditions(c: Lecture): boolean {
       }
     }
   }
+  // Demonlord Belzenlok : « If the card's mana value is 4 or greater, repeat this process. » : le processus (l'exil jusqu'à une carte, `revealUntil`) reprend
+  // si la carte mise dans la main a cette valeur de mana ou plus.
+  if ((m = /^if (?:the|that) card's mana value is (\d+) or greater, repeat this process$/i.exec(s))) {
+    const from = result.effects.map((e) => e.type).lastIndexOf("revealUntil");
+    if (from >= 0) {
+      result.effects.push({ type: "repeatProcess", from, ifThisWay: { to: "hand", minManaValue: parseInt(m[1]!, 10) } });
+      return true;
+    }
+  }
   // Dwynen's Elite : « if you control another Elf, create … » (sans compter la source).
   if ((m = /^if you control (an?|another) (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[2]!)) {
     const base = parsePermanentFilter(m[2]!);
@@ -583,9 +592,15 @@ export function lireConditions(c: Lecture): boolean {
     }
   }
   // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).
-  if ((m = /^(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
+  // Faith's Shield : « Fateful hour — If you have 5 or less life, instead you and each permanent you control gain protection … » : la phrase d'avant n'a lieu que sinon (608.2e).
+  if ((m = /^(?:fateful hour — )?(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    const instead = /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
+    if (instead && c.previousStart < c.sentenceStart) {
+      s = c.s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) if (!e.ifCond) e.ifCond = { kind: "not", cond };
+    }
   }
   // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
   if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {

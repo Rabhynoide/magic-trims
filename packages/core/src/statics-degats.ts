@@ -508,7 +508,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (target.player) {
     const owner = g.players[target.player]!;
     // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
-    if (playerProtectedFrom(g, target.player, source.controllerId)) prevent(`protection:${target.player}`, "Protection du joueur", () => 0);
+    if (playerProtectedFrom(g, target.player, source.controllerId, sourcePermanent)) prevent(`protection:${target.player}`, "Protection du joueur", () => 0);
     // Nothing Can Stop Me Now : les statiques d'une machination face visible protègent aussi son propriétaire (904.8).
     for (let c of [...owner.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, owner.id)]) {
       (c.zone === "command" ? staticsOfOrEmblem(g, c) : staticsOf(g, c)).forEach((s, i) => {

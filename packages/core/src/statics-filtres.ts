@@ -183,6 +183,11 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   }
   // « Commanders you control have protection from everything » (903.3).
   if (/^commanders you control$/i.test(t)) return { types: [], commander: true, whose: "you" };
+  // Blast-Furnace Hellkite : « creatures attacking your opponents » (un joueur adverse, pas un planeswalker).
+  if ((m = /^(.+?) attacking (?:your opponents|one of your opponents)$/i.exec(t))) {
+    const base = parsePermanentSubject(`attacking ${m[1]!} on the battlefield`);
+    return base && !base.attackingOpponents ? { ...base, attackingOpponents: true } : null;
+  }
   // « Creatures with flying your opponents control » : le mot-clé avant le contrôleur.
   if ((m = /^(.+?) (with(?:out)? [a-z ]+?) (you control|your opponents control)$/i.exec(t)) && !/counter/i.test(m[2]!)) t = `${m[1]!} ${m[3]!} ${m[2]!}`;
   const statSuffix = / with (power|toughness) (\d+) or (greater|less)$/i.exec(t);
@@ -719,7 +724,7 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
 
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with (?:an? )?(?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+|can't be blocked|can attack as though .+|can block .+)$/i.exec(l);
+  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield|attacking your opponents)(?: of the chosen type| of the chosen color| with (?:an? )?(?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|toxic))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+|can't be blocked|can attack as though .+|can block .+)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.

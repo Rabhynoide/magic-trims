@@ -270,8 +270,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const history = grantState?.players[view.viewerId]?.castHistory;
       const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
+      const offeringQuality = /^([A-Za-z]+) offering\b/im.exec(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.[1];
       const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | "offering" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
@@ -345,13 +346,21 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             sacrifice = chosen;
           }
           // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
-          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
+          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
           // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
           let casualty: string | undefined;
           if (kicked === "casualty") {
             const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you", minPower: casualtyN ?? 0 });
             if (!chosen) return;
             casualty = chosen;
+          }
+          // Offrande (702.48) : le permanent de la qualité voulue à sacrifier ; le sort peut alors se lancer à vitesse d'éphémère.
+          let offering: string | undefined;
+          if (kicked === "offering") {
+            const filtre = parsePermanentFilterText(`${offeringQuality ?? ""} you control`);
+            const chosen = await chooseSacrifice(cardName(view, card), id, filtre ?? { types: [], notTypes: [], controller: "you" });
+            if (!chosen) return;
+            offering = chosen;
           }
           let kickCount: number | undefined;
           if (kicked === "multi") {
@@ -428,7 +437,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let targets: Target[] | undefined;
           // Kicker (702.33g) : les cibles d'une partie qui n'a lieu que si le sort est kické (ou seulement s'il ne l'est pas) en dépendent.
           const kickOptions = Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0)?.options : undefined;
-          const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire";
+          const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering";
           const aimed = effects ? kickerEffects(effects, { extraPaid: !!payOptional, kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
           if (aimed && aimed.targets.length > 0) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, emplacementsVue(view, aimed.targets));
@@ -592,12 +601,13 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(splice.length > 0 ? { splice } : {}),
             ...(chapter !== undefined ? { chapter } : {}),
             ...(evoke ? { evoke } : {}),
-            ...(kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? { kicked: true } : {}),
+            ...(kicked && kicked !== "casualty" && kicked !== "conspire" && kicked !== "offering" && !Array.isArray(kicked) ? { kicked: true } : {}),
             ...(replicateTap.length > 0 ? { replicateTap } : {}),
             ...(squadCards.length > 0 ? { squadCards } : {}),
             ...(conspire.length > 0 ? { conspire } : {}),
             ...(Array.isArray(kicked) ? { kickers: kicked } : {}),
             ...(casualty ? { casualty } : {}),
+            ...(offering ? { offering } : {}),
             ...(kickCount ? { kickCount } : {}),
             ...(gift ? { gift } : {}),
             ...(payOptional ? { payOptional } : {}),
@@ -676,6 +686,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort.
       const kicker = kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null);
+      // Offrande (702.48a) : « Artifact offering » : sacrifier un permanent de cette qualité réduit le coût de son coût de mana et permet de la lancer à vitesse d'éphémère.
+      if (offeringQuality) items.push({ label: `Lancer ${f.name} avec offrande (sacrifier un permanent « ${offeringQuality} » : coût réduit, à vitesse d'éphémère)`, onClick: cast(false, undefined, undefined, "offering") });
       if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
       // Conspiration (702.78a) : imprimée ou donnée (Rassilon, the War President).
       if ((/^Conspire\b/m.test(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText) || spellGrants.includes("Conspire"))) {

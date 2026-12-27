@@ -578,6 +578,8 @@ export function thisWayOf(text: string): ThisWay | null {
   const net = text.trim().replace(/\bput into their graveyard this way$/i, "put into a graveyard this way").replace(/\breturned to (?:its owner's hand|their owners' hands) this way$/i, "returned this way");
   if (/^spells? countered this way$/i.test(net)) return { from: "stack" };
   if (/^cards? drawn this way$/i.test(net)) return { from: "library", to: "hand" };
+  // Demonlord Belzenlok : « for each card put into your hand this way » (toutes les répétitions de « repeat this process »).
+  if (/^cards? put into your hand this way$/i.test(net)) return { to: "hand", cumul: true };
   const lieu = /^([A-Z][a-z]+?)s? put into a graveyard this way$/.exec(net);
   if (lieu && !/^(?:Card|Creature|Artifact|Enchantment|Land|Permanent)$/.test(lieu[1]!)) return { from: "battlefield", to: "graveyard", types: [lieu[1]!] };
   // Sink into Takenuma, Barrel Down Sokenzan : « each Swamp returned this way », « the number of Mountains returned this way » (un sous-type de terrain de base).

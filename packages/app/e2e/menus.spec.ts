@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
+import { choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -58,6 +58,12 @@ test("menu « en payant le coût supplémentaire facultatif » sur un permanent 
   appli = await lancer(coutFacultatifPermanent());
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.join(" | ")).toMatch(/en payant le coût supplémentaire facultatif \(Révéler une carte Dragon/);
+});
+
+test("menu « avec offrande » (Blast-Furnace Hellkite : sacrifier un artefact, à vitesse d'éphémère)", async () => {
+  appli = await lancer(offrande());
+  const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
+  expect(entrees.join(" | ")).toMatch(/avec offrande \(sacrifier un permanent « Artifact »/);
 });
 
 test("menu « sans payer son coût » (Deflecting Swat avec un commandant)", async () => {

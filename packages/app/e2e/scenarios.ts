@@ -24,6 +24,7 @@ const oracle = (name: string, typeLine: string, manaCost: string, oracleText: st
   fakeCard(name, { typeLine, manaCost, oracleText, ...extra });
 
 export const CARTES = {
+  hellkite: oracle("Blast-Furnace Hellkite", "Creature — Dragon", "{7}{R}{R}", "Artifact offering (You may cast this spell as though it had flash by sacrificing an artifact and paying the difference in mana costs between this and the sacrificed artifact. Mana cost includes color.)\nFlying, double strike\nCreatures attacking your opponents have double strike.", { manaValue: 9, colors: ["R"], power: "5", toughness: "5" }),
   wearDown: oracle("Wear Down", "Sorcery", "{1}{G}", "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nDestroy target artifact or enchantment. If the gift was promised, instead destroy two target artifacts and/or enchantments.", { manaValue: 2, colors: ["G"] }),
   planarOutburst: oracle("Planar Outburst", "Sorcery", "{3}{W}{W}", "Destroy all nonland creatures.\nAwaken 4—{5}{W}{W}{W} (If you cast this spell for {5}{W}{W}{W}, also put four +1/+1 counters on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.)", { manaValue: 5, colors: ["W"] }),
   sentinelles: oracle("Scaleguard Sentinels", "Creature — Human Soldier", "{G}{G}", "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nThis creature enters with a +1/+1 counter on it if you revealed a Dragon card or controlled a Dragon as you cast this spell.", { manaValue: 2, colors: ["G"], power: "2", toughness: "3" }),
@@ -136,6 +137,16 @@ export function coutFacultatifPermanent(): Scenario {
   const sort = enMain(g, "p1", CARTES.sentinelles);
   g = mana(g, "p1", "GG");
   return { game: g, ids: { sort } };
+}
+
+/** Blast-Furnace Hellkite en main, un artefact en jeu : le menu « avec offrande » (702.48). */
+export function offrande(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", CARTES.hellkite);
+  let artefact: string;
+  ({ g, id: artefact } = enJeu(g, "p1", fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }), 1));
+  g = mana(g, "p1", "RRCCCCCC");
+  return { game: g, ids: { sort, artefact } };
 }
 
 /** Maîtrise de l'eau, flétrir et preuves en coût d'activation : trois créatures, deux artefacts en jeu, trois manas en réserve. */

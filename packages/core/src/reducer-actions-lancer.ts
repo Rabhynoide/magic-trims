@@ -34,7 +34,7 @@ import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pil
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, altPay, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, grantedCost, escapeExile, kicked, kickCount, kickers, gift, payOptional, bargain, offering, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -139,7 +139,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Flash du sort lui-même (Asinine Antics : « if you pay {2} more »), puis donné par un permanent ou par un effet de ce tour.
     const selfFlash = card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0, !!payOptional) : null;
     const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (flashAllowed(g, actor.id, spellInfo));
-    const fast = otherFlash || selfFlash !== null;
+    // Offrande (702.48a) : sacrifier un permanent de la qualité voulue permet de lancer le sort à vitesse d'éphémère.
+    const offeringQuality = offering ? /^([A-Za-z]+) offering\b/im.exec(faceData?.oracleText ?? data.oracleText)?.[1] : undefined;
+    if (offering && !offeringQuality) throw new ActionError("Cette carte n'a pas l'offrande.");
+    const fast = otherFlash || selfFlash !== null || !!offeringQuality;
     const offTiming = !!selfFlash && !otherFlash && !sorceryTimingNow(g, actor);
     const selfFlashExtra = offTiming ? selfFlash!.cost : "";
     // Teferi, Mage of Zhalfir / Dosan : les sorts d'un joueur ne se lancent qu'à vitesse de rituel, ou seulement pendant son tour.
@@ -474,8 +477,27 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // même nul (118.9d, 601.2f) : un sort lancé sans payer son coût de mana paie la hausse de Thalia ; le total ne descend pas sous {0}.
     consumeNextReductions(g, actor.id, { typeLine, colors: data.colors });
     const selfReduction = selfCostReduction(g, actor.id, card, faceIndex, chosen, !!bargain);
+    // Offrande (702.48b, 702.48c, 118.7) : le permanent est sacrifié en payant le coût ; son coût de mana réduit celui du sort (générique pour générique,
+    // mana coloré pour le même mana puis, en excédent, pour du générique). Hybride et Phyrexien : un seul mana compté comme générique (approximation).
+    let offered: CardInstance | undefined;
+    const offeringColored: { color: string; toGeneric: boolean }[] = [];
+    let offeringGeneric = 0;
+    if (offering) {
+      offered = getCard(g, offering);
+      if (offered.zone !== "battlefield" || offered.controllerId !== actor.id || !new RegExp(`\\b${offeringQuality!}\\b`, "i").test(currentTypeLine(g, offered))) {
+        throw new ActionError(`Offrande : il faut sacrifier un permanent « ${offeringQuality} » que tu contrôles.`);
+      }
+      const od = g.cardData[offered.cardId];
+      const cost = offered.faceDown ? "" : od?.faces?.[offered.faceIndex]?.manaCost ?? od?.manaCost ?? "";
+      for (const sym of cost.match(/\{[^}]+\}/g) ?? []) {
+        const inner = sym.slice(1, -1);
+        if (/^\d+$/.test(inner)) offeringGeneric += parseInt(inner, 10);
+        else if (/^[WUBRGC]$/.test(inner)) offeringColored.push({ color: inner, toGeneric: true });
+        else if (inner !== "X") offeringGeneric += 1;
+      }
+    }
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    let reduction = reductions.generic + selfReduction + emergeReduction;
+    let reduction = reductions.generic + selfReduction + emergeReduction + offeringGeneric;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + striveExtraCost(g, card, faceIndex, chosen.length);
@@ -505,7 +527,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Hausses de mana coloré (Alabaster Leech…) : ajoutées au coût avant les réductions (601.2f).
     paidCost += reductions.extra;
     // Réductions colorées (Morophon, Edgewalker) : symboles de la couleur, puis hybrides, puis générique (118.7b, 118.7c), après les hausses (601.2f).
-    const coloredReductions = [...reductions.colored, ...selfCostColored(g, actor.id, card, faceIndex, chosen, !!bargain)];
+    const coloredReductions = [...reductions.colored, ...offeringColored, ...selfCostColored(g, actor.id, card, faceIndex, chosen, !!bargain)];
     if (coloredReductions.length > 0) {
       const applied = applyColoredReductions(paidCost, coloredReductions);
       paidCost = applied.cost;
@@ -522,9 +544,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       optionalLife += o.life;
     }
     // Toxic Deluge : X PV payés en coût supplémentaire (on ne peut pas payer plus de PV qu'on n'en a).
-    const lifeX = effects?.payLifeX ? xValue : 0;
+    // Terror of the Peaks : les PV demandés en plus par un effet statique (« cost an additional 3 life to cast ») se paient avec le coût (601.2f).
+    const lifeX = (effects?.payLifeX ? xValue : 0) + reductions.life;
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
-    if (lifeX > actor.life) throw new ActionError(`Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
+    if (lifeX + optionalLife > actor.life) throw new ActionError(reductions.life > 0 ? `Il faut payer ${reductions.life} PV de plus pour lancer ${name} : tu n'as que ${actor.life} PV.` : `Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
     // Improvise : chaque artefact engagé paie {1} du coût générique.
     // Harmonie (702.180a-b) : on peut engager une créature dégagée ; le coût total baisse d'autant de mana générique que sa force.
     let harmonizeTapped: CardInstance | undefined;
@@ -882,6 +905,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (casualtyVictim) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, casualtyVictim)} (victime).`);
       sacrificeCost(g, casualtyVictim);
+    }
+    if (offered) {
+      log(g, actor.id, `${actor.name} sacrifie ${cardName(g, offered)} (offrande de ${name}).`);
+      sacrificeCost(g, offered);
     }
     if (bargained) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);

@@ -1,0 +1,659 @@
+[
+ {
+  "name": "Shizo, Death's Storehouse",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {B}.\n{B}, {T}: Target legendary creature gains fear until end of turn. (It can't be blocked except by artifact creatures and/or black creatures.)"
+ },
+ {
+  "name": "Angel of Despair",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nWhen this creature enters, destroy target permanent.",
+  "manaCost": "{3}{W}{W}{B}{B}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Darksteel Mutation",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nEnchanted creature is an Insect artifact creature with base power and toughness 0/1 and has indestructible, and it loses all other abilities, card types, and creature types.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Utvara Hellkite",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nWhenever a Dragon you control attacks, create a 6/6 red Dragon creature token with flying.",
+  "manaCost": "{6}{R}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Drakuseth, Maw of Flames",
+  "typeLine": "Legendary Creature — Dragon",
+  "oracleText": "Flying\nWhenever Drakuseth attacks, Drakuseth deals 4 damage to any target and 3 damage to each of up to two other targets.",
+  "manaCost": "{4}{R}{R}{R}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Command Tower",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity."
+ },
+ {
+  "name": "Arcane Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Ephemerate",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature you control, then return it to the battlefield under its owner's control.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Rune-Scarred Demon",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nWhen this creature enters, search your library for a card, put it into your hand, then shuffle.",
+  "manaCost": "{5}{B}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Shadowblood Ridge",
+  "typeLine": "Land",
+  "oracleText": "{1}, {T}: Add {B}{R}."
+ },
+ {
+  "name": "Brightclimb Pathway // Grimclimb Pathway",
+  "typeLine": "Land // Land",
+  "oracleText": "{T}: Add {W}.\n//\n{T}: Add {B}.",
+  "faces": [
+   {
+    "name": "Brightclimb Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {W}."
+   },
+   {
+    "name": "Grimclimb Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {B}."
+   }
+  ]
+ },
+ {
+  "name": "Avacyn, Angel of Hope",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "Flying, vigilance, indestructible\nOther permanents you control have indestructible.",
+  "manaCost": "{5}{W}{W}{W}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Exotic Orchard",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color that a land an opponent controls could produce."
+ },
+ {
+  "name": "Concealed Courtyard",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control two or fewer other lands.\n{T}: Add {W} or {B}."
+ },
+ {
+  "name": "Twinflame Tyrant",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nIf a source you control would deal damage to an opponent or a permanent an opponent controls, it deals double that damage instead.",
+  "manaCost": "{3}{R}{R}",
+  "power": "3",
+  "toughness": "5"
+ },
+ {
+  "name": "Crashing Drawbridge",
+  "typeLine": "Artifact Creature — Wall",
+  "oracleText": "Defender\n{T}: Creatures you control gain haste until end of turn.",
+  "manaCost": "{2}",
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Hall of the Bandit Lord",
+  "typeLine": "Legendary Land",
+  "oracleText": "Hall of the Bandit Lord enters tapped.\n{T}, Pay 3 life: Add {C}. If that mana is spent on a creature spell, it gains haste."
+ },
+ {
+  "name": "Caves of Koilos",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}: Add {W} or {B}. This land deals 1 damage to you."
+ },
+ {
+  "name": "Rakdos Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}: Add {B}{R}.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Balefire Dragon",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, it deals that much damage to each creature that player controls.",
+  "manaCost": "{5}{R}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Inspiring Vantage",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control two or fewer other lands.\n{T}: Add {R} or {W}."
+ },
+ {
+  "name": "Boros Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}: Add {R}{W}.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Fetid Heath",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{W/B}, {T}: Add {W}{W}, {W}{B}, or {B}{B}."
+ },
+ {
+  "name": "Rising of the Day",
+  "typeLine": "Enchantment",
+  "oracleText": "Creatures you control have haste.\nLegendary creatures you control get +1/+0.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Blood Crypt",
+  "typeLine": "Land — Swamp Mountain",
+  "oracleText": "({T}: Add {B} or {R}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Sacred Foundry",
+  "typeLine": "Land — Mountain Plains",
+  "oracleText": "({T}: Add {R} or {W}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Nomad Outpost",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {R}, {W}, or {B}."
+ },
+ {
+  "name": "Gods Willing",
+  "typeLine": "Instant",
+  "oracleText": "Target creature you control gains protection from the color of your choice until end of turn. (It can't be blocked, targeted, dealt damage, enchanted, or equipped by anything of that color.)\nScry 1.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Giver of Runes",
+  "typeLine": "Creature — Kor Cleric",
+  "oracleText": "{T}: Another target creature you control gains protection from colorless or from the color of your choice until end of turn.",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Graven Cairns",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{B/R}, {T}: Add {B}{B}, {B}{R}, or {R}{R}."
+ },
+ {
+  "name": "Swamp",
+  "typeLine": "Basic Land — Swamp",
+  "oracleText": "({T}: Add {B}.)"
+ },
+ {
+  "name": "Painful Truths",
+  "typeLine": "Sorcery",
+  "oracleText": "Converge — You draw X cards and lose X life, where X is the number of colors of mana spent to cast this spell.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Sundown Pass",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control two or more other lands.\n{T}: Add {R} or {W}."
+ },
+ {
+  "name": "Mother of Runes",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "{T}: Target creature you control gains protection from the color of your choice until end of turn.",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Aether Hub",
+  "typeLine": "Land",
+  "oracleText": "When this land enters, you get {E} (an energy counter).\n{T}: Add {C}.\n{T}, Pay {E}: Add one mana of any color."
+ },
+ {
+  "name": "Lord of the Void",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, exile the top seven cards of that player's library, then put a creature card from among them onto the battlefield under your control.",
+  "manaCost": "{4}{B}{B}{B}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Kaalia, Zenith Seeker",
+  "typeLine": "Legendary Creature — Human Cleric",
+  "oracleText": "Flying, vigilance\nWhen Kaalia enters, look at the top six cards of your library. You may reveal an Angel card, a Demon card, and/or a Dragon card from among them and put them into your hand. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{R}{W}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Dragonskull Summit",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Swamp or a Mountain.\n{T}: Add {B} or {R}."
+ },
+ {
+  "name": "Vindicate",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy target permanent.",
+  "manaCost": "{1}{W}{B}"
+ },
+ {
+  "name": "Demonlord Belzenlok",
+  "typeLine": "Legendary Creature — Elder Demon",
+  "oracleText": "Flying, trample\nWhen Demonlord Belzenlok enters, exile cards from the top of your library until you exile a nonland card, then put that card into your hand. If the card's mana value is 4 or greater, repeat this process. Demonlord Belzenlok deals 1 damage to you for each card put into your hand this way.",
+  "manaCost": "{4}{B}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Gisela, Blade of Goldnight",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "Flying, first strike\nIf a source would deal damage to an opponent or a permanent an opponent controls, that source deals double that damage to that player or permanent instead.\nIf a source would deal damage to you or a permanent you control, prevent half that damage, rounded up.",
+  "manaCost": "{4}{R}{W}{W}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Cloudshift",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature you control, then return that card to the battlefield under your control.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Generator Servant",
+  "typeLine": "Creature — Elemental",
+  "oracleText": "{T}, Sacrifice this creature: Add {C}{C}. If any of that mana is spent on a creature spell, it gains haste until end of turn. (That creature can attack and {T} as soon as it comes under your control.)",
+  "manaCost": "{1}{R}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Bogardan Hellkite",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flash\nFlying\nWhen this creature enters, it deals 5 damage divided as you choose among any number of targets.",
+  "manaCost": "{6}{R}{R}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Battlefield Forge",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}: Add {R} or {W}. This land deals 1 damage to you."
+ },
+ {
+  "name": "Lightning Mauler",
+  "typeLine": "Creature — Human Berserker",
+  "oracleText": "Soulbond (You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both of them.)\nAs long as this creature is paired with another creature, both creatures have haste.",
+  "manaCost": "{1}{R}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Thunder Dragon",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nWhen this creature enters, it deals 3 damage to each creature without flying.",
+  "manaCost": "{5}{R}{R}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Godless Shrine",
+  "typeLine": "Land — Plains Swamp",
+  "oracleText": "({T}: Add {W} or {B}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Vilis, Broker of Blood",
+  "typeLine": "Legendary Creature — Demon",
+  "oracleText": "Flying\n{B}, Pay 2 life: Target creature gets -1/-1 until end of turn.\nWhenever you lose life, draw that many cards. (Damage causes loss of life.)",
+  "manaCost": "{5}{B}{B}{B}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Isolated Chapel",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Plains or a Swamp.\n{T}: Add {W} or {B}."
+ },
+ {
+  "name": "Demonic Tutor",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a card, put that card into your hand, then shuffle.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Emerge Unscathed",
+  "typeLine": "Instant",
+  "oracleText": "Target creature you control gains protection from the color of your choice until end of turn.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Fervor",
+  "typeLine": "Enchantment",
+  "oracleText": "Creatures you control have haste. (They can attack and {T} as soon as they come under your control.)",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Rugged Prairie",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{R/W}, {T}: Add {R}{R}, {R}{W}, or {W}{W}."
+ },
+ {
+  "name": "Necropotence",
+  "typeLine": "Enchantment",
+  "oracleText": "Skip your draw step.\nWhenever you discard a card, exile that card from your graveyard.\nPay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step.",
+  "manaCost": "{B}{B}{B}"
+ },
+ {
+  "name": "Earthquake",
+  "typeLine": "Sorcery",
+  "oracleText": "Earthquake deals X damage to each creature without flying and each player.",
+  "manaCost": "{X}{R}"
+ },
+ {
+  "name": "Archfiend of Despair",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nYour opponents can't gain life.\nAt the beginning of each end step, each opponent loses life equal to the life that player lost this turn. (Damage causes loss of life.)",
+  "manaCost": "{6}{B}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Plaza of Heroes",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n{T}: Add one mana of any color among legendary permanents you control.\n{3}, {T}, Exile this land: Target legendary creature gains hexproof and indestructible until end of turn."
+ },
+ {
+  "name": "Brave the Elements",
+  "typeLine": "Instant",
+  "oracleText": "Choose a color. White creatures you control gain protection from the chosen color until end of turn.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Reanimate",
+  "typeLine": "Sorcery",
+  "oracleText": "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Scourge of Kher Ridges",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\n{1}{R}: This creature deals 2 damage to each creature without flying.\n{5}{R}: This creature deals 6 damage to each other creature with flying.",
+  "manaCost": "{6}{R}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Mountain",
+  "typeLine": "Basic Land — Mountain",
+  "oracleText": "({T}: Add {R}.)"
+ },
+ {
+  "name": "Needleverge Pathway // Pillarverge Pathway",
+  "typeLine": "Land // Land",
+  "oracleText": "{T}: Add {R}.\n//\n{T}: Add {W}.",
+  "faces": [
+   {
+    "name": "Needleverge Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {R}."
+   },
+   {
+    "name": "Pillarverge Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {W}."
+   }
+  ]
+ },
+ {
+  "name": "Anguished Unmaking",
+  "typeLine": "Instant",
+  "oracleText": "Exile target nonland permanent. You lose 3 life.",
+  "manaCost": "{1}{W}{B}"
+ },
+ {
+  "name": "Toxic Deluge",
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, pay X life.\nAll creatures get -X/-X until end of turn.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Damn",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy target creature. A creature destroyed this way can't be regenerated.\nOverload {2}{W}{W} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")",
+  "manaCost": "{B}{B}"
+ },
+ {
+  "name": "Swords to Plowshares",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature. Its controller gains life equal to its power.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Dragon Tempest",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control with flying enters, it gains haste until end of turn.\nWhenever a Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.",
+  "manaCost": "{1}{R}"
+ },
+ {
+  "name": "Plains",
+  "typeLine": "Basic Land — Plains",
+  "oracleText": "({T}: Add {W}.)"
+ },
+ {
+  "name": "Blast-Furnace Hellkite",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Artifact offering (You may cast this spell as though it had flash by sacrificing an artifact and paying the difference in mana costs between this and the sacrificed artifact. Mana cost includes color.)\nFlying, double strike\nCreatures attacking your opponents have double strike.",
+  "manaCost": "{7}{R}{R}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Overseer of the Damned",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nWhen this creature enters, you may destroy target creature.\nWhenever a nontoken creature an opponent controls dies, create a tapped 2/2 black Zombie creature token.",
+  "manaCost": "{5}{B}{B}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Arid Mesa",
+  "typeLine": "Land",
+  "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Stave Off",
+  "typeLine": "Instant",
+  "oracleText": "Target creature gains protection from the color of your choice until end of turn.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Shattered Sanctum",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control two or more other lands.\n{T}: Add {W} or {B}."
+ },
+ {
+  "name": "Benevolent Bodyguard",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "Sacrifice this creature: Target creature you control gains protection from the color of your choice until end of turn.",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Lightning Greaves",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Kaalia of the Vast",
+  "typeLine": "Legendary Creature — Human Cleric",
+  "oracleText": "Flying\nWhenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent.",
+  "manaCost": "{1}{R}{W}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Rakdos, Patron of Chaos",
+  "typeLine": "Legendary Creature — Demon",
+  "oracleText": "Flying, trample\nAt the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice. If they don't, you draw two cards.",
+  "manaCost": "{4}{B}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Mana Confluence",
+  "typeLine": "Land",
+  "oracleText": "{T}, Pay 1 life: Add one mana of any color."
+ },
+ {
+  "name": "Master of Cruelties",
+  "typeLine": "Creature — Demon",
+  "oracleText": "First strike, deathtouch\nThis creature can only attack alone.\nWhenever this creature attacks a player and isn't blocked, that player's life total becomes 1. This creature assigns no combat damage this combat.",
+  "manaCost": "{3}{B}{R}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Path to Exile",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Clifftop Retreat",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Mountain or a Plains.\n{T}: Add {R} or {W}."
+ },
+ {
+  "name": "Marsh Flats",
+  "typeLine": "Land",
+  "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Faith's Shield",
+  "typeLine": "Instant",
+  "oracleText": "Target permanent you control gains protection from the color of your choice until end of turn.\nFateful hour — If you have 5 or less life, instead you and each permanent you control gain protection from the color of your choice until end of turn.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Orzhov Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}: Add {W}{B}.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Haunted Ridge",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control two or more other lands.\n{T}: Add {B} or {R}."
+ },
+ {
+  "name": "Blightstep Pathway // Searstep Pathway",
+  "typeLine": "Land // Land",
+  "oracleText": "{T}: Add {B}.\n//\n{T}: Add {R}.",
+  "faces": [
+   {
+    "name": "Blightstep Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {B}."
+   },
+   {
+    "name": "Searstep Pathway",
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {R}."
+   }
+  ]
+ },
+ {
+  "name": "Bloodgift Demon",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nAt the beginning of your upkeep, target player draws a card and loses 1 life.",
+  "manaCost": "{3}{B}{B}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Blessed Breath",
+  "typeLine": "Instant — Arcane",
+  "oracleText": "Target creature you control gains protection from the color of your choice until end of turn.\nSplice onto Arcane {W} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost. If you do, add this card's effects to that spell.)",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Phyrexian Arena",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, you draw a card and lose 1 life.",
+  "manaCost": "{1}{B}{B}"
+ },
+ {
+  "name": "Subterranean Tremors",
+  "typeLine": "Sorcery",
+  "oracleText": "Subterranean Tremors deals X damage to each creature without flying. If X is 4 or more, destroy all artifacts. If X is 8 or more, create an 8/8 red Lizard creature token.",
+  "manaCost": "{X}{R}"
+ },
+ {
+  "name": "Angel of Serenity",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying\nWhen this creature enters, you may exile up to three other target creatures from the battlefield and/or creature cards from graveyards.\nWhen this creature leaves the battlefield, return the exiled cards to their owners' hands.",
+  "manaCost": "{4}{W}{W}{W}",
+  "power": "5",
+  "toughness": "6"
+ },
+ {
+  "name": "Sulfurous Springs",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{T}: Add {B} or {R}. This land deals 1 damage to you."
+ },
+ {
+  "name": "Terror of the Peaks",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Flying\nSpells your opponents cast that target this creature cost an additional 3 life to cast.\nWhenever another creature you control enters, this creature deals damage equal to that creature's power to any target.",
+  "manaCost": "{3}{R}{R}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Mortify",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target creature or enchantment.",
+  "manaCost": "{1}{W}{B}"
+ },
+ {
+  "name": "Bloodstained Mire",
+  "typeLine": "Land",
+  "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Promise of Power",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one —\n• You draw five cards and you lose 5 life.\n• Create an X/X black Demon creature token with flying, where X is the number of cards in your hand.\nEntwine {4} (Choose both if you pay the entwine cost.)",
+  "manaCost": "{2}{B}{B}{B}"
+ },
+ {
+  "name": "Archfiend of Sorrows",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nWhen this creature enters, creatures your opponents control get -2/-2 until end of turn.\nUnearth {3}{B}{B} ({3}{B}{B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
+  "manaCost": "{5}{B}{B}",
+  "power": "4",
+  "toughness": "5"
+ }
+]

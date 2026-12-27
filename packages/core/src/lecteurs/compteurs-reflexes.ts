@@ -427,7 +427,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Finale of Devastation : « If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn. »
-  if ((m = /^if X is (\d+) or more, (?!destroy |those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
+  if ((m = /^if X is (\d+) or more, (?!destroy (?!all (?!other\b))|those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
     c.pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }

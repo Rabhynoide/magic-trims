@@ -47,3 +47,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-27 | Giada, Font of Hope, 10 cartes (un seul fil) | Sonnet | 1 | ≈ 1 h | 10 / 10 (+10 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Sephiroth, 2e liste, 3 cartes restantes (un seul fil) | Sonnet | 1 | ≈ 1 h | 3 / 3 (+3 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-27 | Atraxa, Planeswalker, 9 cartes (un seul fil, dont 1 délicate) | Sonnet | 1 | ≈ 3 h | 9 / 9 (+10 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-27 | Kaalia of the Vast V2, 8 cartes (un seul fil, dont 1 délicate) | Sonnet | 1 | ≈ 2 h | 8 / 8 (+14 Commander full) | oui (avec `prompt-moteur`) |

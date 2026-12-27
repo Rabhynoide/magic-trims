@@ -1053,6 +1053,8 @@ export interface PlayerState {
   paradigms?: string[];
   /** Veil of Summer : le joueur a la défense talismanique contre ces couleurs (lettres) jusqu'à la fin de ce tour. */
   hexproofFrom?: { turn: number; colors: string[] };
+  /** Faith's Shield : le joueur a la protection contre ces couleurs (lettres) jusqu'à la fin de ce tour (702.16e : pas ciblé, pas blessé par une source de cette couleur). */
+  protectionFrom?: { turn: number; colors: string[] };
   /** Conduit of Worlds : plus aucun sort ne peut être lancé pendant ce tour. */
   noMoreSpellsTurn?: number;
   /** Gwenom : « until end of turn, you may look at the top card of your library any time and you may play cards from the top of your library » : le tour de l'effet ; `lifeForMv` : « pay life equal to its mana value rather than pay its mana cost ». */

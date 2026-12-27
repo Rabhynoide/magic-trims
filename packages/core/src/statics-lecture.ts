@@ -1760,6 +1760,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const opp = /opponents/i.test(m[1]!);
     return { kind: "costReduction", amount: parseInt(m[2]!, 10) * (/more/i.test(m[3]!) ? -1 : 1), colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsSource: true };
   }
+  // Terror of the Peaks : « Spells your opponents cast that target this creature cost an additional 3 life to cast. » (PV payés avec le coût, 601.2f).
+  if ((m = /^spells (you|your opponents) cast that target (?:this creature|~) cost an additional (\d+) life to cast$/i.exec(l))) {
+    const opp = /opponents/i.test(m[1]!);
+    return { kind: "costReduction", amount: 0, colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsSource: true, extraLife: parseInt(m[2]!, 10) };
+  }
   // Kasmina, Enigmatic Mentor : « Spells your opponents cast that target a creature or planeswalker you control cost {2} more to cast. »
   if ((m = /^spells your opponents cast that target an? (creature|planeswalker|artifact|enchantment|land)(?: or (creature|planeswalker|artifact|enchantment|land))? you control cost \{(\d+)\} more to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: -parseInt(m[3]!, 10), colors: [], types: [], notTypes: [], everyone: true, opponents: true, targetsYours: [m[1]!.toLowerCase(), ...(m[2] ? [m[2].toLowerCase()] : [])] };

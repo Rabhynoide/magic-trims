@@ -667,7 +667,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     // Rona : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost » (choix à la résolution, `castLastFree`).
     .replace(/\bIf it's a land card, you may put it onto the battlefield under your control\. Otherwise, you may cast it without paying its mana cost\.?$/i, "")
     // My Forces Are Innumerable : « they may sacrifice two creatures of their choice. If they do, … » (choix des joueurs à la résolution, `playersMaySacrifice`).
-    .replace(/^(?:they|that player) may sacrifice (?:a|an|one|two|three) [^.]+? of their choice\./i, "")
+    .replace(/^(?:they|that player|target opponent) may sacrifice (?:a|an|one|two|three) [^.]+? of their choice\./i, "")
     // Bow to My Command : « they may tap any number of untapped creatures … » (choix des joueurs à la résolution, `playersMayTapPower`).
     .replace(/^(?:they|that player) may tap any number of untapped creatures they control with total power \d+ or greater\./i, "")
     // Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, … » (choix de chaque adversaire à la résolution, `opponentsMaySacrifice`).
