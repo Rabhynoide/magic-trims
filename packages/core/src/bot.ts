@@ -19,7 +19,8 @@ import { payXMax } from "./reducer-effets.js";
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
+import { CANT_CREW } from "./restrictions-combat.js";
+import { grantedTo, attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -378,7 +379,7 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
     let power = 0;
     for (const c of [...idle].sort((a, b) => crewPower(g, b, creatureStats(g, b).power) - crewPower(g, a, creatureStats(g, a).power))) {
       if (power >= needed) break;
-      if (crewPower(g, c, creatureStats(g, c).power) <= 0) continue;
+      if (crewPower(g, c, creatureStats(g, c).power) <= 0 || grantedTo(g, c).keywords.includes(CANT_CREW)) continue;
       crew.push(c.instanceId);
       power += crewPower(g, c, creatureStats(g, c).power);
     }

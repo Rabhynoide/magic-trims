@@ -242,7 +242,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const list = (effect.filter ? allMatching(effect.filter) : [card(effect.target!)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield");
       if (list.length === 0) break;
       addContinuousEffect(g, { layer: 6, duration: effect.duration === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "loseAllAbilities" } });
-      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "perdent" : "perd"} toutes ses capacités ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "perdent" : "perd"} toutes ses capacités ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : effect.duration === "endOfCombat" ? "jusqu'à la fin du combat" : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "doublePt": {
@@ -457,12 +457,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const keywords = effect.chooseKeyword
         ? [askReplacementChoice(caster.id, `${sourceName} : choisis une capacité`, effect.chooseKeyword.map((k) => ({ id: k, label: KEYWORD_HELP[k]?.name ?? k })), effect.chooseKeyword[0]!)]
         : effect.keywords;
-      if (keywords?.length) grantKeywords(g, pumped, keywords);
+      if (keywords?.length) grantKeywords(g, pumped, keywords, undefined, undefined, effect.duration === "endOfCombat");
       if (effect.lose?.length) loseKeywordsUntil(g, pumped, effect.lose);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       const parts = [...(dPower || dToughness ? [`${sign(dPower)}/${sign(dToughness)}`] : []), ...(keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
       const lost = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
-      log(g, null, `${cardName(g, liveCard(g, pumped))} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} jusqu'à la fin du tour.`);
+      log(g, null, `${cardName(g, liveCard(g, pumped))} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} jusqu'à la fin du ${effect.duration === "endOfCombat" ? "combat" : "tour"}.`);
       break;
     }
     case "rampage": {
@@ -519,7 +519,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           continue;
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
-        grantKeywords(g, c, [...effect.keywords, ...choisis].map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.duration === "untilYourNextTurn" ? caster.id : undefined, effect.duration === "whileControlSource" && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined);
+        grantKeywords(g, c, [...effect.keywords, ...choisis].map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.duration === "untilYourNextTurn" ? caster.id : undefined, effect.duration === "whileControlSource" && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined, effect.duration === "endOfCombat");
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [

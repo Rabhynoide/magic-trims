@@ -239,6 +239,8 @@ export type StaticAbility =
       when?: StaticCondition;
       /** Bouncing Beebles : « as long as defending player controls an artifact » (le joueur défenseur contrôle un tel permanent). */
       defenderControls?: PermFilter;
+      /** Ayesha Tanaka : au moins N de ces permanents (par défaut, un). */
+      defenderMin?: number;
       /** Nightkin Ambusher : « as long as defending player has a rad counter » (le joueur défenseur a au moins un marqueur de ce genre). */
       defenderCounter?: string;
     }
@@ -249,6 +251,15 @@ export type StaticAbility =
   | { kind: "cantBlockMatch"; match?: BlockerMatch; power?: { cmp: "ge" | "le" | "gtSelf"; n: number }; subject?: PermFilter; /** Heat Wave : « Blue creatures can't block creatures you control » (seulement les attaquants du contrôleur de la source). */ yours?: boolean }
   /** Grand Melee, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. » */
   | { kind: "groupDuty"; duty: typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT; filter: PermFilter; /** Kardur, Doomscourge : « … and attack a player other than you if able » : comme une créature provoquée par le contrôleur de la source (701.15). */ goad?: boolean }
+  /**
+   * Bedlam, Kulrath Knight, Midnight Pathlighter : « Creatures can't block », « Creatures you control can't be blocked except by legendary creatures » :
+   * des restrictions de combat (`restrictions-combat.ts`, CANT_ATTACK, CANT_BLOCK…) sur les créatures de l'un des groupes, lues au combat et non par
+   * les couches (elles peuvent donc dépendre de la force : Tetsuko Umezawa). `seuil` : Ensnaring Bridge (« power greater than the number of cards in
+   * your hand ») ; `contre` : seulement face à la source (Kraken of the Straits) ; `when` : tant que la condition tient (Karsus Depthguard).
+   */
+  | { kind: "groupRestriction"; filters: PermFilter[]; keywords: string[]; when?: StaticCondition; seuil?: { stat: "power" | "toughness"; cmp: "gt" | "lt"; count: CountSpec }; contre?: "source"; /** Thieves' Tools : la créature équipée ou enchantée (`filters` vide), `when` lue sur elle (« as long as its power is 3 or less »). */ hote?: true }
+  /** Undertow : « Creatures with islandwalk can be blocked as though they didn't have islandwalk. » (702.14c), pour tous les joueurs. */
+  | { kind: "ignoreLandwalk"; walk: string }
   /** Moat : « Creatures without flying can't attack. », Evil Eye : « Non-Eye creatures you control can't attack. » */
   | { kind: "groupCantAttack"; filter: PermFilter }
   /** Loyal Pegasus : « ~ can't block alone » (509.1b : une autre créature doit aussi bloquer). */
@@ -264,7 +275,7 @@ export type StaticAbility =
   /** « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer. */
   /** « This creature can only attack alone » (Master of Cruelties, 508.1c) : si elle attaque, aucune autre créature n'attaque. */
   | { kind: "onlyAttackAlone" }
-  | { kind: "attackAlone"; /** « can't attack or block alone » : vaut aussi pour le blocage. */ block?: boolean }
+  | { kind: "attackAlone"; /** Pipsqueak : « … unless he has a +1/+1 counter on him ». */ unlessCond?: StaticCondition; /** « can't attack or block alone » : vaut aussi pour le blocage. */ block?: boolean }
   /**
    * « ~ can't attack unless defending player controls an Island » / « … if defending player controls an untapped land » (508.1c) :
    * `unless` : permis seulement si le joueur défenseur contrôle un tel permanent ; sinon : interdit si c'est le cas.
@@ -765,6 +776,8 @@ export interface BlockerMatch {
   filter?: PermFilter;
   /** Mots-clés de combat, capitalisés comme `hasKeyword` (« Flying », « Reach »). */
   keywords?: string[];
+  /** Doorman, Elven Riders : « creatures with power 2 or less and/or Walls » : ou l'un de ces autres groupes. */
+  ou?: BlockerMatch[];
 }
 
 
@@ -840,6 +853,10 @@ export interface PermFilter {
   exactPT?: { power: number; toughness: number };
   /** Wave Goodbye, Damning Verdict : sans marqueur (`none`), avec un marqueur quelconque (`any`). */
   counters?: "none" | "any";
+  /** Bothersome Quasit : créature provoquée (701.15). */
+  goaded?: boolean;
+  /** Nephilim Epochal : « monocolored creatures » (105.2) : exactement une couleur. */
+  monocolored?: boolean;
   /** Matt Murdock, Iron Man : permanent modifié (700.9). */
   modified?: boolean;
   /** Folk Hero : « Commander creatures you own » : appartient au contrôleur de la source (propriétaire, pas contrôleur). */

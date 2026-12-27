@@ -3,7 +3,7 @@ import { isActivePlayer, isArchenemy } from "./modes.js";
 import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
 import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
-import { endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
+import { endCombatEffects, endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
 import { type GameState, type PlayerId } from "./types.js";
@@ -179,6 +179,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     }
     delete g.endOfCombatDestroy;
   }
+  if (step === "main2" || step === "end" || step === "beginCombat") endCombatEffects(g);
   // « this combat » (Ria Ivor, Suppressor Skyguard) : ces préventions finissent avec la phase de combat.
   if ((step === "main2" || step === "end" || step === "beginCombat") && g.damagePreventions?.some((p) => p.untilEndOfCombat)) {
     g.damagePreventions = g.damagePreventions.filter((p) => !p.untilEndOfCombat);

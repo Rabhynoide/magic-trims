@@ -5,6 +5,7 @@
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature } from "./statics.js";
+import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -345,9 +346,39 @@ function hasRestriction(g: GameState, card: CardInstance, what: "attack" | "bloc
   );
 }
 
+/**
+ * Les restrictions et permissions de combat de cette créature : mots-clés donnés (couches), et statiques de groupe (`groupRestriction` : Bedlam, Ensnaring
+ * Bridge, Slivers imblocables…). `attaquant` : l'attaquant à bloquer (Kraken of the Straits ne parle que de lui-même).
+ */
+function restrictionsDe(g: GameState, card: CardInstance, attaquant?: CardInstance): string[] {
+  return [...grantedTo(g, card).keywords, ...restrictionsDeGroupe(g, card, attaquant)];
+}
+
+/** La part des statiques de groupe ou d'hôte seule (aussi affichée sur la carte touchée : `cardEffects`). `autres` : sans ce que la carte dit d'elle-même. */
+export function restrictionsDeGroupe(g: GameState, card: CardInstance, attaquant?: CardInstance, autres = false): string[] {
+  const out: string[] = [];
+  if (card.zone !== "battlefield") return out;
+  for (const p of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield)) {
+    const source = g.cards[p]!;
+    for (const s of staticsOfKind(g, source, "groupRestriction")) {
+      if (autres && source.instanceId === card.instanceId) continue;
+      if (s.contre === "source" && attaquant?.instanceId !== source.instanceId) continue;
+      if (s.hote ? source.attachedTo !== card.instanceId : !s.filters.some((f) => matchesFilter(g, card, f, source))) continue;
+      if (s.when && !staticConditionHolds(g, s.when, s.hote ? card : source)) continue;
+      if (s.seuil) {
+        const n = countValue(g, s.seuil.count, source);
+        const v = creatureStats(g, card)[s.seuil.stat];
+        if (s.seuil.cmp === "gt" ? v <= n : v >= n) continue;
+      }
+      out.push(...s.keywords);
+    }
+  }
+  return out;
+}
+
 /** « This creature can't block. » */
 export function cantBlock(g: GameState, card: CardInstance): boolean {
-  return hasRestriction(g, card, "block") || grantedTo(g, card).keywords.some((k) => k === DETAINED || k === CANT_BLOCK) || !!card.suspected;
+  return hasRestriction(g, card, "block") || restrictionsDe(g, card).some((k) => k === DETAINED || k === CANT_BLOCK) || !!card.suspected;
 }
 
 /** « This creature can't attack. » */
@@ -356,7 +387,7 @@ export function cantAttack(g: GameState, card: CardInstance): boolean {
   if (g.turn.attackOnly && !g.turn.attackOnly.every((t) => new RegExp(`\\b${t}\\b`, "i").test(cardTypeLine(g, card)))) return true;
   // Know Evil, Choose Your Champion : « can't attack with creatures » jusqu'au prochain tour d'un joueur.
   if (g.playerBans?.some((b) => b.what === "attack" && b.playerId === card.controllerId)) return true;
-  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || groupCantAttack(g, card) || grantedTo(g, card).keywords.some((k) => k === DETAINED || k === CANT_ATTACK);
+  return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || groupCantAttack(g, card) || restrictionsDe(g, card).some((k) => k === DETAINED || k === CANT_ATTACK);
 }
 
 /** Moat, Evil Eye : « Creatures without flying can't attack » : un permanent quelconque l'interdit à cette créature. */
@@ -373,13 +404,18 @@ function groupCantAttack(g: GameState, card: CardInstance): boolean {
  * power 2 or less »), ou donné par un équipement ou un effet (Whispersilk Cloak, « can't be blocked this turn »).
  */
 export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: CardInstance): boolean {
-  const granted = grantedTo(g, attacker).keywords;
+  const granted = restrictionsDe(g, attacker);
   if (granted.includes(CANT_BE_BLOCKED)) return true;
   // Verdant Outrider, Gingerbrute : « can't be blocked by creatures with power 2 or less this turn », « … except by creatures with haste ».
   if (blocker) {
     if (granted.includes(CANT_BE_BLOCKED_POWER_LE_2) && creatureStats(g, blocker).power <= 2) return true;
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_HASTE) && !hasKeyword(g, blocker, "Haste")) return true;
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_DEFENDER) && !hasKeyword(g, blocker, "Defender")) return true;
+    // Kithkin Armor, Seeker, Slivers : « can't be blocked (except) by … », donné par une Aura, un groupe ou un effet.
+    for (const k of granted) {
+      const r = lireRestriction(k);
+      if (r?.kind === "bloqueePar" && blockerMatches(g, blocker, attacker, r.match) !== r.except) return true;
+    }
     for (const k of granted) {
       if (!k.startsWith(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX)) continue;
       const wanted = k.slice(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX.length);
@@ -404,7 +440,7 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
     if (s.defenderControls) {
       // Bouncing Beebles : « as long as defending player controls an artifact » : le joueur attaqué, ou le contrôleur du bloqueur.
       const defender = g.players[g.combat?.attackers[attacker.instanceId] ?? blocker?.controllerId ?? ""];
-      if (!defender || !defender.zones.battlefield.some((id) => matchesFilter(g, g.cards[id]!, s.defenderControls!, attacker))) return false;
+      if (!defender || defender.zones.battlefield.filter((id) => matchesFilter(g, g.cards[id]!, s.defenderControls!, attacker)).length < (s.defenderMin ?? 1)) return false;
     }
     if (!s.by) return true;
     if (!blocker) return false;
@@ -420,6 +456,7 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
 
 /** Le bloqueur correspond-il à la description (filtre, puis mot-clé) ? `source` : la créature qui porte la capacité. */
 function blockerMatches(g: GameState, blocker: CardInstance, source: CardInstance, match: BlockerMatch): boolean {
+  if (match.ou) return match.ou.some((m) => blockerMatches(g, blocker, source, m));
   if (match.filter && !matchesFilter(g, blocker, match.filter, source)) return false;
   return !match.keywords || match.keywords.some((k) => hasKeyword(g, blocker, k as CombatKeyword));
 }
@@ -428,6 +465,10 @@ function blockerMatches(g: GameState, blocker: CardInstance, source: CardInstanc
 export function minBlockersOf(g: GameState, attacker: CardInstance): number {
   let n = hasKeyword(g, attacker, "Menace") ? 2 : 0;
   for (const s of staticsOf(g, attacker)) if (s.kind === "minBlockers") n = Math.max(n, s.n);
+  for (const k of restrictionsDe(g, attacker)) {
+    const r = lireRestriction(k);
+    if (r?.kind === "minBloqueurs") n = Math.max(n, r.n);
+  }
   return n;
 }
 
@@ -435,6 +476,10 @@ export function minBlockersOf(g: GameState, attacker: CardInstance): number {
 export function maxBlockersOf(g: GameState, attacker: CardInstance): number {
   let n = Infinity;
   for (const s of staticsOf(g, attacker)) if (s.kind === "maxBlockers" && !s.subject) n = Math.min(n, s.n);
+  for (const k of restrictionsDe(g, attacker)) {
+    const r = lireRestriction(k);
+    if (r?.kind === "maxBloqueurs") n = Math.min(n, r.n);
+  }
   // Yuan Shao : un autre permanent limite les bloqueurs des créatures qu'il décrit.
   for (const p of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield)) {
     const source = g.cards[p]!;
@@ -460,7 +505,7 @@ export function blockLimit(g: GameState, card: CardInstance): number {
 
 /** « ~ can't attack alone » (508.1c). */
 export function cantAttackAlone(g: GameState, card: CardInstance): boolean {
-  return staticsOfKind(g, card, "attackAlone").some((s) => s.kind === "attackAlone");
+  return staticsOfKind(g, card, "attackAlone").some((s) => s.kind === "attackAlone" && !(s.unlessCond && staticConditionHolds(g, s.unlessCond, card))) || grantedTo(g, card).keywords.includes(CANT_ATTACK_ALONE);
 }
 
 /** « ~ can only attack alone » (508.1c) : aucune autre créature ne peut attaquer avec elle. */
@@ -543,6 +588,8 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
       if (s.kind === "cantAttackYouWith" && hasKeyword(g, card, (s.keyword.charAt(0).toUpperCase() + s.keyword.slice(1)) as CombatKeyword)) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures avec ${s.keyword} ne peuvent pas attaquer ${defender.name} ni ses planeswalkers.`;
       if (s.kind === "cantAttackYouNamed" && g.cardData[card.cardId]?.name === s.name && !card.faceDown) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures nommées ${s.name} ne peuvent pas attaquer ${defender.name}.`;
       if (s.kind !== "cantAttackYou" || power > s.maxPower) continue;
+      // « can't attack you » ne protège que le joueur : ses planeswalkers et ses batailles restent attaquables (508.1b).
+      if (permanent && !s.chosenPlayer) continue;
       if (s.filter && !matchesFilter(g, card, { ...s.filter, whose: "all" }, source)) continue;
       if (s.monarch && monarchOf(g) !== defenderId) continue;
       const data = g.cardData[source.cardId];
@@ -565,7 +612,7 @@ function monarchOf(g: GameState): PlayerId | undefined {
 
 /** Le défenseur (702.3) empêche-t-il d'attaquer ? Pas si un effet l'ignore ce tour (Krotiq Nestguard : « can attack this turn as though it didn't have defender »). */
 export function defenderBlocksAttack(g: GameState, card: CardInstance): boolean {
-  return hasKeyword(g, card, "Defender") && !grantedTo(g, card).keywords.includes(CAN_ATTACK_DESPITE_DEFENDER);
+  return hasKeyword(g, card, "Defender") && !restrictionsDe(g, card).includes(CAN_ATTACK_DESPITE_DEFENDER);
 }
 
 /** La créature peut-elle attaquer maintenant (dégagée, sans mal d'invocation, sans défenseur) ? */
@@ -623,6 +670,14 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
     }
   }
   for (const s of staticsOf(g, blocker)) if (s.kind === "blocksOnly" && !blockerMatches(g, attacker, blocker, s.match)) return no("car elle ne peut bloquer que certaines créatures");
+  const restrictions = restrictionsDe(g, blocker, attacker);
+  // Kraken of the Straits (la créature trop faible face à lui), Burden of Proof (« can't block Detectives »), Stratus Walk (« can block only creatures with flying »).
+  if (restrictions.includes(CANT_BLOCK)) return no("car un effet l'en empêche");
+  for (const k of restrictions) {
+    const r = lireRestriction(k);
+    if (r?.kind === "bloquePas" && blockerMatches(g, attacker, blocker, r.match)) return no("car elle ne peut pas bloquer une telle créature");
+    if (r?.kind === "bloqueSeulement" && !blockerMatches(g, attacker, blocker, r.match)) return no("car elle ne peut bloquer que certaines créatures");
+  }
   if (hasKeyword(g, attacker, "Flying") && !hasKeyword(g, blocker, "Flying") && !hasKeyword(g, blocker, "Reach")) return no("qui vole");
   const blockerColors = colorsOf(g, blocker);
   const isArtifact = /\bArtifact\b/.test(faceOf(g, blocker).typeLine);
@@ -642,13 +697,15 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
   // Ombre : bloquée seulement par l'ombre, et l'ombre ne bloque que l'ombre.
   const shadowA = hasKeyword(g, attacker, "Shadow");
   const shadowB = hasKeyword(g, blocker, "Shadow");
-  if (shadowA && !shadowB) return no("qui a l'ombre");
+  if (shadowA && !shadowB && !restrictions.includes(BLOCKS_SHADOW)) return no("qui a l'ombre");
   if (!shadowA && shadowB) return no("car une créature avec l'ombre ne peut bloquer que des créatures avec l'ombre");
   // Marcheurs de terrain : imblocable si le joueur attaqué contrôle un terrain de ce type.
   const defenderId = g.combat?.attackers[attacker.instanceId] ?? blocker.controllerId;
   const defender = g.players[defenderId];
   for (const [keyword, landType] of Object.entries(LANDWALKS)) {
-    if (!hasKeyword(g, attacker, keyword as CombatKeyword) || !defender) continue;
+    if (!hasKeyword(g, attacker, keyword as CombatKeyword) || !defender || restrictions.includes(BLOCKS_LANDWALK)) continue;
+    // Undertow : « Creatures with islandwalk can be blocked as though they didn't have islandwalk. »
+    if (g.turnOrder.some((id) => g.players[id]!.zones.battlefield.some((p) => staticsOfKind(g, g.cards[p]!, "ignoreLandwalk").some((s) => s.walk === keyword || s.walk === "*")))) continue;
     const walks = defender.zones.battlefield.some((id) => {
       const land = g.cards[id]!;
       return !land.faceDown && /\bLand\b/.test(faceOf(g, land).typeLine) && new RegExp(`\\b${landType}\\b`).test(faceOf(g, land).typeLine);

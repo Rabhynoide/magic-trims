@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { creatureStats, hasKeyword, protectionColors } from "../src/combat.js";
-import { grantedTo } from "../src/statics.js";
+import { creatureStats, hasKeyword, protectionColors, unblockableBy } from "../src/combat.js";
+import { cardEffects } from "../src/card-effects.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -94,7 +94,6 @@ function settle(g: GameState, pick?: Pick, accept = true, max = 80): GameState {
   return g;
 }
 const card = (id: string) => ({ kind: "card" as const, id });
-const grantedKeywordsOf = (g: GameState, id: string) => grantedTo(g, g.cards[id]!).keywords;
 const counters = (g: GameState, id: string) => g.cards[id]!.counters;
 
 describe("Deck Tidus, Yuna's Guardian : cartes simples", () => {
@@ -245,8 +244,9 @@ describe("Deck Tidus, Yuna's Guardian : cartes simples", () => {
     expect(hasKeyword(g, g.cards[marked]!, "Reach")).toBe(true);
     expect(hasKeyword(g, g.cards[marked]!, "Trample")).toBe(true);
     expect(hasKeyword(g, g.cards[plain]!, "Reach")).toBe(false);
-    expect(grantedKeywordsOf(g, marked)).toContain("can't be blocked");
-    expect(grantedKeywordsOf(g, plain)).not.toContain("can't be blocked");
+    expect(unblockableBy(g, g.cards[marked]!)).toBe(true);
+    expect(unblockableBy(g, g.cards[plain]!)).toBe(false);
+    expect(cardEffects(g, g.cards[marked]!).map((e) => e.badge)).toContain("Ne peut pas être bloquée");
   });
 
   it("Bristly Bill : double les marqueurs +1/+1 de chaque créature qu'on contrôle (701.10e)", () => {

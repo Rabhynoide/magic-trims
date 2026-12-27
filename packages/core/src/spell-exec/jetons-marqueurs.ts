@@ -634,6 +634,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           ...(effect.attacking ? { attacking: true, ...(effect.attackingEvent && ability?.eventPlayerId ? { defender: ability.eventPlayerId } : {}) } : {}),
           ...(effect.blockingEvent && ability?.eventCardId ? { blocks: ability.eventBlockedId ?? blockedBy(g.combat, ability.eventCardId)[0] ?? formerlyBlockedBy(g.combat, ability.eventCardId)[0] ?? ability.eventCardId } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
+          ...(effect.attacksIfAble ? { attacksIfAble: effect.attacksIfAble } : {}),
           ...(effect.gainsHaste ? { gainsHaste: effect.gainsHaste } : {}),
           ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
           ...(effect.goadWhileSource ? { goadWhileSource: true } : {}),

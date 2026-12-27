@@ -10,6 +10,7 @@ import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
 import { askReplacementChoice } from "../replacement.js";
+import { ATTACKS_EACH_COMBAT } from "../text.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
@@ -669,7 +670,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; /** L'attaquant que le jeton bloque en arrivant (509.4). */ blocks?: CardInstanceId; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean; /** « … that attacks that player each combat if able » (508.1d). */ mustAttack?: PlayerId } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; /** L'attaquant que le jeton bloque en arrivant (509.4). */ blocks?: CardInstanceId; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; attacksIfAble?: "turn" | "combat"; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean; /** « … that attacks that player each combat if able » (508.1d). */ mustAttack?: PlayerId } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -723,6 +724,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.gainsHaste && combat.gainsHaste.duration !== "forever") grantKeywords(g, instance, ["haste"]);
+        if (combat.attacksIfAble) grantKeywords(g, instance, [ATTACKS_EACH_COMBAT], undefined, undefined, combat.attacksIfAble === "combat");
         if (combat.gainsHaste?.duration === "forever") addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [instance.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
         // The War Games : « The tokens are goaded for as long as this Saga remains on the battlefield » (provoqués par le contrôleur de la source).
         if (combat.goadWhileSource) {

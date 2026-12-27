@@ -13,7 +13,8 @@ import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { knownKeyword } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
-import { blockMoreKeyword, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
+import { restrictionKeyword } from "./restrictions-combat.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, blockMoreKeyword, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
 import { RE_SUFFIXE_QUI_CONTROLE } from "./motifs-phrases.js";
 
 const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
@@ -124,13 +125,27 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   // « Creatures without flying can't block this turn », « Target creature attacks this turn if able » : lues comme un bonus +0/+0.
   // Spara's Adjudicators : « Target creature an opponent controls can't attack or block until your next turn » ; Spin Engine : « Target creature can't block this creature this turn ».
   // Gingerbrute : « ~ can't be blocked this turn except by creatures with haste » ; Verdant Outrider : « ~ can't be blocked by creatures with power 2 or less this turn ».
-  s = s.replace(/^(.+?) can't be blocked this turn except by (creatures with (?:haste|defender|flying or reach)|snow creatures|[A-Za-z]+s)$/i, "$1 can't be blocked except by $2 this turn");
-  const duty = /^(.+?) (can't (?:attack|block)(?: or block)?(?: (?:this creature|~))?|can't be blocked(?= until your next turn$)|can't be blocked by creatures with power 2 or less|can't be blocked except by (?:creatures with (?:haste|defender|flying or reach)|snow creatures|[A-Za-z]+s)|can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures)|attacks?)(?: this turn| until your next turn)(?: if able)?$/i.exec(s);
+  s = s.replace(/^(.+?) can't be blocked this turn except by ([^."]+)$/i, "$1 can't be blocked except by $2 this turn");
+  // Doorman : « Until end of turn, target creature can't be blocked by creatures with power 2 or less and/or Walls. »
+  if (/^end of turn$/i.test(lead ?? "") && /^[^"]+ can't be blocked(?: (?:except )?by [^."]+)?$/i.test(s) && !/\bgets? |\bgains? /i.test(s)) {
+    s = `${s} this turn`;
+    lead = null;
+  }
+  // Pym Particles, Deadly Allure : « target creature gains vigilance until end of turn and can't be blocked this turn » : un bonus +0/+0 qui porte les deux.
+  if (!lead) s = s.replace(/^((?:~|.*?\btarget\b .+?|(?:creatures|[A-Z][a-z]+s) you control)) (gains?) ([a-z ,]+?) until end of turn and ((?:can't|must|can|attacks) .+? this turn(?: if able)?)$/i, (_m, subj: string, v: string, kw: string, fin: string) => `${subj} ${/s$/i.test(v) ? "gets" : "get"} +0/+0 and ${v} ${kw} until end of turn and ${fin}`);
+  // Revenge of the Hunted : « Until end of turn, target creature gets +6/+6 and gains trample, and all creatures able to block it this turn do so. »
+  const appat = /^(.*\btarget\b.*?),? and all creatures able to block it this turn do so$/i.exec(s);
+  if (appat && !/\bable to block\b/i.test(appat[1]!)) {
+    const base = parsePumpSentence(lead ? `until ${lead}, ${appat[1]!}` : appat[1]!, target, lastTarget);
+    const e = base?.length === 1 ? base[0]! : null;
+    return e?.type === "pumpTarget" ? [{ ...e, keywords: [...e.keywords, ALL_MUST_BLOCK] }] : null;
+  }
+  const duty = /^(.+?) (can't (?:attack|block)(?: or block)?(?: (?:this creature|~))?|can't be blocked(?= until your next turn$)|can't be blocked by [^.,"]+?|can't be blocked except by [^.,"]+?|must be blocked|blocks?|can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures)|attacks?)(?: this turn| until your next turn)(?: if able)?$/i.exec(s);
   // Rhonas's Stalwart : « ~ gets +1/+1 until end of turn and can't be blocked by creatures with power 2 or less this turn » est une seule phrase de bonus, pas une restriction seule.
-  if (duty && !/\bgets?\b/i.test(duty[1]!) && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!) && (!/^attacks?$/i.test(duty[2]!) || /if able$/i.test(s))) {
+  if (duty && !/\bgets?\b/i.test(duty[1]!) && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!) && (!/^(?:attacks?|blocks?|must be blocked)$/i.test(duty[2]!) || /if able$/i.test(s))) {
     const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
     const nextT = /until your next turn$/i.test(s);
-    const rest = duty[2]!.toLowerCase().replace(/ (?:this creature|~)$/, " this creature");
+    const rest = duty[2]!.toLowerCase().replace(/ (?:this creature|~)$/, " this creature").replace(/^(attack|block)$/, "$1s");
     s = `${duty[1]!} ${plural ? "each get" : "gets"} +0/+0 ${nextT ? "until your next turn" : "until end of turn"} and ${rest} this turn${/if able$/i.test(s) ? " if able" : ""}`;
   }
   // « Target creature can't be regenerated this turn », « ~ can attack this turn as though it didn't have defender » : lus comme un bonus +0/+0.
@@ -155,7 +170,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   // « gains trample and gets +X/+X » : l'ordre habituel.
   s = s.replace(new RegExp(`^(.+?) (gains?) ([a-z ,]+?) and (gets?) (${PT.replace(/\(/g, "(?:")})`, "i"), "$1 $4 $5 and $2 $3");
   const m = new RegExp(
-    `^(.+?) (?:each )?(gets?) ${PT}(?: and gains? ([a-z ,]+?))?(?: and loses? ([a-z ,]+?))?( until end of turn| until your next turn)?( and can't be blocked this turn| and can't be blocked by creatures with power 2 or less this turn| and can't be blocked except by (?:creatures with (?:haste|defender|flying or reach)|snow creatures|[A-Za-z]+s) this turn| and can't block this creature this turn| and can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures) this turn| and can't be regenerated this turn| and can attack this turn as though it didn't have defender| and must be blocked this turn if able| and can't attack this turn| and can't block this turn| and can't attack or block this turn| and attacks this turn if able)?(?: for each (.+)|, where X is (.+))?$`,
+    `^(.+?) (?:each )?(gets?) ${PT}(?: and gains? ([a-z ,]+?))?(?: and loses? ([a-z ,]+?))?( until end of turn| until your next turn)?( and can't be blocked this turn| and can't be blocked by [^.,"]+? this turn| and can't be blocked except by [^.,"]+? this turn| and blocks this turn if able| and can't block this creature this turn| and can block (?:an additional (?:[a-z-]+ )?creatures?|any number of creatures) this turn| and can't be regenerated this turn| and can attack this turn as though it didn't have defender| and must be blocked this turn if able| and can't attack this turn| and can't block this turn| and can't attack or block this turn| and attacks this turn if able)?(?: for each (.+)|, where X is (.+))?$`,
     "i",
   ).exec(s);
   if (!m) return null;
@@ -170,7 +185,15 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   if (!lose) return null;
   const loseField = lose.length > 0 ? { lose } : {};
   if (extra) {
-    if (/regenerated/i.test(extra)) keywords.push(CANT_BE_REGENERATED);
+    // Hedgewitch's Mask, Dread Charge : « can't be blocked (except) by <créatures> this turn », sauf les formes déjà nommées plus bas.
+    const restriction = restrictionKeyword(extra.replace(/^ and | this turn$/gi, ""));
+    const nommee = /power 2 or less this turn$|except by (?:creatures with (?:haste|defender|flying or reach)|snow creatures|(?!creatures)[A-Za-z]+s) this turn$/i.test(extra) && !/\band\/or\b/i.test(extra);
+    if (/ can't be blocked (?:except )?by /i.test(extra) && !nommee) {
+      if (!restriction) return null;
+      keywords.push(restriction);
+    }
+    else if (/^ and blocks this turn/i.test(extra)) keywords.push(BLOCKS_EACH_COMBAT);
+    else if (/regenerated/i.test(extra)) keywords.push(CANT_BE_REGENERATED);
     else if (/as though/i.test(extra)) keywords.push(CAN_ATTACK_DESPITE_DEFENDER);
     // Act of Heroism, Valor Made Real : « … and can block an additional creature this turn » (509.1a).
     else if (/^ and can block /i.test(extra)) {

@@ -1,6 +1,7 @@
 import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { type ManaSource } from "./actions.js";
 import { counterLabel } from "./counters.js";
+import { CANT_CREW } from "./restrictions-combat.js";
 import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
 import { shuffleInPlace } from "./rng.js";
 import { coutEnX, reduceGenericCost, subtractManaCost } from "./activated.js";
@@ -297,6 +298,8 @@ export function activateAbility(
         throw new ActionError(`${cardName(g, c)} ne peut pas piloter ${name} : il faut d'autres créatures que tu contrôles.`);
       }
       if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+      // Revoke Privileges : « can't … crew Vehicles » (seller une Monture reste permis, 702.171a).
+      if (/^Crew\b/i.test(ability.text) && grantedTo(g, c).keywords.includes(CANT_CREW)) throw new ActionError(`${cardName(g, c)} ne peut pas piloter de véhicule.`);
     }
     const power = crew.reduce((n, c) => n + crewPower(g, c, creatureStats(g, c).power, /^Saddle\b/i.test(ability.text)), 0);
     const needed = crewCost(g, card, cost.crew);

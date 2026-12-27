@@ -33,7 +33,8 @@ import { creaturesAFletrir, engageablesMaitriseEau, manaGenerique } from "../red
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { paiementsAltPay } from "../cout-mot-cle-paiement.js";
 import { ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword, type AltKeyword, type AltKeywordCost } from "../statics-cout-mot-cle.js";
-import { typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
+import { CANT_CREW } from "../restrictions-combat.js";
+import { grantedTo, typeLineHasCreatureType, crewCost, crewPower, flashbackCompose, kickerInfo, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { damageToAssign, defaultNameType, waitingForDamage, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
@@ -983,7 +984,7 @@ function crewChoices(ctx: Ctx, vehicle: CardInstance, crew: number): CardInstanc
   const needed = crewCost(g, vehicle, crew);
   const pool = g.players[playerId]!.zones.battlefield
     .map((id) => g.cards[id]!)
-    .filter((c) => c.instanceId !== vehicle.instanceId && !c.tapped && isCreature(g, c))
+    .filter((c) => c.instanceId !== vehicle.instanceId && !c.tapped && isCreature(g, c) && !grantedTo(g, c).keywords.includes(CANT_CREW))
     .map((c) => ({ id: c.instanceId, power: crewPower(g, c, creatureStats(g, c).power) }))
     .filter((c) => c.power > 0);
   const out: CardInstanceId[][] = [];

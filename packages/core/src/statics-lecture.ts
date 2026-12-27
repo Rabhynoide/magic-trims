@@ -2,10 +2,11 @@ import { counterKey } from "./counters.js";
 import { parseDamageModify, parseDamagePrevent } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
-import { COND_EXTRA, blockMoreKeyword, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { COND_EXTRA, blockMoreKeyword, extraBlocksOf, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, CAN_ATTACK_DESPITE_DEFENDER, ALL_MUST_BLOCK, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
-import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
+import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseSujetsCombat, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
+import { restrictionKeyword } from "./restrictions-combat.js";
 import { parseNombre } from "./statics-decomptes.js";
 import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
@@ -196,6 +197,66 @@ function colorsOtherThan(word: string): string[] {
 }
 
 
+/**
+ * Les restrictions de combat posées par un permanent sur des groupes de créatures (508.1c, 509.1b) : « Beasts can't block », « Black creatures can't
+ * attack or block », « Creatures with flying can block only creatures with flying », « Slivers can't be blocked except by Slivers »…
+ */
+function parseRestrictionDeGroupe(l: string): StaticAbility | null {
+  let m: RegExpExecArray | null;
+  if ((m = /^creatures with (plains|island|swamp|mountain|forest)walk can be blocked as though they didn't have \1walk$/i.exec(l))) return { kind: "ignoreLandwalk", walk: `${capitalize(m[1]!)}walk` };
+  if (/^creatures with landwalk abilities can be blocked as though they didn't have those abilities$/i.test(l)) return { kind: "ignoreLandwalk", walk: "*" };
+  // Aetherflame Wall, Heartwood Dryad : « ~ can block creatures with shadow as though it had shadow » (702.28b).
+  if ((m = /^~ (can block creatures with .+ as though .+)$/i.exec(l))) {
+    const k = restrictionKeyword(m[1]!);
+    return k ? { kind: "groupRestriction", filters: [{ types: [], whose: "all", self: true }], keywords: [k] } : null;
+  }
+  // Thieves' Tools, Hobble, Gutter Shortcut : « Equipped creature can't be blocked as long as its power is 3 or less », « … as long as it's attacking alone ».
+  if ((m = /^(?:enchanted|equipped) creature (can't be blocked|can't block|can't attack) (?:as long as|if) (it(?:'s|s) .+)$/i.exec(l)) || (m = /^as long as (?:enchanted|equipped) creature (is attacking alone), it (can't be blocked)$/i.exec(l))) {
+    const [verbe, cond] = /^is /i.test(m[1]!) ? [m[2]!, `it's ${m[1]!.slice(3)}`] : [m[1]!, m[2]!];
+    const couleur = /^it's (white|blue|black|red|green)$/i.exec(cond)?.[1];
+    if (couleur) return / if /i.test(l) ? parseStaticLine(l.replace(/ if /i, " as long as ")) : null;
+    const when = parseStaticCondition(cond);
+    return when && { kind: "groupRestriction", filters: [], hote: true, keywords: [/blocked/i.test(verbe) ? CANT_BE_BLOCKED : /block/i.test(verbe) ? CANT_BLOCK : CANT_ATTACK], when };
+  }
+  // Animate Wall : « Enchanted Wall can attack … » ; Warmonger's Chariot : la condition « has defender » n'ajoute rien (702.3b).
+  if (/^(?:enchanted Wall|as long as equipped creature has defender, it) can attack as though it didn't have defender$/i.test(l)) return { kind: "attached", keywords: [CAN_ATTACK_DESPITE_DEFENDER], power: 0, toughness: 0 };
+  // Karsus Depthguard : « As long as ~'s power is 5 or greater, it can attack as though it didn't have defender » (la force : au combat, hors des couches).
+  if ((m = /^as long as (~'s power is [^,]+), (?:~|it) can attack as though it didn't have defender$/i.exec(l))) {
+    const when = parseStaticCondition(m[1]!);
+    return when && { kind: "groupRestriction", filters: [{ types: [], whose: "all", self: true }], keywords: [CAN_ATTACK_DESPITE_DEFENDER], when };
+  }
+  if (/^(?:~|it|this|enchanted|equipped|as long as|you|players?|if|during|except)\b/i.test(l) || /"|\bunless\b|\bas long as\b/i.test(l)) return null;
+  // Silumgar Assassin : « Creatures with power greater than ~'s power can't block it. »
+  if (/^creatures with power greater than ~'s power can't block (?:it|~)$/i.test(l)) return { kind: "cantBeBlocked", by: { stat: "power", cmp: "gtSelf" } };
+  // Bower Passage : « Creatures with flying can't block creatures you control. »
+  if ((m = /^(.+?) can't block creatures you control$/i.exec(l))) {
+    const f = parseSujetsCombat(m[1]!);
+    return f?.length === 1 ? { kind: "cantBlockMatch", subject: f[0]!, yours: true } : null;
+  }
+  // Form of the Dragon, Teferi's Moat : « Creatures (of the chosen color) without flying can't attack you. »
+  if ((m = /^(creatures(?: of the chosen color)?(?: with(?:out)? .+)?) can't attack you$/i.exec(l)) && !/ with power /i.test(m[1]!) && /^creatures ./i.test(m[1]!)) {
+    const couleur = / of the chosen color/i.test(m[1]!);
+    const f = parseSujetsCombat(m[1]!.replace(/ of the chosen color/i, ""));
+    return f?.length === 1 ? { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY, filter: { ...f[0]!, ...(couleur ? { chosenColor: true } : {}) } } : null;
+  }
+  if (!(m = /^(.+?) (can't attack or block|can't attack|can't be blocked(?: (?:except )?by .+)?|can't block(?: .+)?|can block only .+)$/i.exec(l))) return null;
+  const verbe = m[2]!.toLowerCase();
+  // Ensnaring Bridge, Kraken of the Straits : la force comparée à un décompte du contrôleur de la source.
+  const seuil = /^(creatures) with (power|toughness) (greater|less) than (the number of .+)$/i.exec(m[1]!);
+  const count = seuil ? parseXValue(seuil[4]!) : null;
+  if (seuil && !count) return null;
+  const filters = parseSujetsCombat(seuil ? seuil[1]! : m[1]!);
+  const keywords = verbe === "can't attack or block" ? [CANT_ATTACK, CANT_BLOCK] : verbe === "can't attack" ? [CANT_ATTACK] : verbe === "can't block" || (seuil && verbe === "can't block ~") ? [CANT_BLOCK] : verbe === "can't be blocked" ? [CANT_BE_BLOCKED] : [restrictionKeyword(m[2]!)];
+  if (!filters || !keywords.every((k): k is string => !!k)) return null;
+  return {
+    kind: "groupRestriction",
+    filters,
+    keywords,
+    ...(seuil ? { seuil: { stat: seuil[2]!.toLowerCase() as "power" | "toughness", cmp: seuil[3]!.toLowerCase() === "greater" ? "gt" as const : "lt" as const, count: count! } } : {}),
+    ...(verbe === "can't block ~" ? { contre: "source" as const } : {}),
+  };
+}
+
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 /** `noQuoted` : sans la lecture des capacités données entre guillemets (quand l'une d'elles n'est pas lue). */
 /** « This effect reduces only the amount of colored mana you pay » (Morophon, Edgewalker) : la réduction colorée ne touche jamais le générique. */
@@ -304,7 +365,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (read?.kind === "anthem" && read.power === 0 && read.toughness === 0) return read;
   }
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
-  const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
+  let l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
   // Valentin, Dean of the Vein : « … would die, exile it instead. When you do, … » : le remplacement (la capacité réflexe est lue par `parsePermanentAbilities`).
   {
@@ -832,7 +893,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if ((m = /^if a source would deal damage to you, prevent that damage and put an? (\w+) counter on ~$/i.exec(l))) return { kind: "preventToYou", counter: m[1]!.toLowerCase() };
   // Hundred-Handed One : « …, it has reach and can block an additional ninety-nine creatures each combat ».
-  if ((m = /^as long as ~ is monstrous, it (has .+ and can block .+)$/i.exec(l))) {
+  if ((m = /^as long as ~ is monstrous, it (has .+ and can (?:block|attack) .+)$/i.exec(l))) {
     const gr = grant(m[1]!);
     if (gr && gr.keywords.length > 1 && !gr.power && !gr.toughness && !gr.grantText && !gr.addTypes) return { kind: "monstrousKeywords", keywords: gr.keywords.map((k) => k.toLowerCase()) };
   }
@@ -1185,6 +1246,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "blockAlone" };
   }
   // Goblin Mutant, Cyclops Tyrant, Spitfire Handler : « ~ can't block creatures with power 4 or greater / with power greater than this creature's power ».
+  // Gibbering Hyenas, Hinterland Drake, Orcish Veteran : « ~ can't block black creatures / artifact creatures / white creatures with power 2 or greater ».
+  if ((m = /^~ can't block ((?!creatures with )[a-z]+ creatures(?: with .+)?)$/i.exec(l))) {
+    const match = parseBlockerMatch(m[1]!);
+    if (match) return { kind: "cantBlockMatch", match };
+  }
   if ((m = /^~ can't block creatures with power (?:(\d+) or (greater|less)|greater than (?:this creature's|~'s) power)$/i.exec(l))) {
     return { kind: "cantBlockMatch", power: m[1] ? { cmp: m[2]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(m[1], 10) } : { cmp: "gtSelf", n: 0 } };
   }
@@ -1195,7 +1261,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (match && (m[1] === "~" || subject)) return { kind: "cantBlockMatch", match, ...(subject ? { subject } : {}) };
   }
   // Bouncing Beebles, Scrapdiver Serpent : « ~ can't be blocked as long as defending player controls an artifact » ; Dream Prowler : « … as long as it's attacking alone ».
-  if ((m = /^~ can't be blocked as long as (.+)$/i.exec(l))) {
+  if ((m = /^~ can't be blocked (?:as long as|if) (.+)$/i.exec(l))) {
+    // Ayesha Tanaka : « … defending player controls three or more artifacts ».
+    const defN = /^defending player controls (two|three|four|five) or more (.+)$/i.exec(m[1]!);
+    const parN = defN ? parsePermanentGroup(defN[2]!, "all") : null;
+    if (defN) return parN ? { kind: "cantBeBlocked", defenderControls: parN, defenderMin: NUMBER_WORDS[defN[1]!.toLowerCase()]! } : null;
     const def = /^defending player controls an? (.+)$/i.exec(m[1]!);
     const defCounter = /^defending player has an? (rad|poison|experience|energy) counter$/i.exec(m[1]!);
     if (defCounter) return { kind: "cantBeBlocked", defenderCounter: defCounter[1]!.toLowerCase() };
@@ -1207,6 +1277,23 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       if (cond) return { kind: "cantBeBlocked", when: cond };
     }
   }
+  // Arctic Foxes : « ~ can't be blocked by creatures with power 2 or greater as long as defending player controls a snow land ».
+  if ((m = /^(~ can't be blocked by .+?) as long as defending player controls an? (.+)$/i.exec(l))) {
+    const base = parseStaticLine(m[1]!);
+    const filter = parsePermanentGroup(m[2]!, "all");
+    if (base?.kind === "cantBeBlocked" && filter) return { ...base, defenderControls: filter };
+  }
+  // Reckless Cohort : « ~ attacks each combat if able unless you control another Ally » (508.1d).
+  if ((m = /^~ attacks each combat if able unless (.+)$/i.exec(l))) {
+    const cond = parseStaticCondition(m[1]!);
+    if (cond) return { kind: "conditionalSelf", condition: { kind: "not", cond }, power: 0, toughness: 0, keywords: [ATTACKS_EACH_COMBAT] };
+  }
+  // Stone-Tongue Basilisk, Frodo Baggins : « As long as …, all creatures able to block ~ do so / it must be blocked if able » (509.1c).
+  if ((m = /^as long as ([^,]+), (all creatures able to block (?:~|it|(enchanted creature)) do so|(?:~|it) must be blocked if able)$/i.exec(l))) {
+    const cond = parseStaticCondition(m[1]!);
+    const keywords = [/^all/i.test(m[2]!) ? ALL_MUST_BLOCK : MUST_BE_BLOCKED];
+    if (cond) return m[3] ? { kind: "attached", keywords, power: 0, toughness: 0, ifHost: { cond } } : { kind: "conditionalSelf", condition: cond, power: 0, toughness: 0, keywords };
+  }
   // Kardur, Doomscourge : « Creatures your opponents control attack each combat if able and attack a player other than you if able. » (comme provoquées, 701.15).
   if ((m = /^(.+?) attack each combat if able and attack a player other than you if able$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
@@ -1214,7 +1301,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Grand Melee, Warmonger Hellkite, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. »
   if ((m = /^(.+?) (attack|block) each combat if able$/i.exec(l)) && !/^(?:~|it|this|enchanted|equipped)\b/i.test(m[1]!)) {
-    const filter = /^all creatures$/i.test(m[1]!) ? ({ types: ["creature"], whose: "all" } as PermFilter) : parsePermanentSubject(m[1]!);
+    const filter = /^all creatures$/i.test(m[1]!) ? ({ types: ["creature"], whose: "all" } as PermFilter) : (parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`${m[1]!} on the battlefield`));
     if (filter && filter.types.includes("creature")) return { kind: "groupDuty", duty: m[2]!.toLowerCase() === "attack" ? ATTACKS_EACH_COMBAT : BLOCKS_EACH_COMBAT, filter };
   }
   // Moat, Evil Eye of Orms-by-Gore : « Creatures without flying can't attack. », « Non-Eye creatures you control can't attack. »
@@ -1222,6 +1309,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const filter = parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`all ${m[1]!}`);
     if (filter && filter.types.includes("creature")) return { kind: "groupCantAttack", filter };
   }
+  const groupe = parseRestrictionDeGroupe(l);
+  if (groupe) return groupe;
   // Ant-Man : « can't be blocked by creatures with greater power » (plus de force que la créature elle-même).
   if (/^~ can't be blocked by creatures with greater power$/i.test(l)) return { kind: "cantBeBlocked", by: { stat: "power", cmp: "gtSelf" } };
   if (/^creatures with power less than (?:this creature's|~'s) power can't block (?:it|~)$/i.test(l)) return { kind: "cantBeBlocked", by: { stat: "power", cmp: "ltSelf" } };
@@ -1239,6 +1328,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (match) return { kind: "blocksOnly", match };
   }
   if (/^~ can't attack alone$/i.test(l)) return { kind: "attackAlone" };
+  if ((m = /^~ can't attack alone unless (.+)$/i.exec(l))) {
+    const unlessCond = parseStaticCondition(m[1]!.replace(/^(?:s?he) (has .+ on )(?:him|her)$/i, "it $1it"));
+    if (unlessCond) return { kind: "attackAlone", unlessCond };
+  }
   if (/^~ can only attack alone$/i.test(l)) return { kind: "onlyAttackAlone" };
   // Chained Throatseeker, Crown-Hunter Hireling, Vantress Gargoyle : l'état du joueur défenseur.
   if ((m = /^~ can't attack unless defending player (is poisoned|is the monarch|has (\w+) or more cards in their graveyard)$/i.exec(l))) {
@@ -1298,8 +1391,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const inner = !condition ? null : reste ? parseStaticLine(`as long as ${m[1]!}, ~ ${reste}`, opts) : ({ kind: "conditionalSelf" as const, condition, power: 0, toughness: 0, keywords: [] as string[] });
     if (inner?.kind === "conditionalSelf") return { ...inner, colors: [COLOR_WORDS[m[3]!.toLowerCase()]!] };
   }
+  // Akawalli, Dragon's Rage Channeler : « gets an additional +2/+2 and … », « gets +2/+2, has flying, and attacks each combat if able ».
+  if (/^as long as /i.test(l)) l = l.replace(/, (~|it) gets an additional (?=[+-]\d)/i, ", $1 gets ").replace(/, (~|it) (gets [+-]\d+\/[+-]\d+), (has [a-z ]+), and (attacks each combat if able)$/i, ", $1 $2 and $3 and $4");
+  // Clawing Torment : « As long as enchanted permanent is a creature, it gets -1/-1 and can't block » (613.4c : un bonus ne touche qu'une créature).
+  if ((m = /^as long as enchanted permanent is a creature, it (gets .+)$/i.exec(l))) return parseStaticLine(`Enchanted creature ${m[1]!}`, opts);
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
-  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't) .+?|attacks each combat if able))?|has .+?|can attack as though it didn't have defender|can block .+? each combat|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't|can attack) .+|attacks each combat if able))?|has .+|can attack as though it didn't have defender|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't) .+?|attacks each combat if able))?|has .+?|can attack as though it didn't have defender|can block .+? each combat|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:(?:has|can't|can attack) .+|attacks each combat if able))?|has .+|can attack as though it didn't have defender(?: and (?:it )?can't be blocked)?|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
     const q = /"$/.test(grantText) ? quotedGrants(grantText) : null;
@@ -1758,7 +1855,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (g) return { kind: "attached", ...g, ifHost: m[2] ? { subtype: m[2] } : { supertype: "Legendary" } };
   }
   // Faith's Fetters, Silken Strength : « Enchanted permanent can't attack or block … » : la même lecture que pour une créature (613.4c ne touche que les créatures).
-  if ((m = /^(?:equipped|enchanted) (?:creature|permanent) (.+)$/i.exec(l))) {
+  if ((m = /^(?:equipped|enchanted) (?:creature|permanent|artifact(?= can't attack or block\b)) (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
     const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""), true);
     return g ? { kind: "attached", ...g } : null;
