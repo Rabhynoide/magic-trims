@@ -606,6 +606,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Keleth : « a commander you control » (903.3 : un commandant, de n'importe quel propriétaire).
   const commandant = /^commanders?( you control| an opponent controls)$/i.exec(t);
   if (commandant) return { types: [], notTypes: [], commander: true, controller: /you control/i.test(commandant[1]!) ? "you" : "opponent" };
+  // Sanctum of Eternity : « target commander you own » (qui que ce soit qui le contrôle).
+  if (/^commanders? you own$/i.test(t)) return { types: [], notTypes: [], commander: true, owner: "you" };
   // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
   if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».

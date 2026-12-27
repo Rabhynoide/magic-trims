@@ -744,6 +744,8 @@ export interface CardInstance {
   kickedWith?: string[];
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
   chosenType?: string;
+  /** Patriarch's Bidding : les types de créature que chaque joueur a choisis pendant la résolution (« of a type chosen this way »). */
+  chosenTypes?: string[];
   /** Day of the Moon : les noms de carte de créature choisis pour ce permanent (« a name chosen for this enchantment »). */
   chosenNames?: string[];
   /** Sower of Discord : les joueurs choisis en arrivant. */
@@ -1374,6 +1376,8 @@ export interface GameState {
   zoneBatch?: number;
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain), effacé au nettoyage. */
   damageUnpreventableTurn?: boolean;
+  /** Hall of Echoes : les joueurs dont les permanents échappent à la « règle des légendes » ce tour, effacé au nettoyage. */
+  sansRegleLegendesTour?: PlayerId[];
   /** 615.5 : suites de préventions à exécuter juste après l'événement de blessures (`checkStateBasedActions`), avec les blessures prévenues et la source. */
   /** Don't Blink : le tour pendant lequel les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque. */
   enterFromExileShuffle?: number;

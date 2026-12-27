@@ -58,6 +58,7 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
   if ((b.force || b.endurance) && (d.faces?.[0]?.power ?? d.power) === undefined) return false;
   if (b.multicolore && couleurs.length < 2) return false;
   if (b.mvParmi && !b.mvParmi.includes(d.manaValue ?? 0)) return false;
+  if (b.mvParite && ((d.manaValue ?? 0) % 2 === 0) !== (b.mvParite === "pair")) return false;
   if (b.forceOuEndurance) {
     const info = objectInfo(g, x);
     const ok = compare(b.forceOuEndurance, c);

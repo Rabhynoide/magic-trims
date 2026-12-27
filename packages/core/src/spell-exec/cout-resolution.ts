@@ -20,7 +20,9 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   // Chain of Vapor : « that permanent's controller may … » ; ce joueur parti, personne ne paie.
   const caster = effect.who ? c.whoOf(effect.who)[0] : c.caster;
   if (!caster) return;
-  const cost = effect.cost;
+  // « pay life equal to its power » : une quantité négative vaut 0 (107.1b).
+  const cost = effect.cost.lifeOf !== undefined ? { ...effect.cost, life: Math.max(0, c.amountOf(effect.cost.lifeOf)) } : effect.cost;
+  if (effect.cost.lifeOf !== undefined) cost.text = `payer ${cost.life} PV`;
   const sourceId = ability?.sourceId ?? source.instanceId;
   const host = g.cards[sourceId];
   const onField = (k: CardInstance | undefined): k is CardInstance => !!k && k.zone === "battlefield" && k.controllerId === caster.id;
@@ -66,7 +68,8 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
     log(g, null, `${sourceName} : ${caster.name} ne peut pas ${cost.text.replace(/^you may /i, "")}.`);
     return;
   }
-  const yes = askReplacementChoice(caster.id, `${sourceName} : payer « ${cost.text} » ?`, [{ id: "yes", label: "Payer" }, { id: "no", label: "Ne pas payer" }], effect.who ? "no" : "yes");
+  // Conseil (bot) : une quantité variable de points de vie ne se paie que s'il en reste au moins dix.
+  const yes = askReplacementChoice(caster.id, `${sourceName} : ${effect.cost.lifeOf !== undefined ? cost.text : `payer « ${cost.text} »`} ?`, [{ id: "yes", label: "Payer" }, { id: "no", label: "Ne pas payer" }], effect.who || (effect.cost.lifeOf !== undefined && caster.life - cost.life! < 10) ? "no" : "yes");
   if (yes !== "yes") {
     log(g, null, `${caster.name} ne paie pas « ${cost.text} » (${sourceName}).`);
     return;
@@ -106,6 +109,8 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   if (cost.tapSelf && host) tapCard(g, editCardOf(g, host));
   for (const k of toTap) tapCard(g, editCardOf(g, k));
   if (cost.life) payLife(g, caster, cost.life);
+  // Payer des points de vie, c'est les perdre (119.4) : « that many » de la suite.
+  if (cost.lifeOf !== undefined) state.lost = cost.life ?? 0;
   if (cost.energy) spendEnergy(g, caster, cost.energy);
   if (cost.removeCounter && host) removeCounters(g, host, cost.removeCounter.kind, cost.removeCounter.count);
   if (aDemarquer && sorteRetiree) removeCounters(g, aDemarquer, sorteRetiree, 1);

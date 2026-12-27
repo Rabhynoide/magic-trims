@@ -97,7 +97,7 @@ export type EffectPart8 =
   /** Bojuka Bog : « exile target player's graveyard » (le cimetière d'un joueur ciblé). */
   | { type: "exileGraveyard"; who: Who }
   /** « Each opponent mills cards equal to the number of cards in their hand. » */
-  | { type: "mill"; who: Who; count: Amount | "theirHand" }
+  | { type: "mill"; who: Who; count: Amount | "theirHand"; /** Lord Xander : « mills half their library, rounded down » : la moitié de la bibliothèque de chaque joueur, à la place de `count` (107.1a). */ moitie?: "up" | "down" }
   /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
   | { type: "untapLands"; count: number }
   /** White Plume Adventurer : « Untap a creature you control. » (aucune cible : le contrôleur choisit à la résolution, 608.2d). */

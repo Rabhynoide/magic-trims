@@ -1,0 +1,1804 @@
+{
+ "lot": "deck-belakor",
+ "titre": "Deck Be'lakor, the Dark Master",
+ "moteur": 279,
+ "cartes": [
+  {
+   "carte": {
+    "id": "60c1b3da-e8e6-4118-a268-1e3871e6ffee",
+    "oracleId": "6f931c1e-f1d2-4dc7-a653-c29adfc8fb2c",
+    "name": "Balor",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Creature — Demon",
+    "oracleText": "Flying\nWhenever this creature attacks or dies, choose one or more. Each mode must target a different player.\n• Target opponent draws three cards, then discards three cards at random.\n• Target opponent sacrifices a nontoken artifact of their choice.\n• This creature deals damage to target opponent equal to the number of cards in their hand.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "162",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, choose one or more. Each mode must target a different player. • Target opponent draws three cards, then discards three cards at random. • Target opponent sacrifices a nontoken artifact of their choice. • This creature deals damage to target opponent equal to the number of cards in their hand.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 3,
+         "list": [
+          {
+           "label": "Target opponent draws three cards, then discards three cards at random.",
+           "effects": [
+            {
+             "type": "draw",
+             "who": {
+              "target": 0
+             },
+             "count": 3
+            },
+            {
+             "type": "discardPlayers",
+             "who": {
+              "target": 0
+             },
+             "count": 3,
+             "random": true
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 1, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          },
+          {
+           "label": "Target opponent sacrifices a nontoken artifact of their choice.",
+           "effects": [
+            {
+             "type": "sacrificeMany",
+             "who": {
+              "target": 0
+             },
+             "count": 1,
+             "filter": {
+              "types": [
+               "artifact"
+              ],
+              "notTypes": [],
+              "nontoken": true,
+              "controller": "you"
+             }
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 2, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          },
+          {
+           "label": "~ deals damage to target opponent equal to the number of cards in their hand.",
+           "effects": [
+            {
+             "type": "damage",
+             "target": 0,
+             "amount": {
+              "q": {
+               "handOf": 0
+              }
+             }
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 3, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature dies, choose one or more. Each mode must target a different player. • Target opponent draws three cards, then discards three cards at random. • Target opponent sacrifices a nontoken artifact of their choice. • This creature deals damage to target opponent equal to the number of cards in their hand.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 3,
+         "list": [
+          {
+           "label": "Target opponent draws three cards, then discards three cards at random.",
+           "effects": [
+            {
+             "type": "draw",
+             "who": {
+              "target": 0
+             },
+             "count": 3
+            },
+            {
+             "type": "discardPlayers",
+             "who": {
+              "target": 0
+             },
+             "count": 3,
+             "random": true
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 1, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          },
+          {
+           "label": "Target opponent sacrifices a nontoken artifact of their choice.",
+           "effects": [
+            {
+             "type": "sacrificeMany",
+             "who": {
+              "target": 0
+             },
+             "count": 1,
+             "filter": {
+              "types": [
+               "artifact"
+              ],
+              "notTypes": [],
+              "nontoken": true,
+              "controller": "you"
+             }
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 2, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          },
+          {
+           "label": "~ deals damage to target opponent equal to the number of cards in their hand.",
+           "effects": [
+            {
+             "type": "damage",
+             "target": 0,
+             "amount": {
+              "q": {
+               "handOf": 0
+              }
+             }
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 3, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ff79c845-4115-4fbf-b20f-37470f2bf7fb",
+    "oracleId": "712e3479-722c-40a1-9b61-d5bdde93042b",
+    "name": "Demonic Counsel",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Search your library for a Demon card, reveal it, put it into your hand, then shuffle.\nDelirium — If there are four or more card types among cards in your graveyard, instead search your library for any card, put it into your hand, then shuffle.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "92",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "search",
+       "types": [
+        "demon"
+       ],
+       "to": "hand",
+       "reveal": true,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes",
+        "not": true
+       }
+      },
+      {
+       "type": "shuffle",
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes",
+        "not": true
+       }
+      },
+      {
+       "type": "search",
+       "types": [],
+       "to": "hand",
+       "reveal": false,
+       "ifGraveyard": {
+        "types": [],
+        "atLeast": 4,
+        "distinct": "cardTypes"
+       }
+      },
+      {
+       "type": "shuffle"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7b4bdb8c-e19f-46bd-9743-edc26ee5c8e2",
+    "oracleId": "7b33368f-0668-4233-8bbf-725c66c771cb",
+    "name": "Donnie & April, Adorkable Duo",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Mutant Ninja Human Turtle",
+    "oracleText": "When Donnie & April enter, choose one or both. Each mode must target a different player.\n• Target player draws two cards.\n• Target player returns an artifact, instant, or sorcery card from their graveyard to their hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tmc",
+    "collectorNumber": "111",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Donnie & April enter, choose one or both. Each mode must target a different player. • Target player draws two cards. • Target player returns an artifact, instant, or sorcery card from their graveyard to their hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 2,
+         "list": [
+          {
+           "label": "Target player draws two cards.",
+           "effects": [
+            {
+             "type": "draw",
+             "who": {
+              "target": 0
+             },
+             "count": 2
+            }
+           ],
+           "targets": [
+            {
+             "label": "joueur (mode 1, un joueur différent par mode)",
+             "player": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          },
+          {
+           "label": "Target player returns an artifact, instant, or sorcery card from their graveyard to their hand.",
+           "effects": [
+            {
+             "type": "graveyardPick",
+             "filter": {
+              "types": [
+               "artifact",
+               "instant",
+               "sorcery"
+              ],
+              "whose": "any"
+             },
+             "who": {
+              "target": 0
+             },
+             "own": true,
+             "count": 1,
+             "to": "hand"
+            }
+           ],
+           "targets": [
+            {
+             "label": "joueur (mode 2, un joueur différent par mode)",
+             "player": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f0fa0ad8-854a-4b4e-9f87-e1dfaa11253c",
+    "oracleId": "3b00068d-ad07-417c-bbb3-5f980615fb06",
+    "name": "Fraying Omnipotence",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player loses half their life, then discards half the cards in their hand, then sacrifices half the creatures they control of their choice. Round up each time.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m19",
+    "collectorNumber": "97",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "life",
+       "who": "all",
+       "amount": {
+        "perPlayer": {
+         "lifeFraction": 2
+        },
+        "negative": true
+       }
+      },
+      {
+       "type": "discardPlayers",
+       "who": "all",
+       "count": 0,
+       "moitie": "up"
+      },
+      {
+       "type": "sacrificeMany",
+       "who": "all",
+       "count": 1,
+       "fraction": 2,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "97eb1804-6fd8-4917-af36-87fdfce39d3a",
+    "oracleId": "25eaa977-ca85-4f8d-8be5-9297a3edb14f",
+    "name": "Gyruda, Doom of Depths",
+    "manaCost": "{4}{U/B}{U/B}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Demon Kraken",
+    "oracleText": "Companion — Your starting deck contains only cards with even mana values. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\nWhen Gyruda enters, each player mills four cards. Put a creature card with an even mana value from among the milled cards onto the battlefield under your control.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Companion",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "iko",
+    "collectorNumber": "221",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Gyruda enters, each player mills four cards. Put a creature card with an even mana value from among the milled cards onto the battlefield under your control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "all",
+          "count": 4
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ],
+            "mvParite": "pair"
+           }
+          ],
+          "max": 1,
+          "to": "battlefield",
+          "yours": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4a771010-b397-4849-ac9b-08e4dd5d6a72",
+    "oracleId": "dc0a51d4-5b7e-4987-b1fe-349fd118a625",
+    "name": "Hall of Echoes",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {C}.\n{5}: This land becomes a copy of target creature you control until end of turn. The \"legend rule\" doesn't apply to permanents you control this turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "fra",
+    "collectorNumber": "179",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{5}: This land becomes a copy of target creature you control until end of turn. The \"legend rule\" doesn't apply to permanents you control this turn.",
+       "costText": "{5}",
+       "cost": {
+        "mana": "{5}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "target": 0
+         },
+         {
+          "type": "sansRegleLegendesTour"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "b1448ffd-42af-475c-8883-1933508a8a6a",
+    "oracleId": "dcd65c9b-4aaa-42af-869f-de179ae57c9f",
+    "name": "Harsh Mercy",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way. They can't be regenerated.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "825",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "choixType",
+       "chacun": true
+      },
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "chosenType": "isNot"
+       },
+       "noRegen": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9fbaabb5-e981-4cbf-888c-46449412711f",
+    "oracleId": "212fdb7c-1c7e-4eed-b1ed-bcc14a425da8",
+    "name": "Lita, Little Orphan Amphibian",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Legendary Creature — Mutant Ninja Turtle",
+    "oracleText": "Alliance — Whenever another creature you control enters, choose one that hasn't been chosen this turn.\n• Put a +1/+1 counter on Lita.\n• Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\n• Scry 1.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Alliance",
+     "Food",
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "19",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Alliance — Whenever another creature you control enters, choose one that hasn't been chosen this turn. • Put a +1/+1 counter on Lita. • Create a Food token. • Scry 1.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 1,
+         "list": [
+          {
+           "label": "Put a +1/+1 counter on ~.",
+           "effects": [
+            {
+             "type": "counterSelf",
+             "kind": "+1/+1",
+             "count": 1
+            }
+           ]
+          },
+          {
+           "label": "Create a Food token.",
+           "effects": [
+            {
+             "type": "namedToken",
+             "name": "Food",
+             "count": 1,
+             "tapped": false
+            }
+           ]
+          },
+          {
+           "label": "Scry 1.",
+           "effects": [
+            {
+             "type": "scry",
+             "count": 1
+            }
+           ]
+          }
+         ],
+         "exclusive": true,
+         "exclusiveThisTurn": true
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ee0a078d-045f-401b-a561-dcb1ad02bf62",
+    "oracleId": "d17bfa94-5046-46ae-80af-be5d1d35af13",
+    "name": "Lord Xander, the Collector",
+    "manaCost": "{4}{U}{B}{R}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Vampire Demon Noble",
+    "oracleText": "When Lord Xander enters, target opponent discards half the cards in their hand, rounded down.\nWhenever Lord Xander attacks, defending player mills half their library, rounded down.\nWhen Lord Xander dies, target opponent sacrifices half the nonland permanents they control of their choice, rounded down.",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "snc",
+    "collectorNumber": "197",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Lord Xander enters, target opponent discards half the cards in their hand, rounded down.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": {
+           "target": 0
+          },
+          "count": 0,
+          "moitie": "down"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Lord Xander attacks, defending player mills half their library, rounded down.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "defending",
+          "count": 0,
+          "moitie": "down"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Lord Xander dies, target opponent sacrifices half the nonland permanents they control of their choice, rounded down.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "sacrificeMany",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "fraction": 2,
+          "roundDown": true,
+          "filter": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4e712d5c-d6fe-40bb-b8e5-5f50c6ea8d4f",
+    "oracleId": "73413bd5-8c40-4d45-8f05-c20c39ee4017",
+    "name": "Madame Null, Power Broker",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Demon Advisor",
+    "oracleText": "Deathtouch\nWhenever another creature you control enters, you may pay life equal to its power. If you do, put that many +1/+1 counters on it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmt",
+    "collectorNumber": "66",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever another creature you control enters, you may pay life equal to its power. If you do, put that many +1/+1 counters on it.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "pay life equal to its power",
+           "lifeOf": {
+            "q": {
+             "stat": "power",
+             "of": "event"
+            }
+           }
+          }
+         },
+         {
+          "type": "counterEvent",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": {
+           "q": {
+            "lifeLostThisWay": true
+           }
+          },
+          "ifPaid": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "10a79733-702c-4611-b073-71db7f1158b2",
+    "oracleId": "e0f0f290-c83f-4d97-9f5d-786c7136b0d1",
+    "name": "Maddening Cacophony",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Kicker {3}{U}\nEach opponent mills eight cards. If this spell was kicked, instead each opponent mills half their library, rounded up.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill",
+     "Kicker"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "67",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "mill",
+       "who": "opponents",
+       "count": 8,
+       "ifKicked": false
+      },
+      {
+       "type": "mill",
+       "who": "opponents",
+       "count": 0,
+       "moitie": "up",
+       "ifKicked": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "63050aa0-a7ea-4fe7-8746-7a11407ea0e4",
+    "oracleId": "86c9b01e-18a2-4616-8e04-5343f97d2efe",
+    "name": "Magnus the Red",
+    "manaCost": "{3}{U}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Demon Primarch",
+    "oracleText": "Flying\nUnearthly Power — Instant and sorcery spells you cast cost {1} less to cast for each creature token you control.\nBlade of Magnus — Whenever Magnus the Red deals combat damage to a player, create a 3/3 red Spawn creature token.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Blade of Magnus",
+     "Unearthly Power"
+    ],
+    "commanderLegality": "legal",
+    "set": "40k",
+    "collectorNumber": "131",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Blade of Magnus — Whenever Magnus the Red deals combat damage to a player, create a 3/3 red Spawn creature token.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "3",
+           "toughness": "3",
+           "colors": [
+            "R"
+           ],
+           "subtypes": [
+            "Spawn"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 1,
+       "colors": [],
+       "types": [
+        "instant",
+        "sorcery"
+       ],
+       "notTypes": [],
+       "per": {
+        "kind": "permanents",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "whose": "you",
+         "token": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "317686d8-b762-4598-b74a-8b1fa6b899ba",
+    "oracleId": "25fc3bc2-d852-4f52-9adb-c7e35c06f3af",
+    "name": "Patriarch's Bidding",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player chooses a creature type. Each player returns all creature cards of a type chosen this way from their graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "275",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "choixType",
+       "chacun": true
+      },
+      {
+       "type": "graveyardAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "any"
+       },
+       "to": "battlefield",
+       "typesChoisis": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9c99c17b-ad3a-4859-97e8-469718b81cd9",
+    "oracleId": "c505d304-9428-4532-87a2-167c69f16969",
+    "name": "Pox Plague",
+    "manaCost": "{B}{B}{B}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Each player loses half their life, then discards half the cards in their hand, then sacrifices half the permanents they control of their choice. Round down each time.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sos",
+    "collectorNumber": "94",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "life",
+       "who": "all",
+       "amount": {
+        "perPlayer": {
+         "lifeFraction": 2,
+         "down": true
+        },
+        "negative": true
+       }
+      },
+      {
+       "type": "discardPlayers",
+       "who": "all",
+       "count": 0,
+       "moitie": "down"
+      },
+      {
+       "type": "sacrificeMany",
+       "who": "all",
+       "count": 1,
+       "fraction": 2,
+       "roundDown": true,
+       "filter": {
+        "types": [],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "56d6e8a2-d1b0-4aae-95f5-6ecc5718d454",
+    "oracleId": "e7f3b4bb-ebf5-4e59-8f0b-aa26f78e9edc",
+    "name": "Prince of Thralls",
+    "manaCost": "{4}{U}{B}{B}{R}",
+    "manaValue": 8,
+    "typeLine": "Creature — Demon",
+    "oracleText": "Whenever a permanent an opponent controls is put into a graveyard, put that card onto the battlefield under your control unless that opponent pays 3 life.",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ala",
+    "collectorNumber": "182",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a permanent an opponent controls is put into a graveyard, put that card onto the battlefield under your control unless that opponent pays 3 life.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [],
+         "notTypes": [],
+         "controller": "opponent"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "life": 3
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "721c7122-91b6-45ea-ba28-de0246a2fc1b",
+    "oracleId": "0dfe6ec6-a0df-41c8-90dd-1ddf0417700a",
+    "name": "Rush of Dread",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Spree (Choose one or more additional costs.)\n+ {1} — Target opponent sacrifices half the creatures they control of their choice, rounded up.\n+ {2} — Target opponent discards half the cards in their hand, rounded up.\n+ {2} — Target opponent loses half their life, rounded up.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Spree"
+    ],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "104",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 3,
+      "list": [
+       {
+        "label": "+ {1} — Target opponent sacrifices half the creatures they control of their choice, rounded up.",
+        "cost": "{1}",
+        "effects": [
+         {
+          "type": "sacrificeMany",
+          "who": {
+           "target": 0
+          },
+          "count": 1,
+          "fraction": 2,
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ]
+       },
+       {
+        "label": "+ {2} — Target opponent discards half the cards in their hand, rounded up.",
+        "cost": "{2}",
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": {
+           "target": 0
+          },
+          "count": 0,
+          "moitie": "up"
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ]
+       },
+       {
+        "label": "+ {2} — Target opponent loses half their life, rounded up.",
+        "cost": "{2}",
+        "effects": [
+         {
+          "type": "life",
+          "who": {
+           "target": 0
+          },
+          "amount": {
+           "perPlayer": {
+            "lifeFraction": 2
+           },
+           "negative": true
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a680cc6d-9c31-4f5d-808f-dace92bf4346",
+    "oracleId": "c7d9ff27-f1fc-42e4-a47b-d2e6d68e4035",
+    "name": "Sanctum of Eternity",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "{T}: Add {C}.\n{2}, {T}: Return target commander you own from the battlefield to your hand. Activate only during your turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c19",
+    "collectorNumber": "59",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}: Return target commander you own from the battlefield to your hand. Activate only during your turn.",
+       "costText": "{2}, {T}",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "commandant que tu possèdes",
+          "permanent": {
+           "types": [],
+           "notTypes": [],
+           "commander": true,
+           "owner": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "bounce",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "ownTurn": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a34012e3-ec7a-4713-a2c2-f8efff49e364",
+    "oracleId": "e1976b6c-7e43-4f4a-b082-f95495a1b260",
+    "name": "Singularity Rupture",
+    "manaCost": "{3}{U}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy all creatures, then any number of target players each mill half their library, rounded down.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "228",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true,
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroyAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "type": "mill",
+       "who": {
+        "targetsFrom": 0
+       },
+       "count": 0,
+       "moitie": "down"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6bd86daf-7cee-454c-8d4d-97f59fe36958",
+    "oracleId": "d16fcb45-7fe7-4640-a325-badb64cadd62",
+    "name": "Terisian Mindbreaker",
+    "manaCost": "{7}",
+    "manaValue": 7,
+    "typeLine": "Artifact Creature — Juggernaut",
+    "oracleText": "Whenever this creature attacks, defending player mills half their library, rounded up.\nUnearth {1}{U}{U}{U} ({1}{U}{U}{U}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
+    "colors": [],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Unearth",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "83",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, defending player mills half their library, rounded up.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "defending",
+          "count": 0,
+          "moitie": "up"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}{U}{U}{U}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.",
+       "costText": "{1}{U}{U}{U}",
+       "cost": {
+        "mana": "{1}{U}{U}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "haste": true,
+          "exileIfLeaves": true
+         },
+         {
+          "type": "delayedAtEnd",
+          "action": "exile"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0120b644-477d-4297-b94f-56120a384bc2",
+    "oracleId": "6dc7f837-158f-4ccf-86a5-a07a20891ec5",
+    "name": "Vindictive Lich",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Zombie Wizard",
+    "oracleText": "When this creature dies, choose one or more. Each mode must target a different player.\n• Target opponent sacrifices a creature of their choice.\n• Target opponent discards two cards.\n• Target opponent loses 5 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "196",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, choose one or more. Each mode must target a different player. • Target opponent sacrifices a creature of their choice. • Target opponent discards two cards. • Target opponent loses 5 life.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 3,
+         "list": [
+          {
+           "label": "Target opponent sacrifices a creature of their choice.",
+           "effects": [
+            {
+             "type": "sacrificeMany",
+             "who": {
+              "target": 0
+             },
+             "count": 1,
+             "filter": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "controller": "you"
+             }
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 1, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          },
+          {
+           "label": "Target opponent discards two cards.",
+           "effects": [
+            {
+             "type": "discardPlayers",
+             "who": {
+              "target": 0
+             },
+             "count": 2
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 2, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          },
+          {
+           "label": "Target opponent loses 5 life.",
+           "effects": [
+            {
+             "type": "life",
+             "who": {
+              "target": 0
+             },
+             "amount": -5
+            }
+           ],
+           "targets": [
+            {
+             "label": "adversaire (mode 3, un joueur différent par mode)",
+             "player": true,
+             "opponent": true,
+             "distinct": true,
+             "differentPlayers": true
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

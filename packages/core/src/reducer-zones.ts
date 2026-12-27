@@ -927,6 +927,7 @@ export function moveCardTo(
     if (leftHost) emit(g, { type: "unattached", cardId: card.instanceId, hostId: leftHost, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
     delete card.attachedPlayer;
     delete card.chosenType;
+    delete card.chosenTypes;
     for (let other of Object.values(g.cards)) {
       if (other.attachedTo !== card.instanceId) continue;
       other = editCardOf(g, other);

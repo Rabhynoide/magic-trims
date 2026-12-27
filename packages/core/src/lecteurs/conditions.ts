@@ -269,6 +269,10 @@ export function lireConditions(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "damage" }>).unpreventable = true;
     return true;
   }
+  if (/^the ["“]legend rule["”] doesn't apply to permanents you control this turn$/i.test(s)) {
+    result.effects.push({ type: "sansRegleLegendesTour" });
+    return true;
+  }
   if (/^damage can't be prevented this turn$/i.test(s)) {
     result.effects.push({ type: "damageUnpreventableTurn" });
     return true;
@@ -411,7 +415,10 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "mayPayMana" || result.effects.at(-1)?.type === "eventCardToHand" || (["exileGraveyardCard", "graveyardPick", "exileToGraveyard", "exileEventCard"].includes(result.effects.at(-1)?.type ?? "") && !/\bcopy of\b/i.test(m[1]!) && !(result.effects.at(-1)?.type === "exileEventCard" && /\b(?:play|cast)\b/i.test(m[1]!))) || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$|put an? \+1\/\+1 counter on (?:~|him|her)$|each opponent discards a card$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
     c.pendingPaid = result.effects.length;
     // Scarlet Spider, Kaine : « If you do, put a +1/+1 counter on him » : la source (seul un objet non nommé serait « it »).
+    const paye = result.effects.at(-1);
     s = c.s = (m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1)).replace(/^(Put an? \+1\/\+1 counter on) (?:him|her)$/, "$1 ~");
+    // Madame Null : « put that many +1/+1 counters on it » : autant que de points de vie payés.
+    if (paye?.type === "mayPayCost" && paye.cost.lifeOf !== undefined) s = c.s = s.replace(/^Put that many (\+1\/\+1|-1\/-1|[a-z]+) counters on (.+)$/i, "Put a number of $1 counters on $2 equal to the amount of life paid this way");
   }
   // Gutsplitter Gang : « you may blight 2. If you don't, you lose 3 life. »
   if ((m = /^if you don't, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "mayPayCost") {

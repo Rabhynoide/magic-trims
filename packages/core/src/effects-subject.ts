@@ -162,6 +162,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = new RegExp(`^discards? ${NUM} cards?( at random)?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardPlayers", who: who(), count: amount(m[1]!) as number, ...(m[2] ? { random: true } : {}) }];
   }
+  // Lord Xander, the Collector : « discards half the cards in their hand, rounded down ».
+  if ((m = /^discards? half the cards in (?:their|your) hand, rounded (up|down)$/i.exec(rest))) return [{ type: "discardPlayers", who: who(), count: 0, moitie: m[1]!.toLowerCase() as "up" | "down" }];
   // Mind Shatter : « discards X cards at random » ; Mind Sludge : « discards a card for each Swamp you control » ; Tormented Thoughts : « a number of cards equal to … ».
   if ((m = /^discards? (?:X cards?(?:, where X is (.+))?|(a) card for each (.+)|(?:a number of )?cards equal to (.+?))$/i.exec(rest.replace(/ at random(?=$|, where)/i, ""))) && !PER_PLAYER.test(m[0])) {
     const n: Amount | null = m[3] ? countOf(m[3]) : (m[1] ?? m[4]) ? quantityOf((m[1] ?? m[4])!, lastTarget()) : "X";
@@ -181,6 +183,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = /^mills? half (?:their|your) library, rounded (up|down)$/i.exec(rest))) {
     const w = who();
     if (typeof w === "object" && "target" in w) return [{ type: "mill", who: w, count: { q: { libraryOf: w.target }, half: m[1]!.toLowerCase() as "up" | "down" } }];
+    // Terisian Mindbreaker : « defending player mills half their library » ; Maddening Cacophony : « each opponent … » (chacun la sienne).
+    return [{ type: "mill", who: w, count: 0, moitie: m[1]!.toLowerCase() as "up" | "down" }];
   }
   if (/^mills? twice X cards$/i.test(rest)) return [{ type: "mill", who: who(), count: { q: { xPaid: true }, times: 2 } }];
   if ((m = /^mills? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];

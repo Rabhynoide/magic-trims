@@ -163,6 +163,7 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
  * contrôleur a Sakashima (tous ses permanents) ou Cadric (ses jetons).
  */
 export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
+  if (g.sansRegleLegendesTour?.includes(card.controllerId)) return false;
   for (const id of g.players[card.controllerId]!.zones.battlefield) {
     for (const s of staticsOfKind(g, g.cards[id]!, "noLegendRule")) {
       if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;

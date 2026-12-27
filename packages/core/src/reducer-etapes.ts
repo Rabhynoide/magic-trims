@@ -412,6 +412,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
       delete g.enterControls;
       delete g.drawShields;
       delete g.damageUnpreventableTurn;
+      delete g.sansRegleLegendesTour;
       delete g.damageRedirects;
       // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
       endTurnEffects(g);

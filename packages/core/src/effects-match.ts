@@ -153,7 +153,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.typesResolus) {
     const { parmi, sauf } = filter.typesResolus;
     const siens = parmi || sauf ? (facts.changeling && RE_CREATURE_KINDRED.test(facts.typeLine) ? ["*"] : typesDeCreatureImprimes(facts.typeLine, "")) : [];
-    if ((parmi && !partagentUnType(parmi, siens)) || (sauf && partagentUnType([sauf], siens))) return false;
+    if ((parmi && !partagentUnType(parmi, siens)) || (sauf && partagentUnType(sauf, siens))) return false;
   }
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
   if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
@@ -213,8 +213,10 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   const ability = source?.ability;
   const permanent = ability ? g.cards[ability.sourceId] : source;
   if (chosenType) {
+    // Harsh Mercy : « of a type chosen this way » : les types choisis par tous les joueurs.
     const choisi = source?.chosenType ?? permanent?.chosenType;
-    return { ...reste, typesResolus: chosenType === "is" ? { parmi: choisi ? [choisi] : [] } : choisi ? { sauf: choisi } : {} };
+    const choisis = source?.chosenTypes ?? (choisi ? [choisi] : []);
+    return { ...reste, typesResolus: chosenType === "is" ? { parmi: choisis } : choisis.length > 0 ? { sauf: choisis } : {} };
   }
   const typesDe = (c: CardInstance | undefined): string[] | undefined => (!c ? undefined : c.zone === "battlefield" ? typesDeCreature(g, c) : c.lastKnown?.typesCreature);
   let id: string | undefined;
@@ -484,6 +486,8 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   if (new Set(noms).size < noms.length) return "Les cartes visées doivent avoir des noms différents.";
   const controleurs = targets.flatMap((t, i) => (specOf(i)?.differentControllers && t.kind === "card" && g.cards[t.id] ? [g.cards[t.id]!.controllerId] : []));
   if (new Set(controleurs).size < controleurs.length) return "Les cibles doivent être contrôlées par des joueurs différents.";
+  const joueurs = targets.flatMap((t, i) => (specOf(i)?.differentPlayers && t.kind === "player" ? [t.id] : []));
+  if (new Set(joueurs).size < joueurs.length) return "Chaque mode doit viser un joueur différent.";
   // Un même type commun à toutes les cibles (un permanent : ses types actuels ; une carte : ses types imprimés).
   const listes = targets
     .filter((t, i) => t.kind === "card" && specOf(i)?.shareCreatureType)
@@ -959,6 +963,6 @@ export function resolveAmount(
 installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus, nonManaActivated: (g, card) => abilitiesOfCard(g, card).activated.some((a) => !a.mana && a.zone === "battlefield") });
 
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
-function halve(n: number, half: "down" | "up" | undefined): number {
+export function halve(n: number, half: "down" | "up" | undefined): number {
   return half === "down" ? Math.floor(n / 2) : half === "up" ? Math.ceil(n / 2) : n;
 }

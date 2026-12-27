@@ -205,6 +205,11 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const lu = parseSpellEffects(cap(bare), "~");
     if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
   }
+  // Madame Null, Power Broker : « you may pay life equal to its power. If you do, … » (même principe).
+  if (/^you may pay life equal to [^.]+\. If you do, /i.test(bare)) {
+    const lu = parseSpellEffects(cap(bare), "~");
+    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
   // God-Pharaoh's Gift : « you may exile a creature card from your graveyard. If you do, create a token that's a copy of that card, … » (même principe).
   if (/^you may exile an? [^.]+ card from your graveyard\. If you do, create [^."]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of\b/i.test(bare)) {
     const lu = parseSpellEffects(cap(bare), "~");
@@ -282,7 +287,7 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", removeCounter: unlessCounter[2]!.toLowerCase() } };
   }
   // Sangrophage, Carnophage : « tap this creature unless you pay 2 life » (la vie se paie comme le mana, à la réponse).
-  const unlessLife = /\.\s/.test(bare) ? null : /^(.+) unless (you|that player) pays? (\d+) life$/i.exec(bare);
+  const unlessLife = /\.\s/.test(bare) ? null : /^(.+) unless (you|that (?:player|opponent)) pays? (\d+) life$/i.exec(bare);
   if (unlessLife) {
     const eff = parseSpellEffects(cap(unlessLife[1]!), "~");
     if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: /^you$/i.test(unlessLife[2]!) ? "you" : "event", life: parseInt(unlessLife[3]!, 10) } };
@@ -294,14 +299,14 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", mana: unlessDomain[2]!, domainReduction: parseInt(unlessDomain[3]!, 10) } };
   }
   // Une seule phrase : « … unless you pay {1} » (pas la dernière phrase d'un texte plus long, comme Ashling).
-  const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
+  const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that (?:player|opponent) pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
   // « each opponent … unless they pay » (Rishadan Cutpurse) : plusieurs payeurs, non géré ; « that player … unless they pay » : le joueur de l'événement.
   if (unlessPay && /unless they pay/i.test(bare) && !/\bthat player\b/i.test(unlessPay[1]!)) return null;
   if (unlessPay && (!unlessPay[3] || unlessPay[2] === "{X}")) {
     return {
       effects: parseSpellEffects(cap(unlessPay[1]!), "~"),
       optional: false,
-      unless: { payer: /that player|they pay/i.test(text) ? "event" : "you", mana: unlessPay[2]!, ...(unlessPay[3] ? { xPower: true } : {}) },
+      unless: { payer: /that (?:player|opponent)|they pay/i.test(text) ? "event" : "you", mana: unlessPay[2]!, ...(unlessPay[3] ? { xPower: true } : {}) },
     };
   }
   // « You may pay 2 life. If you do, … », « its controller may pay 1 life. If they do, they draw a card. »

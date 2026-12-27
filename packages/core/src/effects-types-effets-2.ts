@@ -148,6 +148,8 @@ export type EffectPart2 =
   | { type: "damage"; target: number | "event" | "you" | "eventCard" | /** Ghyrson Starn : « that permanent or player » (le destinataire des blessures de l'événement). */ "eventRecipient"; amount: Amount; unpreventable?: boolean; /** Banefire (« If X is 5 or more »), Demonfire (« If you have no cards in hand ») : seulement si la condition tient à la résolution. */ unpreventableIf?: SortSi; /** Lava Burst : les blessures à une créature ne peuvent être ni prévenues ni redirigées. */ surCreature?: boolean; /** Channel Harm : « you may have ~ deal that much damage » : le contrôleur choisit à la résolution. */ peut?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean; /** Tri-Sentinel : « for each opponent, ~ deals 3 damage to up to one target creature that player controls » : chaque cible à partir de `target`. */ fromIndex?: boolean }
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain, Unstable Footing). */
   | { type: "damageUnpreventableTurn" }
+  /** Hall of Echoes : « The "legend rule" doesn't apply to permanents you control this turn » (704.5j ; aussi à ceux qui arrivent ensuite). */
+  | { type: "sansRegleLegendesTour" }
   /**
    * Blessures réparties (601.2d) : Fire Covenant, Electrolyze : « ~ deals X damage divided as you choose among any number of target creatures ».
    * Chaque emplacement de cible à partir de `from` vaut 1 blessure (le même objet peut revenir) ; au plus `amount` blessures sont infligées.

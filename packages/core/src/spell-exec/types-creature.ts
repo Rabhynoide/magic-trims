@@ -3,7 +3,7 @@ import { addContinuousEffect } from "../layers.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardName, log } from "../reducer.js";
 import { creatureTypesInGame } from "../reducer-effets.js";
-import { mostCommonCreatureType, typesDeCreature } from "../statics.js";
+import { mostCommonCreatureType, typeLineHasCreatureType, typesDeCreature } from "../statics.js";
 import type { CardInstance, ContinuousEffect, GameState, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -26,6 +26,16 @@ function typeConseille(g: GameState, moi: PlayerId, types: string[], contre: boo
   const classes = types.filter((t) => compte.has(t)).sort((a, b) => (compte.get(b)! - compte.get(a)!) * (contre ? -1 : 1));
   const courant = mostCommonCreatureType(g, moi);
   return classes[0] ?? (types.includes(courant) ? courant : types[0]!);
+}
+
+/** Patriarch's Bidding : le type le plus présent parmi les cartes de créature du cimetière du joueur (conseil par défaut), s'il y en a un. */
+function typeConseilleCimetiere(g: GameState, moi: PlayerId, types: string[]): string | undefined {
+  const compte = (t: string) => g.players[moi]!.zones.graveyard.filter((id) => {
+    const d = g.cardData[g.cards[id]!.cardId];
+    return typeLineHasCreatureType(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", t);
+  }).length;
+  const [mieux] = types.map((t) => ({ t, n: compte(t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  return mieux?.t;
 }
 
 type ObjetTouche = { target?: number; each?: boolean; filter?: Extract<Effect, { type: "changerTypes" }>["filter"]; player?: number; sur?: string };
@@ -59,6 +69,19 @@ export function applyTypesCreatureEffect(c: EffectContext, effect: Effect): bool
   const noms = (list: CardInstance[]) => list.map((x) => cardName(g, x)).join(", ");
   switch (effect.type) {
     case "choixType": {
+      if (effect.chacun) {
+        // 101.4 : dans l'ordre du tour, chaque joueur connaît les choix déjà faits.
+        const types = creatureTypesInGame(g);
+        if (types.length === 0) return true;
+        const choisis: string[] = [];
+        for (const p of c.whoOf("all")) {
+          const t = askReplacementChoice(p.id, `${sourceName} : choisis un type de créature`, types.map((id) => ({ id, label: id })), typeConseilleCimetiere(g, p.id, types) ?? typeConseille(g, p.id, types, false));
+          choisis.push(t);
+          log(g, null, `${p.name} choisit le type ${t} (${sourceName}).`);
+        }
+        source.chosenTypes = choisis;
+        return true;
+      }
       // Le type d'un sort qui commence par « Choose a creature type. » a été choisi en le lançant (écart connu : 608.2d).
       if (!ability && source.chosenType && !effect.terrain) return true;
       const options = effect.terrain ? TERRAINS_DE_BASE : creatureTypesInGame(g).filter((t) => t !== effect.sauf).map((t) => ({ id: t, label: t }));
