@@ -330,14 +330,17 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       )}
       <span className="spacer" />
       <BugReportButton className="" />
-      <button
-        className="danger"
-        onClick={() => {
-          if (!me.hasConceded && confirm(questionAbandon(session.state.lobby?.config.campagne === true))) void act({ type: "concede" });
-        }}
-      >
-        Abandonner
-      </button>
+      {/* Éliminé ou partie finie : plus rien à abandonner. */}
+      {!me.hasConceded && !view.outcome.eliminated[view.viewerId] && !view.outcome.winners && (
+        <button
+          className="danger"
+          onClick={() => {
+            if (confirm(questionAbandon(session.state.lobby?.config.campagne === true))) void act({ type: "concede" });
+          }}
+        >
+          Abandonner
+        </button>
+      )}
       <QuitButton finie={view.outcome.winners !== null} />
     </div>
   );

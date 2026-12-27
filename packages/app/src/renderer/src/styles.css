@@ -1404,6 +1404,21 @@ body:has(.toolbar) .toasts {
 .choice-dock .targeting-banner > :last-child:not(:first-child) {
   align-self: flex-end;
 }
+.vote-compte {
+  display: block;
+  margin-top: 4px;
+}
+/* Toujours côte à côte : avec une police plus large, le texte passe à la ligne dans son bouton. */
+.vote-boutons {
+  display: flex;
+  gap: 8px;
+}
+.choice-dock .targeting-banner > .vote-boutons {
+  align-self: stretch;
+}
+.vote-boutons button {
+  flex: 1 1 auto;
+}
 .reveal-panel {
   pointer-events: auto;
   display: flex;

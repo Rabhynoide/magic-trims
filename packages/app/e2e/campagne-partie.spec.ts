@@ -223,3 +223,95 @@ test("la Campagne est proposée à côté de la Partie libre", async () => {
     await rm(dossier, { recursive: true, force: true });
   }
 });
+
+// Table en ligne à trois, en Partie libre : Alice dans l'appli, Bruno et Chloé par le réseau, tous avec le même commandant.
+test("table en ligne à trois : joueur déconnecté signalé, vote, abandon, puis reprise de sa place", async () => {
+  test.setTimeout(90_000);
+  await mkdir(CAPTURES, { recursive: true });
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-trois-"));
+  const serveur = await startServeur({
+    port: 0, hostname: "127.0.0.1", dataDir: dossier, maxTables: 1, languesCartes: [], traductionsDeFond: false, trustProxy: false, version: "test",
+    adminKey: "cle-admin-assez-longue-pour-le-test", discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord },
+    tableOptions: { disconnectVote: { graceMs: 2_500 } },
+  });
+  const url = `http://127.0.0.1:${serveur.port}`;
+  const groupe = serveur.store.createGroup("Les amis", { guildId: "G1" });
+  const rejoindre = async (code: string, nom: string) => {
+    const anonyme = new CentralClient({ url });
+    const debut = await anonyme.authStart();
+    await fetch(`${url}/api/auth/callback?state=${new URL(debut.url).searchParams.get("state")}&code=code-${code}`);
+    return anonyme.join(groupe.id, nom, { auth: { state: debut.state, secret: debut.secret } });
+  };
+  const [alice, bruno, chloe] = [await rejoindre("1", "Alice"), await rejoindre("2", "Bruno"), await rejoindre("3", "Chloé")];
+  const deck = deckDe(precons[0]!.id);
+  const table = await new CentralClient({ url, token: bruno.token }).createTable();
+  const asseoir = async (qui: typeof bruno, nom: string) => {
+    const c = new GameClient({ url: `ws://127.0.0.1:${serveur.port}/tables/${table.id}`, name: nom, autoReconnect: false, auth: qui.token });
+    await c.connect();
+    return c;
+  };
+  const b = await asseoir(bruno, "Bruno");
+  const c = await asseoir(chloe, "Chloé");
+  const app = await electron.launch({ args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${join(dossier, "app")}`, "--no-sandbox"] });
+  try {
+    const page = await app.firstWindow();
+    page.on("dialog", (d) => void d.accept());
+    await page.setViewportSize({ width: 1280, height: 720 }).catch(() => undefined);
+    await page.evaluate(
+      ([reglages, d]) => {
+        localStorage.setItem("magic-trims.central", JSON.stringify(reglages));
+        localStorage.setItem("magic-trims.animations", "off");
+        localStorage.setItem("magic-trims.cardLang", JSON.stringify("en"));
+        localStorage.setItem("magic-trims.decks", JSON.stringify([{ id: "d1", name: "Deck d'Alice", text: "", deck: d, updatedAt: Date.now() }]));
+      },
+      [{ url, token: alice.token, member: alice.member, group: alice.group }, deck] as const,
+    );
+    await page.reload();
+    await page.getByRole("button", { name: "Rejoindre" }).click();
+    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
+    await page.getByRole("button", { name: "Je suis prêt" }).click();
+    for (const joueur of [b, c]) {
+      joueur.setDeck(deck);
+      joueur.setReady(true);
+    }
+    await expect.poll(() => b.lobby?.players.every((p) => p.isHost || p.ready)).toBe(true);
+    b.start();
+    await page.getByRole("button", { name: /^Garder/ }).click();
+    await b.act({ type: "keepHand" });
+    await c.act({ type: "keepHand" });
+
+    // Même commandant partout : le nom du joueur les distingue.
+    await expect(page.getByTestId("blessures-commandant").filter({ hasText: "(Bruno)" }).first()).toBeVisible();
+    await expect(page.getByTestId("joueur-deconnecte")).toHaveCount(0);
+    c.close();
+    await expect(page.locator(".player-header", { hasText: "Chloé" }).getByTestId("joueur-deconnecte")).toBeVisible();
+    const vote = page.getByTestId("vote-deconnexion");
+    await expect(vote).toContainText("0 pour attendre, 0 pour terminer (2 votants)");
+    const [attendre, terminer] = [await vote.getByRole("button", { name: "Attendre" }).boundingBox(), await vote.getByRole("button", { name: "Mettre fin" }).boundingBox()];
+    expect(Math.abs(attendre!.y - terminer!.y)).toBeLessThan(2);
+    await page.screenshot({ path: join(CAPTURES, "40-joueur-deconnecte.png") });
+    await vote.getByRole("button", { name: "Attendre" }).click();
+    await expect(vote).toHaveCount(0);
+    const c2 = await asseoir(chloe, "Chloé");
+    await expect(page.getByTestId("joueur-deconnecte")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Abandonner" }).click();
+    await expect(page.getByText("éliminé (abandon)")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abandonner" })).toHaveCount(0);
+    await page.screenshot({ path: join(CAPTURES, "41-elimine.png") });
+    // De retour à l'accueil : reprendre sa place, sans « Regarder » à côté des joueurs de sa propre table.
+    await page.getByRole("button", { name: "Quitter" }).click();
+    await expect(page.getByRole("button", { name: "Reprendre ma place" })).toBeVisible();
+    await expect(page.getByTestId("membres-en-ligne")).toContainText("Bruno · en partie");
+    await expect(page.getByTestId("regarder-membre")).toHaveCount(0);
+    await page.screenshot({ path: join(CAPTURES, "42-accueil-ma-table.png") });
+    c2.close();
+  } finally {
+    b.close();
+    c.close();
+    await app.close();
+    await serveur.close();
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
