@@ -136,10 +136,10 @@ export function normalizeCentralUrl(input: string): string {
  * certificat, connexion refusée, proxy…) au lieu d'un « injoignable » muet.
  */
 export function describeNetworkError(err: unknown, url: string, timeoutMs: number): string {
-  const suffix = " Le jeu reste utilisable sans lui.";
+  const suffix = " En attendant, la Partie libre contre des bots fonctionne.";
   const name = err instanceof Error ? err.name : "";
   if (name === "TimeoutError" || name === "AbortError") {
-    return `Serveur central (${url}) : pas de réponse en ${Math.round(timeoutMs / 1000)} s.${suffix}`;
+    return `Serveur du groupe injoignable : pas de réponse en ${Math.round(timeoutMs / 1000)} s.${suffix} (${url})`;
   }
   // Node (undici) met la cause réelle dans `err.cause.code` ; Chromium dans `net::ERR_…` du message.
   const cause = (err as { cause?: { code?: unknown; message?: unknown } } | null)?.cause;
@@ -155,7 +155,7 @@ export function describeNetworkError(err: unknown, url: string, timeoutMs: numbe
         : /CERT|SSL|TLS|ERR_CERT/i.test(detail)
           ? " Problème de certificat ou de chiffrement (antivirus, pare-feu ou proxy d'entreprise ?)."
           : "";
-  return `Serveur central (${url}) injoignable : ${detail}.${hint}${suffix}`;
+  return `Serveur du groupe injoignable.${hint}${suffix} (${url}, ${detail})`;
 }
 
 type FetchFn = (url: string, init: RequestInit) => Promise<Response>;

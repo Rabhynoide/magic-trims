@@ -335,9 +335,9 @@ describe("client du serveur central", () => {
     const timeout = Object.assign(new Error("t"), { name: "TimeoutError" });
     expect(describeNetworkError(timeout, "https://x.dev", 15_000)).toContain("pas de réponse en 15 s");
     const dns = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
-    expect(describeNetworkError(dns, "https://x.dev", 5000)).toMatch(/ENOTFOUND.*DNS/);
+    expect(describeNetworkError(dns, "https://x.dev", 5000)).toMatch(/DNS.*ENOTFOUND/);
     const cert = new Error("net::ERR_CERT_AUTHORITY_INVALID");
-    expect(describeNetworkError(cert, "https://x.dev", 5000)).toMatch(/ERR_CERT_AUTHORITY_INVALID.*certificat/);
+    expect(describeNetworkError(cert, "https://x.dev", 5000)).toMatch(/certificat.*ERR_CERT_AUTHORITY_INVALID/);
   });
 });
 
