@@ -189,7 +189,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "removeEventFromCombat": {
       // 506.4 : la créature de l'événement (sinon la source) n'est plus attaquante ni bloqueuse ; un attaquant qu'elle bloquait reste bloqué.
-      const id = ability?.eventCardId ?? ability?.sourceId ?? source.instanceId;
+      const id = (effect.soi ? undefined : ability?.eventCardId) ?? ability?.sourceId ?? source.instanceId;
       const c = g.cards[id];
       if (!c || c.zone !== "battlefield" || !g.combat) break;
       removeAttacker(g.combat, c.instanceId);

@@ -245,7 +245,7 @@ export function flushTriggers(g: GameState): boolean {
         });
         [...own, ...given].forEach(({ trigger, index, grantedText }) => {
           if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;
-          if (!!lostControl !== (trigger.condition.on === "lostControl")) return;
+          if (trigger.condition.on !== "controlePris" && !!lostControl !== (trigger.condition.on === "lostControl")) return;
           if (soiSeul && !(trigger.condition.on === "evenement" && "soi" in trigger.condition.quoi && trigger.condition.quoi.soi)) return;
           if (sacrificedSelf && !(trigger.condition.on === "sacrificed" && trigger.condition.self)) return;
           // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
@@ -536,7 +536,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = ev.blockerId;
     } else if (ev.type === "targeted") {
       // Garde : « counter that spell or ability » ; conditions en pièces (« Whenever a creature becomes the target… ») : « that creature » est le permanent visé.
-      instance.ability.eventCardId = trigger.condition.filter && !/\bthat (?:spell|ability)\b/i.test(trigger.text) ? ev.cardId : ev.spellId;
+      // Fractured Loyalty : « that spell or ability's controller gains control of that creature » : le permanent visé, même si le sort est nommé.
+      instance.ability.eventCardId = trigger.condition.filter && (!/\bthat (?:spell|ability)\b/i.test(trigger.text) || /\bcontrol of that (?:creature|permanent)\b/i.test(trigger.text)) ? ev.cardId : ev.spellId;
     } else if (ev.type === "tapped" || ev.type === "blocks") {
       // « When enchanted land becomes tapped, destroy it », « Whenever a creature you control blocks » : le permanent de l'événement.
       instance.ability.eventCardId = ev.cardId;

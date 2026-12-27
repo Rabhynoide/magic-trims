@@ -292,7 +292,7 @@ export function conditionMatches(
         if (ids.length !== 1 || g.cards[ids[0]!]?.controllerId !== source.controllerId) return false;
       }
       if (c.yourPlaneswalkers && !Object.keys(event.attackers).some((id) => { const pw = g.combat?.attackTargets?.[id]; return !!pw && g.cards[pw]?.controllerId === source.controllerId && /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[pw]!)); })) return false;
-      if (c.attackersWith && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
+      if (c.attackersWith && Object.keys(event.attackers).filter((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId)).length < (c.min ?? 1)) return false;
       if (c.perOpponentDefender && !Object.values(event.attackers).some((d) => whoseMatches(g, "opponent", source.controllerId, d))) return false;
       const attackers = Object.entries(event.attackers).filter(([id]) => !c.playerOnly || !g.combat?.attackTargets?.[id]).map(([, d]) => d).filter((d) => c.defender === "initiative" ? !!g.initiative && d === g.initiative : c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
@@ -321,6 +321,10 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "controlChanged":
       if (c.on === "lostControl") return event.cardId === source.instanceId && event.previousControllerId !== undefined && event.previousControllerId === source.controllerId;
+      if (c.on === "controlePris") {
+        const pris = g.cards[event.cardId];
+        return event.previousControllerId === source.controllerId && !!pris && whoseMatches(g, "opponent", source.controllerId, event.controllerId) && matchesPermanent(g, pris, c.filtre, source.controllerId);
+      }
       return c.on === "controlledByNonOwner" && event.cardId === source.instanceId && g.cards[source.instanceId]?.ownerId !== event.controllerId;
     case "exploits":
       // Colonel Autumn : « Whenever a creature you control exploits a creature ».

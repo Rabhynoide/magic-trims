@@ -332,7 +332,7 @@ describe("Azusa : cartes simples", () => {
     g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2" }] });
     const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.sourceId === bear);
-    expect(trigger?.ability?.text).toBe("Whenever ~ becomes tapped, it deals damage equal to its power to up to one target creature.");
+    expect(trigger?.ability?.text).toBe("Whenever this permanent becomes tapped, it deals damage equal to its power to up to one target creature.");
     g = act(g, "p1", { type: "chooseTargets", cardId: trigger!.instanceId, targets: [{ kind: "card", id: foe }] });
     g = resolveAll(g);
     expect(g.cards[foe]!.damage).toBe(3);

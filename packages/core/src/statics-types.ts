@@ -1079,6 +1079,10 @@ export type ConditionTour =
   /** « you have more life than an opponent », « you have more cards in hand than each opponent », « you have the most life or are tied for most life ». */
   | { kind: "plusQue"; stat: "life" | "hand"; que: "opponent" | "eachOpponent" | "tied" }
   /** Nether Spirit : seule carte de créature du cimetière ; Ashen Ghoul : N cartes de créature ou plus au-dessus d'elle. */
+  /** Wild Dogs, Sokenzan Renegade, Wild Mammoth : « a player has more life than each other player » (un seul joueur en tête). */
+  | { kind: "enTete"; de: "vie" | "main" | PermanentFilter }
+  /** Might Makes Right : « you control each creature on the battlefield with the greatest power ». */
+  | { kind: "plusFortes" }
   | { kind: "cimetiereSource"; seule?: true; auDessus?: number }
   /** « ~ is renowned », « ~ isn't suspected », « ~ dealt damage to an opponent this turn », « ~ isn't a creature ». */
   | { kind: "etatSource"; etat: "renowned" | "suspected" | "blesseAdversaire" | "creature" }

@@ -372,6 +372,8 @@ type TriggerConditionBase =
   | { on: "playerLost"; whose: Whose }
   /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
   | { on: "lostControl" }
+  /** Zidane, Tantalus Thief : « an opponent gains control of a permanent from you » (regarde en arrière, 603.10a : vaut aussi pour la source elle-même). */
+  | { on: "controlePris"; filtre: PermanentFilter }
   /** « When ~ exploits a creature ». */
   | { on: "exploits"; /** Colonel Autumn : « a creature you control exploits a creature ». */ yours?: boolean }
   /** Épuiser (701.43) : la créature elle-même (`self`) ou une créature d'un joueur (« Whenever you exert a creature »). */

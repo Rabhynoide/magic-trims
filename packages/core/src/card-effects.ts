@@ -116,6 +116,8 @@ function durationLabel(g: GameState, d: EffectDuration, sourceName?: string): st
       return "jusqu'à la fin du combat";
     case "untilTurnOf":
       return `jusqu'au début du prochain tour de ${g.players[d.playerId]?.name ?? "ce joueur"}`;
+    case "finDuTourDe":
+      return `jusqu'à la fin du prochain tour de ${g.players[d.playerId]?.name ?? "ce joueur"}`;
     case "source":
       return `tant que ${sourceName ?? "la source"} reste attachée`;
     case "sourceOnBattlefield":

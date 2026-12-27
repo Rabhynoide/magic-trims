@@ -221,6 +221,8 @@ export type EffectDuration =
   | { type: "sourceOnBattlefield" }
   /** Jusqu'au début du prochain tour de ce joueur (« until your next turn »). */
   | { type: "untilTurnOf"; playerId: PlayerId }
+  /** « Until the end of your next turn » (Treasure Nabber) : jusqu'au nettoyage du premier tour de ce joueur après le tour `apres` (514.2). */
+  | { type: "finDuTourDe"; playerId: PlayerId; apres: number }
   /** « For as long as you control ~ » (Kellogg, 611.2b) : tant que la source est sur le champ de bataille sous le contrôle de ce joueur. */
   | { type: "sourceControlled"; playerId: PlayerId }
   /** « For as long as it has a flood counter on it » (Aquitect's Will) : tant que l'objet touché porte un marqueur de ce genre (611.2b). */

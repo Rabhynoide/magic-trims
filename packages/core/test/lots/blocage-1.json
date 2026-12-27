@@ -1,7 +1,7 @@
 {
  "lot": "blocage-1",
  "titre": "Bloque ou devient bloquée",
- "moteur": 265,
+ "moteur": 268,
  "cartes": [
   {
    "carte": {
@@ -6100,10 +6100,9 @@
         "effects": [
          {
           "type": "delayedObject",
-          "text": "Gain control of that creature",
+          "text": "Gain control of ~",
           "step": "endCombat",
-          "of": "event",
-          "porteur": true
+          "of": "event"
          }
         ],
         "unknown": []
@@ -6956,15 +6955,7 @@
         "effects": [
          {
           "type": "takeControl",
-          "filter": {
-           "types": [
-            "creature"
-           ],
-           "notTypes": [],
-           "objets": [
-            "event"
-           ]
-          },
+          "sur": "event",
           "duration": "whileControlSource"
          }
         ],

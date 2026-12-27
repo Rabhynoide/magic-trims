@@ -126,10 +126,27 @@ export function devotionBonus(g: GameState, playerId: PlayerId): number {
 export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
   if (card.faceDown || card.zone !== "battlefield") return [];
   const raw = rawStaticsOf(g, card);
+  const donnes = statiquesDonnes(g, card);
   // Sans statique imprimé, rien à perdre : pas besoin de chercher qui retire des capacités (coûteux hors d'une portée).
-  if (raw.length === 0 || lostPrintedAbilities(g, card)) return [];
-  return raw;
+  if (raw.length === 0 || lostPrintedAbilities(g, card)) return donnes;
+  return donnes.length > 0 ? [...raw, ...donnes] : raw;
 }
+
+/**
+ * Les statiques donnés entre guillemets par un effet (613.1f) : « creatures you control gain "This creature can't be blocked by more than one
+ * creature" until end of turn » (Full Steam Ahead, Garruk). Un effet « loses all abilities » plus récent les retire aussi (613.7).
+ */
+function statiquesDonnes(g: GameState, card: CardInstance): StaticAbility[] {
+  let out = AUCUN;
+  for (const e of g.continuousEffects ?? []) {
+    if (e.mod.kind !== "ability" || !e.affected.includes(card.instanceId)) continue;
+    const lus = parseStatics(e.mod.text, "~");
+    if (lus.length === 0 || g.continuousEffects!.some((x) => x.mod.kind === "loseAllAbilities" && x.timestamp > e.timestamp && x.affected.includes(card.instanceId))) continue;
+    out = [...out, ...lus];
+  }
+  return out;
+}
+const AUCUN: StaticAbility[] = [];
 
 
 /**
@@ -138,18 +155,17 @@ export function staticsOf(g: GameState, card: CardInstance): StaticAbility[] {
  */
 export function staticsOfKind<K extends StaticAbility["kind"]>(g: GameState, card: CardInstance, kind: K): Extract<StaticAbility, { kind: K }>[] {
   if (card.faceDown || card.zone !== "battlefield") return [];
-  const raw = rawStaticsOf(g, card);
-  if (!raw.some((s) => s.kind === kind)) return [];
+  if (!aStatiqueImprime(g, card, kind)) return [];
   return staticsOf(g, card).filter((s): s is Extract<StaticAbility, { kind: K }> => s.kind === kind);
 }
 
 
 /**
- * Ce permanent a-t-il un statique imprimé de l'une de ces sortes ? Tri rapide avant `staticsOf` dans une boucle sur le champ de
+ * Ce permanent a-t-il un statique (imprimé, ou donné par un effet) de l'une de ces sortes ? Tri rapide avant `staticsOf` dans une boucle sur le champ de
  * bataille : hors d'une portée, `staticsOf` relit tout le champ de bataille pour chaque permanent (mille jetons : #848).
  */
 export function aStatiqueImprime(g: GameState, card: CardInstance, ...kinds: StaticAbility["kind"][]): boolean {
-  return rawStaticsOf(g, card).some((s) => kinds.includes(s.kind));
+  return rawStaticsOf(g, card).some((s) => kinds.includes(s.kind)) || statiquesDonnes(g, card).some((s) => kinds.includes(s.kind));
 }
 
 

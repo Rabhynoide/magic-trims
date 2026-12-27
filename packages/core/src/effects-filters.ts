@@ -297,6 +297,13 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   // Seuil variable (« with mana value less than or equal to that spell's mana value ») : la quantité est lue par la brique commune,
   // dans la casse d'origine (« the number of Islands you control » : sous-type).
+  // The Trickster-God's Heist : « nonbasic, noncreature permanent ».
+  if (/^nonbasic, /i.test(text.trim())) {
+    const reste = parsePermanentFilter(text.trim().replace(/^nonbasic, /i, ""));
+    return reste && { ...reste, notTypes: [...reste.notTypes, "basic"] };
+  }
+  // Skyfire Kirin : « creature with that spell's mana value » = « with mana value equal to that spell's mana value ».
+  if (/ with that spell's mana value$/i.test(text.trim())) return parsePermanentFilter(text.trim().replace(/ with that spell's mana value$/i, " with mana value equal to that spell's mana value"));
   const seuil = / with (?:mana value|power|toughness) (?:less|greater|equal) .+$/.exec(t);
   const brut = text.trim();
   const seuilLu = seuil && brut.toLowerCase().startsWith(t) ? thresholdOf(brut.slice(seuil.index + 1), seuil[0].slice(1)) : null;
