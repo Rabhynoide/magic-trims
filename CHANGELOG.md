@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- À cinq joueurs, les quatre adversaires sont sur une seule rangée : leurs cartes, avant cachées ou coupées sur un écran d'ordinateur portable, se voient presque toutes (PR 1039)
+- Éditeur de deck de Campagne : quand on change la recherche, les cartes de la recherche précédente ne restent plus dans la liste (PR 1039).
 - **Deck Witherbloom, the Balancer** : 11 cartes gérées à 100 % (Chatterfang et ses Écureuils en plus, Biorhythm, Wrap in Vigor, Verdant Command, Life // Death, Breach the Multiverse, In Garruk's Wake, Fanatic of Rhonas, Sinkhole Surveyor, Witherbloom), +22 cartes Commander gérées. Moteur 272 (PR 1038).
 - Au salon, « Je suis prêt » et « Lancer la partie » restent toujours à l'écran, même en petite fenêtre ou en Archenemy (PR 1037)
 - Géant à deux têtes : clique sur « voir la main » de ton coéquipier (le salon l'annonçait, mais rien ne le permettait) ; les équipes gardent leur numéro du salon et le tour partagé indique « À toi et … » (PR 1036)
