@@ -44,6 +44,9 @@ async function fauxServeur(app: ElectronApplication): Promise<() => Promise<{ na
       const cards = r.query.includes("is:commander") ? cartes.slice(0, 1) : cartes;
       return { cards, total: cards.length, more: false };
     });
+    // Cartes de la collection de l'éditeur (face avant en minuscules, sans édition).
+    ipcMain.removeHandler("cards:resolve");
+    ipcMain.handle("cards:resolve", (_e, lignes: string[]) => lignes.map((l) => cartes.find((c) => `1 ${c.name}`.toLowerCase() === l.toLowerCase()) ?? null));
     ipcMain.removeHandler("cards:localize");
     ipcMain.handle("cards:localize", (_e, demandees: { id: string }[]) => Object.fromEntries(demandees.map((c) => [c.id, null])));
   }, { cartes: CARTES, collection: COLLECTION });
@@ -66,10 +69,10 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   await page.getByTestId("recherche-texte").fill("marwyn");
   await resultat(page, "Marwyn, the Nurturer").click();
   // Autres cartes : Elvish Mystic n'est pas possédée, elle est masquée puis refusée.
-  await page.getByTestId("recherche-texte").fill("elf");
+  await page.getByTestId("recherche-texte").fill("elv");
   await expect(resultat(page, "Llanowar Elves")).toBeVisible();
   await expect(resultat(page, "Elvish Mystic")).toHaveCount(0);
-  await expect(page.getByTestId("recherche-etat")).toContainText("hors collection masquée");
+  await expect(page.getByTestId("recherche-etat")).toContainText("1 carte de ta collection");
   await page.getByTestId("recherche-collection").uncheck();
   await expect(resultat(page, "Elvish Mystic").getByTestId("carte-absente")).toBeVisible();
   await resultat(page, "Elvish Mystic").click();
@@ -77,6 +80,7 @@ test("deck de Campagne : recherche limitée à la collection, carte absente refu
   await page.getByTestId("recherche-collection").check();
 
   await resultat(page, "Llanowar Elves").click();
+  await page.getByTestId("recherche-texte").fill("forest");
   await resultat(page, "Forest").click();
   await page.getByTestId("nom-deck").fill("Elfes de campagne");
   await page.screenshot({ path: "e2e-captures/campagne-editeur.png" });
