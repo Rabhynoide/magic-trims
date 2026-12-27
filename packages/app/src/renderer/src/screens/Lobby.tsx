@@ -29,6 +29,7 @@ import { supportOf } from "../cards";
 import { localizer } from "../localization";
 import { session, useSession } from "../session";
 import { storage, type SavedDeck } from "../storage";
+import { ChampNombre } from "../components/ChampNombre";
 import { useEtatSalon } from "../campagne/useCampagne";
 import { DeckImport } from "./DeckImport";
 import { SchemePicker } from "../components/SchemePicker";
@@ -262,7 +263,7 @@ export function Lobby() {
   return (
     <div className="lobby">
       <header className="lobby-header">
-        <h1>Salon</h1>
+        <h1>{campagne ? "Salon de Campagne" : "Salon"}</h1>
         <span>
           <BugReportButton />
           <button
@@ -525,15 +526,13 @@ export function Lobby() {
 
           <label className="field">
             Points de vie de départ
-            <input
-              type="number"
+            <ChampNombre
+              valeur={startingLife}
               min={1}
               max={999}
-              value={startingLife}
               disabled={!s.isHost}
-              onChange={(e) =>
-                configure({ settings: { ...config.settings, startingLife: Number(e.target.value) || 1 } })
-              }
+              testid="points-de-vie"
+              onValider={(v) => configure({ settings: { ...config.settings, startingLife: v } })}
             />
           </label>
 
@@ -559,6 +558,8 @@ export function Lobby() {
             )}
           </label>
 
+          {/* Campagne : le serveur impose des decks légaux, choisis par chacun ; ces deux réglages n'y auraient aucun effet. */}
+          {!campagne && (
           <label className="field">
             Decks
             <select
@@ -579,6 +580,7 @@ export function Lobby() {
               ))}
             </select>
           </label>
+          )}
           {random && (
             <div className="random-decks" data-testid="tirage-decks">
               <label className="field">
@@ -647,6 +649,7 @@ export function Lobby() {
             </span>
           </label>
 
+          {!campagne && (
           <label className="check">
             <input
               type="checkbox"
@@ -656,6 +659,7 @@ export function Lobby() {
             />
             Autoriser les decks non légaux pour ce mode
           </label>
+          )}
 
           <label className="check">
             <input

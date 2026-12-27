@@ -85,6 +85,15 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
     await page.reload();
     await page.getByTestId("campagne-parties").click();
     await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
+    // Réglages sans effet en Campagne : absents. Points de vie : la saisie n'est pas remplacée par la réponse du serveur.
+    await expect(page.getByRole("heading", { name: "Salon de Campagne" })).toBeVisible();
+    await expect(page.getByText("Autoriser les decks non légaux")).toHaveCount(0);
+    await expect(page.getByTestId("choix-decks-table")).toHaveCount(0);
+    const vie = page.getByTestId("points-de-vie");
+    await vie.fill("");
+    await vie.pressSequentially("30", { delay: 60 });
+    await vie.press("Enter");
+    await expect(vie).toHaveValue("30");
     await page.getByRole("button", { name: "Choisir un deck" }).click();
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
     await expect(page.locator(".chosen-deck")).toContainText("Deck d'Alice");
