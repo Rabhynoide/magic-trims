@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { characteristics } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
+import blocage from "./lots/blocage-1.json" with { type: "json" };
 import lot from "./lots/prises-de-controle-1.json" with { type: "json" };
 import { applyAction, type GameAction } from "./preparation.js";
 
@@ -16,7 +17,7 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
 }
 
 function real(name: string): CardData {
-  const c = (lot as unknown as { cartes: { carte: CardData }[] }).cartes.find((x) => x.carte.name === name);
+  const c = [lot, blocage].flatMap((l) => (l as unknown as { cartes: { carte: CardData }[] }).cartes).find((x) => x.carte.name === name);
   if (!c) throw new Error(`Carte absente : ${name}`);
   return c.carte;
 }
@@ -260,6 +261,18 @@ describe("pour combien de temps", () => {
     expect(chef(g, caillou)).toBe("p2");
     g = endTurn(g, "p2");
     expect(chef(g, caillou)).toBe("p1");
+  });
+
+  it("Tolarian Entrancer : le bloqueur change de contrôleur à la fin du combat, pour de bon", () => {
+    let [g, sirene] = poser(depart(), "p1", { ...real("Tolarian Entrancer"), power: "1", toughness: "5" });
+    let mur: string;
+    [g, mur] = poser(g, "p2", creature("Mur"));
+    g = advanceUntil(attaque(g, "p1", [sirene], "p2"), (s) => s.turn.step === "declareBlockers");
+    g = resoudre(act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: mur, attackerId: sirene }] }));
+    expect(chef(g, mur)).toBe("p2");
+    g = resoudre(advanceUntil(g, (s) => s.turn.step === "endCombat" || s.turn.step === "main2"));
+    expect(chef(g, mur)).toBe("p1");
+    expect(chef(endTurn(resoudre(g), "p1"), mur)).toBe("p1");
   });
 
   it("Ray of Command : la créature est engagée quand tu en perds le contrôle", () => {

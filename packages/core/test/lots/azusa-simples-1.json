@@ -1,7 +1,7 @@
 {
  "lot": "azusa-simples-1",
  "titre": "Azusa, cartes simples (#51, #68, #87)",
- "moteur": 217,
+ "moteur": 268,
  "cartes": [
   {
    "carte": {
@@ -410,18 +410,16 @@
        "untap": true
       },
       {
-       "type": "pumpTarget",
-       "target": 0,
-       "power": 0,
-       "toughness": 0,
-       "keywords": [
-        "haste"
-       ]
-      },
-      {
-       "type": "grantTrigger",
-       "target": 0,
-       "text": "Whenever ~ deals combat damage to a player or battle, create a Treasure token."
+       "type": "devientEnPlus",
+       "forme": {
+        "abilities": [
+         "Whenever this permanent deals combat damage to a player or battle, create a Treasure token."
+        ],
+        "keywords": [
+         "haste"
+        ]
+       },
+       "target": 0
       }
      ],
      "unknown": []
@@ -599,19 +597,17 @@
           "untap": true
          },
          {
-          "type": "pumpTarget",
-          "target": 0,
-          "power": 0,
-          "toughness": 0,
-          "keywords": [
-           "trample",
-           "haste"
-          ]
-         },
-         {
-          "type": "grantTrigger",
-          "target": 0,
-          "text": "Whenever ~ deals combat damage to a player, create that many tapped Treasure tokens."
+          "type": "devientEnPlus",
+          "forme": {
+           "abilities": [
+            "Whenever this permanent deals combat damage to a player, create that many tapped Treasure tokens."
+           ],
+           "keywords": [
+            "trample",
+            "haste"
+           ]
+          },
+          "target": 0
          }
         ],
         "unknown": []
@@ -1019,19 +1015,17 @@
        "target": 0
       },
       {
-       "type": "pumpTarget",
-       "target": 0,
-       "power": 0,
-       "toughness": 0,
-       "keywords": [
-        "reach",
-        "hexproof"
-       ]
-      },
-      {
-       "type": "grantTrigger",
-       "target": 0,
-       "text": "Whenever ~ becomes tapped, it deals damage equal to its power to up to one target creature."
+       "type": "devientEnPlus",
+       "forme": {
+        "abilities": [
+         "Whenever this permanent becomes tapped, it deals damage equal to its power to up to one target creature."
+        ],
+        "keywords": [
+         "reach",
+         "hexproof"
+        ]
+       },
+       "target": 0
       }
      ],
      "unknown": []
