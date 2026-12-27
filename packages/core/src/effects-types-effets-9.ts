@@ -24,6 +24,8 @@ export interface BrancheCarte {
   motsCles?: string[];
   /** Kinship : « shares a creature type with ~ » ; `event` : avec la créature de l'événement (Heirloom Blade). */
   typeCreature?: "self" | "event";
+  /** Kasmina, Enigma Sage : « that shares a color with this planeswalker » (105.4 : au moins une couleur en commun) ; `event` : avec l'objet de l'événement. */
+  couleurCommune?: "self" | "event";
   /** « shares a card type with that permanent » (Amareth). */
   typeCarte?: "event";
   /** « a card named X » (ou « X or Y ») ; « ~ » : le nom de la source. `sansNom` : « not named ~ ». */

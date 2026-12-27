@@ -355,6 +355,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         playerId: caster.id,
         turn: g.turn.number,
         castTypes: effect.types,
+        ...(effect.fromHand ? { castFromHand: true } : {}),
         ...(effect.once ? {} : { repeat: true }),
       });
       log(g, null, `${caster.name} : ${effect.text.replace(/\.$/, "")} (ce tour, ${sourceName}).`);

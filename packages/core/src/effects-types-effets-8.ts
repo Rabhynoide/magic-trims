@@ -184,7 +184,7 @@ export type EffectPart8 =
    */
   | { type: "exileFromHandTime"; nonland?: boolean; who: "you" | { target: number }; gainSuspend?: boolean }
   /** Pistus Strike, Fynn : « Its controller gets a poison counter », « that player gets two poison counters ». */
-  | { type: "poison"; who: Who; count: number }
+  | { type: "poison"; who: Who; count: number; /** Vraska, Betrayal's Sting : « if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference » : complète jusqu'à ce total. */ jusqua?: number }
   /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
   | { type: "monarchIfDies"; target: number; ifCommander: boolean }
   /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
@@ -258,7 +258,7 @@ export type EffectPart8 =
   | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
   /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
-  | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean }
+  | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean; /** Narset Transcendent : « from your hand » : seulement un sort lancé depuis la main. */ fromHand?: boolean }
   /** « ~ deals 2 damage to each creature target player controls. » */
   /** Cible planeswalker (Flame Wave : « each creature that player or that planeswalker's controller controls ») : les créatures de son contrôleur. `filter` : « each nonartifact creature » (Seismic Wave). */
   | { type: "damageCreaturesOf"; target: number; amount: Amount; filter?: PermanentFilter }

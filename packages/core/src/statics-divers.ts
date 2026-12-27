@@ -61,6 +61,14 @@ export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): num
 }
 
 
+/** Carth the Lion : les marqueurs de loyauté que le joueur met en plus en activant une capacité de loyauté (coût supplémentaire « [+1] », 606.4 et 118.8). */
+export function loyaltyExtraCost(g: GameState, playerId: PlayerId): number {
+  return battlefield(g)
+    .filter((o) => o.controllerId === playerId)
+    .reduce((n, o) => n + staticsOfKind(g, o, "loyaltyExtraCost").reduce((k, s) => k + (s.kind === "loyaltyExtraCost" ? s.amount : 0), 0), 0);
+}
+
+
 /** The Wandering Emperor, emblème de Teferi, Temporal Archmage : ce planeswalker peut activer ses capacités de loyauté à la vitesse d'un éphémère (et au tour de n'importe quel joueur pour l'emblème). */
 export function loyaltyAtInstantSpeed(g: GameState, card: CardInstance): boolean {
   if (staticsOfKind(g, card, "loyaltyAtInstant").some((s) => s.kind === "loyaltyAtInstant" && s.ifEntered && card.enteredTurn === g.turn.number)) return true;

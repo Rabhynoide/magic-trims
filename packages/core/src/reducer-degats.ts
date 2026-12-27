@@ -432,7 +432,7 @@ export function createLandTokens(g: GameState, owner: PlayerState, name: string,
 }
 
 
-export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
+export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
   n = tokenCount(g, owner.id, n, { artifact: !!def || name !== "Shard", name });
   if (n <= 0) return;
   if (createReplacedTokens(g, owner, n, tapped, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${name}` })) return;
@@ -479,7 +479,7 @@ export function createIncubators(g: GameState, owner: PlayerState, counters: num
 }
 
 /** Les jetons prédéfinis eux-mêmes, une fois leur nombre fixé (doublements et remplacements déjà appliqués). */
-function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
+function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
   const id = `token:${name}`;
   g.cardData[id] ??= {
     id,
@@ -487,7 +487,7 @@ function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: num
     name,
     manaCost: "",
     manaValue: 0,
-    typeLine: def ? `Token ${def.snow ? "Snow " : ""}Artifact` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
+    typeLine: def ? `Token ${def.legendary ? "Legendary " : ""}${def.snow ? "Snow " : ""}Artifact${def.subtype ? ` — ${def.subtype}` : ""}` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
     oracleText: def?.oracleText ?? NAMED_TOKENS[name] ?? "",
     colors: [],
     colorIdentity: [],

@@ -413,7 +413,7 @@ export function flushTriggers(g: GameState): boolean {
         return;
       }
       if (d.step === "cast") {
-        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (!d.castTypes || d.castTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine))));
+        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (!d.castTypes || d.castTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine))) && (!d.castFromHand || !!g.cards[e.cardId]?.castFromHand));
         const src = delayedSource(g, d);
         const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
         if (casts.length === 0) return;

@@ -186,6 +186,8 @@ export type StaticAbility =
   | { kind: "searchHijack" }
   /** Mindlock Orb, Stranglehold : « Players / Your opponents can't search libraries. » */
   | { kind: "cantSearch"; who: "all" | "opponents" }
+  /** Ashiok, Dream Render : « Spells and abilities your opponents control can't cause their controller to search their library. » */
+  | { kind: "cantSearchCaused" }
   /** Aven Mindcensor : « If an opponent would search a library, that player searches the top four cards of that library instead » (701.23f). */
   | { kind: "searchOnlyTop"; count: number }
   /**
@@ -404,7 +406,7 @@ export type StaticAbility =
    * permanents qui correspondent à l'un des `filters` ; `player` : mots-clés donnés au contrôleur
    * (Shalai : « You, planeswalkers you control, and other creatures you control have hexproof. »).
    */
-  | { kind: "anthem"; /** Wonder : « As long as this card is in your graveyard and … » (ne fonctionne que depuis le cimetière de son propriétaire). */ fromGraveyard?: boolean; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition; /** Don Andres, the Renegade : « …, and is a Pirate in addition to its other types » (couche 4). */ addTypes?: string[] } & StatiqueEnPlus & { /** « The same is true for creature spells you control » (`permanent` : « permanent spells »). */ sortsAussi?: "creature" | "permanent" }
+  | { kind: "anthem"; /** Wonder : « As long as this card is in your graveyard and … » (ne fonctionne que depuis le cimetière de son propriétaire). */ fromGraveyard?: boolean; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; /** Kasmina, Enigma Sage : « has the loyalty abilities of ~ » : les capacités de loyauté de la source sont données (couche 6). */ loyautesDeSource?: true; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition; /** Don Andres, the Renegade : « …, and is a Pirate in addition to its other types » (couche 4). */ addTypes?: string[] } & StatiqueEnPlus & { /** « The same is true for creature spells you control » (`permanent` : « permanent spells »). */ sortsAussi?: "creature" | "permanent" }
   /** Krosan Beast, Mire Kavu : « ~ gets +7/+7 as long as there are seven or more cards in your graveyard », « ~ has first strike as long as it's attacking ». */
   /** Inquisitive Glimmer : « Unlock costs you pay cost {1} less. » (709.5e, réduction du générique). */
   | { kind: "unlockReduction"; amount: number }
@@ -720,6 +722,8 @@ export type StaticAbility =
   /** Oath of Teferi : « You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once » (606.3). */
   | { kind: "loyaltyTwice" }
   /** The Wandering Emperor (`ifEntered` : « as long as ~ entered this turn, you may activate her loyalty abilities any time you could cast an instant ») ; emblème de Teferi, Temporal Archmage (`all` : tous tes planeswalkers, au tour de n'importe quel joueur). */
+  /** Carth the Lion : « Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate » : marqueurs de loyauté mis en plus à chaque activation (606.4). */
+  | { kind: "loyaltyExtraCost"; amount: number }
   | { kind: "loyaltyAtInstant"; ifEntered?: boolean; all?: boolean; /** Teferi, Master of Time : seulement ce planeswalker, au tour de n'importe quel joueur. */ self?: boolean }
   /**
    * « No more than one creature can attack ~ each combat. » : les attaques se déclarent contre des

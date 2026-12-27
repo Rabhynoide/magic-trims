@@ -28,7 +28,7 @@ export function knownKeyword(k: string): boolean {
   return !!KEYWORD_HELP[k] || extraBlocksOf(k) > 0 || estRestriction(k) || /^(?:toxic|afterlife|annihilator|bushido) \d+$/.test(k);
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher", "Assist"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Compleated", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher", "Assist"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -449,6 +449,7 @@ const UNHANDLED_KEYWORD = "Mot-clé que le moteur n'applique pas encore.";
 const KEYWORD_TITLES: [RegExp, string][] = [
   [/^bargain\b/i, "Marchandage"],
   [/^devoid\b/i, "Dépourvu"],
+  [/^compleated\b/i, "Compléaté"],
   [/^convoke\b/i, "Convocation"],
   [/^improvise\b/i, "Improvisation"],
   [/^delve\b/i, "Fouille"],

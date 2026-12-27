@@ -275,6 +275,10 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     const scaled = times({ ...per, ofPlayer: index }, numeric[0]!.value as number);
     return scaled && numeric[0]!.set(scaled) ? read : null;
   }
+  // Nissa, Ascended Animist : « creatures you control get +1/+1 for each Forest you control and gain trample » = « … get +1/+1 and gain trample for each Forest you control ».
+  if ((m = /^(.+?) for each (.+?) and (gains?|has|have) ([a-z]+(?:, [a-z]+)*(?:,? and [a-z]+)?)$/i.exec(s)) && !/\bX\b/.test(s) && !countOf(`${m[2]!} and ${m[3]!} ${m[4]!}`) && countOf(m[2]!)) {
+    return parseFactoredQuantity(`${m[1]!} and ${m[3]!} ${m[4]!} for each ${m[2]!}`, inner);
+  }
   // Dark Salvation : « … for each Zombie that player controls » : les permanents du joueur désigné plus tôt (relié par `bindThatPlayer`).
   const thatPlayer = (m = /^(.+?) for each (.+?) that player controls$/i.exec(s)) && !/\bX\b/.test(s) ? [m[1]!, `${m[2]!} you control`] : null;
   if (thatPlayer) m = [s, thatPlayer[0], thatPlayer[1]] as unknown as RegExpExecArray;

@@ -885,6 +885,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "noCountersOn", types: m[1]!.split(/, or |, | or /).map((t) => t.toLowerCase().replace(/s$/, "")) };
   }
   if ((m = /^(players|your opponents) can't search libraries$/i.exec(l))) return { kind: "cantSearch", who: /^players/i.test(m[1]!) ? "all" : "opponents" };
+  if (/^spells and abilities your opponents control can't cause their controller to search their library$/i.test(l)) return { kind: "cantSearchCaused" };
   if (/^if an opponent would search a library, that player searches the top four cards of that library instead$/i.test(l)) return { kind: "searchOnlyTop", count: 4 };
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
@@ -1239,6 +1240,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^no more than (one|two|three|four|five) creatures? can attack you each combat$/i.exec(l))) return { kind: "maxAttacksYou", count: NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1 };
   if (/^you may choose not to untap ~ during your untap step$/i.test(l)) return { kind: "mayStayTapped" };
   if (/^you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once$/i.test(l)) return { kind: "loyaltyTwice" };
+  if ((m = /^planeswalkers' loyalty abilities you activate cost an additional \[\+(\d+)\] to activate$/i.exec(l))) return { kind: "loyaltyExtraCost", amount: parseInt(m[1]!, 10) };
   if (/^as long as ~ entered this turn, you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", ifEntered: true };
   if (/^you may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", all: true };
   // Teferi, Master of Time : « You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant. »

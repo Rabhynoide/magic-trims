@@ -270,7 +270,7 @@ export function emitAttache(g: GameState, card: CardInstance): void {
 
 export function emit(g: GameState, event: TriggerEvent): void {
   // « Players can't search libraries » : aucune recherche n'a eu lieu.
-  if (event.type === "searched" && !fouillable(g, event.playerId, event.playerId)) return;
+  if (event.type === "searched" && !fouillable(g, event.playerId, event.playerId, null)) return;
   if ((event.type === "lifeGain" || event.type === "lifeLoss") && event.amount > 0 && g.players[event.playerId]) {
     const p = g.players[event.playerId]!;
     const seen = p.lifeEvents?.turn === g.turn.number ? p.lifeEvents : { turn: g.turn.number, gains: 0, losses: 0 };

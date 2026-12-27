@@ -127,6 +127,7 @@ export function filtreCarte(text: string, x: Amount = "X"): FiltreCarte | null {
       else if (/^that could enchant that creature$/i.test(suite)) plus.peutEnchanter = "event";
       else if (/^that shares a creature type with (?:~|this creature)$/i.test(suite)) plus.typeCreature = "self";
       else if (/^that shares a creature type with (?:it|that creature)$/i.test(suite)) plus.typeCreature = "event";
+      else if (/^that shares a color with (?:~|this (?:creature|planeswalker|permanent|artifact|enchantment))$/i.test(suite)) plus.couleurCommune = "self";
       else if (/^of the chosen type$/i.test(suite)) plus.typeChoisi = true;
       else if ((k = new RegExp(`^with (${MOT_CLE}(?:, ${MOT_CLE})*(?:,? or ${MOT_CLE})?)$`, "i").exec(suite))) plus.motsCles = k[1]!.split(/,? or |, /);
       else return null;

@@ -114,6 +114,8 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if ((m = /^the (power|toughness) of the creature that died$/i.exec(t))) return { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: "event" } };
   // Jaws of Defeat : « Whenever a creature you control enters, … equal to the difference between that creature's power and its toughness ».
   if (/^the difference between that creature's power and its toughness$/i.test(t) && lastTarget < 0) return { q: { objet: { ref: "event", value: "difference" } } };
+  // Nissa, Ascended Animist : « where X is Nissa's loyalty » = les marqueurs de loyauté de la source.
+  if (/^(?:~'s|this planeswalker's) loyalty$/i.test(t)) return { q: { counters: "loyalty" } };
   if (/^the number of opponents you have$/i.test(t)) return { q: { opponentsCount: true } };
   const plusDeTerrains = /^the number of (players|opponents) who control more lands than you$/i.exec(t);
   if (plusDeTerrains) return { q: { playersMoreLands: /^opp/i.test(plusDeTerrains[1]!) ? "opponents" : true } };

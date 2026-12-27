@@ -3,7 +3,7 @@ import { noterRevelees } from "./revelees.js";
 import type { Effect } from "../effects.js";
 import type { BrancheCarte, ConditionDessus, FiltreCarte, RefNom } from "../effects-types-effets-9.js";
 import type { BorneMv } from "../effects-types-quantites.js";
-import { addContinuousEffect } from "../layers.js";
+import { addContinuousEffect, characteristics } from "../layers.js";
 import { creatureTypesInGame } from "../reducer-effets.js";
 import { auraTarget, matchesPermanent } from "../effects.js";
 import { nameOf } from "../triggers-conditions.js";
@@ -86,6 +86,14 @@ function brancheConvient(c: EffectContext, x: CardInstance, b: BrancheCarte): bo
     const autreLigne = autre.zone !== "battlefield" && autre.lastKnown?.typeLine ? autre.lastKnown.typeLine : cardTypeLine(g, autre);
     if (b.typeCreature && !sharesCreatureType({ typeLine: ligne, oracleText: texte }, { typeLine: autreLigne, oracleText: texteDe(c, autre) })) return false;
     if (b.typeCarte && !TYPES_DE_CARTE.some((t) => new RegExp(`\\b${t}\\b`).test(ligne) && new RegExp(`\\b${t}\\b`).test(autreLigne))) return false;
+  }
+  if (b.couleurCommune) {
+    const autreId = b.couleurCommune === "self" ? (ability?.sourceId ?? source.instanceId) : ability?.eventCardId;
+    const autre = autreId ? g.cards[autreId] : undefined;
+    if (!autre) return false;
+    // 608.2h : un objet qui a quitté le champ de bataille est lu tel qu'il y était.
+    const sesCouleurs = autre.zone !== "battlefield" && autre.lastKnown?.colors ? autre.lastKnown.colors : characteristics(g, autre).colors;
+    if (!couleurs.some((k) => sesCouleurs.includes(k as never))) return false;
   }
   if (b.typeChoisi) {
     const type = c.state.top?.typeChoisi ?? source.chosenType ?? (ability ? g.cards[ability.sourceId]?.chosenType : undefined);
