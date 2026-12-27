@@ -94,5 +94,8 @@ export async function nouvellePartie(page: Page): Promise<void> {
   await page.getByTestId("nouvelle-partie").click();
 }
 
-/** Page « Decks » de la Partie libre. */
-export const ouvrirDecks = (page: Page) => page.getByTestId("onglet-decks").click();
+/** Page « Decks » de la Partie libre, en liste (l'affichage par défaut est en vignettes). */
+export async function ouvrirDecks(page: Page): Promise<void> {
+  await page.getByTestId("onglet-decks").click();
+  await page.getByTestId("vue-liste").click();
+}

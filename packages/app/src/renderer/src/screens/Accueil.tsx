@@ -180,9 +180,19 @@ export function Accueil() {
               />
             )}
             {page === "decks" && (
-              <div className="home">
-                <MesDecks community={community} deckSync={deckSync} decks={decks} setDecks={setDecks} />
-              </div>
+              <MesDecks
+                community={community}
+                deckSync={deckSync}
+                decks={decks}
+                setDecks={setDecks}
+                choisi={choisi}
+                onJouer={(d) => {
+                  choisir(d);
+                  setPage("accueil");
+                  setReglages(false);
+                  setPanneau(true);
+                }}
+              />
             )}
             {page === "historique" && (
               <div className="home">

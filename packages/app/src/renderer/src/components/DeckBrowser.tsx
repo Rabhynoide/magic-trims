@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   bracketTitle,
   cartesAbsentes,
@@ -21,11 +21,15 @@ import {
 } from "@magic-trims/core";
 import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
+import { localizer } from "../localization";
 import { ManaText } from "./ManaText";
 import { PreconTable } from "./PreconTable";
 import { loadPrecons } from "../precons";
 import { copyEnginePrompt, deckEntries, openEnginePromptIssue } from "../engine-prompt";
 import { DeckCardsModal } from "./DeckCardsModal";
+import { BarreDeck, GrilleDecks, VignettesPrecons, type Vignette } from "./DeckVignettes";
+import { normalize } from "./PreconTable";
+import { memoriserVueDecks, vueDecksMemorisee, type VueDecks } from "../espaces";
 import {
   DeckFilterBar,
   type DeckFacts,
@@ -125,9 +129,26 @@ interface Props {
    * ne se choisit pas, et ses cartes manquantes sont grisées quand on le regarde.
    */
   owned?: Set<string>;
+  /** Page « Decks » (hors salon) : titre, vignettes ou liste au choix, et barre du deck choisi. */
+  page?: PageDecks;
+}
+
+export interface PageDecks {
+  /** À côté du titre (état de la synchronisation, taille de la collection). */
+  entete?: ReactNode;
+  /** Sous les onglets (brouillon à reprendre, avertissements). */
+  alertes?: ReactNode;
+  creer: { testid: string; onClick(): void };
+  importer: { libelle: string; testid: string; onClick(): void };
+  /** « Jouer ce deck » : le choisir et ouvrir le panneau de jeu. */
+  onJouer(deck: SavedDeck): void;
+  /** Deck choisi à l'ouverture de la page. */
+  choisi: string | null;
 }
 
 export function DeckBrowser(props: Props) {
+  // Noms des commandants dans la langue des cartes (recherche des vignettes).
+  useSyncExternalStore(localizer.subscribe, () => localizer.version);
   /** Onglet choisi à la main ; sans choix, un nouveau joueur sans deck voit les préconstruits plutôt qu'une liste vide. */
   const [chosen, setCategory] = useState<DeckCategory | null>(null);
   const category: DeckCategory = chosen ?? (props.single || props.decks.length > 0 ? "imported" : "official");
@@ -149,6 +170,16 @@ export function DeckBrowser(props: Props) {
   const setAutoSort = sortBy("auto");
   /** Deck dont on regarde les cartes (clic sur son nom). */
   const [viewing, setViewing] = useState<{ deck: DeckLike; onSelect?: () => void } | null>(null);
+  const [vue, setVue] = useState<VueDecks>(vueDecksMemorisee);
+  const vignettes = Boolean(props.page) && vue === "vignettes";
+  const changerVue = (v: VueDecks) => {
+    setVue(v);
+    memoriserVueDecks(v);
+  };
+  /** Recherche (vignettes, et liste des préconstruits). */
+  const [recherche, setRecherche] = useState("");
+  /** Vignette choisie : ses actions sont dans la barre du bas. */
+  const [choisi, setChoisi] = useState<string | null>(props.page?.choisi ?? null);
   const categories = props.single ? [{ ...CATEGORIES[1]!, label: props.single.label, empty: props.single.empty }] : CATEGORIES;
   const current = categories.find((c) => c.id === category)!;
   const rows: { deck: DeckLike; subtitle?: string; actions?: ReactNode; onSelect?: () => void }[] =
@@ -209,8 +240,28 @@ export function DeckBrowser(props: Props) {
               ? `Decks partagés indisponibles : ${community.error ?? "erreur inconnue"}`
               : null;
 
-  return (
-    <div className="deck-browser">
+  const cartesVues = viewing && (
+        <DeckCardsModal
+          title={viewing.deck.name}
+          {...(props.owned ? { isMissing: (name: string) => !estPossedee(name, props.owned!) } : {})}
+          load={() =>
+            Promise.resolve({
+              commanders: viewing.deck.deck.commanders.map((c) => ({ support: c, quantity: 1, data: c })),
+              cards: viewing.deck.deck.cards.map((e) => ({ support: e.card, quantity: e.quantity, data: e.card })),
+            })
+          }
+          onClose={() => setViewing(null)}
+          {...(viewing.onSelect
+            ? {
+                onSelect: () => {
+                  viewing.onSelect!();
+                  setViewing(null);
+                },
+              }
+            : {})}
+        />
+      );
+  const onglets = (
       <div className="deck-tabs" role="tablist">
         {categories.map((c) => (
           <button
@@ -231,9 +282,9 @@ export function DeckBrowser(props: Props) {
           </button>
         )}
       </div>
-
-      <DeckFilterBar filters={filters} onChange={setFilters} />
-
+  );
+  const liste = (
+    <>
       {category === "official" ? (
         <PreconTable
           {...(props.currentMode ? { currentMode: props.currentMode } : {})}
@@ -245,6 +296,8 @@ export function DeckBrowser(props: Props) {
           sort={sort}
           onSort={(key) => sortBy(key)}
           filters={filters}
+          query={recherche}
+          onQuery={setRecherche}
         />
       ) : communityMessage ? (
         <p className="hint deck-empty">{communityMessage}</p>
@@ -301,33 +354,174 @@ export function DeckBrowser(props: Props) {
           </table>
         </div>
       )}
-      {viewing && (
-        <DeckCardsModal
-          title={viewing.deck.name}
-          {...(props.owned ? { isMissing: (name: string) => !estPossedee(name, props.owned!) } : {})}
-          load={() =>
-            Promise.resolve({
-              commanders: viewing.deck.deck.commanders.map((c) => ({ support: c, quantity: 1, data: c })),
-              cards: viewing.deck.deck.cards.map((e) => ({ support: e.card, quantity: e.quantity, data: e.card })),
-            })
-          }
-          onClose={() => setViewing(null)}
-          {...(viewing.onSelect
-            ? {
-                onSelect: () => {
-                  viewing.onSelect!();
-                  setViewing(null);
-                },
-              }
-            : {})}
-        />
-      )}
+    </>
+  );
+
+  if (!props.page) {
+    return (
+      <div className="deck-browser">
+        {onglets}
+        <DeckFilterBar filters={filters} onChange={setFilters} />
+        {liste}
+        {cartesVues}
+      </div>
+    );
+  }
+
+  const page = props.page;
+  // La tuile « Nouveau deck » remplace les boutons de l'en-tête quand elle est affichée.
+  const tuileCreation = vignettes && category === "imported" && !recherche && filters.colors.length + filters.brackets.length + filters.modes.length === 0;
+  const mots = normalize(recherche).split(/\s+/).filter(Boolean);
+  const cherches = sortedRows.filter((r) => {
+    const texte = normalize(`${r.deck.name} ${r.deck.deck.commanders.map((c) => `${c.name} ${localizer.card(c).localized?.name ?? ""}`).join(" ")} ${r.subtitle ?? ""}`);
+    return mots.every((m) => texte.includes(m));
+  });
+
+  return (
+    <div className={`deck-browser decks-page ${vignettes ? "en-vignettes" : "en-liste"}`} data-testid="page-decks">
+      <div className="decks-corps">
+        <div className="decks-tete">
+          <h1>Decks</h1>
+          {onglets}
+          {page.entete}
+          {!tuileCreation && (
+            <span className="decks-creation">
+              <button className="primary" data-testid={page.creer.testid} onClick={page.creer.onClick}>
+                Créer un deck
+              </button>
+              <button data-testid={page.importer.testid} onClick={page.importer.onClick}>
+                {page.importer.libelle}
+              </button>
+            </span>
+          )}
+          <div className="decks-vues" role="group" aria-label="Affichage">
+            {(["vignettes", "liste"] as const).map((v) => (
+              <button key={v} data-testid={`vue-${v}`} aria-pressed={vue === v} onClick={() => changerVue(v)}>
+                {v === "vignettes" ? "Vignettes" : "Liste"}
+              </button>
+            ))}
+          </div>
+        </div>
+        {page.alertes}
+        <div className="decks-filtres">
+          {vignettes && (
+            <>
+              <input type="search" className="decks-recherche" data-testid="recherche-decks" aria-label="Chercher un deck ou un commandant" placeholder="Chercher un deck, un commandant" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+              <select
+                aria-label="Trier les decks"
+                data-testid="tri-vignettes"
+                value={sort.key && sort.dir ? `${sort.key}:${sort.dir}` : ""}
+                onChange={(e) => {
+                  const [key, dir] = e.target.value.split(":") as [SortState["key"], SortDir];
+                  setSort(e.target.value ? { key, dir } : { key: null, dir: null });
+                }}
+              >
+                <option value="">Ordre d'origine</option>
+                <option value="name:asc">Nom (A → Z)</option>
+                <option value="name:desc">Nom (Z → A)</option>
+                <option value="auto:desc">Auto (le plus géré)</option>
+                <option value="auto:asc">Auto (le moins géré)</option>
+                <option value="bracket:asc">Tranche (croissante)</option>
+                <option value="bracket:desc">Tranche (décroissante)</option>
+              </select>
+            </>
+          )}
+          <DeckFilterBar filters={filters} onChange={setFilters} />
+        </div>
+
+        {!vignettes ? (
+          <section className="panel">{liste}</section>
+        ) : category === "official" ? (
+          <VignettesPrecons
+            query={recherche}
+            sort={sort}
+            autoSort={autoSort}
+            filters={filters}
+            choisi={choisi}
+            onChoisir={setChoisi}
+            onAdded={(deck) => props.onPrecon?.(deck)}
+            onJouer={page.onJouer}
+            actionLabel={props.preconLabel ?? "Ajouter à mes decks"}
+          />
+        ) : communityMessage ? (
+          <p className="hint deck-empty">{communityMessage}</p>
+        ) : (
+          grille(cherches, tuileCreation)
+        )}
+      </div>
+      {cartesVues}
     </div>
   );
+
+  function grille(lignes: typeof sortedRows, avecCreation: boolean) {
+    if (lignes.length === 0 && !avecCreation) {
+      return <p className="hint deck-empty">{rows.length === 0 ? current.empty : "Aucun deck ne correspond à la recherche ou aux filtres."}</p>;
+    }
+    const manquantes = new Map(lignes.map((r) => [r.deck.id, props.owned ? cartesAbsentes(r.deck.deck, props.owned) : []]));
+    const items: Vignette[] = lignes.map((r) => {
+      const absentes = manquantes.get(r.deck.id)!.length;
+      const percent = percents.get(r.deck.id) ?? null;
+      const note =
+        absentes > 0
+          ? `${absentes} carte${absentes > 1 ? "s" : ""} à obtenir`
+          : r.deck.deck.commanders.length === 0
+            ? "Sans commandant"
+            : deckFullySupported(r.deck.deck)
+              ? null
+              : percent === null
+                ? "Cartes inconnues"
+                : `${percent} % géré`;
+      return {
+        id: r.deck.id,
+        nom: r.deck.name,
+        cartes: r.deck.deck.commanders,
+        couleurs: facts.get(r.deck.id)!.colors,
+        mention: r.subtitle,
+        note,
+      };
+    });
+    const ligne = lignes.find((r) => r.deck.id === choisi) ?? lignes[0];
+    return (
+      <>
+        {lignes.length === 0 && <p className="hint">{current.empty}</p>}
+        <GrilleDecks items={items} choisi={ligne?.deck.id ?? null} onChoisir={setChoisi} creation={avecCreation ? page!.creer : undefined} importation={avecCreation ? page!.importer : undefined} />
+        {ligne && barre(ligne, manquantes.get(ligne.deck.id)!)}
+      </>
+    );
+  }
+
+  function barre(r: (typeof sortedRows)[number], absentes: string[]) {
+    const deck = r.deck.deck;
+    const complet = deckFullySupported(deck);
+    const jouable = absentes.length === 0 && isPlayable(deck);
+    const commandants = deck.commanders.map((c) => c.name).join(" & ");
+    const nombre = deck.commanders.length + deck.cards.reduce((n, c) => n + c.quantity, 0);
+    const legality = deckLegalityByMode(deck, MODES);
+    const mien = category === "imported" ? props.decks.find((d) => d.id === r.deck.id) : undefined;
+    return (
+      <BarreDeck
+        nom={r.deck.name}
+        cartes={deck.commanders}
+        mention={[r.subtitle, nombre !== 100 ? `${nombre} cartes` : null, absentes.length > 0 ? "pas encore jouable" : null].filter(Boolean).join(" · ")}
+        support={deckSupport(deck)}
+        bracket={deckBracket(deck)}
+        issues={(m) => legality[m] ?? []}
+        {...(complet
+          ? {}
+          : {
+              onPrompt: () => void copyEnginePrompt(r.deck.name, commandants, deckEntries(deck)),
+              onIssue: () => void openEnginePromptIssue(r.deck.name, commandants, deckEntries(deck)),
+            })}
+        onVoir={() => setViewing({ deck: r.deck })}
+        actions={r.actions}
+        {...(mien && jouable ? { onJouer: () => page!.onJouer(mien) } : {})}
+      />
+    );
+  }
 }
 
 /** Un deck en construction peut être enregistré sans commandant : il ne se joue pas encore. */
-const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckFullySupported(deck);
+export const isPlayable = (deck: ResolvedDeck) => deck.commanders.length > 0 && deckFullySupported(deck);
 
 function DeckRow(props: {
   deck: DeckLike;

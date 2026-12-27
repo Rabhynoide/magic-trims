@@ -9,7 +9,14 @@ import { DeckBrowser } from "../components/DeckBrowser";
 import type { Community } from "../community";
 
 /** Page « Decks » de la Partie libre : mes decks, préconstruits et decks partagés par le groupe. */
-export function MesDecks(props: { community: Community; deckSync: ReturnType<typeof useDeckSync>; decks: SavedDeck[]; setDecks(decks: SavedDeck[]): void }) {
+export function MesDecks(props: {
+  community: Community;
+  deckSync: ReturnType<typeof useDeckSync>;
+  decks: SavedDeck[];
+  setDecks(decks: SavedDeck[]): void;
+  choisi: string | null;
+  onJouer(deck: SavedDeck): void;
+}) {
   const { community, deckSync, decks, setDecks } = props;
   const [importing, setImporting] = useState(false);
   /** Éditeur ouvert : deck modifié (absent : nouveau deck), et modifications à reprendre. */
@@ -39,43 +46,41 @@ export function MesDecks(props: { community: Community; deckSync: ReturnType<typ
   };
 
   return (
-    <div className="home">
-        <section className="panel">
-          <div className="panel-title">
-            <h2>Mes decks</h2>
-            {deckSync.status !== "off" && (
-              <span className="hint" title={deckSync.error}>
-                {deckSync.status === "syncing" ? "Synchronisation…" : deckSync.status === "ok" ? "Synchronisés entre tes PC" : "Synchro impossible (copie locale conservée)"}
-              </span>
-            )}
-            <button className="primary" data-testid="creer-deck" onClick={() => setBuilding({})}>
-              Créer un deck
-            </button>
-            <button onClick={() => setImporting(true)}>Importer un deck</button>
-          </div>
-          {draft && (
-            <div className="issue issue-warning builder-draft" data-testid="brouillon-deck">
-              <span>Modifications non enregistrées : « {draft.name || "Deck sans nom"} ».</span>
-              <button
-                onClick={() => {
-                  const initial = decks.find((d) => d.id === draft.deckId);
-                  setBuilding({ draft, ...(initial ? { initial } : {}) });
-                }}
-              >
-                Reprendre
-              </button>
-              <button
-                className="link danger"
-                onClick={() => {
-                  storage.setBuilderDraft(null);
-                  setDraft(null);
-                }}
-              >
-                Oublier
-              </button>
-            </div>
-          )}
+    <>
           <DeckBrowser
+            page={{
+              choisi: props.choisi,
+              onJouer: props.onJouer,
+              creer: { testid: "creer-deck", onClick: () => setBuilding({}) },
+              importer: { libelle: "Importer un deck", testid: "importer-deck", onClick: () => setImporting(true) },
+              entete: deckSync.status !== "off" && (
+                <span className="hint" title={deckSync.error}>
+                  {deckSync.status === "syncing" ? "Synchronisation…" : deckSync.status === "ok" ? "Synchronisés entre tes PC" : "Synchro impossible (copie locale conservée)"}
+                </span>
+              ),
+              alertes: draft && (
+                <div className="issue issue-warning builder-draft" data-testid="brouillon-deck">
+                  <span>Modifications non enregistrées : « {draft.name || "Deck sans nom"} ».</span>
+                  <button
+                    onClick={() => {
+                      const initial = decks.find((d) => d.id === draft.deckId);
+                      setBuilding({ draft, ...(initial ? { initial } : {}) });
+                    }}
+                  >
+                    Reprendre
+                  </button>
+                  <button
+                    className="link danger"
+                    onClick={() => {
+                      storage.setBuilderDraft(null);
+                      setDraft(null);
+                    }}
+                  >
+                    Oublier
+                  </button>
+                </div>
+              ),
+            }}
             decks={decks}
             onPrecon={(deck) => {
               setDecks(storage.getDecks());
@@ -121,7 +126,6 @@ export function MesDecks(props: { community: Community; deckSync: ReturnType<typ
               </>
             )}
           />
-      </section>
 
       {importing && (
         <DeckImport
@@ -146,6 +150,6 @@ export function MesDecks(props: { community: Community; deckSync: ReturnType<typ
           }}
         />
       )}
-    </div>
+    </>
   );
 }
