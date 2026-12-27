@@ -494,14 +494,14 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
   for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).map((r) => r.replace(/^\d+\+ \| /, ""))) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
-    const parts = line.split(/,\s*/).map((p) => p.trim());
+    const parts = (parseWard(line) ? [line] : line.split(/,\s*/)).map((p) => p.trim());
     // « Lifelink, ward {2} » : une liste de mots-clés (avec un coût éventuel).
     const isKeywordLine = !spell && !line.includes(":") && parts.every((p) => parseWard(p) || (!p.includes(".") && /^[A-Za-z]+( [a-z]+)?( \{[^}]+\})*$/.test(p)));
     if (isKeywordLine) {
       for (const part of parts) {
         const ward = parseWard(part);
         if (ward) {
-          const cost = ward.waterbend ? `maîtrise de l'eau ${ward.mana}` : ward.blight ? `flétrir ${ward.blight}` : ward.evidence ? `rassembler des preuves ${ward.evidence}` : ward.mana ?? (ward.life ? `${ward.life} PV` : ward.permanent ? `sacrifier ${ward.permanent.count} × ${permanentLabel({ ...ward.permanent.filter, controller: undefined })}` : "défausser une carte");
+          const cost = ward.waterbend ? `maîtrise de l'eau ${ward.mana}` : ward.blight ? `flétrir ${ward.blight}` : ward.evidence ? `rassembler des preuves ${ward.evidence}` : (ward.mana ? (ward.life ? `${ward.mana} et ${ward.life} PV` : ward.mana) : undefined) ?? (ward.life ? `${ward.life} PV` : ward.permanent ? `sacrifier ${ward.permanent.count} × ${permanentLabel({ ...ward.permanent.filter, controller: undefined })}` : "défausser une carte");
           items.push({ title: `Garde (${cost})`, text: `Si un adversaire la cible avec un sort ou une capacité, ce sort ou cette capacité est contré(e), sauf s'il paie ${cost}.`, status: "auto" });
           continue;
         }

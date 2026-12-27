@@ -393,7 +393,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (cond && cond.kind === "selfCounters") return { on: "stateHolds", condition: cond };
   }
   // Merchant Ship, Drop of Honey : « you control no Islands », « there are no creatures on the battlefield » (déclencheur d'état, 603.8).
-  if (/^(?:you control no |there are no )/i.test(t)) {
+  // Endrek Sahr, Master Breeder : « When you control seven or more Thrulls, sacrifice ~ ».
+  if (/^(?:you control (?:no |\w+ or more )|there are no )/i.test(t)) {
     const cond = parseStaticCondition(t);
     if (cond && cond.kind === "count") return { on: "stateHolds", condition: cond };
   }

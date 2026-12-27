@@ -207,12 +207,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     // Garde (ward) : « Vigilance, ward {2} », « Ward—Pay 3 life. » : contrer le sort ou la capacité
     // d'un adversaire qui cible ce permanent, sauf si son contrôleur paie le coût.
-    const wards = line.split(/,\s*/).map(parseWard);
+    const wards = (parseWard(line) ? [line] : line.split(/,\s*/)).map(parseWard);
     if (wards.some(Boolean)) {
       for (const unless of wards) {
         if (!unless) continue;
         result.triggers.push({
-          text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ?? (unless.life ? `— Pay ${unless.life} life` : "— Discard a card")}`,
+          text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ? (unless.life ? `${unless.mana}, pay ${unless.life} life` : unless.mana) : (unless.life ? `— Pay ${unless.life} life` : "— Discard a card")}`,
           condition: { on: "targeted" },
           effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] },
           ifUntapped: false,

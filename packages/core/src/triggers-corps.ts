@@ -37,6 +37,8 @@ export function parseWard(part: string): Unless | null {
   const p = part.trim().replace(/\.$/, "");
   let m: RegExpExecArray | null;
   if ((m = /^ward ((?:\{[^}]+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]! };
+  // Gisa, the Hellraiser : « Ward—{2}, Pay 2 life. » (deux coûts à payer ensemble).
+  if ((m = /^ward\s*[—-]\s*((?:\{[^}]+\})+),\s*pay (\d+) life$/i.exec(p))) return { payer: "event", mana: m[1]!, life: parseInt(m[2]!, 10) };
   if ((m = /^ward\s*[—-]\s*pay (\d+) life$/i.exec(p))) return { payer: "event", life: parseInt(m[1]!, 10) };
   // The Unagi of Kyoshi Island, Auntie Ool, Axebane Ferox (701.67, 701.68, 701.59).
   if ((m = /^ward\s*[—-]\s*waterbend ((?:\{\d+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]!, waterbend: true };

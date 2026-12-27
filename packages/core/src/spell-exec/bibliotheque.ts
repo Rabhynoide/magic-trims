@@ -10,6 +10,7 @@ import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOr
 import { noteScry, searchDeclined } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
+import { lifeLocked } from "../reducer-permanents.js";
 import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
@@ -53,6 +54,33 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         } else log(g, null, `${p.name} ne pioche pas (${sourceName}).`);
       }
       break;
+    case "payLifeRounds": {
+      // Plague of Vermin : tours de table (le lanceur d'abord, puis l'ordre du tour) tant qu'un joueur paie des PV ; chacun crée un jeton par PV payé (119.4, 119.8).
+      // Réponse conseillée (celle des bots) : ne pas payer, ce qui termine la boucle. Approximation : 40 PV au plus par choix.
+      const paid = new Map<PlayerId, number>();
+      const ordre = whoOf("all");
+      for (let tour = 0; tour < 200; tour++) {
+        let quelquUn = false;
+        for (const p of ordre) {
+          if (p.hasConceded || lifeLocked(g, p.id) || p.life <= 0) continue;
+          const max = Math.min(p.life, 40);
+          const options = Array.from({ length: max + 1 }, (_, n) => ({ id: String(n), label: n === 0 ? "Ne pas payer" : `Payer ${n} PV` }));
+          const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de points de vie payer (0 à ${max}) ?`, options, "0"));
+          if (n > 0) {
+            payLife(g, p, n);
+            paid.set(p.id, (paid.get(p.id) ?? 0) + n);
+            quelquUn = true;
+            log(g, null, `${p.name} paie ${n} PV (${sourceName}).`);
+          } else log(g, null, `${p.name} ne paie pas de PV (${sourceName}).`);
+        }
+        if (!quelquUn) break;
+      }
+      for (const p of ordre) {
+        const n = paid.get(p.id) ?? 0;
+        if (n > 0) makeTokens(effect.token, [p], n, false);
+      }
+      break;
+    }
     case "graveyardToBottom":
       for (const p of whoOf(effect.who)) {
         const ids = [...p.zones.graveyard];
