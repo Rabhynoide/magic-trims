@@ -9,6 +9,7 @@ import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js
 import { isCreatureSubtype } from "./statics-couts.js";
 import { isPrime } from "./statics-divers.js";
 import { battlefield } from "./statics-acces.js";
+import { isSuspended } from "./statics-mots-cles.js";
 import { conditionTourHolds, parseConditionTour } from "./statics-conditions-tour.js";
 
 /** Les types de carte (205.2a) comptés par le délire. */
@@ -349,6 +350,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     return m[3] && /^(less|fewer)$/i.test(m[3]) ? { kind: "player", whose, stat, max: n } : { kind: "player", whose, stat, min: n };
   }
   // Karsus Depthguard, Technodrome, Stature : « ~'s power is 5 or greater », « its power is 6 or greater », « her power is 1 or less ».
+  if (/^(?:~|this card) is suspended$/i.test(t)) return { kind: "selfSuspended" };
   if ((m = /^(?:~'s|its|his|her) power is (\d+) or (greater|less)$/i.exec(t))) return m[2]!.toLowerCase() === "greater" ? { kind: "selfPower", min: parseInt(m[1]!, 10) } : { kind: "selfPower", min: Number.MIN_SAFE_INTEGER, max: parseInt(m[1]!, 10) };
   // Demon Wall : « ~ has a counter on it » ; Backstreet Bruiser : « there are two or more counters among creatures you control ».
   if (/^(?:it|~) has a counter on it$/i.test(t)) return { kind: "selfCounters", counter: "*", min: 1 };
@@ -391,7 +393,7 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
   if (cond.kind === "not") return !staticConditionHolds(g, cond.cond, source, castTargets);
   if (cond.kind === "journal" || cond.kind === "sortsLances" || cond.kind === "forceAttaque" || cond.kind === "handHas" || cond.kind === "plusQue" || cond.kind === "cimetiereSource" || cond.kind === "enTete" || cond.kind === "plusFortes" || cond.kind === "etatSource" || cond.kind === "hote") return conditionTourHolds(g, cond, source);
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "selfSuspended" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "any":
       return cond.conds.some((c) => staticConditionHolds(g, c, source, castTargets));
@@ -449,6 +451,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "creatureDied":
       return g.creatureDiedTurn === g.turn.number;
+    case "selfSuspended":
+      return isSuspended(g, source);
     case "selfPower":
       return source.zone === "battlefield" && isCreature(g, source) && creatureStats(g, source).power >= cond.min && (cond.max === undefined || creatureStats(g, source).power <= cond.max);
     case "coven": {

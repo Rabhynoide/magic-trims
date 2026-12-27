@@ -328,7 +328,7 @@ export function typeChoisiEnCout(data: CardData | undefined, faceIndex = 0): boo
 
 
 /** Ce que la carte fait choisir en arrivant (« As ~ enters, choose a creature type »). */
-export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | null {
+export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | "name" | null {
   // Un rituel ou un éphémère qui commence par « Choose a creature type. » (Haunting Voyage) : choisi en le lançant.
   const face = data?.faces?.[faceIndex];
   if (data && RE_EPHEMERE_RITUEL.test(face?.typeLine ?? data.typeLine) && /(?:^|\n)Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";

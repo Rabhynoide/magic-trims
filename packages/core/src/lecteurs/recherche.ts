@@ -10,7 +10,7 @@ import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { isCreatureSubtype } from "../statics.js";
 import type { Lecture } from "./contexte.js";
-import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK } from "../text.js";
+import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK, NUMBER_WORDS } from "../text.js";
 
 /** Recherche dans la bibliothèque et mélange : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement. */
 export function lireRecherche(c: Lecture): boolean {
@@ -96,6 +96,11 @@ export function lireRecherche(c: Lecture): boolean {
   // Entomb : « Search your library for a card, put that card into your graveyard, then shuffle. »
   if (/^search your library for a card, put that card into your graveyard$/i.test(s)) {
     result.effects.push({ type: "search", types: [], to: "graveyard", reveal: false });
+    return true;
+  }
+  // Increasing Ambition : « search your library for two cards and put those cards into your hand » (sans critère).
+  if ((m = /^search your library for (two|three|four) cards and put (?:those cards|them) into your hand$/i.exec(s))) {
+    result.effects.push({ type: "search", types: [], to: "hand", reveal: false, count: NUMBER_WORDS[m[1]!.toLowerCase()]! });
     return true;
   }
   // Buried Alive : « Search your library for up to three creature cards, put them into your graveyard, then shuffle. »
@@ -446,6 +451,12 @@ export function lireRecherche(c: Lecture): boolean {
     followUps.push(/^if it's a creature card, you may turn it face up$/i);
     return true;
   }
+  // Lethal Vapors : « You skip your next turn. » ; « Target player skips their next turn. » (614.10).
+  if ((m = /^(?:(each opponent|each player|target player|target opponent|you|that player) skips? (?:their|your)|(skip your)) next turn$/i.exec(s))) {
+    const w = (m[1] ?? "you").toLowerCase();
+    result.effects.push({ type: "skipNextTurn", who: w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "you" ? "you" : w === "that player" ? "event" : { target: target({ label: w === "target opponent" ? "adversaire" : "joueur", player: true, ...(w === "target opponent" ? { opponent: true } : {}) }) } });
+    return true;
+  }
   // Brine Elemental : « each opponent skips their next untap step ».
   if ((m = /^(each opponent|target player|target opponent|you) skips? (?:their|your) next untap step$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
@@ -511,7 +522,7 @@ export function lireRecherche(c: Lecture): boolean {
   }
   // Otherworldly Escort : « … return it to the battlefield … It's a Spirit Detective. » (le rappel « It's no longer a Human » est retiré).
   // Infernal Vessel : « It's a Demon in addition to its other types. » : ajoutés à ses types au lieu de les remplacer.
-  if ((m = /^it's an? ([A-Z][a-z]+(?: [A-Z][a-z]+)*?)( in addition to its other (?:creature )?types)?$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
+  if ((m = /^it's an? (?!(?:white|blue|black|red|green|colorless)\b)([A-Z][a-z]+(?: [A-Z][a-z]+)*?)( in addition to its other (?:creature )?types)?$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
     const retour = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
     retour.setCreatureTypes = m[1]!.trim().split(" ");
     if (m[2]) retour.inAddition = true;

@@ -124,6 +124,8 @@ export type TriggerEvent =
   | { type: "exploits"; cardId: CardInstanceId }
   /** Un permanent est sacrifié (Ashling). */
   | { type: "sacrificed"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; typeLine: string }
+  /** Un permanent est détruit par un sort ou une capacité de `by` (Karmic Justice) ; `controllerId` : son contrôleur, `typeLine` : ses types avant la destruction. */
+  | { type: "destroyedBy"; cardId: CardInstanceId; controllerId: PlayerId; by: PlayerId; isToken: boolean; typeLine: string }
   /** Un permanent change de contrôleur. */
   | { type: "controlChanged"; cardId: CardInstanceId; controllerId: PlayerId; /** Le contrôleur d'avant (« When you lose control of ~ »). */ previousControllerId?: PlayerId }
   /** Un permanent devient la cible d'un sort ou d'une capacité (`spellId`) contrôlé par `playerId` (garde). */

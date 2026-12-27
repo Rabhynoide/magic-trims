@@ -84,7 +84,7 @@ export type EffectPart5 =
   /** Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. » (chaque joueur choisit à la résolution, dans l'ordre du tour). */
   | { type: "chooseColorExileOthers" }
   | { type: "sacrificeAll"; who: Who; filter: PermanentFilter }
-  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Devastating Dreams : « sacrifices X lands » : le X payé (`count` est ignoré). */ countX?: true; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number; /** Ravenous Rotbelly : « sacrifices that many » : `count` est le `eventAmount` de la capacité réflexe. */ countEvent?: true; /** Crackling Doom : « a creature with the greatest power among creatures that player controls » : seules les créatures de plus grande force parmi celles du joueur peuvent être choisies. */ greatestPower?: true }
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Devastating Dreams : « sacrifices X lands » : le X payé (`count` est ignoré). */ countX?: true; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number; /** Curse of the Cabal : « half the permanents …, rounded down » : arrondi vers le bas. */ roundDown?: true; /** Ravenous Rotbelly : « sacrifices that many » : `count` est le `eventAmount` de la capacité réflexe. */ countEvent?: true; /** Crackling Doom : « a creature with the greatest power among creatures that player controls » : seules les créatures de plus grande force parmi celles du joueur peuvent être choisies. */ greatestPower?: true }
   /**
    * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`
    * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.
@@ -99,7 +99,10 @@ export type EffectPart5 =
   | { type: "banAttackThisWay"; /** The Second Doctor : « Each opponent who does can't attack you or permanents you control during their next turn » : les adversaires qui ont pioché avec l'effet précédent (`drawUpTo`). */ fromDrew?: boolean }
   /** Promise of Loyalty, Immortal Obligation : « Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it ». */
   | { type: "cantAttackYouWhileCounter"; kind: string; /** Immortal Obligation : aussi provoquée par vous, et ne peut pas bloquer vos créatures. */ goaded?: boolean; cantBlockYours?: boolean }
-  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] }
+  /** World Queller : « You may choose a card type. If you do, each player sacrifices a permanent of their choice of that type. » (le contrôleur choisit le type à la résolution, puis chaque joueur son permanent, dans l'ordre du tour). */
+  | { type: "sacrificeChosenType"; who: Who; optional: boolean }
+  /** `destroy` : « Destroy the rest » (le reste est détruit, pas sacrifié : régénération possible). */
+  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[]; destroy?: boolean }
   /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
   /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
   | { type: "regenerate"; target?: number; /** Duskworker : « regenerate it » : la créature de l'événement. */ event?: true }

@@ -83,6 +83,30 @@ export const LINE_SYNONYMS: Synonym[] = [
     force: true,
   },
   {
+    // Chancellor of the Annex : « counter it unless that player pays » après un lancer de sort = le sort de l'événement.
+    id: "contre-le-sort-sauf-paiement",
+    example: "Whenever an opponent casts a spell, counter it unless that player pays {1}.",
+    from: /^(Whenever an? [^,]*?casts? an? [^,]*?spell, counter) it( unless that player pays .+)$/i,
+    to: "$1 that spell$2",
+    force: true,
+  },
+  {
+    // Portcullis : « two or more other creatures » (autres que la créature entrée, déjà sur le champ de bataille) = au moins trois créatures ; l'ancien texte « Return that card … when this artifact leaves the battlefield » = « until this artifact leaves the battlefield » (610.3).
+    id: "exile-jusqua-depart-de-la-source",
+    example: "Whenever a creature enters, if there are two or more other creatures on the battlefield, exile that creature. Return that card to the battlefield under its owner's control when this artifact leaves the battlefield.",
+    from: /^(Whenever a creature enters, if there are) two or more other (creatures on the battlefield, exile that creature)\. Return that card to the battlefield under its owner's control when this (artifact|permanent|enchantment|creature) leaves the battlefield\.$/i,
+    to: "$1 three or more $2 until this $3 leaves the battlefield.",
+    force: true,
+  },
+  {
+    // Les créatures qui attaquent forment le lot de l'événement : « each of those creatures » = chaque créature attaquante (508.1, relue à la résolution).
+    id: "attaque-chacune-de-ces-creatures",
+    example: "Whenever one or more creatures attack, this enchantment deals damage to each of those creatures equal to the number of attacking creatures.",
+    from: /^(Whenever one or more creatures attack, .+? deals damage) to each of those creatures( equal to the number of attacking creatures)\.$/i,
+    to: "$1 to each attacking creature$2.",
+    force: true,
+  },
+  {
     // « a player who controls more lands than you » : la condition porte sur le joueur blessé (603.4, revérifiée à la résolution).
     id: "blesse-joueur-plus-de-terrains",
     example: "When this creature deals combat damage to a player who controls more lands than you, return it to its owner's hand.",

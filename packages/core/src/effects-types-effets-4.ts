@@ -110,6 +110,8 @@ export type EffectPart4 =
   /** Teyo, Geometric Tactician : « Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction … ». */
   | { type: "chooseAttackDirection" }
   | { type: "removeCounterEach"; kind: string; filter: PermanentFilter }
+  /** Thrull Parasite : « Remove a counter from target nonland permanent » (`kind` absent : n'importe quelle sorte, choisie à la résolution s'il y en a plusieurs). */
+  | { type: "removeCounterTarget"; target: number; kind?: string; count: number }
   | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean; linked?: boolean }
   /** Scarlet Witch : « you may cast a Hero or noncreature spell from among cards exiled with ~ without paying its mana cost » (`types` : l'un ou l'autre). */
   /** Alchemist's Refuge : « You may cast spells this turn as though they had flash » ; `next` : Savage Summoning, « The next creature spell you cast this turn … » (`classes` vide = tous les sorts). */

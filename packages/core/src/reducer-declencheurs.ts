@@ -161,6 +161,8 @@ export function flushTriggers(g: GameState): boolean {
         for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile)) {
           const sus = g.cards[id]!;
           if (isSuspended(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
+          // Capacités imprimées qui ne fonctionnent que suspendue (Curse of the Cabal).
+          if (isSuspended(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0 });
         }
       }
       // Dinosaurs on a Spaceship : « Whenever a time counter is removed from this card while it's exiled » (capacité qui fonctionne en exil).

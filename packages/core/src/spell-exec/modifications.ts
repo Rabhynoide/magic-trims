@@ -934,6 +934,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (answer === "oui") turnFaceUpByEffect(g, t);
       break;
     }
+    case "skipNextTurn":
+      for (const p of whoOf(effect.who)) {
+        p.skipTurns = (p.skipTurns ?? 0) + 1;
+        log(g, null, `${p.name} passera son prochain tour.`);
+      }
+      break;
     case "skipNextUntap":
       for (const p of whoOf(effect.who)) {
         p.skipUntapSteps = (p.skipUntapSteps ?? 0) + 1;

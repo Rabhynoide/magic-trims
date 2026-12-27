@@ -994,6 +994,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
   }
   // Dinosaurs on a Spaceship : la capacité ne fonctionne qu'en exil.
   for (const t of result.triggers) if (t.condition.on === "countersRemoved" && t.condition.exiled) t.exiledOnly = true;
+  // Curse of the Cabal : « if this card is suspended » : la capacité ne fonctionne qu'en exil.
+  for (const t of result.triggers) if (t.si?.some((c) => c.de === "etat" && c.cond.kind === "selfSuspended")) t.exiledOnly = true;
   cache.set(key, result);
   return result;
 }

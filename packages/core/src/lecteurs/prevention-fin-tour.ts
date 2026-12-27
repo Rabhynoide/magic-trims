@@ -397,11 +397,23 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   if ((m = /^(each player|each opponent|that player) chooses a permanent they control of each permanent type and sacrifices the rest$/i.exec(s))) {
     s = c.s = `${m[1]!} chooses an artifact, a battle, a creature, an enchantment, a land, and a planeswalker from among the permanents they control, then sacrifices the rest`;
   }
+  // World Queller : « You may choose a card type. If you do, each player sacrifices a permanent of their choice of that type. »
+  if ((m = /^(you may )?choose a card type$/i.exec(s)) && /^(?:if you do, )?each (player|opponent) sacrifices a permanent of their choice of that type$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
+    const who = /each opponent/i.test(sentences[sentences.indexOf(sentence) + 1]!) ? "opponents" : "all";
+    result.effects.push({ type: "sacrificeChosenType", who, optional: !!m[1] });
+    followUps.push(/^(?:if you do, )?each (?:player|opponent) sacrifices a permanent of their choice of that type$/i);
+    return true;
+  }
+  // Divine Reckoning : « Each player chooses a creature they control. Destroy the rest. » (la phrase suivante est lue avec celle-ci).
+  if (/^each player chooses .+ they control$/i.test(s) && /^destroy the rest$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
+    followUps.push(/^destroy the rest$/i);
+    s = c.s = `${s}, then destroys the rest`;
+  }
   // Cataclysm, Cataclysmic Gearhulk, Planetary Annihilation, Covetous Elegy : « each player chooses … they control, then sacrifices the rest ».
-  if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then sacrifices the rest$/i.exec(s))) {
+  if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then (sacrifices|destroys) the rest$/i.exec(s))) {
     const keep = parseKeepGroups(m[3]!, m[2] ?? m[4]);
     if (keep) {
-      result.effects.push({ type: "sacrificeKeep", who: /^each player/i.test(m[1]!) ? "all" : /^each opponent/i.test(m[1]!) ? "opponents" : "event", ...keep });
+      result.effects.push({ type: "sacrificeKeep", who: /^each player/i.test(m[1]!) ? "all" : /^each opponent/i.test(m[1]!) ? "opponents" : "event", ...keep, ...(/^destroys$/i.test(m[5]!) ? { destroy: true } : {}) });
       return true;
     }
   }

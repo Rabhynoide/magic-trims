@@ -17,7 +17,7 @@ const NOTE = new Set(["token", "copyTarget", "copyEventCard", "copySelf", "copyE
 const QUAND = "at the beginning of (?:the|your) next end step|at (?:this turn's next )?end of combat";
 
 /** L'effet de la phrase `s` (sans le point final), ou `null` : `prev` est l'effet qui la précède (l'objet qu'il note est celui que « it » désigne), `targetCount` le nombre de cibles déjà lues (« it » ne peut être l'objet de l'événement que sans cible : sinon il peut désigner une cible que `prev` ne porte pas). */
-export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName: string, targetCount: number): Extract<Effect, { type: "delayedObject" }> | null {
+export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName: string, targetCount: number, suivante?: string): (Extract<Effect, { type: "delayedObject" }> & { phraseSuivante?: true }) | null {
   let when: string | undefined;
   let clause: string | undefined;
   let m: RegExpExecArray | null;
@@ -37,6 +37,14 @@ export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName:
   // Le corps est relu tel qu'il le sera au moment de l'étape (l'objet est la source de la capacité retardée) : « ~ », sinon « it » (retours de carte).
   // « ~ deals 1 damage to that creature » parle de deux objets : lu plus bas.
   const autreObjet = selfWord && /\b(?:that|the other) creature(?!')/i.test(clause);
+  // Grave Betrayal : « return it to the battlefield under your control … at the beginning of the next end step. That creature is a black Zombie in addition to its other colors and types. » :
+  // la phrase suivante dit ce qu'est la créature une fois revenue ; elle est lue avec la capacité retardée.
+  const enPlus = suivante ? /^that creature is (an? (?:white|blue|black|red|green) [A-Z][a-z]+ in addition to its other colors and types)$/i.exec(suivante.replace(/\.$/, "")) : null;
+  if (enPlus && /^return it to the battlefield\b/i.test(clause)) {
+    const body = `${clause.replace(REFERENT, "it")}. It's ${enPlus[1]!}`;
+    const lu = parsePermanentAbilities(`${intro}, ${body}.`, cardName);
+    if (lu.unknown.length === 0 && lu.triggers.length === 1 && lu.triggers[0]!.effects.unknown.length === 0) return { type: "delayedObject", text: body, step, of, phraseSuivante: true };
+  }
   for (const body of autreObjet ? [] : [clause.replace(REFERENT, "~"), clause.replace(REFERENT, "it")]) {
     const lu = parsePermanentAbilities(`${intro}, ${body}.`, cardName);
     if (lu.unknown.length === 0 && lu.triggers.length === 1 && lu.triggers[0]!.effects.unknown.length === 0) return { type: "delayedObject", text: body, step, of };

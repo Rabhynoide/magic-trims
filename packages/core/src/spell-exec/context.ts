@@ -643,7 +643,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     // Le journal dit la destruction avant ses suites (aura qui tombe, capacités « dies ») : c'est l'ordre réel.
     log(g, null, `${name} est détruit(e).`);
     const fait = { p: c.controllerId, ...descriptionFait(g, c) };
+    const typesAvant = fait.types ?? "";
     moveCardTo(g, c.instanceId, "graveyard", "top");
+    // Karmic Justice : « a spell or ability an opponent controls destroys a noncreature permanent you control ».
+    emit(g, { type: "destroyedBy", cardId: c.instanceId, controllerId: c.controllerId, by: caster.id, isToken: !!c.isToken, typeLine: typesAvant });
     const move = [...(V.moveJournal ?? [])].reverse().find((m) => m.cardId === c.instanceId && m.from === "battlefield");
     if (move) move.destroyed = true;
     // Cobra Trap : « a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled ».

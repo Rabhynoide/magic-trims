@@ -235,7 +235,7 @@ const COMMAND_ZONE_STATICS = new Set<StaticAbility["kind"]>(["choosePlayers", "o
 function faceSupport(typeLine: string, oracleText: string, name: string): { known: number; unknown: string[] } {
   if (RE_EPHEMERE_RITUEL.test(typeLine)) {
     // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée (702.29d) qui fonctionne depuis le cimetière, pas un effet du sort : lue comme celle d'un permanent.
-    const cycleLines = oracleText.split("\n").filter((l) => /^when you cycle (?:this card|~)(?=[ ,])/i.test(selfToTilde(l, name)));
+    const cycleLines = oracleText.split("\n").filter((l) => /^(?:when you cycle (?:this card|~)(?=[ ,])|at the beginning of (?:each player's|your) upkeep, if (?:this card|~) is suspended)/i.test(selfToTilde(l, name)));
     if (cycleLines.length > 0) {
       const rest = faceSupport(typeLine, oracleText.split("\n").filter((l) => !cycleLines.includes(l)).join("\n"), name);
       let known = rest.known;

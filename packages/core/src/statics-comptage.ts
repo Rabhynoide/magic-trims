@@ -2,7 +2,7 @@ import { auMoinsPermanents, basePT, characteristics, characteristicsBeforePT, co
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
-import { type CountSpec, type PermFilter } from "./statics-types.js";
+import { type CountSpec, type PermFilter, filterHooks } from "./statics-types.js";
 import { hasCreatureType, isCreatureSubtype } from "./statics-couts.js";
 import { battlefield, devotionBonus } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
@@ -145,6 +145,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
   if (filter.notColors?.some((c) => st.colors.includes(c))) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
+  if (filter.withNonManaActivated && !(filterHooks.nonManaActivated?.(g, card) ?? false)) return false;
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.multicolored && st.colors.length < 2) return false;

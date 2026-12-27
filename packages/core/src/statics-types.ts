@@ -18,7 +18,7 @@ export const CANT_ATTACK_YOU_ANY = 1_000_000;
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
  */
-export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; formeEnPlus?: (text: string) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
+export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; formeEnPlus?: (text: string) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean; /** Tsabo's Web : le permanent a une capacité activée qui n'est pas de mana. */ nonManaActivated?: (g: GameState, card: CardInstance) => boolean } = {};
 
 export function installFilterHooks(hooks: typeof filterHooks): void {
   Object.assign(filterHooks, hooks);
@@ -217,6 +217,8 @@ export type StaticAbility =
   | { kind: "toxic"; n: number }
   /** 722.3a : « This creature enters prepared. » (Adventurous Eater) : il arrive avec la désignation « préparé » (copie du sort préparé en exil, 722.3c). */
   | { kind: "entersPrepared" }
+  /** 103.6, Chancellor of the Annex : « You may reveal this card from your opening hand. If you do, when each opponent casts their first spell of the game, counter that spell unless that player pays {1}. » */
+  | { kind: "openingHandReveal"; unlessMana: string }
   /** 103.6a, Leyline of Sanctity : « If this card is in your opening hand, you may begin the game with it on the battlefield. » */
   | { kind: "openingHandBattlefield"; /** Gemstone Caverns : « and you're not the starting player ». */ notStarting?: boolean; /** « with a luck counter on it ». */ counter?: string; /** « If you do, exile a card from your hand. » */ exileFromHand?: boolean }
   /**
@@ -380,7 +382,7 @@ export type StaticAbility =
   /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
   /** `opponents` : parmi les adversaires seulement ; `onSet` : Bow to My Command, « As you set this scheme in motion, choose an opponent ». */
   | { kind: "choosePlayers"; count: number; opponents?: boolean; onSet?: boolean }
-  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
+  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option" | "name"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G"; /** Overgrowth : « an additional {G}{G} » (nombre de mana ajoutés, 1 par défaut). */ count?: number }
   /** Instill Energy : « Enchanted creature can attack as though it had haste » (elle n'a pas la célérité : ses capacités avec {T} restent soumises au mal d'invocation, règle 702.10). */
@@ -550,6 +552,14 @@ export type StaticAbility =
   | { kind: "opponentsCantCastOnYourTurn"; abilitiesOf?: string[] }
   /** Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. » */
   | { kind: "oneNonartifactSpellPerTurn" }
+  /** Angelic Arbiter : « Each opponent who cast a spell this turn can't attack with creatures. » / « Each opponent who attacked with a creature this turn can't cast spells. » */
+  | { kind: "cantAfterDoing"; who: "opponents" | "all"; did: "cast" | "attack"; cant: "cast" | "attack" }
+  /** Nevermore : « Spells with the chosen name can't be cast. » (`chosenType` de la source : le nom choisi en arrivant). */
+  | { kind: "cantCastChosenName" }
+  /** Phyrexian Revoker : « Activated abilities of sources with the chosen name can't be activated. » */
+  | { kind: "cantActivateChosenName" }
+  /** Damping Engine : « A player who controls more permanents than each other player can't play lands or cast artifact, creature, or enchantment spells. That player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn. » */
+  | { kind: "cantWhileMostPermanents"; land: boolean; spells: string[]; sacrificeToIgnore: boolean }
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
@@ -892,6 +902,8 @@ export interface PermFilter {
   basePTIs?: number;
   /** Sage's Reverie : « Aura you control that's attached to a creature ». */
   attachedToCreature?: boolean;
+  /** Tsabo's Web : « land with an activated ability that isn't a mana ability » (602.1 : au moins une capacité activée qui n'est pas de mana). */
+  withNonManaActivated?: boolean;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
@@ -1129,6 +1141,8 @@ export type StaticCondition =
   | { kind: "opponentControlsNo"; filter: PermFilter }
   /** Kitsa, Otterball Elite : « Activate only if ~'s power is 3 or greater » (lue seulement pour une capacité activée, 602.5b : pas dans un statique de la source, qui dépendrait de sa propre force). */
   | { kind: "selfPower"; min: number; max?: number }
+  /** Curse of the Cabal : « if ~ is suspended » (702.62 : en exil, avec la suspension et au moins un marqueur de temps). */
+  | { kind: "selfSuspended" }
   /** Ascendant Spirit : « If this creature is a Warrior » (sous-type de créature actuel de la source, changelin compris). */
   | { kind: "selfSubtype"; subtype: string }
   /** Baird, Argivian Recruiter : « you control a creature with power greater than its base power » (208.4 ; couches 7a-7b contre le total). */

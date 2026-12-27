@@ -1143,7 +1143,7 @@ export function moveCardTo(
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
     const what = !entered.faceDown && !typeChoisiEnCout(g.cardData[entered.cardId], entered.faceIndex) && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
-    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
+    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : what === "name" ? nomParDefaut(g, entered.controllerId) : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
       marqueursArrivee(g, entered, counterKey(entered.chosenType), 1);
@@ -1214,4 +1214,18 @@ export function askCommanderZone(g: GameState, card: CardInstance): void {
   g.commanderChoices ??= [];
   if (g.commanderChoices.some((c) => c.cardId === card.instanceId)) return;
   g.commanderChoices.push({ cardId: card.instanceId, zone: card.zone, ownerId: card.ownerId });
+}
+
+
+/**
+ * Nevermore, Phyrexian Revoker : « choose a nonland card name » sans choix (bot, copie, jeu depuis une zone) : le nom, public, d'un commandant adverse, sinon d'un
+ * permanent non-terrain d'un adversaire.
+ */
+function nomParDefaut(g: GameState, controllerId: PlayerId): string {
+  const foes = g.turnOrder.filter((p) => p !== controllerId && !areTeammates(g, p, controllerId));
+  const nonLand = (c: CardInstance) => !/\bLand\b/.test(g.cardData[c.cardId]?.typeLine ?? "");
+  const commanders = foes.flatMap((p) => Object.values(g.cards).filter((c) => c.ownerId === p && c.isCommander && nonLand(c)));
+  const onBattlefield = foes.flatMap((p) => g.players[p]!.zones.battlefield.map((id) => g.cards[id]!).filter(nonLand));
+  const pick = commanders[0] ?? onBattlefield[0];
+  return pick ? (g.cardData[pick.cardId]?.name ?? "") : "";
 }

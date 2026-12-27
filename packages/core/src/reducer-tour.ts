@@ -242,6 +242,11 @@ export function passTurn(g: GameState, actor: PlayerState): void {
     if (rule) g.extraTurnRules = g.extraTurnRules!.filter((r) => r !== rule);
     if (g.extraTurnRules?.length === 0) delete g.extraTurnRules;
     if (g.players[id]!.hasConceded) continue;
+    // 614.10 : « skip your next turn » saute aussi un tour supplémentaire à venir.
+    if ((g.players[id]!.skipTurns ?? 0) > 0) {
+      sauteLeTour(g, id);
+      continue;
+    }
     const skipper = extraTurnSkippedBy(g, id);
     if (skipper) {
       log(g, null, `${g.players[id]!.name} passe son tour supplémentaire (effet de ${g.players[skipper]!.name}).`);
@@ -260,9 +265,24 @@ export function passTurn(g: GameState, actor: PlayerState): void {
     startTurn(g, extra, true);
     return;
   }
-  const next = nextActivePlayer(g, g.turn.baseActiveId ?? g.turn.activePlayerId);
+  let next = nextActivePlayer(g, g.turn.baseActiveId ?? g.turn.activePlayerId);
   if (next === null) throw new ActionError("Plus aucun joueur en lice.");
+  // 614.10 : un tour sauté n'a pas lieu ; le joueur suivant prend le sien.
+  for (let garde = 0; garde < 100 && (g.players[next]!.skipTurns ?? 0) > 0; garde++) {
+    sauteLeTour(g, next);
+    g.turn.baseActiveId = next;
+    const suivant = nextActivePlayer(g, next);
+    if (suivant === null) throw new ActionError("Plus aucun joueur en lice.");
+    next = suivant;
+  }
   startTurn(g, next);
+}
+
+/** Lethal Vapors : le joueur saute son prochain tour (614.10). */
+function sauteLeTour(g: GameState, id: PlayerId): void {
+  const p = g.players[id]!;
+  if (--p.skipTurns! <= 0) delete p.skipTurns;
+  log(g, null, `${p.name} saute son tour.`);
 }
 
 

@@ -48,6 +48,12 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     const base = parsePermanentGroup(text.trim().slice(0, stat.index), whose);
     return base && !base.stat ? { ...base, stat: { stat: stat[1]!.toLowerCase() as "power" | "toughness", cmp: stat[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(stat[2]!, 10) } } : null;
   }
+  // Tsabo's Web : « land with an activated ability that isn't a mana ability ».
+  const activee = / with an activated ability that isn't a mana ability$/i.exec(text.trim());
+  if (activee) {
+    const base = parsePermanentGroup(text.trim().slice(0, activee.index), whose);
+    return base ? { ...base, withNonManaActivated: true } : null;
+  }
   let words = text.trim().split(/\s+/);
   const filter: PermFilter = { types: [], whose };
   if (words[0] && /^(other|another)$/i.test(words[0])) {

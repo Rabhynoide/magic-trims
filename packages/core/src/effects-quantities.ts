@@ -191,8 +191,10 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
   const calcul = !/\bwhere X\b/i.test(s) && (s.match(/\bX\b/g) ?? []).length === 1 ? calculSurX(s) : null;
   if (calcul) {
     const read = inner(calcul.phrase);
-    const xs = read && !/"amount":"X"|"maxX"|"manaValueX"/.test(JSON.stringify(read.targets)) ? read.effects.flatMap(slots).filter((slot) => slot.value === "X") : [];
-    return read && xs.length === 1 && xs[0]!.set(calcul.valeur) && !hasSpellX(read.effects) ? read : null;
+    const xs = read && !/"amount":"X"|"maxX"|"manaValueX"/.test(JSON.stringify(read.targets)) ? read.effects.flatMap(slots).filter((slot) => slot.value === "X" || slot.value === "-X") : [];
+    // Debt to the Deathless : « loses two times X life » (X lu « -X » par la perte de vie) : le calcul est nié.
+    const valeur = xs.length === 1 && xs[0]!.value === "-X" ? negate(calcul.valeur) : calcul.valeur;
+    return read && valeur && xs.length === 1 && xs[0]!.set(valeur) && !hasSpellX(read.effects) ? read : null;
   }
   // « … equal to Q » : la même phrase avec X, puis « where X is Q » (« gain life equal to its power » = « gain X life, where X is its power »).
   if (/\bequal to\b/i.test(s) && !/\bX\b/.test(s)) {

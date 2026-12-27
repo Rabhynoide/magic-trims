@@ -516,6 +516,11 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
+  // Chalice of Life : « Then if you have at least 10 life more than your starting life total, transform ~. » (vérifié à la résolution, `ifCond`).
+  if ((m = /^(?:then )?if (you have at least \d+ life more than your starting life total), (.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
   // Cloud, Ex-SOLDIER : « Then if ~ has power 7 or greater, create two Treasure tokens. » (la force de la source à la résolution, `ifCond`).
   if ((m = /^(?:then )?if ~ has power (\d+) or greater, (.+)$/i.exec(s))) {
     c.pendingCond = { from: result.effects.length, cond: { kind: "selfPower", min: parseInt(m[1]!, 10) } };
@@ -585,6 +590,12 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:then )?if (?:~|this spell|it) was cast from a graveyard, (?:also )?(.+)$/i.exec(s)) && !/\bcopy ~/i.test(m[1]!)) {
     c.pendingFromGraveyard = result.effects.length;
     s = c.s = m[1]!.replace(/^it\b/i, "~");
+    // Increasing Ambition : « If this spell was cast from a graveyard, instead search your library for two cards … » : la phrase d'avant n'a lieu que sinon (608.2e).
+    const autrement = /^instead (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
+    if (autrement) {
+      s = c.s = autrement[1]!;
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifCastFromGraveyard = false;
+    }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
   // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).

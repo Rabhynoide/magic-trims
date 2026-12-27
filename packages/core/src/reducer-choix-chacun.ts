@@ -32,7 +32,11 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
         const top = Math.max(...p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map(power));
         options = options.filter((id) => power(id) === top);
       }
-      const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countX ? (card.xValue ?? 0) : effect.count;
+      const count = effect.fraction ? (effect.roundDown ? Math.floor(options.length / effect.fraction) : Math.ceil(options.length / effect.fraction)) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.countX ? (card.xValue ?? 0) : effect.count;
+      if (count <= 0) {
+        card.choices = { ...(card.choices ?? {}), [key]: [] };
+        continue;
+      }
       if (options.length <= count) {
         card.choices = { ...(card.choices ?? {}), [key]: options };
         continue;
@@ -131,7 +135,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
           continue;
         }
         const noun = permanentLabel(group.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
-        card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera sacrifié`, playerId: p.id };
+        card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera ${effect.destroy ? "détruit" : "sacrifié"}`, playerId: p.id };
         log(g, null, `${p.name} choisit ce qu'il garde pour ${cardName(g, card)}.`);
         return true;
       }

@@ -248,6 +248,24 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (parts.length > 0) log(g, null, `Les marqueurs de ${cardName(g, a)} passent sur ${cardName(g, b)} : ${parts.join(", ")}.`);
       break;
     }
+    case "removeCounterTarget": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield") break;
+      let left = effect.count;
+      let removed = 0;
+      // Une sorte à la fois : celle de la phrase, sinon au choix du contrôleur (122.1).
+      while (left > 0) {
+        const kinds = effect.kind ? [effect.kind].filter((k) => (t.counters[k] ?? 0) > 0) : Object.keys(t.counters).filter((k) => (t.counters[k] ?? 0) > 0);
+        if (kinds.length === 0) break;
+        const kind = kinds.length === 1 ? kinds[0]! : askReplacementChoice(caster.id, `${sourceName} : retirer un marqueur de ${cardName(g, t)} (quelle sorte ?)`, kinds.map((k) => ({ id: k, label: counterLabel(k) })), kinds[0]!);
+        const n = removeCounters(g, t, kind, 1);
+        if (n === 0) break;
+        removed += n;
+        left -= n;
+      }
+      if (removed > 0) log(g, null, `${cardName(g, t)} perd ${plural(removed, "marqueur", "marqueurs")}.`);
+      break;
+    }
     case "removeAllCounters": {
       const t = card(effect.target);
       let n = 0;
