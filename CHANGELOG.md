@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Sauron, the Dark Lord entièrement automatique** : Sauron, Shadowspear, Haakon, Mount Doom, The Black Gate, Riddles in the Dark et Afterlife from the Loam, plus 7 autres cartes. 25 449 cartes Commander gérées, moteur 281 (PR 1071).
+- **Correctif : libellé de la garde** « sacrifiez… », qui annonçait une défausse (PR 1071).
 - Sans connexion, l'appli le dit en français ; quand Scryfall limite les recherches, elle annonce quand la suite reprend (PR 1070)
 - Page « Decks » en vignettes avec l'image du commandant, en Partie libre comme en Campagne, avec un bouton Vignettes / Liste et « Jouer ce deck » (PR 1069).
 - Salon : si un joueur prêt perd sa connexion, l'hôte le voit et la partie ne se lance plus sans lui (PR 1067)
