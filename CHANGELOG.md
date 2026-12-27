@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Be'lakor, the Dark Master entièrement automatique** : Balor, Lord Xander, Patriarch's Bidding, Gyruda, Demonic Counsel, Magnus the Red, Hall of Echoes, Prince of Thralls, Madame Null et Sanctum of Eternity, plus 10 autres cartes (Vindictive Lich, Pox Plague, Harsh Mercy…). 25 435 cartes Commander gérées, moteur 279 (PR 1062).
+- **Correctif : sorts et capacités à plusieurs modes** : une quantité liée à la cible du second mode (cartes en main, force, valeur de mana…) est maintenant comptée sur la bonne cible (PR 1062).
 - Un joueur ne peut plus modifier à la main les blessures de commandant d'un autre (PR 1061)
 - Les noms de cartes suivent la langue choisie dans les messages de refus et sur l'écran de fin ; dans le journal, plus de capacités citées en anglais à cause d'un rappel entre parenthèses (PR 1058)
 - En partie, on peut de nouveau choisir 0 dans les fenêtres de nombre : X = 0, aucune créature engagée pour Convoke ou Improvise, retirer son aide (PR 1056)
