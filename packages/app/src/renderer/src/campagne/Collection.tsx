@@ -15,6 +15,7 @@ import {
   filtresAvances,
   pourcentage,
   SANS_FILTRE,
+  sansAccents,
   TYPES,
   type Couleur,
   type EntreeClasseur,
@@ -80,9 +81,9 @@ function Apercu(props: { donnees: DonneesCollection; collection: CarteCollection
   const parEdition = useMemo(() => compteParEdition(props.collection), [props.collection]);
   const lignes = useMemo(() => apercuEditions(props.donnees.index.donnees, parEdition), [props.donnees, parEdition]);
   const hors = useMemo(() => editionsHorsBoosters(props.donnees.index.donnees, parEdition), [props.donnees, parEdition]);
-  const mot = recherche.trim().toLowerCase();
+  const mot = sansAccents(recherche.trim());
   const visibles = lignes
-    .filter((l) => !mot || l.nom.toLowerCase().includes(mot) || l.code.includes(mot))
+    .filter((l) => !mot || sansAccents(l.nom).includes(mot) || l.code.includes(mot))
     .filter((l) => !masquerComplets || l.possedees < l.total)
     .sort((a, b) => {
       if (tri === "avancement") return b.possedees / b.total - a.possedees / a.total;
@@ -162,7 +163,8 @@ function Classeur(props: {
   const depuis = useMemo(() => new Map(props.collection.filter((c) => c.edition === code).map((c) => [c.numero, c.depuis])), [props.collection, code]);
   const [filtres, setFiltres] = useState<Filtres>(SANS_FILTRE);
   const [montrer, setMontrer] = useState(PAGE);
-  const [detail, setDetail] = useState<EntreeClasseur | null>(null);
+  // Numéro seulement : l'entrée est relue dans `entrees`, pour que la fiche sache que la carte vient d'être achetée.
+  const [numeroDetail, setNumeroDetail] = useState<string | null>(null);
   const { cartes, erreur, recharger } = useEditions([code]);
 
   // Édition sans booster dans les données : on ne montre que les cartes possédées.
@@ -185,6 +187,7 @@ function Classeur(props: {
     return m;
   }, [cartes, entrees, code]);
 
+  const detail = numeroDetail === null ? undefined : entrees.find((e) => e.numero === numeroDetail);
   const nomDe = (e: EntreeClasseur) => nomAffiche(cartes?.get(`${code}/${e.numero.toLowerCase()}`), e.nom);
   const visibles = filtrer(entrees, filtres, nomDe, infos);
   const nbPossedees = entrees.filter((e) => e.possedee).length;
@@ -265,7 +268,7 @@ function Classeur(props: {
             rarete={e.rarete}
             grisee={!e.possedee}
             nouveau={e.possedee && props.vuAvant > 0 && (depuis.get(e.numero) ?? 0) > props.vuAvant}
-            onClick={() => setDetail(e)}
+            onClick={() => setNumeroDetail(e.numero)}
             testid={e.possedee ? "carte-possedee" : "carte-manquante"}
           />
         ))}
@@ -277,7 +280,7 @@ function Classeur(props: {
           </button>
         </div>
       )}
-      {detail && <Detail entree={detail} code={code} donnees={donnees} collection={props.collection} etat={props.etat} achats={props.achats} data={cartes?.get(`${code}/${detail.numero.toLowerCase()}`)} onFermer={() => setDetail(null)} />}
+      {detail && <Detail entree={detail} code={code} donnees={donnees} collection={props.collection} etat={props.etat} achats={props.achats} data={cartes?.get(`${code}/${detail.numero.toLowerCase()}`)} onFermer={() => setNumeroDetail(null)} />}
     </>
   );
 }
@@ -304,7 +307,7 @@ function Detail(props: {
   const bloque = achats.enCours || !!achats.enAttente;
   const image = imageCarte(props.data, "large");
   const nom = nomAffiche(props.data, e.nom);
-  // La fiche se ferme toute seule une fois la carte achetée (l'écran d'ouverture prend le relais).
+  // Une fois la carte achetée, plus rien à confirmer : la fiche la montre dans la collection.
   useEffect(() => {
     if (possede) setConfirme(false);
   }, [possede]);

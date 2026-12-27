@@ -27,12 +27,14 @@ async function cartesDuPrecon(id: string) {
 }
 
 /** Vignette d'un préconstruit : commandants (traduits, avec image), édition, nombre de cartes, liste complète. */
-export function FichePrecon(props: { precon: PreconPropose; commandants: Map<string, CardData>; prix?: number; pieces?: number; achats: Achats; action: string; onAction(): void; testid: string }) {
+export function FichePrecon(props: { precon: PreconPropose; commandants: Map<string, CardData>; prix?: number; pieces?: number; achats: Achats; action: string; /** Question posée avant `onAction` (achat) ; sans elle, l'action part tout de suite. */ confirmer?: string; onAction(): void; testid: string }) {
   useLangueCartes();
   const commandants = props.commandants;
   const insuffisant = props.prix !== undefined && props.pieces !== undefined && props.pieces < props.prix;
   const bloque = props.achats.enCours || !!props.achats.enAttente || insuffisant;
   const [voir, setVoir] = useState(false);
+  const [demande, setDemande] = useState(false);
+  const agir = () => (props.confirmer ? setDemande(true) : props.onAction());
   return (
     <article className="camp-precon" data-testid={props.testid} data-precon-id={props.precon.id}>
       <div className="camp-precon-images">
@@ -51,9 +53,21 @@ export function FichePrecon(props: { precon: PreconPropose; commandants: Map<str
       <button className="camp-precon-voir" onClick={() => setVoir(true)} data-testid="precon-voir">
         Voir les cartes
       </button>
-      <button className="primary" disabled={bloque} title={insuffisant ? "Pas assez de pièces" : undefined} onClick={props.onAction} data-testid="precon-action">
-        {props.action}
-      </button>
+      {demande && !insuffisant ? (
+        <div className="camp-confirmer" role="alertdialog" aria-label={`Acheter ${props.precon.nom}`} data-testid="precon-confirmation">
+          <p>{props.confirmer}</p>
+          <div className="row">
+            <button className="primary" disabled={bloque} onClick={() => (setDemande(false), props.onAction())} data-testid="precon-confirmer">
+              Confirmer
+            </button>
+            <button onClick={() => setDemande(false)}>Annuler</button>
+          </div>
+        </div>
+      ) : (
+        <button className="primary" disabled={bloque} title={insuffisant ? "Pas assez de pièces" : undefined} onClick={agir} data-testid="precon-action">
+          {props.action}
+        </button>
+      )}
       {voir &&
         createPortal(
           <DeckCardsModal
@@ -66,7 +80,7 @@ export function FichePrecon(props: { precon: PreconPropose; commandants: Map<str
                 ? undefined
                 : () => {
                     setVoir(false);
-                    props.onAction();
+                    agir();
                   }
             }
           />,

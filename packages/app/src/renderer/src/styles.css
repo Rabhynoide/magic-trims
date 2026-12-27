@@ -3785,6 +3785,13 @@ textarea:focus {
 .camp-precon .camp-precon-voir {
   margin-top: auto;
 }
+.camp-precon .camp-confirmer {
+  margin: 0;
+  padding: 6px 8px;
+}
+.camp-precon .camp-confirmer p {
+  margin: 0 0 6px;
+}
 .camp-precon-images {
   display: flex;
   gap: 4px;

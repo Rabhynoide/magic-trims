@@ -120,7 +120,8 @@ export function filtresAvances(f: Filtres): boolean {
   return f.type !== "" || f.commandants || f.moteur !== "tous";
 }
 
-function sansAccents(s: string): string {
+/** Texte comparable pour une recherche : sans accents ni majuscules. */
+export function sansAccents(s: string): string {
   return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
