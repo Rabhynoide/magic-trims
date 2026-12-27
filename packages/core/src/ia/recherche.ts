@@ -6,7 +6,7 @@
  *    seuls les meilleurs (`arms`, le coup du bot simple toujours compris) sont approfondis.
  * 2. Chaque manche tire un monde plausible (`determinize` : les cartes cachées et le hasard à venir redistribués, le
  *    bot ne voit que ce que voit un joueur) et y joue chaque coup retenu, puis la suite de la partie : tous les
- *    joueurs, le bot compris, jouent avec la politique du bot simple jusqu'à l'horizon (`horizonTurns` tours de
+ *    joueurs, le bot compris, jouent avec la politique du bot simple (ou celle de `politique-suite.ts`, option `policy`) jusqu'à l'horizon (`horizonTurns` tours de
  *    plus : les réponses des adversaires, leur attaque, son tour suivant), ou jusqu'à la fin de la partie.
  *    Récompense : la part de victoire du bot à l'arrivée (`winShares`, 1 ou 0 si la partie est finie).
  *    Tous les coups d'une manche partagent le même monde (comparaison appariée : la chance du tirage s'annule).
@@ -27,6 +27,7 @@ import { applyAction, tryAction } from "../reducer.js";
 import type { GameState, PlayerId } from "../types.js";
 import { onePlyValue, rootCandidates } from "./bot-evalue.js";
 import { determinize } from "./determinisation.js";
+import { chooseRolloutAction } from "./politique-suite.js";
 import { DEFAULT_WEIGHTS, winShares, type EvalWeights } from "./evaluation.js";
 
 interface SearchOptions {
@@ -44,6 +45,8 @@ interface SearchOptions {
   arms?: number;
   /** Tours joués au-delà du tour en cours dans chaque manche (défaut : 2). */
   horizonTurns?: number;
+  /** Qui joue la suite : le bot simple pour tous (défaut), ou la politique moins naïve de `politique-suite.ts`. */
+  policy?: "simple" | "suite";
   /** Actions au plus dans la suite d'un coup, par manche (défaut : 150). */
   rolloutActions?: number;
   /** Graine des tirages (défaut : tirée de la version de la partie) ; un thread de plus prend une autre graine. */
@@ -51,6 +54,15 @@ interface SearchOptions {
   /** Part du temps au plus consacrée aux notes à un coup (défaut : 0,35). */
   priorShare?: number;
 }
+
+/**
+ * Les façons d'anticiper connues, pour les comparer en duel (`scripts/bots/duel.mts --anticipation NOM`). « simple » est celle des
+ * bots de l'appli tant qu'un duel n'a pas montré mieux.
+ */
+export const ANTICIPATIONS: Record<string, Pick<SearchOptions, "policy">> = {
+  simple: { policy: "simple" },
+  suite: { policy: "suite" },
+};
 
 /** Les résultats d'une recherche, par coup candidat (même ordre pour une même partie et les mêmes options). */
 export interface RootStats {
@@ -67,13 +79,13 @@ export interface RootStats {
 let lastSearch: { candidates: number; arms: number; rounds: number; ms: number } | null = null;
 
 /** La suite de la partie jouée par le bot simple pour tous, jusqu'au tour `untilTurn` (ou `max` actions), puis la part du bot. */
-function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights): number {
+function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights, choose = chooseBotAction): number {
   for (let n = 0; n < max; n++) {
     if (g.turn.number >= untilTurn) break;
     if (evaluateOutcome(g).winners) break;
     let moved = false;
     for (const id of g.turnOrder) {
-      const action = chooseBotAction(g, id);
+      const action = choose(g, id);
       if (!action) continue;
       const r = applyAction(g, { actorId: id, action });
       if (!r.ok) continue;
@@ -130,6 +142,7 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
   let arms = order.slice(0, Math.max(1, options.arms ?? 6));
   if (arms.length <= 1) return stats;
   const untilTurn = g.turn.number + (options.horizonTurns ?? 2);
+  const choose = options.policy === "suite" ? chooseRolloutAction : chooseBotAction;
   const maxActions = options.rolloutActions ?? 150;
   let nextCut = 2;
   const maxRounds = options.maxRounds ?? Infinity;
@@ -142,7 +155,7 @@ export function searchRoot(g: GameState, botId: PlayerId, options: SearchOptions
       if (Date.now() > deadline) { complete = false; break; }
       const r = applyAction(world, { actorId: botId, action: candidates[i]! });
       // Refusé dans ce monde (une carte cachée tirée autrement) : le coup ne vaut rien ici.
-      results.push([i, r.ok ? rollout(r.state, botId, untilTurn, maxActions, w) : 0]);
+      results.push([i, r.ok ? rollout(r.state, botId, untilTurn, maxActions, w, choose) : 0]);
     }
     // Une manche inachevée n'est pas comptée : les coups ne seraient plus comparés sur les mêmes mondes.
     if (!complete) break;
