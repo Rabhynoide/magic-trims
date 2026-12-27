@@ -217,6 +217,6 @@ test("un deck sans commandant s'enregistre mais ne se joue pas", async () => {
   appli = await lancerAccueil({ "magic-trims.decks": [{ id: "d1", name: "Ébauche", text: "", deck: { ...fakeDeck("Libre"), commanders: [] }, importedAt: 0 }] });
   const { page } = appli;
   await nouvellePartie(page);
-  await page.getByRole("button", { name: "Choisir un deck" }).click();
+  await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
   await expect(page.locator(".deck-table tbody tr", { hasText: "Ébauche" })).toHaveAttribute("title", /sans commandant/);
 });
