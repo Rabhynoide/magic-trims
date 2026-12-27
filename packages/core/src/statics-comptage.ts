@@ -132,6 +132,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.notOwned && card.ownerId === source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
   if (filter.blocking && !g.combat?.blockers[card.instanceId]) return false;
+  if (filter.unblocked && !(g.combat?.attackers[card.instanceId] && g.combat.blocksDeclared.includes(g.combat.attackers[card.instanceId]!) && !g.combat.blocked.includes(card.instanceId))) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
   if (filter.enteredUnder && card.enteredUnder !== undefined && card.enteredUnder !== card.controllerId) return false;

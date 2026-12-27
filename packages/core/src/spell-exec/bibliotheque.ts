@@ -176,6 +176,43 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "lookRepeatPay": {
+      // Regarder (pas révéler) les N cartes du dessus ; tant que le joueur veut et peut payer, elles vont au-dessous (ordre de son choix) et il en regarde N autres.
+      const regarder = () => caster.zones.library.slice(0, effect.count);
+      let vues = regarder();
+      log(g, null, `${caster.name} regarde ${plural(vues.length, "carte")} du dessus de sa bibliothèque.`);
+      for (let tours = 0; tours < 50 && vues.length > 0 && caster.life > effect.life; tours++) {
+        if (askReplacementChoice(caster.id, `${sourceName} : payer ${effect.life} PV pour mettre ces cartes (${vues.map((id) => cardName(g, g.cards[id]!)).join(", ")}) au-dessous de ta bibliothèque et en regarder ${effect.count} autres ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], "non") !== "oui") break;
+        payLife(g, caster, effect.life);
+        log(g, caster.id, `${caster.name} paie ${effect.life} PV.`);
+        for (const id of askOrderByChoice(g, caster.id, vues, sourceName)) moveCardTo(g, id, "library", "bottom");
+        vues = regarder();
+        log(g, null, `${caster.name} met les cartes au-dessous de sa bibliothèque et en regarde ${plural(vues.length, "autre")}.`);
+      }
+      const ordre = askOrderByChoice(g, caster.id, vues, sourceName);
+      // Les cartes regardées restent à part pendant le mélange (un mélange change les identifiants), puis reviennent au-dessus dans l'ordre choisi.
+      const bibliotheque = g.players[caster.id]!.zones.library;
+      for (const id of ordre) bibliotheque.splice(bibliotheque.indexOf(id), 1);
+      shuffleLibrary(g, g.players[caster.id]!);
+      bibliotheque.unshift(...ordre);
+      log(g, null, `${caster.name} mélange sa bibliothèque, puis remet ${plural(ordre.length, "carte")} au-dessus.`);
+      break;
+    }
+    case "handSwapTop": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand" && g.cards[id]!.ownerId === caster.id);
+      for (const id of chosen) {
+        const moved = moveCardTo(g, id, "exile", "top");
+        moved.faceDown = true;
+      }
+      const taken = caster.zones.library.slice(0, chosen.length);
+      for (const id of taken) moveCardTo(g, id, "hand", "top");
+      for (const id of [...chosen].reverse()) {
+        const back = moveCardTo(g, id, "library", "top");
+        back.faceDown = false;
+      }
+      log(g, null, `${caster.name} exile ${plural(chosen.length, "carte")} de sa main face cachée, prend autant de cartes du dessus de sa bibliothèque, puis remet les cartes exilées sur sa bibliothèque dans l'ordre de son choix.`);
+      break;
+    }
     case "handToBottomDraw": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand" && g.cards[id]!.ownerId === caster.id);
       for (const id of chosen) moveCardTo(g, id, "library", "bottom");

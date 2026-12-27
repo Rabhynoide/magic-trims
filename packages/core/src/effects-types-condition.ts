@@ -33,6 +33,8 @@ export interface Unless {
   evidence?: number;
   /** Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … » : `each` mana génériques par unité de `amount` (lu à la résolution), en plus de `mana`. */
   manaPer?: { amount: Amount; each: number };
+  /** Domaine : « This cost is reduced by {2} for each basic land type among lands you control » : `each` mana génériques de moins par type de terrain de base (lu au paiement). */
+  domainReduction?: number;
   life?: number;
   /** Satya : « unless you pay an amount of {E} equal to its mana value » (la valeur de mana de l'objet concerné, une capacité retardée par objet). */
   energy?: "manaValue";

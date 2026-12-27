@@ -668,6 +668,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const etat = auCombat[2]!.toLowerCase();
     return inner && !inner.state ? { ...inner, state: (etat === "attacking or blocking" ? "attackingOrBlocking" : etat) as PermanentFilter["state"] } : null;
   }
+  // Throatseeker : « unblocked attacking Ninjas you control » (état + sous-type ou contrôleur).
+  const blocAtk = /^(unblocked|blocked) attacking (.+)$/i.exec(t);
+  if (blocAtk && !/^creatures?$/i.test(blocAtk[2]!)) {
+    const inner = parsePermanentFilter(blocAtk[2]!);
+    return inner && !inner.state ? { ...inner, state: blocAtk[1]!.toLowerCase() as "unblocked" | "blocked" } : null;
+  }
   // Beastmaster's Magemark : « creature you control that's enchanted ».
   const enchantee = /^(.+?) that(?:'s| is| are) enchanted$/i.exec(t);
   if (enchantee) {

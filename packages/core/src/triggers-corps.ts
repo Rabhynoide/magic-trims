@@ -264,6 +264,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const eff = parseSpellEffects(cap(unlessLife[1]!), "~");
     if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: /^you$/i.test(unlessLife[2]!) ? "you" : "event", life: parseInt(unlessLife[3]!, 10) } };
   }
+  // Draco : « sacrifice this creature unless you pay {10}. This cost is reduced by {2} for each basic land type among lands you control. » (domaine).
+  const unlessDomain = /^(.+?) unless you pay ((?:\{[^}]+\})+)\. This cost is reduced by \{(\d+)\} for each basic land type among lands you control$/i.exec(bare);
+  if (unlessDomain) {
+    const eff = parseSpellEffects(cap(unlessDomain[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", mana: unlessDomain[2]!, domainReduction: parseInt(unlessDomain[3]!, 10) } };
+  }
   // Une seule phrase : « … unless you pay {1} » (pas la dernière phrase d'un texte plus long, comme Ashling).
   const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
   // « each opponent … unless they pay » (Rishadan Cutpurse) : plusieurs payeurs, non géré ; « that player … unless they pay » : le joueur de l'événement.
