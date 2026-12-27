@@ -44,6 +44,9 @@ import { useCampagneDecks } from "../campagne-decks";
 
 const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy", "supervillainRumble"];
 
+/** Choix « un préconstruit au hasard » dans la liste des decks de bot. */
+const BOT_AU_HASARD = "hasard";
+
 export function Lobby() {
   const s = useSession();
   const lobby = s.lobby!;
@@ -79,7 +82,7 @@ export function Lobby() {
   }, [conseille, niveauChoisi]);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [addingBot, setAddingBot] = useState(false);
-  /** Campagne : le bot reçoit un préconstruit tiré au hasard, différent de ceux des bots déjà à table. */
+  /** Le bot reçoit un préconstruit tiré au hasard, différent de ceux des bots déjà à table. */
   const addRandomBot = async () => {
     setAddingBot(true);
     try {
@@ -417,7 +420,9 @@ export function Lobby() {
               <select
                 value=""
                 aria-label="Ajouter un bot"
+                disabled={addingBot}
                 onChange={(e) => {
+                  if (e.target.value === BOT_AU_HASARD) return void addRandomBot();
                   const deck = decks.find((d) => d.id === e.target.value);
                   if (!deck) return;
                   const tooStrong = bracketLimitProblem(deckBracket(deck.deck).bracket, config.maxBracket);
@@ -426,8 +431,9 @@ export function Lobby() {
                 }}
               >
                 <option value="" disabled>
-                  {decks.some((d) => deckFullySupported(d.deck)) ? "Ajouter un bot avec le deck…" : "Bot : ajoute d'abord un deck géré à 100 %"}
+                  {addingBot ? "Ajout du bot…" : "Ajouter un bot avec le deck…"}
                 </option>
+                <option value={BOT_AU_HASARD}>🎲 Un préconstruit au hasard</option>
                 {decks.filter((d) => deckFullySupported(d.deck)).map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
