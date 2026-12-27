@@ -138,6 +138,11 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "animate", self: true, keywords: [], types: ["Artifact"] });
     return true;
   }
+  // Invasion Submersible : « This Vehicle becomes an artifact creature. » (sans durée : pour toujours, 611.2a).
+  if (/^~ becomes an artifact creature$/i.test(s)) {
+    result.effects.push({ type: "animate", self: true, keywords: [], types: ["Artifact"], duration: "forever" });
+    return true;
+  }
   // Eldrazi Mimic, Shapeshifter : « you may have this creature's base power and toughness become equal to that creature's power and toughness until end of turn ».
   if ((m = /^(?:you may )?have (?:~|this creature)'s base power and toughness become equal to (that creature's|its) power and toughness until end of turn$/i.exec(s)) && result.targets.length === 0) {
     const power = quantityOf(`${m[1]!} power`, -1);
@@ -426,6 +431,14 @@ export function lireAnimation(c: Lecture): boolean {
   if (/^X can't be greater than the number of players in the game$/i.test(s)) {
     result.maxXPlayers = true;
     return true;
+  }
+  // Soul Immolation : « X can't be greater than the greatest toughness among creatures you control. »
+  if ((m = /^X can't be greater than (the greatest (?:power|toughness) among .+)$/i.exec(s))) {
+    const max = quantityOf(m[1]!, -1);
+    if (max) {
+      result.maxXAmount = max;
+      return true;
+    }
   }
   // Empty the Laboratory : « Sacrifice X Zombies, then reveal cards from the top of your library until you reveal a number of Zombie creature cards equal to the number of Zombies sacrificed this way.
   // Put those cards onto the battlefield and the rest on the bottom of your library in a random order. » (la phrase est coupée à « , then »).

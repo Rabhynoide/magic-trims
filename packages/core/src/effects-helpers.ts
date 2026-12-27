@@ -477,7 +477,11 @@ export function parseAdditionalCost(text: string, uneOption = false): Additional
     return withMana({ kind: "exilePermanent", filter: { ...parsePermanentFilter(mm[1]!)!, controller: "you" } });
   }
   // Lethal Sting, Scarscale Ritual : « put a -1/-1 counter on a creature you control » ; Wild Unraveling : « blight 2 » (701.68a).
-  if ((mm = /^blight (\d+)$/i.exec(body))) return withMana({ kind: "blight", count: parseInt(mm[1]!, 10) });
+  if ((mm = /^blight (\d+|X)$/i.exec(body))) return withMana({ kind: "blight", count: /^x$/i.test(mm[1]!) ? "X" : parseInt(mm[1]!, 10) });
+  // Urgent Necropsy (701.59a).
+  if (/^collect evidence X, where X is the total mana value of the permanents ~ targets$/i.test(body)) return { kind: "collectEvidence", count: "targetsMv" };
+  // Water Whip, Waterbender's Restoration (701.67) : « waterbend {5} », « waterbend {X} » (X annoncé en lançant le sort, 107.3a).
+  if ((mm = /^waterbend ((?:\{[^}]+\})+)$/i.exec(body))) return { kind: "payMana", mana: mm[1]!, waterbend: true };
   if (/^put a -1\/-1 counter on a creature you control$/i.test(body)) return withMana({ kind: "blight", count: 1 });
   // Mudbutton Cursetosser, Caustic Exhale, Countersculpt : « behold a Goblin » (701.4a), sans exil.
   if ((mm = /^behold an? ([A-Z][A-Za-z]+)$/.exec(body))) return withMana({ kind: "behold", subtype: mm[1]! });
@@ -494,7 +498,7 @@ export function parseOptionalCost(text: string): NonNullable<SpellEffects["optio
   let mm: RegExpExecArray | null;
   if ((mm = /^collect evidence (\d+)$/i.exec(body))) return { cost: { kind: "collectEvidence", count: parseInt(mm[1]!, 10) } };
   if ((mm = /^teamwork (\d+)$/i.exec(body))) return { cost: { kind: "tapPower", power: parseInt(mm[1]!, 10) } };
-  if ((mm = /^(?:waterbend|pay) ((?:\{[^}]+\})+)$/i.exec(body))) return { cost: { kind: "payMana", mana: mm[1]! } };
+  if ((mm = /^pay ((?:\{[^}]+\})+)$/i.exec(body))) return { cost: { kind: "payMana", mana: mm[1]! } };
   // Silumgar's Scorn, Orator of Ojutai : « If you revealed a Dragon card or controlled a Dragon as you cast this spell » : le sous-type contrôlé compte aussi.
   if ((mm = /^reveal an? ([A-Za-z]+) card from your hand$/i.exec(body))) {
     const subtype = mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase();
@@ -520,5 +524,5 @@ export function reductionParCarte(text: string): number | null {
 
 /** Le X d'un sort est-il annoncé pour un coût supplémentaire (« discard X cards ») et non pour du mana (107.3a) ? */
 export function coutSupplementaireEnX(costs: AdditionalCost[] | undefined): boolean {
-  return !!costs?.some((c) => "count" in c && c.count === "X");
+  return !!costs?.some((c) => ("count" in c && c.count === "X") || (c.kind === "payMana" && /\{X\}/.test(c.mana)));
 }

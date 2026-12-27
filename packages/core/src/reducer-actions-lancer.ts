@@ -10,7 +10,7 @@ import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { coutSupplementaireEnX } from "./effects-helpers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, typesDonnesAuxSorts, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, castZoneRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostColored, consumeNextReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
-import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "./combat.js";
+import { colorsOf, creatureStats, isCreature, objectInfo, sacrificedInfo } from "./combat.js";
 import { noteFait } from "./statics-conditions-tour.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
@@ -18,6 +18,7 @@ import { ActionError, type Handler } from "./reducer-types.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { emitTargeted, emplacementsCibles, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { bestowData, checkModes, controlsCommander, exilePermissionHolds, fusedData, prototypeData, splicedData, subtypesOf } from "./reducer-sorts.js";
+import { cartesMaitriseEau, cartesPreuves, exigerChoixMaitriseEau, exilerPreuves, manaGenerique } from "./reducer-mots-cles-cout.js";
 import { convokeCards, counterCostReduction, exileCostReduction, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters, addCounters } from "./reducer-marqueurs.js";
 import { applyCommanderManaRiders, cardName, consumeOneOf, log, usePlayPermission } from "./reducer-divers.js";
 import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reducer-mana.js";
@@ -237,6 +238,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     const chosen = rangerCibles(targets ?? []);
     // Open the Way : « X can't be greater than the number of players in the game » (601.2b).
+    if (effects?.maxXAmount && xValue > thresholdValue(g, effects.maxXAmount, actor.id, card.instanceId)) throw new ActionError(`X ne peut pas dépasser ${thresholdValue(g, effects.maxXAmount, actor.id, card.instanceId)}.`);
     if (effects?.maxXPlayers && xValue > g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length) throw new ActionError(`X ne peut pas dépasser le nombre de joueurs dans la partie (${g.turnOrder.filter((id) => !g.players[id]!.hasConceded).length}).`);
     if (effects && effects.targets.length > 0) {
       // « up to one target » (ou « Choose a Dwarf » sans Nain) : les dernières cibles facultatives peuvent manquer ; « any number of target » : de zéro à autant que d'objets légaux (601.2c).
@@ -566,6 +568,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     let sacrificedTotal: { power: number; toughness: number; manaValue: number; count: number } | undefined;
     let extraMana = "";
     let coutReduit = 0;
+    /** Maîtrise de l'eau : le mana générique qui peut se payer en engageant des permanents, et ceux engagés. */
+    let eau = 0;
+    let engagesEau = 0;
     const coutsEnPlus = [...(effects?.additionalCosts ?? printedCost?.additional ?? []), ...(kickInfo?.extra ?? []), ...(gyCast?.extra ?? []), ...(payOptional && optionalCost ? [optionalCost.cost] : [])];
     if (coutSupplementaireEnX(coutsEnPlus) && x === undefined) throw new ActionError(`Choisis X pour le coût supplémentaire de ${name}.`);
     coutsEnPlus.forEach((costBrut, i) => {
@@ -656,18 +661,17 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "choice":
           break;
         case "payMana":
-          break;
-        case "collectEvidence": {
-          // 701.59a : des cartes de son cimetière, de valeur de mana totale au moins N.
-          cards = [...new Set(given?.cards ?? [])].map((id) => getCard(g, id));
-          let total = 0;
-          for (const c of cards) {
-            if (c.zone !== "graveyard" || c.ownerId !== actor.id || c.instanceId === card.instanceId) throw new ActionError(`${cardName(g, c)} ne convient pas : il faut des cartes de ton cimetière.`);
-            total += g.cardData[c.cardId]?.manaValue ?? 0;
+          // 701.67a-b : la maîtrise de l'eau, au plus le générique de cette part du coût ; engagés tout de suite, ces permanents ne produisent pas aussi du mana.
+          if (cost.waterbend) {
+            cards = cartesMaitriseEau(g, actor, given?.cards ?? [], manaGenerique(cost.mana, xValue));
+            for (const c of cards) tapCard(g, c);
+            eau += manaGenerique(cost.mana, xValue);
+            engagesEau += cards.length;
           }
-          if (cards.length === 0 || total < cost.count) throw new ActionError(`Rassembler des preuves ${cost.count} : il faut des cartes de ton cimetière de valeur de mana totale ${cost.count} ou plus (${total} choisie).`);
           break;
-        }
+        case "collectEvidence":
+          cards = cartesPreuves(g, actor, given?.cards ?? [], cost.count === "targetsMv" ? chosen.reduce((n, t) => n + (t.kind === "card" && g.cards[t.id]?.zone === "battlefield" ? objectInfo(g, g.cards[t.id]!).manaValue : 0), 0) : cost.count, card.instanceId);
+          break;
         case "tapPower": {
           // Collaboration : des créatures dégagées que tu contrôles, de force totale au moins N.
           cards = [...new Set(given?.cards ?? [])].map((id) => getCard(g, id));
@@ -720,6 +724,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       assisted = assist.amount;
       delete actor.assistOffer;
       log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
+    }
+    if (eau > 0) {
+      const extra = tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted;
+      const max = Math.max(0, Math.min(eau, manaGenerique(payableCost, xValue) + extra));
+      if (engagesEau > max) throw new ActionError(`Maîtrise de l'eau : seulement ${max} mana générique à payer.`);
+      if (engagesEau === 0 && !payWith?.length) exigerChoixMaitriseEau(g, actor, payableCost, xValue, extra, max);
+      coutReduit += engagesEau;
     }
     const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
@@ -804,16 +815,17 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           log(g, actor.id, `${actor.name} exile ${list} pour lancer ${name}.`);
           break;
         case "blight":
-          for (const c of cards) addCounters(g, c, "-1/-1", cost.count);
-          log(g, actor.id, `${actor.name} met ${cost.count} marqueur(s) -1/-1 sur ${list} pour lancer ${name}.`);
+          for (const c of cards) addCounters(g, c, "-1/-1", cost.count === "X" ? xValue : cost.count);
+          log(g, actor.id, `${actor.name} met ${cost.count === "X" ? xValue : cost.count} marqueur(s) -1/-1 sur ${list} pour lancer ${name}.`);
           break;
         case "choice":
+          break;
         case "payMana":
+          if (cards.length > 0) log(g, actor.id, `${actor.name} engage ${list} (maîtrise de l'eau) pour lancer ${name}.`);
           break;
         case "collectEvidence":
-          for (const c of cards) moveCardTo(g, c.instanceId, "exile", "top");
+          exilerPreuves(g, actor.id, cards);
           log(g, actor.id, `${actor.name} rassemble des preuves : exile ${list} de son cimetière pour lancer ${name}.`);
-          emit(g, { type: "evidenceCollected", playerId: actor.id });
           break;
         case "tapPower":
           for (const c of cards) tapCard(g, c);

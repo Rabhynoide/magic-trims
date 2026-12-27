@@ -1009,6 +1009,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "removeFromCombat", target: target({ label: permanentLabel(f), permanent: f }) }];
   }
   if ((m = /^(exile|destroy) (?:enchanted|equipped) (?:creature|permanent|artifact|land)$/i.exec(s))) return [{ type: "removeAttached", action: m[1]!.toLowerCase() as "exile" | "destroy" }];
+  if (/^enchanted (?:creature|permanent)'s owner shuffles it into their library$/i.test(s)) return [{ type: "removeAttached", action: "shuffle" }];
   if ((m = /^(target opponent|target player) creates a token that's a copy of (?:it|~)$/i.exec(s))) {
     return [{ type: "copyToken", player: target(playerTarget(m[1]!)) }];
   }

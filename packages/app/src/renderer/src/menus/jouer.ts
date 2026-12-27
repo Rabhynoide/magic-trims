@@ -4,7 +4,7 @@ import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, fl
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
-import { act, CARD_TYPE_FR, chooseSacrifice, extraCostLabel, extraCostSpec, giftLabel } from "./commun";
+import { act, CARD_TYPE_FR, chooseMaitriseEau, chooseSacrifice, extraCostLabel, extraCostSpec, giftLabel } from "./commun";
 import { emplacementsVue } from "./carte";
 
 /**
@@ -54,7 +54,7 @@ export function manaItems(view: GameView, card: CardView): MenuItem[] {
 }
 
 /** Les cartes choisies pour chaque coût supplémentaire (601.2b), ou « or pay {N} » à la place ; `null` si le joueur annule. */
-async function chooseExtraCosts(title: string, name: string, id: string, costs: AdditionalCost[], x: number | undefined): Promise<{ cards?: string[]; mana?: boolean; option?: number }[] | null> {
+async function chooseExtraCosts(view: GameView, title: string, name: string, id: string, costs: AdditionalCost[], x: number | undefined): Promise<{ cards?: string[]; mana?: boolean; option?: number }[] | null> {
   const out: { cards?: string[]; mana?: boolean; option?: number }[] = [];
   for (const cost of costs) {
     if (cost.orMana) {
@@ -74,10 +74,17 @@ async function chooseExtraCosts(title: string, name: string, id: string, costs: 
       option = pick[0]!;
       paid = cost.options[option]!;
     }
+    if (paid.kind === "payMana" && paid.waterbend) {
+      const engages = await chooseMaitriseEau(view, name, id, paid.mana, x);
+      if (!engages) return null;
+      out.push({ cards: engages, ...(option !== undefined ? { option } : {}) });
+      continue;
+    }
     const spec = extraCostSpec(paid);
     // Preuves et collaboration : au moins une carte, le total (valeur de mana, force) est vérifié par le moteur.
     const libre = paid.kind === "collectEvidence" || paid.kind === "tapPower";
-    const times = libre ? 1 : "count" in paid ? (paid.count === "X" ? x ?? 0 : paid.count === "any" ? 0 : paid.count ?? 1) : 1;
+    // Flétrir X : une seule créature reçoit tous les marqueurs ; X = 0 : personne ; preuves X = 0 : rien à exiler.
+    const times = paid.kind === "blight" ? (paid.count === "X" && !x ? 0 : 1) : paid.kind === "collectEvidence" ? (paid.count === "targetsMv" ? 0 : 1) : libre ? 1 : "count" in paid ? (paid.count === "X" ? x ?? 0 : paid.count === "any" ? 0 : paid.count ?? 1) : 1;
     // « Any number of » : de zéro à tous les permanents.
     const cards = spec ? await ui.chooseCards(name, id, spec, times, libre || ("count" in paid && paid.count === "any") ? 99 : times) : [];
     if (!cards) return null;
@@ -105,7 +112,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
       if (value === null) return;
       x = value;
     }
-    const extraCosts = composed ? await chooseExtraCosts(name, name, id, composed.extra, x) : [];
+    const extraCosts = composed ? await chooseExtraCosts(view, name, name, id, composed.extra, x) : [];
     if (!extraCosts) return;
     let targets: Target[] | undefined;
     if (parsed && parsed.targets.length > 0) {
@@ -393,7 +400,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             if (value === null) return;
             x = value;
           }
-          const extraCosts = await chooseExtraCosts(f.name, cardName(view, card), id, additionalCosts, x);
+          const extraCosts = await chooseExtraCosts(view, f.name, cardName(view, card), id, additionalCosts, x);
           if (!extraCosts) return;
           // Sephara : coût alternatif « payer {W} et engager quatre créatures dégagées » : les permanents à engager.
           const altTap: string[] = [];

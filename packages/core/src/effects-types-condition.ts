@@ -24,6 +24,12 @@ export interface Unless {
   ifPaid?: boolean;
   payer: "event" | "you" | /** Kazuul : « unless that creature's controller pays » (le contrôleur de la créature de l'événement). */ "eventController" | /** Malevolent Hermit : « counter target spell unless its controller pays {3} » (le contrôleur de la cible). */ "targetController";
   mana?: string;
+  /** The Unagi of Kyoshi Island (701.67a) : « Ward—Waterbend {4} » : le générique de `mana` peut se payer en engageant ses artefacts et créatures. */
+  waterbend?: boolean;
+  /** Auntie Ool (701.68a) : « Ward—Blight 2 » : N marqueurs -1/-1 sur une créature du payeur. */
+  blight?: number;
+  /** Axebane Ferox (701.59a) : « Ward—Collect evidence 4 ». */
+  evidence?: number;
   /** Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … » : `each` mana génériques par unité de `amount` (lu à la résolution), en plus de `mana`. */
   manaPer?: { amount: Amount; each: number };
   life?: number;
@@ -56,6 +62,9 @@ export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "
 
 /** Condition sur le mana dépensé pour lancer un sort : au moins `min` mana (au total, de la couleur `color` ou de la même couleur) ; ou ces symboles ; ou aucun. */
 export type ManaSpentCond = { of?: "event" | "ability"; /** Mana venu d'une sorte de source : « if mana from a Treasure was spent », « three or more mana from creatures » (601.2h) ; `min` : au moins ce nombre. */ from?: ManaOrigin; symbols?: string; color?: string; sameColor?: true; /** Steel Exemplar : « two or more colors of mana were spent » (couleurs distinctes). */ colors?: number; min?: number; none?: true; snow?: true; not?: true };
+
+/** Ce qu'était l'objet sacrifié pour un coût : un type ou sous-type, une couleur (lettre), légendaire ou suspecté. */
+export type SacrificeEtait = { type?: string; color?: string; legendary?: true; suspected?: true; not?: true };
 
 export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep" | "endOfCombat";
 
@@ -123,6 +132,8 @@ export type Effect = EffectBase & {
   ifPaid?: boolean;
   /** Tevesh Szat, Doom of Fools : « then draw another card if the sacrificed permanent was a commander » (le permanent sacrifié par le coût facultatif). */
   ifSacrificedCommander?: boolean;
+  /** Falkenrath Aristocrat, Nasty End : « If the sacrificed creature was a Human / legendary, … » : l'objet sacrifié pour le coût, tel qu'il était (608.2h) ; `not` : la phrase remplacée par « … instead ». */
+  ifSacrificed?: SacrificeEtait;
   /** Zimone, Mystery Unraveler : « if this is the first time this ability has resolved this turn » (`true`) ; « Otherwise, … » (`false`). */
   ifFirstResolution?: boolean;
   /** Nissa, Resurgent Animist : « if this is the second time this ability has resolved this turn » (rang exact de cette résolution ce tour). */

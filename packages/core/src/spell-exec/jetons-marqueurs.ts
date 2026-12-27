@@ -12,7 +12,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
 import type { PermanentFilter } from "../effects-types.js";
 import type { CardInstance, CardInstanceId, PlayerState } from "../types.js";
-import { choisirFletrie } from "./cout-resolution.js";
+import { choisirFletrie } from "../reducer-mots-cles-cout.js";
 import type { EffectContext } from "./context.js";
 
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
@@ -1006,7 +1006,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         }
         break;
       }
-      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      // Rocketeer Boostbuggy : « This Vehicle becomes an artifact creature. Put a +1/+1 counter on it. » : sans objet d'événement, « it » est la source.
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : self;
       if (!c || c.zone !== "battlefield") break;
       const blockers = effect.perBlocker ? blockersOf(g.combat, c.instanceId).length : 1;
       const n = effect.count * blockers * (effect.times !== undefined ? amountOf(effect.times) : 1);

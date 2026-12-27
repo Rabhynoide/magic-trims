@@ -1,6 +1,7 @@
 import type { StaticCondition } from "./statics.js";
 import { amount } from "./effects-filters.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
+import { type Amount } from "./effects-types-quantites.js";
 import { type TargetSpec } from "./effects-types-cibles.js";
 import { type Effect } from "./effects-types-condition.js";
 
@@ -113,17 +114,17 @@ export type AdditionalCost = (
   /** Mudbutton Cursetosser (701.4a) : « behold a Goblin » : choisir un permanent de ce type que tu contrôles ou en révéler un de ta main (rien n'est exilé). */
   | { kind: "behold"; subtype: string }
   /** Wild Unraveling (701.68a) : « blight 2 » : mettre N marqueurs -1/-1 sur une créature que tu contrôles (Lethal Sting : « put a -1/-1 counter on a creature you control »). */
-  | { kind: "blight"; count: number }
+  | { kind: "blight"; /** Soul Immolation : « blight X » (107.3a). */ count: number | "X" }
   /** Necrotic Fumes : « exile a creature you control » (le permanent exilé est un coût, pas lié au sort). */
   | { kind: "exilePermanent"; filter: PermanentFilter }
   /** Bone Shards, Dusk Mangler, Souls of the Lost, Final Payment : « sacrifice a creature or discard a card » : le joueur choisit UN des coûts (601.2b) ; `option` de l'action, puis les cartes de ce coût. Feed the Cycle : « forage » (701.61) = exiler trois cartes de son cimetière ou sacrifier un Aliment. */
   | { kind: "choice"; options: AdditionalCost[] }
   /** Enquête (701.59a, « collect evidence N ») : exiler de son cimetière des cartes de valeur de mana totale N ou plus. */
-  | { kind: "collectEvidence"; count: number }
+  | { kind: "collectEvidence"; /** Urgent Necropsy : « collect evidence X, where X is the total mana value of the permanents this spell targets ». */ count: number | "targetsMv" }
   /** Collaboration (« Teamwork N ») : engager des créatures dégagées de force totale N ou plus. */
   | { kind: "tapPower"; power: number }
-  /** Coût facultatif en mana (« waterbend {5} », « pay {2}{R} ») : ajouté au coût du sort (la maîtrise de l'eau, 701.67, se paie aussi en engageant des artefacts et créatures : approximée par du mana). */
-  | { kind: "payMana"; mana: string }
+  /** Coût en mana ajouté au coût du sort (« pay {2}{R} ») ; `waterbend` (701.67a-b : « waterbend {5} ») : le générique de cette part peut se payer en engageant des artefacts et créatures (les cartes de `extraCosts`). */
+  | { kind: "payMana"; mana: string; waterbend?: boolean }
 ) & {
   orMana?: string;
   /** « This spell costs {2} less to cast for each card exiled this way » (March of Otherworldly Light) : réduction générique par carte du coût (« any number »), ou une seule fois si le coût est payé (Bite Down on Crime). */
@@ -136,6 +137,8 @@ export interface SpellEffects {
   resolvesIfTargetIllegal?: boolean;
   /** Open the Way : « X can't be greater than the number of players in the game. » (vérifié au lancement, 601.2b). */
   maxXPlayers?: boolean;
+  /** Soul Immolation : « X can't be greater than the greatest toughness among creatures you control. » (vérifié au lancement). */
+  maxXAmount?: Amount;
   /** Cadeau (702.174) : « Gift a … » ; le lanceur peut promettre un cadeau à un adversaire (coût supplémentaire facultatif). */
   gift?: boolean;
   /** Coûts supplémentaires autres que le sacrifice, l'engagement ou la défausse d'une seule carte (voir `AdditionalCost`). */

@@ -203,7 +203,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       for (const unless of wards) {
         if (!unless) continue;
         result.triggers.push({
-          text: `Ward ${unless.mana ?? (unless.life ? `— Pay ${unless.life} life` : "— Discard a card")}`,
+          text: `Ward ${unless.waterbend ? `— Waterbend ${unless.mana}` : unless.blight ? `— Blight ${unless.blight}` : unless.evidence ? `— Collect evidence ${unless.evidence}` : unless.mana ?? (unless.life ? `— Pay ${unless.life} life` : "— Discard a card")}`,
           condition: { on: "targeted" },
           effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] },
           ifUntapped: false,

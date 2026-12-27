@@ -6,7 +6,7 @@
  */
 import { amount, COLORS, NUM, parsePermanentFilter } from "../effects-filters.js";
 import { knownKeyword } from "../effects-support.js";
-import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
+import { type Effect, type SacrificeEtait, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf, thisWayOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
@@ -22,6 +22,15 @@ function parseGraveyardCond(text: string): NonNullable<Effect["ifGraveyard"]> | 
   if (m[3]) return { types: [], atLeast: n, distinct: m[3].toLowerCase() === "card types" ? "cardTypes" : "manaValues" };
   const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
   return { types: kinds, atLeast: n, ...(kinds.length > 1 ? { anyOf: true } : {}) };
+}
+
+/** « a Human », « an artifact », « legendary », « red », « suspected » : ce qu'était l'objet sacrifié (`ifSacrificed`) ; `null` si non compris (« a commander »). */
+function sacrificeEtait(text: string): SacrificeEtait | null {
+  const nom = /^an? ([A-Z][a-z]+|artifact|creature|land|enchantment|planeswalker)$/.exec(text.trim());
+  if (nom) return { type: nom[1]!.charAt(0).toUpperCase() + nom[1]!.slice(1) };
+  const mot = text.trim().toLowerCase();
+  if (mot === "legendary" || mot === "suspected") return { [mot]: true };
+  return COLORS[mot] ? { color: COLORS[mot] } : null;
 }
 
 /** Conditions en tête de phrase : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}. */
@@ -516,6 +525,38 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:then )?if (.+?), (you may (?:cast|play(?! the exiled card)) .+ without paying (?:its|their) mana costs?)$/i.exec(s)) && !/^(?:it's|that|the exiled|they're)\b/i.test(m[1]!) && (cond = parseStaticCondition(m[1]!))) {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // Dose of Dawnglow : « Then if it isn't your main phase, blight 2. » (vérifié à la résolution, `ifCond`).
+  if ((m = /^(?:then )?if (it isn't your main phase), (.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
+    const inner = parseSpellEffects(`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1)}.`, c.cardName);
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifCond: cond! })));
+      return true;
+    }
+  }
+  // « If the sacrificed creature was a Human, … », « … if the sacrificed creature was red » : l'objet sacrifié pour le coût, tel qu'il était (608.2h).
+  // « … instead » (Nasty End, Agency Coroner) : la phrase d'avant n'a lieu que sinon.
+  if ((m = /^if the sacrificed (?:creature|permanent|artifact) was ((?:an? )?[A-Za-z]+), (.+)$/i.exec(s)) || (m = /^(.+) if the sacrificed (?:creature|permanent|artifact) was ((?:an? )?[A-Za-z]+)$/i.exec(s))) {
+    const tete = /^if /i.test(s);
+    const was = sacrificeEtait(tete ? m[1]! : m[2]!);
+    const corps = (tete ? m[2]! : m[1]!).replace(/,? instead$/i, "");
+    const instead = / instead$/i.test(s);
+    // Minsc & Boo : « When you do, … X damage …, where X is that creature's power. If the sacrificed creature was a Hamster, draw X cards. » : la suite appartient à la capacité réflexe, avec le même X.
+    const reflexe = result.effects.at(-1);
+    if (was && reflexe?.type === "reflexive") {
+      const premier = reflexe.effects.effects.at(-1);
+      const suite = /^draw X cards$/i.test(corps) && !instead && premier?.type === "damage" && typeof premier.amount === "object" ? premier.amount : null;
+      if (!suite) return false;
+      reflexe.effects.effects.push({ type: "draw", who: "you", count: suite, ifSacrificed: was });
+      return true;
+    }
+    const inner = was && !(instead && c.previousStart >= c.sentenceStart) ? parseSpellEffects(`${corps.charAt(0).toUpperCase()}${corps.slice(1)}.`, c.cardName) : null;
+    if (was && inner && inner.unknown.length === 0 && inner.effects.length > 0 && Object.keys(inner).length === 3 && (inner.targets.length === 0 || result.targets.length === 0)) {
+      if (instead) for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifSacrificed = { ...was, not: true };
+      result.targets.push(...inner.targets);
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifSacrificed: was })));
+      return true;
+    }
   }
   // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).
   if ((m = /^(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {

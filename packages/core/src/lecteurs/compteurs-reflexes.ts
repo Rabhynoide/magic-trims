@@ -172,9 +172,18 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Waterbending Lesson : « Then discard a card unless you waterbend {2}. » = « You may waterbend {2}. If you don't, discard a card. »
+  if ((m = /^(?:then )?(.+) unless you (waterbend (?:\{\d+\})+|blight \d+|collect evidence \d+)$/i.exec(s))) {
+    const cost = resolutionCostOf(m[2]!);
+    const inner = cost ? parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName) : null;
+    if (cost && inner && inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+      result.effects.push({ type: "mayPayCost", cost }, ...inner.effects.map((e) => ({ ...e, ifPaid: false })));
+      return true;
+    }
+  }
   // Sourbread Auntie, Izoni, Sarkhan : « You may blight 2 / collect evidence 4 / behold a Dragon. [If you do / If you don't, …] » (la suite est facultative : Evidence Examiner).
   // (« … a copy of the blighted creature » : non lu, 701.68c.)
-  if ((m = /^you may ((?:blight \d+|collect evidence \d+|behold an? [A-Z][a-z]+))$/i.exec(s))) {
+  if ((m = /^you may ((?:blight \d+|collect evidence \d+|waterbend (?:\{\d+\})+|behold an? [A-Z][a-z]+))$/i.exec(s))) {
     const cost = resolutionCostOf(m[1]!);
     if (cost) {
       result.effects.push({ type: "mayPayCost", cost });
@@ -202,6 +211,8 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   const parConnive = /^(?:connive|explore)$/.test(result.effects.at(-1)?.type ?? "") ? /^when (?:it|~) (?:connives|explores) this way, (.+)$/i.exec(s) : null;
   if ((m = parConnive ?? /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
     // Dream Eater : « When you do, you may return target … » : les cibles sont choisies à la mise sur la pile, le « you may » à la résolution.
+    // Minsc & Boo : « Sacrifice a creature. When you do, … where X is that creature's power » : la créature sacrifiée par l'effet précédent.
+    if (result.effects.at(-1)?.type === "sacrifice") m[1] = m[1]!.replace(/\bthat creature's (power|toughness|mana value)\b/gi, "the sacrificed creature's $1");
     // Saheeli, Radiant Creator : « … create a token that's a copy of …. Sacrifice it at the beginning of the next end step. » : la suite parle du jeton de la capacité réflexe.
     if (COPIE_DE_JETON.test(m[1]!)) {
       const i = sentences.indexOf(sentence);

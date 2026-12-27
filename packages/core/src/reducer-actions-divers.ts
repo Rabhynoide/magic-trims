@@ -21,6 +21,7 @@ import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRe
 import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
 import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
 import { activateAbility } from "./reducer-activation.js";
+import { choisirFletrie, choisirMaitriseEau, choisirPreuves, exilerPreuves, fletrir, peutMaitriserEau, peutRassemblerPreuves } from "./reducer-mots-cles-cout.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
 import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-effets.js";
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
@@ -167,8 +168,8 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
-  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith, x, counters, reveal }) {
-    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith, x, counters ?? [], reveal ?? []);
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith, x, counters, reveal, blight }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith, x, counters ?? [], reveal ?? [], blight);
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x, faceDown }) {
@@ -260,8 +261,24 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
         }
         if (u.mana) {
           const x = u.xPower ? unlessX(g, ability.sourceId) : u.xHand ? actor.zones.hand.length : 0;
-          const paid = payMana(g, actor, u.mana.repeat(age), x, 0, undefined, "payer ce coût");
-          log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
+          // Maîtrise de l'eau (701.67a) : les permanents engagés d'abord, le reste en mana.
+          if (u.waterbend && !peutMaitriserEau(g, actor, u.mana)) throw new ActionError("Tu n'as pas assez de mana, d'artefacts et de créatures pour payer ce coût.");
+          const engages = u.waterbend ? choisirMaitriseEau(g, actor, u.mana, ability.sourceName) : [];
+          const paid = payMana(g, actor, u.mana.repeat(age), x, -engages.length, undefined, "payer ce coût");
+          log(g, actor.id, `${actor.name} paie ${[paid.spent.length > 0 ? formatMana(paid.spent) : "", engages.length > 0 ? `en engageant ${engages.map((c) => cardName(g, c)).join(", ")}` : ""].filter(Boolean).join(", ") || "rien"}.`);
+        }
+        if (u.blight) {
+          const fletrie = choisirFletrie(g, actor.id, u.blight, ability.sourceName);
+          if (!fletrie) throw new ActionError("Tu ne contrôles aucune créature à flétrir.");
+          fletrir(g, actor.id, fletrie, u.blight);
+          log(g, actor.id, `${actor.name} met ${plural(u.blight, "marqueur -1/-1", "marqueurs -1/-1")} sur ${cardName(g, liveCard(g, fletrie))}.`);
+        }
+        if (u.evidence) {
+          if (!peutRassemblerPreuves(g, actor.id, u.evidence)) throw new ActionError(`Ton cimetière n'a pas assez de cartes pour rassembler des preuves ${u.evidence}.`);
+          const preuves = choisirPreuves(g, actor.id, u.evidence, ability.sourceName);
+          const noms = preuves.map((c) => cardName(g, c)).join(", ");
+          exilerPreuves(g, actor.id, preuves);
+          log(g, actor.id, `${actor.name} rassemble des preuves : exile ${noms} de son cimetière.`);
         }
         if (u.life) log(g, actor.id, `${actor.name} paie ${u.life * age} PV.`);
       } else {

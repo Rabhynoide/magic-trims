@@ -29,6 +29,9 @@ export const CARTES = {
   sentinelles: oracle("Scaleguard Sentinels", "Creature — Human Soldier", "{G}{G}", "As an additional cost to cast this spell, you may reveal a Dragon card from your hand.\nThis creature enters with a +1/+1 counter on it if you revealed a Dragon card or controlled a Dragon as you cast this spell.", { manaValue: 2, colors: ["G"], power: "2", toughness: "3" }),
   voltageSurge: oracle("Voltage Surge", "Instant", "{1}{R}", "As an additional cost to cast this spell, you may sacrifice an artifact.\nVoltage Surge deals 2 damage to target creature or planeswalker. If this spell's additional cost was paid, Voltage Surge deals 4 damage instead.", { manaValue: 2, colors: ["R"] }),
   deflectingSwat: oracle("Deflecting Swat", "Instant", "{2}{R}", "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability.", { manaValue: 3, colors: ["R"] }),
+  vinebender: oracle("Foggy Swamp Vinebender", "Creature — Human Warrior Ally", "{3}{G}", "This creature can't be blocked by creatures with power 2 or less.\nWaterbend {5}: Put a +1/+1 counter on this creature. Activate only during your turn. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)", { manaValue: 4, colors: ["G"], power: "4", toughness: "3" }),
+  glutton: oracle("Gristle Glutton", "Creature — Goblin Scout", "{1}{R}", "{T}, Blight 1: Discard a card. If you do, draw a card. (To blight 1, put a -1/-1 counter on a creature you control.)", { manaValue: 2, colors: ["R"], power: "1", toughness: "3" }),
+  chercheuse: oracle("Forensic Researcher", "Creature — Merfolk Detective", "{2}{U}", "{T}: Untap another target permanent you control.\n{T}, Collect evidence 3: Tap target creature you don't control. (To collect evidence 3, exile cards with total mana value 3 or greater from your graveyard.)", { manaValue: 3, colors: ["U"], power: "3", toughness: "3" }),
   bolasCitadel: oracle("Bolas's Citadel", "Legendary Artifact", "{3}{B}{B}{B}", "You may look at the top card of your library any time.\nYou may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.\n{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.", { manaValue: 6, colors: ["B"] }),
   gush: oracle("Gush", "Instant", "{4}{U}", "You may return two Islands you control to their owner's hand rather than pay this spell's mana cost.\nDraw two cards.", { manaValue: 5, colors: ["U"] }),
   karai: oracle("Karai, Future of the Foot", "Legendary Creature — Human Ninja", "{1}{W}{B}", "Sneak {2}{W}{B} (You may cast this spell for {2}{W}{B} if you also return an unblocked attacker you control to hand during the declare blockers step. She enters tapped and attacking.)\nWhenever Karai deals combat damage to a player, return target creature card from your graveyard to your hand. If her sneak cost was paid this turn, instead return that card to the battlefield.", { power: "3", toughness: "3", manaValue: 3, colors: ["W", "B"] }),
@@ -133,6 +136,19 @@ export function coutFacultatifPermanent(): Scenario {
   const sort = enMain(g, "p1", CARTES.sentinelles);
   g = mana(g, "p1", "GG");
   return { game: g, ids: { sort } };
+}
+
+/** Maîtrise de l'eau, flétrir et preuves en coût d'activation : trois créatures, deux artefacts en jeu, trois manas en réserve. */
+export function coutsMotsCles(): Scenario {
+  let g = base(2);
+  let eau: string, fletrir: string, preuves: string, artefact1: string, artefact2: string;
+  ({ g, id: eau } = enJeu(g, "p1", CARTES.vinebender));
+  ({ g, id: fletrir } = enJeu(g, "p1", CARTES.glutton));
+  ({ g, id: preuves } = enJeu(g, "p1", CARTES.chercheuse));
+  ({ g, id: artefact1 } = enJeu(g, "p1", fakeCard("Bibelot", { typeLine: "Artifact" })));
+  ({ g, id: artefact2 } = enJeu(g, "p1", fakeCard("Babiole", { typeLine: "Artifact" })));
+  g = mana(g, "p1", "GGG");
+  return { game: g, ids: { eau, fletrir, preuves, artefact1, artefact2 } };
 }
 
 /** Planar Outburst en main : menu « avec éveil ». */

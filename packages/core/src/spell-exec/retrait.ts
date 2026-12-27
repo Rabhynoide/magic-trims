@@ -1034,10 +1034,18 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "removeAttached": {
       const holder = self;
-      const host = holder?.zone === "battlefield" && holder.attachedTo ? g.cards[holder.attachedTo] : undefined;
+      // Spiral into Solitude, Choking Restraints : l'Aura sacrifiée pour le coût, la créature qu'elle enchantait est connue par sa dernière information (608.2h, 113.7a).
+      const parti = holder && holder.zone !== "battlefield" && holder.lastKnown && holder.lastKnown.moves === ability?.sourceMoves ? holder.lastKnown.attachedTo : undefined;
+      const hostId = holder?.zone === "battlefield" ? holder.attachedTo : parti;
+      const host = hostId ? g.cards[hostId] : undefined;
       if (!host || host.zone !== "battlefield") break;
       const name = cardName(g, host);
-      if (effect.action === "destroy") {
+      if (effect.action === "shuffle") {
+        const owner = g.players[host.ownerId]!;
+        moveCardTo(g, host.instanceId, "library", "top");
+        shuffleLibrary(g, owner);
+        log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
+      } else if (effect.action === "destroy") {
         if (destroy(host)) log(g, null, `${name} est détruit(e).`);
       } else {
         moveCardTo(g, host.instanceId, "exile", "top");
