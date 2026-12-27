@@ -3,7 +3,7 @@
  * Réflexion des bots hors du fil principal : des threads (`worker_threads`) reçoivent la partie et cherchent le
  * coup ; le fil principal (fenêtre, serveur de la partie, connexions des amis) reste libre. Le bot « recherche »
  * (niveaux Difficile et Expert) cherche sur tous les threads à la fois, chacun avec ses propres tirages, et les
- * résultats sont additionnés (`pickFromStats`).
+ * résultats sont additionnés (`decideFromStats`).
  */
 import { availableParallelism } from "node:os";
 import type { Worker } from "node:worker_threads";
@@ -11,7 +11,7 @@ import {
   BOT_LEVELS,
   checkedChoice,
   chooseBotAction,
-  pickFromStats,
+  decideFromStats,
   type BotLevel,
   type GameAction,
   type GameState,
@@ -73,7 +73,7 @@ export function createBotPool(): { think: BotThinker; close(): Promise<void> } {
     const replies = await Promise.all(workers.map((_, i) => run(i, { kind, game, botId, timeMs, seed: (seed + i * 1_000_003) >>> 0 })));
     const stats = replies.flatMap((r) => (r.stats ? [r.stats] : []));
     for (const r of replies) if (r.error) console.warn("Réflexion du bot :", r.error);
-    return checkedChoice(game, botId, baseline, pickFromStats(stats));
+    return decideFromStats(game, botId, baseline, stats);
   };
 
   return {

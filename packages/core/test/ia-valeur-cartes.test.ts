@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assessPlayers, JUGEMENTS } from "../src/ia/evaluation.js";
 import { abilityWorth, manaWorth } from "../src/ia/valeur-cartes.js";
 import { chooseEvaluatedAction, MAX_ACTIVATIONS_PAR_TOUR } from "../src/ia/bot-evalue.js";
+import { chooseSearchAction } from "../src/ia/recherche.js";
 import { abilitiesOf } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -112,4 +113,20 @@ describe("Coups gratuits qui ne changent rien", () => {
     expect(activations).toBe(MAX_ACTIVATIONS_PAR_TOUR);
     expect(g.turn.number).toBe(2);
   });
+
+  // Même borne pour la recherche (niveaux Difficile et Expert), #1045.
+  it("le bot « recherche » cesse lui aussi d'activer sans fin une capacité gratuite", () => {
+    let g = newTestGame(2);
+    g = put(g, "p1", creature("Fabrique", "{0}: Create a 1/1 green Saproling creature token.")).g;
+    g.turn.step = "main2";
+    let activations = 0;
+    for (let n = 0; n < 80 && g.turn.number === 1; n++) {
+      const mover = g.turnOrder.map((id) => [id, chooseSearchAction(g, id, { timeMs: Infinity, maxRounds: 2, rolloutActions: 20 })] as const).find(([, a]) => a);
+      if (!mover) break;
+      if (mover[1]!.type === "activateAbility") activations++;
+      g = act(g, mover[0], mover[1]!);
+    }
+    expect(activations).toBeLessThanOrEqual(MAX_ACTIVATIONS_PAR_TOUR);
+    expect(g.turn.number).toBe(2);
+  }, 60_000);
 });
