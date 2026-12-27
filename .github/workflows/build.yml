@@ -73,7 +73,7 @@ jobs:
             tsc-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'packages/*/tsconfig*.json') }}-
       - run: npm run typecheck
         if: steps.portee.outputs.complet == 'true'
-      - run: npm test -- --shard=${{ matrix.partie }}/2
+      - run: npm run test --workspaces --if-present -- --shard=${{ matrix.partie }}/2
         if: steps.portee.outputs.complet == 'true'
       # Contrôle de ENGINE_VERSION (doit rester lisible : la release la lit).
       - name: ENGINE_VERSION lisible
