@@ -7,7 +7,8 @@ import { depuis, isLegalTarget, matchesPermanent, spellEffectsOf, typeLineMatche
 import { countValue, isSuspended, staticConditionHolds, kickConditionHolds, manaSpentCondHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
-import { colorsOf, creatureStats, hasKeyword, isCreature, type CombatKeyword } from "./combat.js";
+import { sortSurLaPile } from "./spell-exec/copies-sorts.js";
+import { colorsOf, creatureStats, hasKeyword, isCreature, objectInfo, type CombatKeyword } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, type MoveRecord } from "./spell-exec/context.js";
 import { V } from "./reducer-variables.js";
@@ -123,9 +124,13 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) return false;
   }
   if (effect.ifEventSpellMv) {
-    const record = source.ability?.eventCardId ? c.caster.castHistory?.spells.find((r) => r.cardId === source.ability!.eventCardId) : undefined;
+    const id = source.ability?.eventCardId;
+    const record = id ? c.caster.castHistory?.spells.find((r) => r.cardId === id) : undefined;
+    const copie = sortSurLaPile(g, source.ability, id);
+    // Magecraft : une copie de sort n'est pas dans l'historique des sorts lancés ; sa valeur de mana est celle de l'objet sur la pile (202.3e).
+    const mv = record?.manaValue ?? (copie ? objectInfo(g, copie).manaValue : undefined);
     const { min, max } = effect.ifEventSpellMv;
-    if (!record || (min !== undefined && record.manaValue < min) || (max !== undefined && record.manaValue > max)) return false;
+    if (mv === undefined || (min !== undefined && mv < min) || (max !== undefined && mv > max)) return false;
   }
   if (effect.ifEventLegendary) {
     // 608.2h : la créature encore sur le champ de bataille (même objet) est lue telle qu'elle est ; partie, sa dernière information connue.

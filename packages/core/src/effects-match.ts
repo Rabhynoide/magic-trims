@@ -526,6 +526,12 @@ function stackSourceTypeLine(g: GameState, ability: { sourceId: string; faceInde
   return data?.faces?.[ability.faceIndex]?.typeLine ?? data?.typeLine ?? "";
 }
 
+/** The Peregrine Dynamo : « another legendary source that's not a commander » (légendaire, pas un commandant, pas la source de la capacité qui cible). */
+function sourceLegendaireAutre(g: GameState, viseeId: string, typeLine: string, sourceId: string | undefined): boolean {
+  const lui = sourceId ? (g.cards[sourceId]?.ability?.sourceId ?? sourceId) : undefined;
+  return /\bLegendary\b/.test(typeLine) && !g.cards[viseeId]?.isCommander && viseeId !== lui;
+}
+
 export function isLegalTarget(...args: Parameters<typeof isLegalTargetIn>): ReturnType<typeof isLegalTargetIn> {
   return withReadOnlyLayers(args[0], () => isLegalTargetIn(...args));
 }
@@ -628,10 +634,13 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       if (!only || (only.kind === "card" && g.cards[only.id]?.zone !== "battlefield")) return false;
     }
     // Stifle, Disallow : une capacité activée ou déclenchée sur la pile.
+    if (card.ability && spec.stackAbility?.sourceIncolore && colorsOf(g, g.cards[card.ability.sourceId] ?? card).length > 0) return false;
+    if (card.ability && spec.stackAbility?.sourceLegendaire && !sourceLegendaireAutre(g, card.ability.sourceId, stackSourceTypeLine(g, card.ability), sourceId)) return false;
     if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.loyalty && !card.ability.loyalty) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
+    if (spec.spell.pasLance && !card.spellCopy) return false;
     if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;

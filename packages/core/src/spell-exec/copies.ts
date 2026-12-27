@@ -10,33 +10,13 @@ import { askReplacementChoice } from "../replacement.js";
 import { rangCible, rangsDepuis, remplacerCible, specAt, type Target } from "../effects-types.js";
 import type { CardInstance, GameState, PlayerId } from "../types.js";
 import { selfToTilde } from "../text.js";
+import { autresSortsLances, copierCapacite, copierPourCibles, copierSort, estSortDePermanent, peutEtreCopie, sortSurLaPile } from "./copies-sorts.js";
 
 /**
  * 201.5 : la capacité gardée par la copie (« except it has this ability ») parle de l'objet lui-même. Volrath, the
  * Shapestealer s'y nomme : devenu une copie, il porte un autre nom, donc son nom y est remplacé par « this permanent ».
  */
 const ligneSansNom = (ligne: string, nom: string): string => (nom ? selfToTilde(ligne, nom).replace(/~/g, "this permanent") : ligne);
-
-/** 707.10 : une copie d'une capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »), contrôlée par `controllerId`. */
-function copyAbilityOnStack(g: GameState, original: CardInstance, controllerId: PlayerId, newTargets?: boolean, targetsOverride?: Target[]): CardInstance {
-  const copy = newInstance(g, original.cardId, controllerId, "stack");
-  copy.faceIndex = original.faceIndex;
-  copy.ownerId = controllerId;
-  copy.isToken = true;
-  copy.revealedTo = [...g.turnOrder];
-  copy.ability = structuredClone(original.ability);
-  copy.targets = (targetsOverride ?? original.targets ?? []).map((t) => ({ ...t }));
-  if (original.modes) copy.modes = structuredClone(original.modes);
-  if (original.choices) copy.choices = structuredClone(original.choices);
-  // 707.10 : la copie reprend la valeur de X choisie pour l'original (Magus Lucea Kane, Unbound Flourishing).
-  if (original.xValue !== undefined) copy.xValue = original.xValue;
-  // 707.10 : la copie reprend les cibles de l'original. 707.10c / 115.7 : « you may choose new targets for the copy »
-  // est facultatif ; le contrôleur de la copie garde ou change les cibles (une cible changée doit être légale, une cible
-  // gardée reste même illégale pour lui, et la copie est retirée à la résolution sans cible légale, 608.2b).
-  if (newTargets && copy.targets.length > 0) copy.newTargets = true;
-  g.stack.push(copy.instanceId);
-  return copy;
-}
 
 /** Copies de cartes, de sorts, de jetons et de capacités. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
@@ -111,15 +91,38 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     case "copySpell": {
       // « When you cast this spell, copy it » : des copies du sort source, au-dessus de lui sur la pile (règle 707.10).
       // « When you cast this spell » : le sort source ; sinon (Cosmic Crucible, Galvanic Iteration) le sort de l'événement.
-      const sourceCard = ability ? g.cards[ability.sourceId] : undefined;
-      const spell = sourceCard?.zone === "stack" && !sourceCard.ability ? sourceCard : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-      if (!spell || spell.zone !== "stack" || spell.ability) break;
+      const spell = sortSurLaPile(g, ability, ability?.sourceId) ?? sortSurLaPile(g, ability, ability?.eventCardId);
+      // Rowan Kenrith : « Whenever you activate an ability …, copy it » : l'objet de l'événement est une capacité.
+      const capacite = !spell && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (capacite?.zone === "stack" && capacite.ability && peutEtreCopie(g, capacite)) {
+        const fois = amountOf(effect.times ?? 1);
+        for (let i = 0; i < fois; i++) copierCapacite(g, capacite, caster.id, effect.newTargets);
+        log(g, null, `${caster.name} copie la capacité de ${capacite.ability.sourceName} ${plural(fois, "fois", "fois")}.`);
+      }
+      if (!spell) break;
+      // Shiko and Narset : « copy that spell if it targets a permanent or player … If you don't copy a spell this way, draw a card. »
+      if (effect.siCible) {
+        const vise = (spell.targets ?? []).some((t) => t.kind === "player" || g.cards[t.id]?.zone === "battlefield");
+        state.optionalDone = vise && peutEtreCopie(g, spell);
+        if (!state.optionalDone) break;
+      }
       // Cosmic Crucible : une seule copie par tour.
       if (effect.once && self) {
         if (self.copiedTurn === g.turn.number) break;
         self.copiedTurn = g.turn.number;
       }
-      const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : (effect.times ?? 1);
+      const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : effect.parSortLance ? autresSortsLances(g, caster, spell, effect.parSortLance) : effect.times === undefined ? 1 : amountOf(effect.times);
+      // Hive Mind, Curse of Echoes, Bonus Round, Parnesse : d'autres joueurs copient le sort, dans l'ordre du tour (101.4), et contrôlent leur copie.
+      if (effect.copieurs || effect.facultatif) {
+        const lanceur = ability?.eventPlayerId;
+        const qui = effect.forPlayer !== undefined ? [player(effect.forPlayer)] : c.whoOf("all").filter((p) => (p.id === lanceur) === (effect.copieurs === "event"));
+        for (const p of qui) {
+          if (!p) continue;
+          const oui = !effect.facultatif || askReplacementChoice(p.id, `${sourceName} : copier ${cardName(g, spell)}${(spell.targets?.length ?? 0) > 0 ? " (tu pourras choisir de nouvelles cibles)" : ""} ?`, [{ id: "oui", label: "Copier" }, { id: "non", label: "Ne pas copier" }], "oui") === "oui";
+          if (oui && copierSort(g, spell, p.id, n, { newTargets: effect.newTargets }).length > 0) log(g, null, `${p.name} copie ${cardName(g, spell)}.`);
+        }
+        break;
+      }
       // Démonstration : l'adversaire choisi contrôle sa copie et peut lui choisir de nouvelles cibles (707.10c).
       let copier = effect.forPlayer !== undefined ? player(effect.forPlayer) : caster;
       if (effect.chooseOpponent) {
@@ -128,13 +131,13 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         copier = pick ? g.players[pick] : undefined;
       }
       if (!copier) break;
-      for (let i = 0; i < n; i++) {
-        const copy = copySpellOnStack(g, spell, copier.id, effect.newTargets || effect.perSpellCast || effect.forPlayer !== undefined || !!effect.chooseOpponent, effect.except);
+      const copies = copierSort(g, spell, copier.id, n, { newTargets: effect.newTargets || effect.perSpellCast || effect.forPlayer !== undefined || !!effect.chooseOpponent, except: effect.except });
+      for (const copy of copies) {
         // Nalfeshnee : « If it's a permanent spell, the copy gains … » (400.7a : gardé par le jeton qu'elle devient).
-        if (effect.permanentGains && isPermanentSpellCopy(g, copy)) editCardOf(g, copy).enterGains = structuredClone(effect.permanentGains);
+        if (effect.permanentGains && estSortDePermanent(g, copy)) editCardOf(g, copy).enterGains = structuredClone(effect.permanentGains);
       }
-      if (n > 0) log(g, null, `${copier.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
-      else if (!effect.perSpellCast) log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
+      if (copies.length > 0) log(g, null, `${copier.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
+      else if (effect.perCommanderCast) log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
       break;
     }
     case "copyEventSpellPerCreature": {
@@ -149,6 +152,9 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "copiePourCibles":
+      copierPourCibles(c, effect);
+      break;
     case "copyThisSpell": {
       if (source.ability || source.zone !== "stack") break;
       if (effect.ifCastFromGraveyard && !source.castFromGraveyard) break;
@@ -162,12 +168,12 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
           log(g, null, `${copieur.name} ne copie pas ${nom}.`);
           break;
         }
-        copySpellOnStack(g, source, copieur.id, effect.newTargets);
+        copierSort(g, source, copieur.id, 1, { newTargets: effect.newTargets });
         log(g, null, `${copieur.name} copie ${nom}.`);
         break;
       }
       if (effect.optional && !(source.choices?.[confirmKey(state.current)] ?? []).includes(source.instanceId)) break;
-      copySpellOnStack(g, source, caster.id, effect.newTargets);
+      copierSort(g, source, caster.id, 1, { newTargets: effect.newTargets });
       log(g, null, `${caster.name} copie ${cardName(g, source)}.`);
       break;
     }
@@ -175,9 +181,9 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     case "copyEventAbility": {
       // 707.10 : une copie de capacité sur la pile (pas activée : elle ne redéclenche pas « whenever you activate »).
       const original = effect.type === "copyTriggered" ? (legal[effect.target] ? card(effect.target) : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-      if (!original || original.zone !== "stack" || !original.ability) break;
-      const times = effect.type === "copyTriggered" ? effect.times : (effect.times ?? 1);
-      for (let i = 0; i < times; i++) copyAbilityOnStack(g, original, caster.id, effect.newTargets);
+      if (!original || original.zone !== "stack" || !original.ability || !peutEtreCopie(g, original)) break;
+      const times = amountOf(effect.times ?? 1);
+      for (let i = 0; i < times; i++) copierCapacite(g, original, caster.id, effect.newTargets);
       log(g, null, `${caster.name} copie la capacité de ${original.ability.sourceName} ${plural(times, "fois", "fois")}.`);
       break;
     }
@@ -186,13 +192,18 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // Return the Favor, Wyll's Reversal : la cible peut aussi être une capacité.
       const spell = legal[effect.target] ? card(effect.target) : undefined;
       if (!spell || spell.zone !== "stack") break;
+      const times = amountOf(effect.times);
+      // Meletis Charlatan : le contrôleur du sort le copie lui-même.
+      const copieur = effect.parSonControleur ? g.players[spell.controllerId]! : caster;
       if (spell.ability) {
-        for (let i = 0; i < effect.times; i++) copyAbilityOnStack(g, spell, caster.id, effect.newTargets);
-        log(g, null, `${caster.name} copie la capacité de ${spell.ability.sourceName}${effect.times > 1 ? ` ${effect.times} fois` : ""}.`);
+        if (!peutEtreCopie(g, spell)) break;
+        for (let i = 0; i < times; i++) copierCapacite(g, spell, copieur.id, effect.newTargets);
+        log(g, null, `${copieur.name} copie la capacité de ${spell.ability.sourceName}${times > 1 ? ` ${times} fois` : ""}.`);
         break;
       }
-      for (let i = 0; i < effect.times; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
-      log(g, null, `${caster.name} copie ${cardName(g, spell)}${effect.times > 1 ? ` ${effect.times} fois` : ""}.`);
+      const copies = copierSort(g, spell, copieur.id, times, { newTargets: effect.newTargets, except: effect.except });
+      for (const copy of copies) if (effect.permanentGains && estSortDePermanent(g, copy)) editCardOf(g, copy).enterGains = structuredClone(effect.permanentGains);
+      if (copies.length > 0) log(g, null, `${copieur.name} copie ${cardName(g, spell)}${times > 1 ? ` ${times} fois` : ""}.`);
       break;
     }
     case "tokenCopyOfChosenEach": {
@@ -235,8 +246,8 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const mine = g.stack.map((id) => g.cards[id]).filter((c): c is CardInstance => !!c && c.zone === "stack" && c.controllerId === caster.id && c.instanceId !== source.instanceId);
       const spells = mine.filter((c) => !c.ability);
       const abilities = effect.abilities ? mine.filter((c) => c.ability) : [];
-      for (const sp of spells) copySpellOnStack(g, sp, caster.id, effect.newTargets);
-      for (const ab of abilities) copyAbilityOnStack(g, ab, caster.id, effect.newTargets);
+      for (const sp of spells) copierSort(g, sp, caster.id, 1, { newTargets: effect.newTargets });
+      for (const ab of abilities) if (peutEtreCopie(g, ab)) copierCapacite(g, ab, caster.id, effect.newTargets);
       const parts = [
         ...(spells.length > 0 ? [spells.map((c) => cardName(g, c)).join(", ")] : []),
         ...(abilities.length > 0 ? [`${plural(abilities.length, "capacité", "capacités")} (${abilities.map((c) => c.ability!.sourceName).join(", ")})`] : []),
@@ -259,7 +270,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       ].filter((t) => !(t.kind === only.kind && t.id === only.id) && specs.every((spec) => isLegalTarget(g, spec!, t, original.controllerId, original.instanceId)));
       for (const t of candidates) {
         const viser = original.targets!.map((o) => ({ ...o, ...t }));
-        if (original.ability) copyAbilityOnStack(g, original, caster.id, false, viser);
+        if (original.ability) copierCapacite(g, original, caster.id, false, viser);
         else copySpellOnStack(g, original, caster.id, false, undefined, viser);
       }
       const name = original.ability ? `la capacité de ${original.ability.sourceName}` : cardName(g, original);
@@ -317,7 +328,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const group = effect.texts.length > 1 ? `${source.instanceId}:${g.turn.number}:${effects.indexOf(effect)}` : undefined;
       for (const text of effect.texts) {
         (g.delayedTriggers ??= []).push({
-          text: text.replace("{TYPE}", chosen),
+          text: text.replace("{TYPE}", chosen).replace(/\bX times\b/i, `${c.x} times`),
           sourceId: ability?.sourceId ?? source.instanceId,
           controllerId: caster.id,
           cardId: ability?.sourceId ?? source.instanceId,
@@ -584,10 +595,4 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       return false;
   }
   return true;
-}
-
-
-/** Une copie de sort de permanent (707.10f : elle deviendra un jeton en se résolvant). */
-function isPermanentSpellCopy(g: GameState, copy: CardInstance): boolean {
-  return /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(currentTypeLine(g, copy));
 }

@@ -154,7 +154,8 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cast": {
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
-      if (event.copied && !c.orCopy) return false;
+      if (event.copied && !c.orCopy && !c.copie) return false;
+      if (c.copie && !event.copied) return false;
       if (c.whileCommander && !controlsOwnCommander(g, source.controllerId)) return false;
       if (c.notFromExile && event.spell?.zone === "exile") return false;
       if (c.paid) {
@@ -184,6 +185,12 @@ export function conditionMatches(
       if (c.mainPhase && !(isActivePlayer(g, source.controllerId) && (g.turn.step === "main1" || g.turn.step === "main2"))) return false;
       if (c.casterTurn && !isActivePlayer(g, event.playerId)) return false;
       if (c.moinsQueForce && !(g.cards[source.instanceId] && spell.manaValue < creatureStats(g, g.cards[source.instanceId]!).power)) return false;
+      if (c.forceSource) {
+        const force = g.cards[source.instanceId] ? creatureStats(g, g.cards[source.instanceId]!).power : undefined;
+        if (force === undefined || (c.forceSource === "eq" ? spell.manaValue !== force : spell.manaValue > force)) return false;
+      }
+      if (c.cibleAutre && (g.cards[event.cardId]?.targets ?? []).some((t) => t.kind === "card" && t.id === source.instanceId)) return false;
+      if (c.typeInedit && !typeDeCreatureInedit(g, event.cardId, source.controllerId)) return false;
       if (c.plusQueExperience && spell.manaValue <= (g.players[source.controllerId]?.counters.experience ?? 0)) return false;
       if (c.manaValueCounters && spell.manaValue !== (g.cards[source.instanceId]?.counters[c.manaValueCounters] ?? 0)) return false;
       if (c.minNth !== undefined) {
@@ -599,7 +606,7 @@ export function conditionMatches(
       if (c.loyalty && !event.loyalty) return false;
       if (c.hasX && !event.hasX) return false;
       if (c.planeswalkerType && !(/\bPlaneswalker\b/.test(event.typeLine) && new RegExp(`—.*\\b${c.planeswalkerType}\\b`).test(event.typeLine))) return false;
-      if (c.attachedHost) return g.cards[source.instanceId]?.attachedTo === event.sourceId;
+      if (c.attachedHost && g.cards[source.instanceId]?.attachedTo !== event.sourceId) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cycled":
       if (c.on !== "cycled") return false;
@@ -643,6 +650,20 @@ export function conditionMatches(
 
 
 /** Le joueur contrôle-t-il un de ses commandants (« if you control your commander ») ? */
+/** Volo : le sort de créature ne partage de type ni avec une créature que l'on contrôle, ni avec une carte de créature de son cimetière. */
+function typeDeCreatureInedit(g: GameState, sortId: CardInstanceId, joueur: PlayerId): boolean {
+  const sort = g.cards[sortId];
+  const p = g.players[joueur];
+  if (!sort || !p) return false;
+  const decrit = (card: CardInstance) => {
+    const data = g.cardData[card.cardId];
+    return { typeLine: cardTypeLine(g, card), oracleText: data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "" };
+  };
+  const lui = decrit(sort);
+  const autres = [...p.zones.battlefield, ...p.zones.graveyard].map((id) => g.cards[id]!).filter((x) => x.instanceId !== sortId && !x.faceDown && /\bCreature\b/.test(cardTypeLine(g, x)));
+  return !autres.some((x) => sharesCreatureType(decrit(x), lui));
+}
+
 export function controlsOwnCommander(g: GameState, playerId: PlayerId): boolean {
   return Boolean(g.players[playerId]?.zones.battlefield.some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === playerId));
 }

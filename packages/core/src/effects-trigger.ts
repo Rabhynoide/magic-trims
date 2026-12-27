@@ -829,6 +829,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^you gain 1 life for each card in your hand$/i.test(s)) return [{ type: "life", who: "you", amount: "hand" }];
   if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, duration: "forever" }];
   if ((m = /^each player dealt damage this way gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "dealtThisWay", duration: "forever" }];
+  if ((m = /^target (player|opponent) gets an emblem with "(.+?)\.?"$/i.exec(s)) && triggerTextReadable?.(m[2]!.endsWith(".") ? m[2]! : `${m[2]!}.`)) return [{ type: "emblem", text: m[2]!.endsWith(".") ? m[2]! : `${m[2]!}.`, who: { target: target(playerTarget(`target ${m[1]!.toLowerCase()}`)) }, duration: "forever" }];
   if ((m = /^each opponent gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "opponents", duration: "forever" }];
   // Jace, Architect of Thought : « Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn. »
   if ((m = /^until your next turn, (whenever .+)$/i.exec(s))) {

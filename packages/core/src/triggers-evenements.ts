@@ -299,7 +299,7 @@ function lireActivation(t: string): TriggerCondition | null {
     const par = quiFait(m[1]!);
     const quoi = m[2]!;
     let n: RegExpExecArray | null;
-    if ((n = /^(exhaust|boast) ability$/i.exec(quoi))) return evt({ ev: "active", par, genre: n[1]!.toLowerCase() as "exhaust" | "boast" });
+    if ((n = /^(exhaust|boast) ability(?: that isn't a mana ability)?$/i.exec(quoi))) return evt({ ev: "active", par, genre: n[1]!.toLowerCase() as "exhaust" | "boast" });
     if ((n = /^loyalty ability of an? ([A-Z][a-z]+) planeswalker$/.exec(quoi))) return evt({ ev: "active", par, loyaute: n[1]! });
     if (/^ability that isn't a mana ability$/i.test(quoi)) return evt({ ev: "active", par });
     if (/^ability that targets a creature or player$/i.test(quoi)) return evt({ ev: "active", par, cible: { creature: true, joueur: true } });
@@ -543,6 +543,8 @@ export function objetDuLot(event: TriggerEvent): CardInstanceId | undefined {
 
 /** La quantité de l'événement (« that many », « that much »), additionnée dans un lot. */
 export function montantDe(event: TriggerEvent): number {
+  // Verrak : « pay that much life again » : les PV payés pour activer la capacité.
+  if (event.type === "activated" && event.viePayee) return event.viePayee;
   return "amount" in event && typeof event.amount === "number" ? event.amount : 1;
 }
 

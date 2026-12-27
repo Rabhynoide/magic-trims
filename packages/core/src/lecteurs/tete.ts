@@ -85,7 +85,16 @@ export function lireTete(c: Lecture): boolean {
   }
   // Zaffai, Reject Imperfection, Sound the Trumpets : « If that spell's mana value is 5 or greater / was 3 or less, … » (le sort de l'événement, sans cible ; valeur relevée dans l'historique de lancers).
   {
-    const sv = /^if that spell's mana value (?:is|was) (\d+) or (greater|more|less), (.+)$/i.exec(s);
+    const sv = /^if that spell(?:'s mana value (?:is|was)| has mana value) (\d+) or (greater|more|less), (.+)$/i.exec(s);
+    // Prismari Pianist : « … create three of those tokens instead » : autant de jetons de la phrase d'avant, qui n'a lieu que sinon.
+    const autant = sv && /greater|more/i.test(sv[2]!) ? /^create (\w+) of those tokens instead$/i.exec(sv[3]!) : null;
+    const jetons = result.effects.at(-1);
+    if (sv && autant && jetons?.type === "token" && typeof amount(autant[1]!) === "number" && !Number.isNaN(amount(autant[1]!))) {
+      const n = parseInt(sv[1]!, 10);
+      result.effects.push({ ...jetons, count: amount(autant[1]!), ifEventSpellMv: { min: n } });
+      jetons.ifEventSpellMv = { max: n - 1 };
+      return true;
+    }
     if (sv && result.targets.length === 0) {
       const sub = parseSpellEffects(`${sv[3]!.charAt(0).toUpperCase()}${sv[3]!.slice(1)}.`, cardName);
       if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length > 0) {

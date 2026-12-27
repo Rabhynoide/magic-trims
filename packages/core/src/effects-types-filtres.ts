@@ -434,6 +434,8 @@ export interface SpellFilter {
   youControl?: boolean;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
   opponentControls?: boolean;
+  /** Errant, Street Artist : « target spell you control that wasn't cast » (une copie de sort, 707.10). */
+  pasLance?: true;
   /** Laquatus's Disdain : « target spell cast from a graveyard » (le sort a été lancé depuis un cimetière). */
   fromGraveyard?: boolean;
 }

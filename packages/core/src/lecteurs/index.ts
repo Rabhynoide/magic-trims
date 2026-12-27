@@ -30,6 +30,7 @@ import { lirePlafondMarqueurs } from "./plafond-marqueurs.js";
 import { lireCoutsCibles } from "./couts-cibles.js";
 import { lireCimetiereBibliotheque } from "./cimetiere-bibliotheque.js";
 import { lireCombatControle } from "./combat-controle.js";
+import { lireCopiesSorts } from "./copies-sorts.js";
 import { lireDegats } from "./degats.js";
 import { lireJetonsMarqueurs } from "./jetons-marqueurs.js";
 import { lireJetonsCopies } from "./jetons-copies.js";
@@ -84,6 +85,7 @@ export const LECTEURS: Lecteur[] = [
   lireAnimation,
   lireForceEnduranceBase,
   lireCopies,
+  lireCopiesSorts,
   lirePreventionFinTour,
   lirePreventionBlessures,
   lireCoutsCibles,
