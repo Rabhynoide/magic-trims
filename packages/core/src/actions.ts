@@ -236,15 +236,6 @@ export type GameAction =
   | { type: "assignCombatDamage"; attackerId: CardInstanceId; blockers: Record<CardInstanceId, number>; defender?: number }
   | { type: "declareBlockers"; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] }
   | { type: "revealCards"; cardIds: CardInstanceId[]; to: PlayerId[] | "all" }
-  // Joueurs
-  | {
-      type: "adjustCommanderDamage";
-      playerId: PlayerId;
-      commanderId: CardInstanceId;
-      delta: number;
-      /** Retire aussi les points de vie (vrai par défaut). */
-      affectLife?: boolean;
-    }
   // Tour et table
   /**
    * Passe à l'étape suivante du tour, ou jusqu'à l'étape `to` (plus loin dans
