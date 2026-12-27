@@ -66,7 +66,7 @@ export interface CentralApi {
   /** Ouvre la page de connexion Discord dans le navigateur (seule façon de rejoindre un groupe). */
   discordStart(url: string): Promise<CentralResult<CentralDiscordAuth>>;
   /** Où en est la connexion Discord (à interroger toutes les 2 s environ). */
-  discordPoll(url: string, auth: CentralDiscordAuth): Promise<CentralResult<{ status: "pending" } | { status: "ready"; name: string; groups: CentralDiscordGroup[] }>>;
+  discordPoll(url: string, auth: CentralDiscordAuth): Promise<CentralResult<{ status: "pending" } | { status: "ready"; name: string; username?: string; groups: CentralDiscordGroup[] }>>;
   /** Termine la connexion : rejoint le groupe du serveur Discord avec ce compte. */
   discordJoin(url: string, auth: CentralDiscordAuth, groupId: string, name: string): Promise<CentralResult<CentralJoinResult & { url: string }>>;
   /** Synchronise les decks importés privés du compte ; renvoie ce qu'il faut écrire ou supprimer ici. */

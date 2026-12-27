@@ -53,6 +53,7 @@ async function login(url: string, discordId: string, code = `code-${discordId}`)
   const authorize = new URL(started.url);
   expect(authorize.origin + authorize.pathname).toBe("https://discord.com/oauth2/authorize");
   expect(authorize.searchParams.get("client_id")).toBe("cid");
+  expect(authorize.searchParams.get("prompt")).toBe("consent");
   expect(authorize.searchParams.get("redirect_uri")).toBe(`${url}/api/auth/callback`);
   expect(await client.authPoll(started)).toEqual({ status: "pending" });
   const back = await fetch(`${url}/api/auth/callback?state=${authorize.searchParams.get("state")}&code=${code}`);
@@ -226,7 +227,7 @@ describe("connexion Discord", () => {
     expect(await again.client.authPoll(again.auth)).toMatchObject({ groups: [{ existing: "Rémi du serveur" }] });
     // Quelqu'un hors du serveur est refusé.
     const out = await login(url, "3");
-    expect(await out.client.authPoll(out.auth)).toMatchObject({ status: "ready", groups: [] });
+    expect(await out.client.authPoll(out.auth)).toMatchObject({ status: "ready", username: expect.stringMatching(/^user/), groups: [] });
     await expect(out.client.join(group.id, "Intrus", { auth: out.auth })).rejects.toMatchObject({ status: 403 });
     await expect(out.client.join("inconnu", "Intrus", { auth: out.auth })).rejects.toMatchObject({ status: 404 });
   });

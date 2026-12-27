@@ -275,7 +275,7 @@ export class CentralClient {
     return this.request("POST", "/api/auth/start", {});
   }
 
-  authPoll(auth: CentralDiscordAuth): Promise<{ status: "pending" } | { status: "ready"; name: string; groups: CentralDiscordGroup[] }> {
+  authPoll(auth: CentralDiscordAuth): Promise<{ status: "pending" } | { status: "ready"; name: string; username?: string; groups: CentralDiscordGroup[] }> {
     return this.request("POST", "/api/auth/poll", auth);
   }
 
