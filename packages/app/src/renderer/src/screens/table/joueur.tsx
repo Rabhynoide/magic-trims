@@ -287,8 +287,8 @@ export function PlayerArea(props: {
             className="link small"
             title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
             onClick={async () => {
-              const value = await ui.ask(`Aider ${p.name} : combien de mana générique payer au plus (0 pour retirer) ?`, "2", "number");
-              if (value !== null) void act({ type: "offerAssist", playerId, amount: Math.max(0, Math.floor(Number(value) || 0)) });
+              const value = await ui.askNumber(`Aider ${p.name} : combien de mana générique payer au plus (0 pour retirer) ?`, 2, 0);
+              if (value !== null) void act({ type: "offerAssist", playerId, amount: value });
             }}
           >
             aider

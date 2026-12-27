@@ -109,7 +109,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     const manaCost = kind === "flashback" ? (grantedCost ? null : flashbackCost(data, 0)) ?? faceData.manaCost ?? "" : kind === "harmonize" ? harmonizeCost(data, 0) ?? "" : kind === "disturb" ? disturbCost(data) ?? "" : faceData.manaCost ?? data.manaCost;
     let x: number | undefined;
     if (hasX(manaCost) || coutSupplementaireEnX(composed?.extra)) {
-      const value = await ui.askNumber("Valeur de X", 1, 0);
+      const value = await ui.askNumber(`${name} : valeur de X`, 1, 0);
       if (value === null) return;
       x = value;
     }
@@ -284,9 +284,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const shoal = alternative && !!exileColor && /mana value X from your hand rather than pay/i.test((faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "");
           // Sournoiserie, course libre… : le X du coût payé (107.3b : sans X dans ce coût, X vaut 0).
           if ((hasX(motCle ? motCle.cout.mana : f.manaCost) && !shoal) || kickX) {
-            const value = await ui.ask("Valeur de X", "1", "number");
+            const value = await ui.askNumber(`${cardName(view, card)} : valeur de X`, 1, 0);
             if (value === null) return;
-            x = Math.max(0, Math.floor(Number(value) || 0));
+            x = value;
           }
           // Les cibles des effets que le moteur applique (quand l'hôte fait respecter les règles).
           const faceData = faces ? faces[f.face ?? 0] : data;
@@ -323,9 +323,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
                 : null;
           // Toxic Deluge : X PV payés en coût supplémentaire.
           if (parsed?.payLifeX && x === undefined) {
-            const value = await ui.ask("Valeur de X (PV à payer)", "1", "number");
+            const value = await ui.askNumber(`${cardName(view, card)} : valeur de X (PV à payer)`, 1, 0);
             if (value === null) return;
-            x = Math.max(0, Math.floor(Number(value) || 0));
+            x = value;
           }
           // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis d'abord, leurs cibles suivent.
           let modes: number[] | undefined;
@@ -377,9 +377,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           let kickCount: number | undefined;
           if (kicked === "multi") {
-            const value = await ui.ask(kickInfo?.squad ? "Combien de fois payer l'escouade ?" : "Combien de fois payer le multikicker ?", "1", "number");
+            const value = await ui.askNumber(kickInfo?.squad ? "Combien de fois payer l'escouade ?" : "Combien de fois payer le multikicker ?");
             if (value === null) return;
-            kickCount = Math.max(1, Math.floor(Number(value) || 1));
+            kickCount = value;
           }
           if (kickInfo?.sacrifice && !effects?.sacrifice) {
             const filter = parsePermanentFilterText(kickInfo.sacrifice);
@@ -425,7 +425,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const facultatif = payOptional ? optionalCostOf(faceData?.oracleText ?? data.oracleText, f.typeLine, f.oracleName) : null;
           const additionalCosts = [...(effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []), ...(kicked === true ? kickInfo?.extra ?? [] : []), ...(payOptional && facultatif ? [facultatif.cost] : [])];
           if (coutSupplementaireEnX(additionalCosts) && x === undefined) {
-            const value = await ui.askNumber("Valeur de X (coût supplémentaire)", 1, 0);
+            const value = await ui.askNumber(`${cardName(view, card)} : valeur de X (coût supplémentaire)`, 1, 0);
             if (value === null) return;
             x = value;
           }
@@ -507,9 +507,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let chapter: number | undefined;
           const chapters = sagaChapters(data, f.face ?? 0);
           if (chapters > 0 && (grantState ? hasReadAhead(grantState, view.viewerId, faceData?.oracleText ?? data.oracleText) : /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText))) {
-            const value = await ui.ask(`Lecture anticipée : chapitre de départ (1 à ${chapters})`, "1", "number");
+            const value = await ui.askNumber(`Lecture anticipée : chapitre de départ (1 à ${chapters})`, 1, 1, chapters);
             if (value === null) return;
-            chapter = Math.max(1, Math.min(chapters, Math.floor(Number(value) || 1)));
+            chapter = value;
           }
           // Improvise : les artefacts engagés pour payer le coût générique.
           const improvise: string[] = [];
@@ -517,9 +517,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           if (grantedImprovise || /^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bArtifact\b/.test((cardData(view, c)?.typeLine ?? ""))).length ?? 0;
             if (mine > 0) {
-              const value = await ui.ask(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, "0", "number");
-              if (value === null) return;
-              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              const n = await ui.askNumber(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, 0, 0, mine);
+              if (n === null) return;
               const chosen = await ui.chooseCards(cardName(view, card), id, { label: "artefact à engager", permanent: { types: ["artifact"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, n, n);
               if (!chosen) return;
               improvise.push(...chosen);
@@ -553,9 +552,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           if ((/^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText) || spellGrants.includes("Convoke"))) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bCreature\b/.test(cardData(view, c)?.typeLine ?? "")).length ?? 0;
             if (mine > 0) {
-              const value = await ui.ask(`Convoke : combien de créatures engager (0 à ${mine}) ?`, "0", "number");
-              if (value === null) return;
-              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              const n = await ui.askNumber(`Convoke : combien de créatures engager (0 à ${mine}) ?`, 0, 0, mine);
+              if (n === null) return;
               const chosen = await ui.chooseCards(cardName(view, card), id, { label: "créature à engager", permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, n, n);
               if (!chosen) return;
               convoke.push(...chosen);
@@ -572,9 +570,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let assist: { playerId: string; amount: number } | undefined;
           const offer = view.players[view.viewerId]?.assistOffer;
           if (offer && offer.turn === view.turn.number && /^Assist\b/m.test(faceData?.oracleText ?? data.oracleText)) {
-            const value = await ui.ask(`Aide de ${view.players[offer.from]?.name} : combien de mana générique lui faire payer (0 à ${offer.amount}) ?`, String(offer.amount), "number");
-            if (value === null) return;
-            const n = Math.max(0, Math.min(offer.amount, Math.floor(Number(value) || 0)));
+            const n = await ui.askNumber(`Aide de ${view.players[offer.from]?.name} : combien de mana générique lui faire payer (0 à ${offer.amount}) ?`, offer.amount, 0, offer.amount);
+            if (n === null) return;
             if (n > 0) assist = { playerId: offer.from, amount: n };
           }
           // Émergence : la créature à sacrifier (le coût baisse de sa valeur de mana).
