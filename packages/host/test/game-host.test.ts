@@ -665,6 +665,22 @@ describe("chrono de réflexion", () => {
     expect(Object.values(s.host.state!.players).every((p) => p.handKept === false)).toBe(true);
   });
 
+  it("sans chrono : dit à tous qui la partie attend, seulement quand cela change, et à celui qui revient", () => {
+    const s = timed(undefined);
+    const attentes = (c: Conn) => c.received.filter((m) => m.type === "waiting");
+    expect(s.conns[1]!.last("waiting").waiting).toHaveLength(3);
+    for (const c of s.conns) c.send({ type: "action", action: { type: "keepHand" } });
+    const actif = s.host.state!.turn.activePlayerId;
+    for (const c of s.conns) expect(c.last("waiting").waiting).toEqual([actif]);
+    const avant = attentes(s.conns[0]!).length;
+    const i = s.welcomes.findIndex((w) => w.playerId === actif);
+    s.conns[i]!.send({ type: "action", action: { type: "rollDie", sides: 6 } });
+    expect(attentes(s.conns[0]!)).toHaveLength(avant);
+    // Fin de partie : plus personne n'est attendu.
+    for (const c of s.conns.filter((_, n) => n !== i)) c.send({ type: "action", action: { type: "concede" } });
+    expect(s.conns[i]!.last("waiting").waiting).toEqual([]);
+  });
+
   it("refuse une durée invalide", () => {
     const s = setup(2);
     s.conns[0]!.send({ type: "configure", config: { mode: "freeForAll", turnTimerSeconds: 3 } });

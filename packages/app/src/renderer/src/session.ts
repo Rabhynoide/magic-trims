@@ -52,6 +52,8 @@ export interface SessionState {
   onlineTableId: string | null;
   /** Chrono de réflexion (absent : pas de chrono). `receivedAt` : heure locale de réception. */
   clock: (ClockState & { receivedAt: number }) | null;
+  /** Sans chrono : joueurs (bots compris) que la partie attend. */
+  waiting: string[];
   /** Table en ligne : vote « attendre / mettre fin » quand un joueur est déconnecté. */
   vote: DisconnectVote | null;
   /** Partie Campagne finie : pièces gagnées par chaque joueur (écran de fin). */
@@ -74,6 +76,7 @@ const initial: SessionState = {
   host: null,
   onlineTableId: null,
   clock: null,
+  waiting: [],
   vote: null,
   campaignGains: null,
   chat: [],
@@ -203,7 +206,7 @@ class Session {
     this.rawView = null;
     this.botTurns.clear();
     signals.clear();
-    this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, vote: null, campaignGains: null });
+    this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, waiting: [], vote: null, campaignGains: null });
     // Chargement des traductions du serveur du groupe (seulement ce qui a changé) : 10 s au plus, la suite
     // continue en arrière-plan. Sans serveur, en anglais ou hors ligne (réseau local) : aucun délai.
     await this.loadServerTranslations();
@@ -224,6 +227,7 @@ class Session {
       this.set({ view: localizer.apply(view), screen: "game" });
     });
     client.on("clock", (clock) => this.set({ clock }));
+    client.on("waiting", (waiting) => this.set({ waiting }));
     client.on("campaignGains", (m) => this.set({ campaignGains: { gameId: m.gameId, gains: m.gains } }));
     client.on("vote", ({ vote, decided }) => {
       this.set({ vote });

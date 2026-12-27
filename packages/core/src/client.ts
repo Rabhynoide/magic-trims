@@ -57,6 +57,8 @@ interface ClientEvents {
   state: GameView;
   /** Chrono de réflexion : `remainingMs` est compté à partir de `receivedAt` (heure locale). */
   clock: (ClockState & { receivedAt: number }) | null;
+  /** Sans chrono : joueurs que la partie attend. */
+  waiting: PlayerId[];
   chat: { fromId: PlayerId; fromName: string; text: string; at: number };
   signal: { fromId: PlayerId; fromName: string; target: SignalTarget; at: number };
   error: { message: string; fatal: boolean };
@@ -302,6 +304,9 @@ export class GameClient {
       case "clock":
         this.clock = msg.clock ? { ...msg.clock, receivedAt: Date.now() } : null;
         this.emit("clock", this.clock);
+        break;
+      case "waiting":
+        this.emit("waiting", msg.waiting);
         break;
       case "actionResult": {
         const resolve = msg.requestId ? this.pending.get(msg.requestId) : undefined;

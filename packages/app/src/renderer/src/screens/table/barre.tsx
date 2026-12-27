@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useEchap } from "../../components/useEchap";
+import { useAttendus } from "./attendus";
 import { combatDamageStep, isArchenemy, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
@@ -262,6 +263,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   const setAuto = (mode: AutoPassMode | null) => void act({ type: "setAutoPass", mode });
   // Nettoyage : le tour ne passe pas avant la défausse (choisie dans la main).
   const aDefausser = me.handSizeDiscards ?? 0;
+  const attendus = useAttendus(view);
   // Touche 1 : passer la priorité si on l'a, sinon étape suivante.
   const advance = view.priority
     ? myPriority
@@ -280,7 +282,9 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         : `${view.players[view.priority.playerId]!.name} peut répondre…`
     : aDefausser > 0
       ? `Défausse d'abord ${aDefausser} carte${aDefausser > 1 ? "s" : ""}`
-      : "OK / Passer";
+      : !advance && attendus.length > 0
+        ? `Attend ${attendus.map((id) => view.players[id]?.name ?? "?").join(", ")}`
+        : "OK / Passer";
   const okTitle = view.priority
     ? view.stack.length > 0
       ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
