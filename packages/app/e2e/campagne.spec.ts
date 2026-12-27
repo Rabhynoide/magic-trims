@@ -308,6 +308,7 @@ test("Campagne : Elo, classement du groupe et niveau de bot conseillé", async (
     await expect(page.getByTestId("classement-ligne").first()).toContainText("Alice");
     await expect(page.getByTestId("classement-ligne").nth(1)).toContainText("Bob");
     await expect(page.getByTestId("mon-elo")).toContainText("Niveau de bot conseillé");
+    await expect(page.getByTestId("mon-elo")).toContainText(/sur 2, avec \d+ victoires? en \d+ parties?/);
     await capture(page, "11-classement");
 
     // Salon d'une partie Campagne : niveau de bot conseillé (jamais imposé) et gain par niveau.
