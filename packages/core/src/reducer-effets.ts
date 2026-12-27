@@ -259,6 +259,11 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     c.state.eventPlayerRad ??= (g.players[source.ability?.eventPlayerId ?? ""]?.counters.rad ?? 0) > 0;
     if (c.state.eventPlayerRad !== (effect.ifEventPlayerRad === "some")) return false;
   }
+  if (effect.ifEventPlayerMost) {
+    const de = (id: string) => (effect.ifEventPlayerMost === "life" ? g.players[id]!.life : effect.ifEventPlayerMost === "hand" ? g.players[id]!.zones.hand.length : g.players[id]!.zones.battlefield.filter((k) => /\bLand\b/.test(currentTypeLine(g, g.cards[k]!))).length);
+    const evId = source.ability?.eventPlayerId;
+    if (!evId || !g.players[evId] || g.turnOrder.some((id) => id !== evId && !g.players[id]!.hasConceded && de(id) >= de(evId))) return false;
+  }
   if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) return false;
   if (effect.ifEventToken && !source.ability?.eventWasToken) return false;
   if (effect.ifKicked === false && source.kicked) return false;
@@ -626,7 +631,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "defending") {
     const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
     players = live(d ? g.players[d] : undefined);
-  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing))) players = [];
+  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "attackedBySource" || facing === "eventController" || facing === "mostLifeOpponent" || facing === "droite" || (typeof facing === "object" && ("choix" in facing || "enTete" in facing || "votants" in facing || "sansVote" in facing))) players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {

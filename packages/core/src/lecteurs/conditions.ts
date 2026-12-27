@@ -496,6 +496,25 @@ export function lireConditions(c: Lecture): boolean {
     result.effects.push({ ...result.effects.at(-1)!, ifCond: cond } as Effect);
     return true;
   }
+  // Sigarda's Splendor : « Draw a card if your life total is greater than or equal to the last noted life total for this enchantment. » (suffixe, vérifié à la résolution).
+  if ((m = /^(.+?),? if (your life total is .+ the last noted life total for .+)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Battle Angels of Tyr : « Draw a card if that player has more cards in hand than each other player. » (le joueur blessé, comparé à tous les autres).
+  if ((m = /^(?:then )?(.+?),? if that player (has more (life|cards in hand) than|controls more (lands) than) each other player$/i.exec(s))) {
+    const stat = (m[3] ?? m[4])!.toLowerCase() === "life" ? "life" : m[3] ? "hand" : "lands";
+    const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifEventPlayerMost: stat }) as Effect));
+      return true;
+    }
+  }
+  // Sigarda's Splendor : « Then note your life total. »
+  if (/^(?:then )?note your life total$/i.test(s)) {
+    result.effects.push({ type: "noteLife" });
+    return true;
+  }
   // Beza, the Bounding Spring : « Create a Treasure token if an opponent controls more lands than you. » (suffixe : un adversaire a plus de terrains, de PV, de cartes en main…).
   if ((m = /^(.+?),? if (an opponent (?:controls|has) more .+? than you)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
     c.pendingCond = { from: result.effects.length, cond };

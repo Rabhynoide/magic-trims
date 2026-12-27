@@ -124,6 +124,11 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if ((m = /^you have exactly (\w+) life$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "life", min: nombre(m[1]!)!, max: nombre(m[1]!)! };
   // Bhaal, Bane, Myrkul : « your life total is less than or equal to half your starting life total » ; Path of Bravery : « … greater than or equal to your starting life total ».
   if (/^your life total is less than or equal to half your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "atMostHalfStartingLife", min: 1 };
+  // Sigarda's Splendor : « your life total is greater than or equal to the last noted life total for this enchantment ».
+  if ((m = /^your life total is (greater than or equal to|greater than|less than) the last noted life total for (?:~|this \w+)$/i.exec(t))) {
+    const w = m[1]!.toLowerCase();
+    return { kind: "player", whose: "you", stat: "lifeAboveNoted", ...(w === "less than" ? { max: -1 } : w === "greater than" ? { min: 1 } : { min: 0 }) };
+  }
   if (/^your life total is (?:greater than or equal to|at least) your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: 0 };
   if (/^your life total is less than your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", max: -1 };
   if (/^your life total is greater than your starting life total$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeAboveStart", min: 1 };

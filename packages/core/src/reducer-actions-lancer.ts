@@ -25,7 +25,7 @@ import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reduce
 import { TYPE_FR } from "./reducer-effets.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { emit, samePriorityUnit } from "./reducer-instances.js";
-import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJoueur, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard } from "./reducer-permanents.js";
+import { offerIgnoreMostPermanents, checkChosenType, lifeLocked, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, spendEnergy, tapCard } from "./reducer-permanents.js";
 import { verifierCoutAlternatif, payerCoutAlternatif } from "./reducer-cout-alternatif.js";
 import { ALT_KEYWORD_FR, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword } from "./statics-cout-mot-cle.js";
 import type { AltPart } from "./effects-types-sorts.js";
@@ -739,9 +739,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - coutReduit - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
-    if (lifeX > 0) payLife(g, actor, lifeX);
+    if (lifeX > 0) payLifeCost(g, actor, lifeX);
     if (optionalLife > 0) {
-      payLife(g, actor, optionalLife);
+      payLifeCost(g, actor, optionalLife);
       log(g, actor.id, `${actor.name} paie ${optionalLife} PV : ${name} coûte moins cher.`);
     }
     for (const p of counterCost ?? []) removeCounters(g, getCard(g, p.cardId), "+1/+1", p.n);
@@ -759,11 +759,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       log(g, actor.id, `${actor.name} paie ${permEnergy} {E} (valeur de mana de ${name}) à la place du coût de mana.`);
     }
     if (topLife > 0) {
-      payLife(g, actor, topLife);
+      payLifeCost(g, actor, topLife);
       log(g, actor.id, `${actor.name} paie ${topLife} PV (valeur de mana de ${name}) à la place du coût de mana${grant ? ` (${cardName(g, grant.source)})` : ""}.`);
     }
     if (alternative && effects?.alternativeLife) {
-      payLife(g, actor, effects.alternativeLife);
+      payLifeCost(g, actor, effects.alternativeLife);
       log(g, actor.id, `${actor.name} paie ${effects.alternativeLife} PV à la place du coût de mana.`);
     }
     if (tappedForCost) {
@@ -800,14 +800,14 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
             const infos = cards.map((c) => sacrificedInfo(g, c));
             sacrificedTotal = { power: infos.reduce((n, i) => n + i.power, 0), toughness: infos.reduce((n, i) => n + i.toughness, 0), manaValue: infos.reduce((n, i) => n + i.manaValue, 0), count: infos.length };
           }
-          for (const c of cards) sacrificePermanent(g, c);
+          for (const c of cards) sacrificeCost(g, c);
           break;
         case "tapMany":
           for (const c of cards) tapCard(g, c);
           if (cards.length > 0) log(g, actor.id, `${actor.name} engage ${list} pour lancer ${name}.`);
           break;
         case "payLife":
-          payLife(g, actor, cost.amount);
+          payLifeCost(g, actor, cost.amount);
           break;
         case "reveal":
           log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
@@ -881,11 +881,11 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     if (casualtyVictim) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, casualtyVictim)} (victime).`);
-      sacrificePermanent(g, casualtyVictim);
+      sacrificeCost(g, casualtyVictim);
     }
     if (bargained) {
       log(g, actor.id, `${actor.name} sacrifie ${cardName(g, bargained)} (Bargain).`);
-      sacrificePermanent(g, bargained);
+      sacrificeCost(g, bargained);
     }
     // Eldritch Evolution : la créature sacrifiée telle qu'elle était (dernières informations connues).
     // Corpse Lunge, Induce Despair : la seule carte exilée ou révélée pour payer un coût supplémentaire (« the exiled card's power »).
@@ -894,7 +894,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const sacrificedStats = costObject ? sacrificedInfo(g, costObject) : undefined;
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
-      sacrificePermanent(g, sacrificed);
+      sacrificeCost(g, sacrificed);
       log(g, actor.id, `${actor.name} sacrifie ${sacName}.`);
     }
 

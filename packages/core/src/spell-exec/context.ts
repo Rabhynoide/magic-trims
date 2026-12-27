@@ -541,6 +541,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "all") return ordered(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     // Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet précédent, dans l'ordre des blessures.
     if (who === "dealtThisWay") return (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+    // Angel of Destiny : « each player this creature attacked this turn ».
+    if (who === "attackedBySource") {
+      const holder = ability ? g.cards[ability.sourceId] : source;
+      return apnap((holder?.attackedPlayers?.turn === g.turn.number ? holder.attackedPlayers.ids : []).map((id) => g.players[id]!).filter((p) => p && !p.hasConceded));
+    }
     if (who === "eventController") {
       // Dingus Staff : la créature de l'événement est peut-être déjà au cimetière ; son contrôleur est alors celui d'avant (603.10a).
       const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
