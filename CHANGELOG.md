@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne : filtre des types en français dans la collection, éditeur de deck lisible en fenêtre étroite, et l'import prévient quand la liste ne fait pas 100 cartes (PR 1025)
 - En partie, dans une petite fenêtre ou sur un écran de portable, la barre et la main se resserrent pour laisser la place à ton champ de bataille (PR 1024)
 - Quitter ou abandonner : la question dit ce qui va vraiment se passer selon la table, une nouvelle table peut être ouverte dès qu'une partie est finie, et le deck choisi reste affiché au retour dans le salon (PR 1023)
 - En partie : les blessures de commandant ne se modifient plus d'un clic, et une coupure de connexion affiche un seul bandeau clair jusqu'au retour (PR 1022)
