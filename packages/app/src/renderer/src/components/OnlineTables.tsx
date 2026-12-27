@@ -5,27 +5,26 @@ import { session } from "../session";
 
 const REFRESH_MS = 10_000;
 
-/**
- * Tables en ligne du groupe (serveur maison) : créer sa table, rejoindre celle d'un ami, reprendre sa place
- * (même depuis un autre PC : la place suit le membre). On y entre avec le jeton du groupe, sans code.
- * Le bloc n'apparaît que si le serveur du groupe héberge des tables (sinon réponse 404, par exemple
- * l'essai local de `npm run central`) ; le solo hors ligne contre des bots reste plus bas.
- */
-export function OnlineTables(props: { community: Community; campagne?: boolean; onMesTables?: (ids: string[]) => void }) {
-  const campagne = props.campagne === true;
-  const settings = props.community.settings;
+export interface TablesEnLigne {
+  data: OnlineTableList | null;
+  error: string | null;
+  /** Le serveur du groupe n'héberge pas de tables (404). */
+  unavailable: boolean;
+  load(): void;
+}
+
+/** Liste des tables du serveur maison, relue toutes les 10 s tant que l'accueil est affiché. */
+export function useTablesEnLigne(community: Community): TablesEnLigne {
+  const settings = community.status === "ok" ? community.settings : null;
   const [data, setData] = useState<OnlineTableList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const { onMesTables } = props;
 
   const load = useCallback(() => {
     if (!settings || !window.magic) return;
     void window.magic.central.listTables(settings).then((r) => {
       if (r.ok) {
         setData(r.value);
-        onMesTables?.(r.value.tables.filter((t) => t.seated).map((t) => t.id));
         // Le serveur du groupe donne sa version exacte : la mise à jour de l'appli s'y aligne.
         void window.magic?.updates.follow(r.value.version ?? null);
         setError(null);
@@ -36,15 +35,35 @@ export function OnlineTables(props: { community: Community; campagne?: boolean; 
       }
       else setError(r.error);
     });
-  }, [settings, onMesTables]);
+  }, [settings]);
 
   useEffect(() => {
+    if (!settings) {
+      setData(null);
+      return;
+    }
     load();
     const timer = window.setInterval(load, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, settings]);
 
-  if (!settings || unavailable) return null;
+  return { data, error, unavailable, load };
+}
+
+/**
+ * Tables en ligne du groupe (serveur maison) : créer sa table, rejoindre celle d'un ami, reprendre sa place
+ * (même depuis un autre PC : la place suit le membre). On y entre avec le jeton du groupe, sans code.
+ * Le bloc n'apparaît que si le serveur du groupe héberge des tables (sinon réponse 404, par exemple
+ * l'essai local de `npm run central`) ; le solo hors ligne contre des bots reste à part.
+ */
+export function OnlineTables(props: { community: Community; tables: TablesEnLigne; campagne?: boolean }) {
+  const campagne = props.campagne === true;
+  const settings = props.community.settings;
+  const { data, error, unavailable, load } = props.tables;
+  const [busy, setBusy] = useState(false);
+
+  if (!settings) return null;
+  if (unavailable) return <p className="hint">Le serveur du groupe n'héberge pas de tables.</p>;
 
   // Chaque espace ne montre que ses tables (Campagne / Partie libre).
   const ici = (t: { campagne?: boolean }) => (t.campagne === true) === campagne;
@@ -134,6 +153,8 @@ export function OnlineTables(props: { community: Community; campagne?: boolean; 
       {data && (
         <div className="row">
           <button
+            className="hp-lancer"
+            data-testid="creer-table"
             disabled={busy || !!versionProblem || (!mine && !!autreType) || (!mine && (!!maintenance || data.tables.filter((t) => !t.finished).length >= data.max))}
             title={mine ? "Tu as déjà une table ouverte" : autreType ? "Tu as déjà une table ouverte dans l'autre espace" : undefined}
             onClick={() => void create()}

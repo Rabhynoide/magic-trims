@@ -114,7 +114,7 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await page.getByTestId("ouverture-fermer").click();
     await expect(page.getByTestId("depart-choisi")).toBeVisible();
     await page.getByTestId("depart-jouer").click();
-    await expect(page.getByTestId("campagne-parties")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("panneau-jouer")).toBeVisible();
 
     // Des pièces gagnées en partie (versées par le serveur) : 1 000.
     const prog = serveur.store.progression!;
@@ -149,9 +149,9 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     await expect(page.getByTestId("carte-ouverte").first()).toBeVisible();
     // 1 200 − 150 = 1 050, plus les pièces rendues pour les doublons du booster (tirage aléatoire).
     await expect
-      .poll(async () => Number(((await page.getByTestId("solde").innerText()).match(/Pièces\s+([\d\s  .]+)/)?.[1] ?? "").replace(/\D/g, "")))
+      .poll(async () => Number((await page.getByTestId("solde-pieces").innerText()).replace(/\D/g, "")))
       .toBeGreaterThanOrEqual(1050);
-    expect(Number((await page.getByTestId("solde").innerText()).match(/Pièces\s+([\d\s  .]+)/)![1]!.replace(/\D/g, ""))).toBeLessThanOrEqual(1050 + 20 * 40);
+    expect(Number((await page.getByTestId("solde-pieces").innerText()).replace(/\D/g, ""))).toBeLessThanOrEqual(1050 + 20 * 40);
     await attendreImages(page, "[data-testid=ouverture]");
     await capture(page, "4-ouverture-booster");
     // Survol d'une carte du booster : elle s'affiche en grand, et disparaît quand la souris la quitte.
@@ -214,7 +214,7 @@ test("Campagne : départ, boutique, ouverture, collection, achat à l'unité, re
     // La section ouverte est retrouvée après un passage par la Partie libre.
     await page.getByTestId("espace-libre").click();
     await page.getByTestId("espace-campagne").click();
-    await expect(page.getByTestId("campagne-collection")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("campagne-accueil")).toHaveAttribute("aria-selected", "true");
 
     // Renvoi après une coupure : l'achat est déjà passé côté serveur, le renvoyer ne débite pas une seconde fois.
     const client = new CentralClient({ url, token: joint.token });
@@ -301,7 +301,8 @@ test("Campagne : Elo, classement du groupe et niveau de bot conseillé", async (
     await capture(page, "11-classement");
 
     // Salon d'une partie Campagne : niveau de bot conseillé (jamais imposé) et gain par niveau.
-    await page.getByTestId("campagne-parties").click();
+    await page.getByTestId("campagne-accueil").click();
+    await page.getByTestId("jouer").click();
     await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
     await expect(page.getByTestId("bot-conseille")).toContainText("Niveau conseillé : Moyen");
     await expect(page.getByLabel("Niveau du bot")).toHaveValue("moyen");

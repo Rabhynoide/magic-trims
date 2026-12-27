@@ -25,8 +25,10 @@ export async function lancer(scenario: Scenario, surAccueil?: (page: Page) => Pr
     env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" },
   });
   const page = await app.firstWindow();
+  await page.getByTestId("reglages").click();
   await page.getByTestId("nom-joueur").fill("Alice");
   await surAccueil?.(page);
+  await page.getByTestId("fermer-panneau").click();
   await page.getByTestId("reprendre-partie").click();
   await expect(page.getByTestId("table")).toBeVisible({ timeout: 20_000 });
   return {
@@ -69,9 +71,11 @@ export async function lancerAccueil(stockage: Record<string, unknown>, fichiers:
   }, stockage);
   await page.reload();
   // Connecté à un groupe Discord, le pseudo vient du compte et n'est plus modifiable.
+  await page.getByTestId("reglages").click();
   const pseudo = page.getByTestId("nom-joueur");
   await expect(pseudo).toBeVisible();
   if (!("magic-trims.central" in stockage)) await pseudo.fill("Alice");
+  await page.getByTestId("fermer-panneau").click();
   return {
     app,
     page,
@@ -82,3 +86,13 @@ export async function lancerAccueil(stockage: Record<string, unknown>, fichiers:
     },
   };
 }
+
+/** Accueil → « Jouer » → « Contre des bots » → « Nouvelle partie » : arrive au salon. */
+export async function nouvellePartie(page: Page): Promise<void> {
+  await page.getByTestId("jouer").click();
+  await page.getByTestId("mode-bots").click();
+  await page.getByTestId("nouvelle-partie").click();
+}
+
+/** Page « Decks » de la Partie libre. */
+export const ouvrirDecks = (page: Page) => page.getByTestId("onglet-decks").click();
