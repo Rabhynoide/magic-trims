@@ -422,8 +422,8 @@ describe("Faith's Shield", () => {
   };
   it("à 5 PV ou moins : le joueur et chacun de ses permanents ont la protection contre la couleur choisie", () => {
     const { g, mine, other, bolt } = play(16, 5);
-    expect(hasKeyword(g, g.cards[mine]!, "protection from red")).toBe(true);
-    expect(hasKeyword(g, g.cards[other]!, "protection from red")).toBe(true);
+    expect(hasKeyword(g, g.cards[mine]!, "protection from red" as never)).toBe(true);
+    expect(hasKeyword(g, g.cards[other]!, "protection from red" as never)).toBe(true);
     expect(boltAt(g, bolt, { kind: "player", id: "p1" }).ok).toBe(false);
     expect(boltAt(g, bolt, { kind: "card", id: other }).ok).toBe(false);
     expect(boltAt(g, bolt, { kind: "player", id: "p2" }).ok).toBe(true);
@@ -441,8 +441,8 @@ describe("Faith's Shield", () => {
   });
   it("à plus de 5 PV : seule la cible choisie est protégée", () => {
     const { g, mine, other, bolt } = play(17, 6);
-    expect(hasKeyword(g, g.cards[mine]!, "protection from red")).toBe(true);
-    expect(hasKeyword(g, g.cards[other]!, "protection from red")).toBe(false);
+    expect(hasKeyword(g, g.cards[mine]!, "protection from red" as never)).toBe(true);
+    expect(hasKeyword(g, g.cards[other]!, "protection from red" as never)).toBe(false);
     expect(boltAt(g, bolt, { kind: "player", id: "p1" }).ok).toBe(true);
   });
 });
