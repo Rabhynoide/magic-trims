@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useEchap } from "../../components/useEchap";
 import { combatDamageStep, isArchenemy, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
@@ -206,8 +207,23 @@ function KeyButton(props: { touche: string; label: string; title: string; primar
 
 /** Réglages du client (engrenage) : ils ne concernent que ce joueur. */
 function GearMenu() {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const [ouvert, setOuvert] = useState(false);
+  // Le panneau couvre le champ de bataille : un clic ailleurs ou Échap le referme.
+  const fermer = () => {
+    if (menu.current) menu.current.open = false;
+  };
+  useEchap(fermer, ouvert);
+  useEffect(() => {
+    if (!ouvert) return;
+    const clic = (e: MouseEvent) => {
+      if (!menu.current?.contains(e.target as Node)) fermer();
+    };
+    window.addEventListener("mousedown", clic, true);
+    return () => window.removeEventListener("mousedown", clic, true);
+  }, [ouvert]);
   return (
-    <details className="gear-menu">
+    <details className="gear-menu" ref={menu} onToggle={(e) => setOuvert(e.currentTarget.open)}>
       <summary title="Réglages" aria-label="Réglages" data-testid="engrenage">
         ⚙
       </summary>

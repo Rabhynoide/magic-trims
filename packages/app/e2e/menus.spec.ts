@@ -474,6 +474,14 @@ test("fond de table : « Par défaut », pierre, bois et image perso ; l'image e
   await expect(table).toHaveCSS("background-image", /wood[^"]*\.webp/);
   await choix.selectOption("stone");
   await expect(table).toHaveCSS("background-image", /stone[^"]*\.webp/);
+  // Le panneau couvre la table : un clic dessus ne le ferme pas, un clic ailleurs ou Échap oui.
+  await expect(choix).toBeVisible();
+  await page.getByTestId("turn-band").click({ position: { x: 5, y: 5 } });
+  await expect(choix).toBeHidden();
+  await page.getByTestId("engrenage").click();
+  await expect(choix).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(choix).toBeHidden();
 });
 
 test("pile masquable : « Masquer » cache la fenêtre de pile, « Afficher » la ramène", async () => {

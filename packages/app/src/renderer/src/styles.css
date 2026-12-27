@@ -644,6 +644,9 @@ body:has(.toolbar) .toasts {
   justify-content: center;
   text-align: center;
   padding: 4px;
+  /* Nom d'une carte sans image : coupé au bord de la carte. */
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 /* Marqueurs : colonne de pastilles sur le bord gauche, au niveau de l'illustration,
    pour ne jamais recouvrir la force/endurance (en bas à droite). */

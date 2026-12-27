@@ -22,12 +22,13 @@ export function fermerDessus(): boolean {
 
 let ecoute = false;
 
-/** Échap ferme cette fenêtre tant qu'elle est affichée et qu'aucune autre n'est ouverte par-dessus. */
-export function useEchap(onFermer: () => void): void {
+/** Échap ferme cette fenêtre tant qu'elle est affichée (`ouverte`) et qu'aucune autre n'est ouverte par-dessus. */
+export function useEchap(onFermer: () => void, ouverte = true): void {
   // La fonction change à chaque rendu : la place dans la pile, elle, ne doit pas bouger.
   const courante = useRef(onFermer);
   courante.current = onFermer;
   useEffect(() => {
+    if (!ouverte) return;
     if (!ecoute) {
       ecoute = true;
       window.addEventListener("keydown", (e) => {
@@ -35,5 +36,5 @@ export function useEchap(onFermer: () => void): void {
       });
     }
     return empilerFenetre(() => courante.current());
-  }, []);
+  }, [ouverte]);
 }
