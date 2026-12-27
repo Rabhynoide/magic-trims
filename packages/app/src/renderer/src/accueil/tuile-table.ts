@@ -11,6 +11,9 @@ export function tuileTable(props: { community: Community; tables: TablesEnLigne;
     return { testid, titre: "Jouer avec tes amis", texte: "Connecte-toi avec Discord", action: "Connexion", onClick: props.reglages };
   if (community.status === "error")
     return { testid, titre: "Serveur injoignable", texte: community.expired ? "Connexion expirée" : "Le solo reste disponible", action: "Voir", onClick: props.reglages };
+  // Serveur tombé pendant que l'appli est ouverte : la dernière liste reçue ne vaut plus rien.
+  if (tables.error)
+    return { testid, titre: "Serveur injoignable", texte: "Le solo reste disponible", action: "Voir", onClick: props.creer };
   const ouvertes = (tables.data?.tables ?? []).filter((t) => !t.finished && (t.campagne === true) === campagne);
   const table = ouvertes.find((t) => t.seated) ?? ouvertes.find((t) => !t.started && t.players.length < t.maxPlayers);
   if (!table) return { testid, titre: "Table en ligne", texte: "Aucune table ouverte", action: "Créer", onClick: props.creer };
