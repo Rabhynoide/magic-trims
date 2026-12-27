@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- En partie, les messages s'affichent au-dessus de la main et ne s'empilent plus ; une carte injouable maintenant dit pourquoi tout de suite, sans demander d'abord un type de créature ou des cibles (PR 1034)
+- Deck Sephiroth, Fabled SOLDIER : 12 cartes gérées à 100 % (Timeline Culler, My Precious, Vein Ripper, Yawgmoth, Flare of Malice, Agadeem's Awakening, Mortuary, Sephiroth, The Soul Stone, Tombstone Stairwell, Gwenom, Braids), +27 en Commander full (PR 1033).
 - Salon de Campagne : ajouter le premier bot ne fige plus l'appli pendant plusieurs secondes ; les longs liens se replient dans la discussion (PR 1032)
 - En revoyant une partie, en spectateur ou une fois la partie finie, le bouton « aider » n'apparaît plus ; à l'écran de fin, « Revanche » est le bouton mis en avant (PR 1031)
 - Salon : un deck ajouté juste avant d'entrer apparaît dès qu'il est enregistré, pour toi et pour les bots (PR 1030)
