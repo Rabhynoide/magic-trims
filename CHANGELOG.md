@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Quitter ou abandonner : la question dit ce qui va vraiment se passer selon la table, une nouvelle table peut être ouverte dès qu'une partie est finie, et le deck choisi reste affiché au retour dans le salon (PR 1023)
+- En partie : les blessures de commandant ne se modifient plus d'un clic, et une coupure de connexion affiche un seul bandeau clair jusqu'au retour (PR 1022)
 - Salon : les points de vie de départ se tapent normalement à une table en ligne, et une table de Campagne ne montre plus que les réglages qui servent (PR 1021)
 - Deck Yuriko, the Tiger's Shadow entièrement géré : Ninjas non bloqués, Kaito créature pendant ton tour, coût d'entretien de Draco réduit par le domaine, Scroll Rack, Lim-Dûl's Vault, Commit, Sleep, Mistblade Shinobi ; 25 157 cartes Commander gérées (PR 1020).
 - Campagne : dans l'éditeur de deck, la recherche dans ta collection est immédiate et trouve toutes tes cartes, en français comme en anglais (PR 1018)
