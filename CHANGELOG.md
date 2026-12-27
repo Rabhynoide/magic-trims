@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Un joueur ne peut plus modifier à la main les blessures de commandant d'un autre (PR 1061)
+- Les noms de cartes suivent la langue choisie dans les messages de refus et sur l'écran de fin ; dans le journal, plus de capacités citées en anglais à cause d'un rappel entre parenthèses (PR 1058)
 - En partie, on peut de nouveau choisir 0 dans les fenêtres de nombre : X = 0, aucune créature engagée pour Convoke ou Improvise, retirer son aide (PR 1056)
 - Bots Difficile et Expert : une façon plus réaliste d'imaginer la suite de la partie est prête mais pas encore active, en attendant qu'un duel long confirme qu'elle les rend plus forts (PR 1055).
 - **Deck Najeela, the Blade-Blossom à 100 %** : ses 15 cartes manquantes sont automatiques (Derevi depuis la zone de commandement, Intuition choisie par l'adversaire, Final Fortune, Silence, Mockingbird, Chain of Vapor…), et 51 autres cartes avec elles : 25 415 cartes Commander gérées. Moteur 278 (PR 1054).
