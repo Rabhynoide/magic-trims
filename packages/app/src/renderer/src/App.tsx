@@ -21,6 +21,11 @@ export function App() {
       )}
       {!replay && s.screen === "lobby" && <Lobby />}
       {!replay && s.screen === "game" && s.view && <Table />}
+      {s.reconnecting && (
+        <div className="coupure" role="alert" data-testid="coupure">
+          Connexion à la table perdue : nouvel essai en cours. Ta place et la partie sont gardées ; tes actions reprendront au retour.
+        </div>
+      )}
       <UpdateBanner />
       <TranslationsLoading />
       <div className="toasts" role="status">

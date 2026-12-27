@@ -477,7 +477,7 @@ function Stepper(props: { label: string; value: number; onChange?: (delta: numbe
   );
 }
 
-/** Blessures reçues de chaque commandant adverse. */
+/** Blessures reçues de chaque commandant adverse : comptées par le moteur, jamais modifiables à la main. */
 function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
@@ -499,21 +499,10 @@ function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
           <span
             key={c.instanceId}
             className={`cmd-chip ${dmg >= view.settings.commanderDamageLimit ? "lethal" : ""}`}
-            title={`Blessures de ${cardName(view, c)}`}
+            title={`Blessures de combat reçues de ${cardName(view, c)} : ${dmg} sur ${view.settings.commanderDamageLimit}`}
+            data-testid="blessures-commandant"
           >
-            <button
-              onClick={() =>
-                void act({ type: "adjustCommanderDamage", playerId, commanderId: c.instanceId, delta: -1 })
-              }
-            >
-              −
-            </button>
             {name} {dmg}
-            <button
-              onClick={() => void act({ type: "adjustCommanderDamage", playerId, commanderId: c.instanceId, delta: 1 })}
-            >
-              +
-            </button>
           </span>
         );
       })}

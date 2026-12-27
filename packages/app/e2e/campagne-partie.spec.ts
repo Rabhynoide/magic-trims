@@ -132,10 +132,11 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
   test.setTimeout(240_000);
   await mkdir(CAPTURES, { recursive: true });
   const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-solo-"));
-  const serveur = await startServeur({
+  const options = {
     port: 0, hostname: "127.0.0.1", dataDir: dossier, maxTables: 1, languesCartes: [], traductionsDeFond: false, trustProxy: false, version: "test",
     adminKey: "cle-admin-assez-longue-pour-le-test", discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord }, progression: donneesProgression(),
-  });
+  };
+  let serveur = await startServeur(options);
   const url = `http://127.0.0.1:${serveur.port}`;
   const groupe = serveur.store.createGroup("Les amis", { guildId: "G1" });
   const anonyme = new CentralClient({ url });
@@ -186,6 +187,17 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
     const ca = new CentralClient({ url, token: alice.token });
     const decks = await ca.listCampagneDecks();
     expect(decks.filter((d) => !d.deleted).map((d) => d.name)).toEqual([nom]);
+
+    // Blessures de commandant : affichées, jamais modifiables d'un clic (un adversaire pouvait en recevoir 21).
+    await expect(page.getByTestId("blessures-commandant").first()).toBeVisible();
+    await expect(page.getByTestId("blessures-commandant").getByRole("button")).toHaveCount(0);
+    // Coupure du serveur : un seul bandeau tant qu'elle dure, puis la partie reprend sans rien faire.
+    await serveur.close();
+    await expect(page.getByTestId("coupure")).toHaveCount(1);
+    await page.screenshot({ path: join(CAPTURES, "25-coupure.png") });
+    serveur = await startServeur({ ...options, port: Number(new URL(url).port) });
+    await expect(page.getByTestId("coupure")).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByTestId("table")).toBeVisible();
   } finally {
     await app.close();
     await serveur.close();
