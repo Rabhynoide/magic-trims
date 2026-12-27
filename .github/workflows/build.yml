@@ -31,7 +31,7 @@ jobs:
       group: ci-${{ matrix.partie }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
-      # PR de pure documentation (uniquement *.md, docs/, .claude/) : le travail
+      # PR de pure documentation (uniquement *.md, images, docs/, .claude/) : le travail
       # lourd est sauté, mais le job tourne et finit « réussi », donc une
       # vérification obligatoire reste satisfaite. Tout autre fichier, et tout
       # passage sur main ou à la demande, lance les vérifications complètes.
