@@ -16,7 +16,7 @@ const DEBOUNCE_MS = 3000;
 const PERIOD_MS = 5 * 60_000;
 
 /** Lance une synchronisation ; renvoie le nombre de decks reçus ou supprimés ici, ou une erreur. */
-async function syncDecksNow(settings: CentralSettings): Promise<{ changed: number; uploaded: number } | { error: string; expired: boolean }> {
+async function syncDecksNow(settings: CentralSettings): Promise<{ changed: number; uploaded: number; refused?: { name: string; error: string }[] } | { error: string; expired: boolean }> {
   const api = window.magic?.central;
   if (!api) return { error: "le serveur central n'est accessible que dans l'appli Windows.", expired: false };
   const before = storage.getDecks();
@@ -55,7 +55,7 @@ async function syncDecksNow(settings: CentralSettings): Promise<{ changed: numbe
   if (changed > 0 || r.value.settledDeletions.length > 0) {
     storage.applySyncedDecks([...byId.values()] as SavedDeck[], r.value.settledDeletions);
   }
-  return { changed, uploaded: r.value.uploaded };
+  return { changed, uploaded: r.value.uploaded, refused: r.value.refused };
 }
 
 /** À appeler une fois (accueil) : garde les decks importés à jour entre les PC du compte connecté. */
@@ -80,8 +80,9 @@ export function useDeckSync(settings: CentralSettings | null): { status: DeckSyn
           setStatus("error");
           return;
         }
-        setError(undefined);
-        setStatus("ok");
+        const refus = r.refused?.[0];
+        setError(refus && `Le serveur refuse « ${refus.name} »${r.refused!.length > 1 ? ` et ${r.refused!.length - 1} autre(s)` : ""} : ${refus.error}`);
+        setStatus(refus ? "error" : "ok");
         if (r.changed > 0) session.toast(`${r.changed} deck${r.changed > 1 ? "s" : ""} mis à jour depuis tes autres PC.`, "info");
       })
       .finally(() => {
