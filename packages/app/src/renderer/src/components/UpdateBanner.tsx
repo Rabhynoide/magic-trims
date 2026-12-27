@@ -42,9 +42,9 @@ export function UpdateBanner() {
 
   const install = () => {
     if (s.screen === "lobby") {
-      const warning = s.isHost
-        ? "L'appli va redémarrer : le salon sera fermé pour tout le monde. Continuer ?"
-        : "L'appli va redémarrer et tu quitteras le salon (tu pourras revenir avec le même code). Continuer ?";
+      const warning = s.onlineTableId
+        ? "L'appli va redémarrer et tu quitteras le salon : tu y reviendras depuis la liste des tables. Continuer ?"
+        : "L'appli va redémarrer et ce salon sera fermé. Continuer ?";
       if (!confirm(warning)) return;
     }
     void window.magic?.updates.install();

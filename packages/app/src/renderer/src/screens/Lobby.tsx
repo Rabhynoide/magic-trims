@@ -29,6 +29,7 @@ import { supportOf } from "../cards";
 import { localizer } from "../localization";
 import { session, useSession } from "../session";
 import { storage, type SavedDeck } from "../storage";
+import { questionQuitterSalon } from "../sortie";
 import { ChampNombre } from "../components/ChampNombre";
 import { useEtatSalon } from "../campagne/useCampagne";
 import { DeckImport } from "./DeckImport";
@@ -269,7 +270,8 @@ export function Lobby() {
           <button
             className="link"
             onClick={() => {
-              if (!s.isHost || confirm("Quitter fermera la partie pour tout le monde. Continuer ?")) session.leave();
+              const question = questionQuitterSalon({ enLigne: s.onlineTableId !== null, hote: s.isHost });
+              if (question === null || confirm(question)) session.leave();
             }}
           >
             Quitter
@@ -441,9 +443,12 @@ export function Lobby() {
           )}
           {!random && (
           <div className="row">
-            <span className="chosen-deck">{selectedDeck ? selectedDeck.name : <span className="hint">Aucun deck choisi</span>}</span>
-            <button className={selectedDeck ? "" : "primary"} onClick={() => setPicking(true)}>
-              {selectedDeck ? "Changer" : "Choisir un deck"}
+            {/* De retour dans le salon : le serveur a gardé le deck, même si cet écran ne sait plus lequel des siens c'était. */}
+            <span className="chosen-deck" data-testid="deck-choisi">
+              {selectedDeck ? selectedDeck.name : me?.deck ? me.deck.commanders.join(" · ") || "Deck déjà choisi" : <span className="hint">Aucun deck choisi</span>}
+            </span>
+            <button className={selectedDeck || me?.deck ? "" : "primary"} onClick={() => setPicking(true)}>
+              {selectedDeck || me?.deck ? "Changer" : "Choisir un deck"}
             </button>
             {!campagne && <button onClick={() => setImporting(true)}>Importer</button>}
           </div>

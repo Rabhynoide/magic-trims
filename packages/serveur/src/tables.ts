@@ -154,6 +154,13 @@ export class TableManager {
       throw new TableConflictError(mine.campagne ? "Tu as déjà une table de Campagne ouverte : termine-la avant d'ouvrir une partie libre." : "Tu as déjà une partie libre ouverte : termine-la avant d'ouvrir une partie de Campagne.");
     }
     if (mine) return { id: mine.id, hostKey: mine.host.hostKey, existing: true };
+    // Une partie finie que tout le monde a quittée laisse sa place tout de suite, sans attendre le délai de `sweep`.
+    if (this.tables.size >= this.options.maxTables) {
+      const libre = [...this.tables.values()]
+        .filter((t) => t.finishedAt !== null && t.sockets.size === 0 && !t.host.campaignPending)
+        .sort((a, b) => a.finishedAt! - b.finishedAt!)[0];
+      if (libre) void this.remove(libre, "place demandée après la fin de la partie");
+    }
     if (this.tables.size >= this.options.maxTables) {
       throw new TableFullError(
         this.options.maxTables === 1
