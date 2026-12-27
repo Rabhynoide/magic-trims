@@ -682,8 +682,8 @@ function canBlockIn(g: GameState, card: CardInstance, attacker?: CardInstance): 
 }
 
 /** Le permanent sur le point d'être sacrifié, tel qu'il est (608.2h : « the sacrificed creature's power », « the mana value of the sacrificed permanent »). Force et endurance 0 si ce n'est pas une créature. */
-export function sacrificedInfo(g: GameState, card: CardInstance): { power: number; toughness: number; manaValue: number; typesCreature?: string[] } {
-  return { ...(card.zone !== "battlefield" || isCreature(g, card) ? creatureStats(g, card) : { power: 0, toughness: 0 }), manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0), ...(isCreature(g, card) ? { typesCreature: typesDeCreature(g, card) } : {}) };
+export function sacrificedInfo(g: GameState, card: CardInstance): { power: number; toughness: number; manaValue: number; typesCreature?: string[]; typeLine: string; colors: string[]; suspected?: true } {
+  return { ...(card.zone !== "battlefield" || isCreature(g, card) ? creatureStats(g, card) : { power: 0, toughness: 0 }), manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0), ...(isCreature(g, card) ? { typesCreature: typesDeCreature(g, card) } : {}), typeLine: g.cardData[card.cardId] ? cardTypeLine(g, card) : "", colors: colorsOf(g, card), ...(card.suspected ? { suspected: true as const } : {}) };
 }
 
 /** Les valeurs d'un objet, où qu'il soit : permanent (couches), carte d'une autre zone (valeurs imprimées), sort sur la pile (202.3e : le X choisi compte). */

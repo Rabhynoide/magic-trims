@@ -370,6 +370,14 @@ export function lireDefausseDivers(c: Lecture): boolean {
     c.repeatProcessX = false;
     return true;
   }
+  // Polygraph Orb : « each opponent loses 3 life unless they discard a card or sacrifice a creature ».
+  if ((m = /^each (player|opponent) loses (\d+) life unless (?:they|that player) (?:discards? a card or sacrifices? an? (.+?)|sacrifices? an? (.+?) or discards? a card)(?: of their choice)?$/i.exec(s))) {
+    const sacrifice = parsePermanentFilter((m[3] ?? m[4]!).replace(/ of their choice$/i, ""));
+    if (sacrifice) {
+      result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, sacrifice, orDiscard: true, ...(m[1]!.toLowerCase() === "player" ? { each: true as const } : {}) });
+      return true;
+    }
+  }
   // Veils of Fear, Sandfall Cell : « each player loses 2 life unless they discard a card / sacrifice a creature, artifact, or land of their choice ».
   if ((m = /^each (player|opponent) loses (\d+) life unless (?:they|that player) discards? a card$/i.exec(s))) {
     result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, discardOnly: true, ...(m[1]!.toLowerCase() === "player" ? { each: true as const } : {}) });

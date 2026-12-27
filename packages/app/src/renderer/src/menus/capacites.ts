@@ -3,7 +3,7 @@ import { counterLabel, coutEnX, hasX, abilitiesWithLayers, formatMana, stateFrom
 import { cardData, cardName, translateOracleLine } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
-import { DISCARD_TYPES_FR, act, chooseCrew, chooseSacrifice, COLOR_CHOICES, costLabel } from "./commun";
+import { DISCARD_TYPES_FR, act, chooseCrew, chooseMaitriseEau, chooseSacrifice, COLOR_CHOICES, costLabel, extraCostSpec } from "./commun";
 import { emplacementsVue } from "./carte";
 import { chooseManaSources } from "./jouer";
 
@@ -130,6 +130,25 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (!chosen) return;
         tap = chosen;
       }
+      // Maîtrise de l'eau (701.67) : les artefacts et créatures engagés pour une partie du mana, facultatifs.
+      if (ability.cost.waterbend) {
+        const chosen = await chooseMaitriseEau(view, name, id, ability.cost.waterbend, x, ability.cost.tap ? id : undefined);
+        if (!chosen) return;
+        tap = chosen;
+      }
+      // Preuves (701.59) : les cartes du cimetière, dont le moteur vérifie le total.
+      if (ability.cost.evidence) {
+        const chosen = await ui.chooseCards(name, id, extraCostSpec({ kind: "collectEvidence", count: ability.cost.evidence })!, 1, 99);
+        if (!chosen) return;
+        exile = chosen;
+      }
+      // Flétrir (701.68) : la créature qui reçoit les marqueurs -1/-1.
+      let blight: string | undefined;
+      if (ability.cost.blight) {
+        const chosen = await ui.chooseCards(name, id, extraCostSpec({ kind: "blight", count: ability.cost.blight })!, 1, 1);
+        if (!chosen) return;
+        blight = chosen[0];
+      }
       // Gix : « Discard X cards ».
       if (ability.cost.discardX) {
         const chosen = await ui.chooseCards(name, id, { label: "carte de ta main à défausser", hand: true, choice: true }, x ?? 0, x ?? 0);
@@ -189,6 +208,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         ...(exile ? { exile } : {}),
         ...(crew ? { crew } : {}),
         ...(tap ? { tap } : {}),
+        ...(blight ? { blight } : {}),
         ...(discard ? { discard } : {}),
         ...(reveal ? { reveal } : {}),
         ...(color ? { color } : {}),

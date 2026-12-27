@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
+import { coutsMotsCles, blocageMultiple, activableParTous, archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, coutFacultatif, coutFacultatifPermanent } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -27,6 +27,25 @@ test("menu « avec éveil » (Planar Outburst)", async () => {
   const entrees = await menuDeCarte(appli.page, appli.ids.sort!);
   expect(entrees.some((e) => /avec éveil 4/.test(e))).toBe(true);
   await appli.page.screenshot({ path: "e2e-captures/menu-eveil.png" });
+});
+
+test("coûts « maîtrise de l'eau », « flétrir » et « preuves » : libellés, puis artefacts engagés pour payer (Foggy Swamp Vinebender)", async () => {
+  appli = await lancer(coutsMotsCles());
+  const { page, ids } = appli;
+  const carte = (id: string) => page.locator(`[data-instance-id="${id}"]`).first();
+  expect((await menuDeCarte(page, ids.preuves!)).join(" | ")).toMatch(/engager, rassembler des preuves 3/);
+  await page.keyboard.press("Escape");
+  expect((await menuDeCarte(page, ids.fletrir!)).join(" | ")).toMatch(/engager, mettre un marqueur -1\/-1 sur une créature que tu contrôles/);
+  await page.keyboard.press("Escape");
+  await menuDeCarte(page, ids.eau!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Activer \(maîtrise de l'eau \{?5\}?\)/ }).click();
+  await expect(page.getByText(/artefact ou créature à engager \(maîtrise de l'eau/)).toBeVisible();
+  await page.screenshot({ path: "e2e-captures/maitrise-eau.png" });
+  await carte(ids.artefact1!).click();
+  await carte(ids.artefact2!).click();
+  await page.getByTestId("cible-passer").click();
+  await expect(page.locator(".targeting-banner", { hasText: "maîtrise de l'eau" })).toHaveCount(0);
+  for (const id of [ids.artefact1!, ids.artefact2!]) await expect(carte(id)).toHaveClass(/tapped/);
 });
 
 test("menu « en payant le coût supplémentaire facultatif » (Voltage Surge : sacrifier un artefact)", async () => {

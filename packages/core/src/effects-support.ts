@@ -488,7 +488,7 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
       for (const part of parts) {
         const ward = parseWard(part);
         if (ward) {
-          const cost = ward.mana ?? (ward.life ? `${ward.life} PV` : "défausser une carte");
+          const cost = ward.waterbend ? `maîtrise de l'eau ${ward.mana}` : ward.blight ? `flétrir ${ward.blight}` : ward.evidence ? `rassembler des preuves ${ward.evidence}` : ward.mana ?? (ward.life ? `${ward.life} PV` : "défausser une carte");
           items.push({ title: `Garde (${cost})`, text: `Si un adversaire la cible avec un sort ou une capacité, ce sort ou cette capacité est contré(e), sauf s'il paie ${cost}.`, status: "auto" });
           continue;
         }

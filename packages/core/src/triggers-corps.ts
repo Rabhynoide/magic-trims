@@ -38,6 +38,10 @@ export function parseWard(part: string): Unless | null {
   let m: RegExpExecArray | null;
   if ((m = /^ward ((?:\{[^}]+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]! };
   if ((m = /^ward\s*[—-]\s*pay (\d+) life$/i.exec(p))) return { payer: "event", life: parseInt(m[1]!, 10) };
+  // The Unagi of Kyoshi Island, Auntie Ool, Axebane Ferox (701.67, 701.68, 701.59).
+  if ((m = /^ward\s*[—-]\s*waterbend ((?:\{\d+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]!, waterbend: true };
+  if ((m = /^ward\s*[—-]\s*blight (\d+)$/i.exec(p))) return { payer: "event", blight: parseInt(m[1]!, 10) };
+  if ((m = /^ward\s*[—-]\s*collect evidence (\d+)$/i.exec(p))) return { payer: "event", evidence: parseInt(m[1]!, 10) };
   if (/^ward\s*[—-]\s*discard a card$/i.test(p)) return { payer: "event", discard: 1 };
   // Ulamog, the Defiler : « Ward—Sacrifice two permanents. » ; Valgavoth, Terror Eater : « Ward—Sacrifice three nonland permanents. »
   if ((m = /^ward\s*[—-]\s*sacrifice (two|three|four) ((?:nonland |noncreature )?(?:permanents|creatures|artifacts|lands))$/i.exec(p))) {

@@ -19,6 +19,12 @@ export interface ActivationCost {
   /** Coût de mana (« {2}{B}{B} »), vide s'il n'y en a pas. */
   mana: string;
   tap: boolean;
+  /** Maîtrise de l'eau (701.67) : « Waterbend {5} » : la part du coût de mana (déjà comprise dans `mana`) dont le générique peut se payer en engageant des artefacts et créatures (`tap` de l'action). */
+  waterbend?: string;
+  /** Sting-Slinger (701.68a) : « Blight 1 » : N marqueurs -1/-1 sur une créature que tu contrôles (`blight` de l'action). */
+  blight?: number;
+  /** Forensic Researcher (701.59a) : « Collect evidence 3 » : exiler de son cimetière des cartes de valeur de mana totale N ou plus (`exile` de l'action). */
+  evidence?: number;
   /** Points de vie à payer. */
   life: number;
   /** Synth Eradicator : « Pay {E}{E}{E} » (marqueurs d'énergie du joueur). */
@@ -218,6 +224,12 @@ function parseActivationCost(text: string): ActivationCost | null {
     let m: RegExpExecArray | null;
     if (/^\{T\}$/i.test(part)) cost.tap = true;
     else if (/^(\{[0-9WUBRGCSX/P]+\})+$/i.test(part)) cost.mana += part;
+    else if ((m = /^waterbend ((?:\{[^}]+\})+)$/i.exec(part))) {
+      cost.waterbend = m[1]!;
+      cost.mana += m[1]!;
+    }
+    else if ((m = /^blight (\d+)$/i.exec(part))) cost.blight = parseInt(m[1]!, 10);
+    else if ((m = /^collect evidence (\d+)$/i.exec(part))) cost.evidence = parseInt(m[1]!, 10);
     else if ((m = /^pay ((?:\{E\})+)$/i.exec(part))) cost.energy = (cost.energy ?? 0) + m[1]!.length / 3;
     // Roil Cartographer : « Pay six {E} » ; Sphinx of the Revelation : « Pay X {E} » (X choisi à l'activation).
     else if ((m = /^pay (x|one|two|three|four|five|six|seven|eight|nine|ten|\d+) \{E\}$/i.exec(part))) {
@@ -414,6 +426,9 @@ function parseActivationCost(text: string): ActivationCost | null {
  */
 export function resolutionCostOf(text: string): ResolutionCost | null {
   const t = text.trim().replace(/\.$/, "");
+  // Waterbending Lesson (701.67a) : « waterbend {2} », seul coût en mana payé ici.
+  const eau = /^waterbend ((?:\{\d+\})+)$/i.exec(t);
+  if (eau) return { text: t, waterbend: eau[1]! };
   if (/\{(?!E\})[^}]+\}/.test(t)) return null;
   const parts = t.split(/,? and |, /i).map((p) => p.trim().replace(/ from (?:it|him|her|this creature|this artifact|this permanent)$/i, " from ~"));
   const out: ResolutionCost = { text: t };
@@ -723,7 +738,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     body = body.replace(/\s*Activate only as a sorcery and only once each turn\.?$/i, "");
   }
   // Lair of the Hydra : « X can't be 0. » aussi en fin de capacité.
-  if (/\s*X can't be 0\.(?=\s*(?:Activate only as a sorcery\.?)?$)/i.test(body)) {
+  if (/\s*X can't be 0\.(?=\s*(?:Activate only (?:as a sorcery|during your turn)\.?)?$)/i.test(body)) {
     cost.xMin = 1;
     body = body.replace(/\s*X can't be 0\./i, "");
   }

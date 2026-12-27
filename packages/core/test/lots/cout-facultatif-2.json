@@ -1,7 +1,7 @@
 {
  "lot": "cout-facultatif-2",
  "titre": "Coûts supplémentaires facultatifs, lot 2 (permanents, blight, preuves, « any number »)",
- "moteur": 261,
+ "moteur": 263,
  "cartes": [
   {
    "carte": {
@@ -2829,7 +2829,8 @@
      "optionalCost": {
       "cost": {
        "kind": "payMana",
-       "mana": "{6}"
+       "mana": "{6}",
+       "waterbend": true
       }
      },
      "exileSelf": true

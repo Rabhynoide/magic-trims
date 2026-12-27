@@ -183,8 +183,10 @@ export type GameAction =
       discard?: CardInstanceId[];
       /** Équipage : les créatures engagées pour piloter le Véhicule. */
       crew?: CardInstanceId[];
-      /** Les permanents engagés pour le coût (« Tap four untapped creatures you control »). */
+      /** Les permanents engagés pour le coût (« Tap four untapped creatures you control »), ou pour la maîtrise de l'eau ({1} chacun, 701.67a). */
       tap?: CardInstanceId[];
+      /** Flétrir (701.68a) : la créature qui reçoit les marqueurs -1/-1 du coût. */
+      blight?: CardInstanceId;
       /** La couleur pour « Add one mana of any color ». */
       color?: ManaType;
       /** La valeur de X quand le coût de mana de la capacité en contient (Shark Typhoon : « Cycling {X}{1}{U} »). */

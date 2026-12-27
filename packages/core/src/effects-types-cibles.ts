@@ -304,6 +304,8 @@ export interface ResolutionCost {
   removeCounter?: { kind: string; count: number };
   /** Sourbread Auntie (701.68a) : « you may blight 2 » : marqueurs -1/-1 sur une créature que tu contrôles. */
   blight?: number;
+  /** Waterbending Lesson (701.67a) : « you may waterbend {2} » : du mana, ou des artefacts et créatures engagés pour le générique. */
+  waterbend?: string;
   /** Izoni (701.59a) : « you may collect evidence 4 » : exiler de son cimetière des cartes de valeur de mana totale N ou plus. */
   evidence?: number;
   /** Sarkhan, Dragon Ascendant (701.4a) : « you may behold a Dragon » : révéler une carte de ce type de sa main ou choisir un permanent de ce type. */

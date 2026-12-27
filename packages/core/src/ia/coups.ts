@@ -29,6 +29,7 @@ import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
 import { comptesDeJoueurs, isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
 import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction, tryActionThrough } from "../reducer.js";
+import { creaturesAFletrir, engageablesMaitriseEau, manaGenerique } from "../reducer-mots-cles-cout.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { paiementsAltPay } from "../cout-mot-cle-paiement.js";
 import { ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard, isAltKeyword, type AltKeyword, type AltKeywordCost } from "../statics-cout-mot-cle.js";
@@ -835,14 +836,35 @@ function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCos
     case "behold":
     case "beholdExile":
       return pick([...mine, ...me.zones.hand].filter((id) => id !== card.instanceId && typeLineHasCreatureType(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "", g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", cost.subtype)), 1);
-    case "payLife":
     case "payMana":
+      return cost.waterbend ? engagementsMaitriseEau(g, playerId, manaGenerique(cost.mana, x)).map((cards) => ({ cards })) : [{}];
+    case "payLife":
       return [{}];
     // Coûts facultatifs : le bot ne les paie pas (jamais proposés ici).
     case "collectEvidence":
     case "tapPower":
       return [];
   }
+}
+
+/** Maîtrise de l'eau (701.67) : ne rien engager, ou engager jusqu'à `max` artefacts et créatures, les moins forts d'abord. */
+function engagementsMaitriseEau(g: GameState, playerId: PlayerId, max: number, exclude?: CardInstanceId): CardInstanceId[][] {
+  const force = (c: CardInstance) => (isCreature(g, c) ? creatureStats(g, c).power : 0);
+  const pool = engageablesMaitriseEau(g, playerId, exclude).sort((a, b) => force(a) - force(b)).slice(0, max);
+  return pool.length > 0 ? [[], pool.map((c) => c.instanceId)] : [[]];
+}
+
+/** Preuves (701.59) : un seul choix, les cartes les plus chères du cimetière jusqu'à la valeur demandée (le moins de cartes possible) ; aucun si le cimetière ne suffit pas. */
+function preuvesMinimales(g: GameState, playerId: PlayerId, n: number, exclude: CardInstanceId): CardInstanceId[][] {
+  const valeur = (id: CardInstanceId) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0;
+  const out: CardInstanceId[] = [];
+  let total = 0;
+  for (const id of g.players[playerId]!.zones.graveyard.filter((k) => k !== exclude).sort((a, b) => valeur(b) - valeur(a))) {
+    if (total >= n) break;
+    out.push(id);
+    total += valeur(id);
+  }
+  return total >= n ? [out] : [];
 }
 
 type Activate = Extract<GameAction, { type: "activateAbility" }>;
@@ -893,6 +915,12 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
         const gy = g.players[playerId]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId));
         costChoices.push(subsets(gy, n, n, ctx.limit, ctx).map((exile) => ({ exile })));
       }
+      // Preuves (701.59) : le moins de cartes possible.
+      if (cost.evidence) costChoices.push(preuvesMinimales(g, playerId, cost.evidence, card.instanceId).map((exile) => ({ exile })));
+      // Flétrir (701.68) : la créature qui survit d'abord.
+      if (cost.blight) costChoices.push(creaturesAFletrir(g, playerId).sort((a, b) => creatureStats(g, b).toughness - creatureStats(g, a).toughness).slice(0, ctx.limit).map((c) => ({ blight: c.instanceId })));
+      // Maîtrise de l'eau (701.67) : tout en mana, ou le plus possible en engageant ses permanents (les moins forts d'abord).
+      if (cost.waterbend) costChoices.push(engagementsMaitriseEau(g, playerId, manaGenerique(cost.waterbend, x), cost.tap ? card.instanceId : undefined).map((tap) => (tap.length ? { tap } : {})));
       if (cost.exileToGraveyard) {
         const spec = { label: "", exiledOfOpponent: true };
         const ex = Object.values(g.cards).filter((c) => c.zone === "exile" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, playerId)).map((c) => c.instanceId);

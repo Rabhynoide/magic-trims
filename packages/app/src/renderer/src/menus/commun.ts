@@ -1,5 +1,5 @@
 import { type GameView } from "@magic-trims/core";
-import { stateFromView, counterLabel, crewCost, crewPower, graveyardLabel, permanentLabel, type ActivationCost, type ManaType, type AdditionalCost, type PermanentFilter, type TargetSpec } from "@magic-trims/core";
+import { stateFromView, counterLabel, crewCost, crewPower, engageablesMaitriseEau, graveyardLabel, manaGenerique, permanentLabel, type ActivationCost, type ManaType, type AdditionalCost, type PermanentFilter, type TargetSpec } from "@magic-trims/core";
 import { creaturePT } from "../cards";
 import { session } from "../session";
 import { ui } from "../ui-store";
@@ -72,17 +72,18 @@ export function extraCostLabel(cost: AdditionalCost): string {
     case "behold":
       return `Choisir ou révéler un(e) ${cost.subtype} (permanent que tu contrôles ou carte de ta main)`;
     case "blight":
-      return `Mettre ${cost.count > 1 ? `${cost.count} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles`;
+      return `Mettre ${cost.count === "X" ? "X marqueurs" : cost.count > 1 ? `${cost.count} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles`;
     case "exilePermanent":
       return `Exiler un(e) ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "choice":
       return cost.options.map(extraCostLabel).join(" ou ");
     case "collectEvidence":
+      if (cost.count === "targetsMv") return "Rassembler des preuves X (X = la valeur de mana totale des cibles ; exiler de ton cimetière des cartes de valeur de mana totale X ou plus)";
       return `Rassembler des preuves ${cost.count} (exiler de ton cimetière des cartes de valeur de mana totale ${cost.count} ou plus)`;
     case "tapPower":
       return `Collaboration ${cost.power} (engager des créatures dégagées de force totale ${cost.power} ou plus)`;
     case "payMana":
-      return `Payer ${cost.mana}`;
+      return cost.waterbend ? `Maîtrise de l'eau ${cost.mana} (chaque artefact ou créature engagé paie {1})` : `Payer ${cost.mana}`;
   }
 }
 
@@ -109,7 +110,7 @@ export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
     case "blight":
       return { label: "créature à qui mettre les marqueurs -1/-1", permanent: { types: ["creature"], notTypes: [], controller: "you" }, choice: true };
     case "collectEvidence":
-      return { label: `cartes de ton cimetière à exiler (valeur de mana totale ${cost.count} ou plus)`, graveyard: { types: [], whose: "you" }, choice: true };
+      return { label: `cartes de ton cimetière à exiler (valeur de mana totale ${cost.count === "targetsMv" ? "des cibles" : cost.count} ou plus)`, graveyard: { types: [], whose: "you" }, choice: true };
     case "tapPower":
       return { label: `créatures dégagées à engager (force totale ${cost.power} ou plus)`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true };
     case "choice":
@@ -120,11 +121,22 @@ export function extraCostSpec(cost: AdditionalCost): TargetSpec | null {
   }
 }
 
+/** Le mana du coût hors de sa partie « maîtrise de l'eau » (« {2}, Waterbend {3} » : reste {2}). */
+function manaSansMaitriseEau(mana: string, eau: string): string {
+  return mana.endsWith(eau) ? mana.slice(0, mana.length - eau.length) : mana === eau ? "" : mana;
+}
+
+/** Maîtrise de l'eau (701.67a) : les artefacts et créatures dégagés à engager, chacun à la place d'un mana générique de ce coût ; `null` si le joueur annule. */
+export async function chooseMaitriseEau(view: GameView, name: string, id: string, cost: string, x: number | undefined, exclude?: string): Promise<string[] | null> {
+  const max = Math.min(manaGenerique(cost, x), engageablesMaitriseEau(stateFromView(view), view.viewerId, exclude).length);
+  return ui.chooseCards(name, id, { label: `artefact ou créature à engager (maîtrise de l'eau ${cost}, {1} chacun, facultatif)`, permanent: { types: ["artifact", "creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true, allowSource: !exclude }, 0, max);
+}
+
 /** Le coût d'une capacité en français : « {2}{B}, engager, 1 PV, sacrifier ». */
 export function costLabel(cost: ActivationCost): string {
   const parts = [
     cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : cost.loyalty < 0 ? "−" : ""}${Math.abs(cost.loyalty)} loyauté` : "",
-    cost.mana,
+    cost.waterbend ? [manaSansMaitriseEau(cost.mana, cost.waterbend), `maîtrise de l'eau ${cost.waterbend}`].filter(Boolean).join(", ") : cost.mana,
     cost.tap ? "engager" : "",
     cost.life > 0 ? `${cost.life} PV` : "",
     cost.lifeX ? "X PV" : "",
@@ -137,6 +149,8 @@ export function costLabel(cost: ActivationCost): string {
     cost.exileToGraveyard ? "mettre une carte d'un adversaire en exil dans son cimetière" : "",
     cost.exileFromGraveyard ? `exiler ${cost.exileFromGraveyard.countX ? "X" : cost.exileFromGraveyard.count} × ${graveyardLabel(cost.exileFromGraveyard.filter)}` : "",
     cost.crew !== undefined ? `engager des créatures de force totale ${cost.crew}` : "",
+    cost.blight ? `mettre ${cost.blight > 1 ? `${cost.blight} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles` : "",
+    cost.evidence ? `rassembler des preuves ${cost.evidence}` : "",
     cost.discardX ? "défausser X cartes" : "",
     cost.discardHand ? "défausser sa main" : "",
     cost.exileTopLibrary ? (cost.exileTopLibrary > 1 ? `exiler les ${cost.exileTopLibrary} cartes du dessus de ta bibliothèque` : "exiler la carte du dessus de ta bibliothèque") : "",

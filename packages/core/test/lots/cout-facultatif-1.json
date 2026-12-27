@@ -1,7 +1,7 @@
 {
  "lot": "cout-facultatif-1",
  "titre": "Coûts supplémentaires facultatifs, lot 1",
- "moteur": 260,
+ "moteur": 263,
  "cartes": [
   {
    "carte": {
@@ -1471,7 +1471,8 @@
      "optionalCost": {
       "cost": {
        "kind": "payMana",
-       "mana": "{4}"
+       "mana": "{4}",
+       "waterbend": true
       }
      }
     }

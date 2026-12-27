@@ -99,7 +99,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
           continue;
         }
         const opp = g.players[opps[st.player]!]!;
-        const options = effect.discardOnly ? [...opp.zones.hand] : effect.sacrifice ? opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...effect.sacrifice!, controller: "you" }, opp.id)) : [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
+        const options = effect.discardOnly ? [...opp.zones.hand] : effect.sacrifice ? [...opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...effect.sacrifice!, controller: "you" }, opp.id)), ...(effect.orDiscard ? opp.zones.hand : [])] : [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
         if (options.length === 0) {
           // Rien à sacrifier ni à défausser : il perd les PV.
           (st.reponses ??= {})[st.player] = "";

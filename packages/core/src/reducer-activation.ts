@@ -1,4 +1,4 @@
-import { editCard, editCardOf } from "./etat-copie.js";
+import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { type ManaSource } from "./actions.js";
 import { counterLabel } from "./counters.js";
 import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
@@ -26,6 +26,7 @@ import { askReplacementChoice } from "./replacement.js";
 import { payMana } from "./reducer-pile.js";
 import { addCounters, avecPoseur, copiable, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
+import { cartesMaitriseEau, cartesPreuves, creaturesAFletrir, exigerChoixMaitriseEau, exilerPreuves, fletrir, manaGenerique } from "./reducer-mots-cles-cout.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
 export function activateAbility(
@@ -45,6 +46,7 @@ export function activateAbility(
   xDonne?: number,
   counterPicks: { id: CardInstanceId; kind: string }[] = [],
   revealIds: CardInstanceId[] = [],
+  blightId?: CardInstanceId,
 ): void {
   let card = getCard(g, cardId);
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
@@ -256,6 +258,16 @@ export function activateAbility(
       throw new ActionError(`Il faut révéler des cartes de ta main (${permanentLabel(cost.revealCards.filter)}).`);
     }
   }
+  // Forensic Researcher (701.59) : « Collect evidence 3 » : des cartes de son cimetière de valeur de mana totale N ou plus.
+  let preuves: CardInstance[] = [];
+  if (cost.evidence) preuves = cartesPreuves(g, actor, exileIds, cost.evidence, cost.exileSelf || ability.zone === "graveyard" ? card.instanceId : undefined);
+  // Sting-Slinger (701.68) : « Blight 1 » : une créature que l'on contrôle, la source comprise.
+  let fletrie: CardInstance | undefined;
+  if (cost.blight) {
+    if (creaturesAFletrir(g, actor.id).length === 0) throw new ActionError("Tu ne contrôles aucune créature à flétrir.");
+    fletrie = creaturesAFletrir(g, actor.id).find((c) => c.instanceId === blightId);
+    if (!fletrie) throw new ActionError(`Choisis une créature que tu contrôles, qui reçoit ${plural(cost.blight, "marqueur -1/-1", "marqueurs -1/-1")}.`);
+  }
   // Nullmage Shepherd, Voice of the Woods : des permanents dégagés qu'on contrôle, engagés pour le coût.
   let tapped: CardInstance[] = [];
   if (cost.tapOthers) {
@@ -384,8 +396,18 @@ export function activateAbility(
   const manaCost = freeEquip ? "" : ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
+  // Maîtrise de l'eau (701.67a-b) : chaque artefact ou créature engagé paie {1} du générique de cette part du coût ; engagés d'abord, ils ne produisent pas aussi du mana.
+  let engages: CardInstance[] = [];
+  if (cost.waterbend) {
+    const x = hasX ? xPaid : 0;
+    const max = Math.min(manaGenerique(cost.waterbend, x), manaGenerique(manaCost, x) + activationTax);
+    const exclude = cost.tap ? card.instanceId : undefined;
+    engages = cartesMaitriseEau(g, actor, tapIds, max, exclude);
+    if (engages.length === 0 && !payWith?.length) exigerChoixMaitriseEau(g, actor, manaCost, x, activationTax, max, exclude);
+    for (const c of engages) tapCard(g, c);
+  }
   V.treasureManaTapped = 0;
-  const paid = manaCost || (activationTax > 0 && !freeEquip) ? payMana(g, actor, manaCost, hasX ? xPaid : 0, freeEquip ? 0 : activationTax, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
+  const paid = manaCost || (activationTax > 0 && !freeEquip) ? payMana(g, actor, manaCost, hasX ? xPaid : 0, freeEquip ? 0 : activationTax - engages.length, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
   const treasureMana = V.treasureManaTapped;
   {
     // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
@@ -416,6 +438,10 @@ export function activateAbility(
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any || cost.removeCounter.all ? xPaid : cost.removeCounter.count);
   for (const [id, per] of removedAmong) for (const [kind, n] of per) removeCounters(g, g.cards[id]!, kind, n);
   card = editCard(g, cardId);
+  if (fletrie) {
+    fletrir(g, actor.id, fletrie, cost.blight!);
+    card = editCard(g, cardId);
+  }
   if (cost.putCounter) avecPoseur(actor.id, () => addCounters(g, card, cost.putCounter!.kind, cost.putCounter!.count), true);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust || ability.onlyOnce) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
@@ -433,6 +459,8 @@ export function activateAbility(
     removedAmong.size > 0 ? `en retirant ${[...removedAmong].map(([id, per]) => `${[...per].map(([kind, n]) => plural(n, `marqueur ${counterLabel(kind)}`, `marqueurs ${counterLabel(kind)}`)).join(" et ")} de ${cardName(g, g.cards[id]!)}`).join(", ")}` : "",
     cost.loyaltyX ? `−${xPaid} loyauté` : cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
+    engages.length > 0 ? `maîtrise de l'eau en engageant ${engages.map((c) => cardName(g, c)).join(", ")}` : "",
+    fletrie ? `en mettant ${plural(cost.blight!, "marqueur -1/-1", "marqueurs -1/-1")} sur ${cardName(g, liveCard(g, fletrie))}` : "",
     tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
   ].filter(Boolean);
   const sourceName = g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? name;
@@ -508,6 +536,10 @@ export function activateAbility(
       const names = toDiscard.map((c) => cardName(g, c));
       for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
       costParts.push(`en défaussant ${names.join(" et ")}`);
+    }
+    if (preuves.length > 0) {
+      costParts.push(`en rassemblant des preuves : ${preuves.map((c) => cardName(g, c)).join(", ")}`);
+      exilerPreuves(g, actor.id, preuves, card.instanceId);
     }
     if (toExile.length > 0) {
       const names = toExile.map((c) => cardName(g, c));

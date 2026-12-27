@@ -194,6 +194,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^it(?:'s| is) the first combat phase of the turn$/i.test(t)) return { kind: "self", state: "firstCombatPhase" };
   if (/^it(?:'s| is) the first combat phase of your turn$/i.test(t)) return { kind: "self", state: "firstCombatPhaseYourTurn" };
   if (/^it(?:'s| is) your main phase$/i.test(t)) return { kind: "self", state: "yourMainPhase" };
+  // Dose of Dawnglow : « if it isn't your main phase » (vérifié à la résolution).
+  if (/^it isn't your main phase$/i.test(t)) return { kind: "self", state: "notYourMainPhase" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
   if ((m = /^(?:it|~|this creature)(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
   // Oracle's Vault : « there are three or more brick counters on ~ ».
@@ -521,7 +523,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         case "firstCombatPhaseYourTurn":
           return (g.turn.combats ?? 0) <= 1 && isActivePlayer(g, source.controllerId);
         case "yourMainPhase":
-          return isActivePlayer(g, source.controllerId) && (g.turn.step === "main1" || g.turn.step === "main2");
+        case "notYourMainPhase":
+          return (isActivePlayer(g, source.controllerId) && (g.turn.step === "main1" || g.turn.step === "main2")) === (cond.state === "yourMainPhase");
         case "opponentTurn":
           return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
         case "notInCombat":

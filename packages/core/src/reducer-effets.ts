@@ -222,6 +222,13 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) return false;
   // Delayed Blast Fireball : le sort (ou le permanent source) a été lancé depuis l'exil, ou non (`false`, phrase remplacée par « instead »).
   if (effect.ifCastFromExile !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromExile !== effect.ifCastFromExile) return false;
+  // « If the sacrificed creature was a Human, … » : l'objet sacrifié pour le coût, tel qu'il était (608.2h).
+  if (effect.ifSacrificed) {
+    const { type, color, legendary, suspected, not } = effect.ifSacrificed;
+    const etait = source.ability?.sacrificedStats ?? source.sacrificedStats;
+    const oui = !!etait && (!type || new RegExp(`\\b${type}\\b`).test(etait.typeLine ?? "") || !!etait.typesCreature?.includes(type)) && (!color || !!etait.colors?.includes(color)) && (!legendary || /\bLegendary\b/.test(etait.typeLine ?? "")) && (!suspected || !!etait.suspected);
+    if (oui === !!not) return false;
+  }
   if (effect.ifCastFromGraveyard !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromGraveyard !== effect.ifCastFromGraveyard) return false;
   // Uro : « sacrifice it unless it escaped » (702.138c) : la source (le permanent de la capacité) s'est échappée ou non.
   if (effect.ifEscaped !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.escaped !== effect.ifEscaped) return false;

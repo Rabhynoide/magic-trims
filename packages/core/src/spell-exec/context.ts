@@ -38,7 +38,7 @@ export interface EffectState {
   /** Combien de joueurs n'avaient aucune carte à défausser pour le dernier `discardPlayers` (« for each opponent who can't »). */
   discardUnable?: number;
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
-  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[]; /** Corpse Cobble : « sacrifice any number of creatures » : le nombre de permanents sacrifiés (les autres valeurs sont des totaux). */ count?: number };
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[]; /** « If the sacrificed creature was a Human / red / legendary / suspected » (`ifSacrificed`). */ typeLine?: string; colors?: string[]; suspected?: true; /** Corpse Cobble : « sacrifice any number of creatures » : le nombre de permanents sacrifiés (les autres valeurs sont des totaux). */ count?: number };
   /** Rakdos, the Showstopper : les permanents dont la pièce est tombée sur face (« tails ») pour `flipCoinEach`. */
   coinTails?: CardInstanceId[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
