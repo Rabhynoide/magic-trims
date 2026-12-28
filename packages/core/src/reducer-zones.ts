@@ -10,7 +10,7 @@ import { manaSpentCondHolds } from "./statics-couts-alternatifs.js";
 import { type GraveyardReplace, cantEnterFrom, isModified, enterAsCopyOf, devourCount, marqueursDArrivee, sharesCreatureType, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds, typesDeCreature, typeChoisiEnCout } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, objectInfo } from "./combat.js";
+import { colorsOf, COMBAT_KEYWORDS, creatureStats, forceHorsJeu, hasKeyword, isCreature, motsClesDeBlessures, objectInfo } from "./combat.js";
 import { type StaticAbility } from "./statics-types.js";
 import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
@@ -671,7 +671,8 @@ export function moveCardTo(
   const grantedTexts = from === "battlefield" ? grantedAbilityTexts(g, card) : [];
   // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
   if (from === "battlefield" && to !== "battlefield" && !card.ability) {
-    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
+    const motsCles = motsClesDeBlessures(g, card);
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.damage ? { blessures: card.damage } : {}), ...(motsCles.length > 0 ? { motsCles } : {}), ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}), ...(!card.faceDown && (card.copyBaseId || card.faceIndex) ? { copie: { ...copiable(g, card) } } : {}), ...(isCreature(g, card) ? { stats: creatureStats(g, card), typesCreature: typesDeCreature(g, card) } : {}) };
   }
   // 608.2i / 702.171c : une créature qui a sellé une monture ce tour reste connue d'elle après son départ (Calamity, Galloping Inferno).
   if (from === "battlefield" && to !== "battlefield") {

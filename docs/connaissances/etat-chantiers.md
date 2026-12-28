@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-28. **26 860 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 28/12 | Lien de vie, contact mortel, infection et flétrissure hors combat (PR 1161) : valent pour les capacités, les sorts et une source déjà partie (`motsClesDeLaSource`, `withLiensDeVie`, `reducer-degats.ts`) | 302 | 26 860 (inchangé) | jeton source disparu |
 | 28/12 | Auras « enchanted … », lot 1 (PR 1160) : l'hôte lu par prédicats (`statics-hote.ts`) et comme objet de l'événement (`hote-evenement.ts`), coûts payés avec lui, « target enchanted … », malédictions | 301 | 26 755 → 26 860 (+105) | ~120, voir la file (a) |
 | 28/12 | Bots et paiement (PR 1152, #1143, #1138, #1139, #1087, #1144) : Signets et terrains filtres payés pendant un paiement (`mana-convertisseurs.ts`), blocage à deux contre la menace, couleur par défaut, mulligan des bots à recherche | 300 | 26 753 (inchangé) | Cascading Cataracts à la main |
 | 28/12 | Sacrifice imposé par un adversaire à un joueur protégé (#1150, PR 1151) : plus de choix demandé, d'option ni de paiement par sacrifice (`sacrifiables`, `statics-divers.ts`) ; `sacrificePermanent` rend faux si rien n'est sacrifié. Tamiyo, Collector of Tales (même protection, plus la défausse) reste à lire | 299 | 26 753 (inchangé) | |

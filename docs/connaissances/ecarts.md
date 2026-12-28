@@ -30,7 +30,6 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - « If … would …, … instead » (PR 1137) : Esix et Moonlit Meditation, un effet qui crée plusieurs sortes de jetons pose la question une fois par sorte (attendu : une seule réponse, 614.5). d, S.
 - « If you can't » d'un remplacement (Forbidden Crypt, Nefarious Lich ; PR 1137) : le joueur fait d'abord ce qui est possible, puis subit la sanction (même résultat, sauf cartes déplacées avant la défaite). d, S.
 - 614.1 plancher de points de vie (Ali from Cairo, Worship ; PR 1137) : appliqué source par source quand des blessures sont infligées en même temps. d, S.
-- 702.15b lien de vie hors combat (trouvé pendant la PR 1160, défaut plus ancien) : une créature au lien de vie qui inflige des blessures par sa capacité (« {T}: This creature deals 1 damage to any target », effet `damage`) ne fait pas gagner de points de vie → son contrôleur devrait en gagner autant (`dealDamage`, `lifelinkGain`). G, S.
 - Flames of the Blood Hand (PR 1137) : « if that player would gain life, that player gains no life instead » est joué comme « can't gain life » (seule différence : les remplacements du gain ne se posent plus). d, S.
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
 
@@ -139,6 +138,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 613.1f capacité statique donnée entre guillemets par un effet ponctuel : appliquée au combat, aux défaites et aux remplacements, mais pas si elle agit elle-même dans les couches (un seigneur donné à une créature) ; aucune carte « full » connue dans ce cas (PR 1012).
 - 613.1d Wickerwing Effigy (« Whenever you cast a creature spell …, it becomes a black Bird ») : le permanent arrive déjà changé, mais le sort garde ses types et couleurs d'origine tant qu'il est sur la pile (PR 1010).
 - 608.2d sort qui commence par « Choose a creature type » (Distant Melody, Kindred Summons) : le type est choisi en lançant le sort, au lieu de sa résolution (antérieur à la PR 948).
+- 702.2e / 702.15c : un jeton au lien de vie ou au contact mortel qui a cessé d'exister avant la résolution de sa capacité n'a plus ces mots-clés (attendu : sa dernière information connue) (PR 1161).
 - 608.2h Mana Echoes : si la créature arrivée a quitté le jeu avant la résolution et n'existe plus (jeton), le décompte vaut 0 au lieu de ses derniers types connus (PR 948).
 - Holy Frazzle-Cannon : équipée sur la créature d'un adversaire, elle ne touche que vos créatures du même type (PR 948).
 - 603.2c Ob Nixilis, Captive Kingpin : « one or more opponents each lose exactly 1 life » ne déclenche qu'une fois par passage de déclencheurs ; deux pertes de 1 PV du même adversaire dans des passages distincts déclenchent deux fois, et des pertes simultanées de plusieurs adversaires une seule fois (PR du deck Nekusar, cartes simples).
