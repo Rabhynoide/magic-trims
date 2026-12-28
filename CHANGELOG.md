@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- La main s’affiche en éventail au bas de la table, avec un halo doré sur les cartes jouables. (PR 1108)
 - Table de jeu : les permanents sont des vignettes (illustration, nom, force/endurance) sur deux rangées, la carte entière s'affiche au survol (PR 1105).
 - Parties à plusieurs : « Table d'Alice » au lieu de « Table de Alice », plus de lien « aider » une fois éliminé, message de coupure adapté aux spectateurs, liste des tables à jour dès l'ouverture de « Jouer » (PR 1107)
 - **Copies de cartes exilées : 50 cartes de plus gérées (25 604 au total)** : Isochron Scepter, Spellbinder, Panoptic Mirror, Elite Arcanist, Soul Foundry ou Eye of the Storm exilent une carte puis te proposent d'en lancer (ou d'en créer) une copie ; Mirrorweave, Mirrorform, Cytoshape ou Loki transforment tout un groupe en copies ; Twinflame, Doppelgang, Kambal ou Osgir créent un jeton copie par objet désigné. Moteur 286 (PR 1106).
