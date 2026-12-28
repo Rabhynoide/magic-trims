@@ -25,6 +25,29 @@ const MELD_RESULTS: Record<string, MeldResult> = {
   "Brisela, Voice of Nightmares": {"name": "Brisela, Voice of Nightmares", "typeLine": "Legendary Creature — Eldrazi Angel", "oracleText": "Flying, first strike, vigilance, lifelink\nYour opponents can't cast spells with mana value 3 or less.", "power": "9", "toughness": "10", "colors": [], "keywords": ["Flying", "Lifelink", "Vigilance", "First strike"]},
 };
 
+/** Les sept paires de cartes à fusionner (712.5), par carte résultat. */
+const MELD_PAIRS: Record<string, readonly [string, string]> = {
+  "Chittering Host": ["Midnight Scavengers", "Graf Rats"],
+  "Hanweir, the Writhing Township": ["Hanweir Garrison", "Hanweir Battlements"],
+  "Brisela, Voice of Nightmares": ["Bruna, the Fading Light", "Gisela, the Broken Blade"],
+  "Mishra, Lost to Phyrexia": ["Phyrexian Dragon Engine", "Mishra, Claimed by Gix"],
+  "Urza, Planeswalker": ["The Mightstone and Weakstone", "Urza, Lord Protector"],
+  "Titania, Gaea Incarnate": ["Argoth, Sanctum of Nature", "Titania, Voice of Gaea"],
+  "Ragnarok, Divine Deliverance": ["Fang, Fearless l'Cie", "Vanille, Cheerful l'Cie"],
+};
+const MELD_CARDS = new Set(Object.values(MELD_PAIRS).flat());
+
+/** 701.42b : ces deux cartes (leur vrai nom, pas celui d'une copie) forment-elles la paire de cette carte résultat ? */
+export function isMeldPair(into: string, a: string, b: string): boolean {
+  const pair = MELD_PAIRS[into];
+  return !!pair && a !== b && pair.includes(a) && pair.includes(b);
+}
+
+/** Une carte à fusionner est une carte double face (712.1), même si Scryfall ne lui donne qu'une face. */
+export function isMeldCard(name: string | undefined): boolean {
+  return name !== undefined && MELD_CARDS.has(name);
+}
+
 /** Les données de la carte résultat d'une fusion (dans `g.cardData`), ou `undefined` si elle n'est pas connue. */
 export function meldResultData(name: string, manaValue: number): CardData | undefined {
   const r = MELD_RESULTS[name];

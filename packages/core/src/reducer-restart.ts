@@ -5,7 +5,7 @@
  * en premier (727.1a). Les cartes laissées en exil arrivent sur le champ de bataille sous son contrôle juste avant le premier dégagement (727.4).
  */
 import { editCardOf } from "./etat-copie.js";
-import { baseDataId } from "./invariants.js";
+import { cartesRepresentees } from "./invariants.js";
 import { emptyPool } from "./mana.js";
 import { playersChoosingOpeningHand } from "./modes.js";
 import { log, moveCardTo, newInstance, plural, shuffleZone } from "./reducer.js";
@@ -31,11 +31,12 @@ export function performRestart(g: GameState): void {
   for (const card of Object.values(g.cards)) {
     if (keep.has(card.instanceId) || KEPT_ZONES.includes(card.zone)) continue;
     const data = g.cardData[card.cardId];
-    if (card.isToken || card.ability || data?.typeLine === "Emblem" || !alive.includes(card.ownerId)) {
+    if ((card.isToken && !card.merged) || card.ability || data?.typeLine === "Emblem" || !alive.includes(card.ownerId)) {
       delete g.cards[card.instanceId];
       continue;
     }
-    rebuild.push({ cardId: baseDataId(card.copyBaseId ?? card.originalCardId ?? card.cardId), ownerId: card.ownerId, commander: !!card.isCommander });
+    // Un permanent fusionné ou muté rend toutes ses cartes (712.21, 730.3).
+    for (const k of cartesRepresentees(card)) rebuild.push({ cardId: k.cardId, ownerId: k.ownerId, commander: !!k.isCommander });
     delete g.cards[card.instanceId];
   }
   // État de la partie : on ne garde que ce qui est écrit dans `KEPT_FIELDS`.

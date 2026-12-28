@@ -13,12 +13,14 @@ import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstan
 import { ActionError } from "./reducer-types.js";
 import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
 import { currentTypeLine, faceTypeLine } from "./reducer-mana.js";
-import { addRevealed, emit, newInstance, shuffleLibrary } from "./reducer-instances.js";
+import { addRevealed, emit, newInstance, renameKey, shuffleLibrary } from "./reducer-instances.js";
 import { phaseOut } from "./reducer-permanents.js";
-import { insertAt, moveCardTo, removeFromZone, zoneList } from "./reducer-zones.js";
+import { insertAt, moveCardTo, noterAuCimetiere, removeFromZone, zoneList } from "./reducer-zones.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { emitTargeted } from "./reducer-cibles.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
+import { isMeldPair } from "./meld.js";
+import { V } from "./reducer-variables.js";
 
 /** Les modes choisis, triés, s'ils respectent « Choose two — » et compagnie. */
 export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0, kicked = false): number[] {
@@ -54,7 +56,9 @@ export function commanderColors(g: GameState, playerId: PlayerId): ManaType[] {
     const colors = new Set<string>();
     for (const c of Object.values(g.cards)) {
       if (!c.isCommander || c.ownerId !== playerId) continue;
-      for (const color of g.cardData[c.cardId]?.colorIdentity ?? []) colors.add(color);
+      // 903.4 : l'identité est celle de la carte, même copiée, mutée ou assemblée avec une autre.
+      const ids = c.merged ? c.merged.filter((m) => m.isCommander).map((m) => m.cardId) : [c.copyBaseId ?? c.cardId];
+      for (const id of ids) for (const color of g.cardData[id]?.colorIdentity ?? []) colors.add(color);
     }
     return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
   }));
@@ -145,6 +149,8 @@ export function addDelayedAction(g: GameState, action: { action: "exile" | "sacr
   const playerId = action.atUpkeep ? action.controllerId : action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
   const text = `At the beginning of ${action.atUpkeep ? "your upkeep" : "the end step"}, ${action.action === "toGraveyard" ? "put those objects into your graveyard" : `${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", commandZone: "return to the command zone", phaseOut: "phase out", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects`}${action.discardToughness ? " and discard cards equal to their toughness" : ""}${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}${action.sauf ? ` unless ${action.sauf}` : ""}${action.extraCounters ? ", each with an additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker" : ""}${action.then ? `, then ${action.then}${action.thenGrant ? `. Those tokens have "${action.thenGrant}"` : "."}` : "."}`;
   if (action.cardIds.length === 0) return;
+  // 712.21c, 730.3c : un permanent fusionné que cet effet vient de faire partir : la capacité retardée retrouve toutes ses cartes.
+  action = { ...action, cardIds: [...new Set(action.cardIds.flatMap((id) => [id, ...(V.scissions?.get(id)?.autres ?? [])]))] };
   (g.delayedTriggers ??= []).push({
     text,
     sourceId: action.sourceId ?? action.cardIds[0]!,
@@ -708,8 +714,24 @@ export function mergeOnto(g: GameState, spell: CardInstance, host: CardInstance,
   host.faceIndex = 0;
   host.timestamp = nextTimestamp(g);
   log(g, null, `${name} mute ${onTop ? "au-dessus" : "au-dessous"} de ${hostName} : ${cardName(g, host)} est fait de ${merged.length} cartes.`);
+  heriterCommandant(g, host, spell);
   host.timesMutated = (host.timesMutated ?? 0) + 1;
   emit(g, { type: "mutated", cardId: host.instanceId, controllerId: host.controllerId });
+}
+
+
+/** 903.3b-c : un permanent fait de plusieurs cartes, dont un commandant, est ce commandant : il en garde les blessures et le surcoût. */
+function heriterCommandant(g: GameState, permanent: CardInstance, ajoutee: CardInstance): void {
+  if (!ajoutee.isCommander || permanent.isCommander) return;
+  permanent.isCommander = true;
+  suivreCommandant(g, ajoutee.instanceId, permanent.instanceId);
+}
+
+function suivreCommandant(g: GameState, de: CardInstanceId, vers: CardInstanceId): void {
+  for (const p of Object.values(g.players)) {
+    renameKey(p.commanderDamage, de, vers);
+    renameKey(p.commanderCasts, de, vers);
+  }
 }
 
 
@@ -722,6 +744,12 @@ export function meldInto(g: GameState, a: CardInstance, b: CardInstance, data: C
   const first = moveCardTo(g, a.instanceId, "exile", "top");
   const second = moveCardTo(g, b.instanceId, "exile", "top");
   if (first.zone !== "exile" || second.zone !== "exile") return undefined;
+  // 701.42b-c : un jeton, une copie (redevenue elle-même en exil) ou deux cartes d'une autre paire ne s'assemblent pas ; les cartes restent en exil.
+  const vraiNom = (c: CardInstance) => (c.isToken || !g.cards[c.instanceId] ? "" : (g.cardData[c.cardId]?.name ?? ""));
+  if (!isMeldPair(data.name, vraiNom(first), vraiNom(second))) {
+    log(g, null, `${data.name} n'est pas assemblée : il faut les deux vraies cartes (701.42b). Ce qui est exilé le reste.`);
+    return undefined;
+  }
   const entry = (c: CardInstance, self: boolean) => ({ cardId: c.cardId, faceIndex: c.faceIndex, ownerId: c.ownerId, isCommander: c.isCommander, isToken: c.isToken, ...(self ? { self: true } : {}) });
   const merged = [entry(first, true), entry(second, false)];
   removeFromZone(g, second);
@@ -729,9 +757,23 @@ export function meldInto(g: GameState, a: CardInstance, b: CardInstance, data: C
   first.cardId = data.id;
   first.faceIndex = 0;
   first.merged = merged;
+  heriterCommandant(g, first, second);
   const melded = moveCardTo(g, first.instanceId, "battlefield", "top", { controllerId: first.ownerId });
   log(g, null, `${g.cardData[merged[0]!.cardId]?.name ?? "?"} et ${g.cardData[merged[1]!.cardId]?.name ?? "?"} fusionnent en ${cardName(g, melded)}.`);
   return melded;
+}
+
+
+/** 712.21a, 730.3a : le propriétaire range dans l'ordre de son choix les cartes d'un permanent fusionné mises dans sa bibliothèque, sans le révéler. */
+function ordonnerEnBibliotheque(g: GameState, card: CardInstance, autres: CardInstanceId[]): void {
+  const list = zoneList(g, card);
+  const reste = [card.instanceId, ...autres].filter((id) => list.includes(id)).sort((a, b) => list.indexOf(a) - list.indexOf(b));
+  if (reste.length < 2 || g.players[card.ownerId]!.hasConceded) return;
+  const places = reste.map((id) => list.indexOf(id));
+  for (const place of places) {
+    const choix = reste.length === 1 ? 0 : Number(askReplacementChoice(card.ownerId, "Permanent fusionné mis dans ta bibliothèque : quelle carte au-dessus des autres ?", reste.map((id, i) => ({ id: String(i), label: g.cardData[g.cards[id]!.cardId]?.name ?? "?" })), "0", true));
+    list[place] = reste.splice(choix, 1)[0]!;
+  }
 }
 
 
@@ -744,6 +786,9 @@ export function splitMerged(g: GameState, card: CardInstance, to: Zone, position
     card.cardId = self.cardId;
     card.faceIndex = self.faceIndex;
   }
+  const autreCommandant = card.isCommander && self && !self.isCommander;
+  if (autreCommandant) card.isCommander = false;
+  const autres: CardInstanceId[] = [];
   for (const m of merged) {
     if (m.self || m.isToken || !g.players[m.ownerId]) continue;
     // 903.9b / 702.140 : un commandant sous la pile mutée qui irait en main ou en bibliothèque peut aller en zone de commandement à la place.
@@ -755,9 +800,14 @@ export function splitMerged(g: GameState, card: CardInstance, to: Zone, position
     }
     const c = newInstance(g, m.cardId, m.ownerId, dest);
     c.isCommander = m.isCommander;
+    if (m.isCommander && autreCommandant) suivreCommandant(g, card.instanceId, c.instanceId);
     c.revealedTo = HIDDEN_ORDERED_ZONES.has(dest) ? [] : [...g.turnOrder];
     insertAt(zoneList(g, c), c.instanceId, dest, dest === to ? position : "top");
     log(g, null, dest === to ? `${cardName(g, c)} va ${zoneTo(dest)}.` : `${g.players[m.ownerId]!.name} met ${cardName(g, c)} dans la zone de commandement à la place.`);
-    if (dest === "graveyard") emit(g, { type: "toGraveyard", playerId: c.ownerId, cardId: c.instanceId });
+    if (dest === "graveyard") noterAuCimetiere(g, c, "battlefield");
+    if (dest === "exile") emit(g, { type: "putIntoExile", cardId: c.instanceId, from: "battlefield", ownerId: c.ownerId });
+    if (dest === card.zone) autres.push(c.instanceId);
   }
+  if (card.zone === "library" && typeof position !== "number") ordonnerEnBibliotheque(g, card, autres);
+  if (autres.length > 0 && !card.isToken) V.scissions?.set(card.instanceId, { zone: card.zone, autres });
 }

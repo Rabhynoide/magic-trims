@@ -1,3 +1,4 @@
+import { withReadOnlyLayers } from "./layers.js";
 import { editCardOf } from "./etat-copie.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
@@ -146,6 +147,10 @@ function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSour
  * Une redirection vers ou depuis le permanent attaché disparaît si la source n'est attachée à rien.
  */
 export function activeDamageRedirects(g: GameState): DamageRedirect[] {
+  return withReadOnlyLayers(g, () => activeDamageRedirectsIn(g));
+}
+
+function activeDamageRedirectsIn(g: GameState): DamageRedirect[] {
   const out: DamageRedirect[] = [];
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]?.zones.battlefield ?? []) {
@@ -239,6 +244,29 @@ export function mayAssignAsUnblocked(g: GameState, attacker: CardInstance): bool
 
 export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number, opts: ModifyDamageOptions = {}): number {
   if (amount <= 0) return 0;
+  // Le relevé des effets ne change rien à la partie : le champ de bataille n'est lu qu'une fois par blessure, pas une fois par permanent (#848).
+  const releve = withReadOnlyLayers(g, () => effetsSurBlessures(g, source, target, opts));
+  if (typeof releve === "number") return releve;
+  const { effects, prevenues } = releve;
+  // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
+  const victim = target.card ? (g.cardData[target.card.cardId]?.name ?? "une carte") : (g.players[target.player!]?.name ?? "un joueur");
+  const chooserId = target.player ?? target.card!.controllerId;
+  const live = effects.filter((e) => !opts.skip?.has(e.id) && (opts.only === undefined || e.id === opts.only));
+  if (opts.dryRun) {
+    const useful = live.filter((e) => e.applies({ amount }) && (e.apply({ amount }).amount !== amount || (!!e.commit && !e.neutralCommit)));
+    opts.options?.push(...useful.map((e) => ({ id: e.id, label: e.label })));
+    return useful.length > 0 ? 1 : 0;
+  }
+  const outcome = resolveReplacements({ amount }, live, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } });
+  opts.applied?.push(...outcome.applied);
+  const result = outcome.event.amount;
+  const preventedTotal = prevenues();
+  if (preventedTotal > 0 && target.player !== undefined) (g.events ??= []).push({ type: "damagePrevented", playerId: target.player, amount: preventedTotal });
+  return result;
+}
+
+/** Les effets qui modifient ces blessures (614, 615), sans les appliquer ; un nombre quand la protection décide seule (702.16e). */
+function effetsSurBlessures(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, opts: ModifyDamageOptions): number | { effects: Replacement<{ amount: number }>[]; prevenues: () => number } {
   // Questing Beast : les blessures de combat des créatures de ce joueur ne peuvent pas être prévenues (615.12 : les effets de
   // prévention s'appliquent quand même, sans rien prévenir, et leurs effets en plus ont lieu).
   // 615.12 : aussi « Damage can't be prevented this turn » (Flaring Pain), « The damage can't be prevented » (Combust), Excruciator.
@@ -575,18 +603,5 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       }
     });
   }
-  // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
-  const victim = target.card ? (g.cardData[target.card.cardId]?.name ?? "une carte") : (g.players[target.player!]?.name ?? "un joueur");
-  const chooserId = target.player ?? target.card!.controllerId;
-  const live = effects.filter((e) => !opts.skip?.has(e.id) && (opts.only === undefined || e.id === opts.only));
-  if (opts.dryRun) {
-    const useful = live.filter((e) => e.applies({ amount }) && (e.apply({ amount }).amount !== amount || (!!e.commit && !e.neutralCommit)));
-    opts.options?.push(...useful.map((e) => ({ id: e.id, label: e.label })));
-    return useful.length > 0 ? 1 : 0;
-  }
-  const outcome = resolveReplacements({ amount }, live, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } });
-  opts.applied?.push(...outcome.applied);
-  const result = outcome.event.amount;
-  if (preventedTotal > 0 && target.player !== undefined) (g.events ??= []).push({ type: "damagePrevented", playerId: target.player, amount: preventedTotal });
-  return result;
+  return { effects, prevenues: () => preventedTotal };
 }

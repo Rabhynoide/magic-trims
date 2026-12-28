@@ -431,9 +431,13 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         log(g, null, "La fusion n'a pas lieu.");
         break;
       }
-      const partner = caster.zones.battlefield
+      const partners = caster.zones.battlefield
         .map((id) => g.cards[id]!)
-        .find((c) => c !== src && mine(c) && cardName(g, c) === effect.partner && new RegExp(`\\b${effect.partnerType}\\b`, "i").test(currentTypeLine(g, c)));
+        .filter((c) => c !== src && mine(c) && cardName(g, c) === effect.partner && new RegExp(`\\b${effect.partnerType}\\b`, "i").test(currentTypeLine(g, c)));
+      // « a creature named … » : s'il y en a plusieurs, le joueur choisit ; une vraie carte est conseillée (une copie ne s'assemble pas, 701.42b).
+      const conseil = partners.find((c) => !c.isToken && !c.copyBaseId) ?? partners[0];
+      const choisi = partners.length > 1 ? askReplacementChoice(caster.id, `Avec quelle carte assembler ${cardName(g, src)} ?`, partners.map((c) => ({ id: c.instanceId, label: `${cardName(g, c)}${c.isToken ? " (jeton)" : c.copyBaseId ? " (copie)" : ""}` })), conseil!.instanceId) : conseil?.instanceId;
+      const partner = choisi ? g.cards[choisi] : undefined;
       const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
       const data = partner ? meldResultData(effect.into, mv(src) + mv(partner)) : undefined;
       if (!partner || !data) {

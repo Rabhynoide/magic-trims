@@ -1,3 +1,4 @@
+import { withReadOnlyLayers } from "./layers.js";
 import { areTeammates, setCannotLoseHook, isActivePlayer } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import type { StaticAbility } from "./statics-types.js";
@@ -131,6 +132,10 @@ export function mostPermanentsBan(g: GameState, playerId: PlayerId, what: "land"
 
 /** Pourquoi ce joueur ne peut pas lancer ce sort (Steel Golem, Moderation…), ou `null`. */
 export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number, spellName?: string, /** Le sort tel qu'il sera sur la pile (couleurs, valeur de mana, zone d'où il part). */ sort?: SortLance): string | null {
+  return withReadOnlyLayers(g, () => castRestrictionIn(g, playerId, typeLine, spellsThisTurn, spellName, sort));
+}
+
+function castRestrictionIn(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number, spellName?: string, sort?: SortLance): string | null {
   const type = typeLine.toLowerCase();
   const interdit = lancerInterdit(g, playerId, sort ?? { typeLine, colors: [], manaValue: 0, zone: "hand", ...(spellName ? { name: spellName } : {}) });
   if (interdit) return interdit;
@@ -239,6 +244,10 @@ export function cantPlayLands(g: GameState, playerId: PlayerId, /** D'où viendr
 /** Le joueur peut-il jouer des terrains depuis son cimetière (Conduit of Worlds) ? */
 /** Ce sort peut-il se lancer comme s'il avait le flash grâce à un permanent (Shimmer Myr, Raff Capashen, Quick Sliver, Yeva) ? */
 export function flashAllowed(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): boolean {
+  return withReadOnlyLayers(g, () => flashAllowedIn(g, playerId, spell));
+}
+
+function flashAllowedIn(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): boolean {
   const typeLine = spell.typeLine;
   const type = typeLine.toLowerCase();
   const historic = /\b(artifact|legendary)\b|\bsaga\b/.test(type);
@@ -401,6 +410,10 @@ export function costPaymentBarred(g: GameState, what: "life" | "sacrificeCreatur
 
 /** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
 export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
+  return withReadOnlyLayers(g, () => cantGainLifeIn(g, playerId));
+}
+
+function cantGainLifeIn(g: GameState, playerId: PlayerId): boolean {
   return (
     gainInterdit(g, playerId) ||
     g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife")) ||
@@ -414,6 +427,10 @@ export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
  * s'applique une fois (614.5) : deux Bloodletter donnent « deux fois deux fois ». Seule une *perte* de vie est concernée, pas le paiement de PV (119.4).
  */
 export function lifeLossMultiplier(g: GameState, playerId: PlayerId): number {
+  return withReadOnlyLayers(g, () => lifeLossMultiplierIn(g, playerId));
+}
+
+function lifeLossMultiplierIn(g: GameState, playerId: PlayerId): number {
   const active = g.turn.activePlayerId;
   if (active === playerId || areTeammates(g, active, playerId)) return 1;
   let n = 1;

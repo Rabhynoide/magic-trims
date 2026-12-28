@@ -400,6 +400,18 @@ export function moveCardTo(
   position: "top" | "bottom" | number,
   options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
 ): CardInstance {
+  // 712.21c, 730.3c : l'effet qui a fait partir un permanent fusionné retrouve toutes ses cartes : elles font le même déplacement.
+  const scission = V.scissions?.get(cardId);
+  if (scission && g.cards[cardId]?.zone === scission.zone && to !== scission.zone) {
+    V.scissions!.delete(cardId);
+    const premiere = moveCardTo(g, cardId, to, position, options);
+    for (const id of scission.autres) {
+      if (g.cards[id]?.zone !== scission.zone) continue;
+      const autre = moveCardTo(g, id, to, position, { controllerId: options.controllerId, tapped: options.tapped });
+      if (autre.zone === to) log(g, null, `${cardName(g, autre)}, l'autre carte du permanent fusionné, va aussi ${zoneTo(to)}.`);
+    }
+    return g.cards[premiere.instanceId] ?? premiere;
+  }
   const card = getCardToEdit(g, cardId);
   const from = card.zone;
   // 400.4a : une carte d'éphémère ou de rituel qui arriverait sur le champ de bataille depuis une autre zone que la pile reste où elle est.
@@ -649,7 +661,9 @@ export function moveCardTo(
   // Règle 903.9b : un commandant qui irait en main ou en bibliothèque (de n'importe où) peut aller en zone de commandement à la place.
   // C'est un remplacement : le propriétaire choisit avant le déplacement, la carte n'arrive jamais en main (pas de déclencheur d'arrivée en main).
   // Command Beacon le prend en main depuis la zone de commandement : y rester annulerait seulement l'effet qu'il a choisi, la question n'est pas posée.
-  if (card.isCommander && !card.ability && !card.isToken && from !== to && !(from === "command" && to === "hand") && (to === "hand" || to === "library") && !g.players[card.ownerId]!.hasConceded) {
+  // 903.9c : pour un permanent fusionné, seule la carte qui est le commandant y va, les autres suivent le déplacement prévu (`splitMerged`).
+  const destination = { to, position };
+  if (card.isCommander && (!card.merged || card.merged.some((m) => m.self && m.isCommander)) && !card.ability && !card.isToken && from !== to && !(from === "command" && to === "hand") && (to === "hand" || to === "library") && !g.players[card.ownerId]!.hasConceded) {
     const answer = askReplacementChoice(
       card.ownerId,
       `${cardName(g, card)} irait ${zoneTo(to)} : zone de commandement à la place ?`,
@@ -1200,28 +1214,8 @@ export function moveCardTo(
     id = renameInstance(g, id);
   }
   insertAt(zoneList(g, card), id, to, position);
-  if (splitting) splitMerged(g, card, to, position);
-  // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
-  if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id, from });
-  // « Descended » (700.11) : une carte de permanent (pas un jeton) arrive dans le cimetière de son propriétaire, d'où que ce soit.
-  if (to === "graveyard" && from !== "graveyard" && !card.isToken && RE_TYPE_PERMANENT.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
-    const owner = g.players[card.ownerId];
-    if (owner) {
-      const n = owner.descendedThisTurn?.turn === g.turn.number ? owner.descendedThisTurn.count : 0;
-      owner.descendedThisTurn = { turn: g.turn.number, count: n + 1 };
-    }
-  }
-  if (to === "graveyard" && from !== "graveyard" && !card.isToken) {
-    const owner = g.players[card.ownerId];
-    if (owner) owner.cardsToGraveyardThisTurn = { turn: g.turn.number, count: (owner.cardsToGraveyardThisTurn?.turn === g.turn.number ? owner.cardsToGraveyardThisTurn.count : 0) + 1 };
-  }
-  if (to === "graveyard" && from !== "graveyard" && !card.isToken && /\bCreature\b/.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
-    const owner = g.players[card.ownerId];
-    if (owner) {
-      const n = owner.creatureCardsToGraveyardThisTurn?.turn === g.turn.number ? owner.creatureCardsToGraveyardThisTurn.count : 0;
-      owner.creatureCardsToGraveyardThisTurn = { turn: g.turn.number, count: n + 1 };
-    }
-  }
+  if (splitting) splitMerged(g, card, to === "command" ? destination.to : to, to === "command" ? destination.position : position);
+  if (to === "graveyard" && from !== "graveyard") noterAuCimetiere(g, card, from);
   // Une carte quitte un cimetière (Desecrated Tomb) : ses types au cimetière (603.10a).
   if (from === "graveyard" && to !== "graveyard") {
     const data = g.cardData[card.cardId];
@@ -1290,6 +1284,32 @@ export function moveCardTo(
   // Darksteel Colossus : « shuffle it into its owner's library » (le mélange change les identifiants : l'objet renvoyé reste le même).
   if (shuffleAfter && result.zone === "library") shuffleLibrary(g, g.players[result.ownerId]!);
   return result;
+}
+
+
+/** Une carte arrive dans un cimetière : l'événement, puis les décomptes du tour (« descended », cartes et cartes de créature mises au cimetière). */
+export function noterAuCimetiere(g: GameState, card: CardInstance, from: Zone): void {
+  // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
+  emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: card.instanceId, from });
+  // « Descended » (700.11) : une carte de permanent (pas un jeton) arrive dans le cimetière de son propriétaire, d'où que ce soit.
+  if (!card.isToken && RE_TYPE_PERMANENT.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
+    const owner = g.players[card.ownerId];
+    if (owner) {
+      const n = owner.descendedThisTurn?.turn === g.turn.number ? owner.descendedThisTurn.count : 0;
+      owner.descendedThisTurn = { turn: g.turn.number, count: n + 1 };
+    }
+  }
+  if (!card.isToken) {
+    const owner = g.players[card.ownerId];
+    if (owner) owner.cardsToGraveyardThisTurn = { turn: g.turn.number, count: (owner.cardsToGraveyardThisTurn?.turn === g.turn.number ? owner.cardsToGraveyardThisTurn.count : 0) + 1 };
+  }
+  if (!card.isToken && /\bCreature\b/.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
+    const owner = g.players[card.ownerId];
+    if (owner) {
+      const n = owner.creatureCardsToGraveyardThisTurn?.turn === g.turn.number ? owner.creatureCardsToGraveyardThisTurn.count : 0;
+      owner.creatureCardsToGraveyardThisTurn = { turn: g.turn.number, count: n + 1 };
+    }
+  }
 }
 
 

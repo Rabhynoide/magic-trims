@@ -12,6 +12,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 903.9b main/bibliothèque → remplacement optionnel | R | `moveCardTo` (`askReplacementChoice`, options `command` / `stay`) | le propriétaire choisit avant le déplacement : la carte ne passe jamais par la main ou la bibliothèque (aucun déclencheur d'arrivée en main) | #174, #231 |
 | 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |
+| 903.3b-c, 903.9c commandant assemblé ou muté avec d'autres cartes : le permanent est ce commandant, garde ses blessures et son surcoût ; lui seul va en zone de commandement | R | `heriterCommandant`, `splitMerged` (`reducer-sorts.ts`), `moveCardTo` | | |
 | 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |
 | 103.1 ordre du tour aléatoire | R | `setup.ts` | | |
 | 724 monarque ; 724.4 le monarque qui quitte la partie (au joueur actif, ou au suivant si c'est lui) ; 104.1 la partie finie, le titre ne passe plus | R | `setMonarch`, `leaveGame`, `Effect.ifDesignation` (« if you're the monarch, … instead », 608.2e), condition `designation` (`opponentMonarch`), événement `becameMonarch` (« whenever you / an opponent becomes the monarch »), « the monarch's end step » (Archivist of Gondor), `turn.monarchAtStart` (« if you were the monarch as the turn began »), `doesntUntap.unlessControllerMonarch` (Fall from Favor) | | |

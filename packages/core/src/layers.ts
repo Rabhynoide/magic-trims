@@ -96,6 +96,8 @@ interface FaceInfo {
   changeling: boolean;
   devoid: boolean;
   parsedType: { supertypes: string[]; types: string[]; subtypes: string[] };
+  /** Les lignes de sa zone de texte imprimée (`printedTextLines`), lues à la première demande. */
+  lines?: string[];
   /** Grist, the Hunger Tide : « As long as ~ isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types » (hors du champ de bataille, 113.6). */
   offField?: { power: string; toughness: string; subtypes: string[] };
 }
@@ -164,7 +166,7 @@ export function offBattlefieldTypeLine(g: GameState, card: CardInstance): string
 /** Les lignes de la zone de texte imprimée de la face visible (le nom de la carte devient « ~ »). */
 export function printedTextLines(g: GameState, card: CardInstance): string[] {
   const face = faceOfCard(g, card);
-  return oracleLines(selfToTilde(face.oracleText, face.name));
+  return [...(face.lines ??= oracleLines(selfToTilde(face.oracleText, face.name)))];
 }
 
 /** Ce que les couches 3 changent : les sous-types de la ligne de type et la zone de texte (612). */
