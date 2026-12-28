@@ -7,6 +7,7 @@ import { ui, useUi } from "../ui-store";
 import { session } from "../session";
 import { useSignaledBy } from "../signals";
 import { useStackTargets } from "./StackTargets";
+import { useNouveau } from "../tour-adverse-store";
 
 /** Zones où une carte est visible de tous : seules celles-ci se signalent. */
 const SIGNALABLE_ZONES: string[] = ["battlefield", "graveyard", "exile", "command", "stack"];
@@ -42,6 +43,7 @@ export function Card(props: {
   const id = card.instanceId;
   const stackTargets = useStackTargets();
   const signaledBy = useSignaledBy("card", id ?? undefined);
+  const nouveau = useNouveau(props.vignette ? id : null);
   const keywords = props.vignette ? (card.keywords ?? []) : [];
   // Sur une vignette, un mot-clé gagné est montré par son icône : pas de second badge écrit.
   const effects = (card.hidden ? [] : (card.effects ?? [])).filter((e) => !(e.kind === "gain" && e.keyword && keywords.some((k) => k.id === keywordBadgeId(e.keyword!))));
@@ -57,7 +59,7 @@ export function Card(props: {
   const timingBlocked = Boolean(id && !playable && !onSelect && !targeting && card.zone !== "battlefield" && timingBlockedIds(view).has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${props.vignette ? "vignette" : ""} ${keywords.length > 0 ? "has-keywords" : ""} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
+      className={`card card-${props.size ?? "small"} ${props.vignette ? "vignette" : ""} ${keywords.length > 0 ? "has-keywords" : ""} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""} ${signaledBy.length > 0 ? "signaled" : ""} ${nouveau ? "neuf" : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;

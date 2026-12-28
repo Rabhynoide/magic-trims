@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder, voteEnCours, etiquettesSerrees } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder, voteEnCours, etiquettesSerrees, toursAdverses } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1390,4 +1390,26 @@ test("table chargée : une étiquette d'Équipement n'est jamais plus large que 
     })
     .toBeLessThanOrEqual(1);
   await page.screenshot({ path: "e2e-captures/etiquettes-serrees.png" });
+});
+
+test("tours adverses : le sort du bot en grand, puis le résumé à mon tour", async () => {
+  appli = await lancer(toursAdverses());
+  const { page } = appli;
+  await page.keyboard.press("6");
+  const grand = page.getByTestId("sort-grand");
+  await expect(grand).toBeVisible({ timeout: 20_000 });
+  await expect(grand).toContainText("Voltage Surge");
+  await page.screenshot({ path: "e2e-resultats/sort-grand.png" });
+  const resume = page.getByTestId("resume-tour");
+  // Rien n'attend le grand sort : Alice passe sa priorité, le bot finit son tour.
+  await expect(async () => {
+    await page.keyboard.press("1");
+    await expect(resume).toBeVisible({ timeout: 700 });
+  }).toPass({ timeout: 30_000 });
+  await expect(resume).toContainText("Voltage Surge");
+  await page.screenshot({ path: "e2e-resultats/resume.png" });
+  await page.getByTestId("fermer-resume").click();
+  await expect(resume).toBeHidden();
+  await page.getByTestId("bouton-resume").click();
+  await expect(resume).toBeVisible();
 });

@@ -85,6 +85,8 @@ export function TurnBand(props: {
   isActive: boolean;
   /** Bouton du journal (fermé par défaut), avec les messages de discussion non lus. Absent en relecture. */
   journal?: { ouvert: boolean; nonLus: number; basculer: () => void };
+  /** Bouton « Résumé » (depuis ton dernier tour), quand il y a de quoi raconter. */
+  resume?: { ouvert: boolean; basculer: () => void } | undefined;
   /** Menu de réglages et de partie, à droite de la frise. */
   menu?: React.ReactNode;
 }) {
@@ -155,6 +157,12 @@ export function TurnBand(props: {
         )}
       </span>
       <span className="turn-band-outils">
+        {props.resume && (
+          <button className="frise-journal" data-testid="bouton-resume" title="Ce qui s'est passé depuis ton dernier tour" aria-pressed={props.resume.ouvert} onClick={props.resume.basculer}>
+            <Icone d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2" />
+            Résumé
+          </button>
+        )}
         {props.journal && (
           <button
             className={`frise-journal ${!props.journal.ouvert && props.journal.nonLus > 0 ? "blink" : ""}`}
