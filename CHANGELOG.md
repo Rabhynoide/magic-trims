@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Table : à 3 joueurs et plus, un clic sur le portrait d'un adversaire agrandit son champ de bataille (non vérifié à l'écran Windows) (PR 1166)
+- Table : un bouton « Aide » (?) rappelle les touches et les gestes à la souris (PR 1166)
 - Table : quand un adversaire lance un sort, il s'affiche en grand quelques secondes dans la colonne de droite, en rouge s'il te vise (PR 1165).
 - Table : au début de ton tour, « Depuis ton dernier tour » résume ce qui t'a touché et ce qu'ont fait les adversaires (PR 1165).
 - Mac : le fichier .dmg manquait à beaucoup de versions, il est maintenant construit sur une autre machine avec un second essai en cas d’échec (PR 1164)

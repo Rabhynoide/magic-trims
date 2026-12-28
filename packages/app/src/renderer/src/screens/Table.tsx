@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import "./table/table.css";
 import { Chat } from "../components/Chat";
 import { StackTargetsProvider, TraitsPrevus } from "../components/StackTargets";
-import { turnDriverId } from "@magic-trims/core";
+import { turnDriverId, type PlayerId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
 import { MusicPlayer } from "../components/MusicPlayer";
 import { AnimationLayer } from "../components/AnimationLayer";
@@ -15,6 +15,8 @@ import { backgroundCss, tableBackground } from "../table-bg";
 import { TABLE_BG_IMAGES } from "../table-bg-images";
 import { session, useSession } from "../session";
 import { useUi } from "../ui-store";
+import { useEchap } from "../components/useEchap";
+import { BoutonAide } from "../components/AideTouches";
 import { storage } from "../storage";
 import { type ZoneTarget, opponents, sameSide, usePrioritySound } from "./table/utils";
 import { useCombatUi, CombatPanel, DamageSplitPanel } from "./table/combat";
@@ -153,7 +155,10 @@ function PlayerTable() {
   const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
   const myZones = view.players[me]!.zones;
   const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
-  const { targeting } = useUi();
+  const { targeting, boardPick } = useUi();
+  // Adversaire dont le champ de bataille est agrandi ; Échap le réduit (pendant un choix de cible, Échap annule le choix).
+  const [agrandi, setAgrandi] = useState<PlayerId | null>(null);
+  useEchap(() => setAgrandi(null), agrandi !== null && !targeting && !boardPick);
   const trigger = useTriggerTargets(view);
   const { suivi } = useAidesTour();
   // Partie terminée (104.1) : plus aucune commande de jeu, seulement le journal, la lecture de la table et « Quitter ».
@@ -167,12 +172,26 @@ function PlayerTable() {
     >
       <div className="table-main" data-testid="table" style={fond ? { background: fond } : undefined}>
         <div className="board">
-          <div className={`opponents opponents-${others.length}`}>
+          <div
+            className={`opponents opponents-${others.length} ${agrandi ? "avec-agrandi" : ""}`}
+            // Les autres gardent une colonne étroite : leurs cartes et portraits restent cliquables.
+            style={agrandi ? { gridTemplateColumns: others.map((id) => (id === agrandi ? "minmax(0, 1fr)" : "clamp(160px, 13vw, 240px)")).join(" ") } : undefined}
+          >
             {others.map((id) => (
-              <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
+              <PlayerArea
+                key={id}
+                view={view}
+                playerId={id}
+                compact
+                onOpenZone={setZoneViewer}
+                combat={combatUi}
+                agrandi={agrandi === id}
+                // Seul adversaire : il a déjà toute la largeur.
+                {...(others.length > 1 ? { onAgrandir: () => setAgrandi((a) => (a === id ? null : id)) } : {})}
+              />
             ))}
           </div>
-          <TurnBand view={view} isActive={drivesTurn} journal={{ ouvert: logOpen, nonLus: unread, basculer }} menu={<MenuPartie view={view} />} resume={suivi?.resume && !ended ? { ouvert: !suivi.ferme, basculer: aidesTour.basculerResume } : undefined} />
+          <TurnBand view={view} isActive={drivesTurn} journal={{ ouvert: logOpen, nonLus: unread, basculer }} menu={<><BoutonAide /><MenuPartie view={view} /></>} resume={suivi?.resume && !ended ? { ouvert: !suivi.ferme, basculer: aidesTour.basculerResume } : undefined} />
           {/* Partie basse (3/5 de la hauteur, demande du user) : son board et sa main ; à droite, la pile et les boutons. */}
           <div className="board-mine">
             <div className="mine-centre">

@@ -48,7 +48,7 @@ function survolCarte(view: GameView, card: CardView | undefined) {
 }
 
 /** Portrait : illustration du ou des commandants, points de vie dessous. */
-function Portrait(props: { view: GameView; playerId: PlayerId; cible: ReturnType<typeof cibleJoueur> }) {
+function Portrait(props: { view: GameView; playerId: PlayerId; cible: ReturnType<typeof cibleJoueur>; onAgrandir?: (() => void) | undefined }) {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const commandants = useCommandants(view, playerId);
@@ -58,6 +58,8 @@ function Portrait(props: { view: GameView; playerId: PlayerId; cible: ReturnType
     <span
       className={`portrait ${props.cible ? `cible-${props.cible}` : ""}`}
       data-testid="portrait"
+      // Hors choix de ce joueur, cliquer le portrait d'un adversaire agrandit son champ de bataille.
+      onClick={!ciblable && props.onAgrandir ? () => props.onAgrandir!() : undefined}
       // Cible légale : le portrait devient le bouton (souris et clavier) ; le clic remonte au bandeau, qui choisit ce joueur.
       {...(ciblable
         ? {
@@ -207,7 +209,14 @@ function PucesZones(props: { view: GameView; playerId: PlayerId; onOpenZone: (t:
  * Bandeau d'un joueur : portrait et PV, nom, état, badges, zones (adversaires) et blessures de commandant.
  * Sur sa propre table (`mine`), il se lit en colonne sous les zones.
  */
-export function Bandeau(props: { view: GameView; playerId: PlayerId; compact: boolean; onOpenZone: (t: ZoneTarget) => void }) {
+export function Bandeau(props: {
+  view: GameView;
+  playerId: PlayerId;
+  compact: boolean;
+  onOpenZone: (t: ZoneTarget) => void;
+  agrandi?: boolean | undefined;
+  onAgrandir?: (() => void) | undefined;
+}) {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const isMe = playerId === view.viewerId;
@@ -237,12 +246,27 @@ export function Bandeau(props: { view: GameView; playerId: PlayerId; compact: bo
         session.signal({ kind: "player", id: playerId });
       }}
     >
-      <Portrait view={view} playerId={playerId} cible={cible} />
+      <Portrait view={view} playerId={playerId} cible={cible} onAgrandir={props.onAgrandir} />
       <div className="bandeau-milieu">
         <div className="bandeau-titre">
           <strong className="player-name">{p.name}</strong>
           {attaquants > 0 && <span className="etat etat-attaque">Attaqué : {attaquants}</span>}
           {!isMe && sonTour && <span className="etat etat-tour">Son tour</span>}
+          {props.onAgrandir && (
+            <button
+              className="agrandir"
+              data-testid="agrandir"
+              aria-pressed={props.agrandi === true}
+              title={props.agrandi ? "Réduire son champ de bataille (Échap)" : "Agrandir son champ de bataille"}
+              aria-label={props.agrandi ? `Réduire le champ de bataille ${de(p.name)}` : `Agrandir le champ de bataille ${de(p.name)}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                props.onAgrandir!();
+              }}
+            >
+              {props.agrandi ? "✕" : "⤢"}
+            </button>
+          )}
           {priority && <span className="badge badge-priority">priorité</span>}
           {attendu && !priority && !absent && (
             <span className="badge badge-priority" title="La table attend une décision de ce joueur." data-testid="joueur-attendu">
