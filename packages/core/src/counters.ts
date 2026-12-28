@@ -22,6 +22,7 @@ const LABELS: Record<string, string> = {
   quest: "quête",
   rad: "radiation",
   energy: "énergie",
+  experience: "expérience",
   finality: "finalité",
   slumber: "sommeil",
 };

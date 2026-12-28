@@ -472,6 +472,24 @@ export function jetPiece(): Scenario {
   return { game: g, ids: { lanceur } };
 }
 
+/** Alice couverte de marqueurs, avec du mana dans sa réserve et des blessures de deux commandants. */
+export function joueurCharge(): Scenario {
+  let g = base(3);
+  g = mana(g, "p1", "WUBRG");
+  g.players.p1!.poison = 4;
+  g.players.p1!.counters = { energy: 5, experience: 2 };
+  g.players.p1!.speed = 3;
+  g.players.p1!.commanderDamage = Object.fromEntries(["p2", "p3"].map((j) => [g.players[j]!.zones.command[0]!, 8]));
+  return { game: g, ids: {} };
+}
+
+/** Quinze cartes en main. */
+export function grandeMain(): Scenario {
+  let g = base(2);
+  while (g.players.p1!.zones.hand.length < 15) g = act(g, "p1", { type: "draw", count: 1 });
+  return { game: g, ids: {} };
+}
+
 /** Planechase avec un plan actif, journal fermé, et une carte à mots-clés en main. */
 export function planActif(): Scenario {
   const g = base(2);

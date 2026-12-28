@@ -451,6 +451,10 @@ describe("partie", () => {
       }
       expect(host.state!.version).toBe(before);
       expect(conns[0]!.received.some((m) => m.type === "chat")).toBe(false);
+      // Traductions envoyées d'office par l'appli du spectateur : ignorées, sans message d'erreur.
+      const erreurs = spec.received.filter((m) => m.type === "error").length;
+      spec.send({ type: "translations", lang: "fr", cards: { "carte-1": null } });
+      expect(spec.received.filter((m) => m.type === "error")).toHaveLength(erreurs);
     });
 
     it("peut parler dans la discussion, que les joueurs et les autres spectateurs reçoivent", () => {

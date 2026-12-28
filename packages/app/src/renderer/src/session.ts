@@ -245,7 +245,8 @@ class Session {
     // Traductions des cartes : partagées avec les autres joueurs par l'hôte.
     client.on("translations", ({ lang, cards }) => localizer.receive(lang, cards));
     localizer.setSharer((lang, cards) => {
-      if (this.client === client) client.shareTranslations(lang, cards);
+      // L'hôte refuse tout message d'un spectateur : sans ce test, un message d'erreur s'affichait à chaque nouvelle carte.
+      if (this.client === client && !this.state.spectator) client.shareTranslations(lang, cards);
     });
     client.on("signal", (s) => signals.add(s.fromName, s.target));
     client.on("chat", (c) => this.set({ chat: [...this.state.chat.slice(-199), c] }));
