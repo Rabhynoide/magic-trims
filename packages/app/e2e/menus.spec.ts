@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1196,6 +1196,27 @@ test("table à cinq dans une petite fenêtre : les quatre adversaires sur une ra
     .toBeGreaterThanOrEqual(8);
   await expect(zones.first().locator(".puce-library")).toBeInViewport();
   await page.screenshot({ path: "e2e-captures/table-a-cinq.png" });
+});
+
+test("rangée du bas : artefacts à gauche, terrains à droite, chez soi et chez les adversaires", async () => {
+  appli = await lancer(rangeeMixte());
+  const { page } = appli;
+  for (const [w, h] of [[1280, 800], [1920, 1080]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await expect
+      .poll(() =>
+        page.locator(".player-area .battlefield-row.bas").evaluateAll((rangees) =>
+          rangees.filter((r) => {
+            const zone = r.getBoundingClientRect();
+            const autres = r.querySelector(".groupe-autres")!.getBoundingClientRect();
+            const terrains = r.querySelector(".groupe-terrains")!.getBoundingClientRect();
+            return autres.right <= terrains.left && Math.abs(zone.right - terrains.right) < 2 && autres.left - zone.left < 2;
+          }).length,
+        ),
+      )
+      .toBe(5);
+    await page.screenshot({ path: `e2e-captures/rangee-mixte-${w}.png` });
+  }
 });
 
 test("main trop pleine en fin de tour : le bouton 1 dit de défausser au lieu d'échouer, puis la touche 1 valide", async () => {

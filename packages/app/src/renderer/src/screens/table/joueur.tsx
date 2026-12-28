@@ -10,7 +10,7 @@ import { sleeveCss } from "../../sleeves";
 import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, useDrop, tapOrProduce, targetProps, playCard, openCardMenu, estMachination } from "./utils";
 import { type CombatUi } from "./combat";
-import { tailleVignettes } from "./taille-cartes";
+import { ECART, tailleVignettes } from "./taille-cartes";
 import { groupIdentical, type PermanentGroup } from "./piles";
 
 /**
@@ -105,9 +105,8 @@ export function PlayerArea(props: {
   // Taille des vignettes : les plus grandes qui laissent chaque rangée tenir sur une ligne (demande du user).
   const [battlefieldRef, battlefieldBox] = useElementSize<HTMLDivElement>();
   const shown = (groups: PermanentGroup[]) => groups.reduce((n, g) => n + (unfolded.has(g.key) ? g.cards.length : 1), 0);
-  // Terrains et autres permanents partagent une rangée.
-  const basGroups = [...otherGroups, ...landGroups];
-  const tailles = tailleVignettes(battlefieldBox.width - 2, battlefieldBox.height - 2, shown(creatureGroups), shown(basGroups), props.compact ? 150 : 176);
+  // Terrains et autres permanents partagent une rangée : les autres à gauche, les terrains à droite.
+  const tailles = tailleVignettes(battlefieldBox.width - 2, battlefieldBox.height - 2, shown(creatureGroups), [shown(otherGroups), shown(landGroups)], props.compact ? 150 : 176);
 
   // Icônes de capacités (de 16 à 22 px, comme dans table.css) : autant qu'il en tient en largeur, quatre au plus.
   const slots = (w: number) => Math.max(1, Math.min(4, Math.floor((w - 2) / (Math.max(16, Math.min(22, w * 0.15)) + 1))));
@@ -258,9 +257,22 @@ export function PlayerArea(props: {
                 </div>
               )
             ) : (
-              basGroups.length > 0 && (
-                <div key={rangee} className={`battlefield-row bas ${others.length ? "others" : ""} ${lands.length ? "lands" : ""}`} title="Terrains et autres permanents">
-                  {basGroups.map(renderGroup)}
+              otherGroups.length + landGroups.length > 0 && (
+                <div key={rangee} className={`battlefield-row bas ${others.length ? "others" : ""} ${lands.length ? "lands" : ""}`}>
+                  {otherGroups.length > 0 && (
+                    <div
+                      className="groupe-autres"
+                      title="Artefacts, enchantements et autres permanents"
+                      style={tailles.colonnesAutres ? { flex: "none", width: tailles.colonnesAutres * (tailles.bas.w + ECART) - ECART } : undefined}
+                    >
+                      {otherGroups.map(renderGroup)}
+                    </div>
+                  )}
+                  {landGroups.length > 0 && (
+                    <div className="groupe-terrains" title="Terrains">
+                      {landGroups.map(renderGroup)}
+                    </div>
+                  )}
                 </div>
               )
             ),
