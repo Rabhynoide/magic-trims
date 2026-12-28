@@ -631,9 +631,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Glimpse the Impossible : « put those objects into your graveyard » (texte de la capacité retardée ; les cartes encore exilées).
   if (/^put those objects into your graveyard$/i.test(s)) return [{ type: "delayedBatch", action: "toGraveyard" }];
-  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects( and discard cards equal to their toughness)?(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
+  if ((m = /^(exile|sacrifice|return to hand|return to the command zone|return to the battlefield( tapped)?|phase out) those objects( and discard cards equal to their toughness)?(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
-    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] && /^return to the battlefield/.test(w) ? { discardToughness: true } : {}), ...(m[4] ? { extraCounters: true } : {}) }];
+    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "return to the command zone" ? "commandZone" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] && /^return to the battlefield/.test(w) ? { discardToughness: true } : {}), ...(m[4] ? { extraCounters: true } : {}) }];
   }
   // Boromir, Warden of the Tower : « counter that spell » (le sort qui a déclenché la capacité).
   if (/^counter that spell$/i.test(s)) return [{ type: "counterTriggering" }];

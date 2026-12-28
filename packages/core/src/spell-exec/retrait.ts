@@ -15,13 +15,17 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { mouvementsDe } from "../reducer-sorts.js";
 import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
 import { applyChacunSauf, applyMayPayCost } from "./cout-resolution.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 
+/** Corps d'une capacité retardée qui ne fait qu'une chose, à son objet. */
+const OBJET_SEUL = /^(?:sacrifice|exile|destroy|return) (?:~|it)(?: to [^,.]*)?$/i;
+
 /** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created, noteObject, makeTokens } = c;
+  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created, noteObject, objetsAvant, makeTokens } = c;
   switch (effect.type) {
     case "destroy": {
       if (effect.fromIndex) {
@@ -96,7 +100,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // 610.3b : la source est déjà partie, l'objet n'est pas exilé.
       if (effect.untilLeaves && g.cards[ability?.sourceId ?? ""]?.zone !== "battlefield") break;
       // Eye of the Storm : le sort lancé, encore sur la pile (il ne se résoudra pas).
-      if (c && c.zone === (effect.untilLeaves ? "battlefield" : (ability?.eventZone ?? (c.zone === "stack" && !c.ability ? "stack" : "graveyard")))) {
+      if (c && c.zone === (effect.untilLeaves ? "battlefield" : (ability?.eventZone ?? (c.zone === "stack" && !c.ability ? "stack" : /* Archfiend's Vessel : « When ~ enters, …, exile it ». */ c.zone === "battlefield" && c.instanceId === ability?.sourceId ? "battlefield" : "graveyard")))) {
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         if (ability) c.exiledWith = ability.sourceId;
@@ -123,9 +127,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         } else if (effect.action === "sacrifice" && c.zone === "battlefield" && c.controllerId === caster.id) {
           sacrificePermanent(g, c);
           log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
-        } else if (effect.action === "returnHand" && c.zone === "battlefield" && c.controllerId === caster.id) {
+        } else if (effect.action === "returnHand" && (c.zone === "battlefield" || c.zone === "exile")) {
           moveCardTo(g, id, "hand", "top");
           log(g, null, `${name} retourne dans la main de son propriétaire.`);
+        } else if (effect.action === "commandZone" && c.zone === "battlefield" && !c.isToken) {
+          moveCardTo(g, id, "command", "top");
+          log(g, null, `${name} retourne dans la zone de commandement.`);
         } else if (effect.action === "toGraveyard" && c.zone === "exile" && !c.isToken) {
           // Glimpse the Impossible : seules les cartes encore exilées vont au cimetière de leur propriétaire ; les déplacements sont notés par le journal de la résolution (« for each card put into your graveyard this way »).
           moveCardTo(g, id, "graveyard", "top");
@@ -360,12 +367,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const ofId = of === "self" ? (ability?.sourceId ?? source.instanceId) : of && typeof of === "object" && "target" in of ? (legal[of.target] ? card(of.target)?.instanceId : undefined) : undefined;
       // Vronos : « Up to two other target planeswalkers you control phase out at the beginning of the next end step » (toutes les cibles à partir de l'indice).
       const fromTargets = of && typeof of === "object" && "targetsFrom" in of ? rangsDepuis(targets, of.targetsFrom).map((i) => card(i)?.instanceId).filter((id): id is string => !!id && g.cards[id]?.zone === "battlefield") : undefined;
-      const ids = of === "exiledThisWay" ? state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile") : fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
+      const ids = of && typeof of === "object" && "avant" in of ? objetsAvant(of.avant) : of === "exiledThisWay" ? state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile") : fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
       const energyMv = effect.unless?.energy === "manaValue";
-      for (const group of energyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, ...(effect.then ? { then: effect.then, ...(effect.thenGrant ? { thenGrant: effect.thenGrant } : {}) } : {}), cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(energyMv ? { unlessEnergyMv: true } : {}), ...(effect.sauf ? { sauf: effect.sauf, sourceId: ability?.sourceId ?? source.instanceId } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
-      const verb = { toGraveyard: "mis au cimetière (s'ils sont encore exilés)", exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
+      for (const group of energyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, ...(effect.then ? { then: effect.then, ...(effect.thenGrant ? { thenGrant: effect.thenGrant } : {}) } : {}), cardIds: [...group], controllerId: caster.id, player: effect.aToi ? caster.id : "any", ...(effect.tapped ? { tapped: true } : {}), ...(energyMv ? { unlessEnergyMv: true } : {}), ...(effect.sauf ? { sauf: effect.sauf, sourceId: ability?.sourceId ?? source.instanceId } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
+      const verb = { toGraveyard: "mis au cimetière (s'ils sont encore exilés)", exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", commandZone: "remis dans la zone de commandement", phaseOut: "mis hors phase" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
     }
@@ -374,19 +381,23 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // un objet qui a cessé d'exister (jeton parti, 400.7) n'en a plus.
       const of = effect.of;
       const ids: CardInstanceId[] =
-        of === "self" ? [ability?.sourceId ?? source.instanceId] : of === "event" ? (ability?.eventCardId ? [ability.eventCardId] : []) : of === "last" ? (state.lastObjectsEffect === state.current - 1 || state.lastObjectsEffect === state.current ? [...state.lastObjects] : []) : legal[of.target] ? [card(of.target)?.instanceId].filter((id): id is CardInstanceId => !!id) : [];
+        of === "self" ? [ability?.sourceId ?? source.instanceId] : of === "event" ? (ability?.eventCardId ? [ability.eventCardId] : []) : typeof of === "object" && "avant" in of ? objetsAvant(of.avant) : of === "last" ? (state.lastObjectsEffect === state.current - 1 || state.lastObjectsEffect === state.current ? [...state.lastObjects] : []) : legal[of.target] ? [card(of.target)?.instanceId].filter((id): id is CardInstanceId => !!id) : [];
+      if (effect.siObjets && objetsAvant(effect.siObjets).length === 0) break;
       const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
       const nextPlayer = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
       for (const id of ids) {
         const c = g.cards[id];
-        if (!c || c.zone === "stack" || c.zone === "library") continue;
+        // Ideas Unbound, Bearer of the Heavens : une capacité retardée qui ne parle d'aucun objet ne dépend pas de l'endroit où est sa source (603.7d).
+        if (!c || (/~|\bit\b/i.test(effect.text) && (c.zone === "stack" || c.zone === "library"))) continue;
         (g.delayedTriggers ??= []).push({
-          text: `${effect.step === "endCombat" ? "At end of combat" : "At the beginning of the end step"}, ${effect.text}.`,
+          text: `${effect.step === "endCombat" ? "At end of combat" : effect.step === "cleanup" ? "At the beginning of the cleanup step" : "At the beginning of the end step"}, ${effect.text}.`,
           sourceId: effect.porteur ? (ability?.sourceId ?? source.instanceId) : c.instanceId,
           controllerId: caster.id,
           cardId: c.instanceId,
-          step: effect.step === "endCombat" ? "endCombat" : "end",
-          playerId: effect.step === "yourEnd" ? caster.id : effect.step === "endCombat" || !inEnd ? g.turn.activePlayerId : nextPlayer,
+          step: effect.step === "yourEnd" ? "end" : effect.step,
+          // Un autre objet que la source : parti et revenu, c'en est un nouveau (400.7).
+          ...(OBJET_SEUL.test(effect.text) && !effect.porteur ? { mouvements: mouvementsDe(g, [c.instanceId]) } : {}),
+          playerId: effect.step === "yourEnd" ? caster.id : effect.step === "endCombat" || effect.step === "cleanup" || !inEnd ? g.turn.activePlayerId : nextPlayer,
           zone: c.zone,
         });
       }

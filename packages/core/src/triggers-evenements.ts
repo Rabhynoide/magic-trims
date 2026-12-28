@@ -24,7 +24,7 @@ import { NUMBER_WORDS } from "./text.js";
 /** Un objet d'un événement : le filtre et les précisions communes de `trigger-pieces.ts`. */
 export type Objet = ConditionPieces & { filter: PermanentFilter };
 
-export type ActionSimple = "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle";
+export type ActionSimple = "presage" | "complote" | "dilemme" | "energie" | "pvPayes" | "melange" | "contre" | "pilote" | "selle" | /** 701.14 : une créature se bat (un événement par créature). */ "bat";
 
 export type Evenement =
   /**
@@ -339,6 +339,8 @@ const ACTIONS: [RegExp, Extract<Evenement, { ev: "action" }>][] = [
   [/^you pay life$/i, { ev: "action", action: "pvPayes", par: "you" }],
   [/^an opponent shuffles their library$/i, { ev: "action", action: "melange", par: "opponent" }],
   [/^a spell or ability causes a player to shuffle their library$/i, { ev: "action", action: "melange", par: "any" }],
+  [/^a creature you control fights$/i, { ev: "action", action: "bat", par: "you" }],
+  [/^~ fights$/i, { ev: "action", action: "bat", soi: true }],
   [/^~ crews a Vehicle$/i, { ev: "action", action: "pilote", soi: true }],
   [/^~ becomes saddled for the first time each turn$/i, { ev: "action", action: "selle", soi: true, premier: true }],
 ];

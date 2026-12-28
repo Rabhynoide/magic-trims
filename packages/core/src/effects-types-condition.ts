@@ -162,6 +162,8 @@ export type Effect = EffectBase & {
   ifCastAlt?: CastAltKind | { not: CastAltKind };
   /** Karai : « If her sneak cost was paid this turn » : ce coût a été payé ce tour-ci (avec `ifCastAlt`). */
   ifCastAltThisTurn?: true;
+  /** Dragon Whelp : « If this ability has been activated four or more times this turn, … » : le nombre d'activations de cette capacité ce tour, vérifié à la résolution. */
+  ifActivations?: number;
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */

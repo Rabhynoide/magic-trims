@@ -128,7 +128,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // 614.1a : remplacement noté sur le sort ; appliqué par `finishSpell` s'il se résout (contrecarré, il va au cimetière).
       const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!spell || spell.zone !== "stack" || spell.ability || spell.spellCopy) break;
-      editCardOf(g, spell).exileOnResolveWith = ability?.sourceId ?? source.instanceId;
+      const marque = editCardOf(g, spell);
+      marque.exileOnResolveWith = ability?.sourceId ?? source.instanceId;
+      if (effect.revient) marque.exileOnResolveRetour = caster.id;
       log(g, null, `${cardName(g, spell)} sera exilé(e) avec ${sourceName} en se résolvant.`);
       break;
     }
@@ -745,7 +747,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         }
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (effect.haste) grantKeywords(g, entered, ["haste"]);
-        if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of your end step, sacrifice this permanent.");
+        // « Sacrifice it at the beginning of the next end step » : capacité retardée de l'effet (603.7), pas une capacité du permanent.
+        if (effect.sacrificeAtEnd && entered.zone === "battlefield") addDelayedAction(g, { action: "sacrifice", cardIds: [entered.instanceId], controllerId: caster.id, player: "any" });
         if (effect.attacking || effect.tapped) entered.tapped = true;
         if (defender && g.combat && entered.zone === "battlefield") {
           // `attackers` désigne toujours un joueur ; le planeswalker attaqué va dans `attackTargets`.

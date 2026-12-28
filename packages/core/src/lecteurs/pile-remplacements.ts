@@ -258,8 +258,12 @@ export function lirePileRemplacements(c: Lecture): boolean {
     return true;
   }
   // River Song's Diary : « Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves. »
-  if (/^exile (?:it|that spell) instead of putting it into (?:a|its owner's|their) graveyard as it resolves$/i.test(s)) {
-    result.effects.push({ type: "exileEventSpellOnResolve" });
+  // Feather, the Redeemed : « If you do, return it to your hand at the beginning of the next end step. » : la capacité retardée naît quand la carte est exilée ainsi.
+  if (/^exile (?:it|that spell|that card) instead of putting it into (?:a|its owner's|their|your) graveyard as it resolves$/i.test(s)) {
+    const RETOUR = /^if you do, return it to your hand at the beginning of the next end step$/i;
+    const revient = RETOUR.test((c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").replace(/\.$/, ""));
+    if (revient) c.followUps.push(RETOUR);
+    result.effects.push({ type: "exileEventSpellOnResolve", ...(revient ? { revient: true as const } : {}) });
     return true;
   }
   // Champion of the Path : « return the exiled card to its owner's hand » (carte exilée en payant le coût, `beholdExile`).

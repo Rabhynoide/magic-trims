@@ -80,6 +80,8 @@ export interface EffectState {
   lastObjects: CardInstanceId[];
   /** Quel effet les a produits (les effets consécutifs du même genre s'accumulent). */
   lastObjectsEffect: number;
+  /** Les objets notés par chaque effet, par indice d'effet (`of: { avant }` des capacités retardées). */
+  objets?: Record<number, CardInstanceId[]>;
   /** Un coût « you may sacrifice / discard » a bien été payé (603.12 : la capacité réflexe « When you do » en dépend). */
   paid: boolean;
   /** « you may pay … {E} » (`payEnergy`) : le nombre de marqueurs payés ; absent s'il n'a pas payé. */
@@ -705,7 +707,15 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       state.lastObjectsEffect = state.current;
     }
     state.lastObjects.push(id);
+    (state.objets ??= {})[state.current] = [...(state.objets[state.current] ?? []), id];
   };
+  /** Les objets créés, posés ou exilés par les effets situés `rangs` places avant l'effet en cours : notés, sinon lus dans le journal des déplacements. */
+  const objetsAvant = (rangs: number[]): CardInstanceId[] => [
+    ...new Set(rangs.flatMap((r) => {
+      const i = state.current - r;
+      return state.objets?.[i] ?? (state.moves[i] ?? []).filter((m) => m.to === "exile" || m.to === "battlefield").map((m) => m.cardId);
+    })),
+  ];
   const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; /** L'attaquant que le jeton bloque en arrivant (509.4). */ blocks?: CardInstanceId; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; attacksIfAble?: "turn" | "combat"; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean; /** « … that attacks that player each combat if able » (508.1d). */ mustAttack?: PlayerId } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
@@ -780,7 +790,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   };
   return {
     /** La résolution même du sort ou de la capacité (faux : effets imbriqués). */
-    principal: false, g, source, effects, targets, legal, caster, x, ability, sourceName, debut, typeLinesAtStart, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
+    principal: false, g, source, effects, targets, legal, caster, x, ability, sourceName, debut, typeLinesAtStart, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject, objetsAvant };
 }
 
 export type EffectContext = ReturnType<typeof makeEffectContext>;

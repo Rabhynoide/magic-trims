@@ -521,6 +521,15 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Dragon Whelp : « If this ability has been activated four or more times this turn, sacrifice ~ at the beginning of the next end step. »
+  if ((m = /^if this ability has been activated (\w+) or more times this turn, (.+)$/i.exec(s)) && NUMBER_WORDS[m[1]!.toLowerCase()]) {
+    const rest = parseSpellEffects(`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1)}.`, c.cardName);
+    if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+      for (const e of rest.effects) e.ifActivations = NUMBER_WORDS[m[1]!.toLowerCase()]!;
+      result.effects.push(...rest.effects);
+      return true;
+    }
+  }
   // Claim Jumper : « Then if an opponent controls more lands than you, repeat this process once. » : la recherche précédente est refaite une fois, si la condition tient encore (vérifiée à la résolution, `ifCond`).
   if (/^then if an opponent controls more lands than you, repeat this process once$/i.test(s) && result.effects.at(-1)?.type === "search" && (cond = parseStaticCondition("an opponent controls more lands than you"))) {
     result.effects.push({ ...result.effects.at(-1)!, ifCond: cond } as Effect);

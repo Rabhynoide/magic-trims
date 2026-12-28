@@ -1171,6 +1171,8 @@ export type ConditionEnPlus =
   | { kind: "avecMarqueurs"; filter: PermFilter; counter: string; min: number }
   /** Oculus Whelp : « you control a transformed permanent ». */
   | { kind: "transforme" }
+  /** Angrath, the Flame-Chained : « it has mana value 3 or less » (la source elle-même). */
+  | { kind: "soiValeurDeMana"; min?: number; max?: number }
   /** Bride's Gown : « an Equipment named X is attached to a creature you control ». */
   | { kind: "attacheA"; named: string }
   /** « an opponent was dealt noncombat damage this turn ». */

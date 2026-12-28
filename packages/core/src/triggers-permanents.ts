@@ -909,7 +909,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
-        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone) || (e.type === "returnSelfAttached" && e.fromGraveyard)) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody || parsed.effects.effects.some((e) => e.type === "mayPayCost" && e.cost.exileSelfFromGraveyard) ? { fromGraveyard: true } : {}),
+        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone) || (e.type === "returnSelfAttached" && e.fromGraveyard) || (condition?.on === "enters" && !condition.self && e.type === "delayedObject" && e.of === "self" && /^return ~ from your graveyard\b/i.test(e.text))) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody || parsed.effects.effects.some((e) => e.type === "mayPayCost" && e.cost.exileSelfFromGraveyard) ? { fromGraveyard: true } : {}),
         ...(inGraveyardOrBattlefield ? { fromGraveyard: true, alsoOnBattlefield: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),

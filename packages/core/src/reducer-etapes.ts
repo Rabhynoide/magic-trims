@@ -235,7 +235,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     delete g.endOfCombatExile;
   }
   // Actions retardées (603.7) : au début de la prochaine étape de fin (The Eternal Wanderer, Flickerwisp, Chandra…).
-  if (step === "upkeep" || step === "draw" || step === "main1" || step === "main2" || step === "beginCombat" || step === "endCombat" || step === "end") {
+  if (step === "upkeep" || step === "draw" || step === "main1" || step === "main2" || step === "beginCombat" || step === "endCombat" || step === "end" || (step === "cleanup" && g.delayedTriggers?.some((d) => d.step === "cleanup"))) {
     // 800.4j : le tour d'un joueur parti continue ; ses étapes déclenchent encore les capacités « each … step » des autres.
     const stepPlayers = activePlayers(g);
     for (const p of stepPlayers.length > 0 ? stepPlayers : [g.players[g.turn.activePlayerId]!]) emit(g, { type: "step", step, playerId: p.id });

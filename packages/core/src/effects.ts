@@ -20,7 +20,8 @@ import { LECTEURS, lireFace } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
-import { lireRetardesObjet } from "./lecteurs/retardes-objet.js";
+import { lireRetardesObjet, lireRetardesSuite } from "./lecteurs/retardes-objet.js";
+import { lireSuiteObjet } from "./lecteurs/suites-d-objet.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
@@ -202,13 +203,20 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       result.effects.push(...sauf.effects);
       return;
     }
+    if (lireSuiteObjet(c, phrase, snap.effects, cardName)) return;
     if (lireFace(c)) return;
     // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
-    const retardee = lireRetardesObjet(phrase, snap.effects.at(-1), cardName, snap.targets.length, sentences[snap.index + 1]);
+    const retardee = lireRetardesObjet(phrase, snap.effects, cardName, snap.targets.length, sentences[snap.index + 1]);
     if (retardee) {
       const { phraseSuivante, ...effet } = retardee;
       result.effects.push(effet);
       if (phraseSuivante) c.followUps.push(/^that creature is an? (?:white|blue|black|red|green) [A-Z][a-z]+ in addition to its other colors and types$/i);
+      return;
+    }
+    const suite = lireRetardesSuite(phrase, snap.effects, cardName, snap.targets.length, sentences.slice(snap.index + 1).map((p) => p.trim()));
+    if (suite) {
+      result.effects.push(...suite.effets);
+      for (const p of sentences.slice(snap.index + 1, snap.index + 1 + suite.absorbees)) c.followUps.push(new RegExp(`^${p.trim().replace(/\.$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
       return;
     }
     Object.assign(c, etat);

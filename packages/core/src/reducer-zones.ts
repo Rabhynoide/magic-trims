@@ -625,7 +625,8 @@ export function moveCardTo(
   }
   // Règle 903.9b : un commandant qui irait en main ou en bibliothèque (de n'importe où) peut aller en zone de commandement à la place.
   // C'est un remplacement : le propriétaire choisit avant le déplacement, la carte n'arrive jamais en main (pas de déclencheur d'arrivée en main).
-  if (card.isCommander && !card.ability && !card.isToken && from !== to && (to === "hand" || to === "library") && !g.players[card.ownerId]!.hasConceded) {
+  // Command Beacon le prend en main depuis la zone de commandement : y rester annulerait seulement l'effet qu'il a choisi, la question n'est pas posée.
+  if (card.isCommander && !card.ability && !card.isToken && from !== to && !(from === "command" && to === "hand") && (to === "hand" || to === "library") && !g.players[card.ownerId]!.hasConceded) {
     const answer = askReplacementChoice(
       card.ownerId,
       `${cardName(g, card)} irait ${zoneTo(to)} : zone de commandement à la place ?`,
@@ -964,6 +965,7 @@ export function moveCardTo(
     delete card.copyWhileTapped;
     delete card.animated;
     delete card.usedAbilities;
+    delete card.activationsDuTour;
     delete card.monstrous;
     delete card.harnessed;
     delete card.modesChosen;
@@ -1079,7 +1081,7 @@ export function moveCardTo(
     delete card.originSpentCast;
     delete card.attackedTurn;
   }
-  if (from === "stack" && to !== "stack") delete card.exileOnResolveWith;
+  if (from === "stack" && to !== "stack") (delete card.exileOnResolveWith, delete card.exileOnResolveRetour);
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
     delete card.exiledWith;

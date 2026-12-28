@@ -14,7 +14,7 @@ import { countThisWay, debutDesCibles, makeEffectContext, type EffectContext, ty
 import { V } from "./reducer-variables.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { EFFECT_FAMILIES, opponentsOf } from "./reducer-degats.js";
-import { noteAbilityResolution } from "./reducer-sorts.js";
+import { cleActivation, noteAbilityResolution } from "./reducer-sorts.js";
 import type { TriggeredAbility } from "./triggers-lancer.js";
 import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { moveCardTo } from "./reducer-zones.js";
@@ -117,6 +117,12 @@ export function zoneBatchOf(g: GameState): number {
 function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   const { g, source, x, caster, self, card, controlledMatching } = c;
   const effect = effects[at]!;
+  if (effect.ifActivations !== undefined) {
+    // 608.2 : les activations de ce tour comptent toutes, même celles dont la capacité a été contrecarrée ou attend encore sur la pile.
+    const src = source.ability ? g.cards[source.ability.sourceId] : undefined;
+    const cle = cleActivation(source.ability?.index ?? -1, source.ability?.grantedText);
+    if (!src || src.activationsDuTour?.turn !== g.turn.number || src.activationsDuTour.indices.filter((i) => i === cle).length < effect.ifActivations) return false;
+  }
   if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) return false;
   if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) return false;
   if (effect.ifJoueur && !(c.eventPlayer && staticConditionHolds(g, effect.ifJoueur, { ...(source.ability ? (g.cards[source.ability.sourceId] ?? source) : source), controllerId: c.eventPlayer.id }))) return false;

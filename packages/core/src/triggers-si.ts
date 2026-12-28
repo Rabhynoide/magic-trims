@@ -29,6 +29,8 @@ export type SiDeclencheur = (
   /** « if it was equipped », « if it had no time counters on it » (la créature qui part). */
   | { de: "attache"; type: "Aura" | "Equipment" }
   | { de: "sansMarqueur"; marqueur?: string }
+  /** Éminence (207.2c, 113.6b) : « if ~ is in the command zone or on the battlefield » ; la capacité fonctionne aussi depuis la zone de commandement. */
+  | { de: "zone"; zones: ("command" | "battlefield")[] }
   /** Suppressor Skyguard : « if that player has another opponent who isn't being attacked » (508.1b : un planeswalker ou une bataille attaqués ne comptent pas). */
   | { de: "adversaireNonAttaque" }
   /** Sword Coast Sailor : « Whenever this creature attacks a player, if no opponent has more life than that player, … » : aucun adversaire du contrôleur n'a plus de PV que le joueur attaqué. */
@@ -36,7 +38,7 @@ export type SiDeclencheur = (
   /** « if it has greater power or toughness than ~ », « if that creature's power is greater than ~'s ». */
   | { de: "plusFort"; endurance?: true }
   /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
-  | { de: "lance"; pasLance?: true; deLaMain?: boolean; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
+  | { de: "lance"; pasLance?: true; deLaMain?: boolean; /** Arrivé de ton cimetière, ou lancé par toi depuis ton cimetière. */ duCimetiere?: true; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
   /** Comment la capacité de l'événement a été activée : « if life was paid to activate it » (Verrak), « if one or more permanents were sacrificed to activate it » (Ashnod). */
   | { de: "activee"; vie?: true; sacrifie?: true }
 ) & { /** « while » : vérifiée au déclenchement seulement. */ seulementAuDeclenchement?: true };
@@ -78,6 +80,8 @@ function relireSi(mot: string, suite: string, lire: Lire): TriggeredAbility[] | 
     if (/[."]/.test(si)) return null;
     let corps = sujetDeLaCondition(evenement, si, reste.slice(v + 2));
     if (corps === null || renvoieALaCondition(si, corps)) continue;
+    // Lifeline : « return the first card » : celle de l'événement.
+    corps = corps.replace(/\bthe first card\b/i, "that card");
     // Nether Spirit : la condition dit que la carte est au cimetière ; « return ~ to the battlefield » part de là.
     if (/^~ is the only creature card in your graveyard$/i.test(si)) corps = corps.replace(/\breturn ~ to the battlefield\b/i, "return ~ from your graveyard to the battlefield");
     const lues = conditions ? conditions.map((c) => lireSi(si, evenement, c)) : null;
@@ -93,6 +97,8 @@ function relireSi(mot: string, suite: string, lire: Lire): TriggeredAbility[] | 
  * le pronom de l'effet reprend le sujet de la condition, à nommer avant de l'ôter. `null` si le pronom reste ambigu.
  */
 function sujetDeLaCondition(evenement: string, si: string, corps: string): string | null {
+  // Éminence (Inalla) : la condition ne dit que la zone de la source ; « exile it » parle du jeton créé.
+  if (/^~ is (?:in the command zone|on the battlefield or in the command zone)\b/i.test(si)) return corps;
   const sujet = /^(~|(?:enchanted|equipped) (?:creature|permanent|land|artifact)|fortified land)(?='s | )/i.exec(si)?.[1] ?? (/^the beginning /.test(evenement) && /(?:^| )~(?='s | )/.test(si) ? "~" : undefined);
   if (!sujet || evenement.toLowerCase().startsWith(sujet.toLowerCase())) return corps;
   const pronom = /\b(?:it|that (?:creature|permanent|land|artifact))\b(?!'s)/i;
@@ -210,6 +216,7 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   const t = texte.trim();
   let m: RegExpExecArray | null;
   const soi = /^~ /.test(evenement);
+  if ((m = /^~ is (?:in the command zone( or on the battlefield)?|on the battlefield or in the command zone)$/i.exec(t))) return [{ de: "zone", zones: /battlefield/i.test(t) ? ["command", "battlefield"] : ["command"] }];
   // --- Joueurs ---
   if (AVEC_JOUEUR.has(c.on) && /^it(?:'s not| is not| isn't) (?:that player's|their) turn$/i.test(t)) return [{ de: "joueur", cond: { kind: "not", cond: { kind: "self", state: "yourTurn" } } }];
   if (c.on === "attack" && /^that player has another opponent who isn't being attacked$/i.test(t)) return [{ de: "adversaireNonAttaque" }];
@@ -253,8 +260,12 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
   // Samut, Vizier of Naktamun : « Whenever a creature you control deals combat damage to a player, if that creature entered this turn, … ».
   if (OBJET_EN_JEU.has(c.on) && !soi && /^(?:it|that creature|that permanent) entered(?: the battlefield)? this turn$/i.test(t)) return [{ de: "objet", filtre: { types: [], notTypes: [], enteredThisTurn: true } }];
   // --- L'objet qui arrive, ou le sort lancé ---
+  // Lifeline : « Whenever a creature dies, if another creature is on the battlefield » : une autre que celle qui est morte.
+  if (c.on === "dies" && !soi && /^another creature is on the battlefield$/i.test(t)) return [{ de: "etat", cond: parseStaticCondition("a creature is on the battlefield")! }];
   if (c.on === "enters" || c.on === "cast") {
     if (c.on === "enters") {
+      // Prized Amalgam : « if it entered from your graveyard or you cast it from your graveyard ».
+      if (/^it entered(?: the battlefield)? from your graveyard or you cast it from your graveyard$/i.test(t)) return [{ de: "lance", duCimetiere: true }];
       // Gruff Triplets : « When ~ enters, if it isn't a token, … ».
       if (/^(?:it|he|she|they)(?: isn't|'s not|'re not| is not| aren't) a token$/i.test(t)) return [{ de: "objet", filtre: { types: [], notTypes: [], token: true }, non: true }];
       if (/^it wasn't cast$/i.test(t)) return [{ de: "lance", pasLance: true }];
@@ -350,6 +361,8 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
   const pour = (id: PlayerId | undefined, cond: StaticCondition) => !!src && !!id && !!g.players[id] && staticConditionHolds(g, cond, { ...src, controllerId: id } as CardInstance);
   const objet = ctx.eventCardId ? g.cards[ctx.eventCardId] : undefined;
   switch (s.de) {
+    case "zone":
+      return !!ici && (s.zones as string[]).includes(ici.zone);
     case "etat":
       return pour(ctx.controllerId, s.cond);
     case "joueur":
@@ -402,6 +415,7 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       if (ctx.event.type === "enters") {
         const lance = !!ctx.event.cast;
         if (s.pasLance) return !lance;
+        if (s.duCimetiere) return objet.ownerId === ctx.controllerId && (lance ? !!objet.castFromGraveyard && objet.controllerId === ctx.controllerId : ctx.event.fromZone === "graveyard");
         if (!lance) return false;
         if (s.deLaMain !== undefined && !!ctx.event.castFromHand !== s.deLaMain) return false;
         // « you cast it » : celui qui l'a lancé est celui sous le contrôle de qui il arrive.

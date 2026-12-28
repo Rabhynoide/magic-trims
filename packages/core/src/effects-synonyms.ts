@@ -27,6 +27,13 @@ interface Synonym {
 
 export const LINE_SYNONYMS: Synonym[] = [
   {
+    // Astral Drift : deux capacités (la carte recyclée depuis la main, puis le permanent qui voit les autres).
+    id: "recycler-celle-ci-ou-une-autre",
+    example: "Whenever you cycle this card or cycle another card while this enchantment is on the battlefield, draw a card.",
+    from: /^Whenever you cycle (?:~|this card) or cycle another card while (?:~|this (?:enchantment|creature|artifact|permanent)) is on the battlefield, (.+)$/i,
+    to: "When you cycle ~, $1\nWhenever you cycle another card, $1",
+  },
+  {
     // Clockwork Steed : un déclencheur d'étape (« At end of combat, … ») n'a pas d'objet d'événement : « it » est la source (603.2).
     id: "etape-la-source-pronom",
     example: "At end of combat, if this creature attacked or blocked this combat, remove a +1/+0 counter from it.",
@@ -198,6 +205,20 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  {
+    // Arahbo, Roar of the World : le bonus et les mots-clés dans l'autre ordre, en deux phrases (X est calculé d'abord, comme dans le texte).
+    id: "gagne-et-bonus-evenement",
+    example: "Whenever another Cat you control attacks, you may pay {1}{G}{W}. If you do, it gains trample and gets +X/+X until end of turn, where X is its power.",
+    from: /^(it|that creature) gains ([a-z ,]+?),? and gets ([+-][X\d]+\/[+-][X\d]+) until end of turn(, where X is [^.]+)?\.?$/i,
+    to: "$1 gets $3 until end of turn$4. $1 gains $2 until end of turn.",
+  },
+  {
+    // Ovika, Enigma Goliath : « the mana value of that spell » = « that spell's mana value ».
+    id: "valeur-de-mana-de-ce-sort",
+    example: "Whenever you cast a noncreature spell, create X 1/1 red Phyrexian Goblin creature tokens, where X is the mana value of that spell.",
+    from: /\bthe mana value of that spell\b/i,
+    to: "that spell's mana value",
+  },
   { id: "contrer-sort-ou-capacite", example: "Counter target spell or ability.", from: /^counter target spell or ability(?=\.?$)/i, to: "Counter target spell, activated ability, or triggered ability" },
   // Llanowar Greenwidow : « It gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." » = le remplacement de l'éternisation.
   { id: "gagne-exil-au-depart", example: "Return this card from your graveyard to the battlefield tapped. It gains \"If this permanent would leave the battlefield, exile it instead of putting it anywhere else.\"", from: /^it gains "if (?:this permanent|~|it) would leave the battlefield, exile it instead of putting it anywhere else\.?"$/i, to: "If it would leave the battlefield, exile it instead of putting it anywhere else." },

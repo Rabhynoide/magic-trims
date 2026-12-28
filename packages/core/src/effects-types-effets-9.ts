@@ -149,7 +149,7 @@ export type EffectPart9 =
    * `text` = corps lu de la capacité, avec « ~ » pour l'objet (relu à la création de la capacité retardée) ; `of` : l'objet (la source de la capacité,
    * la carte de l'événement, les objets de l'effet précédent, une cible) ; `step` : prochaine étape de fin (`yourEnd` : la vôtre) ou fin de combat.
    */
-  | { type: "delayedObject"; text: string; step: "end" | "yourEnd" | "endCombat"; of: "self" | "event" | "last" | { target: number }; /** Sawtooth Ogre : la source de la capacité retardée reste la source d'origine, l'objet est « that creature » dans `text`. */ porteur?: true }
+  | { type: "delayedObject"; text: string; step: "end" | "yourEnd" | "endCombat" | /** Waylay, Thawing Glaciers : « at the beginning of the next cleanup step » (514.3a). */ "cleanup"; of: "self" | "event" | "last" | { target: number } | /** Les objets d'effets précédents, comptés depuis celui-ci (1 = le précédent). */ { avant: number[] }; /** « You may put a land … onto the battlefield. If you do, … » : seulement si ces effets précédents ont touché un objet. */ siObjets?: number[]; /** Sawtooth Ogre : la source de la capacité retardée reste la source d'origine, l'objet est « that creature » dans `text`. */ porteur?: true }
   /** Curtain of Light, Trap Runner, Fog Patch : « … becomes blocked » (509.1h) : l'attaquant devient bloqué sans bloqueur. */
   | { type: "devientBloquee"; target?: number; filter?: PermanentFilter }
   /** Elder Land Wurm : « it loses defender » : la créature de l'événement, sinon la source. */
@@ -172,5 +172,17 @@ export type EffectPart9 =
   | { type: "interdire"; who: Who | { ownerOf: number }; quoi: Interdit[]; duree: DureeInterdiction }
   /** Domri, Insist (`prochain`), Autumn's Veil (`par` : ces couleurs seulement) : les sorts de ces catégories que le contrôleur lance ce tour ne peuvent pas être contrecarrés. */
   | { type: "sortsIncontrables"; classes: SpellClass[]; prochain?: true; par?: string[] }
+  /**
+   * « It gains haste. », « The token created this way gains … », « If it would leave the battlefield, exile it instead … », « Put three +1/+1 counters on that token » :
+   * ce que reçoivent les objets d'effets précédents encore sur le champ de bataille (`avant` : rangs comptés depuis celui-ci, 1 = le précédent). Sans `duration` : jusqu'à la fin du tour.
+   */
+  | { type: "gainPrecedents"; avant: number[]; keywords?: string[]; textes?: string[]; exilSiPart?: true; marqueurs?: { kind: string; n: number }; duration?: "forever" | "untilYourNextTurn" }
+  /**
+   * Swift Warkite, Hellkite Courser, Emperor of Bones, Command Beacon : une carte de ces zones, choisie sans cibler à la résolution (608.2d), va sur le champ de bataille
+   * ou en main. `commandant` : un commandant dont on est le propriétaire (903.3) ; `toutes` : toutes les cartes qui conviennent, sans choix.
+   */
+  | { type: "deplacerCarte"; zones: ("hand" | "graveyard" | "command" | "exiledWith")[]; filter?: PermanentFilter; commandant?: true; to: "battlefield" | "hand"; facultatif?: true; toutes?: true; finalite?: true }
+  /** Skirk Alarmist : « Turn target face-down creature you control face up » (701.40g). */
+  | { type: "retournerCible"; target: number }
   /** Vexing Shusher : « Target spell can't be countered ». */
   | { type: "sortIncontrable"; target: number };
