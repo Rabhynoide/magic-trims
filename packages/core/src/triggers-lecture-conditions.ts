@@ -269,6 +269,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact(?: (?:they|you) control)?)?( of a permanent that isn't a mana ability)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
   if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
   // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
+  // Rowan's Talent : « you activate a loyalty ability of enchanted planeswalker ».
+  if ((m = /^(you|a player|an opponent) activates? a loyalty ability of enchanted planeswalker$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, loyalty: true, attachedHost: true };
   if ((m = /^(you|a player|an opponent) activates? a loyalty ability$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, loyalty: true };
   if ((m = /^(you|a player|an opponent) activates? an ability of an? ([A-Z][a-z'-]+) planeswalker$/.exec(t.charAt(0).toLowerCase() + t.slice(1)))) return { on: "activated", whose: whose(m[1]!)!, planeswalkerType: m[2]! };
   // Archenemy (701.32) : « When you set this scheme in motion » (« this scheme » devient « ~ », 314.7).
@@ -317,12 +319,19 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|an opponent|a player) plays? a land from exile$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, fromExile: true };
   if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };
   if (/^you cast ~ from anywhere other than exile$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, notFromExile: true };
+  // Banish into Fable : « When you cast this spell from your hand ».
+  if (/^you cast ~ from your hand$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, from: "hand" };
   // Ancestral Communion : « When you cast this spell while you control your commander ».
   if (/^you cast ~ while you control your commander$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, whileCommander: true };
   // Magecraft (Archmage Emeritus…) : « you cast or copy an instant or sorcery spell ».
   if ((m = /^(you|an opponent|a player) (?:cast or copy|casts or copies) (.+)$/i.exec(t))) {
     const filter = parseCastFilter(m[2]!);
     if (filter) return { on: "cast", whose: whose(m[1]!)!, orCopy: true, ...filter };
+  }
+  // Kalamax, The Twelfth Doctor, Parnesse : « you copy an instant spell », « you copy a spell ».
+  if ((m = /^(you|an opponent|a player) (?:copy|copies) (.+)$/i.exec(t))) {
+    const filter = parseCastFilter(m[2]!);
+    if (filter && filter.nth === undefined) return { on: "cast", whose: whose(m[1]!)!, copie: true, ...filter };
   }
   if ((m = /^(you|an opponent|a player) casts? (.+)$/i.exec(t))) {
     const filter = parseCastFilter(m[2]!);
@@ -334,6 +343,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "targeted", by: "opponent", orYou: true, filter: parsePermanentFilterText(`${m[1]!} you control`)! };
   }
   // Black Bolt : « ~ becomes the target of a spell or ability an opponent controls ».
+  // Agrus Kos, Eternal Soldier : « ~ becomes the target of an ability that targets only it ».
+  if (/^~ becomes the target of an ability that targets only (?:it|~)$/i.test(t)) return { on: "targeted", by: "any", filter: { types: [], notTypes: [] }, subject: "self", capaciteSeule: true };
   if (/^~ becomes the target of a spell or ability an opponent controls$/i.test(t)) return { on: "targeted" };
   if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
   if ((m = /^an? (creature|[A-Z][a-z]+) you control becomes blocked$/.exec(t))) return { on: "becomesBlocked", whose: "you", ...(m[1] !== "creature" ? { subtype: m[1]! } : {}) };

@@ -5,6 +5,7 @@ import { type Unless } from "./effects-types-condition.js";
 import { knownKeyword, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
 import { resolutionCostOf } from "./activated.js";
+import { RE_COUT_PUIS_COPIE } from "./lecteurs/outils.js";
 import { porteSonMay } from "./lecteurs/permission-exil.js";
 import { splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
@@ -69,14 +70,20 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
     if (relu && relu.effects.unknown.length === 0) { text = text.replace(/^its controller /i, "That player "); lu = relu; }
   }
   // Najeela, Hollowsage, Jace's Erasure : « you may have its controller create … », « you may have target player discard a card » : accepter, et ce joueur le fait.
-  const faire = !lu || lu.effects.unknown.length > 0 ? /^you may have (its controller|that player|target player|target opponent|target creature(?: you control)?) (create|discard|mill|draw|lose|sacrifice|block) ([^.]+)\.?$/i.exec(text) : null;
+  const faire = !lu || lu.effects.unknown.length > 0 ? /^you may have (its controller|that player|target player|target opponent|target creature(?: you control)?) (create|discard|mill|draw|lose|sacrifice|block) ([^.]+)(?:\. If you do, (copy that (?:spell|ability)\b.+))?\.?$/i.exec(text) : null;
   if (faire) {
-    const verbe = `${faire[1]!.replace(/^its controller$/i, "that player")} ${faire[2]!}s ${faire[3]!}.`;
+    // Alania : « … you may have target opponent draw a card. If you do, copy that spell. … ».
+    const verbe = `${faire[1]!.replace(/^its controller$/i, "that player")} ${faire[2]!}s ${faire[3]!}.${faire[4] ? ` ${faire[4].charAt(0).toUpperCase()}${faire[4].slice(1).replace(/\.$/, "")}.` : ""}`;
     const relu = lireCorps(verbe.charAt(0).toUpperCase() + verbe.slice(1));
     if (relu && !relu.optional && relu.effects.unknown.length === 0 && relu.effects.effects.length > 0) return { ...relu, optional: true };
   }
   // Brique « dessus de la bibliothèque » (lecteurs/dessus.ts) : le corps relu entier si rien d'autre ne le lit, ou si le « you may » de tête
   // appartient à la brique (« you may look at the top card … If you do / don't, … »).
+  // Aziza, Verazol, Verrak : « you may <coût>. If you do, copy that spell. … » : coût payé et suite pendant la résolution (608.2d).
+  if ((!lu || lu.effects.unknown.length > 0) && RE_COUT_PUIS_COPIE.test(text)) {
+    const relu = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
+    if (relu.unknown.length === 0 && relu.effects[0]?.type === "mayPayCost") return { effects: relu, optional: false };
+  }
   const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook" || e.type === "topSearch");
   if (lu && lu.effects.unknown.length === 0 && !brique) return lu;
   const relu = corpsDessus(text);
@@ -227,8 +234,9 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessCtrl && !/\bmay\b/i.test(unlessCtrl[1]!)) return { effects: parseSpellEffects(cap(unlessCtrl[1]!), "~"), optional: false, unless: { payer: "eventController", mana: unlessCtrl[2]! } };
   // Frost Titan, Diffusion Sliver, Unsettled Mariner : « counter that spell or ability unless its controller pays {2} » (comme la garde : paie le joueur de l'événement).
-  const unlessCounter2 = /^counter that spell or ability unless its controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
-  if (unlessCounter2) return { effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] }, optional: false, unless: { payer: "event", mana: unlessCounter2[1]! } };
+  // Parnesse : « … unless that player pays 4 life ».
+  const unlessCounter2 = /^counter that spell or ability unless (?:its controller|that player) pays (?:((?:\{[^}]+\})+)|(\d+) life)$/i.exec(bare);
+  if (unlessCounter2) return { effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] }, optional: false, unless: { payer: "event", ...(unlessCounter2[2] ? { life: parseInt(unlessCounter2[2], 10) } : { mana: unlessCounter2[1]! }) } };
   const unlessMay = /^you may (.+) unless that player pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessMay) return { effects: parseSpellEffects(cap(unlessMay[1]!), "~"), optional: true, unless: { payer: "event", mana: unlessMay[2]! } };
   // Bloodchief Ascension : « you may have that player lose 2 life. If you do, you gain 2 life. » (accepter = lui faire perdre la vie).
@@ -687,6 +695,11 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     // Bow to My Command : « they may tap any number of untapped creatures … » (choix des joueurs à la résolution, `playersMayTapPower`).
     .replace(/^(?:they|that player) may tap any number of untapped creatures they control with total power \d+ or greater\./i, "")
     // Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, … » (choix de chaque adversaire à la résolution, `opponentsMaySacrifice`).
+    // Shiko and Narset, Bonus Round, Curse of Echoes : « …, and [you] may choose new targets for the copy » (707.10c : le choix porte sur la copie).
+    .replace(/,? and (?:you )?may choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)(?: they control)?(?=\.)/i, "")
+    .replace(/^(?:up to one target opponent may also|each other player may) copy that spell\b/i, "")
+    // Fin Fang Foom : la permission peut être suivie d'une autre phrase (« … Put two +1/+1 counters on ~. »).
+    .replace(/\. (?:You|They|That player|Each of those players) may choose (?:a )?new targets? for (?:the|that|each|their) cop(?:y|ies)(?=\.|$)/i, "")
     .replace(/\bany opponent may sacrifice an? [^.]+? of their choice\./i, "")
     // Brique `castFree` : « … You may cast a spell with mana value 4 or less from your graveyard without paying its mana cost » au milieu du corps (choix à la résolution, 608.2g).
     .replace(/(?:\. (?:Then )?|, then )you may cast [^.]+? without paying (?:its|their) mana costs?(?:, where X is [^.]+| if [^.]+)?\./i, ".")

@@ -32,7 +32,7 @@ export type TriggerEvent =
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
-  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean; /** Capacité d'épuisement (exhaust), de fanfaronnade (boast) ou de longue haleine (outlast). */ genre?: "exhaust" | "boast" | "outlast" }
+  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean; /** Capacité d'épuisement (exhaust), de fanfaronnade (boast) ou de longue haleine (outlast). */ genre?: "exhaust" | "boast" | "outlast"; /** Verrak : points de vie payés pour l'activer. */ viePayee?: number; /** Ashnod the Uncaring : des permanents ont été sacrifiés pour l'activer. */ sacrifie?: true }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   | { type: "scried"; playerId: PlayerId; /** Combien de cartes ont été regardées (Celeborn the Wise). */ amount: number }
@@ -342,7 +342,7 @@ type TriggerConditionBase =
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
   | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** Archivist of Gondor : « the monarch's end step » (le tour du monarque). */ monarch?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
-  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
+  | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Kalamax, The Twelfth Doctor : « Whenever you copy a spell » (la copie seulement, 707.10). */ copie?: true; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
   /**
    * « Whenever ~ attacks », « … blocks », « … attacks or blocks ». `defender` : le joueur attaqué
    * (« attacks you », « attacks one of your opponents », « attacks the monarch ») ; `attached` : « equipped creature attacks » ;
@@ -486,7 +486,7 @@ type TriggerConditionBase =
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */
   | { on: "countersPut"; kind: string; nth?: number; firstEachTurn?: boolean; /** Terrasymbiosis : « on a creature you control ». */ yours?: boolean; /** « you put one or more -1/-1 counters on a creature » (Nest of Scarabs) : sur n'importe quelle créature, par vous. */ byYouOnAny?: boolean; /** Captain Marvel, Apex Avenger : « you put one or more counters on another creature » (une autre créature, par vous). */ byYouOnOther?: boolean; /** Kate Stewart : « you put one or more time counters on a permanent you control » (tout permanent, par vous). */ byYouOnPermanent?: boolean }
   /** Garde (ward) : « Whenever ~ becomes the target of a spell or ability an opponent controls ». */
-  | { on: "targeted"; /** « of an instant or sorcery spell », « of an Aura spell » : le sort a l'un de ces types. */ sortDe?: string[]; /** « for the first time each turn » (quel que soit le joueur). */ premiereDuTour?: boolean; /** Unsettled Mariner : « you or a permanent you control becomes the target … » : le contrôleur de la source compte aussi. */ orYou?: boolean; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean; /** Valiant : « … you control for the first time each turn » (première fois ce tour par ce joueur, `event.nth`). */ first?: boolean }
+  | { on: "targeted"; /** Agrus Kos : « of an ability that targets only it » (une capacité, dont chaque cible est la source). */ capaciteSeule?: true; /** « of an instant or sorcery spell », « of an Aura spell » : le sort a l'un de ces types. */ sortDe?: string[]; /** « for the first time each turn » (quel que soit le joueur). */ premiereDuTour?: boolean; /** Unsettled Mariner : « you or a permanent you control becomes the target … » : le contrôleur de la source compte aussi. */ orYou?: boolean; /** Conditions en pièces : « … a spell or ability an opponent controls » (qui contrôle le sort). */ by?: Whose; /** « … the target of a spell » (pas d'une capacité). */ spellOnly?: boolean; /** Valiant : « … you control for the first time each turn » (première fois ce tour par ce joueur, `event.nth`). */ first?: boolean }
   /** Capacité réflexe (603.12) : « When you do, … » ; ne répond à aucun événement, elle est mise sur la pile par l'effet qui la crée. */
   | { on: "reflexive" }
   /** Chapitre d'une saga (« I, II — … »). */
@@ -568,6 +568,14 @@ export interface CastFilter {
   memeNomCimetiere?: boolean;
   /** Pollywog Prodigy : « with mana value less than this creature's power ». */
   moinsQueForce?: boolean;
+  /** Loki Laufeyson : « less than or equal to ~'s power » ; Jackal : « equal to ~'s power ». */
+  forceSource?: "eq" | "le";
+  /** « an artifact creature spell » : tous ces types à la fois. */
+  tousTypes?: string[];
+  /** Ivy : « that targets only a single creature other than ~ » : la cible n'est pas la source de la capacité. */
+  cibleAutre?: true;
+  /** Volo : « that doesn't share a creature type with a creature you control or a creature card in your graveyard ». */
+  typeInedit?: true;
   /** Mizzix : « with mana value greater than the number of experience counters you have ». */
   plusQueExperience?: boolean;
   /** Don Andres, the Renegade : « a noncreature spell you don't own » : le lanceur n'est pas le propriétaire de la carte. */

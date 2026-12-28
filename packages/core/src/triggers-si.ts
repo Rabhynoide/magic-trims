@@ -13,9 +13,9 @@ import { creatureStats } from "./combat.js";
 import { parseStaticCondition, staticConditionHolds, type StaticCondition } from "./statics.js";
 import { lastKnownMatches } from "./trigger-pieces.js";
 import type { PermanentFilter } from "./effects-types.js";
-import type { PermanentAbilities, TriggeredAbility } from "./triggers-lancer.js";
+import { castFilterMatches, parseCastFilter, type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { parseTriggerConditions } from "./triggers-lecture-conditions.js";
-import type { TriggerCondition, TriggerEvent } from "./triggers-types.js";
+import type { CastFilter, TriggerCondition, TriggerEvent } from "./triggers-types.js";
 import type { CardInstance, CardInstanceId, GameState, LastKnown, PlayerId } from "./types.js";
 
 /** Une condition d'un déclencheur : de qui ou de quoi elle parle, et ce qu'elle demande. */
@@ -36,7 +36,9 @@ export type SiDeclencheur = (
   /** « if it has greater power or toughness than ~ », « if that creature's power is greater than ~'s ». */
   | { de: "plusFort"; endurance?: true }
   /** Comment l'objet de l'événement a été lancé : « if you cast it from your hand », « if it wasn't cast », « if at least four mana was spent to cast it », « if that spell was kicked ». */
-  | { de: "lance"; pasLance?: true; deLaMain?: boolean; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true }
+  | { de: "lance"; pasLance?: true; deLaMain?: boolean; minMana?: number; minMemeCouleur?: number; sansCouleur?: true; kicke?: true; /** Ink-Treader Nephilim : « if that spell targets only ~ ». */ cibleSoiSeul?: true; /** Alania : « if it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ». */ premier?: { filtre: CastFilter; saufSoi?: true }[] }
+  /** Comment la capacité de l'événement a été activée : « if life was paid to activate it » (Verrak), « if one or more permanents were sacrificed to activate it » (Ashnod). */
+  | { de: "activee"; vie?: true; sacrifie?: true }
 ) & { /** « while » : vérifiée au déclenchement seulement. */ seulementAuDeclenchement?: true };
 
 type Lire = (text: string) => PermanentAbilities;
@@ -101,6 +103,8 @@ function sujetDeLaCondition(evenement: string, si: string, corps: string): strin
 
 /** L'effet parle d'un joueur, d'un objet ou d'un nombre introduits par la condition : sans elle, il serait lu de travers. */
 function renvoieALaCondition(si: string, corps: string): boolean {
+  // Verrak : « if life was paid to activate it, you may pay that much life again » : la quantité est celle de l'événement (`eventAmount`).
+  if (/^life was paid to activate it$/i.test(si) && /^you may pay that much life again\./i.test(corps)) return false;
   if (/\b(?:that (?:many|much)|the difference)\b/i.test(corps)) return true;
   if (/\b(?:a player|an opponent|another player)\b/i.test(si) && /\b(?:that player|that opponent|they|their)\b/i.test(corps)) return true;
   // « if you control an Equipment, attach it » : « it » serait l'objet de la condition ; « that creature », « those creatures » de même.
@@ -262,6 +266,20 @@ export function lireSi(texte: string, evenement: string, c: TriggerCondition): S
     if ((m = /^at least (\w+) mana of the same color was spent to cast it$/i.exec(t)) && NOMBRES[m[1]!.toLowerCase()]) return [{ de: "lance", minMemeCouleur: NOMBRES[m[1]!.toLowerCase()]! }];
     if (c.on === "cast" && /^no colored mana was spent to cast it$/i.test(t)) return [{ de: "lance", sansCouleur: true }];
     if (c.on === "cast" && /^that spell was kicked$/i.test(t)) return [{ de: "lance", kicke: true }];
+    if (c.on === "cast" && /^(?:that spell|it) targets only ~$/i.test(t)) return [{ de: "lance", cibleSoiSeul: true }];
+    // Alania : « it's the first instant spell, the first sorcery spell, or the first Otter spell other than ~ you've cast this turn ».
+    if (c.on === "cast" && (m = /^it's (the first .+?) you've cast this turn$/i.exec(t))) {
+      const premier = m[1]!.split(/,? or (?=the first )|, (?=the first )/i).map((x) => {
+        const p = /^the first (.+?)( other than ~)?$/i.exec(x);
+        const filtre = p && parseCastFilter(`a ${p[1]!}`);
+        return filtre ? { filtre, ...(p[2] ? { saufSoi: true as const } : {}) } : null;
+      });
+      return premier.every((x) => x !== null) ? [{ de: "lance", premier: premier as { filtre: CastFilter; saufSoi?: true }[] }] : null;
+    }
+  }
+  if (c.on === "activated" || (c.on === "evenement" && c.quoi.ev === "active")) {
+    if (/^life was paid to activate it$/i.test(t)) return [{ de: "activee", vie: true }];
+    if (/^one or more permanents were sacrificed to activate it$/i.test(t)) return [{ de: "activee", sacrifie: true }];
   }
   // --- L'état de la partie ---
   // Damia, Kozilek : « if you have fewer than seven cards in hand ».
@@ -372,6 +390,10 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       if (!a || !b) return !ctx.event;
       return a.power > b.power || (!!s.endurance && a.toughness > b.toughness);
     }
+    case "activee":
+      // Comment elle a été activée ne change plus : vérifié au déclenchement.
+      if (!ctx.event) return true;
+      return ctx.event.type === "activated" && (!s.vie || (ctx.event.viePayee ?? 0) > 0) && (!s.sacrifie || !!ctx.event.sacrifie);
     case "lance": {
       // Comment il a été lancé ne change plus : vérifié une fois, au déclenchement.
       if (!ctx.event) return true;
@@ -388,6 +410,11 @@ function unSiTient(g: GameState, s: SiDeclencheur, ctx: ContexteSi): boolean {
       if (s.minMana !== undefined && parMana.length < s.minMana) return false;
       if (s.minMemeCouleur !== undefined && !["W", "U", "B", "R", "G"].some((c) => [...parMana].filter((x) => x === c).length >= s.minMemeCouleur!)) return false;
       if (s.sansCouleur && /[WUBRG]/.test(parMana)) return false;
+      if (s.cibleSoiSeul && !(objet.targets?.length && objet.targets.every((x) => x.kind === "card" && x.id === ctx.sourceId))) return false;
+      if (s.premier) {
+        const sorts = g.players[ctx.controllerId]?.castHistory?.turn === g.turn.number ? g.players[ctx.controllerId]!.castHistory!.spells : [];
+        if (!s.premier.some((p) => sorts.find((r) => castFilterMatches(p.filtre, r) && !(p.saufSoi && r.cardId === ctx.sourceId))?.cardId === objet.instanceId)) return false;
+      }
       return !s.kicke || !!objet.kicked;
     }
   }

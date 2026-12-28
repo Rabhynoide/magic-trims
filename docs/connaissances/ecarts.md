@@ -34,7 +34,8 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 Faits (PR 930) : `CardInstance.pause` interrompt la résolution avant chaque choix (Field of Ruin, Formidable Speaker, Augusta, Ugin −10, Your Mistake Is My Triumph, surveillance et regard au milieu d'un texte), déclencheurs et actions d'état après la résolution (Rishkar's Expertise), Power Without Equal, Calamity (608.2i). Vérifiés, conformes : Armix (603.12), « any number of target » des capacités activées (115.1), 707.10c, Wyll's Reversal, Radiant Performer (707.10d : cibles vues depuis l'original).
 - 603.12 « When you do » : coûts « one or more », mana + autre chose non lus (PR 260, 679).
 - Résolution qui revient en arrière (relancer un dé 706.3c, « repeat this process ») : pas d'interruption, ses choix se font encore au début ; un regard au milieu d'un tel texte reste non lu.
-- 707.10d Radiant Performer : l'ordre des copies sur la pile n'est pas demandé à leur contrôleur (même résultat le plus souvent).
+- 707.10d Radiant Performer, Zada et les autres copies « pour chaque cible possible » : l'ordre des copies sur la pile n'est pas demandé à leur contrôleur (même résultat le plus souvent).
+- Copies, lot 2 (moteur 284, PR 1093) : une **capacité** qui a quitté la pile avant « copy that ability » n'est plus copiée (608.2h ; fait pour les sorts, `sortParti`) ; Beamsplitter Mage et Exterminator Magmarch : « if you control … that spell could target » vérifié seulement à la résolution, pas au déclenchement (603.4) ; Double Major : la copie perd « legendary » sans vérifier que l'original l'est (même résultat).
 - 800.4g Torment of Hailfire : le joueur interrogé abandonne pendant son choix : un autre joueur est interrogé à sa place (sans effet), au lieu de passer au suivant.
 - 701.25 Eye of Duskmantle (jouer depuis le cimetière les cartes surveillées ce tour) non gérée.
 
