@@ -12,7 +12,7 @@ import { amount, playerTarget } from "../effects-filters.js";
 import { graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 
-import type { Amount, Effect, Who } from "../effects-types.js";
+import type { Amount, Effect, PermanentFilter, Who } from "../effects-types.js";
 import type { FiltreLancerGratuit, PermissionExil } from "../effects-types-effets-8.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticCondition } from "../statics.js";
@@ -175,6 +175,9 @@ export function lirePermission(phrase: string): PermissionExil | null {
  */
 export function porteSonMay(phrase: string): boolean {
   const s = phrase.trim().replace(/\.$/, "");
+  if (/^if you do, you may cast the copy\b/i.test(s) || /^you may copy (?:the exiled card|a card exiled with ~|an? [a-z ]+ card in it)$/i.test(s)) return true;
+  if (/^for each copy, (?:the|that) player may cast the copy without paying its mana cost$/i.test(s)) return true;
+  if (/^(?:then )?you may have [^"]+ become (?:a copy|copies) of /i.test(s)) return true;
   if (/^if you do\b/i.test(s)) return false;
   return /^(?:then )?you may cast (?:the cop(?:y|ies)|any number of (?:the copies|spells .*?from among the copies))\b/i.test(s) || /, (?:then|and) you may cast the copy\b/i.test(s) || /^you may look at (?:that card|it|those cards|them) for as long as (?:it remains|they remain) exiled$/i.test(s) || lirePermission(s) !== null || lireLancer(s, undefined, undefined) !== null;
 }
@@ -262,7 +265,7 @@ function lireExil(c: Lecture): boolean {
 }
 
 export function lirePermissionExil(c: Lecture): boolean {
-  if (lireExil(c)) return true;
+  if (lireExil(c) || lireExilDeMain(c)) return true;
   const { result, sentences, followUps } = c;
   const s = c.s;
   const last = result.effects.at(-1);
@@ -309,28 +312,7 @@ export function lirePermissionExil(c: Lecture): boolean {
   }
 
   // Copies : « Copy it. You may cast the copy without paying its mana cost. »
-  if ((m = /^(?:then |if you do, |for each card exiled this way, )?copy (?:(it|them|that card|those cards|the exiled cards?|each of them|each of those cards|each card exiled this way)|(?:each card|the card) exiled with ~)$/i.exec(s))) {
-    const from = m[1] ? ("thisWay" as const) : ("exiledWith" as const);
-    if (from === "thisWay" && rangExil(c) < 0 && !/^the exiled card$/i.test(m[1]!)) return false;
-    const next = (sentences[c.index + 1] ?? "").replace(/\.$/, "");
-    const k = /^(?:then )?(?:you may )?cast (?:the copy|the copies|(any number of) (?:the copies|spells (?:with total mana value (\w+) or less )?from among the copies))( if able)?(?: (?:(without paying (?:its|their) mana costs?)|by paying (\{[^ ]+\}) rather than paying (?:its|their) mana costs?))?$/i.exec(next);
-    if (!k || (!/^(?:then )?you may /i.test(next) && !k[3])) return false;
-    let totalMv: Amount | undefined;
-    if (k[2]) totalMv = /^X$/.test(k[2]) ? "X" : amount(k[2]);
-    // « the exiled card » sans exil dans la résolution : celle que la source a exilée (607.2a : Surge to Victory, Massimo).
-    const pool = from === "thisWay" && rangExil(c) < 0 ? "exiledWith" : from;
-    const effect: Extract<Effect, { type: "castCopies" }> = { type: "castCopies", from: pool, ...(k[5] ? { altCost: k[5] } : k[4] ? {} : { pay: true }), ...(totalMv !== undefined ? { totalMv } : {}), ...(/^(?:then )?cast /i.test(next) ? { must: true } : {}) };
-    const after = /^if you do, (.+)$/i.exec((sentences[c.index + 2] ?? "").replace(/\.$/, ""));
-    followUps.push(new RegExp(`^${echapper(next)}$`, "i"));
-    if (after) {
-      const effects = effetsSimples(`${after[1]!}.`, c.cardName);
-      if (!effects) return false;
-      effect.ifCast = effects;
-      followUps.push(/^if you do, .+$/i);
-    }
-    result.effects.push(effect);
-    return true;
-  }
+  if (lireCopiesLancees(c)) return true;
 
   // Emet-Selch, Quistis Trepe, Tinybones : « you may cast target … card from … graveyard » sans durée : pendant la résolution, en payant son coût (608.2g).
   if ((m = /^(?:you may )?cast (target .+? card) from (your|a|that player's) graveyard(, and mana of any type can be spent to cast that spell)?$/i.exec(s))) {
@@ -357,3 +339,81 @@ export function lirePermissionExil(c: Lecture): boolean {
 }
 
 const echapper = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const NOMBRE_COPIES = "(?: (twice|(?:three|four|five|X) times))?(?:, where X is ([^,]+))?";
+
+/**
+ * « [You may] copy [la carte exilée | une carte exilée avec la source | une carte de cette main] [N times]. [If you do,] you may cast [the copy | any number of the copies | up to N of the
+ * copies] [without paying …]. » (707.12). Renoncer à copier revient à renoncer à lancer la copie : un seul choix, celui du lancer.
+ */
+function lireCopiesLancees(c: Lecture): boolean {
+  const { result, sentences, followUps } = c;
+  const s = c.s;
+  let m: RegExpExecArray | null;
+  const suivante = (sentences[c.index + 1] ?? "").replace(/\.$/, "");
+  // Eye of the Storm : « Then that player copies each instant or sorcery card exiled with ~. For each copy, the player may cast the copy … »
+  const autre = /^(?:then )?that player copies (each .+? card) exiled with ~$/i.exec(s);
+  if (autre && /^for each copy, (?:the|that) player may cast the copy without paying its mana cost$/i.test(suivante)) {
+    const filter = filtreDe(autre[1]!.replace(/^each /i, ""));
+    if (!filter) return false;
+    followUps.push(new RegExp(`^${echapper(suivante)}$`, "i"));
+    result.effects.push({ type: "castCopies", from: "exiledWith", who: "event", filter });
+    return true;
+  }
+  m = new RegExp(
+    `^(?:then |if you do, |for each card exiled this way, )?(you may )?copy (?:(it|them|that card|those(?: exiled)? cards|the exiled cards?|each of them|each of those cards|each card exiled this way)|(?:each card|the card) exiled with ~|(a card exiled with ~)|an? ([a-z ]+? card) in it)${NOMBRE_COPIES}$`,
+    "i",
+  ).exec(s);
+  if (!m) return false;
+  const main = m[4];
+  const revelee = result.targets.reduce((acc, t, i) => (t.player ? i : acc), -1);
+  if (main && (revelee < 0 || !result.effects.some((e) => e.type === "revealHand"))) return false;
+  const from = main ? { mainDe: revelee } : m[2] ? ("thisWay" as const) : ("exiledWith" as const);
+  if (from === "thisWay" && rangExil(c) < 0 && !/^the exiled card$/i.test(m[2]!)) return false;
+  const next = m[1] ? suivante.replace(/^if you do, /i, "") : suivante;
+  const k = /^(?:then )?(?:you may )?cast (?:the copy|the copies|(any number of|up to (\w+) of) (?:the copies|spells (?:with total mana value (\w+) or less )?from among the copies))( if able)?(?: (?:(without paying (?:its|their) mana costs?)|by paying (\{[^ ]+\}) rather than paying (?:its|their) mana costs?))?$/i.exec(next);
+  if (!k || (!/^(?:then )?you may /i.test(next) && !k[4])) return false;
+  const max = k[2] ? amount(k[2]) : undefined;
+  if (max !== undefined && typeof max !== "number") return false;
+  let totalMv: Amount | undefined;
+  if (k[3]) totalMv = /^X$/.test(k[3]) ? "X" : amount(k[3]);
+  let nombre: Amount | undefined;
+  if (m[5]) {
+    const q = m[6] ? quantityOf(m[6], -1) : /^X/.test(m[5]) ? ("X" as const) : /^twice$/i.test(m[5]) ? 2 : amount(m[5].replace(/ times$/i, ""));
+    if (q === null) return false;
+    nombre = q;
+  } else if (m[6]) return false;
+  const filter = main ? filtreDe(main) : undefined;
+  if (filter === null) return false;
+  // « the exiled card » sans exil dans la résolution : celle que la source a exilée (607.2a : Surge to Victory, Massimo, Isochron Scepter).
+  const pool = from === "thisWay" && rangExil(c) < 0 ? "exiledWith" : from;
+  const effect: Extract<Effect, { type: "castCopies" }> = { type: "castCopies", from: pool, ...(m[3] || main ? { une: true as const } : {}), ...(nombre !== undefined ? { nombre } : {}), ...(max !== undefined ? { max } : {}), ...(filter ? { filter } : {}), ...(k[6] ? { altCost: k[6] } : k[5] ? {} : { pay: true }), ...(totalMv !== undefined ? { totalMv } : {}), ...(/^(?:then )?cast /i.test(next) ? { must: true } : {}) };
+  const after = /^if you do, (.+)$/i.exec((sentences[c.index + 2] ?? "").replace(/\.$/, ""));
+  followUps.push(new RegExp(`^${echapper(suivante)}$`, "i"));
+  if (after) {
+    const effects = effetsSimples(`${after[1]!}.`, c.cardName);
+    if (!effects) return false;
+    effect.ifCast = effects;
+    followUps.push(/^if you do, .+$/i);
+  }
+  result.effects.push(effect);
+  return true;
+}
+
+/** « [Then] you may exile an artifact or creature card [with mana value 2 or less] from your hand » (empreinte, 702… 607.2a : la carte est liée à la source). */
+export const RE_EXIL_DE_MAIN = /^(?:then )?(you may )?exile an? ([a-z, ]+?) card(?: with mana value (?:(\d+)( or less| or greater)?|(X)))? from your hand$/i;
+
+function lireExilDeMain(c: Lecture): boolean {
+  const m = RE_EXIL_DE_MAIN.exec(c.s);
+  const f = m ? filtreDe(m[2]!) : null;
+  if (!m || !f || f.subtype) return false;
+  const n = m[3] ? parseInt(m[3], 10) : 0;
+  const filter: PermanentFilter = {
+    types: f.types ?? [],
+    notTypes: f.notTypes ?? [],
+    ...(f.colors ? { colors: f.colors as PermanentFilter["colors"] } : {}),
+    ...(m[5] ? { threshold: { stat: "manaValue" as const, cmp: "eq" as const, amount: "X" as const } } : m[3] ? (/less/i.test(m[4] ?? "") ? { maxManaValue: n } : { threshold: { stat: "manaValue" as const, cmp: m[4] ? ("ge" as const) : ("eq" as const), amount: n } }) : {}),
+  };
+  c.result.effects.push({ type: "imprint", notTypes: [], filter, ...(m[1] ? { optional: true as const } : {}) });
+  return true;
+}

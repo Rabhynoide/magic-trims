@@ -224,6 +224,10 @@ function parseExceptionsCopie(text: string): CopyExcept | null {
     else if (/^it's legendary$/i.test(part)) out.legendary = true;
     else if ((m = /^it (?:has|gains) (.+)$/i.exec(part))) {
       if (!donner(m[1]!)) return null;
+    } else if ((m = /^it's an? (artifact|enchantment|creature)(?:,? and (?:it )?loses all other card types| and no other card types)$/i.exec(part))) {
+      // Myrkul, Espers to Magicite : plus que ce type de carte, donc plus de type de créature non plus (205.1a).
+      out.setTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
+      if (!/creature/i.test(m[1]!)) out.setCreatureTypes = [];
     } else if ((m = /^it's an? ([A-Z][a-z]+) artifact with (§\d+),? and it loses all other card types$/.exec(part))) {
       // Shelob : le jeton n'est plus qu'un artefact ; les sous-types d'artefact restent (205.1a).
       out.setTypes = ["Artifact"];

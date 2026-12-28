@@ -1944,8 +1944,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const holder = ability ? g.cards[ability.sourceId] : undefined;
       if (!c || c.zone !== "hand" || !holder || holder.zone !== "battlefield") break;
       const name = cardName(g, c);
-      moveCardTo(g, c.instanceId, "exile", "top");
+      const exilee = editCardOf(g, moveCardTo(g, c.instanceId, "exile", "top"));
+      if (exilee.zone !== "exile") break;
       holder.imprinted = c.instanceId;
+      // 607.2a : liée à la source, tant que celle-ci reste le même objet (400.7).
+      exilee.exiledWith = holder.instanceId;
+      exilee.exiledWithMoves = holder.moves ?? 0;
       log(g, null, `${caster.name} exile ${name} de sa main (empreinte de ${cardName(g, holder)}).`);
       break;
     }

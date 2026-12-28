@@ -76,10 +76,11 @@ export function lireAnimation(c: Lecture): boolean {
     }
   }
   // World War Hulk, Solidarity of Heroes : « Choose target creature you control. » / « Choose any number of target creatures. » : la cible seule, reprise par la phrase suivante (« its », « each of them »).
-  if ((m = /^choose (any number of )?target (.+)$/i.exec(s)) && /\b(?:double|it|them)\b/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+  if ((m = /^choose (any number of |X )?target (.+)$/i.exec(s)) && /\b(?:double|it|them)\b/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    // Dominion Infiltration : « Choose X target creatures … » : exactement X.
     const filter = parsePermanentFilter(m[2]!);
     if (filter) {
-      target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { anyNumber: true, distinct: true } : {}) });
+      target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { anyNumber: true, distinct: true, ...(/^X/i.test(m[1]) ? { maxX: true, exactX: true } : {}) } : {}) });
       return true;
     }
   }

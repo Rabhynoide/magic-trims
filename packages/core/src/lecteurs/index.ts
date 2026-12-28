@@ -33,7 +33,8 @@ import { lireCombatControle } from "./combat-controle.js";
 import { lireCopiesSorts } from "./copies-sorts.js";
 import { lireDegats } from "./degats.js";
 import { lireJetonsMarqueurs } from "./jetons-marqueurs.js";
-import { lireJetonsCopies } from "./jetons-copies.js";
+import { lireJetonsCopies, lireNombreSelonSousType } from "./jetons-copies.js";
+import { lireDevientCopie } from "./devient-copie.js";
 import { lirePermissionExil } from "./permission-exil.js";
 import { lireKicker } from "./kicker.js";
 import { lireManaDepense } from "./mana-depense.js";
@@ -66,6 +67,7 @@ export const LECTEURS: Lecteur[] = [
   lireManaDepense,
   lireBlessuresAuLieu,
   lireDessus,
+  lireNombreSelonSousType,
   lireTete,
   lireEarthbend,
   lireVotesDesSalles,
@@ -94,6 +96,7 @@ export const LECTEURS: Lecteur[] = [
   lireDegats,
   lireJetonsMarqueurs,
   lireJetonsCopies,
+  lireDevientCopie,
   lirePermissionExil,
   lireLancerGratuit,
   lirePlafondMarqueurs,

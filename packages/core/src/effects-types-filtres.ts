@@ -98,10 +98,10 @@ export function graveyardLabel(f: GraveyardFilter): string {
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   let m: RegExpExecArray | null;
   // « target blue or red creature card » : l'une ou l'autre couleur.
-  if ((m = /^((?:another )?target )((?:white|blue|black|red|green)(?:,? or (?:white|blue|black|red|green))+) (.+)$/i.exec(text.trim()))) {
+  if ((m = /^((?:another )?target )((?:white|blue|black|red|green)(?:(?:, |,? or )(?:white|blue|black|red|green))+) (.+)$/i.exec(text.trim()))) {
     const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
     const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
-    return inner && !inner.colors ? { ...inner, colors: m[2]!.toLowerCase().split(/,? or /).map((c) => letter[c]!) } : null;
+    return inner && !inner.colors ? { ...inner, colors: m[2]!.toLowerCase().split(/,? or |, /).map((c) => letter[c]!) } : null;
   }
   // Call to the Netherworld : « target black creature card », Nucklavee : « target red sorcery card » (couleur de la carte).
   if ((m = /^((?:another )?target )(white|blue|black|red|green) (.+)$/i.exec(text.trim()))) {

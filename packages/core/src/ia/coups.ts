@@ -24,7 +24,7 @@ import { attackersBlockedBy } from "../reducer-combat.js";
 import { coutSupplementaireEnX, fixerNombresDeCibles, isLegalTarget, matchesCardInHand, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
 import { apresSaut, expandTargetSpecs, placerCible, type AdditionalCost, type TargetSpec } from "../effects-types.js";
-import { matchesPermanent } from "../effects-match.js";
+import { filtreCimetiereX, matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
 import { comptesDeJoueurs, isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
@@ -913,7 +913,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       }
       if (cost.exileFromGraveyard) {
         const n = cost.exileFromGraveyard.countX ? x : cost.exileFromGraveyard.count;
-        const spec = { label: "", graveyard: cost.exileFromGraveyard.filter };
+        const spec = { label: "", graveyard: filtreCimetiereX(cost.exileFromGraveyard.filter, x) };
         const gy = g.players[playerId]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId));
         costChoices.push(subsets(gy, n, n, ctx.limit, ctx).map((exile) => ({ exile })));
       }
@@ -956,7 +956,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       return product(costChoices, ctx.limit, ctx).map((parts) => Object.assign({}, ...parts) as Partial<Activate>);
     };
     const objetX = coutEnX(cost) && !cost.energyX;
-    const hasX = /\{X\}/.test(cost.mana ?? "") || cost.loyaltyX || cost.energyX;
+    const hasX = (/\{X\}/.test(cost.mana ?? "") && cost.xDe === undefined) || cost.loyaltyX || cost.energyX;
     const xs = hasX ? Array.from({ length: Math.min(16, Math.max(availableManaUpperBound(g, playerId), card.counters.loyalty ?? 0, g.players[playerId]!.counters.energy ?? 0)) + 1 }, (_, i) => i) : objetX ? [1, 2, 3, 4, 0] : [undefined];
     const specs = expand(g, ability.effects.targets, playerId);
     let budget = ctx.limit;

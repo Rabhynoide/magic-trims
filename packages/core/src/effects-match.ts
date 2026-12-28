@@ -317,6 +317,12 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   );
 }
 
+/** Osgir : « Exile an artifact card with mana value X from your graveyard » : le filtre du coût, une fois X choisi (107.3a). */
+export function filtreCimetiereX(filter: GraveyardFilter, x: number): GraveyardFilter {
+  if (filter.manaValueX) return { ...filter, manaValueX: undefined, threshold: { stat: "manaValue", cmp: "eq", amount: x } };
+  return filter.threshold?.amount === "X" ? { ...filter, threshold: { ...filter.threshold, amount: x } } : filter;
+}
+
 /**
  * Valeur d'un seuil variable (`PermanentFilter.threshold`) pour la source `sourceId` (sort, capacité sur la pile ou permanent) :
  * les quantités acceptées à la lecture (`thresholdAmountSupported`) se calculent sans l'état de la résolution.

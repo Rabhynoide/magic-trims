@@ -6,7 +6,7 @@
  * `lireSuiteJetonsCopies` lit les suites communes à tous les effets de copie : « It gains haste [until …] », « The token enters tapped and attacking ».
  * Effets produits : `jetonsCopies`.
  */
-import { amount, parsePermanentFilter } from "../effects-filters.js";
+import { amount, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { capacitesLisibles, parseCopyExcept } from "../effects-helpers.js";
 import type { Effect, TargetSpec, Who } from "../effects-types.js";
 import type { OrigineCopie } from "../effects-types-effets-10.js";
@@ -22,13 +22,15 @@ const CREATION =
 const REFERENT = /^(?:it|them|that (?:card|token|permanent|creature|artifact|enchantment|land|Aura|Equipment|[A-Z][a-z]+|artifact or creature|creature or artifact))$/;
 
 /** Les effets qui exilent une carte. */
-const EXILE = /^exile/;
+const EXILE = /^(?:exile|imprint$)/;
 
 /** L'objet qu'un pronom désigne : la carte ciblée ou exilée par ce qui précède, sinon celle de l'événement. */
 function objetNomme(c: Lecture, texte: string): Pick<JetonsCopies, "de" | "target"> | null {
   const { result, prev } = c;
   const i = result.targets.length - 1;
   const cible = result.targets[i];
+  // Arcane Artisan : la carte que le joueur ciblé vient d'exiler de sa main.
+  if (cible?.player && !cible.permanent && / card$/i.test(texte) && result.effects.some((e) => e.type === "discardPlayers" && e.exile)) return { de: "exiled" };
   if (cible) return cible.permanent || cible.graveyard ? { de: "cible", target: i } : null;
   if (prev && ["token", "namedToken", "search", "topTake"].includes(prev.type)) return null;
   if (/ card$|^it$/i.test(texte) && result.effects.some((e) => (EXILE.test(e.type) && e.type !== "exileEventCard") || (e.type === "mayPayCost" && !!e.cost.exileFromGraveyard))) return { de: "exiled" };
@@ -65,6 +67,8 @@ export function lireJetonsCopies(c: Lecture): boolean {
     else if (/^each player$/i.test(sujet)) qui = "all";
     else if (/^that (?:creature|artifact|permanent)'s controller$/i.test(sujet)) qui = "eventController";
     else if (/^its controller$/i.test(sujet) && chaque) qui = "controleur";
+    // Arcane Artisan : « that player creates … » : le joueur ciblé plus haut.
+    else if (/^that player$/i.test(sujet) && result.targets.at(-1)?.player) qui = { target: result.targets.length - 1 };
     else if (/^target (?:player|opponent)$/i.test(sujet)) qui = { target: result.targets.length };
     else return false;
   }
@@ -90,18 +94,39 @@ export function lireJetonsCopies(c: Lecture): boolean {
 
   // « For each X, … »
   const cibles: TargetSpec[] = [];
-  if (qui && typeof qui === "object") cibles.push({ label: /opponent/i.test(sujet!) ? "adversaire" : "joueur", player: true, ...(/opponent/i.test(sujet!) ? { opponent: true } : {}) });
+  if (typeof qui === "object" && "target" in qui && qui.target === result.targets.length) cibles.push({ label: /opponent/i.test(sujet!) ? "adversaire" : "joueur", player: true, ...(/opponent/i.test(sujet!) ? { opponent: true } : {}) });
   let of: OrigineCopie | undefined;
+  let g: RegExpExecArray | null;
   if (chaque) {
     const adversaires = /^(other )?opponent$/i.exec(chaque);
     if (adversaires) {
       if (!visant) return false;
       effet.attaque = { joueurs: adversaires[1] ? "otherOpponents" : "opponents" };
+    } else if (REFERENT.test(objet!) && (g = /^(?:of (?:them|those (?:creatures|permanents|artifacts|tokens|cards))|of X target (.+))$/i.exec(chaque))) {
+      // Twinflame, Hate Mirage : chaque cible ; Kambal : chaque objet de l'événement ; Doppelgang : « each of X target permanents ».
+      const derniere = result.targets.length - 1;
+      if (g[1]) {
+        const filtre = parsePermanentFilter(g[1].replace(/s\b/, ""));
+        if (!filtre) return false;
+        of = { cibles: result.targets.length + cibles.length };
+        cibles.push({ label: permanentLabel(filtre), permanent: filtre, anyNumber: true, distinct: true, maxX: true, exactX: true });
+      } else if (derniere >= 0) {
+        const t = result.targets[derniere]!;
+        // « up to two target creatures » : autant de cibles que de créatures, toutes pareilles.
+        const premiere = t.anyNumber ? derniere : result.targets.findIndex((x) => x.label === t.label && !!x.distinct);
+        if (!t.permanent || premiere < 0 || (premiere === derniere && !t.anyNumber)) return false;
+        of = { cibles: premiere };
+      } else if (result.effects.length > 0) return false;
+      else of = "lot";
+    } else if (REFERENT.test(objet!) && (g = /^(creature|artifact|enchantment|permanent|land)(?: card)? (exiled|destroyed|sacrificed) this way$/i.exec(chaque))) {
+      // Foggy Swamp Visions, Red Sun's Twilight : les objets que cette résolution a déplacés (608.2h : tels qu'ils étaient sur le champ de bataille).
+      of = { ainsi: /exiled/i.test(g[2]!) ? "exile" : "graveyard", ...(/permanent/i.test(g[1]!) ? {} : { type: g[1]!.toLowerCase() }) };
     } else if (REFERENT.test(objet!)) {
       const chez = /^(.+?) target (player|opponent) controls$/i.exec(chaque);
-      const filtre = parsePermanentFilter(chez ? `${chez[1]} you control` : chaque.replace(/ on the battlefield$/i, ""));
-      if (!filtre || (chez && qui)) return false;
-      of = { each: filtre };
+      const autre = /^other /i.test(chaque);
+      const filtre = parsePermanentFilter(chez ? `${chez[1]} you control` : chaque.replace(/^other /i, "").replace(/ on the battlefield$/i, ""));
+      if (!filtre || (chez && (qui || autre))) return false;
+      of = { each: filtre, ...(autre ? { other: true as const } : {}) };
       if (chez) {
         effet.player = result.targets.length + cibles.length;
         cibles.push({ label: /opp/i.test(chez[2]!) ? "adversaire" : "joueur", player: true, ...(/opp/i.test(chez[2]!) ? { opponent: true } : {}) });
@@ -175,10 +200,32 @@ export function lireSuiteJetonsCopies(c: Lecture): boolean {
     else if (/next turn/i.test(m[1])) prev.duration = "untilYourNextTurn";
     return true;
   }
+  // Faerie Artisans : « Then exile all other tokens created with ~ » (sauf ceux que l'effet vient de créer).
+  if (/^(?:then )?exile all other tokens created with ~$/i.test(s)) {
+    c.result.effects.push({ type: "exileAll", filter: { types: [], notTypes: [], token: true, createdWithSource: true }, exceptLastObjects: true });
+    return true;
+  }
   if ((m = /^(?:they|it|(?:the|those|that) tokens?) enters? tapped and attacking( that player)?$/i.exec(s))) {
     if (prev.type === "copyTarget" && !m[1]) prev.attacking = true;
     else if (prev.type === "jetonsCopies") prev.attaque = m[1] ? { joueurs: "event" } : true;
     else return false;
+    return true;
+  }
+  return false;
+}
+
+/** Avant la lecture des têtes conditionnelles : la condition change le nombre de jetons de la phrase d'avant. */
+export function lireNombreSelonSousType(c: Lecture): boolean {
+  const { s } = c;
+  const prev = c.result.effects.at(-1);
+  if (prev?.type !== "copyTarget") return false;
+  let m: RegExpExecArray | null;
+  // Hazel, Krothuss : « If that creature is a Kraken, Leviathan, Octopus, or Serpent, create two of those tokens instead » (vérifié à la résolution).
+  if ((m = /^[Ii]f that (?:token|creature|permanent) is an? ([A-Z][A-Za-z, ]+?), (?:instead create (\w+) tokens that are copies of it|create (\w+) of those tokens instead)$/.exec(s))) {
+    const nombre = amount(m[2] ?? m[3]!);
+    const sousTypes = m[1]!.split(/,? or |, /).map((t) => t.trim()).filter(Boolean);
+    if (typeof nombre !== "number" || sousTypes.some((t) => !/^[A-Z][a-z]+$/.test(t))) return false;
+    prev.siSousType = { sousTypes, nombre };
     return true;
   }
   return false;

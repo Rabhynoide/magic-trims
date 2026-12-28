@@ -370,8 +370,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Scavenging Ooze, Relic of Progenitus : « Exile target card from a graveyard. », « Exile up to one target card from an opponent's graveyard. »
   // Trove Warden : « exile target permanent card with mana value 3 or less from your graveyard ».
-  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your|that player's|defending player's) graveyard( that was put there(?: from anywhere)? this turn)?$/i.exec(s))) {
-    // Abyssal Harvester : « … from a graveyard that was put there this turn ».
+  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) (?:from|in) (a|an opponent's|your|that player's|defending player's) graveyard( that was put there(?: from anywhere)? this turn)?$/i.exec(s))) {
+    // Abyssal Harvester : « … from a graveyard that was put there this turn », Reenact the Crime : « … in a graveyard that was put there from anywhere this turn ».
     const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard${m[4] ?? ""}`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }

@@ -200,7 +200,7 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // « Exile target instant or sorcery card from your graveyard. Copy it. You may cast the copy … » : la carte exilée, pas le sort (`permission-exil.ts`).
-  if (/^copy it$/i.test(s) && rangExil(c) >= 0 && /^(?:then )?you may cast the copy\b/i.test(c.sentences[c.index + 1] ?? "")) return false;
+  if (/^copy (?:it|that card)(?: \w+ times| twice)?$/i.test(s) && rangExil(c) >= 0 && /^(?:then )?you may cast the cop(?:y|ies)\b/i.test(c.sentences[c.index + 1] ?? "")) return false;
   if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?(?:, except (.+))?$/i.exec(s))) {
     const except = m[2] ? parseCopyExcept(copieAuPronom(m[2])) : undefined;
     if (except !== null) {

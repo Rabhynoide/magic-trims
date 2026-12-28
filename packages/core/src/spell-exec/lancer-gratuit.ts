@@ -218,22 +218,37 @@ export function filtreCartes(c: EffectContext, f: FiltreLancerGratuit): (id: Car
   };
 }
 
+/** Les cartes en exil liées à une source (607.2a) ; une empreinte ne vaut que pour l'objet qui l'a faite (`moves`, 400.7). */
+export function cartesLiees(g: GameState, holder: CardInstanceId, moves?: number): CardInstance[] {
+  const m = moves ?? g.cards[holder]?.moves ?? 0;
+  return Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken && (x.exiledWithMoves === undefined || x.exiledWithMoves === m));
+}
+
 /**
  * Brique « lancer une copie d'une carte » (707.12) : une copie de chaque carte est créée en exil, puis proposée pendant la résolution (608.2g).
  * Les règles d'un lancer normal s'appliquent (cibles, modes, coûts supplémentaires) ; une copie non lancée cesse d'exister (704.5e, `reducer.ts`).
  */
 export function lancerCopies(c: EffectContext, effect: Extract<Effect, { type: "castCopies" }>): void {
-  const { g, source, caster, ability, sourceName, amountOf } = c;
+  const { g, source, ability, sourceName, amountOf } = c;
+  const caster = effect.who === "event" ? c.eventPlayer : c.caster;
+  if (!caster) return;
   const holder = ability?.sourceId ?? source.instanceId;
-  const pool = effect.from === "thisWay" ? exileesAinsi(c) : Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken).map((x) => x.instanceId);
   const convient = filtreCartes(c, effect.filter ?? {});
+  const estTerrain = (id: CardInstanceId) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
+  let pool = typeof effect.from === "object" ? [...(c.player(effect.from.mainDe)?.zones.hand ?? [])] : effect.from === "thisWay" ? exileesAinsi(c) : cartesLiees(g, holder, ability?.sourceMoves).map((x) => x.instanceId);
+  // 305.9 : un terrain ne se lance pas, sa copie non plus.
+  pool = pool.filter((id) => convient(id) && !estTerrain(id));
+  if (effect.une && pool.length > 1) {
+    const id = askReplacementChoice(caster.id, `${sourceName} : quelle carte copier ?`, pool.map((x) => ({ id: x, cardId: x, label: cardName(g, g.cards[x]!) })), pool[0]!);
+    pool = pool.filter((x) => x === id);
+  }
+  const fois = effect.nombre === undefined ? 1 : Math.max(0, amountOf(effect.nombre));
+  pool = pool.flatMap((id) => Array.from({ length: fois }, () => id));
   const total = effect.totalMv !== undefined ? amountOf(effect.totalMv) : undefined;
   const copies: CardInstanceId[] = [];
   for (const id of pool) {
     const card = g.cards[id]!;
     const data = g.cardData[card.cardId]!;
-    // 305.9 : un terrain ne se lance pas, sa copie non plus.
-    if (!convient(id) || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) continue;
     if (total !== undefined && (data.manaValue ?? 0) > total) continue;
     const copy = newInstance(g, card.cardId, caster.id, "exile");
     copy.isToken = true;
@@ -254,6 +269,7 @@ export function lancerCopies(c: EffectContext, effect: Extract<Effect, { type: "
     declined: "stay",
     ...(copies.length > 1 ? { queue: copies.slice(1) } : {}),
     ...(total !== undefined ? { totalMv: total } : {}),
+    ...(effect.max !== undefined ? { left: effect.max } : {}),
     ...(effect.must ? { must: true } : {}),
     ...(effect.ifCast ? { onCast: { sourceId: holder, effects: effect.ifCast } } : {}),
   };

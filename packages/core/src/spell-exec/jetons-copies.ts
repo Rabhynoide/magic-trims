@@ -6,6 +6,7 @@ import type { CopyExcept, Effect } from "../effects-types.js";
 import type { Duration } from "../effects-types-condition.js";
 import type { CardInstance, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { cartesLiees } from "./lancer-gratuit.js";
 
 /** Les valeurs copiables d'un objet (707.2). */
 export interface ValeursCopie {
@@ -43,6 +44,7 @@ export function creerJetonsCopies(c: EffectContext, valeurs: ValeursCopie, o: Op
     jeton.faceIndex = sub || copyId !== valeurs.dataId ? 0 : valeurs.faceIndex;
     jeton.isToken = true;
     jeton.summoningSick = true;
+    jeton.createdBy = ability?.sourceId ?? c.source.instanceId;
     if (o.attaque || o.tapped) jeton.tapped = true;
     if (o.haste) {
       const duration = o.duration === "forever" ? { type: "forever" as const } : o.duration === "untilYourNextTurn" ? { type: "untilTurnOf" as const, playerId: caster.id } : { type: "endOfTurn" as const };
@@ -105,7 +107,7 @@ export function applyJetonsCopiesEffect(c: EffectContext, effect: Effect): boole
     // La carte exilée pour le coût, sinon par cette résolution, sinon celles que la source a exilées (607.2a ; plusieurs : une copie de chacune, 607.3).
     const porteur = ability?.sourceId ?? source.instanceId;
     const exilees = Object.values(state.moves).flat().filter((m) => m.to === "exile").map((m) => m.cardId);
-    const ids = ability?.costExiledIds ?? (exilees.length > 0 ? exilees : Object.values(g.cards).filter((x) => x.exiledWith === porteur).map((x) => x.instanceId));
+    const ids = ability?.costExiledIds ?? (exilees.length > 0 ? exilees : cartesLiees(g, porteur, ability?.sourceMoves).map((x) => x.instanceId));
     let cartes = ids.map((id) => g.cards[id]).filter(existe).filter((x) => x.zone === "exile" && !x.faceDown);
     if (effect.une && cartes.length > 1) {
       const id = askReplacementChoice(caster.id, `${sourceName} : quelle carte exilée copier ?`, cartes.map((x) => ({ id: x.instanceId, cardId: x.instanceId, label: cardName(g, x) })), cartes[0]!.instanceId);
@@ -119,11 +121,20 @@ export function applyJetonsCopiesEffect(c: EffectContext, effect: Effect): boole
     // Supplant Form : la créature vient de partir pendant cette résolution : ses dernières valeurs copiables (608.2h).
     const partie = x && x.zone !== "battlefield" && Object.values(state.moves).some((l) => l.some((m) => m.cardId === x.instanceId && m.from === "battlefield"));
     if (x && x.zone !== "stack") copies = [{ ...deLaCarte(x), ...(partie ? x.lastKnown?.copie : {}) }];
+  } else if (de === "lot") {
+    copies = (ability?.batch ?? []).map((id) => g.cards[id]).filter(existe).filter((x) => !x.faceDown).map((x) => ({ ...(x.zone === "battlefield" ? copiable(g, x) : (x.lastKnown?.copie ?? { dataId: x.cardId, faceIndex: 0 })), controleur: x.controllerId }));
+  } else if ("cibles" in de) {
+    copies = legal.map((ok, i) => (ok && i >= de.cibles ? card(i) : undefined)).filter(existe).filter((x) => x.zone === "battlefield" && !x.faceDown).map(deLaCarte);
+  } else if ("ainsi" in de) {
+    const bouges = Object.values(state.moves).flat().filter((m) => m.to === de.ainsi);
+    copies = bouges.map((m) => ({ m, x: g.cards[m.cardId] })).filter((o): o is { m: (typeof bouges)[number]; x: CardInstance } => !!o.x && !o.x.faceDown)
+      .map(({ m, x }) => ({ ...deLaCarte(x), ...(m.from === "battlefield" ? x.lastKnown?.copie : {}) }))
+      .filter((v) => !de.type || new RegExp(`\\b${de.type}\\b`, "i").test(g.cardData[v.dataId]?.faces?.[v.faceIndex]?.typeLine ?? g.cardData[v.dataId]?.typeLine ?? ""));
   } else if ("each" in de) {
     // Les permanents sont comptés à la résolution (608.2h) ; `player` : ceux du joueur ciblé.
     const chez = effect.player !== undefined ? player(effect.player) : undefined;
     if (effect.player !== undefined && !chez) return true;
-    copies = (chez ? chez.zones.battlefield.map((id) => g.cards[id]!).filter((x) => matchesPermanent(g, x, { ...de.each, controller: "you" }, chez.id)) : allMatching(de.each)).map(deLaCarte);
+    copies = (chez ? chez.zones.battlefield.map((id) => g.cards[id]!).filter((x) => matchesPermanent(g, x, { ...de.each, controller: "you" }, chez.id)) : allMatching(de.each).filter((x) => !de.other || x.instanceId !== (ability?.sourceId ?? source.instanceId))).map(deLaCarte);
   } else {
     // « a copy of a [permanent] you control » : pas une cible, choisi à la résolution (608.2d).
     const options = allMatching(de.choix).filter((x) => !de.another || x.instanceId !== (ability?.sourceId ?? source.instanceId));

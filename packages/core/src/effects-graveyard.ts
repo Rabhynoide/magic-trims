@@ -94,11 +94,11 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     return [{ type: "graveyardCards", first, to: /hand$/i.test(m[5]!) ? "hand" : "battlefield" }];
   }
   // Deadeye Tracker : « Exile two target cards from an opponent's graveyard » ; Rats' Feast, Martyr of Bones : « Exile (up to) X target cards from a single graveyard ».
-  if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single|an opponent's|that player's|defending player's|their) graveyard$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent|player's|their/i.test(m[4]!)) && (!/^their$/i.test(m[4]!) || m[1])) {
+  if ((m = /^exile (up to )?(X|two|three|four|five|six) target ((?:.+? )?cards) from (a single graveyard|graveyards|an opponent's graveyard|that player's graveyard|defending player's graveyard|their graveyard)$/i.exec(s)) && (!m[1] || /^x$/i.test(m[2]!) || /opponent|player's|their/i.test(m[4]!)) && (!/^their /i.test(m[4]!) || m[1])) {
     // Rysorian Badger, Froghemoth : « exile up to two target creature cards from their graveyard » : le joueur de l'événement (blessé).
     const filter = parseGraveyardTarget(`target ${m[3]!.replace(/cards\b/i, "card")} from ${/opponent/i.test(m[4]!) ? "an opponent's" : /that player|their/i.test(m[4]!) ? "that player's" : /defending/i.test(m[4]!) ? "defending player's" : "a"} graveyard`);
     if (!filter) return null;
-    const commun = { label: graveyardLabel(filter), graveyard: filter, distinct: true, singleGraveyard: true };
+    const commun = { label: graveyardLabel(filter), graveyard: filter, distinct: true, ...(/^graveyards$/i.test(m[4]!) ? {} : { singleGraveyard: true }) };
     if (/^x$/i.test(m[2]!)) return [{ type: "graveyardCards", first: target({ ...commun, anyNumber: true, maxX: true, ...(m[1] ? {} : { exactX: true }) }), to: "exile" }];
     const n = COUNT[m[2]!.toLowerCase()]!;
     if (m[1]) return [{ type: "graveyardCards", first: target({ ...commun, anyNumber: true, max: n }), to: "exile" }];

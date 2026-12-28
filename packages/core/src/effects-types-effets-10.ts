@@ -93,6 +93,11 @@ export type EffectPart10 =
    * `siPas` : « If it isn't a creature, … » (seulement les objets qui n'ont pas ce type de carte) ; `siEst` : « If it's a creature, … ».
    */
   | { type: "devientEnPlus"; forme: FormeEnPlus; target?: number; each?: boolean; sur?: "source" | "hote" | "event" | "arrives"; filter?: PermanentFilter; sauf?: "source"; player?: number; xDe?: Amount; marqueur?: string; siPas?: string; siEst?: string; duration?: "forever" | "untilYourNextTurn" }
+  /**
+   * Brique « devient une copie » (707.2, couche 1 ; lecture : `lecteurs/devient-copie.ts`, exécution : `spell-exec/devient-copie.ts`) : « [sujet] becomes a copy of
+   * [modele] [durée][, except …] » pour les formes que `becomeCopy` et `othersBecomeCopy` ne disent pas. `optional` : « you may have … become … ».
+   */
+  | { type: "devientCopie"; sujet: SujetCopie; modele: ModeleCopie; optional?: true; except?: CopyExcept; duration?: "forever" | "untilYourNextTurn" }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
   | { type: "changerDePlan" }
   /** Grave Sifter : « each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand » (101.4 : choix dans l'ordre du tour, retours ensemble). */
@@ -106,5 +111,10 @@ export interface ObjetsVote {
   label: string;
 }
 
+/** Ce qui devient la copie (`devientCopie`) : la source, l'objet de l'événement, le permanent enchanté ou équipé, une cible (`each` : et les suivantes), un groupe fixé à la résolution. */
+export type SujetCopie = "source" | "event" | "hote" | { cible: number; each?: true } | { groupe: PermanentFilter };
+/** Ce qui est copié (`devientCopie`) : pareil, un permanent choisi à la résolution (608.2d), une carte exilée avec la source, ou la carte que cette résolution vient d'exiler. */
+export type ModeleCopie = "source" | "event" | "hote" | "exileeAinsi" | { cible: number } | { choix: PermanentFilter; another?: true } | { exileeAvec: string[] };
+
 /** Ce que copient les jetons de `jetonsCopies`. */
-export type OrigineCopie = "event" | "self" | "attached" | "exiled" | "last" | "cible" | { each: PermanentFilter } | { choix: PermanentFilter; another?: true };
+export type OrigineCopie = "event" | "self" | "attached" | "exiled" | "last" | "cible" | /** Kambal : chaque objet de l'événement groupé. */ "lot" | /** « for each of them » : toutes les cibles à partir de ce rang. */ { cibles: number } | /** « for each creature card exiled this way ». */ { ainsi: "exile" | "graveyard"; type?: string } | { each: PermanentFilter; other?: true } | { choix: PermanentFilter; another?: true };

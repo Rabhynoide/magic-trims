@@ -28,6 +28,8 @@ import { payMana } from "./reducer-pile.js";
 import { addCounters, avecPoseur, copiable, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { cartesMaitriseEau, cartesPreuves, creaturesAFletrir, exigerChoixMaitriseEau, exilerPreuves, fletrir, manaGenerique } from "./reducer-mots-cles-cout.js";
+import { filtreCimetiereX } from "./effects-match.js";
+import { cartesLiees } from "./spell-exec/lancer-gratuit.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
 export function activateAbility(
@@ -112,6 +114,7 @@ export function activateAbility(
   let xPaid = xDonne ?? (/\{X\}/.test(cost.mana) ? 0 : objetsX);
   // « Remove all pain counters from ~ » : tous les marqueurs, sans choix ; leur nombre est le X de la capacité (« removed this way »).
   if (cost.removeCounter?.all) xPaid = Math.max(0, card.counters[cost.removeCounter.kind] ?? 0);
+  if (cost.xDe !== undefined) xPaid = cost.xDe === "exilee" ? Math.max(0, ...cartesLiees(g, card.instanceId).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, thresholdValue(g, cost.xDe, actor.id, card.instanceId));
   const loyaltyAbility = cost.loyalty !== undefined;
   const usedKey = loyaltyAbility ? -1 : index;
   const used = card.usedAbilities?.turn === g.turn.number ? card.usedAbilities.indices : [];
@@ -173,7 +176,7 @@ export function activateAbility(
   let toExile: CardInstance[] = [];
   if (cost.xMin !== undefined && xPaid < cost.xMin) throw new ActionError(`X ne peut pas être inférieur à ${cost.xMin}.`);
   if (cost.exileFromGraveyard) {
-    const { filter } = cost.exileFromGraveyard;
+    const filter = filtreCimetiereX(cost.exileFromGraveyard.filter, xPaid);
     const count = cost.exileFromGraveyard.countX ? xPaid : cost.exileFromGraveyard.count;
     const label = graveyardLabel(filter).replace(/^carte/, "cartes").replace(/ légendaire/, " légendaires");
     const spec = { label, graveyard: filter };

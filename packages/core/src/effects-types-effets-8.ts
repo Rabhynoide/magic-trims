@@ -121,7 +121,7 @@ export type EffectPart8 =
   | { type: "handToBottomDraw"; plus: number }
   /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
   | { type: "copyEach"; filter: PermanentFilter; /** « Those tokens gain haste » (durée : `duration`). */ haste?: boolean; /** Clone Legion : « each creature target player controls » : le n° de la cible joueur. */ of?: number }
-  | { type: "copyTarget"; target: number; /** « That token gains haste until end of turn ». */ gainsHaste?: boolean; /** Elminster's Simulacrum : « for each opponent, … a copy of up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean; except?: CopyExcept; /** Rite of Replication kické : « five of those tokens » ; « create X tokens that are copies of target … » : X. */ count?: Amount; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
+  | { type: "copyTarget"; target: number; /** Hazel, Krothuss : « If that token is a Squirrel, instead create two … » : un autre nombre si le modèle a l'un de ces sous-types. */ siSousType?: { sousTypes: string[]; nombre: number }; /** « That token gains haste until end of turn ». */ gainsHaste?: boolean; /** Elminster's Simulacrum : « for each opponent, … a copy of up to one target … » : toutes les cibles à partir de `target`. */ each?: boolean; except?: CopyExcept; /** Rite of Replication kické : « five of those tokens » ; « create X tokens that are copies of target … » : X. */ count?: Amount; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
   /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
   | { type: "copySelf"; haste?: boolean; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
@@ -376,7 +376,15 @@ export interface PermissionExil {
 export interface CastCopies {
   type: "castCopies";
   /** Les cartes copiées : exilées par l'effet précédent, exilées avec la source (Arcane Bombardment). */
-  from: "thisWay" | "exiledWith";
+  from: "thisWay" | "exiledWith" | /** Reversal of Fortune : « copy an instant or sorcery card in it » (la main que ce joueur vient de révéler). */ { mainDe: number };
+  /** Eye of the Storm : « that player copies … the player may cast the copy » (le joueur de l'événement). */
+  who?: "event";
+  /** Panoptic Mirror : « copy a card exiled with ~ » : une seule carte, au choix. */
+  une?: true;
+  /** Mnemonic Deluge : « copy that card three times ». */
+  nombre?: Amount;
+  /** « You may cast up to three of the copies ». */
+  max?: number;
   filter?: FiltreLancerGratuit;
   /** Blue Mage's Cane : « by paying {3} rather than paying its mana cost » (118.9). */
   altCost?: string;

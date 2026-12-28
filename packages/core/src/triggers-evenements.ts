@@ -148,6 +148,11 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
     if (etat?.kind === "count" || (etat?.kind === "not" && etat.cond.kind === "count")) return { on: "stateHolds", condition: etat };
   }
   if (/^you're dealt combat damage$/i.test(t)) return evt({ ev: "blessures", joueur: "you", combat: true, lot: "tout" });
+  // Eye of the Storm : « a player casts an instant or sorcery card » (les copies lancées ne sont pas des cartes).
+  if ((m = /^((?:a player|you|an opponent) casts? .+) card$/i.exec(t))) {
+    const sort = lire(`${m[1]!} spell`);
+    return sort?.on === "cast" ? { ...sort, carte: true } : null;
+  }
   if (/^a player kicks a spell$/i.test(t)) return lire("a player casts a kicked spell");
   // --- Attaques ---
   // Party Dude : une fois pour toute la déclaration (603.2c).
