@@ -681,6 +681,24 @@ export function choixHorsTour(): Scenario {
 }
 
 /** Table à cinq au milieu de la partie : chaque adversaire a cinq créatures et six terrains (différents : pas de pile), la place de chacun est comptée. */
+/** Cinq joueurs avec artefacts et terrains : la rangée du bas, les autres à gauche et les terrains à droite. */
+export function rangeeMixte(): Scenario {
+  let g = base(5);
+  for (const joueur of ["p1", "p2", "p3", "p4", "p5"]) {
+    g = act(g, joueur, { type: "draw", count: 11 });
+    for (let i = 0; i < 11; i++) {
+      const carte =
+        i < 2
+          ? { ...CARTES.ours, name: `Ours ${i}` }
+          : i < 5
+            ? fakeCard(`Relique ${i}`, { typeLine: "Artifact", oracleText: "" })
+            : fakeCard(`Forêt ${i}`, { typeLine: "Basic Land — Forest", manaCost: "", manaValue: 0, oracleText: "({T}: Add {G}.)" });
+      ({ g } = enJeu(g, joueur, carte));
+    }
+  }
+  return { game: g, ids: {} };
+}
+
 export function cinqJoueurs(): Scenario {
   let g = base(5);
   for (const joueur of ["p2", "p3", "p4", "p5"]) {

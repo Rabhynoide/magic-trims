@@ -693,6 +693,28 @@ button.puce:hover {
   border-top: 0;
   padding-top: 0;
 }
+/* Rangée du bas : artefacts, enchantements… à gauche, terrains à droite dans leur propre bloc. */
+.table .battlefield-row.bas {
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+.groupe-autres,
+.groupe-terrains {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.groupe-terrains {
+  justify-content: flex-end;
+  margin-left: auto;
+  padding: 4px 0 4px 8px;
+  border-left: 3px solid #7f9a6a;
+  border-radius: 6px;
+  background: rgb(127 154 106 / 0.14);
+}
 .table .card.vignette {
   width: var(--v-w);
   height: var(--v-h);
