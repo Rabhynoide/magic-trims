@@ -90,6 +90,8 @@ export type EffectPart9 =
       how: "look" | "reveal";
       /** « You may look at / reveal … » : le contrôleur choisit (`ifTop.pris`). */
       may?: true;
+      /** Planeswalker's Fury : « reveals a card at random from their hand » : des cartes de la main, tirées au hasard, à la place du dessus de la bibliothèque. */
+      mainAuHasard?: true;
       /** « reveal cards from the top … until you reveal a nonland permanent card » (`count` : combien en trouver) ; « that card » est la carte trouvée. */
       until?: FiltreCarte;
       /** Bloodline Shaman : « {T}: Choose a creature type. Reveal … » : une capacité le fait choisir à la résolution (un sort, en le lançant). */
@@ -165,9 +167,9 @@ export type EffectPart9 =
   | { type: "counterExiled"; kind: string; count: number }
   /**
    * Aisling Leprechaun : « that creature becomes green » (couche 5) : un groupe (`filter`), une cible, ou la source (`soi`). Tam : « becomes all colors » ;
-   * `auChoix` : « becomes the color of your choice », choisie à la résolution (608.2d).
+   * `auChoix` : « becomes the color of your choice » (« plusieurs » : « the color or colors of your choice »), choisie à la résolution (608.2d).
    */
-  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true; colors: string[] }
+  | { type: "changerCouleur"; filter?: PermanentFilter; target?: number; soi?: true; auChoix?: true | "plusieurs"; colors: string[] }
   /** Turf Wound, Living Breakthrough, Single Combat, Skullcrack : ce que ces joueurs ne peuvent pas faire, et combien de temps (`interdictions.ts`). `ownerOf` : le propriétaire de cette cible. */
   | { type: "interdire"; who: Who | { ownerOf: number }; quoi: Interdit[]; duree: DureeInterdiction }
   /** Domri, Insist (`prochain`), Autumn's Veil (`par` : ces couleurs seulement) : les sorts de ces catégories que le contrôleur lance ce tour ne peuvent pas être contrecarrés. */

@@ -45,7 +45,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
   abilitiesWithLayers(data, faceIndex, (card as VisibleCardView).layered).activated.forEach((ability, index) => {
     const mine =
       ability.zone === "battlefield"
-        ? card.zone === "battlefield" && (card.controllerId === view.viewerId || !!ability.anyPlayer)
+        ? (card.zone === "battlefield" && (card.controllerId === view.viewerId || !!ability.anyPlayer)) || (!!ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === view.viewerId)
         : (card.zone === ability.zone || (ability.commandZone && card.zone === "command")) && card.ownerId === view.viewerId;
     if (!mine) return;
     const effect = translateOracleLine(data, faceIndex, ability.text);

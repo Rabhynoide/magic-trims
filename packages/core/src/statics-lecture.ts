@@ -42,11 +42,17 @@ const CAST_STEP_PHRASES: [RegExp, string[], string][] = [
   [/^after combat$/i, ["main2", "end", "cleanup"], "après le combat"],
   [/^during an opponent's turn, before attackers are declared$/i, BEFORE_COMBAT_STEPS, "avant la déclaration des attaquants"],
   [/^during an opponent's turn after their upkeep step$/i, ["draw", "main1", "beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat", "main2", "end", "cleanup"], "après l'entretien"],
+  // Capacités activées (602.5b) : Dwarven Armory, Desert, Dwarven Sea Clan, Maddening Imp, Ebon Praetor.
+  [/^during any upkeep step$/i, ["upkeep"], "pendant une étape d'entretien"],
+  [/^during your upkeep$/i, ["upkeep"], "pendant ton entretien"],
+  [/^during the end of combat step$/i, ["endCombat"], "pendant l'étape de fin de combat"],
+  [/^before the end of combat step$/i, ["untap", "upkeep", "draw", "main1", "beginCombat", "declareAttackers", "declareBlockers", "combatDamage"], "avant l'étape de fin de combat"],
+  [/^before combat$/i, ["untap", "upkeep", "draw", "main1"], "avant le combat"],
 ];
 
 
-/** Le reste d'un « Cast ~ only … » : étapes, tour, condition (plusieurs morceaux reliés par « and only »). */
-function parseCastWhen(rest: string): StaticAbility | null {
+/** Le reste d'un « Cast ~ only … » ou « Activate only … » : étapes, tour, condition (plusieurs morceaux reliés par « and only »). */
+export function parseCastWhen(rest: string): StaticAbility | null {
   const out: { steps?: string[]; turn?: "you" | "opponent"; attacked?: boolean; when?: StaticCondition; labels: string[] } = { labels: [] };
   for (const raw of rest.split(/ and only /i)) {
     const part = raw.trim();
@@ -85,6 +91,9 @@ function parseCastWhen(rest: string): StaticAbility | null {
       if (on && target === onPart) {
         out.turn = /^your$/i.test(on[2]!) ? "you" : "opponent";
         out.labels.push(out.turn === "you" ? "pendant ton tour" : "au tour d'un adversaire");
+      } else if ((m = /^during (your|an opponent's) /i.exec(part))) {
+        // Festival, Siren's Call, Trade Caravan : l'étape d'un joueur donné, pas de n'importe quel tour.
+        out.turn = /^your$/i.test(m[1]!) ? "you" : "opponent";
       }
       ok = true;
       break;

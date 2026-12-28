@@ -248,8 +248,8 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
     filter = { ...autres, ids: origine ? Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && c.createdBy === origine).map((c) => c.instanceId) : [] };
   }
   if (filter.attacheA) {
-    const { attacheA: _a, ...autres } = filter;
-    const hote = source?.ability?.eventCardId;
+    const { attacheA, ...autres } = filter;
+    const hote = attacheA === "source" ? (source?.ability?.sourceId ?? source?.instanceId) : source?.ability?.eventCardId;
     filter = { ...autres, ids: hote ? Object.values(g.cards).filter((c) => c.attachedTo === hote && c.zone === "battlefield").map((c) => c.instanceId) : [] };
   }
   if (filter.saufHote) {

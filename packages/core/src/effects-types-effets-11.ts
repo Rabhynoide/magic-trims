@@ -36,4 +36,8 @@ export type EffectPart11 =
   /** Exquisite Archangel : « your life total becomes equal to your starting life total ». */
   | { type: "pvDeDepart" }
   /** Kill-Suit Cultist : « The next time damage would be dealt to target creature this turn, destroy that creature instead » (614.1a, une seule fois). */
-  | { type: "detruireAuLieuDesBlessures"; target: number };
+  | { type: "detruireAuLieuDesBlessures"; target: number }
+  /** Volrath's Dungeon : « Target player puts a card from their hand on top of their library » : ce joueur la choisit, sans la montrer (`count` : au plus ce qu'il a en main). */
+  | { type: "mainVersDessus"; who: Who; count: number }
+  /** Sundial of the Infinite, Time Stop : « End the turn » (724.1, `fin-du-tour.ts`) ; `siVoulu` : Obeka, le joueur actif décide. */
+  | { type: "finDuTour"; siVoulu?: true };

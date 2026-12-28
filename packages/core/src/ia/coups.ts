@@ -884,7 +884,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
   const mine = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => g.cards[id]!.controllerId === playerId);
   abilities.forEach((ability, index) => {
     if (ability.mana) return;
-    if (ability.zone === "battlefield" ? card.zone !== "battlefield" : card.zone !== ability.zone && !(ability.commandZone && card.zone === "command")) return;
+    if (ability.zone === "battlefield" ? card.zone !== "battlefield" && !(ability.aussiCimetiere && card.zone === "graveyard") : card.zone !== ability.zone && !(ability.commandZone && card.zone === "command")) return;
     const base: Activate = { type: "activateAbility", cardId: card.instanceId, index };
     // Un premier essai sans rien de plus : écarte vite une capacité hors timing ou déjà utilisée.
     const quick = tryAction(g, { actorId: ctx.actorId, action: base });

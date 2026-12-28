@@ -26,3 +26,9 @@ export const RE_SUFFIXE_QUI_CONTROLE = / (?:you control|your opponents control|a
 export const RE_CHANGELIN = /^(?:Changeling\b|[^\n"]+ is every creature type \(even if)/m;
 /** « … in addition to its other colors and types » (205.1b, 105.3). */
 export const RE_EN_PLUS = /\bin addition to (?:its|their|his|her) other (?:creature |land )?(?:colors and types|types|colors)\b/i;
+
+/**
+ * Une ligne d'éphémère ou de rituel qui est une capacité activée depuis la main ou le cimetière (Hammer of Bogardan, Magma Opus, Startled Awake), pas un
+ * effet du sort (112.3b, 113.6) : lue comme celle d'un permanent.
+ */
+export const RE_ACTIVEE_D_UN_SORT = /^(?:[A-Z][A-Za-z' ]+ — )?(?=[^":•(]*: )(?:[^":•(]*\b(?:Discard (?:this card|~)|Exile (?:this card|~) from your graveyard): |(?:\{|Sacrifice|Tap|Discard|Pay|Exile)[^":•(]*: (?:Return|Put) (?:this card|~) from your graveyard\b)/i;

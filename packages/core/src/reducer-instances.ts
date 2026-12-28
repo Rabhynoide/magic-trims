@@ -326,6 +326,10 @@ function noteEvenement(g: GameState, event: TriggerEvent): void {
   if (event.type === "scried") return noteFait(g, { k: "regard", p: event.playerId });
   if (event.type === "surveilled") return noteFait(g, { k: "surveille", p: event.playerId });
   if (event.type === "diceRolled") return noteFait(g, { k: "de", p: event.playerId, ...(event.amount !== undefined ? { genre: String(event.amount) } : {}) });
+  if (event.type === "countersRemoved" && event.zone === "battlefield") {
+    const porteur = g.cards[event.cardId];
+    return porteur ? noteFait(g, { k: "marqueurOte", p: porteur.controllerId, id: porteur.instanceId, genre: event.kind.toLowerCase() }) : undefined;
+  }
   if (event.type === "searched") return noteFait(g, { k: "cherche", p: event.playerId });
   // Summoning Trap : « a creature spell you cast this turn was countered by a spell or ability an opponent controlled ».
   if (event.type === "action" && event.action === "contre" && event.cardId && event.lanceur) {

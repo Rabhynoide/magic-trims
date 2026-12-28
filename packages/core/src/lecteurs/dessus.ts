@@ -26,7 +26,7 @@ type Prise = Extract<Effect, { type: "topTake" }>;
 
 /** Test bon marché avant la relecture : le texte regarde, révèle, meule ou exile des cartes de bibliothèque. */
 export function parleDuDessus(text: string): boolean {
-  return parleDeFouille(text) || /\b(?:from )?the top (?:card |\w+ cards |of )|\bcards from the top of\b|\bmills?\b/i.test(text);
+  return parleDeFouille(text) || /\bat random from their hand\b|\b(?:from )?the top (?:card |\w+ cards |of )|\bcards from the top of\b|\bmills?\b/i.test(text);
 }
 
 const NOMBRE = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|twenty|\\d+|X)";
@@ -379,6 +379,8 @@ function lireAutre(phrase: string, c: Lecture, etat: Etat): Effect[] | null {
   const extra = Object.keys(r).filter((k) => !["targets", "effects", "unknown"].includes(k));
   if (r.unknown.length > 0 || extra.length > 0) return null;
   let effects = r.effects;
+  // Planeswalker's Favor : « Target creature gets +X/+X …, where X is the revealed card's mana value » : la carte révélée, pas la créature ciblée.
+  if (parle && effects.length === 2 && effects[1]!.type === "pumpTarget" && JSON.stringify(effects[1]!.x?.amount) === '{"q":{"manaValueOf":0}}') effects = [effects[0]!, { ...effects[1]!, x: { ...effects[1]!.x!, amount: { q: { revealedDrawnMv: true } } } }];
   if (parle) {
     if (effects[0]?.type !== "revealTopToHand" || !JSON.stringify(effects).includes("revealedDrawnMv")) return null;
     effects = effects.slice(1);
@@ -511,6 +513,12 @@ function lireTete(s0: string, c: Lecture): boolean {
     result.effects.push(...lue);
     return true;
   };
+  // Planeswalker's Fury, Singe-Mind Ogre : « Target opponent reveals a card at random from their hand ».
+  if (sujet !== "you" && (m = /^reveals? a card at random from their hand(?:,? (?:and|then) (.+))?$/i.exec(s))) {
+    const w = biblio("their");
+    // « …, then loses life equal to that card's mana value » : le même joueur, sous-entendu.
+    return w !== null && pousser({ who: w, count: 1, how: "reveal", mainAuHasard: true }, m[1]?.replace(/^(?=loses |discards |gains )/i, "that player "));
+  }
   // « reveal cards from the top of your library until you reveal a creature card with … [, where X is …] ».
   if ((m = new RegExp(`^(reveals?) cards from the top of ${POSS} library until (?:you|they|that player) reveals? (an?|${NOMBRE}) (.+? cards?(?: (?:with|that|of) .+?)?)(?:, where X is (.+))?$`, "i").exec(s))) {
     const w = biblio(m[2]!);

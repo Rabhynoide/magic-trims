@@ -1191,7 +1191,7 @@ export type ConditionTour =
    * « a permanent you controlled left the battlefield this turn » (`part`, `vers` : la zone d'arrivée), « a card left your graveyard » (`cimetiere`),
    * « you sacrificed a Food » (`sacrifie`), « you put a counter on a creature » (`marqueur`)… `autre` : « another » (pas la source).
    */
-  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Le genre du marqueur, ou le résultat du dé. */ genre?: string; /** « on ~ » : la source elle-même. */ source?: true; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
+  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Le genre du marqueur, ou le résultat du dé. */ genre?: string; /** « on ~ » : la source elle-même. */ source?: true; /** Churning Reservoir : le permanent parti portait un marqueur de ce genre. */ avecMarqueur?: string; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
   /** « you've cast three or more instant and sorcery spells this turn », « you haven't cast a spell from your hand this turn », « an opponent cast a blue and/or black spell this turn ». */
   | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number; /** Ertai's Scorn : « an opponent cast two or more spells » : un seul adversaire doit atteindre le seuil. */ parJoueur?: true }
   /** Land Grant : « you have no land cards in hand » (sous un `not`) : une carte de ce type dans la main du contrôleur. */
@@ -1242,6 +1242,25 @@ export type ConditionEnPlus =
   /** Sting : « it's blocking or blocked by a Goblin or Orc ». */
   | { kind: "faceA"; face: string[] };
 
+/** Conditions de `conditions-activation.ts` : « Activate only if … » (602.5b). */
+export type ConditionActivation =
+  /** Arcum's Sleigh : « defending player controls a snow land » (802.2a) ; Groundling Pouncer : « an opponent controls a creature with flying » ; `aucun` : « controls no … ». */
+  | { kind: "autreControle"; qui: "defenseur" | "adversaire"; filtre: PermanentFilter; aucun?: true }
+  /** Blitzball : « an opponent was dealt combat damage by a legendary creature this turn ». */
+  | { kind: "blesseParLegendaire" }
+  /** Matzalantli : « four or more permanent types among cards in your graveyard » (110.4). */
+  | { kind: "typesPermanentsCimetiere"; min: number }
+  /** Nemesis Phoenix : « you're attacking two or more opponents ». */
+  | { kind: "adversairesAttaques"; min: number }
+  /** Sea Troll : « ~ blocked or was blocked by a blue creature this turn » (couleur au moment du blocage). */
+  | { kind: "aCroise"; couleur: string }
+  /** Cavernous Maw : « the number of other Caves you control plus the number of Cave cards in your graveyard is three or greater ». */
+  | { kind: "sousTypeEtCimetiere"; subtype: string; autre?: true; min: number }
+  /** Surge Engine : « ~ is blue », « ~ doesn't have defender » (capacités activées seulement). */
+  | { kind: "soi"; filtre: PermanentFilter }
+  /** Rocket Launcher : « you've controlled ~ continuously since the beginning of your most recent turn ». */
+  | { kind: "controleContinu" };
+
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
  * `min` / `max` : bornes (incluses) du nombre compté ; `player` : « you have 30 or more life », « an opponent has no cards in hand »
@@ -1250,6 +1269,7 @@ export type ConditionEnPlus =
 export type StaticCondition =
   | ConditionTour
   | ConditionEnPlus
+  | ConditionActivation
   /** « you don't control another Dinosaur », « no Zombies are on the battlefield » : la condition niée. */
   | { kind: "not"; cond: StaticCondition }
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }

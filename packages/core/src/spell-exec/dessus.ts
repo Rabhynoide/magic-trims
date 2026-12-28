@@ -200,7 +200,12 @@ export function applyDessusEffect(c: EffectContext, effect: Effect): boolean {
       for (const p of joueurs) {
         const n = Math.max(0, amountOf(effect.count, p));
         let vues: CardInstanceId[];
-        if (effect.until) {
+        if (effect.mainAuHasard) {
+          const ordre = [...p.zones.hand];
+          g.rngState = shuffleInPlace(ordre, g.rngState);
+          vues = ordre.slice(0, n);
+          state.top.zone = "hand";
+        } else if (effect.until) {
           vues = [];
           const trouvees: CardInstanceId[] = [];
           for (const id of n > 0 ? p.zones.library : []) {

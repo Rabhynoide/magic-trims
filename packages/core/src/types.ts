@@ -66,7 +66,7 @@ export interface CardData {
 /** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
 export interface FaitDuTour {
   /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
-  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque" | "regard" | "surveille" | "de";
+  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque" | "regard" | "surveille" | "de" | "marqueurOte";
   /** Le joueur : contrôleur du permanent, propriétaire de la carte, ou auteur de l'action. */
   p?: PlayerId;
   prop?: PlayerId;
@@ -88,6 +88,8 @@ export interface FaitDuTour {
   /** Blocage (`bloque`) : `id` est le bloqueur, `face` l'attaquant bloqué, `combat` le numéro du combat dans le tour. */
   face?: FaitDuTour;
   combat?: number;
+  /** Les genres de marqueurs que portait le permanent parti (`part`). */
+  marqueurs?: string[];
   /** Nombre de faits identiques (1 si absent). */
   n?: number;
 }
@@ -1059,7 +1061,7 @@ export interface PlayerState {
   /** Temple of Power : blessures non liées au combat infligées ce tour par les sources de chaque couleur que contrôlait ce joueur (« red sources you controlled dealt 4 or more noncombat damage this turn »). */
   noncombatDamageByColor?: { turn: number; byColor: Record<string, number> };
   /** Admiral Beckett Brass : les sources qui lui ont infligé des blessures de combat ce tour, chacune une fois, avec ses types de créature à ce moment-là (« * » : changelin). */
-  combatDamagedBy?: { turn: number; sources: { id: CardInstanceId; subtypes: string[] }[] };
+  combatDamagedBy?: { turn: number; sources: { id: CardInstanceId; subtypes: string[]; /** La source était légendaire en infligeant ces blessures. */ legendaire?: true }[] };
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
   /** The Pieces Are Coming Together : réductions de coût de ce joueur jusqu'à la fin du tour (`costReductionTurn`). */
@@ -1396,6 +1398,8 @@ export interface GameState {
   /** Incrémenté à chaque action appliquée. */
   version: number;
   settings: GameSettings;
+  /** 724.1 : un effet vient de terminer le tour ; la pile est exilée et on passe au nettoyage dès que sa résolution est finie (`fin-du-tour.ts`). */
+  finDuTour?: true;
   /** Ordre du tour. */
   turnOrder: PlayerId[];
   players: Record<PlayerId, PlayerState>;

@@ -1374,7 +1374,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "returnSelfToBattlefield": {
-      if (!self || self.zone !== "graveyard") break;
+      if (!self || self.zone !== (effect.depuisExil ? "exile" : "graveyard")) break;
       const name = cardName(g, self);
       const faceDown = effect.faceChoice && !!ability?.faceDown;
       if (effect.transformed) {
@@ -1395,7 +1395,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const defender = attackDefender(g, undefined, back.controllerId, cardName(g, back));
         if (defender) g.combat.attackers[back.instanceId] = defender;
       }
-      log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient du cimetière sur le champ de bataille.`);
+      log(g, null, faceDown ? `${g.players[self.ownerId]!.name} remet une carte face cachée sur le champ de bataille (elle revient du cimetière).` : `${name} revient ${effect.depuisExil ? "d'exil" : "du cimetière"} sur le champ de bataille.`);
       if (back.zone === "battlefield") {
         noteObject(back.instanceId);
         if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [back.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });

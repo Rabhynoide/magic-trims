@@ -60,6 +60,9 @@ export function splitPropositions(s: string): string[] | null {
   const twoDest = new RegExp(`^put (${KIND}(?: and ${KIND})*) on (that creature|it|~) and (${KIND}(?: and ${KIND})*) on (that creature|it|~)$`, "i").exec(text);
   const oneDest = new RegExp(`^put (${KIND}(?: and ${KIND})+) on (${DEST})$`, "i").exec(text);
   const kindsOf = (list: string) => list.split(new RegExp(` and (?=${KIND})`, "i"));
+  // Qarsi Revenant, Scavenged Brawler : « a flying counter, a deathtouch counter, and a lifelink counter on target creature ».
+  const liste = new RegExp(`^put (${KIND}(?:, ${KIND})+,? and ${KIND}) on (${DEST})$`, "i").exec(text);
+  if (liste) return liste[1]!.split(/,? and |, /i).map((k, i) => `Put ${k} on ${i === 0 ? liste[2]! : /^(?:another )?target /i.test(liste[2]!) ? "it" : liste[2]!}.`);
   if (twoDest) return [...kindsOf(twoDest[1]!).map((k) => `Put ${k} on ${twoDest[2]!}.`), ...kindsOf(twoDest[3]!).map((k) => `Put ${k} on ${twoDest[4]!}.`)];
   if (oneDest) return kindsOf(oneDest[1]!).map((k, i) => `Put ${k} on ${i === 0 ? oneDest[2]! : /^(?:another )?target /i.test(oneDest[2]!) ? "it" : oneDest[2]!}.`);
   // Gogo, Mysterious Mime : « ~ and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able » : la même

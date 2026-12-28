@@ -221,9 +221,11 @@ export function enterStep(g: GameState, step: TurnStep): void {
     }
     delete g.endOfCombatDestroy;
   }
-  if (step === "main2" || step === "end" || step === "beginCombat") endCombatEffects(g);
+  // Le nettoyage suit directement le combat quand un effet a terminé le tour (724.1d).
+  const combatFini = step === "main2" || step === "end" || step === "beginCombat" || step === "cleanup";
+  if (combatFini) endCombatEffects(g);
   // « this combat » (Ria Ivor, Suppressor Skyguard) : ces préventions finissent avec la phase de combat.
-  if ((step === "main2" || step === "end" || step === "beginCombat") && g.damagePreventions?.some((p) => p.untilEndOfCombat)) {
+  if (combatFini && g.damagePreventions?.some((p) => p.untilEndOfCombat)) {
     g.damagePreventions = g.damagePreventions.filter((p) => !p.untilEndOfCombat);
     if (g.damagePreventions.length === 0) delete g.damagePreventions;
   }

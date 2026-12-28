@@ -204,7 +204,18 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const liste = effect.filter ? allMatching(effect.filter) : une && (une.zone === "battlefield" || une.zone === "stack") ? [une] : [];
       if (liste.length === 0) break;
       const noms: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
-      const colors = effect.auChoix ? [askReplacementChoice(caster.id, `${sourceName} : quelle couleur ?`, Object.keys(noms).map((k) => ({ id: k, label: noms[k]! })), "W")] : effect.colors;
+      const choisirCouleurs = (): string[] => {
+        // « The color or colors of your choice » : une couleur au moins, puis d'autres ou aucune.
+        const prises: string[] = [];
+        for (;;) {
+          const reste = Object.keys(noms).filter((k) => !prises.includes(k));
+          if (reste.length === 0) return prises;
+          const pris = askReplacementChoice(caster.id, `${sourceName} : ${prises.length === 0 ? "quelle couleur" : `${prises.map((k) => noms[k]).join(" et ")}, et quelle autre couleur`} ?`, [...reste.map((k) => ({ id: k, label: noms[k]! })), ...(prises.length > 0 ? [{ id: "fin", label: "Aucune autre" }] : [])], prises.length > 0 ? "fin" : "W");
+          if (pris === "fin") return prises;
+          prises.push(pris);
+        }
+      };
+      const colors = effect.auChoix === "plusieurs" ? choisirCouleurs() : effect.auChoix ? [askReplacementChoice(caster.id, `${sourceName} : quelle couleur ?`, Object.keys(noms).map((k) => ({ id: k, label: noms[k]! })), "W")] : effect.colors;
       addContinuousEffect(g, { layer: 5, duration: { type: effect.duration === "forever" ? "forever" : "endOfTurn" }, affected: liste.map((c) => c.instanceId), mod: { kind: "setColors", colors } });
       log(g, null, `${liste.map((c) => cardName(g, c)).join(", ")} : ${colors.length === 5 ? "toutes les couleurs" : colors.length === 0 ? "incolore" : colors.map((k) => noms[k] ?? k).join(" et ")}${effect.duration === "forever" ? "" : " jusqu'à la fin du tour"}.`);
       break;
@@ -454,6 +465,15 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       break;
     }
     case "saddled":
+      if (effect.target !== undefined) {
+        // 702.171b : la désignation est donnée par un effet, sans créature engagée.
+        const c = card(effect.target);
+        if (c?.zone !== "battlefield" || c.saddled) break;
+        log(g, null, `${cardName(g, c)} est sellé jusqu'à la fin du tour.`);
+        emit(g, { type: "action", action: "selle", playerId: c.controllerId, cardId: c.instanceId, premier: true });
+        editCardOf(g, c).saddled = true;
+        break;
+      }
       if (self?.zone === "battlefield") {
         if (!self.saddled) log(g, null, `${cardName(g, self)} est sellé jusqu'à la fin du tour.`);
         // Fortune, Rambling Possum : « becomes saddled for the first time each turn » (la désignation cesse à la fin du tour, 702.171b).

@@ -527,6 +527,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = enQuestion[2] ? null : parsePermanentFilter(enQuestion[1]);
     return inner && { ...inner, attacheA: "event" };
   }
+  // Ice Cream Kitty : « another creature or token ».
+  if (/^creature or token$/i.test(text.trim())) return { types: [], notTypes: [], anyOf: [{ types: ["creature"], notTypes: [] }, { types: [], notTypes: [], token: true }] };
   // « the chosen creatures », réécrit par `lecteurs/permanents-choisis.ts`.
   if (/^chosen (?:creature|permanent)s in question$/i.test(text.trim())) return { types: /^chosen c/i.test(text.trim()) ? ["creature"] : [], notTypes: [], objets: ["choisis"] };
   // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
@@ -823,6 +825,13 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     }
   }
   return null;
+}
+
+/** Hakim, Loreweaver ; Faunsbane Troll : « Auras attached to ~ », les objets attachés à la source (un décompte se lit autrement : `kind: "attached"`). */
+export function filtreAttacheASource(texte: string): PermanentFilter | null {
+  const m = /^(.+) attached to ~$/i.exec(texte.trim());
+  const filter = m && parsePermanentFilter(m[1]!);
+  return filter && !filter.anyOf ? { ...filter, attacheA: "source" } : null;
 }
 
 /** « creature », « artifact or land »… ; `null` si le texte n'est pas compris. */
