@@ -16,6 +16,7 @@ import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubty
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import { countValue, partagentUnType, typesDeCreature } from "./statics-comptage.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import { lireCouts } from "./lecteurs/a-moins-que.js";
 import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
 
 export function parseSpellFilter(text: string): SpellFilter | null {
@@ -405,6 +406,8 @@ export function matchesCardInHand(g: GameState, card: CardInstance, filter: Perm
     const lands = g.players[casterId]!.zones.battlefield.filter((id) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")).length;
     if (d.manaValue > lands) return false;
   }
+  // Steamcore Scholar : « a creature card with flying » : le texte imprimé, sans le rappel.
+  if (filter.withKeyword && !new RegExp(`(?:^|\\n|, )${filter.withKeyword}\\b`, "i").test((face?.oracleText ?? d.oracleText ?? "").replace(/\([^)]*\)/g, ""))) return false;
   return permanentMatches(
     {
       typeLine,
@@ -645,6 +648,10 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.loyalty && !card.ability.loyalty) && !(spec.stackAbility.youControl && card.controllerId !== casterId) && (!spec.stackAbility.sourceTypes || spec.stackAbility.sourceTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(stackSourceTypeLine(g, card.ability!))));
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
+    if (spec.spell.avecX) {
+      const d = g.cardData[card.cardId];
+      if (!/\{X\}/i.test(d?.faces?.[card.faceIndex]?.manaCost ?? d?.manaCost ?? "")) return false;
+    }
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
     if (spec.spell.pasLance && !card.spellCopy) return false;
     if (spec.spell.fromGraveyard && !card.castFromGraveyard) return false;
@@ -977,7 +984,7 @@ export function resolveAmount(
   return a;
 }
 
-installFilterHooks({ parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus, nonManaActivated: (g, card) => abilitiesOfCard(g, card).activated.some((a) => !a.mana && a.zone === "battlefield") });
+installFilterHooks({ lireCouts: (text) => lireCouts(text, undefined, -1), parseSpell: (text) => parseSpellEffects(text, "~"), parse: parsePermanentFilter, match: matchesPermanent, parseExcept: parseCopyExcept, parseExtraCost: parseAdditionalCost, formeEnPlus: lireFormeEnPlus, nonManaActivated: (g, card) => abilitiesOfCard(g, card).activated.some((a) => !a.mana && a.zone === "battlefield") });
 
 /** 107.1a : la moitié d'un nombre, arrondie comme le texte le dit (sans arrondi demandé : le nombre lui-même). */
 export function halve(n: number, half: "down" | "up" | undefined): number {

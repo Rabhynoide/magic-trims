@@ -198,6 +198,7 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  { id: "contrer-sort-ou-capacite", example: "Counter target spell or ability.", from: /^counter target spell or ability(?=\.?$)/i, to: "Counter target spell, activated ability, or triggered ability" },
   // Llanowar Greenwidow : « It gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." » = le remplacement de l'éternisation.
   { id: "gagne-exil-au-depart", example: "Return this card from your graveyard to the battlefield tapped. It gains \"If this permanent would leave the battlefield, exile it instead of putting it anywhere else.\"", from: /^it gains "if (?:this permanent|~|it) would leave the battlefield, exile it instead of putting it anywhere else\.?"$/i, to: "If it would leave the battlefield, exile it instead of putting it anywhere else." },
   // Psionic Ritual, Renegade Bull : « Exile target … card from … and copy it. » = deux phrases ; Shiko : « Copy it, then you may cast the copy » ; Mizzix's Mastery : « For each card exiled this way, copy it, and you may cast the copy ».

@@ -322,6 +322,28 @@ export interface ResolutionCost {
   /** Ugin's Binding : « you may exile this card from your graveyard. When you do, … » : la source elle-même, depuis le cimetière. */
   exileSelfFromGraveyard?: boolean;
   discard?: { count: number; type?: string; subtype?: string; filter?: PermanentFilter };
+  // --- Coûts des phrases « … unless … » (`lecteurs/a-moins-que.ts`, 118.12a) ---
+  /** Extravagant Spirit : « {1} for each card in your hand » : ce mana autant de fois que la quantité, lue au paiement, en plus de `mana` ; `{X}, where X is …` : `symbole` {1}. */
+  manaPar?: { quantite: Amount; symbole: string };
+  /** Pendrell Flux : « unless you pay its mana cost » : la source ou l'objet de l'événement ; sans coût de mana, impossible à payer (118.6). */
+  manaDe?: "source" | "event";
+  /** Molten Influence : « unless its controller has ~ deal 4 damage to them » : la source blesse celui qui paie. */
+  blessures?: Amount;
+  /** Tragic Lesson, Bull Elephant : « return two Forests you control to their owner's hand » ; Wormfang Drake : « exile a creature you control other than ~ ». */
+  permanentsVers?: { filter: PermanentFilter; count: number; another?: boolean; vers: "hand" | "exile" };
+  /** Harvest Wurm : « return a basic land card from your graveyard to your hand » ; Anurid Scavenger : « put a card from your graveyard on the bottom of your library ». */
+  cimetiereVers?: { filter: GraveyardFilter; vers: "hand" | "libraryBottom" };
+  /** Grip of Amnesia : « exiles all cards from their graveyard » ; Perplex : « discards their hand » (payable même sans carte). */
+  exilerCimetiere?: true;
+  defausserMain?: true;
+  /** Tainted Specter : « put a card from their hand on top of their library ». */
+  mainSurBibliotheque?: true;
+  /** Enchanter's Bane : « unless that player sacrifices it » : la cible (son numéro), le permanent enchanté (`hote`) ou la source, si celui qui paie le contrôle. */
+  /** « another creature » dit d'un autre objet que la source : la créature enchantée (Unnatural Hunger) ou la cible (Torment of Venom). */
+  sacrifierAutreQue?: number | "hote";
+  sacrifierObjet?: number | "hote" | "source";
+  /** Phyrexian Dreadnought : « sacrifice any number of creatures with total power 12 or greater ». */
+  sacrifierForce?: { filter: PermanentFilter; min: number };
   /** Marqueurs retirés de la source (« remove two oil counters from it »). */
   removeCounter?: { kind: string; count: number };
   /** Sanctuary Warden : « you may remove a counter from a creature or planeswalker you control » : un marqueur de la sorte au choix, sur un permanent du filtre. */

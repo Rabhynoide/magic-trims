@@ -3,6 +3,7 @@ import { type DamageRedirectSpec } from "./damage-redirect.js";
 import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
 import type { CopyExcept, Effect, PermanentFilter } from "./effects-types.js";
+import type { ResolutionCost } from "./effects-types-cibles.js";
 import type { FormeEnPlus } from "./forme-en-plus.js";
 import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { ManaSpentCond } from "./effects-types-condition.js";
@@ -18,7 +19,7 @@ export const CANT_ATTACK_YOU_ANY = 1_000_000;
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
  */
-export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; formeEnPlus?: (text: string, libre?: boolean) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean; /** Tsabo's Web : le permanent a une capacité activée qui n'est pas de mana. */ nonManaActivated?: (g: GameState, card: CardInstance) => boolean } = {};
+export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; /** « unless you sacrifice a land » : les coûts sans mana d'une phrase « unless », alternatives comprises. */ lireCouts?: (text: string) => ResolutionCost[] | null; formeEnPlus?: (text: string, libre?: boolean) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean; /** Tsabo's Web : le permanent a une capacité activée qui n'est pas de mana. */ nonManaActivated?: (g: GameState, card: CardInstance) => boolean } = {};
 
 export function installFilterHooks(hooks: typeof filterHooks): void {
   Object.assign(filterHooks, hooks);
@@ -297,7 +298,7 @@ export type StaticAbility =
    * « ~ can't attack unless defending player controls an Island » / « … if defending player controls an untapped land » (508.1c) :
    * `unless` : permis seulement si le joueur défenseur contrôle un tel permanent ; sinon : interdit si c'est le cas.
    */
-  | { kind: "attackDefender"; filter: PermFilter; unless: boolean }
+  | { kind: "attackDefender"; filter: PermFilter; /** « an enchantment or an enchanted permanent » : l'un ou l'autre. */ ou?: PermFilter; unless: boolean }
   /**
    * Chained Throatseeker : « ~ can't attack unless defending player is poisoned » ; Crown-Hunter Hireling : « … is the monarch » ;
    * Vantress Gargoyle : « … has seven or more cards in their graveyard » (508.1c : permis seulement si l'état du joueur défenseur tient).
@@ -566,7 +567,12 @@ export type StaticAbility =
    * taxe payée à la déclaration (508.1h, 509.1d). `on` : la créature elle-même ou la créature enchantée ; `per` : une fois par marqueur +1/+1 sur la créature,
    * ou par carte dans la main du contrôleur de la source.
    */
-  | { kind: "combatTax"; on: "self" | "enchanted"; attack?: boolean; block?: boolean; amount: number; per?: "plusCounters" | "hand" }
+  /**
+   * `parCompte` : « {1} for each Cleric on the battlefield » (Whipgrass Entangler) ; `cout` : un coût sans mana (« unless you sacrifice a land », Exalted Dragon ;
+   * « return an enchantment you control », Floodtide Serpent) ; `on: "all"` avec `filter` : Reclamation, « Black creatures can't attack unless their controller sacrifices a land … for each » ;
+   * `contre` : Hipparion, « can't block creatures with power 3 or greater unless you pay {1} » ; `on: "bloquerHote"` : Awesome Presence, ce que paie chaque bloqueur de la créature enchantée.
+   */
+  | { kind: "combatTax"; on: "self" | "enchanted" | "all" | "bloquerHote"; attack?: boolean; block?: boolean; amount: number; per?: "plusCounters" | "hand"; parCompte?: CountSpec; cout?: ResolutionCost; filter?: PermFilter; contre?: PermFilter }
   /** Voice of Victory : « Your opponents can't cast spells during your turn. » (le tour du contrôleur de la source). */
   /** Grand Abolisher : « During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments » (`abilitiesOf` : ces types de permanent, mana comprises). */
   | { kind: "opponentsCantCastOnYourTurn"; abilitiesOf?: string[]; /** Conqueror's Flail : « As long as ~ is attached to a creature, … ». */ when?: StaticCondition }
@@ -1190,7 +1196,7 @@ export type StaticCondition =
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */
   | { kind: "any"; conds: StaticCondition[] }
-  | { kind: "self"; state: /** Tribut (702.104b). */ "tributPaye" | /** Karakyk Guardian : « it hasn't dealt damage yet » (depuis son arrivée). */ "noDamageDealtYet" | /** 509.1h : « if ~ is blocked » (Cinder Crawler) ; bloqueuse (Guildsworn Prowler, sa dernière information connue) ; bloquée ou bloqueuse pendant ce tour (Fyndhorn Druid, Inferno Hellion). */ /** Tombstone Stairwell : « if this enchantment is on the battlefield » (la source y est encore à la résolution, 603.4). */ "onBattlefield" | /** The Soul Stone : « ∞ — … » (702.186b) : la source est exploitée (701.64). */ "harnessed" | "blocked" | "blocking" | "blockedThisTurn" | "didBlockThisTurn" | "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | /** Moonrager's Slash : « it's night » / « it's day » (702.145). */ "night" | "day" | /** Closing Statement : « during your end step ». */ "yourEndStep" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Dose of Dawnglow. */ "notYourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
+  | { kind: "self"; state: /** Erg Raiders : « it came under your control this turn » (302.6). */ "controleCeTour" | /** Tribut (702.104b). */ "tributPaye" | /** Karakyk Guardian : « it hasn't dealt damage yet » (depuis son arrivée). */ "noDamageDealtYet" | /** 509.1h : « if ~ is blocked » (Cinder Crawler) ; bloqueuse (Guildsworn Prowler, sa dernière information connue) ; bloquée ou bloqueuse pendant ce tour (Fyndhorn Druid, Inferno Hellion). */ /** Tombstone Stairwell : « if this enchantment is on the battlefield » (la source y est encore à la résolution, 603.4). */ "onBattlefield" | /** The Soul Stone : « ∞ — … » (702.186b) : la source est exploitée (701.64). */ "harnessed" | "blocked" | "blocking" | "blockedThisTurn" | "didBlockThisTurn" | "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | /** Moonrager's Slash : « it's night » / « it's day » (702.145). */ "night" | "day" | /** Closing Statement : « during your end step ». */ "yourEndStep" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Dose of Dawnglow. */ "notYourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number; /** Sab-Sunen : nombre total de marqueurs (`counter: "*"`) impair ou pair. */ parity?: "odd" | "even" }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */

@@ -92,6 +92,11 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
     const relu = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
     if (relu.unknown.length === 0 && relu.effects[0]?.type === "mayPayCost") return { effects: relu, optional: false };
   }
+  // Brique « … unless … » (lecteurs/a-moins-que.ts) : coût proposé pendant la résolution, ou condition niée.
+  if ((!lu || lu.effects.unknown.length > 0) && /\bunless\b/i.test(text)) {
+    const relu = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
+    if (relu.unknown.length === 0 && relu.effects.length > 0) return { effects: relu, optional: false };
+  }
   const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook" || e.type === "topSearch");
   if (lu && lu.effects.unknown.length === 0 && !brique) return lu;
   const relu = corpsDessus(text);

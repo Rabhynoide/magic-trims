@@ -119,6 +119,7 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   const effect = effects[at]!;
   if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) return false;
   if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) return false;
+  if (effect.ifJoueur && !(c.eventPlayer && staticConditionHolds(g, effect.ifJoueur, { ...(source.ability ? (g.cards[source.ability.sourceId] ?? source) : source), controllerId: c.eventPlayer.id }))) return false;
   if (effect.ifEventPower !== undefined) {
     const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
     if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) return false;

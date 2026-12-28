@@ -7,6 +7,7 @@ import { staticConditionHolds } from "./statics-conditions.js";
 import { spellClassMatches } from "./statics-filtres.js";
 import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
 import { cantAfterDoing } from "./statics-divers.js";
+import type { ResolutionCost } from "./effects-types-cibles.js";
 
 export function handTypeLine(g: GameState, id: string): string {
   const data = g.cardData[g.cards[id]!.cardId];
@@ -443,18 +444,29 @@ setCannotLoseHook(cantLoseGame);
  * « ~ can't attack (or block) unless you pay … », « Enchanted creature can't attack unless its controller pays … » (508.1h, 509.1d) : la taxe qui pèse sur cette
  * créature (la sienne et celles de ses Auras), payée à la déclaration par son contrôleur.
  */
-export function combatTaxOn(g: GameState, card: CardInstance, what: "attack" | "block"): { generic: number } {
+export function combatTaxOn(g: GameState, card: CardInstance, what: "attack" | "block", bloquees: CardInstance[] = []): { generic: number; couts: ResolutionCost[] } {
   let generic = 0;
-  const lire = (source: CardInstance, on: "self" | "enchanted") => {
+  const couts: ResolutionCost[] = [];
+  const lire = (source: CardInstance, on: "self" | "enchanted" | "all" | "bloquerHote") => {
     for (const s of staticsOfKind(g, source, "combatTax")) {
       if (s.kind !== "combatTax" || s.on !== on || !s[what]) continue;
-      const n = s.per === "plusCounters" ? (card.counters["+1/+1"] ?? 0) : s.per === "hand" ? (g.players[source.controllerId]?.zones.hand.length ?? 0) : 1;
+      if (s.filter && !matchesFilter(g, card, { ...s.filter, whose: "all" }, source)) continue;
+      if (s.contre && !bloquees.some((a) => matchesFilter(g, a, { ...s.contre!, whose: "all" }, source))) continue;
+      if (s.cout) {
+        couts.push(s.cout);
+        continue;
+      }
+      const n = s.parCompte ? countValue(g, s.parCompte, source) : s.per === "plusCounters" ? (card.counters["+1/+1"] ?? 0) : s.per === "hand" ? (g.players[source.controllerId]?.zones.hand.length ?? 0) : 1;
       generic += s.amount * n;
     }
   };
   lire(card, "self");
-  for (const other of battlefield(g)) if (other.attachedTo === card.instanceId) lire(other, "enchanted");
-  return { generic };
+  for (const other of battlefield(g)) {
+    if (other.attachedTo === card.instanceId) lire(other, "enchanted");
+    lire(other, "all");
+    if (bloquees.some((a) => a.instanceId === other.attachedTo)) lire(other, "bloquerHote");
+  }
+  return { generic, couts };
 }
 
 

@@ -553,6 +553,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const manaSpent = conditionManaDepense(m[3]!.replace(/ it$/, " ~"));
     if (manaSpent && !manaSpent.of && !manaSpent.not) return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, manaSpent: { ...manaSpent, not: true } };
   }
+  // Hotheaded Giant : « ~ enters with two -1/-1 counters on it unless you've cast another red spell this turn ».
+  if ((m = /^~ enters with (a|an|one|two|three|four|five) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it unless (.+)$/i.exec(l))) {
+    const cond = parseStaticCondition(m[3]!);
+    if (cond) return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!, when: { kind: "not", cond } };
+  }
   // Raid (Cruel Administrator) : « ~ enters with a +1/+1 counter on it if you attacked this turn. » ; autres conditions d'état lues de même.
   if ((m = /^~ enters with (a|an|one|two|three|four|five|\d+) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it if (.+)$/i.exec(l)) && !/^you cast it from your hand$/i.test(m[3]!)) {
     const when = parseStaticCondition(m[3]!);
@@ -656,6 +661,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^~ doesn't untap during your untap step if (.+)$/i.exec(l))) {
     const when = parseStaticCondition(m[1]!);
     if (when) return { kind: "doesntUntap", when };
+  }
+  // Bombur : « ~ doesn't untap during your untap step unless you have an enduring story ».
+  if ((m = /^~ doesn't untap during your untap step unless (.+)$/i.exec(l))) {
+    const cond = parseStaticCondition(m[1]!);
+    if (cond) return { kind: "doesntUntap", when: { kind: "not", cond } };
   }
   if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step$/i.test(l)) {
     return { kind: "doesntUntap", attached: true };
@@ -872,6 +882,30 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       ...(m[5] ? { per: /counter/i.test(m[5]) ? ("plusCounters" as const) : ("hand" as const) } : {}),
     };
   }
+  // Whipgrass Entangler : « … unless its controller pays {1} for each Cleric on the battlefield ».
+  if ((m = /^(~|this creature|enchanted creature) can't (attack|block)(?: or (attack|block))? unless (?:you|its controller) pays? \{(\d+)\} for each (.+)$/i.exec(l))) {
+    const parCompte = parseCount(m[5]!);
+    const what = [m[2]!, m[3] ?? ""].map((w) => w.toLowerCase());
+    if (parCompte) return { kind: "combatTax", on: /^enchanted/i.test(m[1]!) ? "enchanted" : "self", ...(what.includes("attack") ? { attack: true } : {}), ...(what.includes("block") ? { block: true } : {}), amount: parseInt(m[4]!, 10), parCompte };
+  }
+  // Exalted Dragon, Floodtide Serpent : « ~ can't attack unless you sacrifice a land / return an enchantment you control to its owner's hand » (508.1h : un coût, payé à la déclaration).
+  if ((m = /^~ can't (attack|block) unless you ((?:sacrifice|return|exile) .+)$/i.exec(l))) {
+    const couts = filterHooks.lireCouts?.(m[2]!);
+    if (couts?.length === 1) return { kind: "combatTax", on: "self", [m[1]!.toLowerCase()]: true, amount: 0, cout: couts[0]! } as StaticAbility;
+  }
+  // Reclamation, Flooded Woodlands : « Black creatures can't attack unless their controller sacrifices a land of their choice for each black creature they control that's attacking. »
+  if ((m = /^((?:white|blue|black|red|green) creatures) can't attack unless their controller (sacrifices an? .+? of their choice) for each (?:white|blue|black|red|green) creature they control that's attacking$/i.exec(l))) {
+    const filter = parsePermanentSubject(`all ${m[1]!}`);
+    const couts = filterHooks.lireCouts?.(m[2]!);
+    if (filter && couts?.length === 1) return { kind: "combatTax", on: "all", attack: true, amount: 0, cout: couts[0]!, filter };
+  }
+  // Hipparion : « ~ can't block creatures with power 3 or greater unless you pay {1} ».
+  if ((m = /^~ can't block (creatures with power \d+ or greater) unless you pay \{(\d+)\}$/i.exec(l))) {
+    const contre = parsePermanentSubject(`all ${m[1]!}`);
+    if (contre) return { kind: "combatTax", on: "self", block: true, amount: parseInt(m[2]!, 10), contre };
+  }
+  // Awesome Presence : « Enchanted creature can't be blocked unless defending player pays {3} for each creature they control that's blocking it. »
+  if ((m = /^enchanted creature can't be blocked unless defending player pays \{(\d+)\} for each creature they control that's blocking it$/i.exec(l))) return { kind: "combatTax", on: "bloquerHote", block: true, amount: parseInt(m[1]!, 10) };
   // Elephant Grass : « Black creatures can't attack you. »
   if ((m = /^((?:non)?(?:white|blue|black|red|green) creatures) can't attack you$/i.exec(l))) {
     const filter = parsePermanentSubject(`all ${m[1]!}`);
@@ -1456,6 +1490,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^~ can't attack (unless|if) defending player controls an? ([a-z]+) with ([a-z ]+)$/i.exec(l))) {
     const f = parsePermanentSubject(`${m[2]!}s you control with ${m[3]!}`);
     if (f && f.withKeyword) return { kind: "attackDefender", filter: { ...f, whose: "all" }, unless: m[1]!.toLowerCase() === "unless" };
+  }
+  // Godhunter Octopus : « … controls an enchantment or an enchanted permanent ».
+  if ((m = /^~ can't attack unless defending player controls an? ([a-z ]+) or an? ([a-z ]+)$/i.exec(l))) {
+    const a = parsePermanentGroup(m[1]!, "all");
+    const b = parsePermanentGroup(m[2]!, "all");
+    if (a && b) return { kind: "attackDefender", filter: a, ou: b, unless: true };
   }
   if ((m = /^~ can't attack (unless|if) defending player controls an? (.+)$/i.exec(l))) {
     const filter = parsePermanentGroup(m[2]!, "all");

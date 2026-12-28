@@ -104,6 +104,15 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: target({ label: "sort qui n'a pas été lancé depuis la main de son propriétaire", spell: { types: [], notTypes: [], pasDeLaMain: true } }) });
     return true;
   }
+  // Frontline Medic : « Counter target spell with {X} in its mana cost » (107.3).
+  if (/^counter target spell with \{X\} in its mana cost$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "sort avec {X} dans son coût de mana", spell: { types: [], notTypes: [], avecX: true } }) });
+    return true;
+  }
+  if (/^counter target spell an opponent controls$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "sort d'un adversaire", spell: { types: [], notTypes: [], opponentControls: true } }) });
+    return true;
+  }
   // Dawn Charm : « Counter target spell that targets you. »
   if (/^counter target spell that targets you$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "sort qui vous cible", spell: { types: [], notTypes: [] }, targetsYouPlayer: true }) });

@@ -871,9 +871,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         result.unknown.push(line);
         continue;
       }
-      // Lingering Death, Slow Motion : « that player sacrifices that creature » : la créature enchantée ; Gorbag : « a Goblin or Orc you control deals combat damage to a player, you may sacrifice it ».
-      if ((condition.on === "step" && condition.attachedController && /\bsacrifices that creature\b/i.test(body)) || (condition.on === "combatDamage" && condition.filter && !condition.subject && /\bsacrifice it\b/i.test(body))) {
-        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "sacrificeSelf" ? { type: "sacrificeEvent" as const, ...(condition.on === "step" ? { by: "event" as const } : {}) } : e));
+      // Lingering Death, Slow Motion : « that player sacrifices that creature », Soul Tithe : « sacrifices it » : le permanent enchanté ; Gorbag : « a Goblin or Orc you control deals combat damage to a player, you may sacrifice it ».
+      if ((condition.on === "step" && condition.attachedController && /\bsacrifices (?:that creature|it)\b/i.test(body)) || (condition.on === "combatDamage" && condition.filter && !condition.subject && /\bsacrifice it\b/i.test(body))) {
+        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "sacrificeSelf" ? { type: "sacrificeEvent" as const, ...(e.ifPaid !== undefined ? { ifPaid: e.ifPaid } : {}), ...(condition.on === "step" ? { by: "event" as const } : {}) } : e));
       }
       // 702.100d : la créature « évolue » quand sa capacité d'évolution met des marqueurs +1/+1 sur elle (« Whenever this creature evolves »).
       // Watchful Radstag : « Whenever this creature evolves, create a token that's a copy of it » : « it » est la source.

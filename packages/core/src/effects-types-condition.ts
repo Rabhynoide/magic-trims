@@ -170,6 +170,8 @@ export type Effect = EffectBase & {
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon" | "citysBlessing" | "enduringStory"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
   ifCond?: StaticCondition;
+  /** Furnace Punisher : « … deals 2 damage to that player unless they control two or more basic lands » : une condition sur le joueur de l'événement (lue avec « you »), vérifiée à la résolution. */
+  ifJoueur?: StaticCondition;
   /** Lily Bowen : « … if its power is 16 or less » (`max`) / « Otherwise, … » (`over`) : la force de la source de la capacité à la résolution. */
   ifSelfPower?: { max?: number; over?: number };
   /** Marcus, Mutant Mayor : « draw a card if that creature has a +1/+1 counter on it. If it doesn't, put a +1/+1 counter on it » : la créature de l'événement a (ou non, `not`) un marqueur de ce genre à la résolution. */
