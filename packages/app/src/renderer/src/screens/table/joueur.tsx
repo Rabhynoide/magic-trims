@@ -112,7 +112,9 @@ export function PlayerArea(props: {
   const [battlefieldRef, battlefieldBox] = useElementSize<HTMLDivElement>();
   const shown = (groups: PermanentGroup[]) => groups.reduce((n, g) => n + (unfolded.has(g.key) ? g.cards.length : 1), 0);
   // Terrains et autres permanents partagent une rangée : les autres à gauche, les terrains à droite.
-  const tailles = tailleVignettes(battlefieldBox.width - 2, battlefieldBox.height - 2, shown(creatureGroups), [shown(otherGroups), shown(landGroups)], props.agrandi ? 220 : props.compact ? 150 : 176);
+  // Une pile déborde de 5 px (marge de .card-pile) : sans les retirer, les terrains passent à la ligne.
+  const piles = [...otherGroups, ...landGroups].filter((g) => g.cards.length > 1 && !unfolded.has(g.key)).length;
+  const tailles = tailleVignettes(battlefieldBox.width - 4 - 5 * piles, battlefieldBox.height - 2, shown(creatureGroups), [shown(otherGroups), shown(landGroups)], props.agrandi ? 220 : props.compact ? 150 : 176, isMe && !props.compact);
 
   // Icônes de capacités (de 16 à 22 px, comme dans table.css) : autant qu'il en tient en largeur, quatre au plus.
   const slots = (w: number) => Math.max(1, Math.min(4, Math.floor((w - 2) / (Math.max(16, Math.min(22, w * 0.15)) + 1))));

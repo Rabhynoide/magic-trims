@@ -19,4 +19,16 @@ describe("taille des vignettes du champ de bataille", () => {
     expect(creature.w).toBeGreaterThanOrEqual(34);
     expect(tailleVignettes(100, 40, 30, [10, 20]).creature.w).toBe(34);
   });
+
+  it("ne laisse pas les créatures du joueur passer sous 56 × 64 dans un champ étroit", () => {
+    const sans = tailleVignettes(440, 155, 10, [3, 5]).creature;
+    expect(sans.h).toBeLessThan(64);
+    const avec = tailleVignettes(440, 155, 10, [3, 5], 176, true).creature;
+    expect(avec.w).toBeGreaterThanOrEqual(56);
+    expect(avec.h).toBeGreaterThanOrEqual(64);
+  });
+
+  it("ne change rien dans un champ large", () => {
+    expect(tailleVignettes(1200, 200, 30, [3, 5], 176, true)).toEqual(tailleVignettes(1200, 200, 30, [3, 5], 176));
+  });
 });
