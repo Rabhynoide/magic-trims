@@ -742,3 +742,13 @@ export function cinqJoueurs(): Scenario {
   }
   return { game: g, ids: {} };
 }
+
+/** « Venture into the dungeon » résolu, sans donjon en cours : le joueur choisit son donjon (701.49b). */
+export function choixDonjon(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", oracle("S'aventurer", "Sorcery", "{G}", "Venture into the dungeon.", { manaValue: 1, colors: ["G"] }));
+  g = mana(g, "p1", "G");
+  g = act(g, "p1", { type: "castSpell", cardId: sort });
+  while (!g.cards[sort]!.cardChoice) g = act(g, g.priority!.playerId, { type: "passPriority" });
+  return { game: g, ids: {} };
+}

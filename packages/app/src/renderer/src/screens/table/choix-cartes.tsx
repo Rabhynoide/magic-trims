@@ -304,18 +304,19 @@ function DungeonMap(props: { name: string; here?: string; selectable?: string[];
     <div className="dungeon-map">
       {rooms.map((r) => {
         const next = props.selectable?.includes(r.name);
+        // Sans choix de salle (aperçu d'un donjon), pas de bouton : un bouton désactivé avalerait le clic du donjon (#1153).
+        const Salle = props.onSelect ? "button" : "div";
         return (
-          <button
+          <Salle
             key={r.name}
-            disabled={!next}
+            {...(props.onSelect ? { disabled: !next, onClick: () => next && props.onSelect?.(r.name) } : {})}
             className={`dungeon-room ${props.here === r.name ? "here" : ""} ${next ? "next" : ""} ${props.selected === r.name ? "on" : ""}`}
-            onClick={() => next && props.onSelect?.(r.name)}
           >
             <strong>{r.name}</strong>
             {props.here === r.name && " (marqueur ici)"}
             <small>{r.effect}</small>
             {r.leadsTo.length > 0 && <small>Mène à : {r.leadsTo.join(", ")}</small>}
-          </button>
+          </Salle>
         );
       })}
     </div>
