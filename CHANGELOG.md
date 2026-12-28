@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **+127 cartes gérées** (26 614 en Commander) : les cartes « …, where X is … » (Tymna the Weaver, Drach'Nyen, The Scarlet Witch, Runechanter's Pike, Glamdring…) et la mécanique « empower Jace ». Moteur 296 (PR 1145).
+- **Correctif : jetons X** : Quartzwood Crasher, Urabrask's Forge, Felisa, Vren, The Mycotyrant et huit autres cartes créent maintenant le bon nombre de jetons, à la bonne taille (PR 1145).
 - 93 cartes de plus sont gérées, surtout les effets « si … devait …, à la place … » : Academy Manufactor, Underrealm Lich, Kalitas, Bruvac, Ojer Taq, Lich's Mirror, Exquisite Archangel… Total : 26 487 cartes Commander. (PR 1137)
 - **Table** : les terrains sont maintenant regroupés à droite de leur rangée, séparés des artefacts et enchantements à gauche (PR 1136).
 - **70 cartes de plus jouées par le moteur (26 394)** : effets « à la prochaine étape de fin » sur les cartes posées, exilées ou copiées (Sneak Attack, Ghostway, Feather, Mishra, Jaxis, Hellkite Courser…), et éminence depuis la zone de commandement (Edgar Markov, Inalla, Sidar Jabari, Oloro). Command Beacon et Netherborn Altar mettent ton commandant en main. Moteur 294 (PR 1135).
