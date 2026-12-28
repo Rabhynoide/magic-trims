@@ -765,3 +765,34 @@ button.puce:hover {
 .board-mine:has(.combat-panel) .eventail .card.playable {
   box-shadow: 0 8px 22px rgb(0 0 0 / 0.6);
 }
+
+/* Cadres comme dans la maquette : attaquant rouge, bloqueur bleu, cible d'un sort crème. */
+.table .card.blocking {
+  outline-color: #6cb8f5;
+}
+.table .card.stack-targeted,
+.table .card-attachment.stack-targeted,
+.table .player-header.stack-targeted {
+  outline-color: var(--creme);
+  animation: none;
+  box-shadow: 0 0 12px 3px rgba(243, 239, 230, 0.6);
+}
+
+/* Vignettes très étroites : l'étiquette « attaque » / « bloque » serait illisible, le cadre et le trait suffisent. */
+.table .battlefield.etroites .battlefield-row.creatures .card.vignette .card-combat,
+.table .battlefield.bas-etroites .battlefield-row.bas .card.vignette .card-combat {
+  display: none;
+}
+
+/* Chez un adversaire, la colonne est inversée : les créatures restent en bas, visibles même quand le champ de bataille déborde. */
+.table .player-area.compact .battlefield {
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+}
+/* Centré tant que tout tient (les marges automatiques s'annulent quand ça déborde). */
+.table .player-area.compact .battlefield > :first-child {
+  margin-bottom: auto;
+}
+.table .player-area.compact .battlefield > :last-child {
+  margin-top: auto;
+}

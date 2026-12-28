@@ -250,12 +250,12 @@ export function PlayerArea(props: {
 
         <div
           ref={battlefieldRef}
-          className={`battlefield ${battlefieldDrop.className}`}
+          className={`battlefield ${battlefieldDrop.className} ${tailles.creature.w < 80 ? "etroites" : ""} ${tailles.bas.w < 80 ? "bas-etroites" : ""}`}
           style={{ "--v-w": `${tailles.creature.w}px`, "--v-h": `${tailles.creature.h}px`, "--vb-w": `${tailles.bas.w}px`, "--vb-h": `${tailles.bas.h}px` } as React.CSSProperties}
           {...battlefieldDrop.handlers}
         >
-          {/* Les créatures sont du côté de la frise : en haut chez soi, en bas chez un adversaire. */}
-          {(props.compact ? ["bas", "creatures"] : ["creatures", "bas"]).map((rangee) =>
+          {/* Les créatures sont du côté de la frise : en haut chez soi, en bas chez un adversaire (colonne inversée, qui défile depuis le bas). */}
+          {["creatures", "bas"].map((rangee) =>
             rangee === "creatures" ? (
               creatures.length > 0 && (
                 <div key={rangee} className="battlefield-row creatures" title="Créatures">
