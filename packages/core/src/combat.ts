@@ -25,6 +25,10 @@ export interface CombatState {
   declaredPower?: Record<PlayerId, number>;
   /** Enrôlement (702.154c) : attaquant → la créature qu'il a enrôlée pendant ce combat. */
   enlisted?: Record<CardInstanceId, CardInstanceId>;
+  /** Bandes d'attaquants formées à la déclaration (702.22c), qui durent jusqu'à la fin du combat (702.22e). */
+  bands?: CardInstanceId[][];
+  /** Créatures dont un autre joueur que d'habitude répartit les blessures (regroupement, 702.22j-k) → ce joueur. */
+  damageAssigners?: Record<CardInstanceId, PlayerId>;
   /** Attaquant → planeswalker ou bataille attaqué (le joueur dans `attackers` est alors son contrôleur ou son protecteur). */
   attackTargets?: Record<CardInstanceId, CardInstanceId>;
   /**
@@ -54,6 +58,11 @@ export interface CombatState {
   blocked: CardInstanceId[];
   /** Joueurs attaqués qui ont déclaré leurs bloqueurs (même aucun). */
   blocksDeclared: PlayerId[];
+}
+
+/** Les autres attaquants de la bande de cet attaquant (702.22c ; [] s'il n'est dans aucune bande). */
+export function autresDeLaBande(combat: Pick<CombatState, "bands"> | null | undefined, id: CardInstanceId): CardInstanceId[] {
+  return (combat?.bands?.find((b) => b.includes(id)) ?? []).filter((x) => x !== id);
 }
 
 /** Les attaquants que bloque cette créature ([] si elle ne bloque pas). */
@@ -105,6 +114,7 @@ export const COMBAT_KEYWORDS = [
   "Intimidate",
   "Horsemanship",
   "Phasing",
+  "Banding",
   "Shadow",
   "Plainswalk",
   "Islandwalk",

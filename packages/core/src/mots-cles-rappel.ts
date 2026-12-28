@@ -96,6 +96,7 @@ export const MOTS_CLES_RAPPEL: Record<string, string> = {
   Improvise: "Tes artefacts peuvent t'aider à lancer ce sort : chaque artefact engagé paie {1}.",
   Soulbond: "Tu peux l'associer avec une autre créature non associée : elles gagnent une capacité tant qu'elles restent associées.",
   Haunt: "Quand elle meurt, exile-la en la hantant sur une créature ; l'effet se redéclenche à la mort de celle-ci.",
+  Banding: "Peut attaquer en bande (bloquer une créature bloque toute la bande) ; son contrôleur répartit les blessures des créatures qu'elle combat.",
   "Level Up": "Paie ce coût (à la vitesse d'un rituel) pour mettre un marqueur niveau ; sa force, son endurance et ses capacités suivent le palier atteint.",
   Amplify: "Quand elle arrive, tu peux révéler des cartes de ta main qui partagent un type de créature avec elle : N marqueurs +1/+1 pour chacune.",
   Tribute: "Quand elle arrive, un adversaire de ton choix peut lui mettre N marqueurs +1/+1 ; s'il refuse, sa capacité se déclenche.",

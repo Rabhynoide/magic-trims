@@ -321,8 +321,15 @@ export function DamageSplitPanel(props: { view: GameView }) {
   const pending = view.combat?.damagePending ?? [];
   // 510.1 : le joueur attaquant répartit pour ses attaquants, puis le contrôleur d'un bloqueur de plusieurs attaquants pour celui-ci.
   const attacks = (id: string) => Boolean(view.combat?.attackers[id]);
+  // Regroupement (702.22j-k) : l'autre camp peut répartir ces blessures.
+  const autre = (id: string) => view.combat?.damageAssigners?.[id];
+  const aMoi = (id: string) => {
+    const joueur = autre(id) ?? (attacks(id) ? view.turn.activePlayerId : undefined);
+    if (joueur === undefined) return findCard(view, id)?.controllerId === view.viewerId;
+    return joueur === view.viewerId || (joueur === view.turn.activePlayerId && sameSide(view, joueur, view.viewerId));
+  };
   const mine = split && view.turn.step === "combatDamage"
-    ? pending.filter((id) => split[id] && (attacks(id) ? sameSide(view, view.turn.activePlayerId, view.viewerId) : findCard(view, id)?.controllerId === view.viewerId)).map((id) => [id, split[id]!] as const)
+    ? pending.filter((id) => split[id] && aMoi(id)).map((id) => [id, split[id]!] as const)
     : [];
   const [edits, setEdits] = useState<Record<string, { blockers: Record<string, number>; defender: number }>>({});
   const key = JSON.stringify(split ?? {});
@@ -339,7 +346,7 @@ export function DamageSplitPanel(props: { view: GameView }) {
         const cur = edits[attackerId] ?? proposed;
         const total = Object.values(cur.blockers).reduce((a, b) => a + b, 0) + cur.defender;
         const attackerCard = findCard(view, attackerId) as VisibleCardView | undefined;
-        const trample = attacks(attackerId) && (cur.defender > 0 || Boolean(proposed.asUnblocked) || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample")));
+        const trample = attacks(attackerId) && (autre(attackerId) === undefined || Boolean(proposed.asUnblocked)) && (cur.defender > 0 || Boolean(proposed.asUnblocked) || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample")));
         const set = (next: { blockers: Record<string, number>; defender: number }) => setEdits((e) => ({ ...e, [attackerId]: next }));
         return (
           <span key={attackerId} className="assignment" data-testid="repartition">

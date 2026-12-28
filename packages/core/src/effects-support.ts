@@ -379,6 +379,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   "protection from red": { name: "Protection contre le rouge", help: "Ni ciblée, ni bloquée, ni blessée par une source rouge." },
   "protection from green": { name: "Protection contre le vert", help: "Ni ciblée, ni bloquée, ni blessée par une source verte." },
   intimidate: { name: "Intimidation", help: "Ne peut être bloquée que par des créatures-artefacts et/ou des créatures qui partagent une couleur avec elle." },
+  banding: { name: "Regroupement", help: "Peut attaquer en bande avec d'autres créatures (dont une au plus sans regroupement) : bloquer l'une bloque toute la bande. Son contrôleur répartit les blessures des créatures qu'elle bloque ou qui la bloquent." },
   horsemanship: { name: "Cavalerie", help: "Ne peut être bloquée que par des créatures avec la cavalerie." },
   shadow: { name: "Ombre", help: "Ne peut bloquer ou être bloquée que par des créatures avec l'ombre." },
   plainswalk: { name: "Traversée des plaines", help: "Imblocable tant que le joueur défenseur contrôle une Plaine." },

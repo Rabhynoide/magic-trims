@@ -11,7 +11,7 @@ import { assertActive, currentTypeLine } from "./reducer-mana.js";
 import { assertStackEmpty, emit } from "./reducer-instances.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, log, names } from "./reducer-divers.js";
-import { assignsDamageOf, proposedSplit, continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
+import { assignsDamageOf, bloquerLaBande, formerLesBandes, proposedSplit, continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
 import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
 import { payMana } from "./reducer-pile.js";
 import { payLife, tapCard } from "./reducer-permanents.js";
@@ -203,6 +203,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const total = (combat.declaredPower ??= {});
       total[c.controllerId] = (total[c.controllerId] ?? 0) + creatureStats(g, c).power;
     }
+    formerLesBandes(g, actor.id, attackers);
     for (const { cardId, defender, permanent, exert } of attackers) {
       combat.attackers[cardId] = defender;
       (combat.declared ??= []).push(cardId);
@@ -252,7 +253,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       throw new ActionError("Aucune répartition de blessures n'est attendue pour cette créature.");
     }
     const attacker = getCard(g, attackerId);
-    if (!assignsDamageOf(g, attackerId, actor.id)) throw new ActionError(combat.attackers[attackerId] !== undefined ? "Seul l'attaquant répartit les blessures de ses créatures." : "Seul le contrôleur de ce bloqueur répartit ses blessures.");
+    if (!assignsDamageOf(g, attackerId, actor.id)) throw new ActionError(combat.damageAssigners?.[attackerId] !== undefined ? `Regroupement : ${g.players[combat.damageAssigners[attackerId]!]!.name} répartit ces blessures.` : combat.attackers[attackerId] !== undefined ? "Seul l'attaquant répartit les blessures de ses créatures." : "Seul le contrôleur de ce bloqueur répartit ses blessures.");
     const error = damageSplitError(g, attackerId, { blockers, defender });
     if (error) throw new ActionError(error);
     (combat.damageSplit ??= {})[attackerId] = { blockers: { ...blockers }, defender };
@@ -371,6 +372,8 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       combat.blocked.push(attackerId);
       emit(g, { type: "blocked", cardId: attackerId });
     }
+    // 702.22h : une bande bloquée par une créature l'est tout entière.
+    for (const { cardId, attackerId } of blocks) bloquerLaBande(g, cardId, attackerId);
     markBlocksDeclared(g, actor.id);
     if (blocks.length === 0) {
       log(g, actor.id, `${actor.name} ne bloque pas.`);
