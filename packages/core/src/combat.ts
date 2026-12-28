@@ -4,7 +4,7 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CAN_BLOCK_ANY, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER, extraBlocksOf } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature } from "./statics.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, blockTaxFor, combatTaxOn, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, cantAfterDoing, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY, typesDeCreature, type PermFilter } from "./statics.js";
 import { BLOCKS_LANDWALK, BLOCKS_SHADOW, CANT_ATTACK_ALONE, CANT_BE_BLOCKED_BY_PLAYER_PREFIX, lireRestriction } from "./restrictions-combat.js";
 import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -356,6 +356,14 @@ function restrictionsDe(g: GameState, card: CardInstance, attaquant?: CardInstan
   return [...grantedTo(g, card).keywords, ...restrictionsDeGroupe(g, card, attaquant)];
 }
 
+/** Ce joueur contrôle-t-il un permanent du filtre ? */
+function controleParmi(g: GameState, playerId: PlayerId | undefined, filter: PermFilter, source: CardInstance): boolean {
+  return !!playerId && (g.players[playerId]?.zones.battlefield ?? []).some((id) => matchesFilter(g, g.cards[id]!, filter, source));
+}
+
+/** Les créatures que contrôle un joueur. */
+const creaturesDe = (g: GameState, playerId: PlayerId): CardInstance[] => (g.players[playerId]?.zones.battlefield ?? []).map((id) => g.cards[id]!).filter((c) => isCreature(g, c));
+
 /** La part des statiques de groupe ou d'hôte seule (aussi affichée sur la carte touchée : `cardEffects`). `autres` : sans ce que la carte dit d'elle-même. */
 export function restrictionsDeGroupe(g: GameState, card: CardInstance, attaquant?: CardInstance, autres = false): string[] {
   const out: string[] = [];
@@ -367,6 +375,8 @@ export function restrictionsDeGroupe(g: GameState, card: CardInstance, attaquant
       if (s.contre === "source" && attaquant?.instanceId !== source.instanceId) continue;
       if (s.hote ? source.attachedTo !== card.instanceId : !s.filters.some((f) => matchesFilter(g, card, f, source))) continue;
       if (s.when && !staticConditionHolds(g, s.when, s.hote ? card : source)) continue;
+      // Tanglewalker : le joueur que cette créature attaque (hors combat, la condition n'est pas remplie).
+      if (s.defenderControls && !controleParmi(g, g.combat?.attackers[card.instanceId], s.defenderControls, source)) continue;
       if (s.seuil) {
         const n = countValue(g, s.seuil.count, source);
         const v = creatureStats(g, card)[s.seuil.stat];
@@ -448,6 +458,20 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
       const defender = g.players[g.combat?.attackers[attacker.instanceId] ?? blocker?.controllerId ?? ""];
       if (!defender || defender.zones.battlefield.filter((id) => matchesFilter(g, g.cards[id]!, s.defenderControls!, attacker)).length < (s.defenderMin ?? 1)) return false;
     }
+    if (s.defenderMostCreatures || s.unlessDefenderShares) {
+      const defender = g.combat?.attackers[attacker.instanceId] ?? blocker?.controllerId;
+      if (!defender) return false;
+      const siennes = creaturesDe(g, defender);
+      // Hooded Horror : personne n'en contrôle plus que lui.
+      if (s.defenderMostCreatures && g.turnOrder.some((id) => creaturesDe(g, id).length > siennes.length)) return false;
+      if (s.unlessDefenderShares) {
+        // Graxiplon : un type porté par assez de ses créatures (une créature de tous les types, « * », compte pour chacun).
+        const types = siennes.map((c) => typesDeCreature(g, c));
+        const tous = types.filter((l) => l.includes("*")).length;
+        const max = Math.max(0, ...[...new Set(types.flat())].filter((t) => t !== "*").map((t) => types.filter((l) => !l.includes("*") && l.includes(t)).length));
+        if (tous + max >= s.unlessDefenderShares) return false;
+      }
+    }
     if (!s.by) return true;
     if (!blocker) return false;
     // « can't be blocked by artifact creatures », « can't be blocked except by creatures with flying or reach ».
@@ -464,13 +488,14 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
 function blockerMatches(g: GameState, blocker: CardInstance, source: CardInstance, match: BlockerMatch): boolean {
   if (match.ou) return match.ou.some((m) => blockerMatches(g, blocker, source, m));
   if (match.filter && !matchesFilter(g, blocker, match.filter, source)) return false;
+  if (match.plusForte && creatureStats(g, blocker).power <= creatureStats(g, source).power) return false;
   return !match.keywords || match.keywords.some((k) => hasKeyword(g, blocker, k as CombatKeyword));
 }
 
 /** Nombre minimal de bloqueurs d'un attaquant (509.1b) : 2 pour la menace, N pour « can't be blocked except by N or more creatures ». */
 export function minBlockersOf(g: GameState, attacker: CardInstance): number {
   let n = hasKeyword(g, attacker, "Menace") ? 2 : 0;
-  for (const s of staticsOf(g, attacker)) if (s.kind === "minBlockers") n = Math.max(n, s.n);
+  for (const s of staticsOf(g, attacker)) if (s.kind === "minBlockers") n = Math.max(n, s.toutes ? creaturesDe(g, g.combat?.attackers[attacker.instanceId] ?? "").length : s.n);
   for (const k of restrictionsDe(g, attacker)) {
     const r = lireRestriction(k);
     if (r?.kind === "minBloqueurs") n = Math.max(n, r.n);

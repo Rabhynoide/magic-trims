@@ -96,6 +96,20 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Long River Lurker, Maeve, Kjeldoran Guard, Paladin of Prahv : « Whenever that creature (ou « target creature ») deals damage / attacks … / leaves the battlefield this turn, … ».
+  if ((m = /^(When|Whenever) (that creature|the targeted creature|(another )?target ([^,]*?)) (deals (?:combat )?damage(?: to a player)?|attacks(?: one of your opponents)?|leaves the battlefield|becomes blocked) this turn, (.+)$/i.exec(s)) && (m[4] || result.targets.at(-1)?.permanent) && !/\bwas kicked\b/i.test(m[6]!)) {
+    const suite = sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "";
+    const lie = /\byou may\b/i.test(m[6]!) && /^if you do, /i.test(suite);
+    const text = `${m[1]!} a creature ${m[5]!}, ${m[6]!}.${lie ? ` ${suite}.` : ""}`;
+    const ability = parsePermanentAbilities(text, cardName);
+    const filter = m[4] ? parsePermanentFilter(m[4]) : undefined;
+    if (filter !== null && (!filter || filter.types.includes("creature")) && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      const t = filter ? target({ label: permanentLabel(filter), permanent: filter, ...(m[3] ? { another: true } : {}) }) : result.targets.length - 1;
+      result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when", target: t });
+      if (lie) followUps.push(/^if you do, /i);
+      return true;
+    }
+  }
   // Capacités retardées jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, … » (la créature ciblée), « Whenever a creature dies this turn, … ».
   if ((m = /^(When|Whenever) (that creature|an? (?:[\w-]+ )*creature(?: you control| an opponent controls)?) dies this turn, (.+)$/i.exec(s))) {
     const that = /^that creature$/i.test(m[2]!);

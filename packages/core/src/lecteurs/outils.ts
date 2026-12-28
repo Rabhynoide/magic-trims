@@ -171,3 +171,6 @@ export function putHandFilter(head: string, tail?: string): PermanentFilter | nu
 
 /** « you may <coût sans mana>. If you do, copy that spell / ability … », « … when you next cast … copy that spell ». */
 export const RE_COUT_PUIS_COPIE = /^you may ((?:tap|remove|sacrifice|discard|pay) [^."{]+)\. If you do, (?:when you next cast [^.]+ this turn, )?copy (?:it|that spell|that ability)\b/i;
+
+/** « you may tap … / return … to its owner's hand. If you do, … » : un coût facultatif payé à la résolution, dont la suite ne reprend pas l'objet engagé ou rendu. */
+export const RE_ENGAGER_OU_RENDRE = /^you may ((?:tap|return) (?!(?:it|him|her|~|target|another target)\b)[^."]+)\. If you do, (?!.*\b(?:that (?:card|creature|permanent)|those|them|its? (?!owner)))/i;

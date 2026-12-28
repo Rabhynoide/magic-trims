@@ -114,6 +114,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- « {B}, Reveal this card from your hand » hors prévision (Tetzimoc, 701.20) : la carte reste montrée aux adversaires jusqu'à l'étape suivante, au lieu du seul temps du paiement (PR 1109).
 - 603.6a réanimations multiples (Afterlife from the Loam, Chaos Is My Plaything…, `reanimateTargets`) : les cartes arrivent l'une après l'autre ; attendu : en même temps (PR Sauron).
 - 702.19b deux piétineurs bloqués par la même créature : la règle vérifie la répartition des deux ensemble ; ici le joueur les répartit l'un après l'autre, le second compte les blessures déjà attribuées par le premier. Le total infligé au joueur est le même, mais on ne peut pas compter sur un attaquant pas encore réparti (PR 997).
 - 205.3m type de créature choisi pendant la partie (`choixType`, PR 948) : la liste ne propose que les types présents dans la partie, alors que la règle permet n'importe quel type ; un type absent ne changerait presque jamais rien.

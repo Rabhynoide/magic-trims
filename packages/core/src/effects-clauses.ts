@@ -78,6 +78,9 @@ export function splitPropositions(s: string): string[] | null {
   // Possessed Goat, Olivia : « put a +1/+1 counter on that creature, it gains haste until end of turn, and it becomes a Vampire in addition to its other types ».
   const enPlus = /^((?!.*\b(?:may|if)\b)(?:put|untap) .+?),? and (it becomes .+ in addition to its other .+)$/i.exec(text);
   if (enPlus) return [...enPlus[1]!.split(/, (?=it gains )/i), enPlus[2]!].map((p) => `${cap(p)}.`);
+  // Ivory Gargoyle, Waterspout Elemental : « … and you skip your next draw step / turn » (614.10).
+  const etSaute = /^((?!.*\b(?:may|unless)\b).+?),? and (you skip your next (?:turn|draw step|untap step|combat phase))$/i.exec(text);
+  if (etSaute) return [`${cap(etSaute[1]!)}.`, `${cap(etSaute[2]!)}.`];
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
   // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».

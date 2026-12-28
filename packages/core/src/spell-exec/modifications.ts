@@ -9,6 +9,7 @@ import { emitAttache, emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, add
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance, GameState, PlayerId } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
+import { NOM_PHASE } from "../sauts.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 import { controleVoisin, prendreControle, quandControlePerdu } from "./controle.js";
@@ -949,8 +950,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "skipNextTurn":
       for (const p of whoOf(effect.who)) {
-        p.skipTurns = (p.skipTurns ?? 0) + 1;
-        log(g, null, `${p.name} passera son prochain tour.`);
+        const n = effect.tours ?? 1;
+        p.skipTurns = (p.skipTurns ?? 0) + n;
+        log(g, null, `${p.name} passera ${n > 1 ? `ses ${n} prochains tours` : "son prochain tour"}.`);
+      }
+      break;
+    case "sautePhase":
+      for (const p of whoOf(effect.who)) {
+        (p.sautsPhase ??= []).push({ quoi: effect.quoi, ...(effect.quand === "ceTour" ? { tour: g.turn.number } : effect.quand ? { tour: "prochain" as const, toutes: true as const } : {}) });
+        log(g, null, `${p.name} sautera ${effect.quand === "prochainTour" ? "toutes les phases de combat de son prochain tour" : `sa prochaine ${NOM_PHASE[effect.quoi]}${effect.quand ? " de ce tour" : ""}`}.`);
       }
       break;
     case "skipNextUntap":

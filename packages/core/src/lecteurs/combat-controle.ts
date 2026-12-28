@@ -466,6 +466,27 @@ export function lireCombatControle(c: Lecture): boolean {
       return true;
     }
   }
+  // Tail Swipe, Blizzard Brawl : « Choose target creature you control and target creature you don't control. If …, the creature you control gets …. Then those creatures fight each other. »
+  if (/^choose target creature you control and target creature (?:you don't control|an opponent controls)$/i.test(s) && result.targets.length === 0 && sentences.some((x) => /^(?:then )?those creatures fight each other\.?$/i.test(x.trim()))) {
+    for (const nom of ["creature you control", / you don't control$/i.test(s) ? "creature you don't control" : "creature an opponent controls"]) {
+      const filter = parsePermanentFilter(nom)!;
+      target({ label: permanentLabel(filter), permanent: filter });
+    }
+    return true;
+  }
+  const lesDeux = result.targets.length === 2 && result.targets[0]!.permanent?.controller === "you" && !!result.targets[1]!.permanent;
+  if (lesDeux && /^(?:then )?those creatures fight each other$/i.test(s)) {
+    result.effects.push({ type: "fight", a: 0, b: 1 });
+    return true;
+  }
+  // (Outmuscle aussi : « Adamant — …, the creature you control gains indestructible … » : la première cible.)
+  if (lesDeux && /^the creature you control (?:gets|gains) /i.test(s)) {
+    const lu = parseSpellEffects(`Target creature you control ${s.replace(/^the creature you control /i, "")}.`, cardName);
+    if (lu.unknown.length === 0 && lu.targets.length === 1 && lu.effects.length > 0) {
+      result.effects.push(...lu.effects);
+      return true;
+    }
+  }
   // Skrelv, Defector Mite : « Choose a color. Another target creature you control gains toxic 1 and hexproof from that color until end of turn.
   // It can't be blocked by creatures of that color this turn. » : une seule couleur, choisie à la résolution (608.2d).
   const nextSentences = sentences.slice(sentences.indexOf(sentence) + 1);

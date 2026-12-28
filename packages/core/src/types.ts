@@ -354,6 +354,10 @@ export interface CardInstance {
   /** Joueurs blessés par ce permanent pendant le tour `turn` (`combat` : blessures de combat) : Otherworldly Escort, Steel Hellkite. */
   damagedPlayers?: { turn: number; players: PlayerId[]; combat: PlayerId[] };
   /** Blessures infligées par cet objet pendant le tour `turn` (`moves` : le même objet, 400.7) : Chandra, Fire of Kaladesh (« if Chandra has dealt 3 or more damage this turn »). */
+  /** A infligé des blessures depuis qu'il est cet objet (« hasn't dealt damage yet ») : sa valeur de `moves` à ce moment (400.7). */
+  aBlesse?: number;
+  /** Prévision (702.57b) : la carte est révélée dans la main pendant l'entretien ; les joueurs qui la voyaient déjà avant. */
+  previsionCachee?: PlayerId[];
   damageDealtTurn?: { turn: number; moves: number; amount: number };
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
@@ -943,6 +947,17 @@ export interface StackAbility {
   color?: ManaType;
 }
 
+/** Une étape ou phase entière qu'un effet peut faire sauter (500.11) ; l'étape de dégagement a son propre compteur (`skipUntapSteps`). */
+export type PhaseSautable = "upkeep" | "draw" | "combat";
+
+/** `tour` absent : la prochaine, quel que soit le tour ; un numéro : la prochaine de ce tour (« this turn ») ; `prochain` : toutes celles du prochain tour du joueur. */
+export interface SautPhase {
+  quoi: PhaseSautable;
+  tour?: number | "prochain";
+  /** False Peace : toutes celles du tour `tour`, pas une seule. */
+  toutes?: true;
+}
+
 export interface PlayerState {
   /** Plots That Span Centuries : nombre de fois où « the next time you would set a scheme in motion, set three … instead » attend encore (614.1a). */
   tripleSchemes?: number;
@@ -1131,6 +1146,8 @@ export interface PlayerState {
   hasConceded: boolean;
   /** Brine Elemental : « each opponent skips their next untap step » : nombre d'étapes de dégagement à passer (500.11). */
   skipUntapSteps?: number;
+  /** Fatigue, Stonehorn Dignitary, False Peace : étapes et phases que ce joueur sautera (500.11, 614.10) ; voir `sauts.ts`. */
+  sautsPhase?: SautPhase[];
   /** Lethal Vapors : « You skip your next turn » (614.10) : nombre de prochains tours que ce joueur ne jouera pas. */
   skipTurns?: number;
   /** Damping Engine : le joueur a sacrifié un permanent pour ignorer cet effet jusqu'à la fin de ce tour (numéro du tour). */

@@ -163,6 +163,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
     const prev = dealer.damageDealtTurn;
     const same = prev && prev.turn === g.turn.number && prev.moves === (dealer.moves ?? 0);
     dealer = editCardOf(g, dealer);
+    dealer.aBlesse = dealer.moves ?? 0;
     dealer.damageDealtTurn = { turn: g.turn.number, moves: dealer.moves ?? 0, amount: (same ? prev.amount : 0) + amount };
   }
   const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;

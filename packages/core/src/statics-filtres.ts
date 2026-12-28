@@ -127,6 +127,12 @@ function parseUnBlockerMatch(t: string): BlockerMatch | null {
     const keywords = [kw[1]!, kw[2]].filter((k): k is string => !!k).map(capitalize);
     return keywords.every((k) => ["Flying", "Reach", "Defender", "Menace", "Haste", "Trample", "Vigilance", "Deathtouch", "Lifelink", "Shadow", "Horsemanship"].includes(k)) ? { filter: { types: ["creature"], whose: "all" }, keywords } : null;
   }
+  if (/^creatures with greater power$/i.test(t)) return { filter: { types: ["creature"], whose: "all" }, plusForte: true };
+  // Pompous Gadabout : « creatures that don't have a name » : les créatures face cachée (708.2a).
+  if (/^creatures that don't have a name$/i.test(t)) return { filter: { types: ["creature"], whose: "all", faceDown: true } };
+  // Kor Castigator : « Eldrazi Scions » (les deux types à la fois).
+  const deux = /^([A-Z][a-z]+) ([A-Z][a-z]+)s$/.exec(t);
+  if (deux) return { filter: { types: [], whose: "all", subtype: deux[2]!, aussiSousType: deux[1]! } };
   if (/^creatures the monarch controls$/i.test(t)) return { filter: { types: ["creature"], whose: "all", monarchControls: true } };
   const filter = parsePermanentGroup(t, "all");
   if (!filter || !(filter.types.includes("creature") || filter.subtype || filter.token)) return null;

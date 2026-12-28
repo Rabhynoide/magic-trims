@@ -5,7 +5,7 @@ import { type Unless } from "./effects-types-condition.js";
 import { knownKeyword, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
 import { resolutionCostOf } from "./activated.js";
-import { RE_COUT_PUIS_COPIE } from "./lecteurs/outils.js";
+import { RE_COUT_PUIS_COPIE, RE_ENGAGER_OU_RENDRE } from "./lecteurs/outils.js";
 import { porteSonMay as porteLeSien, RE_EXIL_DE_MAIN } from "./lecteurs/permission-exil.js";
 import { splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
@@ -76,6 +76,13 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
     const verbe = `${faire[1]!.replace(/^its controller$/i, "that player")} ${faire[2]!}s ${faire[3]!}.${faire[4] ? ` ${faire[4].charAt(0).toUpperCase()}${faire[4].slice(1).replace(/\.$/, "")}.` : ""}`;
     const relu = lireCorps(verbe.charAt(0).toUpperCase() + verbe.slice(1));
     if (relu && !relu.optional && relu.effects.unknown.length === 0 && relu.effects.effects.length > 0) return { ...relu, optional: true };
+  }
+  // Ivory Gargoyle, Molten Firebird : « return it … at the beginning of the next end step and you skip your next draw step » (614.10) : l'un, puis l'autre.
+  const saut = !lu || lu.effects.unknown.length > 0 ? /^((?!.*\b(?:may|unless)\b).+?),? and (you skip your next [a-z ]+)\.?$/i.exec(text) : null;
+  if (saut) {
+    const a = lireCorps(saut[1]!);
+    const b = parseSpellEffects(`${saut[2]!}.`, "~");
+    if (a && a.effects.unknown.length === 0 && a.effects.effects.length > 0 && !a.effects.modes && b.unknown.length === 0) return { ...a, effects: { ...a.effects, effects: [...a.effects.effects, ...b.effects] } };
   }
   // Brique « dessus de la bibliothèque » (lecteurs/dessus.ts) : le corps relu entier si rien d'autre ne le lit, ou si le « you may » de tête
   // appartient à la brique (« you may look at the top card … If you do / don't, … »).
@@ -205,6 +212,18 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   if (/^you may remove a counter from an? [^.]+? you control\. If you do, /i.test(bare)) {
     const lu = parseSpellEffects(cap(bare), "~");
     if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
+  // Gravelgill Scoundrel, Biblioplex Kraken, Raff : « you may tap another untapped creature you control. If you do, … » (même principe).
+  if (RE_ENGAGER_OU_RENDRE.test(bare)) {
+    const lu = parseSpellEffects(cap(bare), "~");
+    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
+  // Ogre Marauder : « … unless defending player sacrifices a creature of their choice » ; Shrouded Serpent : « defending player may pay {4}. If that player doesn't, … ».
+  const defenseur = /^([^.]+) unless defending player (?:pays ((?:\{[^}]+\})+)|sacrifices an? ([a-z]+) of their choice)$/i.exec(bare.replace(/^defending player may pay ((?:\{[^}]+\})+)\. If that player doesn't, ([^.]+)$/i, "$2 unless defending player pays $1"));
+  if (defenseur && !/\bmay\b/i.test(defenseur[1]!)) {
+    const filter = defenseur[3] ? unlessFilter(defenseur[3]) : undefined;
+    const eff = parseSpellEffects(cap(defenseur[1]!), "~");
+    if (eff.unknown.length === 0 && (!defenseur[3] || filter)) return { effects: eff, optional: false, unless: { payer: "defending", ...(filter ? { permanent: { action: "sacrifice" as const, filter } } : { mana: defenseur[2]! }) } };
   }
   // Industrial Advancement : « you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana value. You may put … »
   // (608.2d : le sacrifice, puis la carte gardée, sont choisis pendant la résolution).

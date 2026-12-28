@@ -87,6 +87,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const count = parseCount("cards in exile");
     if (count) return { kind: "count", count, min: numberOf(m[1]!)! };
   }
+  // Dreadlight Monstrosity : « you own a card in exile ».
+  if (/^you own an? card in exile$/i.test(t)) {
+    const count = parseCount("cards you own in exile");
+    if (count) return { kind: "count", count, min: 1 };
+  }
   // Glacial Crasher : « there is a Mountain on the battlefield » (au moins un).
   if ((m = /^there (?:is|are) an? (.+?) on the battlefield$/i.exec(t))) {
     const count = parseCount(`${pluralize(m[1]!)} on the battlefield`);
@@ -208,6 +213,9 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^it(?:'s| is) your main phase$/i.test(t)) return { kind: "self", state: "yourMainPhase" };
   // Dose of Dawnglow : « if it isn't your main phase » (vérifié à la résolution).
   if (/^it isn't your main phase$/i.test(t)) return { kind: "self", state: "notYourMainPhase" };
+  if (/^it(?:'s| is) attacking or blocking$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "notInCombat" } };
+  // Karakyk Guardian, Palladia-Mors : depuis qu'il est sur le champ de bataille (un nouvel objet s'il l'a quitté, 400.7).
+  if (/^(?:it|~|this creature) hasn't dealt damage yet$/i.test(t)) return { kind: "self", state: "noDamageDealtYet" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
   if ((m = /^(?:it|~|this creature)(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
   // Oracle's Vault : « there are three or more brick counters on ~ ».
@@ -570,6 +578,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return (isActivePlayer(g, source.controllerId) && (g.turn.step === "main1" || g.turn.step === "main2")) === (cond.state === "yourMainPhase");
         case "opponentTurn":
           return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
+        case "noDamageDealtYet":
+          return source.aBlesse !== (source.moves ?? 0);
         case "notInCombat":
           return !g.combat?.attackers[source.instanceId] && !Object.keys(g.combat?.blockers ?? {}).includes(source.instanceId);
         case "attachedToCreature": {

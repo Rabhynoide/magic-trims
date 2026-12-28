@@ -28,7 +28,8 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   const onField = (k: CardInstance | undefined): k is CardInstance => !!k && k.zone === "battlefield" && k.controllerId === caster.id;
   const yours = caster.zones.battlefield.map((id) => g.cards[id]!).filter((k) => onField(k));
   const sacrifiable = cost.sacrifice ? yours.filter((k) => matchesPermanent(g, k, cost.sacrifice!.filter, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId)) : [];
-  const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && k.instanceId !== sourceId && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
+  const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && !((cost.tapOthers!.another || cost.tapSelf) && k.instanceId === sourceId) && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
+  const revenables = cost.returnToHand ? yours.filter((k) => matchesPermanent(g, k, cost.returnToHand!.filter, caster.id) && !(cost.returnToHand!.another && k.instanceId === sourceId)) : [];
   const comptes = (k: CardInstance) => Object.entries(k.counters).filter(([, n]) => (n ?? 0) > 0).map(([kind]) => kind);
   const demarquables = cost.removeCounterFrom ? yours.filter((k) => comptes(k).length > 0 && matchesPermanent(g, k, cost.removeCounterFrom!.filter, caster.id)) : [];
   const exileSpec = cost.exileFromGraveyard ? { label: graveyardLabel(cost.exileFromGraveyard.filter), graveyard: cost.exileFromGraveyard.filter } : undefined;
@@ -50,6 +51,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
     (!cost.energy || (caster.counters.energy ?? 0) >= cost.energy) &&
     (!cost.sacrifice || sacrifiable.length >= cost.sacrifice.count) &&
     (!cost.tapOthers || tappable.length >= cost.tapOthers.count) &&
+    (!cost.returnToHand || revenables.length >= cost.returnToHand.count) &&
     (!cost.exileSelfFromGraveyard || host?.zone === "graveyard") &&
     (!cost.exileFromGraveyard || exilable.length >= cost.exileFromGraveyard.count) &&
     (!d || discardable.length >= d.count) &&
@@ -91,6 +93,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   };
   const toSacrifice = cost.sacrifice ? pick(sacrifiable, cost.sacrifice.count, `quel(le) ${permanentLabel(cost.sacrifice.filter)} sacrifier ?`) : [];
   const toTap = cost.tapOthers ? pick(tappable, cost.tapOthers.count, `quel(le) ${permanentLabel(cost.tapOthers.filter)} engager ?`) : [];
+  const aRendre = cost.returnToHand ? pick(revenables, cost.returnToHand.count, `quel(le) ${permanentLabel(cost.returnToHand.filter)} renvoyer en main ?`) : [];
   const aDemarquer = cost.removeCounterFrom ? pick(demarquables, 1, "sur quel permanent retirer un marqueur ?")[0] : undefined;
   let sorteRetiree: string | undefined;
   if (aDemarquer) {
@@ -105,7 +108,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   const engages = cost.waterbend ? choisirMaitriseEau(g, caster, cost.waterbend, sourceName) : [];
   if (cost.waterbend) payMana(g, caster, cost.waterbend, 0, -engages.length, undefined, `payer « ${cost.text} »`);
   if (cost.mana) payMana(g, caster, cost.mana, 0, 0, undefined, `payer « ${cost.text} »`);
-  const objects = [...(aDemarquer ? [aDemarquer] : []), ...toSacrifice, ...toTap, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages].map((k) => cardName(g, k));
+  const objects = [...(aDemarquer ? [aDemarquer] : []), ...toSacrifice, ...toTap, ...aRendre, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages].map((k) => cardName(g, k));
   if (cost.tapSelf && host) tapCard(g, editCardOf(g, host));
   for (const k of toTap) tapCard(g, editCardOf(g, k));
   if (cost.life) payLife(g, caster, cost.life);
@@ -120,6 +123,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
     if (ability) ability.sacrificedStats = sacrificedInfo(g, k);
     sacrificePermanent(g, k);
   }
+  for (const k of aRendre) moveCardTo(g, k.instanceId, "hand", "top");
   for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");
   if (cost.exileSelfFromGraveyard && host) moveCardTo(g, host.instanceId, "exile", "top");
   for (const k of toDiscard) discardCard(g, k.instanceId, { cost: true });
