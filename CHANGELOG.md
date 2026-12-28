@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Le salon d'une table a une nouvelle présentation : une grande case par joueur avec son commandant, les réglages à droite (PR 1096).
+- Synchronisation des decks : un titre trop long ou un deck refusé par le serveur ne bloque plus les autres decks (PR 1095)
 - « Nouvelle partie » dit d'écrire ton nom quand il manque, et l'aide de « Importer un deck » tient en trois lignes, une par site (PR 1094)
 - 69 cartes de plus sont gérées, surtout des copies de sorts et de capacités : Zada, Hive Mind, Thousand-Year Storm, Twinning Staff, Precursor Golem, Ivy, Zevlor, Verrak, Gogo… (PR 1093)
 - Un sort contrecarré avant qu'une capacité ne le copie est copié quand même, comme le veulent les règles. (PR 1093)

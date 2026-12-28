@@ -30,9 +30,16 @@ export interface DeckSyncResult {
   /** Suppressions locales prises en compte par le serveur : on peut les oublier. */
   settledDeletions: string[];
   uploaded: number;
+  /** Decks que le serveur refuse (trop gros, illisibles) : ils restent sur cet appareil, les autres sont synchronisés. */
+  refused: { name: string; error: string }[];
 }
 
 type Api = Pick<CentralClient, "listMyDecks" | "getMyDeck" | "putMyDeck" | "deleteMyDeck">;
+
+/** Refus propres à un deck : contenu illisible, compte plein, envoi trop gros. */
+const DECK_REFUSE = [400, 409, 413];
+
+const statusOf = (err: unknown): number | null => (err instanceof Error && "status" in err ? (err as { status: number }).status : null);
 
 export async function syncAccountDecks(
   api: Api,
@@ -40,7 +47,7 @@ export async function syncAccountDecks(
 ): Promise<DeckSyncResult> {
   const remote = new Map((await api.listMyDecks()).map((d) => [d.id, d]));
   const localIds = new Set(local.decks.map((d) => d.id));
-  const result: DeckSyncResult = { download: [], remove: [], settledDeletions: [], uploaded: 0 };
+  const result: DeckSyncResult = { download: [], remove: [], settledDeletions: [], uploaded: 0, refused: [] };
   const toDownload = new Set<string>();
 
   for (const d of local.decks) {
@@ -52,7 +59,14 @@ export async function syncAccountDecks(
       continue;
     }
     // Absent du serveur, ou plus ancien : on envoie la version locale.
-    const put = await api.putMyDeck({ id: d.id, name: d.name, text: d.text, deck: d.deck, updatedAt: d.updatedAt });
+    let put: Awaited<ReturnType<Api["putMyDeck"]>>;
+    try {
+      put = await api.putMyDeck({ id: d.id, name: d.name, text: d.text, deck: d.deck, updatedAt: d.updatedAt });
+    } catch (err) {
+      if (!DECK_REFUSE.includes(statusOf(err) ?? 0)) throw err;
+      result.refused.push({ name: d.name, error: err instanceof Error ? err.message : String(err) });
+      continue;
+    }
     if (put.applied) result.uploaded++;
     else if (put.updatedAt > d.updatedAt) toDownload.add(d.id); // un autre appareil a publié entre-temps
   }
@@ -82,7 +96,7 @@ export async function syncAccountDecks(
       result.download.push(await api.getMyDeck(id));
     } catch (err) {
       // Supprimé entre-temps : on le récupérera (ou non) à la prochaine synchro.
-      if (!(err instanceof Error && "status" in err && (err as { status: number }).status === 404)) throw err;
+      if (statusOf(err) !== 404) throw err;
     }
   }
   return result;

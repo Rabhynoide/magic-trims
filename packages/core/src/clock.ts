@@ -10,7 +10,7 @@
 import type { GameAction } from "./actions.js";
 import { lancerObligatoire } from "./ia/coups.js";
 import { damageToAssign, defaultNameType, waitingForDamage, mustDeclareBlockers, stackDecision, waitingForBlockers } from "./bot.js";
-import { areTeammates, isActivePlayer, playersChoosingOpeningHand } from "./modes.js";
+import { areTeammates, isActivePlayer, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
 import { handSizeDiscards } from "./reducer.js";
 import type { GameState, PlayerId } from "./types.js";
 
@@ -77,15 +77,16 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   if (me.handKept === false) return { type: "keepHand" };
   if (playersChoosingOpeningHand(g).length > 0) return null;
 
-  // Mana « any combination » : à défaut de réponse, la première couleur permise (exigée avant tout autre choix, #669).
-  if (g.pendingMana?.playerId === playerId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
-  if (g.pendingMana) return null;
-
   // Commandant : à défaut de réponse, il retourne dans la zone de commandement.
+  // Exigé avant tout autre choix, même le mana en attente d'un autre joueur (sinon interblocage, #720).
   // Pendant un lancer en attente, le choix attend la fin de la résolution (903.9a, 704.3, #875).
   const choice = g.pendingCast ? undefined : g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
   if (choice) return { type: "commanderZone", cardId: choice.cardId, accept: true };
   if (g.commanderChoices?.length && !g.pendingCast) return null;
+
+  // Mana « any combination » : à défaut de réponse, la première couleur permise (après le choix du commandant, #669).
+  if (g.pendingMana?.playerId === playerId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
+  if (g.pendingMana) return null;
 
   if (g.nameTypeChoice?.playerId === playerId) return defaultNameType(g);
   if (g.nameTypeChoice) return null;
@@ -96,6 +97,12 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   // Lancer gratuit (cascade, suspension) : à défaut de réponse, le joueur y renonce (sauf un lancer obligatoire, Spelltwine).
   if (g.pendingCast?.playerId === playerId) return lancerObligatoire(g, playerId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
+
+  // Capacités déclenchées simultanées (603.3b) : à défaut de réponse, l'ordre actuel. Sans ce choix ici, le serveur en ligne ne
+  // demandait rien au bot (ou au contrôleur du tour) qui n'avait pas la priorité, et la partie restait bloquée (#1088).
+  const order = g.triggerOrder?.find((o) => o.playerId === playerId);
+  if (order) return { type: "orderTriggers", ids: [...order.ids] };
+  if (g.triggerOrder?.length) return null;
 
   // Règle des légendes : à défaut de réponse, la plus récente est gardée.
   const legend = g.legendChoices?.find((c) => c.playerId === playerId);
@@ -115,7 +122,13 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   // 510.1c-d : la répartition des blessures attendue de ce joueur : à défaut de réponse, celle que le moteur propose.
   const aRepartir = g.turn.step === "combatDamage" ? damageToAssign(g, playerId) : undefined;
   if (aRepartir) return aRepartir;
-  if (!isActivePlayer(g, playerId)) return null;
+  if (!isActivePlayer(g, playerId)) {
+    // 800.4j : le joueur actif est parti pendant son tour, le suivant fait avancer les étapes à sa place (comme dans `bot.ts`).
+    if (!g.players[g.turn.activePlayerId]!.hasConceded || turnDriverId(g) !== playerId) return null;
+    if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;
+    if (g.turn.step === "combatDamage" && waitingForDamage(g)) return null;
+    return g.turn.step === "cleanup" ? { type: "passTurn" } : { type: "nextStep" };
+  }
   if (g.turn.step === "combatDamage" && waitingForDamage(g)) return null;
   if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return null;
   if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return null;

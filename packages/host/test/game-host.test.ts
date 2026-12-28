@@ -1180,6 +1180,27 @@ describe("tables du serveur en ligne : bots pilotés par l'appli d'un joueur", (
     host.stopBots();
   });
 
+  it("ordre des capacités déclenchées du bot pendant la priorité d'un joueur : le coup est demandé au pilote (#1088)", async () => {
+    const { host, a, b, botId, aliceId } = partie();
+    for (const c of [a, b]) c.send({ type: "action", action: { type: "keepHand" } });
+    await vi.advanceTimersByTimeAsync(20);
+    a.send({ type: "botAction", botId, version: turns(a).at(-1)!.version, action: { type: "keepHand" } });
+    const g = structuredClone(host.state!);
+    const ids = g.players[botId]!.zones.hand.slice(0, 2);
+    g.stack = [...ids].reverse();
+    g.priority = { playerId: aliceId, passed: [] };
+    g.triggerOrder = [{ playerId: botId, ids }];
+    g.version++;
+    (host as unknown as { game: typeof g }).game = g;
+    (host as unknown as { scheduleBots(): void }).scheduleBots();
+    await vi.advanceTimersByTimeAsync(20);
+    const turn = turns(a).at(-1)!;
+    expect(turn.version).toBe(g.version);
+    a.send({ type: "botAction", botId, version: turn.version, action: chooseBotAction(turn.state, botId) });
+    expect(host.state!.triggerOrder).toBeUndefined();
+    host.stopBots();
+  });
+
   it("rien à proposer (null) : l'action par défaut, sans ligne de journal", async () => {
     const { host, a, botId } = partie();
     await vi.advanceTimersByTimeAsync(20);
