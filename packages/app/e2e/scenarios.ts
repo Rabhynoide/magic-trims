@@ -773,3 +773,14 @@ export function ponder(): Scenario {
   while (!(g.cards[sort] as { scry?: unknown }).scry) g = act(g, g.priority!.playerId, { type: "passPriority" });
   return { game: g, ids: {} };
 }
+
+/** Plea for Power à trois : Alice a voté, Bruno doit voter (vote public, 701.38). */
+export function voteEnCours(): Scenario {
+  let g = base(3);
+  const sort = enMain(g, "p1", oracle("Plea for Power", "Sorcery", "{3}{U}", "Will of the council — Starting with you, each player votes for time or knowledge. If time gets more votes, take an extra turn after this one. If knowledge gets more votes or the vote is tied, draw three cards.", { manaValue: 4, colors: ["U"] }));
+  g = mana(g, "p1", "UUUU");
+  g = act(g, "p1", { type: "castSpell", cardId: sort });
+  while (!g.cards[sort]!.cardChoice) g = act(g, g.priority!.playerId, { type: "passPriority" });
+  g = act(g, "p1", { type: "chooseCards", cardId: sort, cardIds: ["choix:time"] });
+  return { game: g, ids: {} };
+}
