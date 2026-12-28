@@ -32,6 +32,8 @@ import { hasDesignation } from "./reducer-marqueurs.js";
 export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[], tranche?: { jusqua?: number }): void {
   const previous = V.countersActor;
   const previousTrigger = V.resolvingTriggerController;
+  const scissions = V.scissions;
+  V.scissions ??= new Map();
   V.countersActor = source.controllerId;
   V.resolvingTriggerController = source.ability && !source.ability.activated ? source.controllerId : undefined;
   try {
@@ -39,6 +41,24 @@ export function applySpellEffects(g: GameState, source: CardInstance, effects: E
   } finally {
     V.countersActor = previous;
     V.resolvingTriggerController = previousTrigger;
+    V.scissions = scissions;
+  }
+}
+
+/** Ce qui lie une carte exilée à l'effet qui l'a exilée. */
+const LIENS_D_EXIL = ["exiledUntilLeaves", "exiledUntilLeavesFrom", "exiledUntilMonarch", "exiledWith", "exiledWithMoves", "exiledBy", "castPermission"] as const;
+
+/** 712.21c, 730.3c : un permanent fusionné exilé par l'effet : ses autres cartes reçoivent les mêmes liens que la première. */
+function lierLesAutresCartes(g: GameState, exiledThisWay: CardInstanceId[]): void {
+  for (const [id, { zone, autres }] of V.scissions ?? []) {
+    const lead = g.cards[id];
+    if (zone !== "exile" || lead?.zone !== "exile") continue;
+    for (const autre of autres) {
+      if (g.cards[autre]?.zone !== "exile") continue;
+      const c = editCard(g, autre);
+      for (const k of LIENS_D_EXIL) if (lead[k] !== undefined && c[k] === undefined) Object.assign(c, { [k]: structuredClone(lead[k]) });
+      if (exiledThisWay.includes(id) && !exiledThisWay.includes(autre)) exiledThisWay.push(autre);
+    }
   }
 }
 
@@ -397,6 +417,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       }
       // « Cards you exiled » (Haldan, Avid Arcanist) : le contrôleur de l'effet, noté sur la carte tant qu'elle reste en exil.
       for (const m of journal) if (m.to === "exile" && g.cards[m.cardId]?.zone === "exile") editCard(g, m.cardId).exiledBy = caster.id;
+      if (V.scissions?.size) lierLesAutresCartes(g, c.state.exiledThisWay);
       c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
     };
     // Choix scélérat (701.55a) : l'effet a lieu une fois pour chaque joueur qui a pris son option, « that player » étant ce joueur.

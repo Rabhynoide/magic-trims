@@ -1,3 +1,5 @@
+import { isMeldCard } from "../meld.js";
+import { V } from "../reducer-variables.js";
 import { TYPE_FR, withZoneBatch } from "../reducer-effets.js";
 import { emitAttache } from "../reducer-instances.js";
 import { isLegalTarget } from "../effects-match.js";
@@ -385,7 +387,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.siObjets && objetsAvant(effect.siObjets).length === 0) break;
       const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
       const nextPlayer = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
-      for (const id of ids) {
+      // 712.21c, 730.3c : un permanent fusionné que cet effet vient de faire partir : chacune de ses cartes est suivie.
+      for (const id of ids.flatMap((x) => [x, ...(V.scissions?.get(x)?.autres ?? [])])) {
         const c = g.cards[id];
         // Ideas Unbound, Bearer of the Heavens : une capacité retardée qui ne parle d'aucun objet ne dépend pas de l'endroit où est sa source (603.7d).
         if (!c || (/~|\bit\b/i.test(effect.text) && (c.zone === "stack" || c.zone === "library"))) continue;
@@ -880,6 +883,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (!c || c.zone !== "battlefield" || c.faceDown) break;
       // 712.16 : un permanent double face (transformable ou modal : une image par face) ne peut pas être retourné face cachée.
       const faces = g.cardData[c.cardId]?.faces;
+      if (c.cardId.startsWith("meld:") || isMeldCard(g.cardData[c.copyBaseId ?? c.cardId]?.name)) break;
       if (faces && faces.length === 2 && (faces.some((f) => f.image) || faces[1]!.manaCost === "")) break;
       const name = cardName(g, c);
       c = editCardOf(g, c);

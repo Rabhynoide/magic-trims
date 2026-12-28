@@ -73,6 +73,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this way », « that fought this way »), Reincarnation, copies « until your next turn », « si » en tête du corps vérifié au déclenchement et à la résolution, dernière information connue, marqueurs d'arrivée et de coût, blessures ou marqueurs successifs d'une même résolution, force « * » d'un sort.
 - 603.7 objets hors jetons / exil : cartes remises en jeu depuis le cimetière par l'effet précédent ; « until your next turn » sur des déclencheurs liés à des objets autres que ciblés ou incités (Kardur).
 - 509.1b Rikku, Asura Seer : « can't be blocked by creatures your opponents control » lu « ne peut pas être bloquée » (même résultat tant que seuls des adversaires bloquent ; différent seulement avec un coéquipier attaqué) (PR 787).
+- 712.21c, 730.3c : un permanent assemblé ou muté exilé puis rendu plus tard (Otherworldly Journey) : une capacité retardée par carte au lieu d'une seule (même résultat, un ordre de plus à donner) (PR 1171).
 - Amped Raptor : « if you cast it from your hand » lu dans l'historique du tour (cas quasi impossible) (PR 372).
 - « {E} you've paid or lost this turn » : seule l'énergie payée comptée (aucun effet du moteur n'en fait perdre) (PR 372).
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).

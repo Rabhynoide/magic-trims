@@ -1,5 +1,5 @@
 import type { ManaSource } from "./actions.js";
-import type { CardInstanceId, GameState, PlayerId } from "./types.js";
+import type { CardInstanceId, GameState, PlayerId, Zone } from "./types.js";
 import type { MoveRecord } from "./spell-exec/context.js";
 
 /** État partagé du réducteur (variables de module d'origine) : réunies ici car modifiées depuis plusieurs modules. */
@@ -13,6 +13,11 @@ export const V: {
   /** Numéro de l'événement en cours parmi ceux qu'une même résolution produit l'un après l'autre (`Effect.suite`) : regroupement 603.2c. */
   lot: number;
   moveJournal: MoveRecord[] | null;
+  /**
+   * 712.21c, 730.3c : pendant une résolution, les permanents fusionnés qu'elle a fait partir : la carte qui garde l'identifiant, sa
+   * nouvelle zone et les autres cartes. Ce que l'effet fait ensuite à la première, il le fait à chacune.
+   */
+  scissions: Map<CardInstanceId, { zone: Zone; autres: CardInstanceId[] }> | null;
   /** Blessures en excès (120.4a) infligées à des permanents par la résolution en cours (« excess damage dealt this way »). */
   excessDamage: number;
   paymentRecorder: { sources: ManaSource[]; cost: string } | null;
@@ -38,6 +43,7 @@ export const V: {
   arrivee: undefined,
   lot: 0,
   moveJournal: null,
+  scissions: null,
   excessDamage: 0,
   paymentRecorder: null,
   paiementImbrique: null,
