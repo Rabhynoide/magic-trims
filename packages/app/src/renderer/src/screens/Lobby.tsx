@@ -272,7 +272,8 @@ export function Lobby() {
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
   const absents = lobby.players.filter((p) => !p.isBot && !p.connected);
   const notDrawn = random ? lobby.players.filter((p) => p.drawnDeck === undefined) : [];
-  const noSchemes = rumble ? lobby.players.filter((p) => p.schemeCount === 0) : [];
+  // Archenemy ou Supervillain Rumble : chaque archenemy a sa pioche de machinations avant le départ (904.13d).
+  const noSchemes = archenemies.filter((p) => p.schemeCount === 0);
   // Campagne : pas de partie seul (et pas de départ pendant que le deck du bot se prépare).
   const sansAdversaire = campagne && lobby.players.length < 2;
   const canStart = s.isHost && !addingBot && !sansAdversaire && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && absents.length === 0 && !blockedByLegality && overBracket.length === 0;
@@ -606,7 +607,7 @@ export function Lobby() {
                     disabled={drawing || !candidates || candidates.length === 0}
                     onClick={() => void draw()}
                   >
-                    {drawing ? "Tirage…" : notDrawn.length < lobby.players.length ? "🎲 Retirer les decks" : "🎲 Tirer les decks"}
+                    {drawing ? "Tirage…" : notDrawn.length < lobby.players.length ? "🎲 Tirer d'autres decks" : "🎲 Tirer les decks"}
                   </button>
                   <span
                     className="hint"

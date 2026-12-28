@@ -416,6 +416,23 @@ export function cibleAuto(): Scenario {
   return { game: g, ids: { sentinelle } };
 }
 
+/** La même capacité à trois joueurs : deux adversaires possibles, Alice choisit la cible elle-même. */
+export function cibleChoisie(): Scenario {
+  let g = base(3);
+  let sentinelle: string;
+  ({ g, id: sentinelle } = enJeu(g, "p1", CARTES.sentinelle));
+  for (const p of ["p2", "p3"]) g = act(g, p, { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { sentinelle } };
+}
+
+/** Table remplie pendant que Bruno révèle trois cartes. */
+export function cartesRevelees(): Scenario {
+  const { game, ids } = boardRempli(4);
+  const cartes = Object.values(game.cards).filter((c) => c.ownerId === "p2").slice(0, 3);
+  game.reveal = { seq: 1, playerId: "p2", to: game.turnOrder, cards: structuredClone(cartes).map((c) => ({ ...c, revealedTo: [...game.turnOrder] })) };
+  return { game, ids };
+}
+
 /** Balor attaque à trois joueurs : la capacité attend ses modes, un joueur différent par mode. */
 export function modesJoueursDifferents(): Scenario {
   let g = base(3);
@@ -453,6 +470,27 @@ export function jetPiece(): Scenario {
   ({ g, id: lanceur } = enJeu(g, "p1", CARTES.lanceur));
   g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
   return { game: g, ids: { lanceur } };
+}
+
+/** Planechase avec un plan actif, journal fermé, et une carte à mots-clés en main. */
+export function planActif(): Scenario {
+  const g = base(2);
+  g.settings.planechase = true;
+  const plan = enMain(g, "p1", oracle("Jardin du caveau", "Plane — Caveau", "", "Whenever chaos ensues, draw a card."));
+  g.players["p1"]!.zones.hand = g.players["p1"]!.zones.hand.filter((id) => id !== plan);
+  g.cards[plan] = { ...g.cards[plan]!, zone: "plane" };
+  g.plane = [plan];
+  const oiseau = enMain(g, "p1", CARTES.oiseau);
+  return { game: g, ids: { plan, oiseau } };
+}
+
+/** Storm Crow en main et deux Îles : le paiement s'ouvre dans une fenêtre. */
+export function paiement(): Scenario {
+  let g = base(2);
+  const ile = fakeCard("Île", { typeLine: "Basic Land — Island", oracleText: "({T}: Add {U}.)" });
+  for (let i = 0; i < 2; i++) ({ g } = enJeu(g, "p1", ile));
+  const oiseau = enMain(g, "p1", CARTES.oiseau);
+  return { game: g, ids: { oiseau } };
 }
 
 /** Planechase activé : le bouton « Dé planaire » de la barre affiche le dé planaire au centre de la table. */

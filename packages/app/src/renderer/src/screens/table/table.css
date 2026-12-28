@@ -482,6 +482,32 @@ button.puce:hover {
   max-width: 100%;
   padding: 8px;
 }
+/* Plan actif : bandeau illustré, sur toute la largeur de la colonne. */
+.colonne-haut .shared-zones {
+  padding: 0;
+}
+.colonne-haut .plane .card.vignette {
+  width: 100%;
+  height: clamp(44px, 7vh, 72px);
+}
+.colonne-haut .plane .vignette-nom {
+  font-size: 13px;
+}
+/* Cartes révélées : trois par ligne, deux lignes visibles puis défilement. Le survol agrandit la carte. */
+.colonne-haut .reveal-panel {
+  --reveal-card-h: clamp(80px, 9.5vh, 112px);
+  flex: none;
+  max-width: 100%;
+  max-height: calc(2 * var(--reveal-card-h) + 66px);
+  padding: 8px;
+}
+.colonne-haut .reveal-cards {
+  gap: 6px;
+}
+.colonne-haut .reveal-cards .card {
+  --card-h: var(--reveal-card-h);
+  --card-w: calc(var(--reveal-card-h) * 63 / 88);
+}
 .colonne-haut .center-stack-effect,
 .colonne-haut .center-stack-caption {
   max-width: 100%;

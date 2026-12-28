@@ -197,6 +197,7 @@ function PlayerTable() {
             </div>
             <aside className="colonne-droite" aria-label="Pile et actions">
               <div className="colonne-haut">
+                <SharedZones view={view} />
                 {!ended && <CombatPanel view={view} isActive={isActive} combat={combatUi} />}
                 {!ended && <DamageSplitPanel view={view} />}
                 {!ended && <AutoPassBanner view={view} />}
@@ -210,13 +211,11 @@ function PlayerTable() {
                   {!targeting && <PendingCastBanner view={view} />}
                   {!targeting && <NameTypeBanner view={view} />}
                 </div>}
+                <RevealPanel view={view} />
                 <CenterStack view={view} />
               </div>
               <Toolbar view={view} isActive={drivesTurn} />
             </aside>
-          </div>
-          <div className="center-layer">
-            <RevealPanel view={view} />
           </div>
         </div>
       </div>
@@ -250,7 +249,6 @@ function PlayerTable() {
               storage.setLogWidth(null);
             }}
           />
-          <SharedZones view={view} />
           <ChatTabs tab={tab} setTab={setTab} unread={unread} fermer={basculer} />
           {tab === "journal" ? <Log view={view} /> : <Chat />}
         </aside>
