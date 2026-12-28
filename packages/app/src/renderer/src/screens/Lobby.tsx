@@ -1,3 +1,4 @@
+import { de } from "../francais";
 import { texteErreur } from "../erreurs";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -293,7 +294,7 @@ export function Lobby() {
     <div className="lobby salon">
       <header className="salon-bandeau">
         <span className="salon-marque">Magic Trims</span>
-        <h1>{campagne ? "Salon de Campagne" : s.isHost ? "Ta table" : `Table de ${lobby.players.find((p) => p.isHost)?.name ?? "l'hôte"}`}</h1>
+        <h1>{campagne ? "Salon de Campagne" : s.isHost ? "Ta table" : `Table ${de(lobby.players.find((p) => p.isHost)?.name ?? "l'hôte")}`}</h1>
         <h2>
           Joueurs ({lobby.players.length}/{lobby.maxPlayers})
         </h2>
@@ -333,14 +334,14 @@ export function Lobby() {
                     p.isBot && p.pilotId
                       ? p.pilotId === s.playerId
                         ? "Joué par ton appli"
-                        : `Joué par l'appli de ${lobby.players.find((o) => o.id === p.pilotId)?.name ?? "?"}`
+                        : `Joué par l'appli ${de(lobby.players.find((o) => o.id === p.pilotId)?.name ?? "?")}`
                       : undefined
                   }
                   {...(archenemies.includes(p) ? { machinations: p.schemeCount } : {})}
                   onExclure={s.isHost && !p.isHost ? () => session.client?.kick(p.id) : undefined}
                   equipe={
                     !teamMode ? null : s.isHost ? (
-                      <select aria-label={`Équipe de ${p.name}`} value={teams.findIndex((t) => t.includes(p.id))} onChange={(e) => setTeam(p.id, Number(e.target.value))}>
+                      <select aria-label={`Équipe ${de(p.name)}`} value={teams.findIndex((t) => t.includes(p.id))} onChange={(e) => setTeam(p.id, Number(e.target.value))}>
                         {[0, 1, 2].map((i) => (
                           <option key={i} value={i}>
                             Équipe {i + 1}
@@ -709,7 +710,7 @@ export function Lobby() {
             </p>
           )}
           {s.isHost && noSchemes.length > 0 && (
-            <p className="hint">En attente de la pioche de machinations de {noSchemes.map((p) => p.name).join(", ")}.</p>
+            <p className="hint">En attente de la pioche de machinations {de(noSchemes.map((p) => p.name).join(", "))}.</p>
           )}
           {s.isHost && random && notDrawn.length > 0 && (
             <p className="hint">Tire les decks : {notDrawn.map((p) => p.name).join(", ")} n'en {notDrawn.length > 1 ? "ont" : "a"} pas encore.</p>

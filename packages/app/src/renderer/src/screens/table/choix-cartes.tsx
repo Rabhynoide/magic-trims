@@ -1,3 +1,4 @@
+import { de } from "../../francais";
 import { useEffect, useState } from "react";
 import { dungeonRooms, counterLabel, apresSaut, choisiesPourMot, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
@@ -329,7 +330,7 @@ export function DungeonBadge(props: { player: PlayerView }) {
         donjon{p.dungeon ? ` : ${p.dungeon.room}` : ""}{p.completedDungeons?.length ? ` (${p.completedDungeons.length} terminé${p.completedDungeons.length > 1 ? "s" : ""})` : ""}
       </button>
       {open && (
-        <Modal title={p.dungeon ? `${p.name} : ${p.dungeon.name}` : `Donjons de ${p.name}`} onClose={() => setOpen(false)}>
+        <Modal title={p.dungeon ? `${p.name} : ${p.dungeon.name}` : `Donjons ${de(p.name)}`} onClose={() => setOpen(false)}>
           {p.dungeon ? <DungeonMap name={p.dungeon.name} here={p.dungeon.room} /> : <p className="hint">Aucun donjon en cours.</p>}
           {p.completedDungeons?.length ? <p className="hint">Terminés : {p.completedDungeons.join(", ")}.</p> : null}
         </Modal>

@@ -1,3 +1,4 @@
+import { de } from "../../francais";
 import { useSyncExternalStore } from "react";
 import { starEnemies, isArchenemy, counterLabel, manaRestrictionLabel, playableIds, MANA_LABELS, MANA_TYPES, type CardView, type GameView, type PlayerId, type VisibleCardView, type CardData, type Zone } from "@magic-trims/core";
 import { illustration } from "../../accueil/illustration";
@@ -135,7 +136,7 @@ function PucesZones(props: { view: GameView; playerId: PlayerId; onOpenZone: (t:
   return (
     <div className="bandeau-puces">
       {mainVisible ? (
-        <Puce {...commune} zone="hand" icone="hand" testid="voir-main" texte={p.zones.hand.length} titre={`Voir la main de ${p.name} (${p.zones.hand.length} carte(s))`} onClick={ouvrir("hand")} />
+        <Puce {...commune} zone="hand" icone="hand" testid="voir-main" texte={p.zones.hand.length} titre={`Voir la main ${de(p.name)} (${p.zones.hand.length} carte(s))`} onClick={ouvrir("hand")} />
       ) : (
         <span className="puce" data-zone="hand" data-owner={playerId} title={`${p.zones.hand.length} carte(s) en main`}>
           <Icone nom="hand" />
@@ -256,7 +257,7 @@ export function Bandeau(props: { view: GameView; playerId: PlayerId; compact: bo
             </span>
           )}
           <ManaPoolView view={view} playerId={playerId} />
-          {!isMe && !eliminated && !view.spectator && !view.outcome.winners && (
+          {!isMe && !eliminated && !view.outcome.eliminated[view.viewerId] && !view.spectator && !view.outcome.winners && (
             <button
               className="link small aider"
               title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
@@ -352,7 +353,7 @@ function Badges(props: { view: GameView; playerId: PlayerId }) {
       )}
       {p.assistOffer && p.assistOffer.turn === view.turn.number && (
         <span className="badge badge-ok" title="Aide (assist) : cet autre joueur paiera une part du coût générique de son prochain sort avec l'aide.">
-          aide de {view.players[p.assistOffer.from]?.name} : {"{"}{p.assistOffer.amount}{"}"}
+          aide {de(view.players[p.assistOffer.from]?.name ?? "?")} : {"{"}{p.assistOffer.amount}{"}"}
         </span>
       )}
     </>
@@ -425,7 +426,7 @@ function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
           <span
             key={c.instanceId}
             className={`cmd-chip ${dmg >= view.settings.commanderDamageLimit ? "lethal" : ""}`}
-            title={`Blessures de combat reçues de ${cardName(view, c)} (${joueur}) : ${dmg} sur ${view.settings.commanderDamageLimit}`}
+            title={`Blessures de combat reçues ${de(cardName(view, c))} (${joueur}) : ${dmg} sur ${view.settings.commanderDamageLimit}`}
             data-testid="blessures-commandant"
             {...survolCarte(view, c)}
           >

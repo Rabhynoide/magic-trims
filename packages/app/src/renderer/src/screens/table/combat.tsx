@@ -1,3 +1,4 @@
+import { de } from "../../francais";
 import { useEffect, useState } from "react";
 import { blockedBy, mayExert, hasEnlist, type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
@@ -303,7 +304,7 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
     return (
       <div className="combat-panel">
         <span className="combat-title">Combat</span>
-        <span className="hint">En attente des bloqueurs de {waiting.map((id) => view.players[id]!.name).join(", ")}.</span>
+        <span className="hint">En attente des bloqueurs {de(waiting.map((id) => view.players[id]!.name).join(", "))}.</span>
       </div>
     );
   }

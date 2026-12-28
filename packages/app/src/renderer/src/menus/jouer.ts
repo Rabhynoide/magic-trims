@@ -1,3 +1,4 @@
+import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
 import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
@@ -333,7 +334,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             const withCommander = view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false;
             // Collaboration : « choose both instead » : le coût facultatif payé impose tous les modes, sans choix.
             const spec = modesSelonCout(parsed.modes, !!payOptional);
-            const picked = spec !== parsed.modes ? spec.list.map((_, i) => i) : await ui.chooseModes(`Modes de ${f.name}`, spec.list.map((m) => m.label), spec.min, modesMax(spec, withCommander, !!kicked), spec.repeat);
+            const picked = spec !== parsed.modes ? spec.list.map((_, i) => i) : await ui.chooseModes(`Modes ${de(f.name)}`, spec.list.map((m) => m.label), spec.min, modesMax(spec, withCommander, !!kicked), spec.repeat);
             if (!picked) return;
             modes = picked;
           }
@@ -570,7 +571,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let assist: { playerId: string; amount: number } | undefined;
           const offer = view.players[view.viewerId]?.assistOffer;
           if (offer && offer.turn === view.turn.number && /^Assist\b/m.test(faceData?.oracleText ?? data.oracleText)) {
-            const n = await ui.askNumber(`Aide de ${view.players[offer.from]?.name} : combien de mana générique lui faire payer (0 à ${offer.amount}) ?`, offer.amount, 0, offer.amount);
+            const n = await ui.askNumber(`Aide ${de(view.players[offer.from]?.name ?? "?")} : combien de mana générique lui faire payer (0 à ${offer.amount}) ?`, offer.amount, 0, offer.amount);
             if (n === null) return;
             if (n > 0) assist = { playerId: offer.from, amount: n };
           }

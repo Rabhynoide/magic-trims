@@ -10,6 +10,7 @@ interface Seen {
   rect: DOMRect;
   img: string | null;
   tapped: boolean;
+  vignette?: boolean;
 }
 
 const CARD_SELECTOR = ".board .battlefield [data-testid=carte][data-instance-id], .center-stack [data-testid=carte][data-instance-id]";
@@ -51,7 +52,7 @@ export function AnimationLayer(props: { view: GameView }) {
       if (!id) continue;
       const before = seen.current.get(id);
       if (before && !before.tapped && el.classList.contains("tapped")) tapped = true;
-      next.set(id, { rect: el.getBoundingClientRect(), img: el.querySelector("img")?.getAttribute("src") ?? null, tapped: el.classList.contains("tapped") });
+      next.set(id, { rect: el.getBoundingClientRect(), img: el.querySelector("img")?.getAttribute("src") ?? null, tapped: el.classList.contains("tapped"), vignette: el.classList.contains("vignette") });
     }
     seen.current = next;
     if (tapped && !document.hidden) audio.play("tap");
@@ -64,12 +65,14 @@ function ghost(host: HTMLElement, s: Seen): HTMLElement {
   const g = document.createElement("div");
   g.className = s.img ? "anim-ghost" : "anim-ghost card-back";
   // Une carte engagée est mesurée tournée : on rend ses dimensions à la carte.
-  const w = s.tapped ? s.rect.height : s.rect.width;
-  const h = s.tapped ? s.rect.width : s.rect.height;
+  // Une vignette engagée n'est que penchée.
+  const tournee = s.tapped && !s.vignette;
+  const w = tournee ? s.rect.height : s.rect.width;
+  const h = tournee ? s.rect.width : s.rect.height;
   const c = centerOf(s.rect);
   g.style.cssText = `left:${c.x - w / 2}px;top:${c.y - h / 2}px;width:${w}px;height:${h}px;`;
   if (s.img) g.style.backgroundImage = `url("${s.img.replace(/"/g, "%22")}")`;
-  if (s.tapped) g.style.rotate = "90deg";
+  if (s.tapped) g.style.rotate = s.vignette ? "6deg" : "90deg";
   host.appendChild(g);
   return g;
 }

@@ -1,3 +1,4 @@
+import { de } from "../../francais";
 import { texteErreur } from "../../erreurs";
 import { useEffect, useState } from "react";
 import type { CardData } from "@magic-trims/core";
@@ -24,7 +25,7 @@ export function PrintingModal(props: { card: CardData; onPick: (card: CardData) 
     };
   }, [props.card.oracleId]);
   return (
-    <Modal title={`Édition de ${shownName(props.card)}`} onClose={props.onClose} wide>
+    <Modal title={`Édition ${de(shownName(props.card))}`} onClose={props.onClose} wide>
       {localizer.lang !== "en" && <p className="hint">Si une édition n'existe pas dans ta langue, le jeu montre l'image d'une autre édition traduite.</p>}
       {error ? (
         <p className="hint">Éditions indisponibles : {error}</p>

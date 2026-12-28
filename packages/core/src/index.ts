@@ -79,7 +79,6 @@ export * from "./ia/recherche.js";
 export * from "./ia/niveaux.js";
 export * from "./ia/bot-test.js";
 export * from "./ia/etat-du-bot.js";
-export * from "./battlefield-layout.js";
 export * from "./log-segments.js";
 export * from "./log-merge.js";
 export * from "./mots-cles-rappel.js";
