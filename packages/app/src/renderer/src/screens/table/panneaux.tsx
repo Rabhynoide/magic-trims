@@ -95,6 +95,7 @@ export function ScryPanel(props: { view: GameView }) {
           ok: { label: "Valider", detail: topOnly ? undefined : `${top.length} au-dessus, ${bottom.length} ${surveil ? "au cimetière" : "au-dessous"}`, onClick: () => valider(false) },
           secondaire: voir.bouton,
         }}
+        actions={scrying.scry!.mayShuffle && <button className="dock-option" onClick={() => valider(true)}>Valider et mélanger</button>}
       >
         <p>
           {topOnly
@@ -103,7 +104,6 @@ export function ScryPanel(props: { view: GameView }) {
         </p>
         {ordre(top, setTop, "Au-dessus")}
         {!topOnly && !keepOne && ordre(bottom, setBottom, ailleurs)}
-        {scrying.scry!.mayShuffle && <button onClick={() => valider(true)}>Valider et mélanger</button>}
       </Question>
     </>
   );

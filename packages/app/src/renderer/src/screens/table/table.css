@@ -1038,6 +1038,26 @@ button.puce:hover {
     linear-gradient(transparent, #101b20 70%) center bottom / 100% 24px no-repeat local,
     radial-gradient(farthest-side at 50% 100%, rgb(240 192 90 / 0.5), transparent) center bottom / 100% 10px no-repeat scroll;
 }
+/* Réponses dans le cadre : ne défilent pas et ne rétrécissent pas. */
+.dock-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.dock-actions button:not(:disabled) {
+  cursor: pointer;
+}
+/* Liste à ordonner : flèches côte à côte, pour voir plusieurs lignes dans la colonne. */
+.dock-question .trigger-order-fleches {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+}
+.dock-question .trigger-order-item {
+  padding: 2px 6px;
+}
 .dock-corps > * {
   flex: none;
   margin: 0;
