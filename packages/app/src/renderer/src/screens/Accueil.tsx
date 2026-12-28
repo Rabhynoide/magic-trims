@@ -282,6 +282,11 @@ function PanneauLibre(props: {
               Reprendre la partie sauvegardée
             </button>
           )}
+          {!cleanName && (
+            <p className="hint" data-testid="nom-manquant">
+              Écris d'abord ton nom ci-dessus.
+            </p>
+          )}
           {!inApp && <p className="hint">Le jeu solo n'est disponible que dans l'appli Windows.</p>}
           {inApp && (
             <p className="hint">

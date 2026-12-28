@@ -55,10 +55,13 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
   return (
     <Modal title="Importer un deck" onClose={props.onClose} wide>
       <p className="hint">
-        <strong>Moxfield</strong> : ouvre ton deck puis <strong>Export</strong> → <strong>Copy for Moxfield</strong>.{" "}
-        <strong>Archidekt</strong> et <strong>deckstats.net</strong> : colle simplement le lien du deck (public) : il sera gardé et tu pourras le resynchroniser depuis « Modifier ». Moxfield : colle l'export (pas de lecture automatique). Sinon, colle la liste ici.
-        Le commandant doit être dans une section « Commander » (ou marqué « # !Commander » sur deckstats, ou dans la
-        catégorie « Commander » sur Archidekt).
+        <strong>Archidekt</strong> et <strong>deckstats.net</strong> : colle le lien du deck (il doit être public). Tu pourras le resynchroniser depuis « Modifier ».
+      </p>
+      <p className="hint">
+        <strong>Moxfield</strong> : dans ton deck, <strong>Export</strong> → <strong>Copy for Moxfield</strong>, puis colle la liste ici.
+      </p>
+      <p className="hint">
+        <strong>Autre liste</strong> : une carte par ligne, avec le commandant sous une ligne « Commander ».
       </p>
       <textarea
         className="deck-text"

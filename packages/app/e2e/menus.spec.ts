@@ -1107,3 +1107,17 @@ test("« you may sacrifice a creature » : après « Oui », la question s'effac
   await expect(bandeau).toHaveCount(0);
   await expect(page.locator(".player-area", { hasText: "Alice" }).last()).toContainText("Cimetière 1");
 });
+
+test("lancer une partie sans nom : « Nouvelle partie » est grisé et dit pourquoi", async () => {
+  appli = await lancerAccueil({});
+  const { page } = appli;
+  await page.getByTestId("reglages").click();
+  await page.getByTestId("nom-joueur").fill("");
+  await page.getByTestId("fermer-panneau").click();
+  await page.getByTestId("tuile-bots").click();
+  await expect(page.getByTestId("nouvelle-partie")).toBeDisabled();
+  await expect(page.getByTestId("nom-manquant")).toHaveText("Écris d'abord ton nom ci-dessus.");
+  await page.getByTestId("nom-joueur").fill("Alice");
+  await expect(page.getByTestId("nouvelle-partie")).toBeEnabled();
+  await expect(page.getByTestId("nom-manquant")).toHaveCount(0);
+});
