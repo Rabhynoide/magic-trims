@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Éditeur de deck refait façon Arena** : la recherche est au centre, le deck reste visible à droite avec le commandant illustré, une courbe de mana cliquable et le bouton Enregistrer ; en Campagne, les cartes non possédées sont grisées. Non vérifié à l'écran Windows. (PR 1175)
+- Table : dans les petites fenêtres, tes créatures sont plus grandes et la main est un peu plus basse ; les terrains ne passent plus à la ligne sans raison (PR 1174).
+- 146 cartes Commander de plus gérées par le moteur (27 198 au total) : effets « au début de l'étape de fin, si … », textes « si …, … ; sinon … » et cartes à bascule de Kamigawa, qui se retournent maintenant en jeu. Correctif : Noosegraf Mob, Fishing Pole et Dawn of a New Age ne donnent plus leur effet quand aucun marqueur n'a été retiré (PR 1173).
 - **Gros combats plus rapides** : avec des centaines de créatures en jeu, déclarer les bloqueurs et infliger les blessures de combat ne fige plus la partie pendant plusieurs secondes ; les règles et les parties enregistrées ne changent pas (PR 1172).
 - Brisela et les autres cartes qui s'assemblent : exilée puis rendue (Cloudshift, Banisher Priest…), elle rend bien ses deux cartes ; assemblée avec ton commandant, elle compte comme ton commandant. Même correction pour les créatures mutées. Une copie ou un jeton ne s'assemble plus. (PR 1171)
 - Mac : si le fichier .dmg manque à la dernière version, il est reconstruit automatiquement dans les heures qui suivent (PR 1170)
