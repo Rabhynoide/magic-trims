@@ -8,7 +8,7 @@ Dernière mise à jour : 2026-12-28. **25 839 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 28/12 | Effets permanents « as long as … », lot 1 (PR PRNUM) : `statics-tant-que.ts` (sujet / prédicats / condition), conditions `statics-conditions-en-plus.ts`, Storied, Eminence, Runes, « The same is true for » | 288 | 25 699 → 25 839 (+140) | ~55 isolées |
+| 28/12 | Effets permanents « as long as … », lot 1 (PR 1111) : `statics-tant-que.ts` (sujet / prédicats / condition), conditions `statics-conditions-en-plus.ts`, Storied, Eminence, Runes, « The same is true for » | 288 | 25 699 → 25 839 (+140) | ~55 isolées |
 | 28/12 | « Can't be blocked », lot 1 (PR 1109) : conditions sur le défenseur, prévision (702.57), étapes et tours sautés (`sauts.ts`), « tap another untapped … », coût puis « If you do », retardés sur la cible | 287 | 25 604 → 25 699 (+95) | ~30 isolées (Canal Courier, Long River Lurker, Tadeas) |
 | 28/12 | Copies de cartes exilées, lot 3 (PR 1106) : copie lancée (`castCopies`), X imposé (`xDe`), `devientCopie` (groupe, cible), un jeton par objet, « you may have … become » | 286 | 25 554 → 25 604 (+50) | ~80 cartes de copie, toutes isolées |
 | 28/12 | Copies de sorts et de capacités, lot 2 (PR 1093) : une copie par cible possible (`copiePourCibles`), copies par d'autres joueurs, coût puis copie, Twinning Staff, sort déjà parti (`sortParti`), force de base seule | 284 | 25 485 → 25 554 (+69) | ~120 cartes à une phrase de copie : jetons copies et clones (~95), « copy that card, you may cast the copy » (~15), isolées |
