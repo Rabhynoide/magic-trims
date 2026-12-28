@@ -679,10 +679,10 @@ export function lireCombatControle(c: Lecture): boolean {
     return true;
   }
   // Hubris, Orzhov Charm, Word of Undoing : la cible et les Auras attachées à elle (filtrées : « you control », « white … you own »).
-  if ((m = /^return target (.+?) and all ((?:white|blue|black|red|green) )?auras( you control| you own)? attached to it to their owners' hands$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-    const filter = parsePermanentFilter(m[1]!)!;
-    const auras: PermanentFilter = { types: ["enchantment"], notTypes: [], subtype: "Aura", ...(m[3] === " you control" ? { controller: "you" as const } : m[3] === " you own" ? { owner: "you" as const } : {}), ...(m[2] ? { colors: [COLORS[m[2].trim().toLowerCase()]!] } : {}) };
-    result.effects.push({ type: "bounceWithAuras", target: target({ label: permanentLabel(filter), permanent: filter }), auras });
+  if ((m = /^return (another )?target (.+?) and (?:all|each) ((?:white|blue|black|red|green) )?auras?( you control| you own)? attached to it to their owners' hands$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    const auras: PermanentFilter = { types: ["enchantment"], notTypes: [], subtype: "Aura", ...(m[4] === " you control" ? { controller: "you" as const } : m[4] === " you own" ? { owner: "you" as const } : {}), ...(m[3] ? { colors: [COLORS[m[3].trim().toLowerCase()]!] } : {}) };
+    result.effects.push({ type: "bounceWithAuras", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true as const } : {}) }), auras });
     return true;
   }
   // River's Rebuke : « Return all nonland permanents target player controls to their owner's hand. »

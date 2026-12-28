@@ -355,6 +355,12 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   ...["un", "deux", "trois", "quatre", "cinq"].map((mot, i) => ({ mot, n: i + 1 })).map(({ mot, n }): Synonym => ({ id: `firebending-donne-${mot}`, example: `Target creature gains firebending ${n} until end of turn.`, from: new RegExp(`\\bgains? firebending ${n} until end of turn\\b`, "g"), to: `gains "Whenever this creature attacks, add ${"{R}".repeat(n)}. This mana lasts until end of combat." until end of turn` })),
   // Leonardo's Technique : « one or two target creature cards each with mana value 3 or less » = « … cards with mana value 3 or less ».
   { id: "cartes-chacune-de-valeur", example: "Return two target creature cards each with mana value 3 or less from your graveyard to the battlefield.", from: /\b(target (?:[a-z]+ )?cards) each (with mana value \d+ or (?:less|greater))\b/gi, to: "$1 $2" },
+  // Activées « activate only … » : tours de phrase isolés, ramenés à des phrases déjà lues.
+  { id: "soi-et-une-autre-cible-en-main", example: "Return ~ and another target creature to their owners' hands.", from: /^return ~ and another target ([^,.]+?) to their owners?'s? hands?\.?$/i, to: "Return ~ to its owner's hand. Return another target $1 to its owner's hand." },
+  { id: "encore-un-terrain-du-type", example: "~ becomes a 3/3 Elemental creature until end of turn. It's still a Cave land.", from: /^it's still an? (?:Cave|Desert|Gate|Locus|Lair|Sphere|Town) land\.?$/i, to: "It's still a land." },
+  { id: "prendre-l-initiative-et", example: "You take the initiative, gain 3 life, draw a card, and create a Treasure token.", from: /^you take the initiative, gain (\d+) life, draw a card, and create ([^,.]+)\.?$/i, to: "You take the initiative. You gain $1 life. Draw a card. Create $2." },
+  { id: "autre-que-la-creature-engagee", example: "Target creature other than the creature tapped this way gets +2/+1 until end of turn.", from: /\bother than the creature tapped this way\b/i, to: "other than enchanted creature" },
+  { id: "force-et-endurance-de-base-deviennent", example: "~'s base power and toughness become 7/9.", from: /^~'s base power and toughness become (\d+\/\d+)( until end of turn)?\.?$/i, to: "~ has base power and toughness $1$2." },
 ];
 
 /** Les lignes qui remplacent `line` (une seule si aucun synonyme ne s'applique). */

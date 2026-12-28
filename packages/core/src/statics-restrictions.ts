@@ -285,18 +285,20 @@ export function selfFlashCost(g: GameState, playerId: PlayerId, card: CardInstan
 }
 
 
+/** Le moment d'un « Cast ~ only … » ou d'un « Activate only … » (étapes, tour, « you've been attacked this step », condition). */
+export function momentTient(g: GameState, s: Extract<StaticAbility, { kind: "castWhen" }>, playerId: PlayerId, source: CardInstance): boolean {
+  const mine = isActivePlayer(g, playerId);
+  return (!s.steps || s.steps.includes(g.turn.step)) &&
+    (s.turn === undefined || (s.turn === "you" ? mine : !mine)) &&
+    (!s.attacked || Object.values(g.combat?.attackers ?? {}).includes(playerId)) &&
+    (!s.when || staticConditionHolds(g, s.when, source));
+}
+
 /** « Cast ~ only during combat… » : message d'erreur (en français) si le sort ne peut pas être lancé maintenant, sinon `null`. */
 export function castWhenError(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number): string | null {
   const source = { ...card, controllerId: playerId };
   for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
-    if (s.kind !== "castWhen") continue;
-    const mine = isActivePlayer(g, playerId);
-    const ok =
-      (!s.steps || s.steps.includes(g.turn.step)) &&
-      (s.turn === undefined || (s.turn === "you" ? mine : !mine)) &&
-      (!s.attacked || Object.values(g.combat?.attackers ?? {}).includes(playerId)) &&
-      (!s.when || staticConditionHolds(g, s.when, source));
-    if (!ok) return `Ce sort ne se lance que ${s.label}.`;
+    if (s.kind === "castWhen" && !momentTient(g, s, playerId, source)) return `Ce sort ne se lance que ${s.label}.`;
   }
   return null;
 }

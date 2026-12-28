@@ -20,17 +20,18 @@ import { LECTEURS, lireFace } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
+import { lireEffetsIsoles } from "./lecteurs/effets-isoles.js";
 import { lireRetardesObjet, lireRetardesSuite } from "./lecteurs/retardes-objet.js";
 import { reecrireOuXEst } from "./lecteurs/ou-x-est.js";
 import { lireSuiteObjet } from "./lecteurs/suites-d-objet.js";
-import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
+import { RE_ACTIVEE_D_UN_SORT, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, fixerNombresDeCibles, graveyardLabel, multiTargetSpecs, specAt, targetGroup, apresSaut, cibleAuRang, ciblesParRang, rangCible, rangerCibles, rangsFiables, rangsValides, choisiesPourMot, cibleDuMot, depuis, placerCible, rangsDepuis, remplacerCible } from "./effects-types.js";
 export type { AdditionalCost, Amount, BorneMv, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, PreventPart, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, VillainFacing, VillainWho, Who } from "./effects-types.js";
 export { libelleAltPart, altPartChoix } from "./cout-alternatif-libelles.js";
 export type { AltPart } from "./effects-types-sorts.js";
-export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
+export { filtreAttacheASource, parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { coutSupplementaireEnX, overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
 export { printedAlternativeLine, duplicateTargetError, targetSetError, legaliteDesCibles, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, filtreCimetiereX, resoudreTypes, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesSelonCout, modesTargeted, permanentMatches, etatDeCombat, resolveAmount, spellEffectsOf, spellMatches, thresholdValue, withThresholdBounds } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
@@ -58,6 +59,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
 
 function lireTexte(oracleText: string, cardName: string, options: { alternative?: boolean; dessus?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
+  // Hammer of Bogardan : « {2}{R}{R}{R}: Return this card from your graveyard to your hand. » : une capacité activée de la carte, pas un effet du sort.
+  if (oracleText.includes("\n")) oracleText = oracleText.split("\n").filter((l) => !RE_ACTIVEE_D_UN_SORT.test(l)).join("\n");
   // « you get {E}{E} (two energy counters). » : le rappel s'en va avec l'espace qui le précède (sinon « {E}{E} . »).
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
   // Intrépidité (702.125a) : « This spell costs {1} less to cast for each opponent » (le rappel de la règle, lu comme la réduction ordinaire).
@@ -211,7 +214,7 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       return;
     }
     if (lireSuiteObjet(c, phrase, snap.effects, cardName)) return;
-    if (lireFace(c)) return;
+    if (lireFace(c) || lireEffetsIsoles(c)) return;
     // « sacrifice it at the beginning of the next end step », « … at end of combat » (capacité retardée sur un objet, 603.7).
     const retardee = lireRetardesObjet(phrase, snap.effects, cardName, snap.targets.length, sentences[snap.index + 1]);
     if (retardee) {

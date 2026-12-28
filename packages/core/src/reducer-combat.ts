@@ -572,7 +572,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
       const known = hurt.combatDamagedBy?.turn === g.turn.number ? hurt.combatDamagedBy.sources : [];
       if (!known.some((s) => s.id === source.instanceId)) {
         const types = isChangeling(g, source) ? ["*"] : subtypesOf(currentTypeLine(g, source));
-        hurt.combatDamagedBy = { turn: g.turn.number, sources: [...known, { id: source.instanceId, subtypes: types }] };
+        hurt.combatDamagedBy = { turn: g.turn.number, sources: [...known, { id: source.instanceId, subtypes: types, ...(/\bLegendary\b/.test(currentTypeLine(g, source)) ? { legendaire: true as const } : {}) }] };
       }
     }
     if (sharers.length > 0) emit(g, { type: "playerDamaged", playerId: hit.player, amount: hit.amount, combat: true });

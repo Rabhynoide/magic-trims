@@ -125,6 +125,8 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- « End the turn » (724.1f, PR 1163) : après l'effet, le joueur actif passe lui-même le nettoyage (attendu : le tour suivant commence seul si rien ne s'est déclenché). d, S.
+- « Return ~ and another target creature to their owners' hands » (Coastal Wizard, Lady Sun ; PR 1163) : les deux permanents partent l'un après l'autre dans la même résolution (attendu : en même temps). d, S.
 - « N damage to any target and M damage to itself » (Psionic Entity, Sunflare Shaman ; PR 1145) : les deux blessures sont infligées l'une après l'autre dans la même résolution (attendu : en même temps, 120.4). d, S.
 - Tangled Colony (PR 1145) : « the amount of damage dealt to it this turn » compte les blessures marquées au moment de sa mort ; celles effacées par une régénération, ou infligées sous forme de marqueurs -1/-1 (infection), ne comptent pas. d, S.
 - 608.2h Reflector Mage sur un jeton : le jeton a cessé d'exister, son nom n'est plus connu ; aucun nom interdit (attendu : les sorts de ce nom) (PR 1115).

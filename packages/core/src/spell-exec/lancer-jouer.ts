@@ -5,7 +5,7 @@ import { depuis, rangsDepuis, type Effect, graveyardLabel, isLegalTarget, matche
 import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
 import { counterLabel } from "../counters.js";
-import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
+import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, copyTokenKind, copyTokenReplacement, tokenCount, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare, unprepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
@@ -419,7 +419,13 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "becomePrepared": {
-      if (self) prepare(g, self);
+      const c = effect.target !== undefined ? card(effect.target) : self;
+      if (c?.zone !== "battlefield") break;
+      if (!effect.cesse) prepare(g, c);
+      else if (c.prepared) {
+        unprepare(g, editCardOf(g, c));
+        log(g, null, `${cardName(g, c)} n'est plus préparé.`);
+      }
       break;
     }
     case "exileGraveyardTargetsCopyRandom": {

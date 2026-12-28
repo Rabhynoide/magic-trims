@@ -13,14 +13,14 @@ import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
+import { activationRestriction, countersForbiddenOn, staticConditionHolds, momentTient, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { discardCard, getCard, millTop, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
 import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
-import { cardName, log, names, plural } from "./reducer-divers.js";
+import { askOrderByChoice, cardName, log, names, plural } from "./reducer-divers.js";
 import { COMBAT_STEPS, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { cleActivation, commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
@@ -67,14 +67,15 @@ export function activateAbility(
   const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? ability.text : undefined;
   const name = cardName(g, card);
   if (ability.zone === "battlefield") {
-    if (card.zone !== "battlefield" || (card.controllerId !== actor.id && !ability.anyPlayer)) throw new ActionError(`Tu ne contrôles pas ${name}.`);
+    const auCimetiere = ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === actor.id;
+    if (!auCimetiere && (card.zone !== "battlefield" || (card.controllerId !== actor.id && !ability.anyPlayer))) throw new ActionError(`Tu ne contrôles pas ${name}.`);
     const locked = activationRestriction(g, actor.id, card, { mana: !!ability.mana, loyaute: ability.cost.loyalty !== undefined });
     if (locked) throw new ActionError(locked);
     const mute = grantedTo(g, card).keywords;
     if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA)) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
     if (ability.cost.tap && objetInterdit(mute, "activerEngager")) throw new ActionError(`${name} : ses capacités avec {T} dans leur coût ne peuvent pas être activées.`);
   } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
-    throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : ability.zone === "command" ? "Cette capacité s'active depuis ta zone de commandement." : `Cette capacité s'active depuis ton cimetière.`);
+    throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : ability.zone === "command" ? "Cette capacité s'active depuis ta zone de commandement." : ability.zone === "exile" ? "Cette capacité ne s'active que si la carte est suspendue, en exil." : `Cette capacité s'active depuis ton cimetière.`);
   }
   if (ability.zone !== "battlefield") {
     const locked = activerInterdit(g, actor.id, { mana: !!ability.mana, loyaute: false, zone: card.zone });
@@ -97,6 +98,7 @@ export function activateAbility(
   if (ability.ifBlessing && !actor.citysBlessing) throw new ActionError("Il faut avoir la bénédiction de la cité pour activer cette capacité.");
   if (ability.maxSpeed && (actor.speed ?? 0) < 4) throw new ActionError("Vitesse maximale : il faut que ta vitesse soit de 4 pour activer cette capacité.");
   if (ability.activateIf && !staticConditionHolds(g, ability.activateIf, card)) throw new ActionError("La condition d'activation n'est pas remplie.");
+  if (ability.quand && !momentTient(g, ability.quand, actor.id, card)) throw new ActionError(`Cette capacité ne s'active que ${ability.quand.label}.`);
   if (ability.ifControls) {
     const need = ability.ifControls;
     const have = actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...need.filter, controller: "you" }, actor.id)).length;
@@ -581,13 +583,17 @@ export function activateAbility(
     }
     if (toExile.length > 0) {
       const names = toExile.map((c) => cardName(g, c));
-      for (const c of toExile) {
+      const dessous = !!cost.exileFromGraveyard?.sousBibliotheque;
+      for (const id of dessous && toExile.length > 1 ? askOrderByChoice(g, actor.id, toExile.map((c) => c.instanceId), `${name} : cartes mises sous la bibliothèque`) : []) moveCardTo(g, id, "library", "bottom");
+      if (dessous && toExile.length === 1) moveCardTo(g, toExile[0]!.instanceId, "library", "bottom");
+      for (const c of dessous ? [] : toExile) {
         const moved = moveCardTo(g, c.instanceId, "exile", "top");
         if (moved.zone === "exile") costExiledIds.push(moved.instanceId);
         // Ludevic : les cartes exilées par le coût sont « exiled with » la source (607.2a), pour sa capacité de transformation.
         if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
       }
-      costParts.push(`en exilant ${names.join(" et ")} de ${cost.exileTopLibrary ? "sa bibliothèque" : "son cimetière"}`);
+      if (dessous) costParts.push(`en mettant ${names.join(" et ")} de son cimetière sous sa bibliothèque`);
+      else costParts.push(`en exilant ${names.join(" et ")} de ${cost.exileTopLibrary ? "sa bibliothèque" : "son cimetière"}`);
     }
   };
   if (ability.mana) payerCartes();

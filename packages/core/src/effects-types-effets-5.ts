@@ -68,7 +68,8 @@ export type EffectPart5 =
   /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
   | { type: "unattachSelf" }
   /** Seller (702.171a) : la Monture devient sellée jusqu'à la fin du tour. */
-  | { type: "saddled" }
+  /** Guidelight Matrix : « Target Mount becomes saddled until end of turn » (`target` ; aucune créature ne l'a sellée). */
+  | { type: "saddled"; target?: number }
   /** Station : des marqueurs de charge égaux à la force de la créature engagée. */
   | { type: "station" }
   /** Fabrication (702.167a) : la carte exilée revient sur le champ de bataille transformée. */

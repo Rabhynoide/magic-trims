@@ -398,7 +398,7 @@ export interface PermanentFilter {
   /** Killian : « enchanted by an Aura you control » : au moins une des Auras attachées est contrôlée par le joueur qui regarde. */
   enchantedByYou?: true;
   /** Treefolk Mystic : « all Auras attached to that creature » : attaché à l'objet de l'événement ; résolu en `ids`. */
-  attacheA?: "event";
+  attacheA?: "event" | "source";
   /** Seulement ces objets (`face`, `objets`, `attacheA` résolus). */
   ids?: string[];
   /**

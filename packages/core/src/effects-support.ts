@@ -16,7 +16,7 @@ import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./trig
 import type { CardData, CardFace } from "./types.js";
 import { ALT_KEYWORDS, ALT_KEYWORD_TITRE, printedAltKeyword } from "./statics-cout-mot-cle.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
-import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
+import { RE_ACTIVEE_D_UN_SORT, RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 /** Ce que le moteur sait faire d'une carte. */
 export interface CardSupport {
@@ -250,6 +250,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   if (RE_EPHEMERE_RITUEL.test(typeLine)) {
     // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée (702.29d) qui fonctionne depuis le cimetière, pas un effet du sort : lue comme celle d'un permanent.
     const cycleLines = oracleText.split("\n").filter((l) => /^(?:(?:gravestorm|haunt|when the creature ~ haunts dies, .+|ripple \d+|recover\b.*?)\.?(?:\s*\(.*)?$|when you cycle (?:this card|~)(?=[ ,])|at the beginning of (?:each player's|your) upkeep, if (?:this card|~) is suspended)/i.test(selfToTilde(l, name)));
+    cycleLines.push(...oracleText.split("\n").filter((l) => !cycleLines.includes(l) && RE_ACTIVEE_D_UN_SORT.test(l)));
     if (cycleLines.length > 0) {
       const rest = faceSupport(typeLine, oracleText.split("\n").filter((l) => !cycleLines.includes(l)).join("\n"), name);
       let known = rest.known;

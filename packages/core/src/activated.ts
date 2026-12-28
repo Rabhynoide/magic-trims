@@ -7,11 +7,12 @@
  * reconnaît à la résolution ; le reste est rappelé dans le journal. Une
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
+import { lireRestrictions, type QuandActiver } from "./restrictions-activation.js";
 import { relireSurLHote } from "./hote-evenement.js";
 import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
 import { parseCount, parseXValue, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
-import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type Amount, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
+import { filtreAttacheASource, parsePermanentFilterText, parseSpellEffects, permanentLabel, type Amount, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { parseGraveyardTarget, type ResolutionCost } from "./effects-types.js";
 import { COLORS } from "./effects-filters.js";
 import { quantityOf } from "./effects-variable.js";
@@ -60,7 +61,7 @@ export interface ActivationCost {
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
   /** Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (la carte est choisie à l'activation, `exile` de l'action). */
   exileToGraveyard?: boolean;
-  exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean; /** Corpseweft : « Exile one or more … » : au moins une carte (Painbringer : « any number of », zéro permis). */ min1?: boolean };
+  exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Battlefield Scrounger : ces cartes vont au-dessous de la bibliothèque, pas en exil. */ sousBibliotheque?: true; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean; /** Corpseweft : « Exile one or more … » : au moins une carte (Painbringer : « any number of », zéro permis). */ min1?: boolean };
   /** Ludevic : « X can't be 0. » */
   xMin?: number;
   /** Elite Arcanist : « X is the mana value of the exiled card » (la carte liée à la source), Voodoo Doll : « X is the number of pin counters on ~ » : X n'est pas choisi, le texte le fixe (107.3). */
@@ -153,7 +154,7 @@ export interface ActivatedAbility {
   cost: ActivationCost;
   effects: SpellEffects;
   /** D'où on l'active : le champ de bataille, le cimetière (« Return this card from your graveyard… ») ou la main (recyclage). */
-  zone: "battlefield" | "graveyard" | "hand" | /** Derevi : « Put ~ onto the battlefield from the command zone » (113.6b). */ "command";
+  zone: "battlefield" | "graveyard" | "hand" | /** Greater Gargadon : « Activate only if this card is suspended » (702.62b). */ "exile" | /** Derevi : « Put ~ onto the battlefield from the command zone » (113.6b). */ "command";
   /** Commander ninjutsu (702.49d) : aussi depuis la zone de commandement. */
   commandZone?: boolean;
   /** Seulement à la vitesse d'un rituel (équipement, loyauté, « Activate only as a sorcery »). */
@@ -206,6 +207,10 @@ export interface ActivatedAbility {
   ifControls?: { filter: PermanentFilter; atLeast: number };
   /** « Activate only if there are four or more card types among cards in your graveyard » (Balustrade Wurm), « if you have no cards in hand » (Ragamuffyn) : toute condition lue par `parseStaticCondition`, vérifiée à l'activation (602.5b). */
   activateIf?: StaticCondition;
+  /** « Activate only during the declare attackers step and only if you've been attacked this step » : étapes et tour, comme « Cast ~ only … » (`restrictions-activation.ts`). */
+  quand?: QuandActiver;
+  /** Skyblade's Boon : « Activate only if ~ is on the battlefield or in your graveyard ». */
+  aussiCimetiere?: true;
 }
 
 /**
@@ -239,6 +244,8 @@ function parseActivationCost(text: string): ActivationCost | null {
     text = text.trim().slice(0, among.index);
     if (!text.trim()) return cost;
   }
+  // Greater Gargadon : « Sacrifice an artifact, creature, or land » : une liste de types, pas trois coûts.
+  text = text.replace(/\b(sacrifice an? [a-z]+), ([a-z]+), or ([a-z]+)\b/i, "$1 or $2 or $3");
   for (const raw of text.split(/,\s*/)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
@@ -271,7 +278,7 @@ function parseActivationCost(text: string): ActivationCost | null {
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
     // Mount Doom : « Sacrifice Mount Doom and a legendary artifact » (la source et un autre permanent).
-    else if ((m = /^sacrifice ~ and an? (.+)$/i.exec(part)) && parsePermanentFilterText(`${m[1]!} you control`)) {
+    else if ((m = /^sacrifice ~ and an? (.+?)(?: you control)?$/i.exec(part)) && parsePermanentFilterText(`${m[1]!} you control`)) {
       cost.sacrificeSelf = true;
       cost.sacrificeOther = true;
       cost.sacrifice = { ...parsePermanentFilterText(`${m[1]!} you control`)!, controller: "you" };
@@ -341,6 +348,10 @@ function parseActivationCost(text: string): ActivationCost | null {
     else if ((m = /^exile (a|an|one|two|three|four|five|six|seven|eight|\d+|another) (?:other )?(.+?) cards?( with mana value X)? from your graveyard$/i.exec(part)) && parseGraveyardTarget(`target ${m[2]!.replace(/^(?:a|an) /i, "")} card${m[3] ?? ""} from your graveyard`)) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
       cost.exileFromGraveyard = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: parseGraveyardTarget(`target ${m[2]!} card${m[3] ?? ""} from your graveyard`)! };
+    }
+    // Battlefield Scrounger : « Put three cards from your graveyard on the bottom of your library » (choisies comme une exile, puis rangées dans l'ordre voulu, 401.4).
+    else if ((m = /^put (a|two|three|four|five) cards? from your graveyard on the bottom of your library$/i.exec(part))) {
+      cost.exileFromGraveyard = { count: m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()]!, filter: { types: [], whose: "you" }, sousBibliotheque: true };
     }
     // Barrenton Medic : « Put a -1/-1 counter on ~ » en coût.
     else if ((m = /^put (a|an|one|two|three) ([\w+/-]+) counters? on ~$/i.exec(part))) {
@@ -460,7 +471,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.tapOthers = { count: w === "a" || w === "an" ? 1 : ({ eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 } as Record<string, number>)[w] ?? NUMBER_WORDS[w] ?? parseInt(w, 10), untap: true, filter: { ...filter, controller: "you", state: "tapped" } };
     }
     else if ((m = /^sacrifice (a|an|another) (.+)$/i.exec(part))) {
-      const filter = parsePermanentFilterText(m[2]!);
+      const filter = filtreAttacheASource(m[2]!) ?? parsePermanentFilterText(m[2]!);
       if (!filter) return null;
       cost.sacrifice = { ...filter, controller: "you" };
       if (/^another$/i.test(m[1]!)) cost.sacrificeOther = true;
@@ -601,6 +612,18 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     const inner = parseActivatedLine(prevision[1]!, false);
     return inner?.cost.revealSelf ? { ...inner, text: line, oncePerTurn: true, ownTurn: true, onlyUpkeep: true } : null;
   }
+  // Leather Armor, Luxurious Locomotive : « Equip {0}. Activate only once each turn. », « Crew 1. Activate only once each turn. » (602.5b).
+  const motCleUneFois = /^((?:Equip|Crew|Saddle|Reconfigure)\b[^:"]*)\. Activate only once each turn\.?$/i.exec(line);
+  if (motCleUneFois) {
+    const inner = parseActivatedLine(motCleUneFois[1]!, false);
+    return inner ? { ...inner, text: line, oncePerTurn: true } : null;
+  }
+  // Dark Knight's Greatsword : « Chaosbringer — Equip—Pay 3 life. » (mot de saveur, 207.2d).
+  const equipNomme = /^[A-Z][A-Za-z' -]*? — (Equip\b.+)$/.exec(line);
+  if (equipNomme) {
+    const inner = parseActivatedLine(equipNomme[1]!, false);
+    return inner ? { ...inner, text: line } : null;
+  }
   const powerUp = /^Power-up\s*(?:—|-)\s*(.+)$/i.exec(line);
   if (powerUp) {
     const inner = parseActivatedLine(powerUp[1]!, false);
@@ -610,6 +633,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   const flavor = /^(?!Power-up\b|Exhaust\b|Max speed\b)[A-Z][A-Za-z' -]*? — ((?:\{[^}]+\})+(?:, [^:]+)?: .+)$/.exec(line);
   if (flavor) {
     const inner = parseActivatedLine(flavor[1]!, isPlaneswalker);
+    return inner ? { ...inner, text: line } : null;
+  }
+  // Battlefield Scrounger : « Threshold — Put three cards from your graveyard on the bottom of your library: … » (coût sans mana, 207.2c).
+  const seuil = /^Threshold — ([^:"]+: .+)$/.exec(line);
+  if (seuil) {
+    const inner = parseActivatedLine(seuil[1]!, isPlaneswalker);
     return inner ? { ...inner, text: line } : null;
   }
   // « Cycling {3} » : depuis la main, défausser la carte pour piocher.
@@ -781,6 +810,24 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       equip: true,
     };
   }
+  // Nightmare Lash, Dissection Tools, Inventor's Axe : « Equip—Pay 3 life », « Equip—Sacrifice a creature », « Equip—Pay {E}{E} » (702.6a : tout coût d'activation).
+  const equipCout = /^Equip(?: ([^{—]+?))?—([^:".]+)\.?$/i.exec(line);
+  if (equipCout) {
+    const restriction = equipCout[1] ? equipFilter(equipCout[1]) : { types: ["creature"], notTypes: [], controller: "you" as const };
+    const cout = parseActivationCost(equipCout[2]!.trim());
+    if (!restriction || !cout || cout.loyalty !== undefined) return null;
+    return {
+      text: line,
+      costText: equipCout[2]!.trim(),
+      cost: cout,
+      effects: { targets: [{ label: permanentLabel(restriction), permanent: restriction }], effects: [{ type: "attach", target: 0 }], unknown: [] },
+      zone: "battlefield",
+      sorcery: true,
+      oncePerTurn: false,
+      mana: false,
+      equip: true,
+    };
+  }
   // « Coût : effet ». Le coût ne contient pas de guillemets (sinon c'est une capacité donnée à une autre carte).
   // Un mot de capacité (« Channel — », « Bloodrush — ») est retiré : il n'a pas d'effet sur les règles.
   const m = /^(?:(?:Channel|Bloodrush) — )?([^:"]+): (.+)$/.exec(line);
@@ -832,7 +879,9 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     body = body.replace(/\s*X can't be 0\./i, "");
   }
   // Wizard's Spellbook : la restriction est écrite avant la table du dé.
-  body = body.replace(/ (Activate only as a sorcery\.)( 1—.+)$/i, "$2 $1");
+  body = body.replace(/ (Activate only as a sorcery\.)( 1—.+)$/i, "$2 $1").replace(/ (Activate only if [^.]+\.)( 1—.+)$/i, "$2. $1");
+  // Skinshifter, Triassic Egg : « Choose one. Activate only once each turn. • … • … » : la restriction est écrite avant les modes.
+  body = body.replace(/^(Choose (?:one|two|one or both|one or more))\. (Activate only [^.•]+\.) (•.+)$/i, "$1 — $3 $2");
   if (/\s*Activate only as a sorcery\.?$/i.test(body)) {
     sorcery = true;
     body = body.replace(/\s*Activate only as a sorcery\.?$/i, "");
@@ -957,6 +1006,14 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
       body = body.slice(0, gen.index);
     }
   }
+  const reste = lireRestrictions(body);
+  if (reste) {
+    body = reste.corps;
+    sorcery ||= !!reste.sorcery;
+    oncePerTurn ||= !!reste.oncePerTurn;
+    onlyOnce ||= !!reste.onlyOnce;
+    if (reste.condition) activateIf = activateIf ? { kind: "all", conds: [activateIf, reste.condition] } : reste.condition;
+  }
   // Skarrgan Skybreaker : « {1}, Sacrifice this creature: It deals damage equal to its power to any target » (« it » est la source sacrifiée, sa force en dernière information connue).
   // Painbringer, Corpseweft : « Exile any number of cards from your graveyard: … the number of cards exiled this way » : le nombre de cartes exilées en coût est le X de la capacité.
   // Metalworker, Sacellum Godspeaker : « Reveal any number of … cards from your hand. Add … for each card revealed this way » : de même, le nombre de cartes révélées en coût.
@@ -972,6 +1029,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   }
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? (effects.effects.some((e) => e.type === "putSelfFromHand" && e.from === "command") ? "command" : "hand") : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
+  const zoneLue = reste?.zone ?? (effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.depuisExil) ? "exile" as const : undefined) ?? (activateIf?.kind === "selfSuspended" ? "exile" : undefined) ?? zone;
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
   const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo" || e.type === "doubleMana";
@@ -979,7 +1037,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // could produce », « the chosen color ») reste une capacité de mana : elle s'engage par la voie du mana (`cardManaDetailed`), jamais par la pile.
   const manaText = effects.effects.length === 0 && /^(?:[^.]*\. )?(?:for each color among permanents you control, )?add (?:\{[^}]+\}|(?:one|two|three|an amount of|that much|x)\b[^.]*\bmana\b)/i.test(body.trim());
   const mana = (effects.effects.some(manaKind) || manaText) && effects.targets.length === 0 && cost.loyalty === undefined && !/\btarget\b/i.test(body);
-  return { text: line, costText, cost, effects, zone, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
+  return { text: line, costText, cost, effects, zone: zoneLue, sorcery, oncePerTurn, ...(maxPerTurn ? { maxPerTurn } : {}), mana, equip: false, ...(reste?.quand ? { quand: reste.quand } : {}), ...(reste?.aussiCimetiere ? { aussiCimetiere: true as const } : {}), ...(ownTurn ? { ownTurn } : {}), ...(notInCombat ? { notInCombat } : {}), ...(onlyCombat ? { onlyCombat } : {}), ...(instantOnly ? { instantOnly } : {}), ...(beforeAttackers ? { beforeAttackers } : {}), ...(ifCommander ? { ifCommander } : {}), ...(ifBlessing ? { ifBlessing } : {}), ...(ifAttached ? { ifAttached } : {}), ...(onlyUpkeep ? { onlyUpkeep } : {}), ...(beforeCombatDamage ? { beforeCombatDamage } : {}), ...(ifControls ? { ifControls } : {}), ...(activateIf ? { activateIf } : {}), ...(onlyOnce ? { onlyOnce } : {}), ...(anyPlayer ? { anyPlayer } : {}), ...(anyPlayerDraw ? { onlyDraw: true } : {}), ...(anyPlayerBeforeEnd ? { beforeEndStep: true } : {}) };
 }
 
 /**

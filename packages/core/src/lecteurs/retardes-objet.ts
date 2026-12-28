@@ -53,7 +53,8 @@ export function lireRetardesObjet(s: string, precedents: Effect[], cardName: str
     const lu = parsePermanentAbilities(`${intro}, ${body}.`, cardName);
     if (lu.unknown.length === 0 && lu.triggers.length === 1 && lu.triggers[0]!.effects.unknown.length === 0) return { type: "delayedObject", text: body, step, of, phraseSuivante: true };
   }
-  for (const body of autreObjet ? [] : [clause.replace(REFERENT, "~"), clause.replace(REFERENT, "it")]) {
+  // Corrosive Ooze : « destroy all Equipment attached to that creature » se lit plus bas, la source garde la capacité.
+  for (const body of autreObjet || /\battached to that creature\b/i.test(clause) ? [] : [clause.replace(REFERENT, "~"), clause.replace(REFERENT, "it")]) {
     const lu = parsePermanentAbilities(`${intro}, ${body}.`, cardName);
     if (lu.unknown.length === 0 && lu.triggers.length === 1 && lu.triggers[0]!.effects.unknown.length === 0) return { type: "delayedObject", text: body, step, of };
   }

@@ -242,7 +242,7 @@ export function noteFait(g: GameState, fait: FaitDuTour): void {
   if (g.journalTour?.turn !== g.turn.number) g.journalTour = { turn: g.turn.number, faits: [] };
   const faits = g.journalTour.faits;
   const dernier = faits[faits.length - 1];
-  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.toutType === fait.toutType && (dernier.couleurs ?? []).join() === (fait.couleurs ?? []).join() && dernier.par === fait.par && dernier.genre === fait.genre) {
+  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.genre === fait.genre && (dernier.marqueurs ?? []).join() === (fait.marqueurs ?? []).join() && dernier.toutType === fait.toutType && (dernier.couleurs ?? []).join() === (fait.couleurs ?? []).join() && dernier.par === fait.par && dernier.genre === fait.genre) {
     dernier.n = (dernier.n ?? 1) + 1;
     return;
   }
@@ -264,6 +264,7 @@ export function comptJournal(g: GameState, c: Journal, source: CardInstance): nu
     if (c.par && !adversaire(f.par)) continue;
     if (c.genre && f.genre !== c.genre) continue;
     if (c.source && f.id !== source.instanceId) continue;
+    if (c.avecMarqueur && !f.marqueurs?.includes(c.avecMarqueur)) continue;
     if (c.autre && f.id && f.id === source.instanceId) continue;
     total += f.n ?? 1;
   }
