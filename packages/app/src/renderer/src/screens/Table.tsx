@@ -20,7 +20,7 @@ import { CardChoicePanel, GraveyardTargetPicker } from "./table/choix-cartes";
 import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, AutoPassBanner, DecisionBanner, TargetingBanner, CastPermissionBanner, PendingCastBanner, NameTypeBanner, VoteBanner } from "./table/bannieres";
 import { ScryPanel, TriggerOrderPanel, ReplacementChoicePanel, ManaChoicePanel, LegendRulePanel, CommanderZonePanel, ModesPanel, ModesPrompt, ManaPickPrompt } from "./table/panneaux";
 import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
-import { TurnBand, Toolbar } from "./table/barre";
+import { TurnBand, Toolbar, MenuPartie } from "./table/barre";
 import { SharedZones, CenterStack, RevealPanel, Log, ZoneViewer } from "./table/centre";
 
 /** Onglet affiché dans la colonne de droite (journal ou discussion) et nombre de messages non lus des autres. */
@@ -38,7 +38,7 @@ function useChatTabs(me: string, logOpen: boolean) {
 }
 
 /** Onglets Journal / Discussion ; l'onglet Discussion clignote tant qu'il y a des messages non lus. */
-function ChatTabs({ tab, setTab, unread }: { tab: "journal" | "chat"; setTab: (t: "journal" | "chat") => void; unread: number }) {
+function ChatTabs({ tab, setTab, unread, fermer }: { tab: "journal" | "chat"; setTab: (t: "journal" | "chat") => void; unread: number; fermer: () => void }) {
   return (
     <div className="sidebar-tabs" role="tablist">
       <button role="tab" aria-selected={tab === "journal"} data-testid="onglet-journal" className={tab === "journal" ? "active" : ""} onClick={() => setTab("journal")}>
@@ -52,6 +52,9 @@ function ChatTabs({ tab, setTab, unread }: { tab: "journal" | "chat"; setTab: (t
         onClick={() => setTab("chat")}
       >
         Discussion{unread > 0 && <span className="unread-badge" data-testid="non-lus">{unread}</span>}
+      </button>
+      <button className="sidebar-fermer" aria-label="Fermer le journal" title="Fermer le journal" data-testid="fermer-journal" onClick={fermer}>
+        ✕
       </button>
     </div>
   );
@@ -68,6 +71,10 @@ function SpectatorTable() {
   const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
   const players = view.turnOrder;
   const { tab, setTab, unread } = useChatTabs(view.viewerId, logOpen);
+  const basculer = () => {
+    storage.setLogOpen(!logOpen);
+    setLogOpen(!logOpen);
+  };
   return (
     <StackTargetsProvider view={view}>
       <div className={`table ${logOpen ? "" : "log-closed"}`} data-testid="table-spectateur">
@@ -82,21 +89,17 @@ function SpectatorTable() {
                 <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
               ))}
             </div>
-            <TurnBand view={view} isActive={false} />
+            <TurnBand view={view} isActive={false} journal={{ ouvert: logOpen, nonLus: unread, basculer }} />
             <div className="center-layer">
               <RevealPanel view={view} />
               <CenterStack view={view} />
             </div>
           </div>
         </div>
-        <button className={`sidebar-toggle ${logOpen ? "open" : ""} ${!logOpen && unread > 0 ? "blink" : ""}`} onClick={() => { storage.setLogOpen(!logOpen); setLogOpen(!logOpen); }}>
-          {logOpen ? "▸" : "◂ Journal"}
-          {!logOpen && unread > 0 && <span className="unread-badge">{unread}</span>}
-        </button>
         {logOpen && (
           <aside className="sidebar">
             <SharedZones view={view} />
-            <ChatTabs tab={tab} setTab={setTab} unread={unread} />
+            <ChatTabs tab={tab} setTab={setTab} unread={unread} fermer={basculer} />
             {tab === "journal" ? <Log view={view} /> : <Chat />}
           </aside>
         )}
@@ -133,6 +136,10 @@ function PlayerTable() {
   const isActive = sameSide(view, view.turn.activePlayerId, me);
   // 800.4j : le joueur actif est parti pendant son tour ; le suivant dans l'ordre du tour fait avancer les étapes.
   const drivesTurn = isActive || (view.players[view.turn.activePlayerId]?.hasConceded === true && turnDriverId(view) === me);
+  const basculer = () => {
+    storage.setLogOpen(!logOpen);
+    setLogOpen(!logOpen);
+  };
   const combatUi = useCombatUi(view, isActive);
   usePrioritySound(view);
   const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
@@ -181,7 +188,7 @@ function PlayerTable() {
               <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
             ))}
           </div>
-          <TurnBand view={view} isActive={drivesTurn} />
+          <TurnBand view={view} isActive={drivesTurn} journal={{ ouvert: logOpen, nonLus: unread, basculer }} menu={<MenuPartie view={view} />} />
           {/* Partie basse (3/5 de la hauteur, demande du user) : son board, sa main, ses boutons. */}
           <div className="board-mine">
             <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
@@ -210,20 +217,7 @@ function PlayerTable() {
         </div>
       </div>
 
-      {/* Colonne du journal, sur toute la hauteur ; on peut la fermer pour agrandir la table. */}
-      <button
-        className={`sidebar-toggle ${logOpen ? "open" : ""} ${!logOpen && unread > 0 ? "blink" : ""}`}
-        data-testid="bouton-journal"
-        title={logOpen ? "Fermer le journal" : "Ouvrir le journal"}
-        aria-expanded={logOpen}
-        onClick={() => {
-          storage.setLogOpen(!logOpen);
-          setLogOpen(!logOpen);
-        }}
-      >
-        {logOpen ? "▸" : "◂ Journal"}
-        {!logOpen && unread > 0 && <span className="unread-badge">{unread}</span>}
-      </button>
+      {/* Colonne du journal, sur toute la hauteur ; fermée par défaut, elle rétrécit la table quand on l'ouvre. */}
       {logOpen && (
         <aside className="sidebar">
           <div
@@ -253,7 +247,7 @@ function PlayerTable() {
             }}
           />
           <SharedZones view={view} />
-          <ChatTabs tab={tab} setTab={setTab} unread={unread} />
+          <ChatTabs tab={tab} setTab={setTab} unread={unread} fermer={basculer} />
           {tab === "journal" ? <Log view={view} /> : <Chat />}
         </aside>
       )}

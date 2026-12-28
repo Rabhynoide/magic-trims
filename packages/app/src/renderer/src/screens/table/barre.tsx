@@ -45,6 +45,14 @@ function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
   return event;
 }
 
+function Icone(props: { d: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={props.d} />
+    </svg>
+  );
+}
+
 /** Libellés courts de la frise (le libellé complet est dans l'infobulle). */
 const FRISE_LABELS: Record<TurnStep, string> = {
   untap: "Dégagement",
@@ -68,7 +76,14 @@ const FRISE_LABELS: Record<TurnStep, string> = {
  * (réglage du client : on reçoit la priorité à cette étape pendant le tour des
  * autres, avec ou sans éphémère). Rien ici ne dépend de la main d'un joueur.
  */
-export function TurnBand(props: { view: GameView; isActive: boolean }) {
+export function TurnBand(props: {
+  view: GameView;
+  isActive: boolean;
+  /** Bouton du journal (fermé par défaut), avec les messages de discussion non lus. Absent en relecture. */
+  journal?: { ouvert: boolean; nonLus: number; basculer: () => void };
+  /** Menu de réglages et de partie, à droite de la frise. */
+  menu?: React.ReactNode;
+}) {
   const { view } = props;
   const meState = view.players[view.viewerId];
   const stops = meState ? priorityStopsOf(meState) : [];
@@ -134,6 +149,22 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
             );
           }),
         )}
+      </span>
+      <span className="turn-band-outils">
+        {props.journal && (
+          <button
+            className={`frise-journal ${!props.journal.ouvert && props.journal.nonLus > 0 ? "blink" : ""}`}
+            data-testid="bouton-journal"
+            title={props.journal.ouvert ? "Fermer le journal" : "Ouvrir le journal"}
+            aria-expanded={props.journal.ouvert}
+            onClick={props.journal.basculer}
+          >
+            <Icone d="M5 4h14v16H5zM8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+            Journal
+            {!props.journal.ouvert && props.journal.nonLus > 0 && <span className="unread-badge">{props.journal.nonLus}</span>}
+          </button>
+        )}
+        {props.menu}
       </span>
       {event?.kind === "die" && <DieRoll key={`de-${event.key}`} event={event} />}
       {event?.kind === "planar" && <PlanarDieRoll key={`planaire-${event.key}`} event={event} />}
@@ -203,51 +234,6 @@ function KeyButton(props: { touche: string; label: string; title: string; primar
       <kbd>{props.touche}</kbd>
       <span className="key-button-label">{props.label}</span>
     </button>
-  );
-}
-
-/** Réglages du client (engrenage) : ils ne concernent que ce joueur. */
-function GearMenu() {
-  const menu = useRef<HTMLDetailsElement>(null);
-  const [ouvert, setOuvert] = useState(false);
-  // Le panneau couvre le champ de bataille : un clic ailleurs ou Échap le referme.
-  const fermer = () => setOuvert(false);
-  useEchap(fermer, ouvert);
-  useEffect(() => {
-    if (!ouvert) return;
-    const clic = (e: MouseEvent) => {
-      if (!menu.current?.contains(e.target as Node)) fermer();
-    };
-    window.addEventListener("mousedown", clic, true);
-    return () => window.removeEventListener("mousedown", clic, true);
-  }, [ouvert]);
-  return (
-    <details className="gear-menu" ref={menu} open={ouvert}>
-      <summary
-        title="Réglages"
-        aria-label="Réglages"
-        data-testid="engrenage"
-        onClick={(e) => {
-          // Ouverture décidée ici : l'événement « toggle » arrive en retard, un Échap immédiat serait perdu.
-          e.preventDefault();
-          setOuvert(!ouvert);
-        }}
-      >
-        ⚙
-      </summary>
-      <div className="gear-list">
-        <div className="gear-titre">Jeu</div>
-        <ManualManaToggle />
-        <CardLanguageSelect label="Langue des cartes" grille />
-        <div className="gear-titre">Sons</div>
-        <SoundSettings />
-        <AudioSettings />
-        <MusicSettings />
-        <div className="gear-titre">Apparence</div>
-        <AnimationSettings />
-        <BackgroundSettings />
-      </div>
-    </details>
   );
 }
 
@@ -324,10 +310,8 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   if (view.outcome.winners) {
     return (
       <div className="toolbar" data-testid="barre-fin">
-        <GearMenu />
         <span className="spacer" />
-        <BugReportButton className="" />
-        <QuitButton finie={view.outcome.winners !== null} />
+        <QuitButton finie />
       </div>
     );
   }
@@ -348,7 +332,6 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         testid="touche-6"
       />
       <KeyButton touche="0" label="Céder jusqu'à la fin" title="Passe jusqu'à l'étape de fin du tour, où tu t'arrêtes (0)" disabled={!canAuto} onClick={() => setAuto("endStep")} testid="touche-0" />
-      <GearMenu />
       {view.settings.planechase && (
         <>
           <button onClick={() => void act({ type: "rollPlanarDie" })}>Dé planaire</button>
@@ -360,21 +343,75 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
           Machinations : {me.zones.schemes.length}
         </span>
       )}
-      <span className="spacer" />
-      <BugReportButton className="" />
-      {/* Éliminé ou partie finie : plus rien à abandonner. */}
-      {!me.hasConceded && !view.outcome.eliminated[view.viewerId] && !view.outcome.winners && (
-        <button
-          className="danger"
-          onClick={() => {
-            if (confirm(questionAbandon(session.state.lobby?.config.campagne === true))) void act({ type: "concede" });
-          }}
-        >
-          Abandonner
-        </button>
-      )}
-      <QuitButton finie={view.outcome.winners !== null} />
     </div>
+  );
+}
+
+/**
+ * Bouton de réglages de la frise : réglages de ce client, puis la partie (signaler un bug, abandonner, quitter).
+ * `view` absent : table d'un spectateur, qui a son propre « Quitter ».
+ */
+export function MenuPartie(props: { view: GameView }) {
+  const { view } = props;
+  const me = view.players[view.viewerId]!;
+  // Éliminé ou partie finie : plus rien à abandonner.
+  const peutAbandonner = !me.hasConceded && !view.outcome.eliminated[view.viewerId] && !view.outcome.winners;
+  const menu = useRef<HTMLDetailsElement>(null);
+  const [ouvert, setOuvert] = useState(false);
+  // Le panneau couvre le champ de bataille : un clic ailleurs ou Échap le referme.
+  const fermer = () => setOuvert(false);
+  useEchap(fermer, ouvert);
+  useEffect(() => {
+    if (!ouvert) return;
+    const clic = (e: MouseEvent) => {
+      if (!menu.current?.contains(e.target as Node)) fermer();
+    };
+    window.addEventListener("mousedown", clic, true);
+    return () => window.removeEventListener("mousedown", clic, true);
+  }, [ouvert]);
+  return (
+    <details className="gear-menu" ref={menu} open={ouvert}>
+      <summary
+        title="Réglages"
+        aria-label="Réglages"
+        data-testid="engrenage"
+        onClick={(e) => {
+          // Ouverture décidée ici : l'événement « toggle » arrive en retard, un Échap immédiat serait perdu.
+          e.preventDefault();
+          setOuvert(!ouvert);
+        }}
+      >
+        <Icone d="M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z" />
+      </summary>
+      <div className="gear-list">
+        <div className="gear-titre">Jeu</div>
+        <ManualManaToggle />
+        <CardLanguageSelect label="Langue des cartes" grille />
+        <div className="gear-titre">Sons</div>
+        <SoundSettings />
+        <AudioSettings />
+        <MusicSettings />
+        <div className="gear-titre">Apparence</div>
+        <AnimationSettings />
+        <BackgroundSettings />
+        <div className="gear-titre">Partie</div>
+        {/* Le menu se referme : il ne doit ni figurer sur la capture d'un rapport de bug ni cacher la table. */}
+        <div className="gear-partie" onClickCapture={fermer}>
+          <BugReportButton className="" />
+          {peutAbandonner && (
+            <button
+              className="danger"
+              onClick={() => {
+                if (confirm(questionAbandon(session.state.lobby?.config.campagne === true))) void act({ type: "concede" });
+              }}
+            >
+              Abandonner
+            </button>
+          )}
+          <QuitButton finie={view.outcome.winners !== null} />
+        </div>
+      </div>
+    </details>
   );
 }
 

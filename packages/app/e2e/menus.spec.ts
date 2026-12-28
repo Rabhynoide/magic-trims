@@ -117,6 +117,7 @@ test("menu des mots-clés à coût alternatif : sneak, web-slinging, freerunning
 
 test("lancer pour le coût de web-slinging : la créature engagée à renvoyer se choisit, puis le sort part sur la pile", async () => {
   appli = await lancer(motsClesCoutAlternatif());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   await menuDeCarte(page, ids.spider!);
   await page.screenshot({ path: "e2e-captures/menu-web-slinging.png" });
@@ -166,6 +167,7 @@ test("menu d'une capacité activable par tous sur la carte d'un adversaire (Flai
 
 test("capacité activée depuis la zone de commandement (Derevi) : proposée au menu, puis Derevi arrive en jeu", async () => {
   appli = await lancer(activerDepuisCommandement());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   const entrees = await menuDeCarte(page, ids.derevi!);
   expect(entrees.filter((e) => /^Activer/.test(e))).toHaveLength(1);
@@ -176,6 +178,7 @@ test("capacité activée depuis la zone de commandement (Derevi) : proposée au 
 
 test("« Counter target blue spell » (Red Elemental Blast) : un sort vert de la pile n'est pas cliquable, un bleu l'est", async () => {
   appli = await lancer(cibleParCouleur());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   await page.locator(`[data-instance-id="${ids.contre}"]`).first().dblclick();
   const bandeau = page.locator(".targeting-banner", { hasText: "Contre rouge" });
@@ -298,6 +301,7 @@ test("bouton « Signaler un bug » en partie : capture, contexte et rapport enre
   await appli.app.evaluate(({ shell }) => {
     shell.openPath = async () => "";
   });
+  await page.getByTestId("engrenage").click();
   await page.getByTestId("signaler-bug").click();
   await expect(page.getByText("Joindre cette capture")).toBeVisible();
   await expect(page.getByText(/le journal complet de la partie/)).toBeVisible();
@@ -324,10 +328,11 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   appli = await lancer(eveil());
   const frise = appli.page.getByTestId("turn-band");
   await expect(frise).toContainText("Tour 1");
-  await expect(frise.getByRole("button")).toHaveCount(12);
+  await expect(frise.locator(".turn-step")).toHaveCount(12);
   await expect(frise.locator('[aria-current="step"]')).toHaveText("Principale");
   await expect(appli.page.locator(".phase-bar")).toHaveCount(0);
-  await expect(frise).not.toContainText("priorité");
+  await expect(frise.locator(".turn-band-owner, .turn-band-steps").first()).not.toContainText("priorité");
+  await expect(frise.locator(".turn-band-steps")).not.toContainText("priorité");
   // Barre du bas : plus de « Tour N · mode » ni de boutons de dé.
   await expect(appli.page.locator(".toolbar")).not.toContainText("Dé 6");
   await expect(appli.page.locator(".toolbar")).not.toContainText("Chacun pour soi");
@@ -338,7 +343,7 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   expect(Math.abs(depuisLeBas - 0.6)).toBeLessThan(0.02);
   await appli.page.screenshot({ path: "e2e-captures/frise-tour.png" });
   // Les étapes ne bougent pas quand l'étape en cours change (cases de largeur égale).
-  const positions = () => frise.getByRole("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+  const positions = () => frise.locator(".turn-step").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   const avant = await positions();
   // Un clic sur une étape où l'on peut répondre pose puis retire l'arrêt (plus de saut d'étape).
   const entretien = frise.getByTestId("frise-upkeep");
@@ -423,6 +428,9 @@ test("colonne du journal : couleurs, zoom au survol d'un nom de carte, ouvrir / 
   appli = await lancer(boardRempli(2));
   const page = appli.page;
   const journal = page.getByTestId("journal");
+  // Fermé par défaut : le bouton « Journal » de la frise l'ouvre.
+  await expect(journal).toHaveCount(0);
+  await page.getByTestId("bouton-journal").click();
   await expect(journal).toBeVisible();
   await expect(page.locator(".preview")).toHaveCount(0);
   await expect(page.locator(".sidebar .chat, .sidebar-chat")).toHaveCount(0);
@@ -614,6 +622,7 @@ test("cible choisie d'office : la source, la cible et la bande s'affichent même
 
 test("« up to one target » : « Passer cette cible » laisse la première vide et vise quand même la suivante", async () => {
   appli = await lancer(ciblesFacultatives());
+  await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   const bandeau = page.locator(".targeting-banner", { hasText: "All Shall Smolder in My Wake" });
   const passer = page.getByTestId("cible-passer");
@@ -1091,7 +1100,6 @@ test("« you may sacrifice a creature » : après « Oui », la question s'effac
   const passer = page.getByRole("button", { name: /Passer/ }).first();
   const question = page.locator(".choice-dock .targeting-banner", { hasText: "Autel du caveau" });
   const bandeau = page.locator(".table-main > .targeting-banner", { hasText: "à sacrifier" });
-  await page.getByTestId("bouton-journal").click();
   await expect(page.locator(".table.log-closed")).toHaveCount(1);
   await passer.click();
   await expect(page.locator(".center-stack")).toBeVisible();
@@ -1100,7 +1108,7 @@ test("« you may sacrifice a creature » : après « Oui », la question s'effac
   await expect(bandeau).toBeVisible();
   await expect(question).toHaveCount(0);
   await page.screenshot({ path: "e2e-captures/sacrifice-facultatif.png" });
-  // Clic réel : Playwright échoue si un autre élément (la languette du journal) couvre le bouton.
+  // Clic réel : Playwright échoue si un autre élément couvre le bouton.
   await bandeau.getByRole("button", { name: "Annuler" }).click({ timeout: 5000 });
   await question.getByRole("button", { name: "Oui" }).click();
   await page.locator(`[data-instance-id="${ids.ours}"]`).first().click({ timeout: 5000 });

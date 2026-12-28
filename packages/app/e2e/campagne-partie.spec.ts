@@ -332,11 +332,13 @@ test("table en ligne à trois : joueur déconnecté signalé, vote, abandon, pui
     await asseoir("Chloé");
     await expect(page.getByTestId("joueur-deconnecte")).toHaveCount(0);
 
+    await page.getByTestId("engrenage").click();
     await page.getByRole("button", { name: "Abandonner" }).click();
     await expect(page.getByText("éliminé (abandon)")).toBeVisible();
     await expect(page.getByRole("button", { name: "Abandonner" })).toHaveCount(0);
     await page.screenshot({ path: join(CAPTURES, "41-elimine.png") });
     // De retour à l'accueil : reprendre sa place, sans « Regarder » à côté des joueurs de sa propre table.
+    await page.getByTestId("engrenage").click();
     await page.getByRole("button", { name: "Quitter" }).click();
     await expect(page.getByRole("button", { name: "Reprendre ma place" })).toBeVisible();
     await expect(page.getByTestId("membres-en-ligne")).toContainText("Bruno · en partie");
