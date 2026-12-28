@@ -11,9 +11,10 @@ import type { PermanentFilter } from "./effects-types-filtres.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 import { parseStaticCondition } from "./statics-conditions.js";
-import { parseCount } from "./statics-filtres.js";
+import { COLOR_WORDS, parseCount } from "./statics-filtres.js";
 import { filterHooks, parsePermanentFilter, type CountSpec, type StaticAbility, type StaticCondition } from "./statics-types.js";
 import { counterKey } from "./counters.js";
+import { lireRegleMana, type RegleMana } from "./mana-regle.js";
 import { NUMBER_WORDS } from "./text.js";
 
 /** Les statiques de cette famille (réunis à `StaticAbility`). */
@@ -39,6 +40,10 @@ export type StatiqueRemplacement =
   | { kind: "defaiteRemplacee"; effets: Effect[] }
   /** Horizon Stone, Kruphix : « If you would lose unspent mana, that mana becomes colorless instead » (106.4, 500.4). */
   | { kind: "manaDevientIncolore" }
+  /** Chromatic Orrery, Oath of Nissa, Vizier of the Menagerie, Sunglasses of Urza : « You may spend [white] mana as though it were mana of any color [to cast planeswalker spells] » (609.4b). */
+  | { kind: "depenseLibre"; /** Seul ce mana a ce pouvoir ; absent : tout mana. */ de?: string; /** Il paie seulement cette couleur ; absent : toute couleur. */ pour?: string; /** « mana of any type » : paie aussi {C}. */ type?: true; /** Seulement pour ces sorts. */ regle?: RegleMana }
+  /** Yurlok of Scorch Thrash : « A player losing unspent mana causes that player to lose that much life. » (106.4, 119.3). */
+  | { kind: "manaPerduBlesse" }
   /** Containment Priest, Hallowed Moonlight : « If a [nontoken] creature would enter and it wasn't cast, exile it instead » ; `soi` : Primeval Spawn (« or no mana was spent to cast it »). */
   | { kind: "arriveeExilee"; jetons?: true; soi?: true }
   /** Dr. McCoy : « If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all +1/+1 counters from it and all damage already dealt to it is healed. » */
@@ -268,11 +273,26 @@ function lireBlessures(l0: string, when: StaticCondition | undefined): StaticAbi
   return { kind: "damageModify", mod: { ...dm.mod, ...(compte ? { op: { kind: "plusCompte" as const, compte } } : {}) }, ...(cond ? { when: cond } : {}) };
 }
 
+/** Mana dépensé ou perdu : « You may spend mana as though it were mana of any color … », « A player losing unspent mana … ». */
+function lireManaDepense(l: string): StaticAbility | null {
+  const m = /^you (?:may|can) spend (white |blue |black |red |green )?mana as though it were (?:mana of any (color|type)|(white|blue|black|red|green) mana)( to cast .+ spells)?$/i.exec(l) ?? /^you (?:may|can) spend ()mana of any (type|color)()( to cast .+ spells)$/i.exec(l);
+  if (m) {
+    const regle = m[4] ? lireRegleMana(`Spend this mana only${m[4]}`) : undefined;
+    if (regle === null) return null;
+    const lettre = (w: string | undefined) => (w?.trim() ? COLOR_WORDS[w.trim().toLowerCase()] : undefined);
+    const de = lettre(m[1]);
+    const pour = lettre(m[3]);
+    return { kind: "depenseLibre", ...(de ? { de } : {}), ...(pour ? { pour } : {}), ...(/^type$/i.test(m[2] ?? "") ? { type: true as const } : {}), ...(regle ? { regle } : {}) };
+  }
+  if (/^a player losing unspent mana causes that player to lose that much life$/i.test(l)) return { kind: "manaPerduBlesse" };
+  return null;
+}
+
 /** Lit une ligne « If … would …, … instead » (et « Damage that would reduce your life total … ») ; `null` si elle n'est pas de cette famille. */
 export function lireRemplacement(ligne: string): StaticAbility | null {
   // « Delirium — », « Arcane Life-support — » : un mot de capacité ou une saveur (207.2c), sans effet.
   let l = ligne.trim().replace(/\.$/, "").replace(/^[A-Z][A-Za-z'!-]*(?: [A-Za-z'!-]+)* — (?=(?:if|as long as|damage) )/i, "").replace(/\bthis (?:creature|enchantment|artifact|equipment|aura|permanent|vehicle)\b/gi, "~");
-  if (!/\bwould\b/i.test(l)) return null;
+  if (!/\bwould\b/i.test(l)) return /\bmana\b/i.test(l) ? lireManaDepense(l) : null;
   let when: StaticCondition | undefined;
   const tq = RE_TANT_QUE_SI.exec(l) ?? /^as long as ([^,]+), (damage that would .+)$/i.exec(l) ?? /^if (you control [^,]+), (damage that would .+)$/i.exec(l);
   if (tq && !/^~ is attached to a creature$/i.test(tq[1]!)) {

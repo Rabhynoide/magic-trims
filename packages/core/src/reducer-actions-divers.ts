@@ -1,3 +1,4 @@
+import { verserMana } from "./mana-verse.js";
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
@@ -444,18 +445,19 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
       delete g.pendingMana;
       return;
     }
+    if (pending.regle) {
+      verserMana(g, actor, mana, pending);
+      log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName} ; réservé : ${pending.regle.texte}).`);
+      delete g.pendingMana;
+      return;
+    }
     if (pending.restrictMinMv !== undefined) {
       for (const m of mana) (actor.restrictedMana ??= []).push({ mana: m, subtype: "", abilities: false, minMv: pending.restrictMinMv });
       log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName} ; réservé aux sorts de valeur de mana ${pending.restrictMinMv} ou plus).`);
       delete g.pendingMana;
       return;
     }
-    for (const m of mana) actor.manaPool[m] += 1;
-    if (pending.persist) {
-      const keep = actor.manaPersist?.turn === g.turn.number ? actor.manaPersist.mana : emptyPool();
-      for (const m of mana) keep[m] += 1;
-      actor.manaPersist = { turn: g.turn.number, mana: keep };
-    }
+    verserMana(g, actor, mana, pending);
     log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName})${pending.persist ? " ; il reste jusqu'à la fin du tour" : ""}.`);
     delete g.pendingMana;
   },

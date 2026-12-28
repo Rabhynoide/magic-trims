@@ -92,6 +92,10 @@ export interface ActivationCost {
   discardCards?: number;
   /** Penance, Leashling : « Put a card from your hand on top of your library » : les cartes choisies (`discardCards`) vont sur la bibliothèque au lieu d'être défaussées. */
   discardToTop?: boolean;
+  /** Cadaverous Bloom : « Exile a card from your hand » : les cartes choisies (`discardCards`) sont exilées au lieu d'être défaussées. */
+  discardToExile?: boolean;
+  /** Millikin : « Mill a card » : N cartes du dessus de la bibliothèque au cimetière (118.3 : il en faut autant). */
+  mill?: number;
   /** Seasoned Tactician : « Exile the top four cards of your library » (il en faut autant, 118.3). */
   exileTopLibrary?: number;
   /** Alms : « Exile the top card of your graveyard » ; Necratog : « the top creature card » (404.2 : l'ordre du cimetière compte). */
@@ -379,6 +383,11 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.discardCards = 1;
       cost.discardToTop = true;
     }
+    else if ((m = /^exile (a|two|three) cards? from your hand$/i.exec(part))) {
+      cost.discardCards = { a: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+      cost.discardToExile = true;
+    }
+    else if ((m = /^mill (a|two|three|four|five|six) cards?$/i.exec(part))) cost.mill = m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()]!;
     else if ((m = /^exile the top (?:(two|three|four|five|six|seven|eight|nine|ten) cards|card) of your library$/i.exec(part))) cost.exileTopLibrary = m[1] ? NUMBER_WORDS[m[1].toLowerCase()]! : 1;
     else if ((m = /^exile the top (creature )?card of your graveyard$/i.exec(part))) cost.exileTopGraveyard = m[1] ? { type: "creature" } : {};
     // Lys Alana Scarblade : « Discard an Elf card ».
@@ -518,7 +527,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.lifeHalf || c.discardSameName || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
+    if (!c || c.lifeHalf || c.discardSameName || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapSelf || c.unattachSelf || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardToTop || c.discardToExile || c.mill || c.exileTopLibrary || c.exileTopGraveyard || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.sacrificeAny || c.sacrificeX || c.lifeX || c.returnSelf || c.revealCards || c.tapOthers?.countX || c.removeCountersAmong?.countX || c.exileFromGraveyard?.countX || c.removeCounter?.any || (c.removeCountersAmong && !c.removeCountersAmong.soi)) return null;
     // Biting-Palm Ninja, Leatherhead : « remove a counter from it » (n'importe quelle sorte).
     if (c.removeCountersAmong) {
       if (out.removeCounter) return null;
@@ -945,7 +954,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Painbringer, Corpseweft : « Exile any number of cards from your graveyard: … the number of cards exiled this way » : le nombre de cartes exilées en coût est le X de la capacité.
   // Metalworker, Sacellum Godspeaker : « Reveal any number of … cards from your hand. Add … for each card revealed this way » : de même, le nombre de cartes révélées en coût.
   const corps = cost.exileFromGraveyard?.countX ? body.replace(/\b(?:the number of )?cards? exiled this way\b/gi, "the amount of cost paid")
-    : cost.revealCards ? body.replace(/\b(?:the number of )?cards? revealed this way\b/gi, "the amount of cost paid") : body;
+    : cost.removeCounter?.min1 ? body.replace(/^Add that much \{([WUBRGC])\}/i, "Add X {$1}") : cost.revealCards ? body.replace(/\b(?:the number of )?cards? revealed this way\b/gi, "the amount of cost paid") : body;
   const effects = parseSpellEffects(cost.sacrificeSelf ? corps.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : corps, "~");
   // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : une capacité activée n'a pas de carte d'événement (la carte sacrifiée n'est pas suivie).
   if (effects.effects.some((e) => e.type === "eventCardToHandAtEnd" && e.toBattlefield)) {

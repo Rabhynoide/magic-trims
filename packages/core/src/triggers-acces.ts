@@ -1,3 +1,4 @@
+import { lireRegleMana } from "./mana-regle.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { resoudreTypes, type SpellEffects } from "./effects.js";
 import { handGrantedAbilities, graveyardGrantedAbilities } from "./statics.js";
@@ -21,7 +22,7 @@ export function grantedTextsRead(texts: string[], line: string, cardName: string
     // Glowcap Lantern : la carte du dessus vue par le contrôleur de la créature équipée (`looksAtTop`).
     if (/^you may look at the top card of your library any time\.?$/i.test(text)) return true;
     // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
-    if (/^\{T\}: Add [^.]+\.?(?: Spend this mana only on costs that contain \{X\}\.)?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
+    if (/^\{T\}: Add [^.]+\.?(?: Spend this mana only on costs that contain \{X\}\.)?$/.test(text.replace(/\. (Spend this mana only [^.]+)\.?$/, (tout, regle: string) => (lireRegleMana(regle) ? "." : tout))) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
     // Ichormoon Gauntlet : une capacité de loyauté donnée (« 0: Proliferate ») ne se lit que sur un planeswalker.
     const sub = parsePermanentAbilities(text, "~", /^[+−-]?(?:\d+|X):/.test(text) ? "Planeswalker" : undefined);
     // Gemcutter Buccaneer : « Equipped creature gets +2/+0 » donné à un Trésor devenu Équipement (statique de l'équipement).

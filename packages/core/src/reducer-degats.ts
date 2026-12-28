@@ -450,12 +450,12 @@ export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
 
 /** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard, Heartwood) créés sous le contrôle du joueur. */
 /** Overlord of the Hauntwoods : un jeton de terrain incolore nommé, avec ces types de terrain de base (305.6 : leurs capacités de mana). */
-export function createLandTokens(g: GameState, owner: PlayerState, name: string, subtypes: string[], n: number, tapped: boolean): void {
+export function createLandTokens(g: GameState, owner: PlayerState, name: string, subtypes: string[], n: number, tapped: boolean, texte = ""): void {
   n = tokenCount(g, owner.id, n);
   if (n <= 0) return;
   if (createReplacedTokens(g, owner, n, tapped, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} de terrain ${name}` })) return;
-  const id = `token:land:${name}`;
-  g.cardData[id] ??= { id, oracleId: id, name, manaCost: "", manaValue: 0, typeLine: `Token Land — ${subtypes.join(" ")}`, oracleText: "", colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "tok", collectorNumber: "0" };
+  const id = `token:land:${name}${texte ? `:${texte}` : ""}`;
+  g.cardData[id] ??= { id, oracleId: id, name, manaCost: "", manaValue: 0, typeLine: `Token Land${subtypes.length > 0 ? ` — ${subtypes.join(" ")}` : ""}`, oracleText: texte, colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "tok", collectorNumber: "0" };
   for (let i = 0; i < n; i++) {
     const instance = newInstance(g, id, owner.id, "battlefield");
     instance.isToken = true;

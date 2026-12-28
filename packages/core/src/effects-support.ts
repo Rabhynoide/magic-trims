@@ -1,4 +1,5 @@
 /** Niveau de support d'une carte et rapport sur ses capacités. */
+import { lireRemplacementMana } from "./mana-engage.js";
 import { estRestriction, restrictionFr } from "./restrictions-combat.js";
 import { estInterditObjet, interditObjetFr } from "./interdits-objet.js";
 import { COMBAT_KEYWORDS } from "./combat.js";
@@ -210,7 +211,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}(?:, Pay \d+ life)?: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   // Vitesse maximale (702.179f) : « Max speed — {T}: Add {C}{C}. » (seulement à la vitesse 4, `activateIf`).
-  if (/^(?:Corrupted|Metalcraft|Ferocious)\s*[—–-]\s*\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (mot de capacité)", status: "auto" };
+  if (/^(?:Corrupted|Metalcraft|Ferocious|Formidable)\s*[—–-]\s*\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (mot de capacité)", status: "auto" };
   if (/^Grand Summon\s*[—–-]\s*\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   if (/^Max speed\s*[—–-]\s*\{T\}: Add /i.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (vitesse maximale)", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
@@ -224,6 +225,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   if (grantedManaAbility(line)) return { title: "Capacité de mana donnée", status: "auto" };
   if (manaTapEffect(line)) return { title: "Mana en plus", status: "auto" };
+  if (lireRemplacementMana(line).some((r) => r.par !== "choisie")) return { title: "Mana remplacé", status: "auto" };
   // Une partie de la ligne non lue (Siège : la capacité inhérente 310.12b est toujours ajoutée ; Équipement : « gets +1/+1 and has "…" »
   // dont la capacité donnée n'est pas lue) : la ligne n'est que partielle, même si une capacité a été lue (#845).
   const partial = (title: string): LineStatus => ({ title, status: "partial", manual: abilities.unknown });

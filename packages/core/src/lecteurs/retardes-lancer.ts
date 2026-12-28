@@ -4,6 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « when/whenever … this turn », « at the beginning of your next … », lancer depuis le cimetière ou l'exil, capacités déclenchées accordées.
  * Effets produits : `delayedTrigger`, `reanimateAttach`, `sacrificeReanimated`, `delayedManaNextMain`, `delayedNextUpkeep`, `delayedCastExiled`, `exileGraveyardCard`, `castFromGraveyardTurn`, `castGraveyardFree`, `castThatExiledFree`, `castEventCardFree`, `grantTriggerSelf`, `castTriggerThisTurn`, `grantTrigger`, `pumpTarget`, `exiledToBottom`, `donateSelfGoaded`, `grantTriggerAll`, `guessHandCard`, `draw`.
  */
+import { manaOptionsDetailed } from "../mana.js";
 import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
@@ -194,6 +195,14 @@ export function lireRetardesLancer(c: Lecture): boolean {
   if ((m = /^at the beginning of your next main phase, add an amount of \{([WUBRGC])\} equal to that spell's mana value$/i.exec(s)) && result.targets.at(-1)?.spell) {
     result.effects.push({ type: "delayedManaNextMain", mana: m[1]!.toUpperCase(), amount: { q: { manaValueOf: result.targets.length - 1 } } });
     return true;
+  }
+  // Conduit of Storms : « Add {R} at the beginning of your next main phase this turn. »
+  if ((m = /^add ((?:\{[WUBRGC]\})+) at the beginning of your next main phase this turn$/i.exec(s))) {
+    const symboles = m[1]!.toUpperCase().match(/[WUBRGC]/g)!;
+    if (new Set(symboles).size === 1) {
+      result.effects.push({ type: "delayedManaNextMain", mana: symboles[0]!, amount: symboles.length, ceTour: true });
+      return true;
+    }
   }
   // Plasm Capture : « At the beginning of your next first main phase, add X mana in any combination of colors, where X is that spell's mana value. »
   if (/^at the beginning of your next first main phase, add X mana in any combination of colors, where X is that spell's mana value$/i.test(s) && result.targets.at(-1)?.spell) {
@@ -456,6 +465,14 @@ export function lireRetardesLancer(c: Lecture): boolean {
     if (filter && kwOk && granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
       if (keywords.length > 0) result.effects.push({ type: "grantAll", filter, keywords });
       result.effects.push({ type: "grantTriggerAll", filter, text });
+      return true;
+    }
+  }
+  // Divergent Growth : « Until end of turn, lands you control gain "{T}: Add one mana of any color." » (groupe fixé à la résolution, 611.2c).
+  if ((m = /^until end of turn, (.+? you control) gain "(\{T\}: Add [^"]+?)\.?"\.?$/i.exec(sentence.trim()) ?? /^(.+? you control) gain "(\{T\}: Add [^"]+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && manaOptionsDetailed("", `${m[2]!}.`).length > 0) {
+      result.effects.push({ type: "grantTriggerAll", filter, text: `${m[2]!}.` });
       return true;
     }
   }

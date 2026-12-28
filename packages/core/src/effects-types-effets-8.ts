@@ -1,3 +1,4 @@
+import type { ManaRemplace } from "./mana-engage.js";
 import type { PlayerBan } from "./types.js";
 import type { ManaTapEffect } from "./mana.js";
 import { amount } from "./effects-filters.js";
@@ -66,6 +67,8 @@ export type EffectPart8 =
   | { type: "tripleNextScheme" }
   /** A Display of My Dark Power : « until your next turn, whenever a player taps a land for mana, … » (capacité de mana déclenchée, 605.1b). */
   | { type: "manaTapUntilNextTurn"; effect: ManaTapEffect }
+  /** « Until end of turn, if you tap a land for mana, it produces {U} instead … » (Deep Water), « Until end of turn, whenever you tap a Mountain for mana, add an additional {R} » (Molten Tide). `choisirCouleur` : Hall of Gemstone, le joueur de l'événement choisit d'abord la couleur. */
+  | { type: "manaEngageCeTour"; effect?: ManaTapEffect; remplace?: ManaRemplace; choisirCouleur?: true }
   /** Choose Your Demise : les cartes du dessus séparées en un tas face cachée et un tas face visible ; un adversaire choisit celui qui va dans la main, le reste va dessous. */
   | { type: "facePiles"; count: number; /** Riddles in the Dark : l'autre tas va au cimetière (sinon au-dessous de la bibliothèque). */ rest?: "graveyard" }
   /** You Live Only Because I Will It : « redistribute any number of life totals » (119.7, 119.8) : chaque joueur (ou équipe) touché reçoit l'un des totaux. */

@@ -2,6 +2,9 @@
  * Mana : réserve des joueurs et capacités de mana des cartes (règle 106).
  */
 
+export { manaTapEffect, manaTapSourceFits, type ManaTapEffect } from "./mana-engage.js";
+import { lireRegleMana, type RegleMana } from "./mana-regle.js";
+
 export const MANA_TYPES = ["W", "U", "B", "R", "G", "C"] as const;
 export type ManaType = (typeof MANA_TYPES)[number];
 
@@ -64,6 +67,8 @@ export interface ManaRestriction {
   xCost?: boolean;
   /** Ashling, Rimebound : « Spend this mana only to cast spells with mana value 4 or greater ». */
   minMv?: number;
+  /** Toute autre restriction (« Spend this mana only to … », 106.6), lue par `lireRegleMana` ; les autres champs ne comptent alors pas. */
+  regle?: RegleMana;
 }
 
 /** Un choix de mana : le mana produit, sa restriction, et l'effet de la capacité sur son contrôleur (605.3 : il s'applique à l'activation). */
@@ -121,7 +126,7 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     const maxSpeed = /^Max speed\s*[—–-]\s*/i.exec(line);
     if (maxSpeed) line = line.slice(maxSpeed[0].length);
     // Mot de capacité sans effet de jeu (Glistening Sphere : « Corrupted — {T}: Add … Activate only if … ») : la condition est lue après.
-    const abilityWord = !maxSpeed ? /^(?:Corrupted|Grand Summon|Metalcraft|Ferocious)\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
+    const abilityWord = !maxSpeed ? /^(?:Corrupted|Grand Summon|Metalcraft|Ferocious|Formidable)\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
     if (abilityWord) line = line.slice(abilityWord[0].length);
     const match = /^\{T\}(?:, Pay (\d+) life)?: Add ([^.]+)\./.exec(line);
     if (!match) continue;
@@ -166,7 +171,7 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
       for (const m of commanderColors ?? (["W", "U", "B", "R", "G"] as const)) add([m]);
       continue;
     }
-    if (/^one mana of any color\b/i.test(effect)) {
+    if (/^one mana of any color\b(?! signed\b)/i.test(effect)) {
       for (const m of ["W", "U", "B", "R", "G"] as const) add([m]);
       continue;
     }
@@ -212,71 +217,14 @@ export function grantedManaAbility(line: string): GrantedManaAbility | null {
   return { to, ability };
 }
 
-/**
- * Ce qui se passe quand on engage un permanent pour du mana (capacités de
- * mana déclenchées et remplacements, règle 605.1b et 106.12) :
- * - Mirari's Wake, Zendikar Resurgent : « Whenever you tap a land for mana,
- *   add one mana of any type that land produced. » ;
- * - Mana Flare, Heartbeat of Spring : « Whenever a player taps a land for
- *   mana, that player adds one mana of any type that land produced. » ;
- * - Crypt Ghast : « Whenever you tap a Swamp for mana, add an additional {B}. » ;
- * - Mana Reflection, Nyxbloom Ancient : « If you tap a permanent for mana, it
- *   produces twice (three times) as much of that mana instead. »
- */
-export interface ManaTapEffect {
-  /** « you » : seulement le contrôleur de la carte ; « player » : tout joueur. */
-  who: "you" | "player";
-  /** Ce qui est engagé : un type de carte (Land, Creature), « permanent », ou un sous-type (Swamp). */
-  source: string;
-  /** Mana en plus : un du type produit, un mana donné, ou le total multiplié. */
-  add: { kind: "sameType" } | { kind: "mana"; mana: ManaType } | { kind: "anyColor" } | { kind: "multiply"; factor: number };
-  /** Regal Behemoth : « … while you're the monarch » (seulement si le contrôleur de la source est le monarque). */
-  monarch?: boolean;
-  /** Forsaken Monument : « Whenever you tap a permanent for {C}, add an additional {C} » : seulement si le mana produit contient ce mana. */
-  produces?: ManaType;
-  /** Roxanne, Starfall Savant : « Whenever you tap an artifact token for mana » : seulement un jeton. */
-  tokenOnly?: boolean;
-}
-
-export function manaTapEffect(line: string): ManaTapEffect | null {
-  const text = line.trim();
-  const source = (word: string) => {
-    const w = word.toLowerCase();
-    return w === "land" || w === "creature" || w === "artifact" ? w.charAt(0).toUpperCase() + w.slice(1) : w === "permanent" ? "permanent" : w === "nonland permanent" ? "nonland" : word;
-  };
-  // Kinnan, Bonder Prodigy : « Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced. »
-  let m = /^Whenever (you|a player) taps? an? (\w+|nonland permanent) for mana, (?:that player )?adds? (?:one|an additional one) (?:additional )?mana of any type that \w+ produced\.$/i.exec(text);
-  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "sameType" } };
-  // Roxanne, Starfall Savant : « Whenever you tap an artifact token for mana, add one mana of any type that artifact token produced. »
-  m = /^Whenever (you|a player) taps? an? (artifact) token for mana, (?:that player )?adds? (?:one|an additional one) (?:additional )?mana of any type that artifact token produced\.$/i.exec(text);
-  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: "Artifact", add: { kind: "sameType" }, tokenOnly: true };
-  // Forsaken Monument : « Whenever you tap a permanent for {C}, add an additional {C}. »
-  m = /^Whenever (you|a player) taps? an? (\w+|nonland permanent) for \{([WUBRGC])\}, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
-  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[4] as ManaType }, produces: m[3] as ManaType };
-  m = /^Whenever (you|a player) taps? an? (\w+) for mana, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
-  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[3] as ManaType } };
-  // Regal Behemoth : « Whenever you tap a land for mana while you're the monarch, add an additional one mana of any color. » (le joueur choisit la couleur).
-  m = /^Whenever (you|a player) taps? an? (\w+) for mana(?: while you're the monarch)?, (?:that player )?adds? (?:an additional one|one additional|an additional|one) mana of any color\.$/i.exec(text);
-  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "anyColor" }, ...(/while you're the monarch/i.test(text) ? { monarch: true } : {}) };
-  m = /^If you tap an? (\w+) for mana, it produces (twice|three times) as much of that mana instead\.$/i.exec(text);
-  if (m) return { who: "you", source: source(m[1]!), add: { kind: "multiply", factor: m[2]!.toLowerCase() === "twice" ? 2 : 3 } };
-  return null;
-}
-
-/** Le permanent engagé (sa ligne de type) est-il concerné par cet effet ? */
-export function manaTapSourceFits(effect: ManaTapEffect, typeLine: string): boolean {
-  if (effect.source === "permanent") return true;
-  if (effect.source === "nonland") return !/\bLand\b/i.test(typeLine);
-  return new RegExp(`\\b${effect.source}\\b`, "i").test(typeLine);
-}
-
 const CARD_TYPE_FR: Record<string, string> = { Artifact: "artefact", Creature: "créature", Enchantment: "enchantement", Land: "terrain", Planeswalker: "planeswalker", Instant: "éphémère", Sorcery: "rituel" };
 
 /**
  * Libellé français de la restriction d'un mana, pour le journal et la réserve : ce que le mana permet vraiment de payer.
  * Vibranium (« can't be spent to cast a nonartifact spell ») : « sorts d'artefact ou capacités ».
  */
-export function manaRestrictionLabel(r: { subtype: string; abilities?: boolean; anyAbility?: boolean; xCost?: boolean; minMv?: number }): string {
+export function manaRestrictionLabel(r: { subtype: string; abilities?: boolean; anyAbility?: boolean; xCost?: boolean; minMv?: number; regle?: RegleMana }): string {
+  if (r.regle) return r.regle.texte;
   if (r.xCost) return "coûts avec {X}";
   if (r.minMv !== undefined) return `sorts de valeur de mana ${r.minMv} ou plus`;
   const fr = CARD_TYPE_FR[r.subtype];
@@ -292,8 +240,12 @@ function manaRestriction(line: string): ManaRestriction | undefined {
   if (not) return { subtype: not[1]!.charAt(0).toUpperCase() + not[1]!.slice(1).toLowerCase(), abilities: true, anyAbility: true };
   // Nexos : « Spend this mana only on costs that contain {X}. » (sorts et capacités).
   if (/Spend this mana only on costs that contain \{X\}/i.test(line)) return { subtype: "", abilities: true, anyAbility: true, xCost: true };
-  const m = /Spend this mana only to cast (?:an? )?(?:creature spells? of the chosen type|(\w+) spells?)( or activate (?:an )?abilit(?:y|ies) of)?/i.exec(line);
-  if (!m) return undefined;
+  const m = /Spend this mana only to cast (?:an? )?(?:creature spells? of the chosen type|(\w+) spells?)( or activate (?:an )?abilit(?:y|ies) of [^."]+)?(?=[."]|$)/i.exec(line);
+  if (!m) {
+    const phrase = /(?:Spend this mana only|This mana can't be spent) [^.]+/i.exec(line);
+    const regle = phrase && lireRegleMana(phrase[0]);
+    return regle ? { subtype: "", abilities: false, regle } : undefined;
+  }
   return { subtype: m[1] ? m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : "chosen", abilities: !!m[2] };
 }
 

@@ -2,7 +2,7 @@ import { cloneState, editCard, editCardOf } from "./etat-copie.js";
 import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
 import { depenserMana, type Depense } from "./choix-mana.js";
-import { parseManaCost, payFromPool, type ManaType } from "./mana.js";
+import { MANA_TYPES, parseManaCost, payFromPool, type CostSymbol, type ManaType } from "./mana.js";
 import { cardSupport, ciblesParRang, isLegalTarget, legaliteDesCibles, spellEffectsOf, auraTarget } from "./effects.js";
 import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
 import { isCreature } from "./combat.js";
@@ -10,6 +10,8 @@ import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuo
 import { type CardInstance, type CardInstanceId, type EffectDuration, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { resolveAbility, targetName } from "./reducer-cibles.js";
 import { cardName, log } from "./reducer-divers.js";
+import { regleTient, type CoutPaye } from "./mana-regle.js";
+import { statiquesActifs } from "./remplacements-actifs.js";
 import { cardManaOptions, cardManaRestrictions, currentTypeLine, findManaSource, manaSurelyShort, restrictionFits, tapForMana } from "./reducer-mana.js";
 import { COPY_CHOICE, DEVOUR_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, unbestow, withModes } from "./reducer-sorts.js";
 import { enterAsCopyData, enterAsCopyOptions, getCard, getPlayer, moveCardTo, removeFromZone } from "./reducer-zones.js";
@@ -204,6 +206,48 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
 }
 
 
+const COULEUR_DE_X: Record<string, ManaType> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+
+/**
+ * Le coût tel qu'il se paie : « Spend only black mana on X » (107.3, Crypt Rats) met des symboles {B} à la place de X ;
+ * « You may spend mana as though it were mana of any color » (609.4b, Chromatic Orrery) élargit les symboles colorés.
+ */
+function coutAPayer(g: GameState, actor: PlayerState, costText: string, x: number, extraGeneric: number, spell: CoutPaye | undefined): { cost: CostSymbol[]; x: number; extraGeneric: number } {
+  let cost = parseManaCost(costText);
+  const nX = cost.filter((s) => s.kind === "x").length;
+  // Le texte de la capacité (ou du sort) porte sa propre phrase ; une autre capacité à {X} de la même carte n'est pas concernée.
+  const seule = nX > 0 && x > 0 && spell ? /\bSpend only (white|blue|black|red|green) mana on X\b/i.exec(spell.texteCapacite ?? (spell.ability ? "" : spell.oracleText)) : null;
+  if (seule) {
+    // X reste du mana générique pour les réductions (601.2f) : elles touchent d'abord l'autre générique du coût.
+    const autre = cost.reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0);
+    const surX = Math.min(nX * x, Math.max(0, -extraGeneric - autre));
+    cost = [...cost.filter((s) => s.kind !== "x"), ...Array.from({ length: nX * x - surX }, () => ({ kind: "color" as const, mana: COULEUR_DE_X[seule[1]!.toLowerCase()]! }))];
+    extraGeneric += surX;
+    x = 0;
+  }
+  const libres = statiquesActifs(g, actor.id, "depenseLibre").map((a) => a.s).filter((st) => !st.regle || (!!spell && regleTient(st.regle, spell)));
+  if (libres.length === 0) return { cost, x, extraGeneric };
+  const elargir = (options: ManaType[]): ManaType[] => {
+    const out = new Set(options);
+    for (const st of libres) {
+      if (st.pour ? !options.includes(st.pour as ManaType) : !st.type && !options.some((o) => o !== "C")) continue;
+      for (const m of st.de ? [st.de as ManaType] : MANA_TYPES) out.add(m);
+    }
+    return [...out];
+  };
+  cost = cost.map((s) => {
+    const options = s.kind === "color" ? elargir([s.mana]) : s.kind === "hybrid" ? elargir(s.options) : s.kind === "phyrexian" ? elargir(s.options ?? [s.mana]) : [];
+    if (s.kind === "color") return options.length > 1 ? { kind: "hybrid", options } : s;
+    if (s.kind === "hybrid") return { ...s, options };
+    if (s.kind === "phyrexian") return { ...s, options };
+    // {2/W} payé comme {W} par n'importe quel mana : un seul mana suffit.
+    if (s.kind === "twoOrColor" && elargir([s.mana]).length >= 5) return { kind: "generic", amount: 1 };
+    return s;
+  });
+  return { cost, x, extraGeneric };
+}
+
+
 /**
  * Paie un coût de mana avec la réserve, en engageant des sources de mana
  * quand il en manque. `extraGeneric` : taxe (positive) ou réduction (négative).
@@ -212,14 +256,14 @@ export function payMana(
   g: GameState,
   actor: PlayerState,
   costText: string,
-  x: number,
-  extraGeneric: number,
+  xPaye: number,
+  enPlus: number,
   excludeId: CardInstanceId | undefined,
   what: string,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean; manaValue?: number; /** Draugr Necromancer : mana de source neige dépensé comme s'il était de n'importe quelle couleur. */ snowAnyColor?: boolean },
+  spell?: CoutPaye,
   payWith?: ManaSource[],
 ): Depense {
-  const cost = parseManaCost(costText);
+  const { cost, x, extraGeneric } = coutAPayer(g, actor, costText, xPaye, enPlus, spell);
   const xCost = /\{X\}/i.test(costText);
   // Le mana réservé (Primal Beyond…) compte seulement pour les sorts du bon type.
   const usable = () => (actor.restrictedMana ?? []).filter((r) => restrictionFits(r, spell, xCost));
@@ -232,8 +276,8 @@ export function payMana(
   // par le moteur (le mana en trop reste dans sa réserve jusqu'à la fin de l'étape).
   const manual = payWith !== undefined && payWith.length > 0;
   if (V.paymentRecorder) {
-    const net = extraGeneric < 0 ? reduceGenericCost(costText, -extraGeneric) : extraGeneric > 0 ? `${costText}{${extraGeneric}}` : costText;
-    V.paymentRecorder.cost = net.replace(/\{X\}/gi, `{${x}}`);
+    const net = enPlus < 0 ? reduceGenericCost(costText, -enPlus) : enPlus > 0 ? `${costText}{${enPlus}}` : costText;
+    V.paymentRecorder.cost = net.replace(/\{X\}/gi, `{${xPaye}}`);
   }
   if (manual) {
     for (const src of payWith!) {

@@ -20,7 +20,7 @@ import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { setSchemeInMotion } from "./reducer-machinations.js";
-import { replaceDestruction } from "./reducer-degats.js";
+import { changeLife, replaceDestruction } from "./reducer-degats.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
 import { syncControl } from "./reducer-pile.js";
 
@@ -40,7 +40,7 @@ function endTableEffectsUntilTurnOf(g: GameState, active: PlayerId[]): void {
   }
   avancerInterdictions(g, active);
   if (g.manaTapEffects) {
-    g.manaTapEffects = g.manaTapEffects.filter((e) => !active.includes(e.controllerId));
+    g.manaTapEffects = g.manaTapEffects.filter((e) => !active.includes(e.controllerId) && (e.tour === undefined || e.tour === g.turn.number));
     if (g.manaTapEffects.length === 0) delete g.manaTapEffects;
   }
   if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
@@ -352,17 +352,25 @@ export function enterStep(g: GameState, step: TurnStep): void {
       }
     }
     // Horizon Stone, Kruphix : « If you would lose unspent mana, that mana becomes colorless instead » (106.4, 614.1a).
-    const perdu = (Object.keys(kept) as ManaType[]).reduce((n, k) => n + p.manaPool[k] - kept[k], 0);
+    let perdu = (Object.keys(kept) as ManaType[]).reduce((n, k) => n + p.manaPool[k] - kept[k], 0);
     if (perdu > 0 && statiquesActifs(g, p.id, "manaDevientIncolore").length > 0) {
       kept.C += perdu;
       log(g, null, `${p.name} garde ${perdu} mana, devenu incolore.`);
+      perdu = 0;
     }
+    perdu += (p.restrictedMana ?? []).filter((r) => r.persistTurn !== g.turn.number).length;
     p.manaPool = kept;
     // Karn, Legacy Reforged : le mana réservé qui « reste jusqu'à la fin du tour » survit aux étapes.
     const keptRestricted = (p.restrictedMana ?? []).filter((r) => r.persistTurn === g.turn.number);
     if (keptRestricted.length > 0) p.restrictedMana = keptRestricted;
     else delete p.restrictedMana;
     delete p.manaRiders;
+    if (perdu > 0 && !p.hasConceded) {
+      for (const _ of statiquesActifs(g, undefined, "manaPerduBlesse")) {
+        log(g, null, `${p.name} perd ${perdu} mana non dépensé.`);
+        changeLife(g, p.id, -perdu);
+      }
+    }
   }
   switch (step) {
     case "beginCombat":

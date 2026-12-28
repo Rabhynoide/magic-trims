@@ -104,6 +104,12 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: target({ label: "sort qui n'a pas été lancé depuis la main de son propriétaire", spell: { types: [], notTypes: [], pasDeLaMain: true } }) });
     return true;
   }
+  // Nix : « Counter target spell if no mana was spent to cast it » : tout sort peut être ciblé, la condition est vérifiée à la résolution (608.2c).
+  if (/^counter target spell if no mana was spent to cast it$/i.test(s)) {
+    const t = target({ label: "sort", spell: { types: [], notTypes: [] } });
+    result.effects.push({ type: "counter", target: t, ifTargetIs: { target: t, sansManaDepense: true } });
+    return true;
+  }
   // Frontline Medic : « Counter target spell with {X} in its mana cost » (107.3).
   if (/^counter target spell with \{X\} in its mana cost$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "sort avec {X} dans son coût de mana", spell: { types: [], notTypes: [], avecX: true } }) });

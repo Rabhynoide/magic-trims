@@ -419,6 +419,7 @@ export function flushTriggers(g: GameState): boolean {
     const fired = new Set<number>();
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
     g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || (d.untilNextTurn ? !(g.turn.number > (d.turn ?? 0) && g.turn.activePlayerId === d.controllerId) : d.turn === g.turn.number) || !!d.untilTurnOf || !!d.forever);
+    g.delayedTriggers = g.delayedTriggers.filter((d) => d.ceTour === undefined || d.ceTour === g.turn.number);
     // Final Fortune : le tour supplémentaire a fini sans étape de fin (723.1) : plus rien à attendre.
     g.delayedTriggers = g.delayedTriggers.filter((d) => !d.extraTurn || d.turn === undefined || d.turn >= g.turn.number);
     // Nuka-Nuke Launcher : « until the end of defending player's next turn » : la capacité vit jusqu'à la fin du premier tour de ce joueur après sa création.

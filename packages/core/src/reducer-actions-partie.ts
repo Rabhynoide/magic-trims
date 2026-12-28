@@ -181,7 +181,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     if (g.stack.length > 0) throw new ActionError("Tu ne peux déverrouiller une porte que si la pile est vide.");
     const base = g.cardData[roomBase(g, card)!]!;
     const doorName = base.faces![door]!.name;
-    payMana(g, actor, price.cost, 0, -price.reduction, card.instanceId, `déverrouiller ${doorName}`);
+    payMana(g, actor, price.cost, 0, -price.reduction, card.instanceId, `déverrouiller ${doorName}`, { typeLine: base.typeLine, oracleText: "", porte: true });
     log(g, actor.id, `${actor.name} déverrouille ${doorName}${price.reduction > 0 ? ` (coût réduit de {${price.reduction}})` : ""}.`);
     changeDoor(g, card, door, true, actor.id);
   },

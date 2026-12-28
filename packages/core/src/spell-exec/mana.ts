@@ -1,10 +1,14 @@
-import { creatureStats, isCreature } from "../combat.js";
+import { colorsOf, creatureStats, isCreature } from "../combat.js";
+import type { RegleMana } from "../mana-regle.js";
+import { askReplacementChoice } from "../replacement.js";
+import type { PlayerState } from "../types.js";
 import { editCardOf } from "../etat-copie.js";
 import type { Effect } from "../effects.js";
-import { type ManaType, emptyPool, formatMana } from "../mana.js";
+import { type ManaType, emptyPool, formatMana, isManaType } from "../mana.js";
 import { log } from "../reducer.js";
 import { manaOriginsOf } from "../reducer-mana.js";
 import type { EffectContext } from "./context.js";
+import { verserMana } from "../mana-verse.js";
 
 const ANY_COLORS: ManaType[] = ["W", "U", "B", "R", "G"];
 
@@ -26,6 +30,37 @@ function noterOrigine(c: EffectContext, joueur: EffectContext["caster"], mana: M
   }
 }
 
+interface Garde { regle?: RegleMana; persist?: boolean; persistCombat?: boolean }
+
+/** Du mana dont les couleurs sont connues, versé à ce joueur, avec sa ligne de journal. */
+function ajouterFixe(c: EffectContext, joueur: PlayerState, mana: ManaType[], garde: Garde): void {
+  if (mana.length === 0) return;
+  verserMana(c.g, joueur, mana, garde);
+  if (!garde.regle) noterOrigine(c, joueur, mana);
+  if (joueur.id === c.caster.id) markManaAdded(c.g, c.ability, mana.length);
+  log(c.g, null, `${joueur.name} ajoute ${formatMana(mana)}${garde.regle ? ` (réservé : ${garde.regle.texte})` : ""}${garde.persistCombat ? " (il reste jusqu'à la fin du combat)" : ""}${garde.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
+}
+
+/** Du mana dont ce joueur choisit les couleurs (action `chooseMana`). */
+function demanderMana(c: EffectContext, joueur: PlayerState, count: number, choix: { allowed: ManaType[]; sameColor?: boolean; distinct?: boolean }, garde: Garde): void {
+  if (count <= 0) return;
+  c.g.pendingMana = { playerId: joueur.id, count, sourceName: c.sourceName, ...choix, ...(garde.regle ? { regle: garde.regle } : {}), ...(garde.persist ? { persist: true } : {}), ...(garde.persistCombat ? { persistCombat: true } : {}) };
+  if (joueur.id === c.caster.id) markManaAdded(c.g, c.ability, count);
+}
+
+/** Les couleurs que la source permet : celle choisie en arrivant, les siennes, celles d'une carte ou d'un permanent. */
+function couleursDe(c: EffectContext, quoi: NonNullable<Extract<Effect, { type: "manaCombo" }>["couleurs"]>): ManaType[] {
+  const { g, caster, source } = c;
+  const trouvees = new Set<string>();
+  if (quoi === "choisie") {
+    if (source.chosenType && isManaType(source.chosenType)) trouvees.add(source.chosenType);
+  } else if (quoi === "source") for (const m of colorsOf(g, source)) trouvees.add(m);
+  else if (quoi === "permanents") for (const id of caster.zones.battlefield) for (const m of colorsOf(g, g.cards[id]!)) trouvees.add(m);
+  else if (quoi === "cimetiere") for (const id of caster.zones.graveyard) for (const m of g.cardData[g.cards[id]!.cardId]?.colors ?? []) trouvees.add(m);
+  else for (const carte of Object.values(g.cards)) if (carte.zone === "exile" && carte.exiledWith === source.instanceId) for (const m of g.cardData[carte.cardId]?.colors ?? []) trouvees.add(m);
+  return ANY_COLORS.filter((m) => trouvees.has(m));
+}
+
 /** Production de mana. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
   const { g, caster, player, ability, sourceName, amountOf, effects } = c;
@@ -35,6 +70,11 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `Jusqu'à la fin du tour, chaque ${effect.subtype} engagé pour du mana donne {${effect.mana}} en plus.`);
       break;
     case "mana":
+      // « That player adds {G}{G} », « Each player adds {B}{R}{G} », ou mana à usage restreint (106.6).
+      if (effect.who !== undefined || effect.regle) {
+        for (const p of effect.who !== undefined ? c.whoOf(effect.who) : [caster]) ajouterFixe(c, p, effect.mana as ManaType[], effect);
+        break;
+      }
       // Castle Garenbrig : mana réservé aux sorts de créature et aux capacités de créature.
       if (effect.restrict) {
         for (const m of effect.mana) (caster.restrictedMana ??= []).push({ mana: m as ManaType, ...effect.restrict });
@@ -67,6 +107,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "manaAny": {
+      if ((effect.who !== undefined || effect.regle || effect.persist || effect.persistCombat) && !effect.identity && effect.count !== "greatestPower") {
+        const p = effect.who !== undefined ? c.whoOf(effect.who)[0] : caster;
+        if (p && ability?.color && effect.who === undefined) ajouterFixe(c, p, Array(effect.count).fill(ability.color), effect);
+        else if (p) demanderMana(c, p, effect.count, { allowed: [...ANY_COLORS], sameColor: true }, effect);
+        break;
+      }
       // Capacité déclenchée ou sort (Nissa, Resurgent Animist) : aucune couleur choisie à l'activation, le joueur la choisit maintenant (605.3b ne s'applique pas).
       if (!ability?.color && !effect.identity && effect.count !== "greatestPower") {
         if (effect.count > 0) g.pendingMana = { playerId: caster.id, count: effect.count, allowed: [...ANY_COLORS], sourceName, sameColor: true };
@@ -85,13 +131,37 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "manaCombo": {
       const n = Math.max(0, amountOf(effect.count));
-      const recipient = effect.player !== undefined ? (player(effect.player) ?? caster) : caster;
+      const recipient = effect.who !== undefined ? c.whoOf(effect.who)[0] : effect.player !== undefined ? (player(effect.player) ?? caster) : caster;
+      if (!recipient) break;
+      // « Add mana of the chosen color », « of any of this creature's colors » : les couleurs permises se lisent sur la source (607.2d).
+      if (effect.couleurs || effect.regle || effect.persistCombat || effect.fois) {
+        const allowed = effect.couleurs ? couleursDe(c, effect.couleurs) : (effect.allowed as ManaType[]);
+        if (n === 0 || allowed.length === 0) break;
+        if (effect.fois) {
+          // Open the Omenpaths : « two mana of any one color and two mana of any other color ».
+          const prises: ManaType[] = [];
+          for (let i = 0; i < effect.fois; i++) {
+            const reste = allowed.filter((m) => !prises.includes(m));
+            prises.push(askReplacementChoice(recipient.id, `${sourceName} : ${n} mana de quelle couleur ?`, reste.map((m) => ({ id: m, label: formatMana(Array(n).fill(m)) })), reste[0]!) as ManaType);
+          }
+          ajouterFixe(c, recipient, prises.flatMap((m) => Array<ManaType>(n).fill(m)), effect);
+        } else if (allowed.length === 1) ajouterFixe(c, recipient, Array(n).fill(allowed[0]!), effect);
+        else demanderMana(c, recipient, n, { allowed, ...(effect.sameColor ? { sameColor: true } : {}), ...(effect.distinct ? { distinct: true } : {}) }, effect);
+        break;
+      }
       if (n > 0) g.pendingMana = { playerId: recipient.id, count: n, allowed: effect.allowed as ManaType[], sourceName, ...(effect.sameColor ? { sameColor: true } : {}), ...(effect.persist ? { persist: true } : {}), ...(effect.distinct ? { distinct: true } : {}), ...(effect.restrict ? { restrict: effect.restrict } : {}), ...(effect.restrictMinMv !== undefined ? { restrictMinMv: effect.restrictMinMv } : {}) };
       break;
     }
     case "manaPer": {
-      const recipient = effect.player !== undefined ? player(effect.player) : caster;
+      const recipient = effect.who !== undefined ? c.whoOf(effect.who)[0] : effect.player !== undefined ? player(effect.player) : caster;
       if (!recipient) break;
+      if (effect.regle) {
+        const n = Math.max(0, amountOf(effect.amount));
+        if (effect.mana !== "any") ajouterFixe(c, recipient, Array(n).fill(effect.mana as ManaType), effect);
+        else if (ability?.color) ajouterFixe(c, recipient, Array(n).fill(ability.color), effect);
+        else if (n > 0) demanderMana(c, recipient, n, { allowed: [...ANY_COLORS], sameColor: true }, effect);
+        break;
+      }
       const color = effect.mana === "any" ? (ability?.color ?? "B") : (effect.mana as ManaType);
       const count = Math.max(0, amountOf(effect.amount));
       // Elementalist's Palette : réservé aux coûts qui contiennent {X} (sorts et capacités).
@@ -132,6 +202,19 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
         recipient.manaCombat = { turn: g.turn.number, mana: keep };
       }
       log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))}${effect.persistCombat ? " (il reste jusqu'à la fin du combat)" : ""}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
+      break;
+    }
+    case "manaEngageCeTour": {
+      let remplace = effect.remplace;
+      if (effect.choisirCouleur && remplace) {
+        // Hall of Gemstone : « that player chooses a color ».
+        const joueur = c.whoOf("event")[0] ?? caster;
+        const par = askReplacementChoice(joueur.id, `${sourceName} : quelle couleur les terrains produisent-ils ce tour ?`, ANY_COLORS.map((m) => ({ id: m, label: formatMana([m]) })), "G") as ManaType;
+        remplace = { ...remplace, par };
+        log(g, null, `${joueur.name} choisit ${formatMana([par])} pour ${sourceName}.`);
+      }
+      (g.manaTapEffects ??= []).push({ controllerId: caster.id, ...(effect.effect ? { effect: effect.effect } : {}), ...(remplace ? { remplace } : {}), tour: g.turn.number });
+      log(g, null, `Jusqu'à la fin du tour, le mana des permanents engagés change (${sourceName}).`);
       break;
     }
     case "lifeForMana":

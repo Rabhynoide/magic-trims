@@ -742,7 +742,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
       break;
     case "landToken":
-      createLandTokens(g, caster, effect.name, effect.subtypes, effect.count, effect.tapped);
+      createLandTokens(g, caster, effect.name, effect.subtypes, effect.count, effect.tapped, effect.texte);
       break;
     case "manifestDread": {
       // 701.62a : regarder les deux cartes du dessus au moment où l'effet s'applique, en manifester une, l'autre au cimetière.
