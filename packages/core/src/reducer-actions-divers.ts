@@ -13,11 +13,11 @@ import { askReplacementChoice } from "./replacement.js";
 
 const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"];
 import { ActionError, type Handler } from "./reducer-types.js";
-import { annoncerDes, cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
+import { annoncerDes, cardName, log, names, declencherTransplanation, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { addRevealed, announceReveal, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
 import { erreurCibleParJoueur, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessManaCost, unlessX } from "./reducer-permanents.js";
-import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
+import { RESPONSE_STEPS, assertNoResponseWindow, assertSorceryTiming, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, followingStep, passTurn } from "./reducer-tour.js";
 import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, emplacementsCibles, exchangePairLegal, kickedTargetSpecs, legalModes, modesVisentJoueursDifferents, nombreFixeSurLaPile, resolveAbility, targetName } from "./reducer-cibles.js";
 import { activateAbility } from "./reducer-activation.js";
@@ -27,7 +27,7 @@ import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-eff
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
-export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
+export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
 
 
   revealCards(g, actor, { cardIds, to }) {
@@ -607,14 +607,13 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     priority.playerId = next[0]!;
   },
 
-  planeswalk(g, actor) {
-    if (!g.settings.planechase) throw new ActionError("La variante Planechase n'est pas activée.");
-    planeswalk(g, actor);
-  },
-
   rollPlanarDie(g, actor) {
     if (!g.settings.planechase) throw new ActionError("La variante Planechase n'est pas activée.");
+    assertMulligansDone(g);
+    // 901.9, 116.2i : action spéciale du joueur actif, pile vide, pendant une phase principale ; elle coûte {1} de plus à chaque fois ce tour.
+    assertSorceryTiming(g, actor, "lancer le dé planaire");
     const cost = g.turn.planarDieRolls;
+    if (cost > 0) payMana(g, actor, `{${cost}}`, 0, 0, undefined, "lancer le dé planaire");
     g.turn.planarDieRolls += 1;
     const r = nextRandom(g.rngState);
     g.rngState = r.state;
@@ -625,7 +624,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     const costText = cost > 0 ? ` (coût : {${cost}})` : "";
     if (face === 0) {
       log(g, actor.id, `${actor.name} lance le dé planaire${costText} : planeswalk !`);
-      planeswalk(g, actor);
+      declencherTransplanation(g, actor);
     } else if (face === 1) {
       const plane = g.plane[0];
       log(g, actor.id, `${actor.name} lance le dé planaire${costText} : chaos${plane ? ` (${cardName(g, g.cards[plane]!)})` : ""} !`);

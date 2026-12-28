@@ -3,7 +3,7 @@
  * imprimées, données ou perdues comprises (couches 613). Sur une face cachée (708.2), seules les capacités
  * données par un effet existent : la liste ne révèle rien de la carte.
  */
-import { hasKeyword, printedRulesText, type CombatKeyword } from "./combat.js";
+import { defensesTalismaniques, hasKeyword, printedRulesText, type CombatKeyword } from "./combat.js";
 import { grantedTo } from "./statics-mots-cles.js";
 import type { CardInstance, GameState } from "./types.js";
 
@@ -44,20 +44,18 @@ export function keywordBadgeId(keyword: string): KeywordBadgeId | null {
 
 const capitalize = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)) as CombatKeyword;
 
-/** Les qualités citées par les lignes « Protection from … » ou « Hexproof from … », et un mot-clé nu s'il y en a un. */
-function readQualities(text: string, granted: string[], keyword: "protection" | "hexproof"): { from: string[]; bare: boolean } {
+/** Les qualités citées par les lignes « Protection from … ». */
+function protections(text: string, granted: string[]): string[] {
   const from = new Set<string>();
-  let bare = false;
   const lines = text.split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim());
   // Une phrase (avec un point) cite le mot-clé sans le donner.
   const parts = [...lines.filter((l) => !l.includes(".")).flatMap((l) => l.split(/[,;]\s*(?=(?:[a-z]+ ?){1,3}(?:from |$|[,;]))/i)), ...granted];
   for (const part of parts) {
     const p = part.trim().toLowerCase();
-    if (p === keyword) bare = true;
-    if (!p.startsWith(`${keyword} from `)) continue;
-    for (const q of p.slice(keyword.length + 6).split(/,? and (?:from )?|, (?:from )?/)) if (q.trim()) from.add(q.trim());
+    if (!p.startsWith("protection from ")) continue;
+    for (const q of p.slice(16).split(/,? and (?:from )?|, (?:from )?/)) if (q.trim()) from.add(q.trim());
   }
-  return { from: [...from], bare };
+  return [...from];
 }
 
 export function keywordBadges(g: GameState, card: CardInstance): KeywordBadge[] {
@@ -66,13 +64,13 @@ export function keywordBadges(g: GameState, card: CardInstance): KeywordBadge[] 
   const out: KeywordBadge[] = [];
   for (const id of KEYWORD_BADGES) {
     if (id === "protection") {
-      const { from } = readQualities(text, granted, "protection");
+      const from = protections(text, granted);
       if (from.length > 0) out.push({ id, from });
     } else if (id === "hexproof") {
       // « Hexproof from black » n'est pas la défense talismanique entière (702.11d), même si Scryfall liste « Hexproof ».
-      const { from, bare } = readQualities(text, granted, "hexproof");
-      if (from.length > 0 && !bare) out.push({ id, from });
-      else if (hasKeyword(g, card, "Hexproof")) out.push({ id });
+      const { entiere, contre } = defensesTalismaniques(g, card);
+      if (entiere) out.push({ id });
+      else if (contre.length > 0) out.push({ id, from: contre });
     } else if (hasKeyword(g, card, capitalize(id))) {
       // La double initiative comprend l'initiative (702.4) : une seule icône.
       if (id === "first strike" && out.some((b) => b.id === "double strike")) continue;

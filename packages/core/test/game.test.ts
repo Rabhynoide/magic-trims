@@ -242,7 +242,7 @@ describe("actions", () => {
     g = act(g, "p2", { type: "mulligan" });
     g = act(g, "p1", { type: "forceKeep", playerId: "p2" });
     expect(g.players.p2!.handKept).toBe(true);
-    expect(g.players.p2!.zones.hand).toHaveLength(6);
+    expect(g.players.p2!.zones.hand).toHaveLength(5); // en duel, les deux mulligans comptent (103.5c)
     expect(g.players.p2!.mulliganBottom).toBe(0);
     expect(refuse(g, "p1", { type: "forceKeep", playerId: "p2" })).toMatch(/déjà gardé/);
     g = act(g, "p1", { type: "keepHand" });

@@ -278,6 +278,9 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
     : props.isActive && !choosing && aDefausser === 0 && !targeting
       ? () => void act({ type: "nextStep" })
       : null;
+  // Dé planaire (901.9) : action spéciale du joueur actif, pendant une phase principale, pile vide ; {1} de plus à chaque lancer du tour.
+  const peutLancerDePlanaire = props.isActive && !choosing && !targeting && !view.priority && view.stack.length === 0 && (view.turn.step === "main1" || view.turn.step === "main2");
+  const coutDePlanaire = view.turn.planarDieRolls;
   const okLabel =
     (myPriority || targeting) && bloquant
       ? bloquant === view.viewerId
@@ -363,8 +366,14 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       </div>
       {view.settings.planechase && (
         <div className="touches">
-          <button onClick={() => void act({ type: "rollPlanarDie" })}>Dé planaire</button>
-          <button onClick={() => void act({ type: "planeswalk" })}>Transplaner</button>
+          <button
+            data-testid="lancer-de-planaire"
+            disabled={!peutLancerDePlanaire}
+            title={`Seulement pendant une de tes phases principales, pile vide (901.9).${coutDePlanaire > 0 ? ` Coûte {${coutDePlanaire}} cette fois.` : " Gratuit la première fois du tour, puis {1} de plus à chaque fois."}`}
+            onClick={() => void act({ type: "rollPlanarDie" })}
+          >
+            Dé planaire{coutDePlanaire > 0 ? ` {${coutDePlanaire}}` : ""}
+          </button>
         </div>
       )}
       {isArchenemy(view, view.viewerId) && (

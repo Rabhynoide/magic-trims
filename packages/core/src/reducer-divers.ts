@@ -502,6 +502,12 @@ export function annoncerDes(g: GameState, joueur: PlayerState, resultats: (numbe
   });
 }
 
+/** La carte de la pioche de plans est-elle un phénomène (312) ? */
+export function estPhenomene(g: GameState, id: CardInstanceId): boolean {
+  return /\bPhenomenon\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
+}
+
+
 export function planeswalk(g: GameState, actor: PlayerState): void {
   if (g.planarDeck.length + g.plane.length === 0) throw new ActionError("La pioche de plans est vide.");
   // Susan Foreman (614.1a) : au lieu de changer de plan, le joueur regarde les deux plans du dessus, en met un dessous et l'autre dessus, puis change de plan.
@@ -516,7 +522,28 @@ export function planeswalk(g: GameState, actor: PlayerState): void {
   for (const id of [...g.plane]) moveCardTo(g, id, "planarDeck", "bottom");
   // Le dessus a pu changer si la pioche ne contenait qu'un plan.
   const plane = moveCardTo(g, g.planarDeck[0]!, "plane", "top");
+  // 704.6f : un phénomène ne reste pas ; sa capacité de rencontre n'est pas jouée par le moteur, on change donc de plan aussitôt.
+  if (estPhenomene(g, plane.instanceId) && g.planarDeck.some((id) => !estPhenomene(g, id))) {
+    log(g, actor.id, `${actor.name} rencontre le phénomène ${cardName(g, plane)}, puis change encore de plan (704.6f).`);
+    planeswalk(g, actor);
+    return;
+  }
   log(g, actor.id, `${actor.name} se rend sur le plan ${cardName(g, plane)}.`);
+}
+
+
+/**
+ * La « capacité de transplanation » (901.8) : « Whenever you roll the Planeswalker symbol on the planar die, planeswalk. » Elle n'a pas de
+ * source et passe par la pile (901.9c) ; le plan face visible n'en donne que l'image.
+ */
+export function declencherTransplanation(g: GameState, actor: PlayerState): void {
+  const plan = g.plane[0] ? g.cards[g.plane[0]] : undefined;
+  if (!plan) return;
+  const trigger = newInstance(g, plan.cardId, actor.id, "stack");
+  trigger.revealedTo = [...g.turnOrder];
+  trigger.ability = { sourceId: plan.instanceId, sourceName: "Transplanation", text: "Whenever you roll the Planeswalker symbol on the planar die, planeswalk.", index: -1, faceIndex: 0, reflexive: { targets: [], effects: [{ type: "changerDePlan" }], unknown: [] } };
+  g.stack.push(trigger.instanceId);
+  log(g, actor.id, `La capacité de transplanation se déclenche : ${actor.name} changera de plan à sa résolution.`);
 }
 
 

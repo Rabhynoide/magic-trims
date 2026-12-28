@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -187,6 +187,19 @@ test("capacité activée depuis la zone de commandement (Derevi) : proposée au 
   await page.screenshot({ path: "e2e-captures/menu-zone-commandement.png" });
   await page.getByTestId("menu-entree").filter({ hasText: /^Activer/ }).click();
   await expect(page.getByText(/active Derevi, Empyrial Tactician/).first()).toBeVisible();
+});
+
+test("ninjutsu de commandant (Yuriko, #1068) : l'attaquant non bloqué se choisit sur la table, puis revient en main", async () => {
+  appli = await lancer(ninjutsuCommandant());
+  await appli.page.getByTestId("bouton-journal").click();
+  const { page, ids } = appli;
+  await menuDeCarte(page, ids.yuriko!);
+  await page.getByTestId("menu-entree").filter({ hasText: /^Activer/ }).click();
+  const bandeau = page.locator(".targeting-banner", { hasText: "Yuriko" });
+  await expect(bandeau).toBeVisible();
+  await page.locator(`[data-instance-id="${ids.ours}"]`).first().click({ position: { x: 6, y: 6 } });
+  await expect(bandeau).toBeHidden();
+  await expect(page.getByText(/en renvoyant en main Ours/).first()).toBeVisible();
 });
 
 test("« Counter target blue spell » (Red Elemental Blast) : un sort vert de la pile n'est pas cliquable, un bleu l'est", async () => {

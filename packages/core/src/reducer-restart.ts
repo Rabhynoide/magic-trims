@@ -40,6 +40,8 @@ export function performRestart(g: GameState): void {
   }
   // État de la partie : on ne garde que ce qui est écrit dans `KEPT_FIELDS`.
   for (const key of Object.keys(g)) if (!KEPT_FIELDS.has(key)) delete (g as unknown as Record<string, unknown>)[key];
+  // 103.5c : la nouvelle partie n'a un premier mulligan gratuit que si elle commence à plus de deux joueurs.
+  if (alive.length <= 2) g.settings = { ...g.settings, freeFirstMulligan: false };
   g.stack = [];
   g.priority = null;
   g.combat = null;

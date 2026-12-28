@@ -305,8 +305,10 @@ function lethalActions(g: GameState): (() => void)[] {
         if (c?.zone !== "battlefield") return;
         // Des blessures mortelles détruisent la créature (704.5g) ; une endurance nulle ou négative ne la détruit pas (704.5f) : aucun remplacement de destruction.
         if (positive && replaceDestruction(g, c)) return;
-        moveCardTo(g, id, "graveyard", "top");
-        log(g, null, `${name} meurt.`);
+        const avant = g.events?.length ?? 0;
+        const partie = moveCardTo(g, id, "graveyard", "top");
+        // 700.4 : « meurt » seulement si elle va au cimetière ; un remplacement (marqueur de finalité, exil…) a déjà écrit sa ligne.
+        if (partie.zone === "graveyard" || (g.events ?? []).slice(avant).some((e) => e.type === "dies")) log(g, null, `${name} meurt.`);
       });
     }
   }

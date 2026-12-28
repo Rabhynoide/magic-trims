@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { areTeammates, choisiesPourMot, isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, timingBlockedIds, type GameAction, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
+import { areTeammates, etatDeCombat, protegeParTalisman, choisiesPourMot, isLegalTarget, creatureStats, hasKeyword, stateFromView, permanentMatches, spellMatches, timingBlockedIds, type GameAction, type TargetSpec, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
 import { Card, DRAG_TYPE } from "../../components/Card";
 import { cardData, cardManaOptions, cardName } from "../../cards";
 import { prioritySound } from "../../sound";
@@ -120,9 +120,8 @@ export function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, 
     if (!spec.permanent) return false;
     const g = stateFromView(view);
     const instance = g.cards[id];
-    const has = (k: "Shroud" | "Hexproof") => (instance ? hasKeyword(g, instance, k) : (data?.keywords ?? []).includes(k));
-    if (!spec.choice && has("Shroud")) return false;
-    if (!spec.choice && has("Hexproof") && !sameSide(view, card.controllerId, view.viewerId)) return false;
+    if (!spec.choice && (instance ? hasKeyword(g, instance, "Shroud") : (data?.keywords ?? []).includes("Shroud"))) return false;
+    if (!spec.choice && (instance ? protegeParTalisman(g, instance, g.cards[sourceId]) : (data?.keywords ?? []).includes("Hexproof")) && !sameSide(view, card.controllerId, view.viewerId)) return false;
     return permanentMatches(
       {
         ...(instance && (spec.permanent.maxTotalPT !== undefined || spec.permanent.minPower !== undefined || spec.permanent.maxPower !== undefined || spec.permanent.minToughness !== undefined || spec.permanent.maxToughness !== undefined) ? creatureStats(g, instance) : {}),
@@ -132,8 +131,7 @@ export function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, 
         controllerId: card.controllerId,
         controllerAlly: areTeammates(view, card.controllerId, view.viewerId),
         tapped: card.tapped,
-        attacking: Boolean(view.combat?.attackers[id]),
-        blocking: Boolean(view.combat?.blockers[id]),
+        ...etatDeCombat(view.combat, id),
       },
       spec.permanent,
       view.viewerId,
