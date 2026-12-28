@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Le deck affiché sur l'accueil est maintenant déjà choisi quand tu arrives au salon, et l'accueil propose d'abord un deck jouable (PR 1104)
+- Table de jeu : la pile, les questions et les boutons sont réunis dans une colonne à droite, avec un gros bouton orange (Passer, Attaquer, Bloquer) ou Oui / Non (PR 1103).
 - Decks : les cartes manquantes et les messages de légalité donnent le nom des cartes dans ta langue (PR 1102)
 - Table de jeu : frise du tour plus lisible, réglages de partie (signaler un bug, abandonner, quitter) dans un seul bouton, journal fermé par défaut (PR 1101).
 - Campagne : les terrains de base des boosters s'affichent avec leur image, et une carte achetée porte son nom traduit (PR 1100)
