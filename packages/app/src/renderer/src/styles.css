@@ -2614,51 +2614,6 @@ body:has(.fenetre-choix) .toasts {
 .anim-number.big {
   font-size: 40px;
 }
-.end-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.6);
-  cursor: pointer;
-}
-.end-screen.anim-full {
-  animation: end-fade 0.5s ease-out;
-}
-.end-screen.anim-full .end-card {
-  animation: end-pop 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.2);
-}
-.end-card {
-  text-align: center;
-  background: var(--panel, #1c1a16);
-  border: 2px solid var(--accent);
-  border-radius: var(--radius);
-  padding: 28px 56px;
-}
-.end-card h2 {
-  margin: 0 0 8px;
-  font-size: 44px;
-}
-.end-screen.victory .end-card h2 {
-  color: var(--accent);
-}
-.end-screen.defeat .end-card h2 {
-  color: #ff5a4d;
-}
-@keyframes end-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes end-pop {
-  from {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-}
-
 .gear-menu summary:hover {
   border-color: var(--accent);
 }
@@ -2961,28 +2916,6 @@ body:has(.fenetre-choix) .toasts {
   from { box-shadow: 0 0 4px 1px rgba(255, 213, 74, 0.5); }
   to { box-shadow: 0 0 14px 5px rgba(255, 213, 74, 0.9); }
 }
-.end-actions {
-  margin-top: 16px;
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-}
-.end-recap {
-  margin-top: 0.75rem;
-  text-align: left;
-  font-size: 0.9rem;
-  max-height: 40vh;
-  overflow: auto;
-}
-.end-recap h3 {
-  margin: 0.5rem 0 0.25rem;
-  font-size: 0.95rem;
-}
-.end-recap ul {
-  margin: 0;
-  padding-left: 1.1rem;
-}
-
 /* Table « deck aléatoire pour tous » */
 .random-decks {
   padding: 6px 10px;

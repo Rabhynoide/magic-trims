@@ -1003,7 +1003,7 @@ test("revanche : le bouton de l'écran de fin demande la revanche et attend les 
   const { page } = appli;
   await expect(page.getByTestId("fin-de-partie")).toBeVisible();
   const bouton = page.getByTestId("revanche");
-  await expect(bouton).toHaveText("Revanche");
+  await expect(bouton).toContainText("Revanche");
   await expect(bouton).toHaveAttribute("data-demandee", "non");
   await bouton.click();
   // Bruno n'est pas connecté : la demande est enregistrée et la partie attend sa réponse.
@@ -1011,7 +1011,11 @@ test("revanche : le bouton de l'écran de fin demande la revanche et attend les 
   await expect(bouton).toContainText("en attente de Bruno");
   await page.screenshot({ path: "e2e-captures/revanche.png" });
   // L'écran de fin fermé, le bouton reste accessible, sans recouvrir « Quitter », même avec un long texte et le journal ouvert.
-  await page.getByRole("button", { name: "Fermer" }).click();
+  await page.getByRole("button", { name: "Voir la table" }).click();
+  await expect(page.getByTestId("fin-de-partie")).toHaveCount(0);
+  await page.getByTestId("voir-bilan").click();
+  await expect(page.getByTestId("fin-de-partie")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1024, height: 680 });
   for (let i = 0; i < 2; i++) {
     const revanche = page.getByTestId("revanche-barre");
@@ -1028,7 +1032,7 @@ test("revanche : le bouton de l'écran de fin demande la revanche et attend les 
   await page.screenshot({ path: "e2e-captures/revanche-barre-journal.png" });
 });
 
-test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, le plus gros tour et la carte MVP", async () => {
+test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, le plus gros tour et la carte de la partie", async () => {
   appli = await lancer(finDePartie());
   const { page } = appli;
   await expect(page.getByTestId("fin-de-partie")).toBeVisible();
@@ -1037,7 +1041,7 @@ test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, 
   await expect(page.getByTestId("recap-eliminations")).toContainText("Sentinelle du caveau");
   await expect(page.getByTestId("recap-degats")).toContainText("Blessures infligées");
   await expect(page.getByTestId("recap-gros-tour")).toContainText("Plus gros tour");
-  await expect(page.getByTestId("recap-mvp")).toContainText("Carte MVP");
+  await expect(page.getByTestId("recap-mvp")).toContainText("Carte de la partie");
   await expect(recap).toBeVisible();
 });
 
