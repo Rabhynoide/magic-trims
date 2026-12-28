@@ -28,6 +28,7 @@ const TYPES = [
   ["Planeswalker", "Planeswalker"],
   ["Land", "Terrain"],
 ] as const;
+const COLOR_NAMES: Record<string, string> = { W: "Blanc", U: "Bleu", B: "Noir", R: "Rouge", G: "Vert", C: "Incolore" };
 const RARITIES = [["", "Toutes les raretés"], ["common", "Commune"], ["uncommon", "Inhabituelle"], ["rare", "Rare"], ["mythic", "Mythique"]] as const;
 /** Attente après la dernière frappe avant de chercher (Scryfall : 2 recherches par seconde au plus). */
 const TYPING_MS = 450;
@@ -37,7 +38,7 @@ const STEP = 30;
 /** `query` : recherche qui a donné ces cartes. */
 type Results = { query: string; cards: CardData[]; total: number; page: number; more: boolean };
 
-/** Colonne de recherche : filtres, résultats avec ce que le moteur gère, ajout au deck d'un clic ou en glissant. */
+/** Onglet « Ajouter des cartes » : filtres, résultats avec ce que le moteur gère, ajout au deck d'un clic ou en glissant. */
 export function SearchPane(props: {
   identity: string[] | null;
   /** Exemplaires déjà dans le deck, par identifiant Oracle. */
@@ -76,6 +77,7 @@ export function SearchPane(props: {
     if (!props.preset) return;
     const { id: _id, ...filtersAsked } = props.preset;
     setFilters({ ...NO_SEARCH, ...filtersAsked });
+    if (filtersAsked.role) setAdvanced(true);
     setInIdentity(true);
     setOrder(props.owned ? "name" : "edhrec");
   }, [props.preset]);
@@ -157,101 +159,114 @@ export function SearchPane(props: {
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   const number = (value: string) => (value === "" ? null : Math.max(0, Math.floor(Number(value)) || 0));
 
+  /** Filtres du tiroir qui ne sont pas à leur valeur de départ (compté sur le bouton quand il est fermé). */
+  const hiddenFilters = [filters.role, filters.rarity, filters.oracle, filters.subtype, filters.mvMin !== null, filters.mvMax !== null, !inIdentity, !props.onlyFull].filter(Boolean).length;
+  const clear = () => {
+    setFilters({ ...NO_SEARCH, commander: needsCommander });
+    setInIdentity(true);
+    props.onOnlyFull(true);
+  };
+
   return (
-    <aside className="builder-search" data-testid="recherche-cartes">
-      <div className="builder-search-form">
+    <div className="ed-recherche" data-testid="recherche-cartes">
+      <div className="ed-filtres">
         <input
           type="search"
+          className="ed-q"
           data-testid="recherche-texte"
           value={filters.text}
           onChange={(e) => set({ text: e.target.value })}
-          placeholder="Nom de la carte (français ou anglais)"
-          title={"La syntaxe de Scryfall est acceptée aussi, par exemple : t:elf mv<=3 o:draw"}
+          placeholder="Nom de la carte"
+          aria-label="Chercher une carte"
+          title={"Français ou anglais. La syntaxe de Scryfall marche aussi : t:elf mv<=3 o:draw"}
           spellCheck={false}
           autoFocus
         />
-        <div className="builder-chips">
+        <div className="ed-couleurs" role="group" aria-label="Couleurs exactes de la carte">
+          {["W", "U", "B", "R", "G", "C"].map((c) => (
+            <button key={c} className="ed-pip" aria-pressed={filters.colors.includes(c)} aria-label={COLOR_NAMES[c]} title={COLOR_NAMES[c]} data-testid={`couleur-recherche-${c}`} onClick={() => set({ colors: toggle(filters.colors, c) })}>
+              <ManaText text={`{${c}}`} />
+            </button>
+          ))}
+        </div>
+        {owned !== null && (
+          <div className="ed-segments" role="group" aria-label="Cartes montrées" title="Seules les cartes que tu possèdes (dans n'importe quelle édition) peuvent entrer dans un deck de Campagne">
+            <button aria-pressed={onlyOwned} data-testid="collection-mienne" onClick={() => setOnlyOwned(true)}>
+              Ma collection
+            </button>
+            <button aria-pressed={!onlyOwned} data-testid="collection-toutes" onClick={() => setOnlyOwned(false)}>
+              Toutes
+            </button>
+          </div>
+        )}
+        <button className="ed-b" aria-expanded={advanced} data-testid="plus-de-filtres" onClick={() => setAdvanced(!advanced)}>
+          {advanced ? "Moins de filtres" : "Plus de filtres"}
+          {!advanced && hiddenFilters > 0 ? ` (${hiddenFilters})` : ""}
+        </button>
+        <div className="ed-types" role="group" aria-label="Types">
           {TYPES.map(([id, label]) => (
-            <button key={id} className={`chip ${filters.types.includes(id) ? "on" : ""}`} aria-pressed={filters.types.includes(id)} data-testid={`type-${id}`} onClick={() => set({ types: toggle(filters.types, id) })}>
+            <button key={id} className="ed-puce" aria-pressed={filters.types.includes(id)} data-testid={`type-${id}`} onClick={() => set({ types: toggle(filters.types, id) })}>
               {label}
             </button>
           ))}
         </div>
-        <div className="builder-search-line">
-          <select value={filters.role} onChange={(e) => set({ role: e.target.value as CardRole | "" })} aria-label="Rôle" data-testid="recherche-role">
-            <option value="">Tous les rôles</option>
-            {CARD_ROLES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-          <select value={order} onChange={(e) => setOrder(e.target.value as SearchOrder)} aria-label="Trier les résultats">
-            {SEARCH_ORDERS.map((o) => (
-              <option key={o.id} value={o.id}>
-                Tri : {o.label}
-              </option>
-            ))}
-          </select>
-          <button className="link" aria-expanded={advanced} data-testid="plus-de-filtres" onClick={() => setAdvanced(!advanced)}>
-            {advanced ? "Moins de filtres" : "Plus de filtres"}
-          </button>
-        </div>
         {advanced && (
-          <div className="builder-advanced">
-            <div className="builder-chips" title="Couleurs exactes de la carte">
-              {["W", "U", "B", "R", "G", "C"].map((c) => (
-                <button key={c} className={`chip mana ${filters.colors.includes(c) ? "on" : ""}`} aria-pressed={filters.colors.includes(c)} onClick={() => set({ colors: toggle(filters.colors, c) })}>
-                  <ManaText text={`{${c}}`} />
-                </button>
+          <div className="ed-tiroir">
+            <select value={filters.role} onChange={(e) => set({ role: e.target.value as CardRole | "" })} aria-label="Rôle" data-testid="recherche-role">
+              <option value="">Tous les rôles</option>
+              {CARD_ROLES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
               ))}
-            </div>
-            <div className="builder-search-line">
-              <input value={filters.oracle} onChange={(e) => set({ oracle: e.target.value })} placeholder="Texte de règles (anglais)" spellCheck={false} />
-              <input value={filters.subtype} onChange={(e) => set({ subtype: e.target.value })} placeholder="Sous-type (Elf, Equipment…)" spellCheck={false} />
-            </div>
-            <div className="builder-search-line">
-              <span>Valeur de mana</span>
+            </select>
+            <select value={filters.rarity} onChange={(e) => set({ rarity: e.target.value })} aria-label="Rareté">
+              {RARITIES.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select value={order} onChange={(e) => setOrder(e.target.value as SearchOrder)} aria-label="Trier les résultats">
+              {SEARCH_ORDERS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  Tri : {o.label}
+                </option>
+              ))}
+            </select>
+            <input value={filters.subtype} onChange={(e) => set({ subtype: e.target.value })} placeholder="Sous-type (Elf, Equipment…)" aria-label="Sous-type" spellCheck={false} />
+            <input value={filters.oracle} onChange={(e) => set({ oracle: e.target.value })} placeholder="Texte de règles (anglais)" aria-label="Texte de règles" spellCheck={false} />
+            <span className="ed-mana">
+              Mana
               <input type="number" min={0} aria-label="Valeur de mana minimale" placeholder="min" value={filters.mvMin ?? ""} onChange={(e) => set({ mvMin: number(e.target.value) })} />
               <input type="number" min={0} aria-label="Valeur de mana maximale" placeholder="max" value={filters.mvMax ?? ""} onChange={(e) => set({ mvMax: number(e.target.value) })} />
-              <select value={filters.rarity} onChange={(e) => set({ rarity: e.target.value })} aria-label="Rareté">
-                {RARITIES.map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            </span>
+            {props.identity !== null && !filters.commander && (
+              <label className="ed-coche">
+                <input type="checkbox" data-testid="recherche-identite" checked={inIdentity} onChange={(e) => setInIdentity(e.target.checked)} /> Dans l'identité du deck
+              </label>
+            )}
+            <label className="ed-coche" title="Seuls les decks gérés à 100 % par le moteur peuvent être joués">
+              <input type="checkbox" data-testid="recherche-gerees" checked={props.onlyFull} onChange={(e) => props.onOnlyFull(e.target.checked)} /> Gérées à 100 %
+            </label>
+            <label className="ed-coche">
+              <input type="checkbox" data-testid="recherche-commandant" checked={filters.commander} onChange={(e) => set({ commander: e.target.checked })} /> Commandants
+            </label>
+            <button className="ed-b" data-testid="effacer-filtres" onClick={clear}>
+              Tout effacer
+            </button>
           </div>
         )}
-        <div className="builder-search-line builder-checks">
-          <label>
-            <input type="checkbox" data-testid="recherche-commandant" checked={filters.commander} onChange={(e) => set({ commander: e.target.checked })} /> Commandants
-          </label>
-          {props.identity !== null && !filters.commander && (
-            <label>
-              <input type="checkbox" checked={inIdentity} onChange={(e) => setInIdentity(e.target.checked)} /> Dans l'identité du deck
-            </label>
-          )}
-          {owned !== null && (
-            <label title="Seules les cartes que tu possèdes (dans n'importe quelle édition) peuvent entrer dans un deck de Campagne">
-              <input type="checkbox" data-testid="recherche-collection" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} /> Ma collection seulement
-            </label>
-          )}
-          <label title="Seuls les decks gérés à 100 % par le moteur peuvent être joués">
-            <input type="checkbox" data-testid="recherche-gerees" checked={props.onlyFull} onChange={(e) => props.onOnlyFull(e.target.checked)} /> Gérées à 100 %
-          </label>
-        </div>
       </div>
 
       <div
-        className="builder-results"
+        className="builder-results ed-defile"
         onScroll={(e) => {
           const el = e.currentTarget;
           if (more && el.scrollTop + el.clientHeight > el.scrollHeight - 400) showMore();
         }}
       >
-        <p className="hint" data-testid="recherche-etat">
+        <p className="hint" role="status" data-testid="recherche-etat">
           {(locale ? null : error) ??
             (!query
               ? "Tape un nom ou choisis un filtre."
@@ -267,28 +282,33 @@ export function SearchPane(props: {
             const count = props.counts.get(card.oracleId) ?? 0;
             const leader = canBeCommander(card);
             const main: BuilderZone = filters.commander && leader && needsCommander ? "commander" : "main";
+            const mine = isOwned(card);
             return (
-              <CardImageTile key={card.id} card={card} data-testid="resultat" title={main === "commander" ? "Clic : choisir comme commandant" : "Clic : ajouter au deck"} className="clickable" onClick={() => add(card, main)} {...dragProps(() => ({ from: "search", card }))}>
+              <CardImageTile key={card.id} card={card} data-testid="resultat" title={main === "commander" ? "Clic : choisir comme commandant" : "Clic : ajouter au deck"} className={`clickable ${count > 0 ? "dans-le-deck" : ""} ${mine ? "" : "non-possedee"}`} onClick={() => add(card, main)} {...dragProps(() => ({ from: "search", card }))}>
                 <SupportBadge support={supportFor(card)} onlyGaps={props.onlyFull} />
-                {!isOwned(card) && (
-                  <span className="deck-card-support manual" title="Pas dans ta collection : elle ne peut pas entrer dans un deck de Campagne." data-testid="carte-absente">
-                    ✗
+                {!mine && (
+                  <span className="ed-note" title="Pas dans ta collection : elle ne peut pas entrer dans un deck de Campagne." data-testid="carte-absente">
+                    Pas à toi
                   </span>
                 )}
                 {count > 0 && <span className="deck-card-qty">×{count}</span>}
-                <div className="builder-card-actions" onClick={(e) => e.stopPropagation()}>
-                  <button data-testid="ajouter" title="Ajouter au deck" onClick={() => add(card, "main")}>
-                    +
-                  </button>
-                  <button data-testid="ajouter-reserve" title="Mettre dans la réserve" onClick={() => add(card, "maybe")}>
-                    ☆
-                  </button>
-                  {leader && (
-                    <button data-testid="ajouter-commandant" title="Choisir comme commandant" onClick={() => add(card, "commander")}>
-                      ♛
+                {mine && (
+                  <div className="builder-card-actions" onClick={(e) => e.stopPropagation()}>
+                    {main === "commander" && (
+                      <button data-testid="ajouter" title="Ajouter au deck sans en faire le commandant" onClick={() => add(card, "main")}>
+                        Deck
+                      </button>
+                    )}
+                    <button data-testid="ajouter-reserve" title="Mettre dans la réserve" onClick={() => add(card, "maybe")}>
+                      Réserve
                     </button>
-                  )}
-                </div>
+                    {leader && (
+                      <button data-testid="ajouter-commandant" title="Choisir comme commandant" onClick={() => add(card, "commander")}>
+                        Commandant
+                      </button>
+                    )}
+                  </div>
+                )}
               </CardImageTile>
             );
           })}
@@ -299,6 +319,6 @@ export function SearchPane(props: {
           </button>
         )}
       </div>
-    </aside>
+    </div>
   );
 }
