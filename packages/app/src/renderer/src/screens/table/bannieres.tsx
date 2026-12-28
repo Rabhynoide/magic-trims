@@ -1,12 +1,13 @@
 import { de } from "../../francais";
 import { useEffect, useRef, useState } from "react";
-import { parseSpellEffects, stackAbilityEffects, stackTrigger, fixerNombresDeCibles, apresSaut, choisiesPourMot, rangCible, specAt, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, fixerNombresDeCibles, apresSaut, choisiesPourMot, rangCible, specAt, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, emplacementsVue } from "../../menus";
 import { ui, useUi } from "../../ui-store";
 import { session, useSession } from "../../session";
 import { act, opponents, hasPriority } from "./utils";
+import { Question, RANG, type Bouton } from "./dock";
 
 /**
  * Une de mes capacités déclenchées attend ses cibles : on ouvre le choix des
@@ -65,14 +66,18 @@ export function CopyTargetsBanner(props: { view: GameView }) {
     if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
   };
   return (
-    <div className="targeting-banner" role="status">
-      <span>
-        {copy.ability ? "Capacité de " : copy.retargetBy ? "Sort " : "Copie de "}
-        <strong>{copy.ability ? abilitySourceName(view, copy) : name}</strong> : {copy.mustChange ? "choisis une autre cible si possible." : "tu peux lui choisir de nouvelles cibles."}
-      </span>
-      {!copy.freshTargets && <button onClick={keep}>Garder les cibles</button>}
-      <button onClick={() => void change()}>{copy.freshTargets ? "Choisir les cibles" : "Changer les cibles"}</button>
-    </div>
+    <Question
+      titre={copy.ability ? `Capacité ${de(abilitySourceName(view, copy))}` : `${copy.retargetBy ? "Sort" : "Copie de"} ${name}`}
+      view={view}
+      carte={copy}
+      pied={
+        copy.freshTargets
+          ? { rang: RANG.choix, ok: { label: "Choisir les cibles", onClick: () => void change() } }
+          : { rang: RANG.choix, oui: { label: "Changer les cibles", onClick: () => void change() }, non: { label: "Garder les cibles", onClick: keep } }
+      }
+    >
+      <p>{copy.mustChange ? "Choisis une autre cible si possible." : "Tu peux lui choisir de nouvelles cibles."}</p>
+    </Question>
   );
 }
 
@@ -83,24 +88,23 @@ export function MiracleBanner(props: { view: GameView }) {
   const card = offer && offer.turn === view.turn.number ? view.players[view.viewerId]?.zones.hand.find((c) => c.instanceId === offer.cardId) : undefined;
   if (!offer || !card) return null;
   return (
-    <div className="targeting-banner" role="status">
-      <span>
-        Miracle : tu peux révéler <strong>{cardName(view, card)}</strong> pour la lancer à son coût de miracle (sinon, ta prochaine action y renonce).
-      </span>
-      <button onClick={() => void act({ type: "revealMiracle", cardId: offer.cardId })}>Révéler</button>
-    </div>
+    <Question titre="Miracle" view={view} carte={card as VisibleCardView}>
+      <p>
+        Tu peux révéler <strong>{cardName(view, card)}</strong> pour la lancer à son coût de miracle (sinon, ta prochaine action y renonce).
+      </p>
+      <button className="dock-option" onClick={() => void act({ type: "revealMiracle", cardId: offer.cardId })}>Révéler</button>
+    </Question>
   );
 }
 
-/** L'automatisme en cours (touches 2, 6, 0) : seule ma vue le reçoit ; « Annuler » = touche 5. */
+/** L'automatisme en cours (touches 2, 6, 0) : seule ma vue le reçoit ; la touche 5 l'arrête. */
 export function AutoPassBanner(props: { view: GameView }) {
   const text = autoPassBanner(props.view, props.view.viewerId);
   if (!text) return null;
   return (
-    <div className="targeting-banner" role="status" data-testid="auto-pass-banner">
-      <span>{text}</span>
-      <button onClick={() => void act({ type: "setAutoPass", mode: null })}>Annuler</button>
-    </div>
+    <Question calme titre="Passage automatique" testid="auto-pass-banner">
+      <p>{text}</p>
+    </Question>
   );
 }
 
@@ -120,11 +124,11 @@ export function DecisionBanner(props: { view: GameView }) {
   if (!waiting) {
     if (!others) return null;
     return (
-      <div className="targeting-banner" role="status">
-        <span>
+      <Question calme titre={`${view.players[deciderOf(others)]?.name} décide`}>
+        <p>
           {view.players[deciderOf(others)]?.name} décide pour la capacité de <strong>{abilitySourceName(view, others)}</strong>.
-        </span>
-      </div>
+        </p>
+      </Question>
     );
   }
   const ability = waiting.ability!;
@@ -173,36 +177,35 @@ export function DecisionBanner(props: { view: GameView }) {
     }
     void act({ type: "decideOptional", cardId: id, accept: true });
   };
+  const accepter = () => void act({ type: "decideOptional", cardId: id, accept: true });
+  const faces = trigger?.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.faceChoice);
+  const ouDeLaVie = Boolean(unless?.discard && unless.orLife);
+  const oui: Bouton = faces
+    ? { label: "Oui, face visible", onClick: accepter }
+    : ouDeLaVie
+      ? { label: "Défausser une carte", onClick: () => void accept() }
+      : { label: "Oui", onClick: () => void accept() };
   return (
-    <div className="targeting-banner" role="status">
-      <span>
-        <strong>{sourceName}</strong> :{" "}
+    <Question
+      titre={sourceName}
+      view={view}
+      carte={waiting}
+      testid="question"
+      pied={{ rang: RANG.choix, oui, non: { label: "Non", onClick: () => void act({ type: "decideOptional", cardId: id, accept: false }) } }}
+    >
+      <p>
         <ManaText text={unless
           ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : unless.xHand ? " (X = cartes dans ta main)" : unless.domainReduction ? ` (moins {${unless.domainReduction}} par type de terrain de base que tu contrôles)` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : unless.orLife ? `une carte défaussée ou ${unless.orLife} PV` : "une carte défaussée") : "", unless.permanent ? `${unless.permanent.action === "sacrifice" ? "sacrifier" : unless.permanent.action === "exile" ? "exiler" : "remettre dans ta main"} un(e) ${permanentLabel(unless.permanent.filter)}` : "", unless.exileGraveyard ? (unless.exileGraveyard.top ? `exiler la carte ${unless.exileGraveyard.type ?? ""} du dessus de ton cimetière` : "exiler une carte de ton cimetière") : "", unless.removeCounter ? `retirer un marqueur ${unless.removeCounter}` : "", unless.waterbend ? `maîtrise de l'eau ${unless.waterbend} (en engageant artefacts et créatures ou en mana)` : "", unless.blight ? `mettre ${unless.blight > 1 ? `${unless.blight} marqueurs` : "un marqueur"} -1/-1 sur une créature que tu contrôles` : "", unless.evidence ? `rassembler des preuves ${unless.evidence}` : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
           : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : trigger?.effects.effects.some((e) => e.type === "miracleCast") ? `lancer cette carte pour son coût de miracle (tu paieras le coût ensuite) ? Réponds Oui ou Non avant de payer ou de passer.` : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
-      </span>
-      <span className="decision-buttons">
-        {trigger?.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.faceChoice) ? (
-          <>
-            <button data-raccourci="oui" onClick={() => void act({ type: "decideOptional", cardId: id, accept: true })}>Oui, face visible</button>
-            <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true, faceDown: true })}>Oui, face cachée</button>
-          </>
-        ) : unless?.discard && unless.orLife ? (
-          <>
-            <button data-raccourci="oui" onClick={() => void accept()}>Défausser une carte</button>
-            <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true })}>Payer {unless.orLife} PV</button>
-          </>
-        ) : (
-          <button data-raccourci="oui" onClick={() => void accept()}>Oui</button>
-        )}
-        <button data-raccourci="non" onClick={() => void act({ type: "decideOptional", cardId: id, accept: false })}>Non</button>
-      </span>
-    </div>
+      </p>
+      {faces && <button className="dock-option" onClick={() => void act({ type: "decideOptional", cardId: id, accept: true, faceDown: true })}>Oui, face cachée</button>}
+      {!faces && ouDeLaVie && <button className="dock-option" onClick={accepter}>Payer {unless!.orLife} PV</button>}
+    </Question>
   );
 }
 
-/** Bandeau du choix des cibles, avec Annuler (ou Échap). */
-export function TargetingBanner() {
+/** Choix des cibles : la consigne en bas à droite, avec Annuler (touche 5 ou Échap). */
+export function TargetingBanner(props: { view: GameView }) {
   const { targeting } = useUi();
   useEffect(() => {
     if (!targeting) return;
@@ -217,20 +220,34 @@ export function TargetingBanner() {
   const next = apresSaut(targeting.specs, index);
   const spec = targeting.specs[index]!;
   const prises = choisiesPourMot(targeting.specs, index, targeting.chosen).length;
-  // Les cibles dans un cimetière ou en exil se choisissent dans la fenêtre de choix (plusieurs d'un coup si elles forment un groupe).
-  const modal = Boolean(spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent);
-  const group = modal ? targetGroup(targeting.specs, index) : null;
+  // Les cibles dans un cimetière ou en exil se choisissent dans la fenêtre de choix (`GraveyardTargetPicker`), qui a ses boutons.
+  if (spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent) return null;
   const where = spec.player ? (spec.permanent ? "une carte ou sur le portrait d'un joueur" : "le portrait d'un joueur") : spec.spell ? "un sort de la pile" : "une carte";
+  const consigne = spec.player ? (spec.permanent ? "Clique sur une carte ou un portrait doré" : "Clique sur un portrait doré") : spec.spell ? "Clique sur un sort de la pile" : "Clique sur une carte dorée";
+  const source = [...props.view.stack, ...Object.values(props.view.players).flatMap((p) => Object.values(p.zones).flat())].find(
+    (c): c is VisibleCardView => !c.hidden && c.instanceId === targeting.sourceId,
+  );
+  const passer: Bouton | null =
+    next === null
+      ? null
+      : {
+          label: next < targeting.specs.length ? (spec.anyNumber && prises > 0 ? "Cible suivante" : "Passer cette cible") : targeting.chosen.length > 0 ? "Terminé" : spec.choice ? "Aucune" : "Sans cible",
+          onClick: () => ui.skipTargets(),
+          testid: "cible-passer",
+        };
   return (
-    <div className="targeting-banner" role="status">
-      <span>
-        <strong>{targeting.sourceName}</strong> : choisis{" "}
-        {spec.choice ? `un(e) ${spec.label}` : spec.label === "n'importe quelle cible" ? "n'importe quelle cible" : `une cible (${spec.label})`}
-        {spec.anyNumber ? `, autant de cibles que tu veux (${prises} choisie${prises > 1 ? "s" : ""})` : group ? `, ${group.min === group.count ? group.count : `jusqu'à ${group.count}`} d'un coup` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. {group ? "Coche-les dans la fenêtre, puis valide." : `Clique sur ${where}.`}
-      </span>
-      {next !== null && <button data-testid="cible-passer" onClick={() => ui.skipTargets()}>{next < targeting.specs.length ? (spec.anyNumber && prises > 0 ? "Cible suivante" : "Passer cette cible") : targeting.chosen.length > 0 ? "Terminé" : spec.choice ? "Aucune" : "Sans cible"}</button>}
-      <button onClick={() => ui.cancelTargeting()}>Annuler</button>
-    </div>
+    <Question
+      titre={targeting.sourceName}
+      view={props.view}
+      carte={source}
+      testid="ciblage"
+      pied={{ rang: RANG.ciblage, ...(passer ? { ok: passer } : { consigne }), annuler: { label: "Annuler", onClick: () => ui.cancelTargeting() } }}
+    >
+      <p>
+        Choisis {spec.choice ? `un(e) ${spec.label}` : spec.label === "n'importe quelle cible" ? "n'importe quelle cible" : `une cible (${spec.label})`}
+        {spec.anyNumber ? `, autant de cibles que tu veux (${prises} choisie${prises > 1 ? "s" : ""})` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. Clique sur {where}.
+      </p>
+    </Question>
   );
 }
 
@@ -253,12 +270,12 @@ export function CastPermissionBanner(props: { view: GameView }) {
       {offers.map((c) => {
         const item = playItems(view, c).find((i) => !i.separator);
         return (
-          <div key={c.instanceId} className="targeting-banner" role="status">
-            <span>
+          <Question key={c.instanceId} titre="Lancer depuis le cimetière" view={view} carte={c}>
+            <p>
               Tu peux lancer <strong>{cardName(view, c)}</strong> depuis ton cimetière ({state.cards[c.instanceId!]!.castPermission!.reason}) : ce sera ton seul sort du tour.
-            </span>
-            {item?.onClick && <button onClick={() => void item.onClick!()}>Lancer {cardName(view, c)}</button>}
-          </div>
+            </p>
+            {item?.onClick && <button className="dock-option" onClick={() => void item.onClick!()}>Lancer {cardName(view, c)}</button>}
+          </Question>
         );
       })}
     </>
@@ -274,27 +291,35 @@ export function PendingCastBanner(props: { view: GameView }) {
   if (!card) return null;
   if (pending.playerId !== view.viewerId) {
     return (
-      <div className="targeting-banner" role="status">
-        <span>{view.players[pending.playerId]?.name} décide s'il lance {cardName(view, card)} sans payer son coût.</span>
-      </div>
+      <Question calme titre={`${view.players[pending.playerId]?.name} décide`}>
+        <p>{view.players[pending.playerId]?.name} décide s'il lance {cardName(view, card)} sans payer son coût.</p>
+      </Question>
     );
   }
   const item = playItems(view, card).find((i) => !i.separator);
   // 608.2g : les autres cartes à lancer pendant la même résolution (Jace, Architect of Thought −8) peuvent passer d'abord.
   const visible = Object.values(view.players).flatMap((p) => p.zones.exile).filter((c): c is VisibleCardView => !c.hidden);
   const others = (pending.castFirst ?? []).map((id) => visible.find((c) => c.instanceId === id)).filter((c): c is VisibleCardView => !!c);
+  const refuser: Bouton = { label: pending.must ? "Impossible à lancer" : "Ne pas la lancer", onClick: () => void act({ type: "declineCast", cardId: pending.cardId }) };
   return (
-    <div className="targeting-banner" role="status">
-      <span>
+    <Question
+      titre="Sans payer son coût"
+      view={view}
+      carte={card}
+      pied={{ rang: RANG.choix, ...(item?.onClick ? { oui: { label: `Lancer ${cardName(view, card)}`, onClick: () => void item.onClick!() } } : {}), non: refuser }}
+    >
+      <p>
         {pending.must ? "Tu dois lancer" : "Tu peux lancer"} <strong>{cardName(view, card)}</strong> sans payer son coût{pending.must ? ", si c'est possible" : ", maintenant ou jamais"}.
-      </span>
-      {item?.onClick && <button className="primary" onClick={() => void item.onClick!()}>Lancer {cardName(view, card)}</button>}
+      </p>
       {others.map((other) => {
         const first = playItems(view, other).find((i) => !i.separator);
-        return first?.onClick ? <button key={other.instanceId} onClick={() => void first.onClick!()}>Lancer d'abord {cardName(view, other)}</button> : null;
+        return first?.onClick ? (
+          <button key={other.instanceId} className="dock-option" onClick={() => void first.onClick!()}>
+            Lancer d'abord {cardName(view, other)}
+          </button>
+        ) : null;
       })}
-      <button onClick={() => void act({ type: "declineCast", cardId: pending.cardId })}>{pending.must ? "Impossible à lancer" : "Ne pas la lancer"}</button>
-    </div>
+    </Question>
   );
 }
 
@@ -307,9 +332,9 @@ export function NameTypeBanner(props: { view: GameView }) {
   const name = card ? cardName(view, card) : "l'Équipement";
   if (pending.playerId !== view.viewerId) {
     return (
-      <div className="targeting-banner" role="status">
-        <span>{view.players[pending.playerId]?.name} choisit un nom et un type de créature ({name}).</span>
-      </div>
+      <Question calme titre={`${view.players[pending.playerId]?.name} choisit`}>
+        <p>{view.players[pending.playerId]?.name} choisit un nom et un type de créature ({name}).</p>
+      </Question>
     );
   }
   const choose = async () => {
@@ -320,12 +345,11 @@ export function NameTypeBanner(props: { view: GameView }) {
     void act({ type: "chooseNameType", cardId: pending.cardId, name: chosen.trim(), creatureType: type });
   };
   return (
-    <div className="targeting-banner" role="status" data-testid="name-type-banner">
-      <span>
+    <Question titre={name} view={view} carte={card} testid="name-type-banner" pied={{ rang: RANG.choix, ok: { label: "Choisir le nom et le type", onClick: () => void choose() } }}>
+      <p>
         <strong>{name}</strong> s'attache : choisis un nom de carte de créature et un type de créature.
-      </span>
-      <button className="primary" onClick={() => void choose()}>Choisir le nom et le type</button>
-    </div>
+      </p>
+    </Question>
   );
 }
 
@@ -343,13 +367,13 @@ export function VoteBanner(props: { view: GameView }) {
   for (const v of Object.values(vote.votes)) if (v) counts[v]++;
   const canVote = vote.voters.includes(me);
   return (
-    <div className="targeting-banner" role="status" data-testid="vote-deconnexion">
-      <span>
-        <strong>{names}</strong> {vote.absent.length > 1 ? "sont déconnectés" : "est déconnecté"}. Attendre ou mettre fin à la partie ?{" "}
-        <span className="vote-compte">
-          Votes : {counts.attendre} pour attendre, {counts.terminer} pour terminer ({vote.voters.length} votant{vote.voters.length > 1 ? "s" : ""}).
-        </span>
-      </span>
+    <Question titre="Joueur déconnecté" testid="vote-deconnexion">
+      <p>
+        <strong>{names}</strong> {vote.absent.length > 1 ? "sont déconnectés" : "est déconnecté"}. Attendre ou mettre fin à la partie ?
+      </p>
+      <p className="vote-compte">
+        Votes : {counts.attendre} pour attendre, {counts.terminer} pour terminer ({vote.voters.length} votant{vote.voters.length > 1 ? "s" : ""}).
+      </p>
       {canVote && (
         <div className="vote-boutons">
           <button disabled={mine === "attendre"} onClick={() => session.voteDisconnect("attendre")}>
@@ -360,6 +384,6 @@ export function VoteBanner(props: { view: GameView }) {
           </button>
         </div>
       )}
-    </div>
+    </Question>
   );
 }

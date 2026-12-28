@@ -82,9 +82,11 @@ interface UiState {
   targeting: Targeting | null;
   modes: ModesRequest | null;
   manaPick: ManaPick | null;
+  /** Sources de mana cochées pendant un paiement : entourées sur la table. */
+  manaSel: string[];
 }
 
-let state: UiState = { boardPick: null, preview: null, zoom: null, menu: null, prompt: null, targeting: null, modes: null, manaPick: null };
+let state: UiState = { boardPick: null, preview: null, zoom: null, menu: null, prompt: null, targeting: null, modes: null, manaPick: null, manaSel: [] };
 let zoomTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
@@ -169,6 +171,9 @@ export const ui = {
   closeManaPick(sources: ManaSource[] | null) {
     state.manaPick?.resolve(sources);
     set({ manaPick: null });
+  },
+  setManaSel(manaSel: string[]) {
+    set({ manaSel });
   },
   /** Demande les cibles d'un sort, une par une. `null` si le joueur annule. */
   chooseTargets(sourceName: string, sourceId: string, specs: TargetSpec[]): Promise<Target[] | null> {

@@ -10,6 +10,7 @@ import { sleeveCss } from "../../sleeves";
 import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, useDrop, tapOrProduce, targetProps, playCard, openCardMenu, estMachination } from "./utils";
 import { type CombatUi } from "./combat";
+import { Question, RANG, type Pied } from "./dock";
 import { ECART, tailleVignettes } from "./taille-cartes";
 import { groupIdentical, type PermanentGroup } from "./piles";
 
@@ -328,29 +329,24 @@ export function OpeningHandPanel(props: { view: GameView }) {
   const toBottom = me.mulliganBottom ?? 0;
   const handSize = me.zones.hand.length - toBottom;
   const nextFree = view.settings.freeFirstMulligan && me.mulligans === 0;
+  const pied: Pied | undefined =
+    choosing && toBottom === 0
+      ? {
+          rang: RANG.main,
+          oui: { label: `Garder (${handSize} ${handSize > 1 ? "cartes" : "carte"})`, onClick: () => void act({ type: "keepHand" }) },
+          non: { label: "Mulligan", onClick: () => void act({ type: "mulligan" }) },
+        }
+      : undefined;
   return (
-    <div className="opening-hands" role="status">
-      <div className="opening-hands-head">
-        <strong>Main de départ</strong>
-        {choosing ? (
-          toBottom > 0 ? (
-            <span>Choisis dans ta main les cartes à mettre au-dessous de ta bibliothèque.</span>
-          ) : (
-            <>
-              <span>
-                Garde ta main ou prends un mulligan{nextFree ? " (le premier est gratuit)" : ""}. Le tour 1 commence quand
-                tout le monde a gardé.
-              </span>
-              <button className="primary" data-raccourci="oui" onClick={() => void act({ type: "keepHand" })}>
-                Garder ({handSize} {handSize > 1 ? "cartes" : "carte"})
-              </button>
-              <button data-raccourci="non" onClick={() => void act({ type: "mulligan" })}>Mulligan</button>
-            </>
-          )
-        ) : (
-          <span>Tu as gardé ta main. On attend les autres joueurs…</span>
-        )}
-      </div>
+    <Question titre="Main de départ" calme={!choosing} testid="main-de-depart" {...(pied ? { pied } : {})}>
+      {/* Cartes à mettre au-dessous : la consigne est dans le cadre « Mulligan » posé par la main. */}
+      {(!choosing || toBottom === 0) && (
+        <p>
+          {!choosing
+            ? "Tu as gardé ta main. On attend les autres joueurs…"
+            : `Garde ta main ou prends un mulligan${nextFree ? " (le premier est gratuit)" : ""}. Le tour 1 commence quand tout le monde a gardé.`}
+        </p>
+      )}
       <ul className="opening-hands-players">
         {view.turnOrder.map((id) => {
           const p = view.players[id]!;
@@ -383,7 +379,7 @@ export function OpeningHandPanel(props: { view: GameView }) {
           );
         })}
       </ul>
-    </div>
+    </Question>
   );
 }
 
@@ -407,33 +403,26 @@ export function Hand(props: { view: GameView }) {
   return (
     <div className={`hand ${drop.className}`} data-zone="hand" {...drop.handlers}>
       {toBottom > 0 ? (
-        <div className="mulligan-bar">
-          <span>
-            Mulligan : clique sur {cardsWord} à mettre au-dessous de ta bibliothèque ({chosen.length}/{toBottom}).
-          </span>
-          <button
-            className="primary"
-            disabled={chosen.length !== toBottom} data-raccourci="ok"
-            onClick={() => void act({ type: "bottomMulligan", cardIds: chosen })}
-          >
-            Garder cette main
-          </button>
-          {me.handKept === false && <button onClick={() => void act({ type: "mulligan" })}>Mulligan à nouveau</button>}
-        </div>
+        <Question
+          titre="Mulligan"
+          pied={{
+            rang: RANG.main,
+            ok: { label: "Garder cette main", detail: `${chosen.length} sur ${toBottom}`, disabled: chosen.length !== toBottom, onClick: () => void act({ type: "bottomMulligan", cardIds: chosen }) },
+            ...(me.handKept === false ? { secondaire: { label: "Mulligan à nouveau", onClick: () => void act({ type: "mulligan" }) } } : {}),
+          }}
+        >
+          <p>Clique dans ta main sur {cardsWord} à mettre au-dessous de ta bibliothèque.</p>
+        </Question>
       ) : toDiscard > 0 ? (
-        <div className="mulligan-bar">
-          <span>
-            Fin du tour : tu as plus de 7 cartes en main. Clique sur {cardsWord} à défausser ({chosen.length}/
-            {toDiscard}).
-          </span>
-          <button
-            className="primary"
-            disabled={chosen.length !== toDiscard} data-raccourci="ok"
-            onClick={() => void act({ type: "discardToHandSize", cardIds: chosen })}
-          >
-            Défausser
-          </button>
-        </div>
+        <Question
+          titre="Trop de cartes en main"
+          pied={{
+            rang: RANG.main,
+            ok: { label: "Défausser", detail: `${chosen.length} sur ${toDiscard}`, disabled: chosen.length !== toDiscard, onClick: () => void act({ type: "discardToHandSize", cardIds: chosen }) },
+          }}
+        >
+          <p>Fin du tour : tu as plus de 7 cartes en main. Clique sur {cardsWord} à défausser.</p>
+        </Question>
       ) : (
         <span className="zone-label">Main ({me.zones.hand.length})</span>
       )}
