@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **70 cartes de plus jouées par le moteur (26 394)** : effets « à la prochaine étape de fin » sur les cartes posées, exilées ou copiées (Sneak Attack, Ghostway, Feather, Mishra, Jaxis, Hellkite Courser…), et éminence depuis la zone de commandement (Edgar Markov, Inalla, Sidar Jabari, Oloro). Command Beacon et Netherborn Altar mettent ton commandant en main. Moteur 294 (PR 1135).
+- **Correctif** : une créature partie puis revenue avant l'étape de fin n'est plus sacrifiée ou exilée par l'effet qui visait l'ancienne (PR 1135).
 - Fin de partie : une fois l'écran de fin fermé, « Revanche » ne recouvre plus « Quitter ». Campagne : si le serveur du groupe est trop ancien, l'appli le dit clairement. (PR 1134)
 - **Table** : des icônes sur les créatures montrent d'un coup d'œil vol, contact mortel, piétinement et les autres capacités, gagnées ou perdues comprises (PR 1127).
 - Table : des traits montrent tes attaques et tes blocages avant de valider ; une grande main ne recouvre plus les boutons ; dans une petite fenêtre, le mana et les marqueurs du joueur restent visibles ; en Archenemy, la machination en marche ne cache plus le commandant. En spectateur, plus de message d'erreur sans rien toucher. (PR 1131)
