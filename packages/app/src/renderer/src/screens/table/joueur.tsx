@@ -105,7 +105,7 @@ export function PlayerArea(props: {
   const shown = (groups: PermanentGroup[]) => groups.reduce((n, g) => n + (unfolded.has(g.key) ? g.cards.length : 1), 0);
   // Terrains et autres permanents partagent une rangée.
   const basGroups = [...otherGroups, ...landGroups];
-  const tailles = tailleVignettes(battlefieldBox.width - 12, battlefieldBox.height - 14, shown(creatureGroups), shown(basGroups), props.compact ? 150 : 176);
+  const tailles = tailleVignettes(battlefieldBox.width - 2, battlefieldBox.height - 2, shown(creatureGroups), shown(basGroups), props.compact ? 150 : 176);
 
   const renderCard = (c: CardView) => (
     <Card

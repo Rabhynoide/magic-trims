@@ -406,8 +406,8 @@ test("vignettes du champ de bataille : leur taille suit le remplissage", async (
     await expect(cartes).toHaveCount(n);
     // Toutes les créatures tiennent sur une ligne (une fois la taille de la zone mesurée).
     await expect
-      .poll(async () => new Set(await cartes.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size)
-      .toBe(1);
+      .poll(async () => cartes.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).join()))
+      .toBe(Array(n).fill(await cartes.first().evaluate((e) => Math.round(e.getBoundingClientRect().top))).join());
     const b = (await cartes.first().boundingBox())!;
     // Des vignettes : illustration recadrée, nom au-dessus.
     await expect(cartes.first()).toHaveClass(/vignette/);
