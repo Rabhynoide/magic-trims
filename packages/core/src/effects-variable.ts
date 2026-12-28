@@ -2,6 +2,7 @@
 import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget, setThresholdQuantityParser } from "./effects-filters.js";
 import { counterKind, damageTarget, parseDamageGroup, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
+import type { CountSpec } from "./statics-types.js";
 import { parseCount, parseXValue } from "./statics.js";
 import { parseChezJoueur, parseNombre } from "./statics-decomptes.js";
 import { PER_PLAYER, perPlayerCount } from "./effects-subject.js";
@@ -57,6 +58,8 @@ export function countOf(text: string): Amount | null {
   if (/^(?:coin )?flip you win$/i.test(t)) return { q: { flipsWon: true } };
   // Multikicker : « for each time it was kicked ».
   if (/^time (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
+  // Archipelagore : « the number of times this creature has mutated » (702.140).
+  if (/^the number of times (?:it|~|this creature) has mutated$/i.test(t)) return { q: { timesMutated: true } };
   // Groupe (700.8) : « for each creature in your party ».
   if (RE_CREATURES_DU_GROUPE.test(t)) return { q: { party: true } };
   // Elvish Berserker : « for each creature blocking it », Hunding Gjornersen : « … beyond the first » (les bloqueurs de la source).
@@ -69,11 +72,17 @@ export function countOf(text: string): Amount | null {
   const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
   if (!filter) {
     // Dernier recours : le décompte des effets statiques (domaine, « other creature you control », « opponent you have »…).
-    const spec = parseCount(t);
+    const spec = decompteStatique(t);
     return spec ? { q: { count: spec } } : null;
   }
   // Sans « you control » ni « on the battlefield », le moteur compte les permanents du lanceur (comme avant).
   return { perPermanent: filter, ...(onBattlefield && !filter.controller ? { all: true } : {}) };
+}
+
+/** Un décompte des statiques, sauf une valeur d'un seul objet (« the exiled card's power », « ~'s power ») : un sort ou une capacité lit alors l'objet de son coût ou de son événement (608.2h). */
+function decompteStatique(t: string): CountSpec | null {
+  const spec = parseCount(t);
+  return spec?.kind === "valeurDe" ? null : spec;
 }
 
 /**
@@ -93,9 +102,15 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     const count = parseChezJoueur(text);
     if (count) return { q: { playerCount: { of: "event", count } } };
   }
+  // Dark Suspicions : « the number of cards in that player's hand minus the number of cards in your hand » (chacun son joueur ; négatif : 0, 107.1b).
+  const ecart = /^(.+?) minus (the number of .+)$/i.exec(text.trim());
+  if (ecart && lastTarget < 0 && /\b(?:their|that player's)\b/i.test(text)) {
+    const [a, b] = [quantityOf(ecart[1]!, lastTarget), quantityOf(ecart[2]!, lastTarget)];
+    if (a !== null && b !== null) return { q: { moins: [a, b] } };
+  }
   // Dernier recours : les décomptes et calculs partagés avec les statiques (`statics-decomptes.ts`).
   const count = parseNombre(text);
-  return count ? { q: { count } } : null;
+  return count && count.kind !== "valeurDe" ? { q: { count } } : null;
 }
 
 function quantityDeBase(text: string, lastTarget: number): Amount | null {
@@ -122,6 +137,28 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   if (plusDeTerrains) return { q: { playersMoreLands: /^opp/i.test(plusDeTerrains[1]!) ? "opponents" : true } };
   // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).
   if (/^(?:the damage dealt|that damage)$/i.test(t) && lastTarget < 0) return "event";
+  // Desmond Miles, Venerable Warsinger : « the amount of damage it dealt to that player » (l'événement).
+  if (/^the amount of damage (?:it|he|she|~|this creature) dealt to that (?:player|opponent)$/i.test(t)) return "event";
+  // Quartzwood Crasher : les blessures du lot, additionnées (603.2c).
+  if (/^the amount of damage those creatures dealt to that (?:player|opponent)$/i.test(t)) return "event";
+  // Tangled Colony : « the amount of damage dealt to it this turn » (dernières informations connues, 608.2h).
+  if (/^the amount of damage dealt to (?:it|~|this creature) this turn$/i.test(t)) return { q: { blessuresRecues: true } };
+  // Felisa : « the number of counters it had on it » (les marqueurs de l'objet de l'événement).
+  if (/^the number of counters it had on it$/i.test(t)) return { q: { eventCounters: "*" } };
+  // Reign of the Pit : « the total power of the creatures sacrificed this way ».
+  if ((m = /^the total power of (?:the )?(.+ (?:destroyed|exiled|sacrificed) this way)$/i.exec(t))) {
+    const way = thisWayOf(m[1]!);
+    if (way) return { q: { objet: { ref: "moved", way, value: "totalPower" } } };
+  }
+  // Cabal Shrine : « the number of cards in all graveyards with the same name as that spell ».
+  if (/^the number of cards in all graveyards with the same name as that spell$/i.test(t)) return { q: { sameNameAsEventSpell: true } };
+  // Foray of Orcs : « the amassed Army's power » (701.47).
+  if ((m = /^the amassed Army's (power|toughness)$/i.exec(t))) return { q: { objet: { ref: "army", value: m[1]!.toLowerCase() as "power" | "toughness" } } };
+  // Convert to Slime : « the total mana value of permanents destroyed this way ».
+  if ((m = /^the total mana value of (.+ (?:destroyed|exiled|sacrificed|milled) this way)$/i.exec(t)) && !/^(?:the )?cards /i.test(m[1]!)) {
+    const way = thisWayOf(m[1]!);
+    if (way) return { q: { objet: { ref: "moved", way, value: "totalManaValue" } } };
+  }
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
   // Narset of the Ancient Way : la carte défaussée par la capacité (carte de l'événement de la capacité réflexe).
   if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };
@@ -228,10 +265,10 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
     const q = quantityOf(m[1]!, lastTarget);
     return q && typeof q === "object" && "perPermanent" in q && q.times === undefined ? { ...q, half: m[2]!.toLowerCase() as "up" | "down" } : null;
   }
-  // Duggan, Private Detective : « twice ~'s power ».
-  if ((m = /^twice (~'s (?:power|toughness))$/i.exec(t))) {
-    const q = quantityOf(m[1]!, lastTarget);
-    return q && typeof q === "object" && "q" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
+  // Duggan, Private Detective : « twice ~'s power » ; Rootwire Amalgam : « three times ~'s power ».
+  if ((m = /^(twice|three times) ((?:~|this creature)'s (?:power|toughness))$/i.exec(t))) {
+    const q = quantityOf(m[2]!, lastTarget);
+    return q && typeof q === "object" && "q" in q ? { ...q, times: (q.times ?? 1) * (/^twice$/i.test(m[1]!) ? 2 : 3) } : null;
   }
   if ((m = RE_LE_NOMBRE_DE.exec(t))) return countOf(m[1]!);
   // Augury Adept, Yuriko : « reveal the top card of your library and put that card into your hand. … equal to its mana value » (la carte révélée, `revealTopToHand`).
@@ -246,12 +283,12 @@ function quantityDeBase(text: string, lastTarget: number): Amount | null {
   }
   // Genesis of the Daleks : « the total power of Daleks that died this turn ».
   if (/^the total power of .+ that died (?:under .+ control )?this turn$/i.test(t)) {
-    const spec = parseCount(t);
+    const spec = decompteStatique(t);
     return spec ? { q: { count: spec } } : null;
   }
   // Décomptes des statiques sans « the number of » : « your life total », « your devotion to black », « the amount of life you gained this turn ».
   if (/^(?:your life total|your commander's mana value|your devotion to |the amount of life you)/i.test(t)) {
-    const spec = parseCount(t);
+    const spec = decompteStatique(t);
     return spec ? { q: { count: spec } } : null;
   }
   return null;
@@ -269,8 +306,13 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if ((m = /^~ deals X damage to (.+?), where X is (.+)$/i.exec(s))) return parseVariableSentence(`~ deals damage to ${m[1]!} equal to ${m[2]!}`, target, lastTarget);
   // Flame On! : « Put X +1/+1 counters on target creature, where X is the number of … cards in your graveyard ».
   // Halana and Alena : « … on another target creature you control, where X is ~'s power ».
-  if ((m = /^put X (\+1\/\+1|-1\/-1) counters on (another )?target (.+?), where X is (.+)$/i.exec(s))) {
+  if ((m = /^put X ([+-]\d\/[+-]\d) counters on (another )?target (.+?), where X is (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[3]!);
+    // Living Armor : « on target creature, where X is that creature's mana value » : la cible elle-même.
+    if (filter && /^that (?:creature|permanent)'s (?:power|toughness|mana value)$/i.test(m[4]!) && lastTarget() < 0) {
+      const rang = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}) });
+      return [{ type: "counterTarget", target: rang, kind: m[1]!, count: 0, x: quantityOf(m[4]!, rang)! }];
+    }
     const q = quantityOf(m[4]!, lastTarget());
     if (!filter || !q) return null;
     return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}) }), kind: m[1]!, count: 0, x: q }];

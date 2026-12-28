@@ -430,7 +430,7 @@ export type StaticAbility =
    * battlefield » (`per`), « costs {X} less to cast, where X is the greatest power among creatures you control » (`x`).
    * `amount` négatif : le sort coûte plus.
    */
-  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition; /** Johann's Stopgap, Ice Out : « costs {2} less to cast if it's bargained » : seulement si un permanent est sacrifié en coût supplémentaire (702.166). */ bargained?: boolean; /** Ertai's Scorn, Khalni Hydra : « costs {U} less to cast » : réduit un mana coloré (118.7), `amount` vaut 0. */ colored?: string }
+  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition; /** Johann's Stopgap, Ice Out : « costs {2} less to cast if it's bargained » : seulement si un permanent est sacrifié en coût supplémentaire (702.166). */ bargained?: boolean; /** Ertai's Scorn, Khalni Hydra : « costs {U} less to cast » : réduit un mana coloré (118.7), `amount` vaut 0. */ colored?: string; /** Visions of Dominance : « costs {X} less to cast this way » (rétrospective) : seulement depuis le cimetière. */ duCimetiere?: true }
   /** Strive (Hour of Need, Launch the Fleet) : « ~ costs {2}{R} more to cast for each target beyond the first » (mana ajouté au coût, une fois par cible au-delà de la première). */
   | { kind: "striveCost"; cost: string }
   /** Doc Aurlock : « Plotting cards from your hand costs {2} less » (coût générique de l'action spéciale complot, 702.170a). */
@@ -1008,6 +1008,8 @@ export interface CardCount {
   color?: string;
   /** « cards named ~ » (`~` : le nom de la source). */
   named?: string;
+  /** Slime Against Humanity : « that are Oozes or are named ~ » (avec `subtype` : l'un ou l'autre). */
+  ouNommee?: true;
   /** Zenith Flare : « with a cycling ability ». */
   cycling?: boolean;
   /** Pas la source elle-même. */
@@ -1025,6 +1027,18 @@ export type CountSpec =
   | { kind: "max"; parts: CountSpec[] }
   /** Viseling : « the number of cards in their hand minus 4 » (peut être négatif, 107.1b). */
   | { kind: "minus"; a: CountSpec; b: CountSpec }
+  /** Elturel Survivors, Death's Approach : un décompte chez le joueur défenseur (« lands defending player controls ») ou chez le contrôleur de l'objet enchanté (« its controller's graveyard »). */
+  | { kind: "chez"; joueur: "defenseur" | "controleurHote"; de: CountSpec }
+  /** Golden-Tail Trainer, Hedron Matrix : une valeur de la source (« ~'s power ») ou de l'objet auquel elle est attachée (« equipped creature's power »). */
+  | { kind: "valeurDe"; objet: "source" | "hote" | /** Drach'Nyen, Phyrexian Ingester : la carte exilée par la source (607.2a). */ "exilee"; stat: "power" | "toughness" | "manaValue" }
+  /** Kinbinding, Ellyn Harbreeze : les permanents arrivés sous votre contrôle ce tour, partis depuis ou non (journal du tour). */
+  | { kind: "arrivesCeTour"; filtre: PermanentFilter }
+  /** Tam : « planeswalker types among planeswalkers you control » (205.3j). */
+  | { kind: "typesPlaneswalker"; filter: PermFilter }
+  /** Odric, Blood-Cursed : « abilities from among flying, … found among creatures you control ». */
+  | { kind: "motsClesParmi"; mots: string[]; filter: PermFilter }
+  /** Chandra's Incinerator : « noncombat damage dealt to your opponents this turn ». */
+  | { kind: "blessuresHorsCombat" }
   /** « half your life total, rounded up » (107.1a). */
   | { kind: "half"; of: CountSpec; up?: boolean }
   /** « your speed » (702.179). */
@@ -1034,11 +1048,13 @@ export type CountSpec =
   /** Neheb : « 1 life your opponents have lost this turn ». */
   | { kind: "lifeLostBy"; whose: "opponents" | "all" }
   /** Historique du tour du contrôleur (`all` : de tous les joueurs) : cartes défaussées, permanents sacrifiés, créatures non-jetons arrivées, attaquants déclarés, blessures reçues. */
-  | { kind: "turnCount"; what: "discarded" | "sacrificed" | "sacrificedTypes" | "nontokenCreaturesEntered" | "handOrLibraryToGraveyard" | "attackedWith" | "damageTaken"; all?: boolean }
+  | { kind: "turnCount"; what: "discarded" | "sacrificed" | "sacrificedTypes" | "nontokenCreaturesEntered" | "handOrLibraryToGraveyard" | "attackedWith" | "damageTaken" | /** The Mycotyrant (700.11). */ "descended"; all?: boolean; /** Notorious Throng : le total de vos adversaires. */ adversaires?: true }
   /** Kurbis : « the amount of mana spent to cast it ». */
   | { kind: "manaSpentOnSelf"; /** Clay Champion : « for each {G}{G} spent to cast it » (combien de fois ces symboles sont couverts). */ symbols?: string }
   /** Sorts lancés ce tour, filtrés (« other instant and sorcery spell you've cast this turn », « spell your opponents have cast this turn ») ; `others` : sauf la source. */
-  | { kind: "spellsCast"; whose: "you" | "opponents" | "all"; others?: boolean; types?: string[]; notTypes?: string[]; notFromHand?: boolean; totalMv?: boolean }
+  | { kind: "spellsCast"; whose: "you" | "opponents" | "all"; others?: boolean; types?: string[]; notTypes?: string[]; notFromHand?: boolean; totalMv?: boolean; /** Rootha : la plus grande valeur de mana. */ greatestMv?: true }
+  /** Vren, the Relentless : « creatures that were exiled under your opponents' control this turn ». */
+  | { kind: "exilesCeTour"; filtre: PermanentFilter }
   /** Lunar Insight : « different mana value among nonland permanents you control ». */
   | { kind: "distinctManaValues"; filter: PermFilter }
   /** Perrie : « different kinds of counters among permanents you control ». */
@@ -1090,7 +1106,7 @@ export type CountSpec =
   | { kind: "domain" }
   /** Avatar of Growth : « opponent you have » (adversaires encore dans la partie). */
   | { kind: "joueurs" }
-  | { kind: "opponents"; /** Rose, Cutthroat Raider : « opponent you attacked » (ce tour, attaqué lui-même et non un de ses planeswalkers). */ attacked?: boolean; /** Melee : « opponent you attacked with a creature this combat » (joueurs attaqués eux-mêmes par ses créatures pendant le combat en cours). */ attackedThisCombat?: boolean; /** Anya : « opponent whose life total is less than half their starting life total ». */ belowHalfStarting?: boolean; /** Smuggler's Share : « opponent who drew two or more cards this turn ». */ drewAtLeast?: number; /** « … who had two or more lands enter the battlefield under their control this turn ». */ landsAtLeast?: number }
+  | { kind: "opponents"; /** Glissa's Retriever : « opponents who have three or more poison counters ». */ poisonAtLeast?: number; /** Rose, Cutthroat Raider : « opponent you attacked » (ce tour, attaqué lui-même et non un de ses planeswalkers). */ attacked?: boolean; /** Melee : « opponent you attacked with a creature this combat » (joueurs attaqués eux-mêmes par ses créatures pendant le combat en cours). */ attackedThisCombat?: boolean; /** Anya : « opponent whose life total is less than half their starting life total ». */ belowHalfStarting?: boolean; /** Smuggler's Share : « opponent who drew two or more cards this turn ». */ drewAtLeast?: number; /** « … who had two or more lands enter the battlefield under their control this turn ». */ landsAtLeast?: number }
   /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
   | { kind: "sum"; parts: CountSpec[] }
   /** « the greatest power among creatures you control », « the total power of creatures you control » */

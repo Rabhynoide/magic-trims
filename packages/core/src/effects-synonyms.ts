@@ -26,12 +26,36 @@ interface Synonym {
 }
 
 export const LINE_SYNONYMS: Synonym[] = [
+  // Communal Brewing : « put an ingredient counter on this enchantment, then put an ingredient counter on it for each … » : « it » est la source, pas la cible d'avant.
+  { id: "encore-un-marqueur-sur-elle", force: true, example: "When this enchantment enters, any number of target opponents each draw a card. Put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way.", from: /^(.*\bput an? (\w+) counter on (this \w+|~), then put an? \2 counter on) it\b/i, to: "$1 $3" },
   {
     // Astral Drift : deux capacités (la carte recyclée depuis la main, puis le permanent qui voit les autres).
     id: "recycler-celle-ci-ou-une-autre",
     example: "Whenever you cycle this card or cycle another card while this enchantment is on the battlefield, draw a card.",
     from: /^Whenever you cycle (?:~|this card) or cycle another card while (?:~|this (?:enchantment|creature|artifact|permanent)) is on the battlefield, (.+)$/i,
     to: "When you cycle ~, $1\nWhenever you cycle another card, $1",
+  },
+  {
+    // Aloy, Shriekwood Devourer : « them », « those creatures » : les attaquants du lot, encore au combat à la résolution (506.4).
+    id: "force-des-attaquants-du-lot",
+    example: "Whenever one or more artifact creatures you control attack, discover X, where X is the greatest power among them.",
+    from: /^((?:[^—"]+ — )?Whenever one or more ([^,"]+) you control attack, [^"]*where X is )the greatest power among (?:them|those creatures)\b/i,
+    to: "$1the greatest power among attacking $2 you control",
+    force: true,
+  },
+  {
+    id: "force-des-attaquants-que-tu-declares",
+    example: "Whenever you attack with one or more creatures, you gain X life, where X is the greatest power among those creatures.",
+    from: /^((?:[^,—"]+ — )?Whenever you attack with one or more ([^,"]+), [^"]*where X is )the greatest power among (?:them|those creatures)\b/i,
+    to: "$1the greatest power among attacking $2 you control",
+    force: true,
+  },
+  {
+    id: "force-totale-des-attaquants-que-tu-declares",
+    example: "Whenever you attack with one or more Wraiths, exile the top X cards of your library, where X is their total power. You may play those cards this turn.",
+    from: /^((?:[^,—"]+ — )?Whenever you attack with one or more ([^,"]+), [^"]*where X is )their total power\b/i,
+    to: "$1the total power of attacking $2 you control",
+    force: true,
   },
   {
     // Clockwork Steed : un déclencheur d'étape (« At end of combat, … ») n'a pas d'objet d'événement : « it » est la source (603.2).

@@ -50,8 +50,10 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     return true;
   }
   // Cloud, Ex-SOLDIER : « When Cloud enters, attach up to one target Equipment you control to it. »
-  if (/^attach up to one target equipment you control to (?:~|it|this creature)$/i.test(s)) {
-    const e = target({ label: "Équipement que vous contrôlez", permanent: { types: ["artifact"], notTypes: [], controller: "you", subtype: "Equipment" }, upTo: true });
+  // Shagrat, Amy Rose : « attach up to one target Equipment to it / her » (de n'importe quel joueur ; son contrôleur ne change pas, 301.5d).
+  const attache = /^attach up to one target equipment( you control)? to (?:~|it|him|her|this creature)$/i.exec(s);
+  if (attache) {
+    const e = target({ label: attache[1] ? "Équipement que vous contrôlez" : "Équipement", permanent: { types: ["artifact"], notTypes: [], ...(attache[1] ? { controller: "you" as const } : {}), subtype: "Equipment" }, upTo: true });
     result.effects.push({ type: "attachTargetToSelf", target: e });
     return true;
   }

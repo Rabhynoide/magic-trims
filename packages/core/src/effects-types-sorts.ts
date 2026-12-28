@@ -24,6 +24,8 @@ export interface TokenSpec {
   legendary?: boolean;
   /** The Blackjack : jeton Véhicule, artefact non-créature (301.7) ; il devient une créature quand on le pilote. */
   notCreature?: boolean;
+  /** « a blue Jace planeswalker token » (habiliter) : jeton planeswalker, sans loyauté imprimée (306.5b). */
+  planeswalker?: boolean;
   /** « that's all colors » (Mechtitan) : les cinq couleurs. */
   allColors?: boolean;
   /** « When that token leaves the battlefield, return all cards exiled with this Vehicle… » : le jeton garde le lien vers sa source (`exileLink`). */

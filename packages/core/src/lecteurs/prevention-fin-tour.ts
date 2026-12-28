@@ -109,6 +109,15 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Quarry Colossus, Underdark Rift : « Put target creature into its owner's library just beneath the top X cards of that library, where X is … ».
+  if ((m = /^put target (.+?) into its owner's library just beneath the top X cards of that library, where X is (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    const sous = quantityOf(m[2]!, -1);
+    if (filter && sous !== null) {
+      result.effects.push({ type: "permanentToLibrary", target: target({ label: permanentLabel(filter), permanent: filter }), position: { sous } });
+      return true;
+    }
+  }
   // Chaos Warp.
   // Ominous Cemetery : « Target creature's owner shuffles it into their library. » ; « Shuffle target creature into its owner's library. »
   if ((m = /^(?:the owner of target (.+?) shuffles it into their library|target (.+?)'s owner shuffles it into their library|shuffle target (.+?) into its owner's library)$/i.exec(s))) {

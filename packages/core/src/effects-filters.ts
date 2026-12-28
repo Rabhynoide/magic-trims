@@ -906,7 +906,7 @@ function thresholdAmountSupported(a: Amount): boolean {
   if ("stat" in a.q) return a.q.of === "self";
   // Undergrowth : « the number of creature cards in your graveyard » (le cimetière du lanceur, sans cible).
   if ("graveyard" in a.q) return a.q.graveyard.of === undefined;
-  return "count" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || "manaSpentOnSource" in a.q || "snowSpent" in a.q || "symbolsSpent" in a.q || "originSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
+  return "count" in a.q || "kicks" in a.q || "timesMutated" in a.q || "opponentsCount" in a.q || "counters" in a.q || "greatest" in a.q || "colorsSpent" in a.q || "manaSpentOnSource" in a.q || "snowSpent" in a.q || "symbolsSpent" in a.q || "originSpent" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
 }
 
 /** La même liste, plus la quantité de l'événement (« the number of cards looked at while scrying this way ») : `TargetSpec.maxOf`. */

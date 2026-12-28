@@ -13,10 +13,10 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 3 | Mots-clés et coûts alternatifs partiels | 9 | d | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 5 | d | M | 4 |
-| 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 6 | d | M | 4 |
+| 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 7 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 20 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 22 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -98,6 +98,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 701.48 apprendre : aucune Leçon hors de la partie. 701.23 affrontement : seuls pioche et meule écrits avant sont appliqués avant la révélation.
 - Psychic Paper : nom choisi en texte libre, attendu un nom de carte réel (PR 368).
 - 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
+- « Empower Jace N » (PR 1143) : absent de `docs/cr/`, joué d'après le texte de rappel des cartes (créer le jeton Jace s'il n'y en a pas, puis N marqueurs loyauté sur un jeton Jace au choix) ; à relire quand la règle sera publiée. d, S.
 
 ## 7. Mana, coûts, réserve (d, S)
 - 106.6 Brotherhood Headquarters : le mana réservé paie les sorts d'Assassin, pas « a spell that has freerunning » ni les capacités des Assassins (PR 992).
@@ -122,6 +123,8 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- « N damage to any target and M damage to itself » (Psionic Entity, Sunflare Shaman ; PR 1143) : les deux blessures sont infligées l'une après l'autre dans la même résolution (attendu : en même temps, 120.4). d, S.
+- Tangled Colony (PR 1143) : « the amount of damage dealt to it this turn » compte les blessures marquées au moment de sa mort ; celles effacées par une régénération, ou infligées sous forme de marqueurs -1/-1 (infection), ne comptent pas. d, S.
 - 608.2h Reflector Mage sur un jeton : le jeton a cessé d'exister, son nom n'est plus connu ; aucun nom interdit (attendu : les sorts de ce nom) (PR 1115).
 - 702.103 « can't be the target of Aura spells » : un sort lancé pour son bestow n'est pas vu comme une Aura à cet endroit (PR 1115).
 - 502.3 plusieurs limites de dégagement à la fois (Smoke + Static Orb) : le joueur choisit pour l'une, puis pour l'autre ; attendu : un seul choix qui les respecte toutes (PR 1115).

@@ -73,11 +73,16 @@ export type EffectPart3 =
   /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
   | { type: "otherChosenLoses" }
   /** Amass (701.47) : « amass Orcs 1 » (Orcish Bowmasters) : une Armée reçoit N marqueurs +1/+1 et devient du sous-type donné. */
-  | { type: "amass"; subtype: string; /** Shagrat : « amass Orcs X, where X is … ». */ count: Amount }
+  /**
+   * Habiliter Jace (« empower Jace N », texte de rappel : la mécanique n'est pas encore dans les règles locales) : N marqueurs « loyauté » sur un jeton Jace que vous contrôlez ;
+   * sans jeton, on crée d'abord un jeton planeswalker Jace bleu avec « [−1] : regard 1 » et « [−3] : piochez une carte ».
+   */
+  | { type: "empower"; subtype: string; count: Amount }
+  | { type: "amass"; subtype: string; /** Azog : « its controller amasses Goblins X » (ce joueur choisit son Armée). */ who?: Who; /** Shagrat : « amass Orcs X, where X is … ». */ count: Amount }
   /** Enquêter (701.16) : créer un jeton Indice, autant de fois que `count` (Tireless Tracker, « investigate twice ») ; `who` : le joueur qui enquête (« its controller investigates »). */
   | { type: "investigate"; count: Amount; who?: Who }
   /** Incuber N (701.53a) : un jeton Incubateur avec N marqueurs +1/+1 ; `times` : « incubate X twice » (une action par fois). */
-  | { type: "incubate"; counters: Amount; times?: number }
+  | { type: "incubate"; /** Excise the Imperfect : « its controller incubates X ». */ who?: Who; counters: Amount; times?: number }
   /**
    * Explorer (701.44) : révéler le dessus ; un terrain va en main, sinon la créature reçoit un marqueur +1/+1 et son contrôleur peut mettre la carte au cimetière.
    * `on` : « ~ explores » (la source), « it explores » (la créature de l'événement, à défaut la source), ou une cible (Enter the Unknown).

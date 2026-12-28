@@ -80,6 +80,18 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (counters === null) return null;
     return [{ type: "incubate", counters, ...(m[2] ? { times: 2 } : {}) }];
   }
+  // Brimaz : « incubate X, where X is that spell's mana value » ; Excise the Imperfect : « its controller incubates X, where X is its mana value » ; Azog : « its controller amasses Goblins X, where X is that creature's power ».
+  if ((m = /^its controller (?:incubates|amasses (\w+?)s?) (\d+|X)(?:, where X is (.+))?$/i.exec(s)) && lastTarget() >= 0) {
+    const n: Amount | null = /^X$/i.test(m[2]!) ? (m[3] ? quantityOf(m[3], lastTarget()) : null) : parseInt(m[2]!, 10);
+    const who: Who = { controllerOf: lastTarget() };
+    if (n === null) return null;
+    return [m[1] ? { type: "amass", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), who, count: n } : { type: "incubate", who, counters: n }];
+  }
+  // Habiliter : « empower Jace 3 », « Empower Jace X, where X is the number of Islands you control ».
+  if ((m = /^(?:then )?empower (Jace) (\d+|X)(?:, where X is (.+))?$/i.exec(s))) {
+    const n: Amount | null = /^X$/i.test(m[2]!) ? (m[3] ? quantityOf(m[3], -1) : null) : parseInt(m[2]!, 10);
+    return n === null ? null : [{ type: "empower", subtype: "Jace", count: n }];
+  }
   // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
   if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
     const times = (m[2] ?? "once").toLowerCase();
@@ -195,6 +207,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Endurer N (701.63) : « ~ endures 2 », « it endures 1 » (Warden of the Grove : le permanent de l'événement).
   if ((m = new RegExp(`^(?:and )?(~|it|that creature) endures ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
     return [{ type: "endure", count: amount(m[2]!), on: m[1] === "~" ? "self" : "event" }];
+  }
+  // Warden of the Grove : « it endures X, where X is the number of counters on ~ ».
+  if ((m = /^(?:and )?(~|it|that creature) endures X, where X is (.+)$/i.exec(s))) {
+    const n = quantityOf(m[2]!, -1);
+    if (n !== null) return [{ type: "endure", count: n, on: m[1] === "~" ? "self" : "event" }];
   }
   // Apprendre (701.48) : sans réserve en Commander, on peut défausser une carte pour piocher, ou ne rien faire.
   if (/^(?:then )?learn$/i.test(s)) return [{ type: "discardChoose", count: 1, thenDraw: 1, optional: true, learn: true }];

@@ -1140,6 +1140,13 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "damageSelf": {
       // Repentance : la créature est la source de blessures égales à sa force, infligées à elle-même (120.3 : contact mortel, lien de vie).
       const list: CardInstance[] = [];
+      if (effect.self !== undefined) {
+        const n = Math.max(0, amountOf(effect.self));
+        if (!self || self.zone !== "battlefield" || n <= 0) break;
+        log(g, null, `${cardName(g, self)} s'inflige ${plural(n, "blessure", "blessures")}.`);
+        lifelinkGain(g, self, creatureDamage(g, self, { kind: "card", id: self.instanceId }, n));
+        break;
+      }
       if (effect.each) list.push(...allMatching(effect.each));
       else if (effect.target !== undefined && legal[effect.target]) {
         const t = targets[effect.target]!;

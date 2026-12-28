@@ -107,6 +107,36 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     const deux = [parseStaticLine(`${m[1]!} ${m[2]!}`), parseStaticLine(`${m[1]!} ${m[3]!}`)];
     if (deux.every((s): s is StaticAbility => !!s)) return deux;
   }
+  const plusieurs = (...lignes: string[]): StaticAbility[] | null => {
+    const lus = lignes.map((x) => parseStaticLine(x));
+    return lus.every((s): s is StaticAbility => !!s && !Array.isArray(s)) ? lus : null;
+  };
+  // Runechanter's Pike : « Equipped creature has first strike and gets +X/+0, where X is … » ; Katilda : « Enchanted creature has flying, …, and it gets +X/+X, where X is … ».
+  if ((m = /^((?:enchanted|equipped) creature) (has [^"]+?),? and (?:it )?(gets [+-](?:X|\d+)\/[+-](?:X|\d+), where X is .+)$/i.exec(l))) {
+    const deux = plusieurs(`${m[1]!} ${m[2]!}`, `${m[1]!} ${m[3]!}`);
+    if (deux) return deux;
+  }
+  // Aspect of Wolf : « gets +X/+Y, where X is … and Y is … » ; Phyrexian Ingester : « … the exiled creature card's power and Y is its toughness ».
+  if ((m = /^(.+? gets) \+X\/\+Y, where X is (.+?),? and Y is (.+)$/i.exec(l))) {
+    const y = /^its (?:power|toughness)$/i.test(m[3]!) && /'s (?:power|toughness)$/i.test(m[2]!) ? m[2]!.replace(/'s \w+$/, `'s ${m[3]!.slice(4)}`) : m[3]!;
+    const deux = plusieurs(`${m[1]!} +X/+0, where X is ${m[2]!}`, `${m[1]!} +0/+X, where X is ${y}`);
+    if (deux) return deux;
+  }
+  // Criminal Past : « Commander creatures you own have menace and "…" » : le mot-clé, puis la capacité donnée.
+  if ((m = /^(commander creatures you own) have ([a-z ]+?) and ("[^"]+")$/i.exec(l))) {
+    const deux = plusieurs(`${m[1]!} have ${m[2]!}`, `${m[1]!} have ${m[3]!}`);
+    if (deux) return deux;
+  }
+  // Nighthowler : « ~ and enchanted creature each get +X/+X, where X is … ».
+  if ((m = /^~ and ((?:enchanted|equipped) creature) each get (.+)$/i.exec(l))) {
+    const deux = plusieurs(`~ gets ${m[2]!}`, `${m[1]!} gets ${m[2]!}`);
+    if (deux) return deux;
+  }
+  // Visions of Dominance : « Flashback {8}{G}{G}. ~ costs {X} less to cast this way, where X is … » (601.2f ; la réduction ne vaut que depuis le cimetière).
+  if ((m = /^flashback (?:\{[^}]+\})+\. (?:~|this spell) costs \{X\} less to cast this way, where X is (.+)$/i.exec(l))) {
+    const x = parseNombre(m[1]!);
+    if (x) return [{ kind: "selfCost", amount: 1, x, duCimetiere: true }];
+  }
   const coutCapacites = parseAbilityCostModPair(l, (x) => parseStaticLine(x));
   if (coutCapacites) return coutCapacites;
   // Incarnations (Wonder) : « As long as this card is in your graveyard and you control an Island, creatures you control have flying. »
@@ -553,6 +583,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (filter && origin) return { kind: "othersEnterWithCounters", filter: m[2] ? { ...filter, chosenType: true } : filter, counter: counterKey(m[4]!), count: n, originSpent: origineDe(origin[1]!) };
     const per = m[5] ? parseCount(m[5]) : undefined;
     if (filter && (!m[5] || per)) return { kind: "othersEnterWithCounters", filter: m[2] ? { ...filter, chosenType: true } : filter, counter: counterKey(m[4]!), count: n, ...(per ? { per } : {}) };
+  }
+  // Bloodspore Thrinax : « Each other creature you control enters with an additional X +1/+1 counters on it, where X is the number of +1/+1 counters on ~ ».
+  if ((m = /^(?:each )?(.+?) you control enters? with (?:an additional X|X additional) (\+1\/\+1|loyalty|[a-z]+) counters on (?:it|them), where X is (.+)$/i.exec(l))) {
+    const filter = parsePermanentGroup(m[1]!, "you");
+    const per = parseNombre(m[3]!);
+    if (filter && per) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[2]!), count: 1, per };
   }
   // Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. »
   if ((m = /^as an? (.+?) you control enters, it becomes an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature in addition to its other types$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
@@ -1657,9 +1693,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const count = parseCount(m[3]!);
     return count ? { kind: "selfPump", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), count } : null;
   }
-  if ((m = /^~ gets ([+-])X\/([+-])X, where X is (.+)$/i.exec(l))) {
+  // Emissary Escort, Carrion Grub : « ~ gets +X/+0, where X is … ».
+  if ((m = /^~ gets ([+-](?:X|0))\/([+-](?:X|0)), where X is (.+)$/i.exec(l)) && /X/i.test(m[1]! + m[2]!)) {
     const count = parseNombre(m[3]!);
-    return count ? { kind: "selfPump", power: m[1] === "-" ? -1 : 1, toughness: m[2] === "-" ? -1 : 1, count } : null;
+    const signe = (v: string): number => (/X/i.test(v) ? (v.startsWith("-") ? -1 : 1) : 0);
+    return count && !(count.kind === "valeurDe" && count.objet !== "exilee" && count.stat !== "manaValue") ? { kind: "selfPump", power: signe(m[1]!), toughness: signe(m[2]!), count } : null;
   }
   // Hama Pashar, Ruin Seeker : « Room abilities of dungeons you own trigger an additional time. » (309.4c, 603.2d).
   if (/^room abilities of dungeons you own trigger an additional time$/i.test(l)) return { kind: "triggerDoubler", roomAbilities: true };
@@ -1869,6 +1907,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       const when = parseStaticCondition(cond);
       return when ? { kind: "selfCost", amount, ...colored, when } : null;
     }
+  }
+  // Visions of Dominance : « ~ costs {X} less to cast this way, where X is … », après « Flashback {8}{G}{G}. » (`parseStaticPair`).
+  if ((m = /^(?:~|this spell) costs \{X\} less to cast this way, where X is (.+)$/i.exec(l))) {
+    const x = parseNombre(m[1]!);
+    return x ? { kind: "selfCost", amount: 1, x, duCimetiere: true } : null;
   }
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
     // Sproutback Trudge : « the amount of life you gained this turn » ; Cavern-Hoard Dragon : « the greatest number of artifacts an opponent controls ».

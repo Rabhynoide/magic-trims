@@ -132,6 +132,16 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Orbital Plunge : « If excess damage was dealt this way, … » (120.10), après des blessures ou un combat de la même résolution.
+  if ((m = /^if excess damage was dealt(?: to (?:that (?:creature|permanent|planeswalker)|a permanent))? this way, (.+)$/i.exec(s)) && result.effects.some((e) => /^(?:damage|bite|fight)/.test(e.type)) && !/\b(?:instead|that (?:many|much))\b/i.test(m[1]!)) {
+    c.pendingExces = { from: result.effects.length };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Boomerang Basics : « Return target nonland permanent to its owner's hand. If you controlled that permanent, draw a card. »
+  if ((m = /^if you controlled that (?:creature|permanent|artifact|enchantment|land), (.+)$/i.exec(s)) && result.targets.at(-1)?.permanent && !/\binstead\b/i.test(m[1]!)) {
+    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, controlee: true } };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
   // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
   // Arid Archway : « If another Desert was returned this way, surveil 1. » (un sous-type seul : « Desert card » ; `other` : une carte autre que la source).
   if ((m = /^if (a|an|another|one or more) (.+?) (?:is|was|are|were) (exiled|destroyed|sacrificed|discarded|milled|returned)( from (?:their|your|its owner's) (?:hand|graveyard|library))? this way, (.+)$/i.exec(s))) {
@@ -580,7 +590,8 @@ export function lireConditions(c: Lecture): boolean {
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Cloud, Ex-SOLDIER : « Then if ~ has power 7 or greater, create two Treasure tokens. » (la force de la source à la résolution, `ifCond`).
-  if ((m = /^(?:then )?if ~ has power (\d+) or greater, (.+)$/i.exec(s))) {
+  // Jor Kadeen : « Then if ~'s power is 4 or greater, draw a card. »
+  if ((m = /^(?:then )?if ~(?: has power|'s power is) (\d+) or greater, (.+)$/i.exec(s))) {
     c.pendingCond = { from: result.effects.length, cond: { kind: "selfPower", min: parseInt(m[1]!, 10) } };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }

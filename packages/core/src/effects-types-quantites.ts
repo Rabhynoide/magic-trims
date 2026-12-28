@@ -137,6 +137,8 @@ export type Quantity =
   | { kicks: true }
   /** Dilemme du conseil : le nombre de votes pour une option (Orchard Elemental : « for each sprout vote »). */
   | { votes: string }
+  /** Dark Suspicions : « the number of cards in that player's hand minus the number of cards in your hand » (0 si négatif, 107.1b). */
+  | { moins: [Amount, Amount] }
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
@@ -155,7 +157,7 @@ export type Quantity =
    * power among creature cards put into your graveyard this way » ; la plus grande s'il y en a plusieurs, telles qu'elles étaient, 608.2h).
    * `sum` : force plus endurance ; `difference` : leur écart ; `cardTypes` : le nombre de types de carte différents.
    */
-  | { objet: { ref: number | "army" | "moved" | /** Jaws of Defeat : la créature de l'événement. */ "event"; way?: ThisWay; value: "power" | "toughness" | "manaValue" | "colors" | "sum" | "difference" | "cardTypes" } }
+  | { objet: { ref: number | "army" | "moved" | /** Jaws of Defeat : la créature de l'événement. */ "event"; way?: ThisWay; value: "power" | "toughness" | "manaValue" | "colors" | "sum" | "difference" | "cardTypes" | /** Convert to Slime : la somme des valeurs de mana. */ "totalManaValue" | /** Reign of the Pit. */ "totalPower" } }
   /** Profane Transfusion : « the difference between those players' life totals » (n° des deux cibles). */
   | { lifeDifference: [number, number] }
   /** Goblin Negotiation : « the amount of excess damage dealt this way » (120.4a). */
@@ -170,6 +172,8 @@ export type Quantity =
   | { devoured: string }
   /** Porcuparrot : « the number of times this creature has mutated » (702.140). */
   | { timesMutated: true }
+  /** Tangled Colony : les blessures que la source a subies ce tour (dernières informations connues si elle est partie). */
+  | { blessuresRecues: true }
   /** Dwarven Shrine : « the number of cards in all graveyards with the same name as that spell ». */
   | { sameNameAsEventSpell: true }
   /** Blood Tyrant : « for each 1 life lost this way » (la perte réelle de l'effet précédent). */

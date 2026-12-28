@@ -8,6 +8,7 @@ import { splitPropositions } from "../effects-clauses.js";
 import { amount, CARD_TYPES, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { COPY_COLORS } from "../effects-helpers.js";
 import type { Effect } from "../effects-types.js";
+import { lisibleAvantEffets } from "../effects-quantities.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { CANT_BE_BLOCKED } from "../text.js";
@@ -67,6 +68,15 @@ export function lireRegardMelange(c: Lecture): boolean {
     result.effects.push({ type: "scry", count: typeof n === "number" ? n : 0, ...(typeof n === "number" ? {} : { countOf: n }), topOnly: true });
     followUps.push(/^put them back in any order$/i);
     return true;
+  }
+  // Descendant of Soramaro, Information Dealer : « look at the top X cards of your library, where X is Q, then put them back in any order ».
+  if ((m = /^look at the top X cards of your library, where X is (.+)$/i.exec(s)) && result.effects.length === 0 && /^put them back in any order\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const n = quantityOf(m[1]!, -1);
+    if (n !== null && (n === "hand" || lisibleAvantEffets(n))) {
+      result.effects.push({ type: "scry", count: 0, countOf: n, topOnly: true });
+      followUps.push(/^put them back in any order$/i);
+      return true;
+    }
   }
   // Perplexing Chimera : « exchange control of ~ and that spell. If you do, you may choose new targets for the spell. »
   if (/^exchange control of ~ and that spell$/i.test(s)) {

@@ -227,6 +227,7 @@ export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardIn
     if (s.kind !== "selfCost") continue;
     if (s.when && !staticConditionHolds(g, s.when, source, castTargets)) continue;
     if (s.bargained && !bargained) continue;
+    if (s.duCimetiere && card.zone !== "graveyard") continue;
     if (s.colored) continue;
     total += s.amount * (s.per ? countValue(g, s.per, source) : s.x ? countValue(g, s.x, source) : 1);
   }

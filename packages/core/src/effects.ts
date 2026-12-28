@@ -21,6 +21,7 @@ import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
 import { lireRetardesObjet, lireRetardesSuite } from "./lecteurs/retardes-objet.js";
+import { reecrireOuXEst } from "./lecteurs/ou-x-est.js";
 import { lireSuiteObjet } from "./lecteurs/suites-d-objet.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
@@ -43,6 +44,12 @@ export { AWAKEN_RE } from "./lecteurs/outils.js";
  */
 export function parseSpellEffects(oracleText: string, cardName: string, options: OptionsLecture = {}): SpellEffects {
   const lu = lireTexte(oracleText, cardName, options);
+  // « …, where X is Q » non lu : le texte réécrit dans des tournures connues (lecteurs/ou-x-est.ts), gardé seulement s'il est lu entier.
+  if (lu.unknown.length > 0 && !options.relecture) {
+    const reecrit = reecrireOuXEst(oracleText);
+    const relu = reecrit === null ? null : parseSpellEffects(reecrit, cardName, options);
+    if (relu?.unknown.length === 0) return relu;
+  }
   if (lu.unknown.length === 0 || options.dessus !== undefined || !parleDuDessus(oracleText)) return lu;
   const relu = lireTexte(oracleText, cardName, { ...options, dessus: true });
   return relu.unknown.length === 0 ? relu : lu;

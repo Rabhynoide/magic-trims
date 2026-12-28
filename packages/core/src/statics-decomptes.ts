@@ -4,13 +4,15 @@ import { symbolesDepenses } from "./mana.js";
  * leurs propres motifs ne lisent pas la quantité. Cartes de plusieurs zones, calculs (« plus », « minus », « half »), joueurs comparés,
  * historique du tour, sorts lancés, symboles de mana. Lecture (`parseDecompte`, `parseValeur`) puis valeur (`valeurDecompte`).
  */
+import { creatureStats } from "./combat.js";
 import { stateTypeLine } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "./types.js";
 import type { CardCount, CountSpec, PermFilter } from "./statics-types.js";
-import { countValue, matchesFilter, stateOf, NOMBRE_DE_TYPES_DE_CREATURE, partagentUnType, plusGrandGroupeDuMemeType, typesDeCreature } from "./statics-comptage.js";
+import { countValue, matchesFilter, stateOf, NOMBRE_DE_TYPES_DE_CREATURE, partagentUnType, plusGrandGroupeDuMemeType, typesDeCreature, stateHasKeyword } from "./statics-comptage.js";
 import { hasCreatureType } from "./statics-couts.js";
 import { battlefield } from "./statics-acces.js";
+import { comptJournal, filtreDuJournal } from "./statics-conditions-tour.js";
 import { numberOf } from "./statics-conditions.js";
 import { COLOR_WORDS, PERMANENT_TYPES, NOT_SUBTYPES, parseCount, parsePermanentGroup, parsePermanentSubject, parseXValue, singularSubtype } from "./statics-filtres.js";
 
@@ -63,6 +65,16 @@ export function parseValeur(text: string): CountSpec | null {
     return parts.every((p): p is CountSpec => !!p) && !parts.every((p) => p.kind === "fixed") ? { kind: "sum", parts } : null;
   }
   if (/^your speed$/i.test(t)) return { kind: "speed" };
+  // Golden-Tail Trainer : « ~'s power » ; Glamdring : « equipped creature's power ».
+  if ((m = /^(~|this creature|equipped creature|enchanted creature)'s (power|toughness|mana value)$/i.exec(t))) {
+    const stat = m[2]!.toLowerCase();
+    return { kind: "valeurDe", objet: /^(?:equipped|enchanted)/i.test(m[1]!) ? "hote" : "source", stat: stat === "mana value" ? "manaValue" : (stat as "power" | "toughness") };
+  }
+  // Drach'Nyen : « the exiled card's power » (la carte liée à la source).
+  if ((m = /^the exiled (?:creature )?card's (power|toughness|mana value)$/i.exec(t))) return { kind: "valeurDe", objet: "exilee", stat: /^mana/i.test(m[1]!) ? "manaValue" : (m[1]!.toLowerCase() as "power" | "toughness") };
+  // Elturel Survivors, Animus of Night's Reach : « lands defending player controls ».
+  if (/\bdefending player\b/i.test(t)) return parseChez(t, "defenseur");
+  if (/^the total amount of noncombat damage dealt to your opponents this turn$/i.test(t)) return { kind: "blessuresHorsCombat" };
   if ((m = /^the highest life total among (?:all )?(players|your opponents)$/i.exec(t))) return { kind: "most", stat: "life", ...(/opp/i.test(m[1]!) ? { opponents: true } : {}) };
   if (/^the number of cards in the hand of the opponent with the most cards in hand$/i.test(t)) return { kind: "most", stat: "hand", opponents: true };
   if (/^the greatest number of cards an opponent has drawn this turn$/i.test(t)) return { kind: "most", stat: "drawn", opponents: true };
@@ -71,18 +83,24 @@ export function parseValeur(text: string): CountSpec | null {
     const filter = parseFiltreDecompte(`${m[1]!} you control`);
     return filter ? { kind: "most", stat: "permanents", filter } : null;
   }
-  if ((m = /^the total life lost by (all players|your opponents) this turn$/i.exec(t))) return { kind: "lifeLostBy", whose: /^all/i.test(m[1]!) ? "all" : "opponents" };
+  if ((m = /^the total (?:life lost by|amount of life) (all players|your opponents)(?: (?:have )?lost)? this turn$/i.exec(t))) return { kind: "lifeLostBy", whose: /^all/i.test(m[1]!) ? "all" : "opponents" };
   if (/^the (?:amount of )?damage dealt to you this turn$/i.test(t)) return { kind: "turnCount", what: "damageTaken" };
+  if (/^the (?:amount of )?damage dealt to your opponents this turn$/i.test(t)) return { kind: "turnCount", what: "damageTaken", adversaires: true };
   // Kurbis : « the amount of mana spent to cast it » (107.4 ; 0 si le permanent n'a pas été lancé).
   if (/^(?:the amount of )?mana spent to cast (?:it|~|this creature|this spell)$/i.test(t)) return { kind: "manaSpentOnSelf" };
   // Clay Champion : « for each {G}{G} spent to cast it ».
   if ((m = /^((?:\{[WUBRG]\})+) spent to cast (?:it|~|this creature|this spell)$/i.exec(t))) return { kind: "manaSpentOnSelf", symbols: [...m[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("") };
   // Stinging Study, Cloudkill : « a commander you own on the battlefield or in the command zone » (le joueur choisit s'il en a deux : `context.ts`).
   if ((m = /^the (greatest )?mana value of a commander you own on the battlefield or in the command zone$/i.exec(t))) return { kind: "commanderManaValue", visible: true, ...(m[1] ? {} : { choose: true }) };
-  // Call Forth the Tempest : « the total mana value of other spells you've cast this turn ».
-  if ((m = /^the total mana value of (.+ this turn)$/i.exec(t))) {
-    const spells = parseSortsLances(m[1]!);
-    return spells ? { ...spells, totalMv: true } : null;
+  // Call Forth the Tempest : « the total mana value of other spells you've cast this turn » ; Rootha : « the greatest mana value among instant and sorcery spells you've cast this turn ».
+  if ((m = /^the (total mana value of|greatest mana value among) (.+ this turn)$/i.exec(t))) {
+    const spells = parseSortsLances(m[2]!);
+    return spells ? { ...spells, ...(/^total/i.test(m[1]!) ? { totalMv: true } : { greatestMv: true }) } : null;
+  }
+  // Freelance Muscle : « the greatest power and/or toughness among other creatures you control ».
+  if ((m = /^the greatest power and\/or toughness among (.+)$/i.exec(t))) {
+    const parts = [parseValeur(`the greatest power among ${m[1]!}`), parseValeur(`the greatest toughness among ${m[1]!}`)];
+    return parts.every((p): p is CountSpec => !!p) ? { kind: "max", parts } : null;
   }
   // « the greatest power among other creatures you control », « … and creature cards in your graveyard », « the total toughness of … ».
   if ((m = /^the (greatest|total) (power|toughness|mana value) (?:among|of) (.+)$/i.exec(t))) {
@@ -96,6 +114,14 @@ export function parseValeur(text: string): CountSpec | null {
     return both.every((p): p is CountSpec => !!p) ? { kind: total ? "sum" : "max", parts: both } : null;
   }
   return null;
+}
+
+/** « lands defending player controls » ; pour une Aura seulement (« its » : l'hôte), « creature cards in its controller's graveyard ». */
+export function parseChez(t: string, joueur: "defenseur" | "controleurHote"): CountSpec | null {
+  if (/\b(?:you|your)\b/i.test(t)) return null;
+  const chezToi = joueur === "defenseur" ? t.replace(/\bdefending player controls\b/i, "you control").replace(/\bdefending player's\b/i, "your") : t.replace(/\bits controller's (?=graveyard|hand|library)/i, "your ");
+  const de = chezToi === t ? null : parseNombre(chezToi);
+  return de ? { kind: "chez", joueur, de } : null;
 }
 
 /** La force, l'endurance ou la valeur de mana (la plus grande, ou la somme) d'un groupe de permanents ou de cartes. */
@@ -112,8 +138,21 @@ function groupeMesure(text: string, stat: "power" | "toughness" | "mana value", 
 export function parseDecompte(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
+  // Thundering Raiju : « modified creatures you control other than ~ » = « other modified creatures you control ».
+  if ((m = /^(?!other )(.+ you control) other than (?:~|this creature)$/i.exec(t))) return parseCount(`other ${m[1]!}`);
   const cards = parseCartes(t);
   if (cards) return cards;
+  // Kinbinding : « creatures that entered (the battlefield) under your control this turn » ; Ellyn Harbreeze : « tokens you created this turn » (111.2).
+  if ((m = /^(.+?) that (?:have )?entered(?: the battlefield)? under your control this turn$/i.exec(t) ?? /^(.*?\btokens?) you(?:'ve| have)? created this turn$/i.exec(t))) {
+    const filtre = filtreDuJournal(m[1]!);
+    return filtre ? { kind: "arrivesCeTour", filtre } : null;
+  }
+  if ((m = /^planeswalker types? among (planeswalkers you control)$/i.exec(t))) return { kind: "typesPlaneswalker", filter: parsePermanentSubject(m[1]!)! };
+  if ((m = /^abilities from among (.+?) found among (.+)$/i.exec(t))) {
+    const filter = parseFiltreDecompte(m[2]!);
+    return filter ? { kind: "motsClesParmi", mots: m[1]!.toLowerCase().split(/, and |, | and /), filter } : null;
+  }
+  if ((m = /^(?:your )?opponents? who (?:has|have) (\w+) or more poison counters$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "opponents", poisonAtLeast: numberOf(m[1]!)! };
   if (/^unlocked doors among Rooms you control$/i.test(t)) return { kind: "portesOuvertes" };
   if (/^different names among unlocked doors of Rooms you control$/i.test(t)) return { kind: "portesOuvertes", noms: true };
   const spells = parseSortsLances(t);
@@ -182,6 +221,11 @@ export function parseDecompte(text: string): CountSpec | null {
   if (/^cards? that (?:was|were) put into your graveyard from your hand or library this turn$/i.test(t)) return { kind: "turnCount", what: "handOrLibraryToGraveyard" };
   // Estinien : « your opponents who were dealt combat damage by ~ or a Dragon this turn ».
   if ((m = /^(?:your )?opponents? who (?:was|were) dealt combat damage by ~ or an? ([A-Z][a-z]+) this turn$/.exec(t))) return { kind: "opponentsCombatDamagedBy", orSubtype: m[1]! };
+  if (/^times? you(?:'ve| have)? descended this turn$/i.test(t)) return { kind: "turnCount", what: "descended" };
+  if ((m = /^(.+?) that (?:was|were) exiled under your opponents' control this turn$/i.exec(t))) {
+    const filtre = filtreDuJournal(m[1]!);
+    return filtre ? { kind: "exilesCeTour", filtre } : null;
+  }
   if (/^creatures? you attacked with this turn$/i.test(t)) return { kind: "turnCount", what: "attackedWith" };
   if (/^nontoken creatures? you had enter the battlefield under your control this turn$/i.test(t)) return { kind: "turnCount", what: "nontokenCreaturesEntered" };
   // Vile Redeemer : « nontoken creature that died under your control this turn » ; Tobias : « nontoken creature you controlled that died this turn ».
@@ -229,7 +273,12 @@ export function parseCartes(text: string): Extract<CountSpec, { kind: "cards" }>
     if (/^named /i.test(m[3])) card.named = m[3].slice(6);
     else card.cycling = true;
   }
-  if (m[5]) {
+  const typeOuNom = m[5] && !m[2] ? /^([A-Z][a-z]+) or are named ~$/.exec(m[5]) : null;
+  if (typeOuNom) {
+    card.subtype = singularSubtype(typeOuNom[1]!);
+    card.named = "~";
+    card.ouNommee = true;
+  } else if (m[5]) {
     // Frantic Firebolt : « that are instant cards, sorcery cards, and/or have an Adventure » (715.2 : la carte d'aventure).
     if (!/^(?:an )?instant cards?, (?:are |a )?sorcery cards?, (?:and\/or have|or a card that has) an Adventure$/i.test(m[5]) || m[2]) return null;
     card.anyTypes = ["instant", "sorcery"];
@@ -335,6 +384,7 @@ const RE_AUTRE_JOUEUR = /\b(?:they|their|them|that (?:player|opponent)(?:'s)?)\b
 export function parseChezJoueur(text: string): CountSpec | null {
   if (!RE_AUTRE_JOUEUR.test(text) || /\b(?:you|your|you've)\b/i.test(text)) return null;
   const mine = text
+    .replace(/ of the chosen color (?:they|that player|that opponent) controls?\b/gi, " you control of the chosen color")
     .replace(/\b(?:they|that player|that opponent) controls?\b/gi, "you control")
     .replace(/\b(?:their|that player's|that opponent's) (hand|graveyard|library|life total)\b/gi, "your $1")
     .replace(/\b(?:they've|they have|that (?:player|opponent) has)\b/gi, "you've")
@@ -359,7 +409,7 @@ export function sansLaSource(spec: CountSpec): CountSpec {
 // ---------------------------------------------------------------------------------------------
 // Valeur
 
-type Decompte = Extract<CountSpec, { kind: "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "typesCreatureParmi" | "memeType" | "memeNom" | "partageurs" | "typesDeLObjet" | "portesOuvertes" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
+type Decompte = Extract<CountSpec, { kind: "chez" | "valeurDe" | "arrivesCeTour" | "exilesCeTour" | "typesPlaneswalker" | "motsClesParmi" | "blessuresHorsCombat" | "cards" | "max" | "half" | "minus" | "speed" | "most" | "lifeLostBy" | "turnCount" | "manaSpentOnSelf" | "spellsCast" | "distinctManaValues" | "counterKinds" | "typesAmong" | "typesCreatureParmi" | "memeType" | "memeNom" | "partageurs" | "typesDeLObjet" | "portesOuvertes" | "manaSymbols" | "playersCompared" | "playersControlling" | "playersAttacked" | "opponentsCombatDamagedBy" | "graveyardsAtLeast" }>;
 
 const nomDe = (g: GameState, c: CardInstance) => g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name;
 
@@ -385,7 +435,8 @@ export function carteCorrespond(g: GameState, card: CardInstance, f: CardCount, 
   if (f.types && !f.types.every(has)) return false;
   if (f.notTypes?.some(has)) return false;
   if (f.anyTypes && !f.anyTypes.some(has) && !(f.orAdventure && data?.faces?.some((x) => /\bAdventure\b/.test(x.typeLine)))) return false;
-  if (f.subtype && !has(f.subtype) && !hasCreatureType(g, card, f.subtype)) return false;
+  if (f.ouNommee && f.subtype && (has(f.subtype) || hasCreatureType(g, card, f.subtype))) return true;
+  if (f.subtype && !f.ouNommee && !has(f.subtype) && !hasCreatureType(g, card, f.subtype)) return false;
   if (f.color && !(data?.colors ?? data?.faces?.[0]?.colors ?? []).includes(f.color)) return false;
   if (f.named) {
     const src = nomDe(g, source);
@@ -406,6 +457,37 @@ export function valeurDecompte(g: GameState, spec: Decompte, source: CardInstanc
   const nombreChez = (id: PlayerId, f: PermFilter) => countValue(g, { kind: "permanents", filter: f }, { ...source, controllerId: id });
   const plusGrand = (l: number[]) => (l.length === 0 ? 0 : Math.max(...l));
   switch (spec.kind) {
+    case "chez": {
+      // 506.2 : le joueur défenseur est celui qu'attaque la source.
+      const hote = source.attachedTo ? g.cards[source.attachedTo] : undefined;
+      const id = spec.joueur === "defenseur" ? g.combat?.attackers[source.instanceId] : hote?.controllerId;
+      return id ? countValue(g, spec.de, { ...source, controllerId: id }) : 0;
+    }
+    case "valeurDe": {
+      if (spec.objet === "exilee") {
+        // 607.3 : plusieurs cartes liées : la somme. 400.7, 208.2 : les valeurs imprimées de la carte exilée.
+        return Object.values(g.cards).filter((c) => c.zone === "exile" && !c.faceDown && c.exiledWith === source.instanceId).reduce((n, c) => {
+          const data = g.cardData[c.cardId];
+          return n + (spec.stat === "manaValue" ? (data?.manaValue ?? 0) : Math.max(0, parseInt((data?.faces?.[0] ?? data)?.[spec.stat] ?? data?.[spec.stat] ?? "0", 10) || 0));
+        }, 0);
+      }
+      const objet = spec.objet === "source" ? source : source.attachedTo ? g.cards[source.attachedTo] : undefined;
+      if (!objet) return 0;
+      if (spec.stat === "manaValue") return objet.faceDown ? 0 : (g.cardData[objet.cardId]?.manaValue ?? 0);
+      return Math.max(0, creatureStats(g, objet)[spec.stat]);
+    }
+    case "arrivesCeTour":
+      return comptJournal(g, { kind: "journal", fait: "arrive", qui: "you", filtre: spec.filtre }, source);
+    case "exilesCeTour":
+      return comptJournal(g, { kind: "journal", fait: "part", qui: "opponent", vers: "exile", filtre: spec.filtre }, source);
+    case "typesPlaneswalker":
+      return new Set(permanents(spec.filter).flatMap((c) => (stateTypeLine(stateOf(g, c)).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean))).size;
+    case "motsClesParmi": {
+      const troupe = permanents(spec.filter);
+      return spec.mots.filter((mot) => troupe.some((c) => stateHasKeyword(g, c, stateOf(g, c), mot))).length;
+    }
+    case "blessuresHorsCombat":
+      return adversaires.reduce((n, p) => n + (cur(p.damageTakenThisTurn) ? p.damageTakenThisTurn!.total - (p.damageTakenThisTurn!.combat ?? 0) : 0), 0);
     case "portesOuvertes": {
       const noms = battlefield(g).filter((c) => c.controllerId === me.id && !c.faceDown).flatMap((c) => {
         const faces = g.cardData[g.cardData[c.cardId]?.salle ?? c.cardId]?.faces ?? [];
@@ -442,11 +524,13 @@ export function valeurDecompte(g: GameState, spec: Decompte, source: CardInstanc
     case "turnCount": {
       const de = (p: PlayerState): number => {
         if (spec.what === "damageTaken") return cur(p.damageTakenThisTurn) ? p.damageTakenThisTurn!.total : 0;
+        if (spec.what === "descended") return cur(p.descendedThisTurn) ? p.descendedThisTurn!.count : 0;
         if (spec.what === "attackedWith") return cur(p.attackedPlayersTurn) ? (p.attackedPlayersTurn!.creatures ?? 0) : 0;
         const done = cur(p.turnCounts) ? p.turnCounts! : undefined;
         if (spec.what === "sacrificedTypes") return done?.sacrificedTypes?.length ?? 0;
         return done?.[spec.what] ?? 0;
       };
+      if (spec.adversaires) return adversaires.reduce((n, p) => n + de(p), 0);
       return spec.all ? g.turnOrder.reduce((n, id) => n + de(g.players[id]!), 0) : de(me);
     }
     case "manaSpentOnSelf":
@@ -460,6 +544,7 @@ export function valeurDecompte(g: GameState, spec: Decompte, source: CardInstanc
           const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(r.typeLine);
           return (!spec.types || spec.types.some(has)) && !spec.notTypes?.some(has);
         });
+      if (spec.greatestMv) return plusGrand(spells.map((r) => r.manaValue));
       return spec.totalMv ? spells.reduce((n, r) => n + r.manaValue, 0) : spells.length;
     }
     case "distinctManaValues":
