@@ -174,7 +174,7 @@ export function ReplayScreen(props: { open: ReplayOpen }) {
           <SharedZones view={view} />
           <Log view={view} />
         </aside>
-        {step >= replay.total && <EndScreen view={view} />}
+        {step >= replay.total && <EndScreen view={view} onQuit={() => replayStore.close()} />}
         {zoneViewer && <ZoneViewer view={view} target={zoneViewer} onClose={() => setZoneViewer(null)} />}
         <CardZoom view={view} />
       </div>

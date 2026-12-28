@@ -1,9 +1,8 @@
 import { de } from "../../francais";
-import { useSyncExternalStore } from "react";
-import { starEnemies, isArchenemy, counterLabel, manaRestrictionLabel, playableIds, MANA_LABELS, MANA_TYPES, type CardView, type GameView, type PlayerId, type VisibleCardView, type CardData, type Zone } from "@magic-trims/core";
+import { starEnemies, isArchenemy, counterLabel, manaRestrictionLabel, playableIds, MANA_LABELS, MANA_TYPES, type CardView, type GameView, type PlayerId, type VisibleCardView, type Zone } from "@magic-trims/core";
 import { illustration } from "../../accueil/illustration";
 import { cardData, cardName, manaSymbolUrl } from "../../cards";
-import { commanderCards } from "../../commander-cards";
+import { useCommandants } from "./commandants";
 import { useStackTargets } from "../../components/StackTargets";
 import { libraryTopItems } from "../../menus";
 import { session, useSession } from "../../session";
@@ -13,31 +12,6 @@ import { useAttendus } from "./attendus";
 import { DungeonBadge } from "./choix-cartes";
 import { estCoequipier, numeroEquipe } from "./equipes";
 import { act, cibleJoueur, hasPriority, sameSide, useDrop, type ZoneTarget } from "./utils";
-
-/** Commandants d'un joueur, pour son portrait : carte, et exemplaire visible s'il y en a un (zoom au survol). */
-function useCommandants(view: GameView, playerId: PlayerId): { data: CardData; vue?: VisibleCardView }[] {
-  useSyncExternalStore(commanderCards.subscribe, () => commanderCards.version);
-  const noms = useSession().lobby?.players.find((j) => j.id === playerId)?.deck?.commanders ?? [];
-  const visibles: { data: CardData; vue: VisibleCardView }[] = [];
-  for (const joueur of Object.values(view.players)) {
-    for (const zone of Object.values(joueur.zones)) {
-      for (const c of zone) {
-        if (c.hidden || !c.isCommander || c.ownerId !== playerId) continue;
-        const data = view.cardData[c.cardId];
-        if (data) visibles.push({ data, vue: c });
-      }
-    }
-  }
-  visibles.sort((a, b) => a.vue.instanceId.localeCompare(b.vue.instanceId));
-  // Commandant en main ou en bibliothèque : la vue ne le dit pas, le salon donne son nom.
-  if (visibles.length >= noms.length && visibles.length > 0) return visibles.slice(0, 2);
-  return noms.flatMap((nom) => {
-    const vu = visibles.find((v) => v.data.name === nom);
-    if (vu) return [vu];
-    const data = commanderCards.get(`1 ${nom}`);
-    return data ? [{ data }] : [];
-  });
-}
 
 function survolCarte(view: GameView, card: CardView | undefined) {
   if (!card || card.hidden || !view.cardData[card.cardId]) return {};

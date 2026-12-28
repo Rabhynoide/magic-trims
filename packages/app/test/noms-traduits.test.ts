@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Recap } from "../src/renderer/src/components/EndScreen";
+import { CarteDeLaPartie, raisonElimination } from "../src/renderer/src/components/EndScreen";
 import { localizeLogMessage } from "../src/renderer/src/cards";
 import { session } from "../src/renderer/src/session";
 
@@ -17,9 +17,8 @@ describe("noms de cartes traduits hors du journal", () => {
     expect(s.state.toasts.map((t) => t.text)).toEqual(["Pas assez de mana pour lancer Jeter : il manque {R}."]);
   });
   it("écran de fin : source de l'élimination et carte MVP", () => {
-    const recap = { eliminations: [{ player: "Bruno", by: "Alice", source: "Fling", reason: "points de vie" }], damage: [], mvp: { card: "Fling", player: "Alice", amount: 9 } };
-    const html = renderToStaticMarkup(createElement(Recap, { view, recap } as never));
-    expect(html).toContain("(Jeter)");
+    expect(raisonElimination(view as never, "points de vie", { by: "Alice", source: "Fling" })).toBe("éliminé par Alice (Jeter)");
+    const html = renderToStaticMarkup(createElement(CarteDeLaPartie, { view, mvp: { card: "Fling", amount: 9 }, qui: "Alice" } as never));
     expect(html).toContain("<strong>Jeter</strong>");
     expect(html).not.toContain("Fling");
   });
