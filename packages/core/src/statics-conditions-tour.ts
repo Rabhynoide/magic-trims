@@ -105,7 +105,7 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   // Arrow Volley Trap, Lethargy Trap, Pitfall Trap, Nemesis Trap, Slingbow Trap : les créatures qui attaquent en ce moment, tous les joueurs ensemble.
   if ((m = /^(?:(exactly|at least) )?(\w+) or more creatures are attacking$/i.exec(t)) && nombre(m[2]!) !== undefined) return { kind: "count", count: { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } }, min: nombre(m[2]!)! };
   if ((m = /^exactly (\w+) creatures? (?:is|are) attacking$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "count", count: { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } }, min: nombre(m[1]!)!, max: nombre(m[1]!)! };
-  if ((m = /^an? (white|blue|black|red|green) creature(?: with (flying))? is attacking$/i.exec(t))) return { kind: "count", count: { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true, colors: [COULEURS[m[1]!.toLowerCase()]!], ...(m[2] ? { withKeyword: { keywords: ["Flying"] } } : {}) } }, min: 1 };
+  if ((m = /^an? (white|blue|black|red|green) creature(?: with (flying))? is attacking$/i.exec(t))) return { kind: "count", count: { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true, colors: [COULEURS[m[1]!.toLowerCase()]!], ...(m[2] ? { withKeyword: { keywords: ["flying"] } } : {}) } }, min: 1 };
   // Land Grant : « you have no land cards in hand ».
   if ((m = /^you have no (\w+) cards in (?:your )?hand$/i.exec(t))) return { kind: "not", cond: { kind: "handHas", cardType: m[1]!.toLowerCase() } };
 
@@ -230,7 +230,7 @@ export function noteFait(g: GameState, fait: FaitDuTour): void {
   if (g.journalTour?.turn !== g.turn.number) g.journalTour = { turn: g.turn.number, faits: [] };
   const faits = g.journalTour.faits;
   const dernier = faits[faits.length - 1];
-  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.toutType === fait.toutType && (dernier.couleurs ?? []).join() === (fait.couleurs ?? []).join() && dernier.par === fait.par) {
+  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.toutType === fait.toutType && (dernier.couleurs ?? []).join() === (fait.couleurs ?? []).join() && dernier.par === fait.par && dernier.genre === fait.genre) {
     dernier.n = (dernier.n ?? 1) + 1;
     return;
   }
@@ -250,6 +250,8 @@ export function comptJournal(g: GameState, c: Journal, source: CardInstance): nu
     if (c.vers && f.vers !== c.vers) continue;
     if (c.filtre && !faitCorrespond(f, c.filtre)) continue;
     if (c.par && !adversaire(f.par)) continue;
+    if (c.genre && f.genre !== c.genre) continue;
+    if (c.source && f.id !== source.instanceId) continue;
     if (c.autre && f.id && f.id === source.instanceId) continue;
     total += f.n ?? 1;
   }

@@ -142,7 +142,7 @@ export function castRestriction(g: GameState, playerId: PlayerId, typeLine: stri
       for (const s of staticsOf(g, card)) {
         const name = g.cardData[card.cardId]?.name ?? "?";
         if (s.kind === "oneSpellPerTurn" && s.opponents && spellsThisTurn >= 1 && owner !== playerId && !areTeammates(g, owner, playerId)) return `${name} : un seul sort par tour.`;
-        if (s.kind === "opponentsCantCastOnYourTurn" && owner !== playerId && g.turn.activePlayerId === owner && !areTeammates(g, owner, playerId)) return `${name} : tu ne peux pas lancer de sort pendant le tour de ${g.players[owner]!.name}.`;
+        if (s.kind === "opponentsCantCastOnYourTurn" && (!s.when || staticConditionHolds(g, s.when, card)) && owner !== playerId && g.turn.activePlayerId === owner && !areTeammates(g, owner, playerId)) return `${name} : tu ne peux pas lancer de sort pendant le tour de ${g.players[owner]!.name}.`;
         if (s.kind === "oneNonartifactSpellPerTurn" && castNonartifact && !/\bartifact\b/i.test(type)) return `${name} : tu as déjà lancé un sort non-artefact ce tour.`;
       }
     }
@@ -192,14 +192,14 @@ export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
   const player = g.players[playerId]!;
   let n = 1;
   for (const id of player.zones.battlefield) {
-    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraLandPlays" && !s.everyone) n += s.count;
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraLandPlays" && !s.everyone && (!s.when || staticConditionHolds(g, s.when, g.cards[id]!))) n += s.count;
   }
   // My Tendrils Run Deep : une machination face visible (904.8).
   for (const c of commandObjectsOf(g, playerId)) for (const s of staticsOfOrEmblem(g, c)) if (s.kind === "extraLandPlays" && !s.everyone) n += s.count;
   // Rites of Flourishing : chaque joueur, quel que soit le contrôleur.
   for (const c of Object.values(g.cards)) {
     if (c.zone !== "battlefield") continue;
-    for (const s of staticsOf(g, c)) if (s.kind === "extraLandPlays" && s.everyone) n += s.count;
+    for (const s of staticsOf(g, c)) if (s.kind === "extraLandPlays" && s.everyone && (!s.when || staticConditionHolds(g, s.when, c))) n += s.count;
   }
   if (player.extraLands?.turn === g.turn.number) n += player.extraLands.count;
   return n;

@@ -18,7 +18,7 @@ export const CANT_ATTACK_YOU_ANY = 1_000_000;
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
  */
-export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; formeEnPlus?: (text: string) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean; /** Tsabo's Web : le permanent a une capacité activée qui n'est pas de mana. */ nonManaActivated?: (g: GameState, card: CardInstance) => boolean } = {};
+export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parseExtraCost?: (text: string) => AdditionalCost | null; parse?: (text: string) => PermanentFilter | null; formeEnPlus?: (text: string, libre?: boolean) => FormeEnPlus | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean; /** Tsabo's Web : le permanent a une capacité activée qui n'est pas de mana. */ nonManaActivated?: (g: GameState, card: CardInstance) => boolean } = {};
 
 export function installFilterHooks(hooks: typeof filterHooks): void {
   Object.assign(filterHooks, hooks);
@@ -136,6 +136,8 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
 export type StaticAbility =
   /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
   | { kind: "ascend" }
+  /** Storied (Le Hobbit) : « If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game. » */
+  | { kind: "storied" }
   /** Sigarda's Splendor : « As this enchantment enters, note your life total. » */
   | { kind: "noteLifeOnEnter" }
   /** « You have no maximum hand size. » */
@@ -238,7 +240,7 @@ export type StaticAbility =
   /** Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it » (614.1c, `others` : « Each other … »). */
   /** Shadow the Hedgehog : « Each spell you cast has split second if mana from an artifact was spent to cast it » (702.61a ; `origin` : la sorte de source dont le mana a payé le sort). */
   | { kind: "spellsHaveSplitSecond"; origin: ManaOrigin }
-  | { kind: "othersEnterWithCounters"; filter: PermFilter; counter: string; count: number; /** Gorma : « for each creature that died under your control this turn » : `count` fois ce décompte (pour le contrôleur de la source). */ per?: CountSpec; /** Kalain, Coin of Mastery : `count` fois le mana de cette sorte de source dépensé pour lancer le permanent qui arrive. */ originSpent?: ManaOrigin }
+  | { kind: "othersEnterWithCounters"; /** Vampire Socialite : « As long as an opponent lost life this turn, … ». */ when?: StaticCondition; filter: PermFilter; counter: string; count: number; /** Gorma : « for each creature that died under your control this turn » : `count` fois ce décompte (pour le contrôleur de la source). */ per?: CountSpec; /** Kalain, Coin of Mastery : `count` fois le mana de cette sorte de source dépensé pour lancer le permanent qui arrive. */ originSpent?: ManaOrigin }
   /** Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. » (901.8 / 614). */
   | { kind: "planeswalkLook"; count: number }
   /** Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. » (614.12, effet sans fin). */
@@ -326,6 +328,8 @@ export type StaticAbility =
    */
   | {
       kind: "costReduction";
+      /** The Ur-Dragon : vaut aussi depuis la zone de commandement ; « other » : jamais pour la source elle-même. */
+      eminence?: true;
       amount: number;
       colors: string[];
       types: string[];
@@ -409,7 +413,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; /** Runed Stalactite : « is every creature type ». */ everyCreatureType?: boolean; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; /** Tezzeret's Touch : types de carte ajoutés (« is a creature … in addition to its other types », couche 4). */ addCardTypes?: string[]; /** Stasis Field : « … and loses all other abilities » (couche 6, avant les capacités données). */ loseAll?: boolean; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean; /** Javelin of Lightning : « During your turn, equipped creature … » (tour du contrôleur de la source). */ yourTurn?: boolean; /** « as long as it's black », « … an enchantment ». */ color?: string; type?: string; /** Caduceus, Abzan Runemark : « as long as you … » : un état de la partie, vu du contrôleur de la source. */ cond?: StaticCondition; /** « Otherwise, … » : la condition niée. */ not?: boolean }; /** « This effect doesn't remove this Aura » (`self`) / « … doesn't remove Auras » (`auras`), 702.16n. */ keepsAttached?: "self" | "auras"; /** Starforged Sword : « … and loses flying » (couche 6). */ lose?: string[]; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] } & StatiqueEnPlus
+  | { kind: "attached"; /** Runed Stalactite : « is every creature type ». */ everyCreatureType?: boolean; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; /** Tezzeret's Touch : types de carte ajoutés (« is a creature … in addition to its other types », couche 4). */ addCardTypes?: string[]; /** Stasis Field : « … and loses all other abilities » (couche 6, avant les capacités données). */ loseAll?: boolean; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean; /** Javelin of Lightning : « During your turn, equipped creature … » (tour du contrôleur de la source). */ yourTurn?: boolean; /** « as long as it's black », « … an enchantment ». */ color?: string; type?: string; /** Caduceus, Abzan Runemark : « as long as you … » : un état de la partie, vu du contrôleur de la source. */ cond?: StaticCondition; /** « Otherwise, … » : la condition niée. */ not?: boolean; /** « as long as it's a Human or an Angel », « … untapped » (`statics-tant-que.ts`) : l'hôte, dans l'état des couches précédentes, correspond à l'un des filtres de chaque groupe. */ filtres?: { filtres: PermFilter[]; not?: true }[]; /** « as long as its controller controls another creature », « … two or more Equipment are attached to it » : une condition vue de l'hôte. */ condHote?: StaticCondition }; /** Rune of Might : « it has "Equipped creature gets +1/+1 …" » : l'effet va à la créature équipée par l'Équipement enchanté. */ viaEquipement?: true; /** « This effect doesn't remove this Aura » (`self`) / « … doesn't remove Auras » (`auras`), 702.16n. */ keepsAttached?: "self" | "auras"; /** Starforged Sword : « … and loses flying » (couche 6). */ lose?: string[]; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] } & StatiqueEnPlus
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -422,7 +426,7 @@ export type StaticAbility =
   | { kind: "unlockReduction"; amount: number }
   /** Fear of Sleep Paralysis : « Stun counters can't be removed from permanents your opponents control. » */
   | { kind: "countersLocked"; counter: string; whose: "opponents" | "you" | "all" }
-  | { kind: "conditionalSelf"; /** Snowmelt Stag, Doc Ock : « has base power and toughness 5/2 » (couche 7b). */ basePT?: { power: number; toughness: number }; /** Undercover Skrull : « is all creature types ». */ everyCreatureType?: boolean; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Seuil : « As long as there are seven or more cards in your graveyard, this creature has "When this creature enters, …" » : capacités données entre guillemets (couche 6). */ grantText?: string[]; /** Possessed Aven : « As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has … » (couche 5 : devient de cette couleur). */ colors?: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean; /** Skyknight Squire : « …, it has flying and is a Knight in addition to its other types » (couche 4 : types de créature en plus). */ addTypes?: string[]; /** « he's a 3/4 Ninja creature » (sans « in addition », 205.1a) : les types de carte et les sous-types sont remplacés (couche 4) ; les marqueurs restent. */ setTypes?: { types: string[]; subtypes: string[] } } & StatiqueEnPlus
+  | { kind: "conditionalSelf"; /** « as long as it's a Wall », « … modified » : la source, dans l'état des couches précédentes, correspond à l'un des filtres de chaque groupe. */ siSoi?: { filtres: PermFilter[]; not?: true }[]; /** Sardian Cliffstomper : « gets +X/+0, where X is … ». */ perCount?: CountSpec; /** Snowmelt Stag, Doc Ock : « has base power and toughness 5/2 » (couche 7b). */ basePT?: { power: number; toughness: number }; /** Undercover Skrull : « is all creature types ». */ everyCreatureType?: boolean; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Seuil : « As long as there are seven or more cards in your graveyard, this creature has "When this creature enters, …" » : capacités données entre guillemets (couche 6). */ grantText?: string[]; /** Possessed Aven : « As long as there are seven or more cards in your graveyard, this creature gets +1/+1, is black, and has … » (couche 5 : devient de cette couleur). */ colors?: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean; /** Skyknight Squire : « …, it has flying and is a Knight in addition to its other types » (couche 4 : types de créature en plus). */ addTypes?: string[]; /** « he's a 3/4 Ninja creature » (sans « in addition », 205.1a) : les types de carte et les sous-types sont remplacés (couche 4) ; les marqueurs restent. */ setTypes?: { types: string[]; subtypes: string[]; /** Goddric : « is a Dragon » : seuls les types de créature changent (205.1a). */ typesDeCreature?: true } } & StatiqueEnPlus
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /**
    * Modifie le coût des capacités activées (601.2f) : Heartstone « Activated abilities of creatures cost {1} less to activate », Suppression Field « … cost {2} more … unless they're mana abilities »,
@@ -438,7 +442,7 @@ export type StaticAbility =
    * « you may pay {0} rather than pay the equip cost of the first equip ability you activate » (`firstFree`, `yourTurnOnly`), Forge Anew « During your turn,
    * you may activate equip abilities any time you could cast an instant » (`instant`).
    */
-  | { kind: "equipCost"; reduce?: number; firstFree?: boolean; yourTurnOnly?: boolean; instant?: boolean }
+  | { kind: "equipCost"; when?: StaticCondition; reduce?: number; firstFree?: boolean; yourTurnOnly?: boolean; instant?: boolean }
   /** « Improvise » : les artefacts engagés paient {1} chacun en lançant ce sort. */
   | { kind: "improvise" }
   | { kind: "grantCrew"; filter: PermFilter; crew: number }
@@ -450,7 +454,7 @@ export type StaticAbility =
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; /** Hama Pashar : les capacités de salle des donjons de son contrôleur (309.4c). */ roomAbilities?: boolean; /** Roaming Throne : « another creature you control of the chosen type » (type choisi en arrivant, `chosenType`). */ chosenCreatureType?: boolean; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; /** Traveling Chocobo : « a land or Bird you control entering ». */ enteringYours?: boolean; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean; /** Felix Five-Boots : « a creature you control dealing combat damage to a player causes … to trigger ». */ combatDamageToPlayer?: boolean; /** Echoes of Eternity : la source est un sort incolore ou un autre permanent incolore de son contrôleur. */ colorlessSpellOrOther?: boolean; /** Teysa Karlov : « a creature dying causes a triggered ability of a permanent you control to trigger ». */ dying?: boolean; /** Isshin : « a creature attacking causes a triggered ability of a permanent you control to trigger » (n'importe quel attaquant ; déclarations d'attaque seulement). */ attacking?: boolean; /** Windcrag Siege : seulement si cette option a été choisie en arrivant (`chosenType`). */ onlyChosen?: string }
+  | { kind: "triggerDoubler"; /** Bifur : « As long as you have an enduring story, … ». */ when?: StaticCondition; /** Hama Pashar : les capacités de salle des donjons de son contrôleur (309.4c). */ roomAbilities?: boolean; /** Roaming Throne : « another creature you control of the chosen type » (type choisi en arrivant, `chosenType`). */ chosenCreatureType?: boolean; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; /** Traveling Chocobo : « a land or Bird you control entering ». */ enteringYours?: boolean; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean; /** Felix Five-Boots : « a creature you control dealing combat damage to a player causes … to trigger ». */ combatDamageToPlayer?: boolean; /** Echoes of Eternity : la source est un sort incolore ou un autre permanent incolore de son contrôleur. */ colorlessSpellOrOther?: boolean; /** Teysa Karlov : « a creature dying causes a triggered ability of a permanent you control to trigger ». */ dying?: boolean; /** Isshin : « a creature attacking causes a triggered ability of a permanent you control to trigger » (n'importe quel attaquant ; déclarations d'attaque seulement). */ attacking?: boolean; /** Windcrag Siege : seulement si cette option a été choisie en arrivant (`chosenType`). */ onlyChosen?: string }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
@@ -521,7 +525,7 @@ export type StaticAbility =
   | { kind: "entersInstead"; optional: boolean; pay: { discard: string } | { sacrifice: string; count?: number; untapped?: boolean } }
   /** Aesi, Azusa : « You may play an additional land on each of your turns. » */
   /** `everyone` : Rites of Flourishing, « Each player may play an additional land on each of their turns. » */
-  | { kind: "extraLandPlays"; count: number; everyone?: boolean }
+  | { kind: "extraLandPlays"; count: number; everyone?: boolean; /** Thranduil's Company : « As long as you control another Elf, … ». */ when?: StaticCondition }
   /**
    * « ~ doesn't untap during your untap step » (Traxos : `entersTapped`, « enters tapped and doesn't untap… ») ;
    * `attached` : « Enchanted creature doesn't untap during its controller's untap step » (Claustrophobia).
@@ -565,7 +569,7 @@ export type StaticAbility =
   | { kind: "combatTax"; on: "self" | "enchanted"; attack?: boolean; block?: boolean; amount: number; per?: "plusCounters" | "hand" }
   /** Voice of Victory : « Your opponents can't cast spells during your turn. » (le tour du contrôleur de la source). */
   /** Grand Abolisher : « During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments » (`abilitiesOf` : ces types de permanent, mana comprises). */
-  | { kind: "opponentsCantCastOnYourTurn"; abilitiesOf?: string[] }
+  | { kind: "opponentsCantCastOnYourTurn"; abilitiesOf?: string[]; /** Conqueror's Flail : « As long as ~ is attached to a creature, … ». */ when?: StaticCondition }
   /** Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. » */
   | { kind: "oneNonartifactSpellPerTurn" }
   /** Angelic Arbiter : « Each opponent who cast a spell this turn can't attack with creatures. » / « Each opponent who attacked with a creature this turn can't cast spells. » */
@@ -727,7 +731,9 @@ export type StaticAbility =
   /** Judoon Enforcers, Crawlspace : « No more than one (two) creature(s) can attack you each combat. » (le contrôleur, pas ses planeswalkers). */
   | { kind: "maxAttacksYou"; count: number }
   /** Idris : « ~ has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value » (couches 6 et 7c). */
-  | { kind: "imprintAbilities"; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
+  /** Cairn Wanderer, Rayami, Eater of Virtue, Escaped Shapeshifter : « As long as a … card with flying …, ~ has flying. The same is true for … » : les mots-clés imprimés de ces cartes (ceux, actuels, des créatures adverses). `hote` : donnés à la créature équipée. */
+  | { kind: "motsClesDe"; de: { zone: "exileAvecElle" | "cimetieres" | "exil" | "adversaires"; marqueur?: string }; motsCles: string[]; hote?: true }
+  | { kind: "imprintAbilities"; /** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées des cartes d'un cimetière ou du dessus de la bibliothèque. */ activees?: { zone: "cimetieres" | "tonCimetiere" | "dessus"; type?: string }; when?: StaticCondition; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
   /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */
   | { kind: "chooseNameTypeOnAttach" }
   /** 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Rubinia Soulsinger). */
@@ -1116,7 +1122,7 @@ export type ConditionTour =
    * « a permanent you controlled left the battlefield this turn » (`part`, `vers` : la zone d'arrivée), « a card left your graveyard » (`cimetiere`),
    * « you sacrificed a Food » (`sacrifie`), « you put a counter on a creature » (`marqueur`)… `autre` : « another » (pas la source).
    */
-  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
+  | { kind: "journal"; fait: FaitDuTour["k"]; filtre?: PermanentFilter; qui?: "you" | "opponent"; proprietaire?: "you"; vers?: Zone; autre?: true; /** Le genre du marqueur, ou le résultat du dé. */ genre?: string; /** « on ~ » : la source elle-même. */ source?: true; /** Summoning Trap, Cobra Trap : l'auteur du fait (le sort contré, le permanent détruit) est un adversaire. */ par?: "opponent"; min?: number; max?: number }
   /** « you've cast three or more instant and sorcery spells this turn », « you haven't cast a spell from your hand this turn », « an opponent cast a blue and/or black spell this turn ». */
   | { kind: "sortsLances"; qui: "you" | "opponent"; types?: string[]; deLaMain?: true; minMv?: number; couleurs?: string[]; min?: number; max?: number; /** Ertai's Scorn : « an opponent cast two or more spells » : un seul adversaire doit atteindre le seuil. */ parJoueur?: true }
   /** Land Grant : « you have no land cards in hand » (sous un `not`) : une carte de ce type dans la main du contrôleur. */
@@ -1136,6 +1142,35 @@ export type ConditionTour =
   /** « enchanted creature's power is 4 or greater », « enchanted permanent is tapped » : le permanent auquel la source est attachée. */
   | { kind: "hote"; filtre: PermanentFilter };
 
+/** Conditions de `statics-conditions-en-plus.ts` : état de la source ou d'un permanent, dessus de la bibliothèque, couleur la plus commune. */
+export type ConditionEnPlus =
+  /** Les Djinns d'Invasion : « green is the most common color among all permanents or is tied for most common ». */
+  | { kind: "couleurCommune"; color: string }
+  /** « the top card of your library is a creature card » (regardée par le jeu, sans être révélée : 401). */
+  | { kind: "dessus"; card: CardCount }
+  /** Keen-Eyed Curator : « four or more card types among cards exiled with ~ ». */
+  | { kind: "typesExiles"; min: number }
+  /** « you control a creature with three or more level counters on it » (`*` : des marqueurs de tous genres). */
+  | { kind: "avecMarqueurs"; filter: PermFilter; counter: string; min: number }
+  /** Oculus Whelp : « you control a transformed permanent ». */
+  | { kind: "transforme" }
+  /** Bride's Gown : « an Equipment named X is attached to a creature you control ». */
+  | { kind: "attacheA"; named: string }
+  /** « an opponent was dealt noncombat damage this turn ». */
+  | { kind: "blessuresHorsCombat" }
+  /** Deepway Navigator : « you attacked with three or more Merfolk this turn ». */
+  | { kind: "attaquantsDuTour"; subtype: string; min: number }
+  /** Kianne : « ~'s power is even » (zéro est pair). */
+  | { kind: "forceParite"; paire: boolean }
+  /** The Tarrasque : « it was cast ». */
+  | { kind: "lance" }
+  /** Ruric Thar : « they haven't dealt combat damage yet » (depuis son arrivée). */
+  | { kind: "sansBlessureDeCombat" }
+  /** Rampaging Cyclops : « two or more creatures are blocking it ». */
+  | { kind: "bloquee"; min: number }
+  /** Sting : « it's blocking or blocked by a Goblin or Orc ». */
+  | { kind: "faceA"; face: string[] };
+
 /**
  * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
  * `min` / `max` : bornes (incluses) du nombre compté ; `player` : « you have 30 or more life », « an opponent has no cards in hand »
@@ -1143,6 +1178,7 @@ export type ConditionTour =
  */
 export type StaticCondition =
   | ConditionTour
+  | ConditionEnPlus
   /** « you don't control another Dinosaur », « no Zombies are on the battlefield » : la condition niée. */
   | { kind: "not"; cond: StaticCondition }
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
@@ -1159,7 +1195,7 @@ export type StaticCondition =
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
   /** Spirit of Resistance : « you control a permanent of each color » (105.2 : les cinq couleurs parmi tes permanents). */
   | { kind: "controlsEachColor" }
-  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" }
+  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" | "enduringStory" }
   /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
   | { kind: "creatureDied" }
   /** Coven (Augur of Autumn) : « you control three or more creatures with different powers ». */

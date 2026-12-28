@@ -239,7 +239,7 @@ export function parseCartes(text: string): Extract<CountSpec, { kind: "cards" }>
 }
 
 /** Le genre de carte devant « cards » : « black creature », « instant and sorcery », « nonland », « permanent », « Dragon ». */
-function parseGenreCarte(text: string): CardCount | null {
+export function parseGenreCarte(text: string): CardCount | null {
   const t = text.trim();
   if (!t) return {};
   if (/^permanent$/i.test(t)) return { anyTypes: [...PERMANENT_TYPES] };
@@ -370,7 +370,7 @@ export function porteLeNom(g: GameState, card: CardInstance, named: string, sour
   return !!wanted && !card.faceDown && (current ?? nomDe(g, card)) === wanted;
 }
 
-function carteCorrespond(g: GameState, card: CardInstance, f: CardCount, source: CardInstance): boolean {
+export function carteCorrespond(g: GameState, card: CardInstance, f: CardCount, source: CardInstance): boolean {
   if (f.other && card.instanceId === source.instanceId) return false;
   const plain = Object.keys(f).every((k) => k === "other");
   if (plain) return true;

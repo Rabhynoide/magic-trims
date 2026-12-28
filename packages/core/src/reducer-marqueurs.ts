@@ -643,15 +643,31 @@ function ascendCheck(g: GameState): void {
  * avant « Then if you have the city's blessing »).
  */
 export function ascendCheckFor(g: GameState, p: PlayerState): void {
-  if (p.citysBlessing || p.hasConceded || p.zones.battlefield.length < 10) return;
+  if (p.hasConceded) return;
+  storiedCheckFor(g, p);
+  if (p.citysBlessing || p.zones.battlefield.length < 10) return;
   if (p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "ascend").some((s) => s.kind === "ascend"))) grantCitysBlessing(g, p);
 }
 
 
+/** Storied (Le Hobbit) : trois permanents ou plus qui sont chacun un artefact, un légendaire ou une saga ; la longue histoire reste acquise pour la partie. */
+function storiedCheckFor(g: GameState, p: PlayerState): void {
+  if (p.enduringStory || p.zones.battlefield.length < 3) return;
+  if (!p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "storied").length > 0)) return;
+  if (p.zones.battlefield.filter((id) => /\b(?:Artifact|Legendary|Saga)\b/.test(currentTypeLine(g, g.cards[id]!))).length < 3) return;
+  p.enduringStory = true;
+  log(g, null, `${p.name} a une histoire durable.`);
+}
+
+
 /** « If you're the monarch / have the initiative / have completed a dungeon / have the city's blessing » (724, 725, 309.7, 702.131). */
-export function hasDesignation(g: GameState, p: PlayerState, which: "monarch" | "initiative" | "completedDungeon" | "citysBlessing"): boolean {
+export function hasDesignation(g: GameState, p: PlayerState, which: "monarch" | "initiative" | "completedDungeon" | "citysBlessing" | "enduringStory"): boolean {
   if (which === "monarch") return g.monarch === p.id;
   if (which === "initiative") return g.initiative === p.id;
+  if (which === "enduringStory") {
+    ascendCheckFor(g, p);
+    return !!p.enduringStory;
+  }
   if (which === "citysBlessing") {
     ascendCheckFor(g, p);
     return !!p.citysBlessing;

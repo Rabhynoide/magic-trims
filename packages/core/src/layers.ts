@@ -1,5 +1,5 @@
 import { RE_CHANGELIN } from "./motifs-phrases.js";
-import { isActivePlayer } from "./modes.js";
+import { areTeammates, isActivePlayer } from "./modes.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 /**
  * Couches (règle 613) : les caractéristiques d'un permanent sont calculées par le moteur de couches générique
@@ -283,7 +283,7 @@ const KEYWORD_COUNTERS = new Set(["flying", "first strike", "double strike", "de
 
 /** Ces statiques jouent dans les couches 3 à 7 (une source qui en porte entre dans le monde). */
 function isLayerStatic(s: StaticAbility): boolean {
-  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump" || s.kind === "conditionalSelf" || s.kind === "imprintAbilities";
+  return s.kind === "anthem" || s.kind === "attached" || s.kind === "layered" || s.kind === "becomes" || s.kind === "monstrousKeywords" || s.kind === "ptEquals" || s.kind === "selfPump" || s.kind === "conditionalSelf" || s.kind === "imprintAbilities" || s.kind === "motsClesDe";
 }
 
 const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
@@ -340,6 +340,49 @@ function empruntees(g: GameState, src: CardInstance, loyaltyOfOthers: boolean): 
     lines.push(...mine);
   }
   return { lines, mv };
+}
+
+/** Necrotic Ooze, Trazyn, Skill Borrower : les capacités activées (602.1) des cartes d'un cimetière, ou de la carte du dessus de la bibliothèque. */
+function capacitesActiveesDe(g: GameState, src: CardInstance, de: { zone: "cimetieres" | "tonCimetiere" | "dessus"; type?: string }): string[] {
+  const own = g.cardData[src.cardId]?.name ?? "~";
+  const moi = g.players[src.controllerId]!;
+  const ids = de.zone === "dessus" ? moi.zones.library.slice(0, 1) : de.zone === "tonCimetiere" ? moi.zones.graveyard : g.turnOrder.flatMap((p) => g.players[p]!.zones.graveyard);
+  return ids.flatMap((id) => {
+    const data = g.cardData[g.cards[id]!.cardId];
+    if (!data) return [];
+    // 712.8a : hors du champ de bataille, une carte à deux faces n'a que les caractéristiques de sa face avant.
+    const face = data.faces?.[0];
+    if (de.type && !new RegExp(`\\b${de.type}\\b`, "i").test(face?.typeLine ?? data.typeLine)) return [];
+    // « Equip » et « Reconfigure » ne feraient rien sur une créature (301.5c).
+    return lignesDonnees({ ...data, name: face?.name ?? data.name, oracleText: face?.oracleText ?? data.oracleText }, own).filter((l) => !/^(?:[A-Z][A-Za-z' -]+ — )?(?:When|Whenever|At)\b/.test(l) && !/^(?:Equip|Reconfigure)\b/.test(l));
+  });
+}
+
+/** Les mots-clés imprimés d'une carte hors du champ de bataille (face avant), en minuscules. */
+function motsClesImprimes(data: CardData | undefined): string[] {
+  const texte = (data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "").replace(/\([^)]*\)/g, "");
+  return texte.split("\n").filter((l) => !/[.:"]/.test(l)).flatMap((l) => l.split(/[,;]\s*/)).map((k) => k.trim().toLowerCase()).filter(Boolean);
+}
+
+/** « The same is true for first strike, landwalk, protection… » : ceux de ces mots-clés que porte au moins une des cartes (ou des créatures adverses). */
+function motsClesDe(g: GameState, src: CardInstance, de: { zone: "exileAvecElle" | "cimetieres" | "exil" | "adversaires"; marqueur?: string }, motsCles: string[]): string[] {
+  const couleurs = ["white", "blue", "black", "red", "green"].map((c) => `protection from ${c}`);
+  const demande = (k: string) => motsCles.includes(k) || (motsCles.includes("landwalk") && /walk$/.test(k)) || (motsCles.includes("protection") && /^protection from /.test(k)) || (motsCles.includes("protection from any color") && couleurs.includes(k));
+  const portes = Object.values(g.cards).flatMap((c) => {
+    if (de.zone === "adversaires") {
+      if (c.zone !== "battlefield" || c.controllerId === src.controllerId || c.instanceId === src.instanceId || areTeammates(g, c.controllerId, src.controllerId)) return [];
+      if (!c.faceDown && g.cardData[c.cardId]?.name === g.cardData[src.cardId]?.name) return [];
+      const st = characteristicsBeforePT(g, c);
+      if (!st.types.includes("Creature")) return [];
+      return [...st.keywords, ...(st.noPrinted ? [] : motsClesImprimes(g.cardData[c.cardId]).filter((k) => !st.lost?.includes(k)))];
+    }
+    if (de.zone === "cimetieres" ? c.zone !== "graveyard" : c.zone !== "exile") return [];
+    if (c.isToken || c.faceDown) return [];
+    if (de.zone === "exileAvecElle" ? c.exiledWith !== src.instanceId : !/\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")) return [];
+    if (de.marqueur && !c.counters[de.marqueur]) return [];
+    return motsClesImprimes(g.cardData[c.cardId]);
+  });
+  return [...new Set(portes)].filter(demande);
 }
 
 /** Les capacités de loyauté (606.1) d'un planeswalker, son nom remplacé par « ~ ». */
@@ -428,6 +471,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     return !!st && !!real && filters.some((f) => matchesFilterState(g, real, st, f, src));
   };
   let readsKeywords = false;
+  /** « as long as it's a Human », « … untapped » (`siSoi`, `ifHost.filtres`) : l'objet, dans l'état laissé par les couches précédentes, correspond à l'un des filtres de chaque groupe. */
+  const etatOk = (w: ReadonlyMap<string, CardState>, id: string, groupes: { filtres: PermFilter[]; not?: true }[] | undefined, src: CardInstance): boolean => !groupes || groupes.every((e) => matchingOne(w, id, e.filtres, src) !== !!e.not);
+  const litObjet = (groupes: { filtres: PermFilter[] }[] | undefined) => !!groupes?.some((e) => e.filtres.some(litMotsCles));
   const notStripped = (id: string) => (w: ReadonlyMap<string, CardState>) => !(w.get(id)?.noPrinted ?? false);
 
   /** « … in addition to its other colors and types » : types de carte (couche 4) et couleurs (couche 5) d'un effet statique. */
@@ -457,16 +503,20 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       const id = `${src.instanceId}:${i}`;
       const group = id;
       if ((s.kind === "anthem" || s.kind === "layered") && s.filters.some(litMotsCles)) readsKeywords = true;
+      if ((s.kind === "conditionalSelf" && litObjet(s.siSoi)) || (s.kind === "attached" && litObjet(s.ifHost?.filtres))) readsKeywords = true;
       if (s.kind === "attached") {
         // L'hôte : le permanent évalué ou une autre source du monde (un seigneur enchanté, dont les capacités peuvent disparaître).
-        const host = src.attachedTo;
+        // Rune of Might : l'Aura est attachée à un Équipement, l'effet va à la créature équipée.
+        const support = s.viaEquipement && src.attachedTo ? g.cards[src.attachedTo] : undefined;
+        if (s.viaEquipement && (!support || /\bAura\b/.test(faceOfCard(g, support).parsedType.subtypes.join(" ")))) return;
+        const host = s.viaEquipement ? support!.attachedTo : src.attachedTo;
         if (!host || !inWorld.has(host)) return;
         const hostIds = [host];
         // Combat Research : seulement tant que l'hôte est légendaire (ou du sous-type demandé), dans l'état laissé par les couches précédentes.
         const hostOk = (w: ReadonlyMap<string, CardState>) => {
           const st = w.get(host);
           const c = s.ifHost;
-          if (!c) return true;
+          if (!c || s.viaEquipement) return true;
           const ok =
             !(c.supertype && !st?.supertypes.includes(c.supertype)) &&
             !(c.subtype && !st?.subtypes.includes(c.subtype) && !st?.changeling && !st?.allCreatureTypes) &&
@@ -474,6 +524,8 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             !(c.type && !st?.types.some((t) => t.toLowerCase() === c.type)) &&
             !(c.attacking && !g.combat?.attackers[host]) &&
             !(c.cond && !holds(c.cond, src)) &&
+            !(c.condHote && !holds(c.condHote, g.cards[host]!)) &&
+            etatOk(w, host, c.filtres, src) &&
             !(c.yourTurn && !isActivePlayer(g, src.controllerId));
           return c.not ? !ok : ok;
         };
@@ -498,7 +550,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         }
         if (s.basePT) {
           const { power, toughness } = s.basePT;
-          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, power, toughness }) });
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, power, toughness }) });
         }
         if (s.power !== 0 || s.toughness !== 0) {
           out.push({
@@ -517,7 +569,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       } else if (s.kind === "imprintAbilities") {
         // Idris : les capacités activées et déclenchées des cartes exilées avec elle, et +X/+X (valeur de mana).
         // Nicol Bolas, Dragon-God : les capacités de loyauté (606.1) des autres planeswalkers sur le champ de bataille.
-        const { lines, mv: x } = memoPartie(w, `imprint:${src.instanceId}:${i}`, () => empruntees(g, src, !!s.loyaltyOfOthers));
+        if (s.when && !holds(s.when, src)) return;
+        const { activees } = s;
+        const { lines, mv: x } = memoPartie(w, `imprint:${src.instanceId}:${i}`, () => (activees ? { lines: capacitesActiveesDe(g, src, activees), mv: 0 } : empruntees(g, src, !!s.loyaltyOfOthers)));
         if (lines.length > 0) out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: () => [src.instanceId], donne: [], apply: (o) => ({ ...o, abilities: [...o.abilities, ...lines.filter((t) => !o.abilities.includes(t))] }) });
         if (s.ptMv) {
           if (x > 0) out.push({ id: `${id}:pt`, group, layer: "7c", timestamp, exists, affects: () => [src.instanceId], apply: addPt(x, x) });
@@ -657,11 +711,11 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (src.instanceId === self) out.push({ id: `${id}:cda`, layer: "7a", timestamp, cda: true, exists, affects: () => target, apply: (o) => ({ ...o, ...(s.only === "toughness" ? {} : { power: count(s.count, src) }), ...(s.only === "power" && s.toughnessPlus === undefined ? {} : { toughness: count(s.count, src) + (s.toughnessPlus ?? 0) }) }) });
       } else if (s.kind === "conditionalSelf") {
         if (src.instanceId === self) {
-          const applies = () => (holds(s.condition, src) ? target : []);
+          const applies = (w: ReadonlyMap<string, CardState>) => (holds(s.condition, src) && etatOk(w, self, s.siSoi, src) ? target : []);
           if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...o.types.filter((t) => t !== "Creature"), ...(s.asLand && !o.types.includes("Land") ? ["Land"] : [])], subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
           if (s.setTypes) {
-            const { types, subtypes } = s.setTypes;
-            out.push({ id: `${id}:settypes`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...types, ...o.types.filter((t) => t === "Instant" || t === "Sorcery")], subtypes: [...subtypes] }) });
+            const { types, subtypes, typesDeCreature } = s.setTypes;
+            out.push({ id: `${id}:settypes`, layer: 4, timestamp, exists, affects: applies, apply: (o) => (typesDeCreature ? { ...o, subtypes: [...o.subtypes.filter((t) => !isCreatureSubtype(t)), ...subtypes], changeling: false, allCreatureTypes: false } : { ...o, types: [...types, ...o.types.filter((t) => t === "Instant" || t === "Sorcery")], subtypes: [...subtypes] }) });
           }
           enPlus(s, id, { timestamp, exists, affects: applies });
           if (s.addTypes && s.addTypes.length > 0) {
@@ -682,8 +736,16 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             const { power, toughness } = s.basePT;
             out.push({ id: `${id}:base`, layer: "7b", timestamp, exists, affects: applies, apply: (o) => ({ ...o, power, toughness }) });
           }
-          if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
+          if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: (o) => {
+              const n = s.perCount ? count(s.perCount, src) : 1;
+              return addPt(s.power * n, s.toughness * n)(o);
+            } });
         }
+      } else if (s.kind === "motsClesDe") {
+        const host = s.hote ? src.attachedTo : src.instanceId;
+        if (!host || !inWorld.has(host)) return;
+        const mots = motsClesDe(g, src, s.de, s.motsCles);
+        if (mots.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: () => [host], donne: mots, apply: addKeywords(mots) });
       } else if (s.kind === "selfPump") {
         if (src.instanceId === self) {
           out.push({

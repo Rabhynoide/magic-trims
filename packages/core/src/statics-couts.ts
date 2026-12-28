@@ -41,7 +41,7 @@ export function applyColoredReductions(cost: string, colored: ColoredReduction[]
 }
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; /** Force du sort de créature (Goreclaw). */ power?: number; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[]; /** Dream Chisel : sort de créature lancé face cachée. */ faceDown?: boolean }): { generic: number; colored: ColoredReduction[]; /** Hausse de mana coloré (les Leech) : à ajouter au coût avant les réductions (601.2f). */ extra: string; /** PV à payer en plus (Terror of the Peaks). */ life: number } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { /** La carte lancée (« other Dragon spells »). */ id?: CardInstance["instanceId"]; typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; /** Force du sort de créature (Goreclaw). */ power?: number; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[]; /** Dream Chisel : sort de créature lancé face cachée. */ faceDown?: boolean }): { generic: number; colored: ColoredReduction[]; /** Hausse de mana coloré (les Leech) : à ajouter au coût avant les réductions (601.2f). */ extra: string; /** PV à payer en plus (Terror of the Peaks). */ life: number } {
   let generic = 0;
   let extra = "";
   let life = 0;
@@ -50,10 +50,12 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   for (const pid of g.turnOrder) {
     // Because I Have Willed It : une machination face visible réduit aussi les coûts (904.8).
-    for (const source of [...g.players[pid]!.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, pid)]) {
-      for (const s of source.zone === "command" ? staticsOfOrEmblem(g, source).filter((x) => x.kind === "costReduction") : staticsOfKind(g, source, "costReduction")) {
+    const eminents = g.players[pid]!.zones.command.map((id) => g.cards[id]!).filter((c) => !!c && staticsOfData(g.cardData[c.cardId]).some((s) => s.kind === "costReduction" && s.eminence));
+    for (const source of [...g.players[pid]!.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, pid), ...eminents]) {
+      for (const s of source.zone === "command" ? staticsOfOrEmblem(g, source).filter((x) => x.kind === "costReduction" && (!eminents.includes(source) || x.eminence)) : staticsOfKind(g, source, "costReduction")) {
         if (s.kind !== "costReduction") continue;
         if (pid !== playerId && !s.everyone) continue;
+        if (s.eminence && spell.id === source.instanceId) continue;
         if (s.nthEachTurn) {
           const history = g.players[playerId]?.castHistory;
           const before = (history?.turn === g.turn.number ? history.spells : []).filter((r) => {

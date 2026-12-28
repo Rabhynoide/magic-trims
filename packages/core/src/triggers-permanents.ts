@@ -15,6 +15,7 @@ import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js"
 import { type TriggerCondition } from "./triggers-types.js";
 import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
 import { grantedTextsRead } from "./triggers-acces.js";
+import { parseTantQue } from "./statics-tant-que.js";
 import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
 
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
@@ -987,6 +988,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Windcrag Siege : le doubleur d'une option choisie en arrivant (« • Mardu — … ») ne compte que si cette option a été choisie.
     if (stat?.kind === "triggerDoubler" && chosenLines.has(line)) stat = { ...stat, onlyChosen: chosenLines.get(line)! };
     if (stat) result.statics.push(stat);
+    else {
+      // « … as long as … » coupé en sujet, prédicats et condition (`statics-tant-que.ts`), les capacités données lues.
+      const lus = parseTantQue(tilde, (x) => parseStaticLine(x));
+      if (lus?.every((s) => !("grantText" in s) || !s.grantText || grantedTextsRead(s.grantText, line, cardName))) result.statics.push(...lus);
+    }
   }
   for (const t of result.triggers) {
     const option = chosenLines.get(t.text);
