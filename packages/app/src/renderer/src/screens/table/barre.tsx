@@ -10,6 +10,7 @@ import { MusicSettings } from "../../components/MusicSettings";
 import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
+import { BoutonRevanche } from "../../components/EndScreen";
 import { questionAbandon, questionQuitterPartie } from "../../sortie";
 import { act, hasPriority, sameSide } from "./utils";
 import { ManualManaToggle } from "./panneaux";
@@ -339,6 +340,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
     return (
       <div className="toolbar" data-testid="barre-fin">
         <span className="spacer" />
+        <BoutonRevanche testid="revanche-barre" />
         <QuitButton finie />
       </div>
     );

@@ -1,3 +1,4 @@
+import { messageErreur } from "./campagne/useCampagne";
 import { texteErreur } from "./erreurs";
 import { useCallback, useEffect, useState } from "react";
 import type { CarteCollection } from "@magic-trims/core";
@@ -68,15 +69,15 @@ export function useCampagneDecks(actif = true): CampagneDecks {
     void (async () => {
       let [infos, cartes] = await Promise.all([api.campagneListDecks(conn), api.campagneCollection(conn)]);
       if (!live) return;
-      if (!infos.ok || !cartes.ok) return setError(!infos.ok ? infos.error : !cartes.ok ? cartes.error : null);
+      if (!infos.ok || !cartes.ok) return setError(!infos.ok ? messageErreur(infos) : !cartes.ok ? messageErreur(cartes) : null);
       const depart = await creerDeckDepart(conn, infos.value).catch((err: unknown) => ({ cree: false, erreur: texteErreur(err) }));
       if (depart.cree) infos = await api.campagneListDecks(conn);
       if (!live) return;
-      if (!infos.ok) return setError(infos.error);
+      if (!infos.ok) return setError(messageErreur(infos));
       const list = await Promise.all(infos.value.filter((d) => !d.deleted).map((d) => api.campagneGetDeck(conn, d.id)));
       if (!live) return;
       const failed = list.find((r) => !r.ok);
-      if (failed && !failed.ok) return setError(failed.error);
+      if (failed && !failed.ok) return setError(messageErreur(failed));
       // Deck de départ impossible à préparer : les autres decks restent utilisables, l'erreur est affichée.
       setAvertissement(depart.erreur ? `Ton deck de départ n'a pas pu être préparé : ${depart.erreur}` : null);
       setError(null);
@@ -112,7 +113,7 @@ export function useCampagneDecks(actif = true): CampagneDecks {
     const api = window.magic?.central;
     if (!conn || !api) return "Connexion au serveur du groupe impossible.";
     const r = await api.campagneDeleteDeck(conn, deck.id, Date.now());
-    if (!r.ok) return r.error;
+    if (!r.ok) return messageErreur(r);
     setDecks((old) => (old ? old.filter((d) => d.id !== deck.id) : old));
     return null;
   }, []);

@@ -3092,12 +3092,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
   gap: 8px;
   justify-content: center;
 }
-.rematch-floating {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 55;
-}
 .end-recap {
   margin-top: 0.75rem;
   text-align: left;

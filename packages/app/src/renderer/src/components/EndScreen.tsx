@@ -14,26 +14,7 @@ export function EndScreen(props: { view: GameView }) {
   useEffect(() => setClosed(false), [view.id, winners === null]);
   const { lobby, playerId, campaignGains } = useSession();
   if (!winners) return null;
-  // Revanche : même salon, mêmes joueurs, mêmes decks ; la partie repart quand tous les joueurs humains l'ont demandée.
-  const asked = lobby?.rematch ?? [];
-  const waiting = lobby ? lobby.players.filter((p) => !p.isBot && !asked.includes(p.id)) : [];
-  const iAsked = playerId !== null && asked.includes(playerId);
-  const rematchLabel = iAsked ? `Revanche demandée (en attente ${de(waiting.map((p) => p.name).join(", "))})` : asked.length > 0 ? "Accepter la revanche" : "Revanche";
-  const rematchButton = !view.spectator && (
-    <button
-      className="primary"
-      data-testid="revanche"
-      data-demandee={iAsked ? "oui" : "non"}
-      disabled={iAsked}
-      onClick={(e) => {
-        e.stopPropagation();
-        session.rematch();
-      }}
-    >
-      {rematchLabel}
-    </button>
-  );
-  if (closed) return rematchButton ? <div className="rematch-floating">{rematchButton}</div> : null;
+  if (closed) return null;
   const mine = winners.includes(view.viewerId);
   // Spectateur : ni victoire ni défaite, seulement le résultat de la partie.
   const result = winners.length === 0 ? "draw" : mine ? "victory" : view.spectator ? "neutral" : "defeat";
@@ -50,8 +31,8 @@ export function EndScreen(props: { view: GameView }) {
         {lobby?.config.campagne && !view.spectator && <Gains gains={campaignGains?.gameId === view.id ? campaignGains.gains : null} playerId={playerId} />}
         {view.recap && <Recap view={view} recap={view.recap} />}
         <div className="end-actions">
-          {rematchButton}
-          <button className={rematchButton ? "" : "primary"} onClick={() => setClosed(true)}>
+          {!view.spectator && <BoutonRevanche testid="revanche" />}
+          <button className={view.spectator ? "primary" : ""} onClick={() => setClosed(true)}>
             Fermer
           </button>
         </div>
@@ -119,5 +100,29 @@ export function Recap({ view, recap }: { view: GameView; recap: GameRecap }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** « Revanche » : sur l'écran de fin, puis au-dessus de « Quitter » une fois cet écran fermé (`barre.tsx`). */
+export function BoutonRevanche(props: { testid: string }) {
+  const { lobby, playerId } = useSession();
+  // Revanche : même salon, mêmes joueurs, mêmes decks ; la partie repart quand tous les joueurs humains l'ont demandée.
+  const asked = lobby?.rematch ?? [];
+  const waiting = lobby ? lobby.players.filter((p) => !p.isBot && !asked.includes(p.id)) : [];
+  const iAsked = playerId !== null && asked.includes(playerId);
+  const rematchLabel = iAsked ? `Revanche demandée (en attente ${de(waiting.map((p) => p.name).join(", "))})` : asked.length > 0 ? "Accepter la revanche" : "Revanche";
+  return (
+    <button
+      className="primary"
+      data-testid={props.testid}
+      data-demandee={iAsked ? "oui" : "non"}
+      disabled={iAsked}
+      onClick={(e) => {
+        e.stopPropagation();
+        session.rematch();
+      }}
+    >
+      {rematchLabel}
+    </button>
   );
 }
