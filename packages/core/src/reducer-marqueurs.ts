@@ -614,6 +614,12 @@ export function copiable(g: GameState, card: CardInstance): { dataId: string; fa
   // 709.5 : les deux moitiés d'une Salle sont copiables, pas ses portes déverrouillées.
   const salle = g.cardData[card.cardId]?.salle;
   if (salle) return { dataId: salle, faceIndex: 0 };
+  // 202.3c, 712.8g : la copie d'un permanent assemblé (Brisela) a une valeur de mana de 0.
+  if (card.cardId.startsWith("meld:")) {
+    const dataId = `copie-${card.cardId}`;
+    g.cardData[dataId] ??= { ...g.cardData[card.cardId]!, id: dataId, manaValue: 0 };
+    return { dataId, faceIndex: 0 };
+  }
   return { dataId: card.cardId.replace(/#niveau:\d+$/, ""), faceIndex: card.faceIndex };
 }
 

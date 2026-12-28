@@ -3,7 +3,7 @@
  * Sert au benchmark de recherche de bugs (`scripts/bots/benchmark.mts`, `simulation.ts`) ; le moteur ne l'appelle pas
  * en jeu normal. Chaque message commence par une famille stable (avant « : ») pour regrouper les cas.
  */
-import { PLAYER_ZONES, type CardInstanceId, type GameState } from "./types.js";
+import { PLAYER_ZONES, type CardInstance, type CardInstanceId, type GameState } from "./types.js";
 
 const label = (g: GameState, id: CardInstanceId): string => {
   const c = g.cards[id];
@@ -85,10 +85,23 @@ export function baseDataId(id: string): string {
   return sansNiveau.replace(/^salle:(.+):[01]{2}$/, "$1");
 }
 
+/**
+ * Les vraies cartes que représente un objet : une seule en général, plusieurs pour un permanent fusionné (712.4a, 730.2) ou muté,
+ * dont les autres cartes n'ont pas d'objet à elles. Sans les jetons ; une copie compte pour sa vraie carte (`copyBaseId`).
+ */
+export function cartesRepresentees(c: CardInstance): { cardId: string; ownerId: string; isCommander: boolean }[] {
+  if (c.merged) return c.merged.filter((m) => !m.isToken).map((m) => ({ cardId: baseDataId(m.self && c.copyBaseId && !/^(?:mut|meld):/.test(c.copyBaseId) ? c.copyBaseId : m.cardId), ownerId: m.ownerId, isCommander: m.isCommander }));
+  if (c.isToken) return [];
+  return [{ cardId: baseDataId(c.copyBaseId ?? c.originalCardId ?? c.cardId), ownerId: c.ownerId, isCommander: c.isCommander }];
+}
+
 function countDeckCards(g: GameState, dataIds: string[]): Record<string, number> {
   const known = new Set(dataIds);
   const counts: Record<string, number> = {};
-  for (const c of Object.values(g.cards)) if (!c.isToken && !c.ability && known.has(baseDataId(c.copyBaseId ?? c.cardId))) counts[c.ownerId] = (counts[c.ownerId] ?? 0) + 1;
+  for (const c of Object.values(g.cards)) {
+    if (c.ability) continue;
+    for (const k of cartesRepresentees(c)) if (known.has(k.cardId)) counts[k.ownerId] = (counts[k.ownerId] ?? 0) + 1;
+  }
   return counts;
 }
 

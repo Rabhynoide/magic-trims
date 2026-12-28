@@ -119,7 +119,7 @@ export function renameInstance(g: GameState, oldId: CardInstanceId, updateZone =
 }
 
 
-function renameKey(record: Record<string, number>, oldKey: string, newKey: string): void {
+export function renameKey(record: Record<string, number>, oldKey: string, newKey: string): void {
   if (oldKey in record) {
     record[newKey] = record[oldKey]!;
     delete record[oldKey];
