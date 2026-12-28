@@ -237,6 +237,7 @@ export const ZONE_TITLES: Partial<Record<Zone, string>> = {
   hand: "Main",
   graveyard: "Cimetière",
   exile: "Exil",
+  command: "Zone de commandement",
   phasedOut: "Hors phase (traités comme s'ils n'existaient pas ; ils reviennent avant le dégagement de leur contrôleur)",
   library: "Cartes connues de la bibliothèque (dessus en premier)",
 };

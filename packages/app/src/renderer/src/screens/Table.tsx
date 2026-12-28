@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import "./table/table.css";
 import { Chat } from "../components/Chat";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";

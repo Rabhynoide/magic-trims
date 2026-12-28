@@ -195,7 +195,6 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
     expect(decks.filter((d) => !d.deleted).map((d) => d.name)).toEqual([nom]);
 
     // Blessures de commandant : affichées, jamais modifiables d'un clic (un adversaire pouvait en recevoir 21).
-    await expect(page.getByTestId("blessures-commandant").first()).toBeVisible();
     await expect(page.getByTestId("blessures-commandant").getByRole("button")).toHaveCount(0);
     // Coupure du serveur : un seul bandeau tant qu'elle dure, puis la partie reprend sans rien faire.
     await serveur.close();
@@ -309,8 +308,8 @@ test("table en ligne à trois : joueur déconnecté signalé, vote, abandon, pui
   await mkdir(CAPTURES, { recursive: true });
   const { page, joueurs, asseoir, fermer } = await tableEnLigne(["Bruno", "Chloé"]);
   try {
-    // Même commandant partout : le nom du joueur les distingue.
-    await expect(page.getByTestId("blessures-commandant").filter({ hasText: "(Bruno)" }).first()).toBeVisible();
+    // Aucune blessure de commandant reçue : pas de pastille.
+    await expect(page.getByTestId("blessures-commandant")).toHaveCount(0);
     await expect(page.getByTestId("joueur-deconnecte")).toHaveCount(0);
     // Sans chrono : la table dit qui elle attend après deux secondes, sauf à ce joueur lui-même.
     const aQui = (await page.getByTestId("turn-band").textContent())!;
