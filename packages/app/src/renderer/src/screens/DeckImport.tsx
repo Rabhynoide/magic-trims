@@ -1,6 +1,8 @@
 import { texteErreur } from "../erreurs";
 import { useState } from "react";
 import { Modal } from "../components/Modal";
+import { useLocalized } from "../components/builder/common";
+import { traduireNoms } from "../localization";
 import { session } from "../session";
 import { storage, type SavedDeck } from "../storage";
 import type { DeckImportResult } from "../../../shared/api";
@@ -50,6 +52,7 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
     props.onSaved(deck);
   };
 
+  useLocalized();
   const count = result ? result.deck.commanders.length + result.deck.cards.reduce((n, c) => n + c.quantity, 0) : 0;
 
   return (
@@ -101,7 +104,7 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
           )}
           {result.issues.map((i) => (
             <div key={i.message} className={`issue issue-${i.level}`}>
-              {i.message}
+              {traduireNoms(result.deck, i.message)}
             </div>
           ))}
           {result.issues.length === 0 && result.unresolved.length === 0 && (

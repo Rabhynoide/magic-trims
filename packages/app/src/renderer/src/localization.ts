@@ -301,3 +301,19 @@ function deckCards(deck: ResolvedDeck): CardData[] {
 }
 
 export const localizer = new Localizer();
+
+/**
+ * Message sur un deck (cartes manquantes, légalité) dont les noms de cartes, anglais dans les données, sont remplacés
+ * par ceux de la langue du joueur.
+ */
+export function traduireNoms(deck: Pick<ResolvedDeck, "commanders" | "cards">, texte: string): string {
+  const noms = new Map<string, string>();
+  for (const c of [...deck.commanders, ...deck.cards.map((e) => e.card)]) {
+    const traduit = !noms.has(c.name) && texte.includes(c.name) ? localizer.card(c).localized?.name : undefined;
+    if (traduit) noms.set(c.name, traduit);
+  }
+  if (noms.size === 0) return texte;
+  // Le plus long d'abord : un nom peut en contenir un autre.
+  const motifs = [...noms.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return texte.replace(new RegExp(`(?<!\\p{L})(?:${motifs.join("|")})(?!\\p{L})`, "gu"), (n) => noms.get(n)!);
+}

@@ -25,7 +25,7 @@ import {
 import { drawBotDeck, drawDecksFor, randomCandidates, type RandomCandidate } from "../random-table";
 import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
-import { localizer } from "../localization";
+import { localizer, traduireNoms } from "../localization";
 import { deckComplet, trancheDuDeck } from "../deck-analyse";
 import { session, useSession } from "../session";
 import { DECKS_CHANGED, DECKS_SYNCED, storage, type SavedDeck } from "../storage";
@@ -141,7 +141,7 @@ export function Lobby() {
     if (!deck) return;
     const manquantes = owned ? cartesAbsentes(deck.deck, owned) : [];
     if (manquantes.length > 0) {
-      session.toast(`Deck non jouable : ${manquantes.length} carte${manquantes.length > 1 ? "s" : ""} pas encore dans ta collection (${manquantes.slice(0, 5).join(", ")}${manquantes.length > 5 ? "…" : ""}).`);
+      session.toast(`Deck non jouable : ${manquantes.length} carte${manquantes.length > 1 ? "s" : ""} pas encore dans ta collection (${traduireNoms(deck.deck, manquantes.slice(0, 5).join(", "))}${manquantes.length > 5 ? "…" : ""}).`);
       return;
     }
     if (!deckComplet(deck.deck)) {
