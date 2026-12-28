@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- « Nouvelle partie » dit d'écrire ton nom quand il manque, et l'aide de « Importer un deck » tient en trois lignes, une par site (PR 1094)
+- 69 cartes de plus sont gérées, surtout des copies de sorts et de capacités : Zada, Hive Mind, Thousand-Year Storm, Twinning Staff, Precursor Golem, Ivy, Zevlor, Verrak, Gogo… (PR 1093)
+- Un sort contrecarré avant qu'une capacité ne le copie est copié quand même, comme le veulent les règles. (PR 1093)
 - Sans Internet, l'import d'un deck, l'éditeur, les préconstruits et la boutique disent « vérifie ta connexion à Internet » au lieu d'une erreur technique en anglais (PR 1090)
 - Page Decks : dans une petite fenêtre, les trois onglets restent sur une ligne et laissent plus de place aux vignettes (PR 1085)
 - Accueil : quand le serveur du groupe tombe, la tuile « Table en ligne » le dit, la connexion revient toute seule, et une partie contre des bots se lance avec le nom du compte (PR 1081)
