@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Les interdictions « ne peut pas » sont maintenant gérées : un seul sort par tour, sorts, terrains ou capacités interdits, gain de points de vie impossible, cartes qu'on ne peut pas cibler ou contrecarrer, dégagement limité dont tu choisis les permanents : 99 cartes de plus, 26 219 au total (PR 1115)
 - Effets « à moins que » : on te demande si tu veux payer (mana, points de vie, défausse, sacrifice…) au bon moment, avec le choix quand il y a plusieurs façons de payer, et « à moins qu'un joueur paie » fait le tour de la table. Attaquer ou bloquer peut aussi demander un sacrifice ou un paiement (Exalted Dragon, Flooded Woodlands, Hipparion). 133 cartes de plus (26 120 cartes gérées). (PR 1114)
 - Regroupement (banding) : attaquer en bande, bloquer une créature bloque toute la bande, et le bon joueur répartit les blessures. 25 cartes de plus (25 987 cartes gérées). (PR 1113)
 - Mots-clés gérés en plus : montée de niveau (Student of Warfare), tribut, hantise, pourfendre, recouvrement, ondulation, tempête funèbre, épique, amplification, déphasage, increment, grandeur, firebending X. 123 cartes de plus (25 962 cartes gérées). (PR 1112)
