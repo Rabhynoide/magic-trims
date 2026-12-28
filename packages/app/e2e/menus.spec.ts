@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1340,4 +1340,13 @@ test("choix d'une cible : on clique le portrait du joueur (le sien compris), seu
   await page.getByRole("button", { name: "Te cibler" }).click();
   await expect(portraits.first()).not.toHaveClass(/cible-/);
   await expect(page.locator(".center-stack-effect")).toContainText("Cible : Alice");
+});
+
+test("s'aventurer : un clic sur une salle choisit le donjon entier (#1153)", async () => {
+  appli = await lancer(choixDonjon());
+  const { page } = appli;
+  const salle = page.getByRole("dialog").getByText("Cave Entrance", { exact: true });
+  await salle.click();
+  await expect(page.getByTestId("touche-1")).toContainText("Lost Mine of Phandelver");
+  await expect(page.getByTestId("touche-1")).toBeEnabled();
 });
