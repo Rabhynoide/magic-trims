@@ -8,7 +8,7 @@ import { dataImage, localizeLogMessage } from "../cards";
 import { commanderCards } from "../commander-cards";
 import { bilanDeFin, useBilanFerme } from "../end-screen-store";
 import { localizer } from "../localization";
-import { useCommandants } from "../screens/table/bandeau";
+import { useCommandants } from "../screens/table/commandants";
 import { numeroEquipe } from "../screens/table/equipes";
 import { session, useSession } from "../session";
 import { useEchap } from "./useEchap";
@@ -106,8 +106,7 @@ function Bilan({ view, campagne }: { view: GameView; campagne: boolean }) {
     const reason = view.outcome.eliminated[id];
     if (!reason) return equipe.replace(" · ", "");
     const e = recap?.eliminations.find((x) => x.player === view.players[id]!.name);
-    if (e?.by) return `${equipe}éliminé par ${nom(e.by)} (${localizeLogMessage(view, e.source ?? "")})`;
-    return `${equipe}${reason === "abandon" ? "a abandonné" : `éliminé : ${reason}`}`;
+    return equipe + raisonElimination(view, reason, e?.by ? { by: nom(e.by), source: e.source } : undefined);
   };
   return (
     <div className="fin-detail">
@@ -148,6 +147,12 @@ function Bilan({ view, campagne }: { view: GameView; campagne: boolean }) {
   );
 }
 
+/** « éliminé par X (carte) » quand l'auteur est connu, sinon la raison ; la carte suit la langue choisie. */
+export function raisonElimination(view: GameView, reason: string, auteur?: { by: string; source?: string | undefined }): string {
+  if (auteur) return `éliminé par ${auteur.by} (${localizeLogMessage(view, auteur.source ?? "")})`;
+  return reason === "abandon" ? "a abandonné" : `éliminé : ${reason}`;
+}
+
 function Ligne(props: { view: GameView; playerId: PlayerId; nom: string; sort: string; gagne: boolean; mort: boolean; blessures: number; part: number }) {
   const [premier] = useCommandants(props.view, props.playerId);
   const art = illustration(premier?.data);
@@ -166,12 +171,15 @@ function Ligne(props: { view: GameView; playerId: PlayerId; nom: string; sort: s
 }
 
 /** Carte qui a infligé le plus de blessures ; son image seulement si on la trouve (un jeton n'en a pas). */
-function CarteDeLaPartie({ view, mvp, qui }: { view: GameView; mvp: { card: string; amount: number }; qui: string }) {
-  useSyncExternalStore(commanderCards.subscribe, () => commanderCards.version);
+export function CarteDeLaPartie({ view, mvp, qui }: { view: GameView; mvp: { card: string; amount: number }; qui: string }) {
+  const version = () => commanderCards.version;
+  useSyncExternalStore(commanderCards.subscribe, version, version);
   const vue: CardData | undefined = Object.values(view.cardData).find((d) => d.name === mvp.card || d.faces?.some((f) => f.name === mvp.card));
   // Partie finie, la carte n'est plus forcément visible : on la cherche par son nom (elle a blessé au vu de tous).
-  const data = vue ?? commanderCards.get(`1 ${mvp.card}`);
-  const image = data ? dataImage(localizer.card(data)) : null;
+  // (La vue est déjà traduite ; la carte cherchée par son nom ne l'est pas.)
+  const trouvee = vue ? undefined : commanderCards.get(`1 ${mvp.card}`);
+  const data = vue ?? (trouvee && localizer.card(trouvee));
+  const image = data ? dataImage(data) : null;
   const nom = localizeLogMessage(view, mvp.card);
   return (
     <div className="fin-mvp" data-testid="recap-mvp">
