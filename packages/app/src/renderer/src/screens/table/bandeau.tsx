@@ -12,7 +12,7 @@ import { ui, useUi } from "../../ui-store";
 import { useAttendus } from "./attendus";
 import { DungeonBadge } from "./choix-cartes";
 import { estCoequipier, numeroEquipe } from "./equipes";
-import { act, hasPriority, sameSide, useDrop, type ZoneTarget } from "./utils";
+import { act, cibleJoueur, hasPriority, sameSide, useDrop, type ZoneTarget } from "./utils";
 
 /** Commandants d'un joueur, pour son portrait : carte, et exemplaire visible s'il y en a un (zoom au survol). */
 function useCommandants(view: GameView, playerId: PlayerId): { data: CardData; vue?: VisibleCardView }[] {
@@ -48,20 +48,40 @@ function survolCarte(view: GameView, card: CardView | undefined) {
 }
 
 /** Portrait : illustration du ou des commandants, points de vie dessous. */
-function Portrait(props: { view: GameView; playerId: PlayerId }) {
+function Portrait(props: { view: GameView; playerId: PlayerId; cible: ReturnType<typeof cibleJoueur> }) {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const commandants = useCommandants(view, playerId);
+  const ciblable = props.cible === "ciblable";
+  const libelle = playerId === view.viewerId ? "Te cibler" : `Cibler ${p.name}`;
   return (
-    <span className="portrait">
+    <span
+      className={`portrait ${props.cible ? `cible-${props.cible}` : ""}`}
+      data-testid="portrait"
+      // Cible légale : le portrait devient le bouton (souris et clavier) ; le clic remonte au bandeau, qui choisit ce joueur.
+      {...(ciblable
+        ? {
+            role: "button",
+            tabIndex: 0,
+            "aria-label": libelle,
+            onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.currentTarget.click();
+            },
+          }
+        : {})}
+    >
       {commandants.map((c, i) => {
         const art = illustration(c.data);
-        return art ? <img key={i} src={art} alt={c.vue ? cardName(view, c.vue) : c.data.name} draggable={false} {...survolCarte(view, c.vue)} /> : null;
+        return art ? <img key={i} src={art} alt={c.vue ? cardName(view, c.vue) : c.data.name} draggable={false} {...(ciblable ? {} : survolCarte(view, c.vue))} /> : null;
       })}
       <span className="portrait-pv" title={`${p.life} points de vie`} data-testid="pv">
         {p.life}
         <small>PV</small>
       </span>
+      {ciblable && <span className="portrait-viser" aria-hidden="true">{libelle}</span>}
+      {props.cible === "choisi" && <span className="portrait-choisi" title="Cible choisie">✓</span>}
     </span>
   );
 }
@@ -199,7 +219,8 @@ export function Bandeau(props: { view: GameView; playerId: PlayerId; compact: bo
   const signaledBy = useSignaledBy("player", playerId);
   // Le salon reste tenu à jour pendant la partie : c'est lui qui dit qui a perdu la connexion.
   const absent = useSession().lobby?.players.some((j) => j.id === playerId && !j.isBot && !j.connected) ?? false;
-  const playerTarget = targeting?.specs[targeting.index]?.player && !p.hasConceded;
+  const cible = cibleJoueur(view, targeting, playerId);
+  const playerTarget = cible === "ciblable";
   const sonTour = !eliminated && sameSide(view, view.turn.activePlayerId, playerId);
   const attaquants = attaquantsDe(view, playerId);
 
@@ -216,21 +237,10 @@ export function Bandeau(props: { view: GameView; playerId: PlayerId; compact: bo
         session.signal({ kind: "player", id: playerId });
       }}
     >
-      <Portrait view={view} playerId={playerId} />
+      <Portrait view={view} playerId={playerId} cible={cible} />
       <div className="bandeau-milieu">
         <div className="bandeau-titre">
           <strong className="player-name">{p.name}</strong>
-          {playerTarget && (
-            <button
-              className="primary small"
-              onClick={(e) => {
-                e.stopPropagation();
-                ui.pickTarget({ kind: "player", id: playerId });
-              }}
-            >
-              Cibler
-            </button>
-          )}
           {attaquants > 0 && <span className="etat etat-attaque">Attaqué : {attaquants}</span>}
           {!isMe && sonTour && <span className="etat etat-tour">Son tour</span>}
           {priority && <span className="badge badge-priority">priorité</span>}
@@ -257,7 +267,7 @@ export function Bandeau(props: { view: GameView; playerId: PlayerId; compact: bo
             </span>
           )}
           <ManaPoolView view={view} playerId={playerId} />
-          {!isMe && !eliminated && !view.outcome.eliminated[view.viewerId] && !view.spectator && !view.outcome.winners && (
+          {!targeting && !isMe && !eliminated && !view.outcome.eliminated[view.viewerId] && !view.spectator && !view.outcome.winners && (
             <button
               className="link small aider"
               title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
