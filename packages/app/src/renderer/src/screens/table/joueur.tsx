@@ -1,7 +1,7 @@
 import { Bandeau, attaquantsDe } from "./bandeau";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
-import { playableIds, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
+import { playableIds, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { battlefieldRow, cardImage, cardName } from "../../cards";
 import { libraryTopItems } from "../../menus";
@@ -10,7 +10,7 @@ import { sleeveCss } from "../../sleeves";
 import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
 import { type CombatUi } from "./combat";
-import { largeurCartesAdversaire } from "./taille-cartes";
+import { tailleVignettes } from "./taille-cartes";
 import { groupIdentical, type PermanentGroup } from "./piles";
 
 /**
@@ -100,23 +100,20 @@ export function PlayerArea(props: {
   const otherGroups = pileOf(others);
   const landGroups = pileOf(lands);
 
-  // Taille des cartes : la plus grande qui laisse chaque rangée tenir sur une ligne (demande du user).
+  // Taille des vignettes : les plus grandes qui laissent chaque rangée tenir sur une ligne (demande du user).
   const [battlefieldRef, battlefieldBox] = useElementSize<HTMLDivElement>();
-  const rowCount = (groups: PermanentGroup[]) => {
-    const shown = groups.flatMap((g) => (unfolded.has(g.key) ? g.cards : [g.cards[0]!]));
-    return { count: shown.length, tapped: shown.filter((c) => c.tapped).length };
-  };
-  const [zoneW, zoneH, rangees] = [battlefieldBox.width - 2, battlefieldBox.height - 2, [creatureGroups, otherGroups, landGroups].map(rowCount)] as const;
-  const cardWidth = props.compact ? largeurCartesAdversaire(zoneW, zoneH, rangees) : battlefieldCardWidth(zoneW, zoneH, rangees, { max: 160 });
-  // Image en haute définition quand la carte est grande.
-  const imageSize = cardWidth > 110 ? "medium" : size;
+  const shown = (groups: PermanentGroup[]) => groups.reduce((n, g) => n + (unfolded.has(g.key) ? g.cards.length : 1), 0);
+  // Terrains et autres permanents partagent une rangée.
+  const basGroups = [...otherGroups, ...landGroups];
+  const tailles = tailleVignettes(battlefieldBox.width - 12, battlefieldBox.height - 14, shown(creatureGroups), shown(basGroups), props.compact ? 150 : 176);
 
   const renderCard = (c: CardView) => (
     <Card
       key={c.instanceId ?? Math.random()}
       view={view}
       card={c}
-      size={imageSize}
+      size={size}
+      vignette
       draggable
       attachments={attachmentsOf(c.instanceId)}
       attachmentProps={(a) => ({
@@ -202,7 +199,7 @@ export function PlayerArea(props: {
             {p.zones.command.length === 0 && <div className="pile-empty" />}
             {p.zones.command.map((c) => (
               <div key={c.instanceId} className="command-card">
-                {renderCard(c)}
+                <Card view={view} card={c} size={size} draggable onMenu={(e) => openCardMenu(e, view, c)} onDoubleClick={(e) => c.instanceId && tapOrProduce(e, view, c)} {...(targeting ? targetProps(view, targeting, c) : props.combat.cardProps(c))} />
                 {!c.hidden && (c as VisibleCardView).isCommander && (
                   <span className="tax">taxe {2 * (p.commanderCasts[c.instanceId!] ?? 0)}</span>
                 )}
@@ -254,23 +251,24 @@ export function PlayerArea(props: {
         <div
           ref={battlefieldRef}
           className={`battlefield ${battlefieldDrop.className}`}
-          style={{ "--bf-card-w": `${cardWidth}px` } as React.CSSProperties}
+          style={{ "--v-w": `${tailles.creature.w}px`, "--v-h": `${tailles.creature.h}px`, "--vb-w": `${tailles.bas.w}px`, "--vb-h": `${tailles.bas.h}px` } as React.CSSProperties}
           {...battlefieldDrop.handlers}
         >
-          {creatures.length > 0 && (
-            <div className="battlefield-row creatures" title="Créatures">
-              {creatureGroups.map(renderGroup)}
-            </div>
-          )}
-          {others.length > 0 && (
-            <div className="battlefield-row others" title="Artefacts, enchantements, planeswalkers…">
-              {otherGroups.map(renderGroup)}
-            </div>
-          )}
-          {lands.length > 0 && (
-            <div className="battlefield-row lands" title="Terrains">
-              {landGroups.map(renderGroup)}
-            </div>
+          {/* Les créatures sont du côté de la frise : en haut chez soi, en bas chez un adversaire. */}
+          {(props.compact ? ["bas", "creatures"] : ["creatures", "bas"]).map((rangee) =>
+            rangee === "creatures" ? (
+              creatures.length > 0 && (
+                <div key={rangee} className="battlefield-row creatures" title="Créatures">
+                  {creatureGroups.map(renderGroup)}
+                </div>
+              )
+            ) : (
+              basGroups.length > 0 && (
+                <div key={rangee} className={`battlefield-row bas ${others.length ? "others" : ""} ${lands.length ? "lands" : ""}`} title="Terrains et autres permanents">
+                  {basGroups.map(renderGroup)}
+                </div>
+              )
+            ),
           )}
           {battlefield.length === 0 && <span className="zone-label">Champ de bataille</span>}
         </div>

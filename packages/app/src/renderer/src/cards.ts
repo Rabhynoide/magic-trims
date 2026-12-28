@@ -45,6 +45,20 @@ export function cardImage(
   return images ? images[size] : null;
 }
 
+/**
+ * Illustration seule (art_crop) pour une vignette du champ de bataille : celle de l'impression d'origine, sans texte.
+ * `null` : carte cachée ou sans image.
+ */
+export function cardArt(view: GameView, card: CardView): string | null {
+  const data = cardData(view, card);
+  if (!data || card.hidden) return null;
+  const v = card as VisibleCardView;
+  if (v.layered?.name) return v.layered.name;
+  const images = data.faces?.[v.faceIndex]?.image ?? data.image ?? tokenImages(data);
+  if (!images) return null;
+  return images.artCrop ?? images.normal.replace("/normal/", "/art_crop/");
+}
+
 /** Image d'une carte hors partie (première face, traduite si `data` l'est). */
 export function dataImage(data: CardData, size: "small" | "normal" | "large" = "normal"): string | null {
   const l = data.localized;
