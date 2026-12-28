@@ -27,9 +27,6 @@
 .bandeau.ciblable {
   cursor: pointer;
 }
-.bandeau.ciblable .portrait {
-  box-shadow: 0 0 0 3px var(--accent-strong);
-}
 .portrait {
   position: relative;
   flex: none;
@@ -45,6 +42,51 @@
 }
 .table .player-area.attaque .portrait {
   box-shadow: 0 0 0 3px var(--rouge);
+}
+/* Choix d'une cible : halo doré et étiquette au survol sur les joueurs possibles, les autres s'assombrissent. */
+.table .player-area .portrait.cible-ciblable {
+  box-shadow: 0 0 0 3px var(--accent-strong), 0 0 16px 6px var(--accent-strong);
+  transition: transform 0.12s;
+}
+.table .bandeau.ciblable:hover .portrait,
+.table .portrait.cible-ciblable:focus-visible {
+  transform: scale(1.07);
+  z-index: 2;
+}
+.table .portrait.cible-exclu {
+  opacity: 0.4;
+}
+.table .player-area .portrait.cible-choisi {
+  box-shadow: 0 0 0 3px #fff, 0 0 16px 6px var(--accent-strong);
+}
+.portrait-viser,
+.portrait-choisi {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--accent-strong);
+  color: #1a1408;
+  font-weight: 700;
+  pointer-events: none;
+}
+.portrait-viser {
+  max-width: 100%;
+  padding: 2px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+}
+.bandeau.ciblable:hover .portrait-viser,
+.portrait:focus-visible .portrait-viser {
+  opacity: 1;
+}
+.portrait-choisi {
+  padding: 0 8px;
+  font-size: 18px;
 }
 /* Deux commandants (partenaires) : le portrait se partage en deux. */
 .portrait img {
