@@ -195,7 +195,7 @@ test("ninjutsu de commandant (Yuriko, #1068) : l'attaquant non bloqué se choisi
   const { page, ids } = appli;
   await menuDeCarte(page, ids.yuriko!);
   await page.getByTestId("menu-entree").filter({ hasText: /^Activer/ }).click();
-  const bandeau = page.locator(".targeting-banner", { hasText: "Yuriko" });
+  const bandeau = page.getByTestId("ciblage").filter({ hasText: "Yuriko" });
   await expect(bandeau).toBeVisible();
   // Au centre : l'attaquant est engagé, donc pivoté.
   await page.locator(`[data-instance-id="${ids.ours}"]`).first().click();

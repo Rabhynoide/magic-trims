@@ -26,7 +26,7 @@ export type EffectPart7 =
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string; /** Kaya the Inexorable : « It gains "When … " » sans durée : pour toujours (611.2a). */ forever?: boolean; /** Rabid Attack : « any number of target creatures each … gain "…" » : chaque cible à partir de `target`. */ each?: boolean }
   /** Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ». */
-  | { type: "landToken"; name: string; subtypes: string[]; tapped: boolean; count: number }
+  | { type: "landToken"; name: string; subtypes: string[]; tapped: boolean; count: number; /** Genesis Effect : « … with "{T}: Add one mana of any color." » (capacités du jeton). */ texte?: string }
   /** Whisperwood Elemental : « Until end of turn, face-up nontoken creatures you control gain "When this creature dies, …" » (groupe fixé à la résolution, 611.2c). */
   | { type: "grantTriggerAll"; filter: PermanentFilter; text: string }
   /** Heroic Sacrifice : « Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead » (`target` : la créature choisie). */

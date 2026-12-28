@@ -23,6 +23,8 @@ import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
  * « {T}: Add X. ~ deals N damage to you. » (Ancient Tomb, terrains de douleur), « {T}, Pay N life: Add X. », « You lose N life. » :
  * une capacité de mana dont l'effet en plus est appliqué par « engager pour du mana » (`manaOptionsDetailed`, 605.3).
  */
+const MANA_SELON_LA_PARTIE = /^\{T\}: Add (?:\{[WUBRGC]\} or )?one mana of (?:the chosen color|any of the exiled card's colors)\.?$/i;
+
 function manaRiderLine(tilde: string): boolean {
   const m = /^\{T\}(?:, Pay \d+ life)?: Add ([^.]+)\.(.*)$/.exec(tilde.trim());
   if (!m) return false;
@@ -368,7 +370,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // April O'Neil : « a Mutant, Ninja, or Turtle you control enters, … » : la liste de sous-types contient des virgules.
     // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
     // River Song : « Whenever an opponent scries, surveils, or searches their library, … » (la liste de verbes contient des virgules).
-    const m = /^(Whenever) ((?:you|an opponent|a player) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell with mana value \d+(?:, \d+)*,? or \d+), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you cast|an opponent casts|a player casts) (?:(?!, (?:for each|copy) )[^.])+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    // Harsh Mentor : « Whenever an opponent activates an ability of an artifact, creature, or land on the battlefield, if it isn't a mana ability, … ».
+    const m = /^(Whenever) ((?:you|an opponent|a player) activates? an ability of an? [a-z]+, [a-z]+, or [a-z]+(?: on the battlefield| that isn't a mana ability)),(?: if it isn't a mana ability,)? (.+)$/.exec(tilde) ?? /^(Whenever) ((?:you|an opponent|a player) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell with mana value \d+(?:, \d+)*,? or \d+), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you cast|an opponent casts|a player casts) (?:(?!, (?:for each|copy) )[^.])+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
     const both = m && /^~ enters or (?:attacks|transforms into ~|becomes monstrous)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
@@ -538,7 +541,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       const underpaid = /^if the amount of mana spent to cast it was less than its mana value, (.+)$/i.exec(body);
       if (underpaid && condition?.on === "cast") {
         ifState = { ...ifState, castUnderpaid: true };
-        body = underpaid[1]!.replace(/\bequal to the difference\b/i, "equal to that spell's mana value minus the mana spent to cast it");
+        body = underpaid[1]!.replace(/^~ deal /, "~ deals ").replace(/\bequal to the difference\b/i, "equal to that spell's mana value minus the mana spent to cast it");
       }
       // Liberator, Urza's Battlethopter : « Whenever you cast a spell, if the amount of mana spent to cast that spell is greater than ~'s power, … »
       // Incrément (702.191a) : « … greater than this creature's power or toughness » (l'une ou l'autre).
@@ -961,6 +964,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         continue;
       }
     }
+    // Fourrager (701.61a) : exiler trois cartes de son cimetière ou sacrifier un Aliment, une capacité pour chacun (Thornvault Forager).
+    const fourrager = /^((?:\{[^}]+\}(?:, )?)*)forage: (.+)$/i.exec(tilde);
+    if (fourrager) {
+      const lues = ["Exile three cards from your graveyard", "Sacrifice a Food"].map((cout) => parseActivatedLine(`${fourrager[1]!}${cout}: ${fourrager[2]!}`, planeswalker));
+      if (lues.every((a) => a && a.effects.unknown.length === 0)) {
+        for (const a of lues) result.activated.push({ ...a!, text: line });
+        continue;
+      }
+    }
     // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
     const quote = tilde.indexOf('"');
     const activated = quote >= 0 && tilde.indexOf(":") > quote ? null : parseActivatedLine(tilde, planeswalker);
@@ -969,9 +981,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
       // terrains de douleur), aussi : c'est une capacité de mana (605.1a), sans la pile (605.3b), même si la phrase « Add {B} or {R} » n'est pas lue ici.
       if (manaRiderLine(tilde)) continue;
-      if (activated.mana && activated.effects.effects.length > 0 && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer" || (e.type === "manaCombo" && typeof e.count !== "number" && e.count !== "X"))) {
+      if (activated.mana && activated.effects.effects.length > 0 && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && /^\{T\}$/i.test(activated.costText.trim()) && manaOptionsDetailed("", tilde).length > 0 && !activated.effects.effects.some((e) => e.type === "manaPer" || (e.type === "manaCombo" && typeof e.count !== "number" && e.count !== "X"))) {
         continue;
       }
+      // « {T}: Add one mana of the chosen color. » (Coldsteel Heart, Chrome Mox) : proposé en engageant la carte (`cardManaDetailed`), pas une seconde fois ici.
+      if (MANA_SELON_LA_PARTIE.test(tilde)) activated.effects = { targets: [], effects: [], unknown: [tilde.slice(tilde.indexOf(":") + 1).trim()] };
       result.activated.push({ ...activated, text: line });
       continue;
     }

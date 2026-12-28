@@ -520,6 +520,17 @@ export function lireConditions(c: Lecture): boolean {
       s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
   }
+  // Klothys, God of Destiny : « If it was a land card, add {R} or {G}. Otherwise, you gain 2 life … » (la carte visée par la phrase d'avant).
+  if ((m = /^otherwise, (.+)$/i.exec(s))) {
+    const avant = result.effects.slice(c.previousStart, c.sentenceStart);
+    const cond2 = avant[0]?.ifTargetIs;
+    if (cond2?.cardType && !cond2.not && result.targets[cond2.target]?.graveyard && avant.every((e) => e.ifTargetIs === cond2)) {
+      // Misfortune Teller : « If it was a creature card, … If it was a land card, … Otherwise, … » : aucun des types nommés avant.
+      const types = [...new Set(result.effects.flatMap((e) => (e.ifTargetIs?.target === cond2.target && e.ifTargetIs.cardType && !e.ifTargetIs.not ? [e.ifTargetIs.cardType] : [])))];
+      c.pendingTargetIs = { from: result.effects.length, cond: { ...cond2, cardType: types.length > 1 ? `(?:${types.join("|")})` : types[0]!, not: true } };
+      s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    }
+  }
   // Ascendant Spirit : « If this creature is a Warrior, put a flying counter on it and it becomes a Spirit Warrior Angel with base power and toughness 4/4. »
   // (sous-type de la source vérifié à la résolution ; « it » = la source : la suite est lue comme un texte à part).
   if ((m = /^[Ii]f ~ is an? ([A-Z][a-z]+), (.+)$/.exec(s)) && (cond = parseStaticCondition(`~ is a ${m[1]!}`))) {

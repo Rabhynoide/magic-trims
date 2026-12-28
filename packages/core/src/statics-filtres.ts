@@ -758,7 +758,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     const filters = m[1]!.split(RE_SEPARATEUR_LISTE).filter(Boolean).map((part) => parsePermanentSubject(part.replace(/^each /i, "")));
     const g = quoted.rest ? grant(quoted.rest) : { keywords: [], power: 0, toughness: 0 };
     if (!g || g.addTypes || filters.length === 0 || !filters.every((f): f is PermFilter => !!f)) return null;
-    return { kind: "anthem", filters, ...g, grantText: quoted.quotes };
+    return { kind: "anthem", filters, ...g, grantText: [...(g.grantText ?? []), ...quoted.quotes] };
   }
   // Matt Murdock : « Each creature you control with a counter on it has ward {1} » ; Danny Pink, Folk Hero : « Creatures you control have "Whenever …" ».
   // Cyberman Patrol : « Artifact creatures you control have afflict 3 » : mot-clé défini par son rappel (capacités déclenchées

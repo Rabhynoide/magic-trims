@@ -10,6 +10,8 @@ import { withLayerScope, characteristicsBeforePT, memoInScope, textBoxOf, withRe
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { STEP_LABELS, type TurnStep } from "./turn.js";
 import { type AutoPass, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState, type PriorityStops } from "./types.js";
+import { lireRemplacementMana, type ManaRemplace } from "./mana-engage.js";
+import { type CoutPaye, regleTient } from "./mana-regle.js";
 import { ActionError } from "./reducer-types.js";
 import { V } from "./reducer-variables.js";
 import { cardName, log, names } from "./reducer-divers.js";
@@ -63,7 +65,7 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   const pool = owner.manaPool;
   const only = cardManaRestrictions(g, card)[choice];
   const typeLine = faceTypeLine(g, card, card.faceIndex);
-  const effects = manaTapEffectsFor(g, owner.id, typeLine, card.isToken).filter((e) => !e.produces || mana.includes(e.produces));
+  const effects = manaTapEffectsFor(g, owner.id, card, typeLine).filter((e) => !e.produces || mana.includes(e.produces as ManaType));
   // Mana Reflection, Nyxbloom Ancient : le mana produit est multiplié (remplacement).
   const factor = effects.reduce((f, e) => (e.add.kind === "multiply" ? f * e.add.factor : f), 1);
   const produced = Array.from({ length: factor }, () => mana).flat();
@@ -71,6 +73,14 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   const extra: ManaType[] = [];
   for (const e of effects) {
     if (e.add.kind === "mana") extra.push(e.add.mana);
+    // Caged Sun : un mana de plus de la couleur choisie (déjà produite : `produces`).
+    else if (e.add.kind === "choisie") extra.push(e.produces as ManaType);
+    // Elvish Guidance : un mana par Elfe sur le champ de bataille.
+    else if (e.add.kind === "parSousType") for (let i = permanentsDuType(g, e.add.sousType); i > 0; i--) extra.push(e.add.mana);
+    // Dawn's Reflection : chaque mana, une couleur au choix du contrôleur du terrain.
+    else if (e.add.kind === "combinaison") {
+      for (let i = 1; i <= e.add.n; i++) extra.push(askReplacementChoice(owner.id, `${cardName(g, card)} : mana supplémentaire ${i} sur ${e.add.n}`, (["W", "U", "B", "R", "G"] as ManaType[]).map((c) => ({ id: c, label: formatMana([c]) })), mana.find((m) => m !== "C") ?? "G") as ManaType);
+    }
     // Regal Behemoth : « one mana of any color » : la couleur est choisie par le joueur qui engage (605.3a).
     else if (e.add.kind === "anyColor") {
       const pick = askReplacementChoice(owner.id, `${cardName(g, card)} : un mana supplémentaire de la couleur de ton choix`, (["W", "U", "B", "R", "G"] as ManaType[]).map((c) => ({ id: c, label: formatMana([c]) })), mana.find((m) => m !== "C") ?? "G");
@@ -81,6 +91,15 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
       const types = [...new Set(mana)].sort((a, b) => mana.filter((m) => m === b).length - mana.filter((m) => m === a).length);
       extra.push(types.length === 1 ? types[0]! : (askReplacementChoice(owner.id, `${cardName(g, card)} : quel mana supplémentaire, parmi les types produits ?`, types.map((t) => ({ id: t, label: formatMana([t]) })), types[0]!) as ManaType));
     }
+  }
+  // Overabundance, Barbflare Gremlin, Winter's Night : le reste de la capacité de mana déclenchée, sans la pile (605.4a).
+  for (const e of effects) {
+    if (e.resteEngage) {
+      card = editCardOf(g, card);
+      card.skipUntap = { player: owner.id, steps: (card.skipUntap?.player === owner.id ? card.skipUntap.steps : 0) + 1 };
+    }
+    const auteur = e.blessures?.par === "terrain" ? card : e.depuis;
+    if (e.blessures && auteur) dealDamage(g, cardName(g, auteur), { kind: "player", id: owner.id }, e.blessures.n, { controllerId: auteur.controllerId, spell: false, combat: false, colors: g.cardData[auteur.cardId]?.colors ?? [], sourceId: auteur.instanceId });
   }
   if (only) {
     for (const m of produced) (owner.restrictedMana ??= []).push({ mana: m, ...only });
@@ -118,7 +137,7 @@ export function findManaSource(
   actor: PlayerState,
   need: ManaNeed,
   exclude: CardInstanceId,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number },
+  spell?: CoutPaye,
   xCost = false,
   finish?: ManaFinish,
 ): { card: CardInstance; choice: number } | null {
@@ -140,7 +159,7 @@ function findManaSourceIn(
   actor: PlayerState,
   need: ManaNeed,
   exclude: CardInstanceId,
-  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined,
+  spell: CoutPaye | undefined,
   xCost: boolean,
   finish: ManaFinish | undefined,
 ): { card: CardInstance; choice: number } | null {
@@ -199,7 +218,7 @@ export function manaSurelyShort(
   x: number,
   extraGeneric: number,
   exclude: CardInstanceId,
-  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number; snowAnyColor?: boolean } | undefined,
+  spell: CoutPaye | undefined,
   xCost: boolean,
 ): boolean {
   // Minimum à payer en mana (`payFromPool`) : chaque symbole coloré ou hybride, et le générique s'il reste positif.
@@ -236,13 +255,13 @@ export function manaSurelyShort(
     // Comme `tapForMana` : le mana produit multiplié (Mana Reflection), puis le mana en plus (Mana Flare, Crypt Ghast).
     let factor = 1;
     let extra = 0;
-    for (const e of manaTapEffectsFor(g, actor.id, typeLine, card.isToken)) {
-      if (e.produces && !colors.has(e.produces)) continue;
+    for (const e of manaTapEffectsFor(g, actor.id, card, typeLine)) {
+      if (e.produces && !colors.has(e.produces as ManaType)) continue;
       if (e.add.kind === "multiply") factor *= e.add.factor;
       else {
-        extra += 1;
-        if (e.add.kind === "mana") colors.add(e.add.mana);
-        else if (e.add.kind === "anyColor") for (const c of ["W", "U", "B", "R", "G"] as ManaType[]) colors.add(c);
+        extra += e.add.kind === "combinaison" ? e.add.n : e.add.kind === "parSousType" ? permanentsDuType(g, e.add.sousType) : 1;
+        if (e.add.kind === "mana" || e.add.kind === "parSousType") colors.add(e.add.mana);
+        else if (e.add.kind === "anyColor" || e.add.kind === "combinaison") for (const c of ["W", "U", "B", "R", "G"] as ManaType[]) colors.add(c);
       }
     }
     let amount = most * factor + extra;
@@ -337,7 +356,7 @@ function cardManaDetailedIn(g: GameState, card: CardInstance, textOverride?: str
     ...(o.life ? { life: o.life } : {}),
     ...(o.noUntapNext ? { noUntapNext: true } : {}),
     ...(o.nextCast ? { nextCast: o.nextCast } : {}),
-    ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}), ...(o.only.xCost ? { xCost: true } : {}), ...(o.only.minMv !== undefined ? { minMv: o.only.minMv } : {}) } } : {}),
+    ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}), ...(o.only.xCost ? { xCost: true } : {}), ...(o.only.minMv !== undefined ? { minMv: o.only.minMv } : {}), ...(o.only.regle ? { regle: o.only.regle } : {}) } } : {}),
   }));
   // Chrome Mox : une couleur de la carte exilée avec l'empreinte (rien si elle est incolore ou n'existe plus).
   if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/m.test(oracleText)) {
@@ -392,13 +411,14 @@ function cardManaDetailedIn(g: GameState, card: CardInstance, textOverride?: str
   // Capacités de mana données par d'autres permanents (Chromatic Lantern, Abundant Growth).
   for (const ability of grantedManaAbilities(g, card, typeLine)) {
     for (const o of manaOptionsDetailed("", ability, commanderColors(g, card.controllerId))) {
-      const only = o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}), ...(o.only.xCost ? { xCost: true } : {}), ...(o.only.minMv !== undefined ? { minMv: o.only.minMv } : {}) } } : {};
+      const only = o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}), ...(o.only.xCost ? { xCost: true } : {}), ...(o.only.minMv !== undefined ? { minMv: o.only.minMv } : {}), ...(o.only.regle ? { regle: o.only.regle } : {}) } } : {};
       if (!options.some((x) => x.mana.join() === o.mana.join() && !x.only && !o.only && (x.damage ?? 0) === (o.damage ?? 0) && (x.life ?? 0) === (o.life ?? 0))) {
         options.push({ mana: o.mana, ...only, ...(o.damage ? { damage: o.damage } : {}), ...(o.life ? { life: o.life } : {}) });
       }
     }
   }
   if (options.length === 0) return options;
+  options = remplacerMana(g, card, typeLine, options);
   // Le bonus va au contrôleur du terrain enchanté (« its controller »), même si l'aura est à un autre joueur.
   for (const aura of Object.values(g.cards)) {
     if (aura.zone !== "battlefield" || aura.attachedTo !== card.instanceId) continue;
@@ -456,30 +476,83 @@ function grantedManaAbilities(g: GameState, card: CardInstance, typeLine: string
 }
 
 
-/** Les effets « quand vous engagez un terrain pour du mana » qui s'appliquent à ce permanent engagé par ce joueur. */
-function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string, isToken = false): ManaTapEffect[] {
-  const effects: ManaTapEffect[] = [];
+/** Combien de permanents de ce type de créature ou sous-type sont sur le champ de bataille. */
+function permanentsDuType(g: GameState, sousType: string): number {
+  return g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).filter((id) => typeLineHasCreatureType(cardTypeLine(g, g.cards[id]!), textBoxOf(g, g.cards[id]!)?.join("\n") ?? "", sousType)).length;
+}
+
+/** Les effets « quand vous engagez un terrain pour du mana » qui s'appliquent à ce permanent engagé par ce joueur ; `depuis` : la carte qui porte l'effet. */
+function manaTapEffectsFor(g: GameState, tapper: PlayerId, card: CardInstance, typeLine: string): (ManaTapEffect & { depuis?: CardInstance })[] {
+  const effects: (ManaTapEffect & { depuis?: CardInstance })[] = [];
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]?.zones.battlefield ?? []) {
       const other = g.cards[id]!;
       if (other.faceDown) continue;
       const data = g.cardData[other.cardId];
       const text = data?.faces?.[other.faceIndex]?.oracleText ?? data?.oracleText ?? "";
-      if (!/for (?:mana|\{[WUBRGC]\})/.test(text)) continue;
+      if (!/for (?:mana|\{[WUBRGC]\})|causes you to add/.test(text)) continue;
       for (const line of text.split("\n")) {
         const effect = manaTapEffect(line);
-        if (!effect || !manaTapSourceFits(effect, typeLine) || (effect.tokenOnly && !isToken)) continue;
+        if (!effect || !manaTapSourceFits(effect, typeLine) || (effect.tokenOnly && !card.isToken)) continue;
         if (effect.who === "you" && other.controllerId !== tapper) continue;
         if (effect.monarch && g.monarch !== other.controllerId) continue;
-        effects.push(effect);
+        if (effect.attache && other.attachedTo !== card.instanceId) continue;
+        if (effect.siEngagee && !other.tapped) continue;
+        if (effect.nomExile && !memeNomQueLExilee(g, other, card)) continue;
+        if (effect.produces === "choisie") {
+          if (!other.chosenType || !isManaType(other.chosenType)) continue;
+          effects.push({ ...effect, produces: other.chosenType, depuis: other });
+        } else effects.push({ ...effect, depuis: other });
       }
     }
   }
-  // A Display of My Dark Power : effets d'une capacité résolue, « until your next turn » (611.2b).
-  for (const { controllerId, effect } of g.manaTapEffects ?? []) {
-    if (manaTapSourceFits(effect, typeLine) && !(effect.tokenOnly && !isToken) && !(effect.who === "you" && controllerId !== tapper)) effects.push(effect);
+  // A Display of My Dark Power (« until your next turn »), Molten Tide (« until end of turn », `tour`) : effets d'une capacité résolue (611.2b).
+  for (const { controllerId, effect, tour } of g.manaTapEffects ?? []) {
+    if (!effect || (tour !== undefined && tour !== g.turn.number)) continue;
+    if (manaTapSourceFits(effect, typeLine) && !(effect.tokenOnly && !card.isToken) && !(effect.who === "you" && controllerId !== tapper)) effects.push(effect);
   }
   return effects;
+}
+
+/** Extraplanar Lens : le terrain engagé a le nom de la carte exilée avec l'empreinte (607.2a). */
+function memeNomQueLExilee(g: GameState, source: CardInstance, card: CardInstance): boolean {
+  const exilee = source.imprinted ? g.cards[source.imprinted] : undefined;
+  return !!exilee && exilee.zone === "exile" && !!g.cardData[exilee.cardId]?.name && g.cardData[exilee.cardId]!.name === g.cardData[card.cardId]?.name;
+}
+
+/** Les remplacements de mana en vigueur (Contamination, Naked Singularity, Deep Water…), avec la couleur choisie déjà posée. */
+function remplacementsDeMana(g: GameState): { controllerId: PlayerId; effet: ManaRemplace }[] {
+  return memoEtatGele(g, "remplacements-de-mana", () => memoInScope(g, "remplacements-de-mana", () => {
+    const out: { controllerId: PlayerId; effet: ManaRemplace }[] = [];
+    for (const pid of g.turnOrder) {
+      for (const id of g.players[pid]?.zones.battlefield ?? []) {
+        const other = g.cards[id]!;
+        if (other.faceDown) continue;
+        const data = g.cardData[other.cardId];
+        const text = data?.faces?.[other.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+        if (!/ instead of any other /.test(text)) continue;
+        for (const line of text.split("\n")) for (const effet of lireRemplacementMana(line)) out.push({ controllerId: other.controllerId, effet });
+      }
+    }
+    for (const { controllerId, remplace, tour } of g.manaTapEffects ?? []) if (remplace && tour === g.turn.number) out.push({ controllerId, effet: remplace });
+    return out;
+  }));
+}
+
+/** 614.1a : ce que le permanent produirait est remplacé (« it produces {B} instead of any other type ») ; plusieurs effets s'appliquent l'un après l'autre. */
+function remplacerMana(g: GameState, card: CardInstance, typeLine: string, options: ManaOption[]): ManaOption[] {
+  let out = options;
+  for (const { controllerId, effet } of remplacementsDeMana(g)) {
+    if (effet.who === "you" && controllerId !== card.controllerId) continue;
+    if (!manaTapSourceFits(effet, typeLine) || effet.par === "choisie") continue;
+    const types: ManaType[] = effet.par === "choix" ? ["W", "U", "B", "R", "G"] : [effet.par];
+    const vus = new Set<string>();
+    out = out.flatMap((o) => types.map((t) => ({ ...o, mana: effet.unite ? [t] : o.mana.map((m) => (effet.couleurs && m === "C" ? m : t)) }))).filter((o) => {
+      const cle = JSON.stringify(o);
+      return vus.has(cle) ? false : (vus.add(cle), true);
+    });
+  }
+  return out;
 }
 
 
@@ -487,9 +560,10 @@ const RESTRICTION_TYPE_WORDS = /^(Artifact|Creature|Enchantment|Instant|Sorcery|
 
 
 /** Ce mana réservé peut-il payer ce sort (ou cette capacité) ? */
-export function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined, xCost = false): boolean {
+export function restrictionFits(r: ManaRestriction, spell: CoutPaye | undefined, xCost = false): boolean {
   // Elementalist's Palette : seulement pour un coût qui contient {X} (601.2f : celui du sort ou de la capacité).
   if (r.xCost) return xCost;
+  if (r.regle) return regleTient(r.regle, spell);
   // Ashling, Rimebound : seulement un sort dont la valeur de mana est au moins celle-ci (pas une capacité).
   if (r.minMv !== undefined) return !!spell && !spell.ability && (spell.manaValue ?? 0) >= r.minMv;
   if (!spell || !r.subtype) return false;

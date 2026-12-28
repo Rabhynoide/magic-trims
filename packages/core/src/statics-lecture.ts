@@ -336,6 +336,8 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
   // Razorkin Needlehead : « This creature has first strike during your turn. » = « During your turn, this creature has first strike. » (même condition « pendant ton tour »).
   const during = /^(~|this (?:creature|permanent|artifact|enchantment)) (has|gets) ([^,."]+?) during your turn\.?$/i.exec(line.trim());
   if (during) line = `During your turn, ${during[1]!.toLowerCase()} ${during[2]!.toLowerCase()} ${during[3]!}`;
+  // Brightcap Badger, Great Divide Guide : « Each Fungus and Saproling you control has … » = chacun des deux groupes.
+  line = line.replace(/^Each ([A-Za-z]+) and ([A-Za-z]+) you control (?=has |gets )/, "Each $1 you control and each $2 you control ");
   const read = parseStaticLineRaw(line, opts) ?? tousLesTypes(line, opts);
   if (read) return read;
   const enPlus = parseStatiqueEnPlus(line);
@@ -615,6 +617,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(?:adamant — )?if (.+?), ~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it$/i.exec(l))) {
     const manaSpent = conditionManaDepense(m[1]!);
     if (manaSpent && !manaSpent.of) return { kind: "entersWithCounters", counter: counterKey(m[3]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!, manaSpent };
+  }
+  // Freestrider Commando : « … if it wasn't cast or no mana was spent to cast it » (un permanent mis sur le champ de bataille n'a coûté aucun mana).
+  if ((m = /^~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it if it wasn't cast or no mana was spent to cast it$/i.exec(l))) {
+    return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, manaSpent: { none: true }, ouPasLance: true };
   }
   // Steel Exemplar : « ~ enters with two +1/+1 counters on it unless two or more colors of mana were spent to cast it » (la condition niée).
   if ((m = /^~ enters with (a|an|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it unless (.+)$/i.exec(l))) {
@@ -1655,7 +1661,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const condition = parseStaticCondition(condText);
     const q = /"$/.test(grantText) ? quotedGrants(grantText) : null;
     const gr = q ? (q.rest ? grant(q.rest) : { keywords: [], power: 0, toughness: 0 }) : grant(grantText, false, true);
-    if (condition && gr && !gr.perCount && !("loseAll" in gr)) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...("basePT" in gr && gr.basePT ? { basePT: gr.basePT } : {}), ...(gr.addTypes ? { addTypes: gr.addTypes } : {}), ...(q ? { grantText: q.quotes } : {}) };
+    if (condition && gr && !gr.perCount && !("loseAll" in gr)) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...("basePT" in gr && gr.basePT ? { basePT: gr.basePT } : {}), ...(gr.addTypes ? { addTypes: gr.addTypes } : {}), ...(q || gr.grantText ? { grantText: [...(gr.grantText ?? []), ...(q?.quotes ?? [])] } : {}) };
     return null;
   }
   // Caractéristique définie (604.3, 7a) : « ~'s power and toughness are each equal to … », « ~'s power is equal to … » (Serra Avatar : « your life total » ;
@@ -2014,6 +2020,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^enchanted (?:permanent|creature) is a colorless land with "([^"]+)" and loses all other card types and abilities$/i.exec(l))) {
     return { kind: "becomes", typeLine: "Land", power: "", toughness: "", keywords: [], colors: [], grantText: [m[1]!] };
   }
+  // Minimus Containment : « Enchanted permanent is a Treasure artifact with "…," and it loses all other abilities. » (111.10 ; perd aussi ses autres types, 205.1a).
+  if ((m = /^enchanted permanent is a treasure artifact with "([^"]+?),?" and it loses all other abilities$/i.exec(l))) {
+    return { kind: "becomes", typeLine: "Artifact — Treasure", power: "", toughness: "", keywords: [], grantText: [m[1]!] };
+  }
   // Swift Reconfiguration : « Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types. »
   if ((m = /^enchanted (?:permanent|creature) is a vehicle artifact with crew (\d+) and it loses all other card types$/i.exec(l))) {
     return { kind: "becomes", typeLine: "Artifact — Vehicle", power: "", toughness: "", keywords: [], vehicleCrew: parseInt(m[1]!, 10) };
@@ -2106,7 +2116,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       const g = q.rest ? grant(q.rest) : { keywords: [], power: 0, toughness: 0 };
       // Un terrain ou un artefact enchanté : seulement des capacités (pas de bonus de force, ni de mot-clé de créature).
       if (g && !g.perCount && !g.addTypes && (/^creature$/i.test(m[1]!) || (!g.power && !g.toughness && g.keywords.length === 0))) {
-        return { kind: "attached", keywords: g.keywords, power: g.power, toughness: g.toughness, grantText: q.quotes };
+        return { kind: "attached", keywords: g.keywords, power: g.power, toughness: g.toughness, grantText: [...(g.grantText ?? []), ...q.quotes] };
       }
     }
   }

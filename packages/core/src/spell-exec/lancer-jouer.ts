@@ -638,6 +638,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         controllerId: caster.id,
         cardId: ability?.sourceId ?? source.instanceId,
         step: effect.anyColors ? "main1" : "main",
+        ...(effect.ceTour ? { ceTour: g.turn.number } : {}),
         playerId: caster.id,
       });
       log(g, null, `${caster.name} ajoutera ${n} mana ${effect.anyColors ? "de couleurs au choix" : `{${effect.mana}}`} au début de sa prochaine phase principale (${sourceName}).`);

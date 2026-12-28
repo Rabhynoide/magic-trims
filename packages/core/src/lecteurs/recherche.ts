@@ -4,6 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement.
  * Effets produits : `discardHandDraw`, `search`, `shuffle`, `playExiledThisTurn`, `playExiledFree`, `putExiledLand`, `castExiledPerType`, `turnFaceUpChoose`, `revealFaceDown`, `skipNextUntap`, `noActivationsTurn`, `returnEventCard`, `landToken`, `selfToLibrary`, `searchEachBasic`, `coinFlipDamage`, `life`.
  */
+import { manaOptionsDetailed } from "../mana.js";
 import { amount, CARD_TYPE_LIST, cardTypeList, COLORS, NUM, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import type { Effect, PermanentFilter, Who } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
@@ -430,7 +431,9 @@ export function lireRecherche(c: Lecture): boolean {
   // Nissa, Resurgent Animist : « Then if this is the second time this ability has resolved this turn, reveal cards … » (rang de la résolution : `ifNthResolution`).
   // Sephiroth, Fabled SOLDIER : « If this is the fourth time this ability has resolved this turn, transform Sephiroth. » (jusqu'au sixième).
   const nth = /^(.+?) if this is the (first|second|third|fourth|fifth|sixth) time this ability has resolved this turn$/i.exec(s);
-  const nthHead = /^(?:then )?if this is the (first|second|third|fourth|fifth|sixth) time this ability has resolved this turn, (.+)$/i.exec(s);
+  const nthHead = /^(?:then )?if this is the (first|second|third|fourth|fifth|sixth) time this ability has resolved this turn, (.+)$/i.exec(s)
+    // Omnath, Locus of Creation : « If it's the second time, … » (après une phrase « the first time this ability has resolved this turn »).
+    ?? (result.effects.some((e) => e.ifFirstResolution || e.ifNthResolution) ? /^if it's the (second|third|fourth) time, (.+)$/i.exec(s) : null);
   if (nth || nthHead) {
     const rank = (nth ? nth[2]! : nthHead![1]!).toLowerCase();
     const body = nth ? nth[1]! : nthHead![2]!;
@@ -499,6 +502,13 @@ export function lireRecherche(c: Lecture): boolean {
   // Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ».
   if ((m = /^create an? (tapped )?colorless land token named ([A-Z][\w' -]*?) that is every basic land type$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
     result.effects.push({ type: "landToken", name: m[2]!, subtypes: ["Plains", "Island", "Swamp", "Mountain", "Forest"], tapped: !!m[1], count: 1 });
+    return true;
+  }
+  // Genesis Effect : « Create a tapped Planet land token named New Planet with "{T}: Add one mana of any color." »
+  if ((m = /^create an? (tapped )?([A-Z][a-z]+ )?land token named ([A-Z][\w' -]*?) with "([^"]+)"$/i.exec(s))) {
+    const texte = m[4]!.replace(/\.?$/, ".");
+    if (manaOptionsDetailed("", texte).length === 0) return false;
+    result.effects.push({ type: "landToken", name: m[3]!, subtypes: m[2] ? [m[2].trim()] : [], tapped: !!m[1], count: 1, texte });
     return true;
   }
   // Yedora, Grave Gardener : « … return it to the battlefield face down … It's a Forest land. » (708.2a : ses caractéristiques face cachée).

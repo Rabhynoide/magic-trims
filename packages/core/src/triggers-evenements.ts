@@ -314,7 +314,7 @@ function lireActivation(t: string): TriggerCondition | null {
     if ((n = /^loyalty ability of an? ([A-Z][a-z]+) planeswalker$/.exec(quoi))) return evt({ ev: "active", par, loyaute: n[1]! });
     if (/^ability that isn't a mana ability$/i.test(quoi)) return evt({ ev: "active", par });
     if (/^ability that targets a creature or player$/i.test(quoi)) return evt({ ev: "active", par, cible: { creature: true, joueur: true } });
-    if ((n = /^ability of an? (.+) that isn't a mana ability$/i.exec(quoi))) {
+    if ((n = /^ability of an? (.+?)(?: on the battlefield| that isn't a mana ability)$/i.exec(quoi))) {
       const source = parsePermanentFilter(n[1]!);
       return source && !needsBattlefield(source) && !source.controller ? evt({ ev: "active", par, source }) : null;
     }

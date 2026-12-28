@@ -870,11 +870,11 @@ export function moveCardTo(
     if (!card.faceDown && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown) {
-      for (const { counter: printed, count, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ifCastAlt } of entersWithCounters(data, card.faceIndex)) {
+      for (const { counter: printed, count, per, condition, kickedWith, keywords, abilities, each, when, manaSpent, ouPasLance, ifCastAlt } of entersWithCounters(data, card.faceIndex)) {
         // Sunburst (702.44a) : +1/+1 s'il arrive en tant que créature, charge sinon.
         const counter = printed === "sunburst" ? (/\bCreature\b/.test(currentTypeLine(g, card)) ? "+1/+1" : "charge") : printed;
         if (when && !staticConditionHolds(g, when, card)) continue;
-        if (manaSpent && !(from === "stack" && manaSpentCondHolds(card.manaSpentCast, card.snowSpentCast, manaSpent, card.originSpentCast))) continue;
+        if (manaSpent && !(ouPasLance && from !== "stack") && !(from === "stack" && manaSpentCondHolds(card.manaSpentCast, card.snowSpentCast, manaSpent, card.originSpentCast))) continue;
         if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
         if (condition === "extraPaid" && !(from === "stack" && card.extraPaid)) continue;
         if (ifCastAlt && !(from === "stack" && card.castAlt === ifCastAlt)) continue;

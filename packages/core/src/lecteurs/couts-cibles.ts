@@ -228,8 +228,8 @@ export function lireCoutsCibles(c: Lecture): boolean {
     return true;
   }
   if (/^until end of turn, you don't lose this mana as steps and phases end$/i.test(s)) {
-    const last = [...result.effects].reverse().find((e) => e.type === "mana" || e.type === "manaCombo" || e.type === "manaPer");
-    if (!last || (last.type !== "mana" && last.type !== "manaCombo" && last.type !== "manaPer")) result.unknown.push(sentence);
+    const last = [...result.effects].reverse().find((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaCombo" || e.type === "manaPer");
+    if (!last || (last.type !== "mana" && last.type !== "manaAny" && last.type !== "manaCombo" && last.type !== "manaPer")) result.unknown.push(sentence);
     else last.persist = true;
     return true;
   }

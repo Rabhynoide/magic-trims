@@ -576,8 +576,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return [g.players[vivants[(vivants.indexOf(caster.id) - 1 + vivants.length) % vivants.length]!]!];
     }
     if (typeof who === "object" && ("choix" in who || "enTete" in who)) {
-      const ids = "enTete" in who ? joueursEnTete(g, who.enTete, who.min) : who.choix === "autre" ? g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded) : opponentsOf(g, caster.id).map((p) => p.id);
-      const pick = ids.length > 1 ? askReplacementChoice(caster.id, `${sourceName} : choisis ${"enTete" in who ? "un des joueurs à égalité" : who.choix === "autre" ? "un autre joueur" : "un adversaire"}`, ids.map((id) => ({ id, label: g.players[id]!.name })), ids[0]!) : ids[0];
+      const ids = "enTete" in who ? joueursEnTete(g, who.enTete, who.min) : who.choix === "joueur" ? g.turnOrder.filter((id) => !g.players[id]!.hasConceded) : who.choix === "autre" ? g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded) : opponentsOf(g, caster.id).map((p) => p.id);
+      const pick = ids.length > 1 ? askReplacementChoice(caster.id, `${sourceName} : choisis ${"enTete" in who ? "un des joueurs à égalité" : who.choix === "joueur" ? "un joueur" : who.choix === "autre" ? "un autre joueur" : "un adversaire"}`, ids.map((id) => ({ id, label: g.players[id]!.name })), ids[0]!) : ids[0];
       return pick ? [g.players[pick]!] : [];
     }
     if (who === "mostLifeOpponent") {

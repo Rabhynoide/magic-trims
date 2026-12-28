@@ -155,6 +155,11 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
   }
   if (effect.ifExces && V.excessDamage <= 0) return false;
   const cibleEst = (is: NonNullable<Effect["ifTargetIs"]>): boolean => {
+    if (is.sansManaDepense) {
+      const t = c.targets[is.target];
+      const sort = t?.kind === "card" ? g.cards[t.id] : undefined;
+      return !!sort && (sort.manaSpentCast ?? "").length === 0;
+    }
     // Une cible partie (ou un jeton disparu) compte telle qu'elle était au début de la résolution ; une cible illégale n'est pas touchée (608.2b).
     if (is.controlee) return !!c.legal[is.target] && c.debut.controleurs[is.target] === caster.id;
     const back = card(is.target);

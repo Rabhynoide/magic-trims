@@ -16,7 +16,7 @@ import { activationRestriction, countersForbiddenOn, staticConditionHolds, abili
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
-import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
+import { discardCard, getCard, millTop, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
 import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { cardName, log, names, plural } from "./reducer-divers.js";
@@ -199,6 +199,7 @@ export function activateAbility(
     if (actor.zones.library.length < cost.exileTopLibrary) throw new ActionError(`Il faut ${plural(cost.exileTopLibrary, "carte")} dans ta bibliothèque à exiler.`);
     toExile = actor.zones.library.slice(0, cost.exileTopLibrary).map((id) => getCard(g, id));
   }
+  if (cost.mill && actor.zones.library.length < cost.mill) throw new ActionError(`Il faut ${plural(cost.mill, "carte")} dans ta bibliothèque à meuler.`);
   if (cost.exileTopGraveyard) {
     const { type } = cost.exileTopGraveyard;
     const dessus = actor.zones.graveyard.map((id) => getCard(g, id)).filter((c) => !type || new RegExp(`\\b${type}\\b`, "i").test(currentTypeLine(g, c))).at(-1);
@@ -237,7 +238,7 @@ export function activateAbility(
     toDiscard = hand.slice(0, cost.discardCards).map((id) => getCard(g, id));
   } else if (cost.discardCards) {
     const ids = [...new Set(discardIds)];
-    if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main ${cost.discardToTop ? "à mettre sur ta bibliothèque" : "à défausser"}.`);
+    if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main ${cost.discardToTop ? "à mettre sur ta bibliothèque" : cost.discardToExile ? "à exiler" : "à défausser"}.`);
     toDiscard = ids.map((id) => getCard(g, id));
     if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
     // Fauna Shaman : « Discard a creature card ».
@@ -380,7 +381,7 @@ export function activateAbility(
 
   // Paiement : mana d'abord (sans engager la source si elle s'engage pour le coût), puis le reste.
   const sourceData = g.cardData[card.cardId];
-  const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true };
+  const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true, texteCapacite: ability.text };
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
   const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
@@ -557,10 +558,17 @@ export function activateAbility(
   // Les cartes défaussées ou exilées du cimetière pour le coût, qu'il s'agisse ou non d'une capacité de mana (Skirge Familiar : « Discard a card: Add {B}. »).
   const costExiledIds: CardInstanceId[] = [];
   const payerCartes = (): void => {
+    if (cost.mill) {
+      const meulees = Array.from({ length: cost.mill }, () => millTop(g, actor)).flatMap((c) => (c ? [cardName(g, c)] : []));
+      costParts.push(`en meulant ${meulees.join(" et ")}`);
+    }
     if (toDiscard.length > 0 && cost.discardToTop) {
       // La carte n'est ni défaussée ni montrée.
       for (const c of toDiscard) moveCardTo(g, c.instanceId, "library", "top");
       costParts.push(`en mettant ${plural(toDiscard.length, "carte")} de sa main sur sa bibliothèque`);
+    } else if (toDiscard.length > 0 && cost.discardToExile) {
+      costParts.push(`en exilant ${toDiscard.map((c) => cardName(g, c)).join(" et ")} de sa main`);
+      for (const c of toDiscard) moveCardTo(g, c.instanceId, "exile", "top");
     } else if (toDiscard.length > 0) {
       const names = toDiscard.map((c) => cardName(g, c));
       for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
