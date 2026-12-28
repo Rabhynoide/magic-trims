@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-1",
  "titre": "Déclencheurs, lot 1 : « si », « tant que », deux événements",
- "moteur": 211,
+ "moteur": 296,
  "cartes": [
   {
    "carte": {
@@ -6948,13 +6948,24 @@
            ],
            "keywords": [
             "Flying",
-            "Haste",
-            "Where X is the greatest mana value among instant",
-            "Sorcery spells you've cast this turn"
+            "Haste"
            ],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "sizeX": {
+           "q": {
+            "count": {
+             "kind": "spellsCast",
+             "whose": "you",
+             "types": [
+              "instant",
+              "sorcery"
+             ],
+             "greatestMv": true
+            }
+           }
+          }
          }
         ],
         "unknown": []
