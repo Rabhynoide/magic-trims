@@ -1032,11 +1032,6 @@ body:has(.toolbar) .toasts {
   outline-offset: 2px;
   padding: 2px;
 }
-/* Taille des cartes calculée selon le remplissage (battlefieldCardWidth), au format 63 × 88. */
-.battlefield .card {
-  --card-w: var(--bf-card-w, 74px);
-  --card-h: calc(var(--card-w) * 88 / 63);
-}
 .drop-over {
   outline: 2px dashed var(--accent);
   outline-offset: -2px;

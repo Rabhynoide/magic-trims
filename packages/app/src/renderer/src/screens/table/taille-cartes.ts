@@ -1,42 +1,48 @@
-import { battlefieldCardWidth } from "@magic-trims/core";
-
-type Rangee = { count: number; tapped: number };
-
-const RATIO = 88 / 63;
-const ECART = 6;
-/** Séparateur entre deux rangées (trait et marge), en plus de l'écart. */
-const SEPARATEUR = 7;
-/** Sous cette largeur, mieux vaut des rangées sur plusieurs lignes. */
-const LISIBLE = 40;
-const MIN = 28;
-
-/** Lignes prises par une rangée quand elle peut se replier (cartes engagées, plus larges, à la fin). */
-function lignes(r: Rangee, w: number, largeur: number): number {
-  let n = 1;
-  let x = 0;
-  for (let i = 0; i < r.count; i++) {
-    const l = i < r.count - r.tapped ? w : w * RATIO;
-    if (x > 0 && x + l > largeur) {
-      n++;
-      x = 0;
-    }
-    x += l + ECART;
-  }
-  return n;
+/**
+ * Taille des vignettes du champ de bataille : deux rangées (créatures ; terrains et autres permanents), chacune sur une
+ * ligne tant que les vignettes restent lisibles. La hauteur d'une vignette est libre (l'illustration se recadre).
+ */
+export interface Taille {
+  w: number;
+  h: number;
 }
 
-/**
- * Largeur des cartes d'un adversaire. Comme pour soi, chaque rangée tient sur une ligne tant que les cartes restent
- * lisibles ; sinon (table à cinq, champ bien rempli), les rangées se replient et les cartes gardent la plus grande
- * taille qui évite de défiler.
- */
-export function largeurCartesAdversaire(largeur: number, hauteur: number, rangees: Rangee[]): number {
-  const uneLigne = battlefieldCardWidth(largeur, hauteur, rangees, { min: MIN, max: 130 });
-  if (uneLigne >= LISIBLE) return uneLigne;
-  const pleines = rangees.filter((r) => r.count > 0);
-  for (let w = LISIBLE; w > uneLigne; w--) {
-    const total = pleines.reduce((n, r) => n + lignes(r, w, largeur), 0);
-    if (total * w * RATIO + (total - 1) * ECART + (pleines.length - 1) * SEPARATEUR <= hauteur) return w;
+/** Écart entre deux vignettes (penchées quand elles sont engagées) et entre les rangées. */
+export const ECART = 10;
+/** Sous cette largeur, mieux vaut des rangées sur plusieurs lignes. */
+const LISIBLE = 42;
+const MIN = 34;
+/** Hauteur sur largeur : souhaitée et minimale pour les créatures, fixe pour le reste. */
+const CREATURE = 1.2;
+const CREATURE_MIN = 0.78;
+const BAS = 0.72;
+const BAS_MAX = 120;
+/** Hauteurs qu'une vignette étroite garde tant qu'il reste de la place : l'illustration reste reconnaissable. */
+const CREATURE_HAUT = 84;
+const BAS_HAUT = 46;
+
+export function tailleVignettes(largeur: number, hauteur: number, creatures: number, bas: number, max = 170): { creature: Taille; bas: Taille } {
+  const essai = (w: number) => {
+    const bw = Math.min(w, BAS_MAX);
+    const lignes = (n: number, l: number) => (n === 0 ? 0 : Math.ceil(n / Math.max(1, Math.floor((largeur + ECART) / (l + ECART)))));
+    const lc = lignes(creatures, w);
+    const lb = lignes(bas, bw);
+    const bh = Math.max(Math.round(bw * BAS), BAS_HAUT);
+    const interLignes = Math.max(0, lc + lb - 1) * ECART;
+    const tient = lc * w * CREATURE_MIN + lb * bh + interLignes <= hauteur;
+    // La hauteur restante va aux créatures.
+    const voulue = Math.max(w * CREATURE, CREATURE_HAUT);
+    const hc = lc === 0 ? Math.round(voulue) : Math.round(Math.min(voulue, (hauteur - lb * bh - interLignes) / lc));
+    return { tient, uneLigne: lc <= 1 && lb <= 1, creature: { w, h: Math.max(hc, Math.round(w * CREATURE_MIN)) }, bas: { w: bw, h: bh } };
+  };
+  for (let w = max; w >= LISIBLE; w--) {
+    const t = essai(w);
+    if (t.tient && t.uneLigne) return { creature: t.creature, bas: t.bas };
   }
-  return uneLigne;
+  for (let w = max; w > MIN; w--) {
+    const t = essai(w);
+    if (t.tient) return { creature: t.creature, bas: t.bas };
+  }
+  const t = essai(MIN);
+  return { creature: t.creature, bas: t.bas };
 }

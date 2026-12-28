@@ -399,17 +399,19 @@ test("ses zones en 2 × 2 au format carte ; celles des adversaires en puces dans
   await appli.page.screenshot({ path: "e2e-captures/bandeaux.png" });
 });
 
-test("cartes du champ de bataille : leur taille suit le remplissage", async () => {
+test("vignettes du champ de bataille : leur taille suit le remplissage", async () => {
   const largeur = async (n: number) => {
     appli = await lancer(boardRempli(n));
     const cartes = appli.page.locator('.player-area.mine .battlefield [data-testid="carte"]');
     await expect(cartes).toHaveCount(n);
     // Toutes les créatures tiennent sur une ligne (une fois la taille de la zone mesurée).
     await expect
-      .poll(async () => new Set(await cartes.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size)
-      .toBe(1);
+      .poll(async () => cartes.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).join()))
+      .toBe(Array(n).fill(await cartes.first().evaluate((e) => Math.round(e.getBoundingClientRect().top))).join());
     const b = (await cartes.first().boundingBox())!;
-    expect(Math.abs(b.height / b.width - 88 / 63)).toBeLessThan(0.03);
+    // Des vignettes : illustration recadrée, nom au-dessus.
+    await expect(cartes.first()).toHaveClass(/vignette/);
+    await expect(cartes.first().locator(".vignette-nom")).toBeVisible();
     // Cartes centrées dans leur rangée.
     const zone = (await appli.page.locator(".player-area.mine .battlefield-row").first().boundingBox())!;
     const fin = (await cartes.last().boundingBox())!;
@@ -583,10 +585,10 @@ test("jetons : le vrai visuel officiel quand il existe, le visuel générique si
   const { page } = appli;
   const jeton = (nom: string) => page.locator(`[data-testid="carte"][data-card-name="${nom}"]`).first();
   // Les images officielles sont celles de Scryfall (Soldier, Treasure) ; le 13/13 vert n'existe pas : pas d'image, le nom générique.
-  await expect(jeton("Soldier").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
-  await expect(jeton("Treasure").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
+  await expect(jeton("Soldier").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/art_crop\/front\//);
+  await expect(jeton("Treasure").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/art_crop\/front\//);
   await expect(jeton("Shapeshifter").locator("img")).toHaveCount(0);
-  await expect(jeton("Shapeshifter").locator(".card-back")).toHaveText("Shapeshifter");
+  await expect(jeton("Shapeshifter").locator(".vignette-nom")).toHaveText("Shapeshifter");
 });
 
 test("modes à viser un joueur différent (Balor) : pas plus de modes cochés que d'adversaires", async () => {

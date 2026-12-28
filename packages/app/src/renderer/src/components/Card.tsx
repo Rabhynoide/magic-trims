@@ -1,6 +1,6 @@
 import { DISGUISE_IMAGE } from "../disguise-image";
 import type { CardView, GameView } from "@magic-trims/core";
-import { cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
+import { cardArt, cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
 import { counterLabel, playableIds, timingBlockedIds } from "@magic-trims/core";
 import { ui, useUi } from "../ui-store";
 import { session } from "../session";
@@ -17,6 +17,8 @@ export function Card(props: {
   view: GameView;
   card: CardView;
   size?: "tiny" | "small" | "medium";
+  /** Champ de bataille : illustration recadrée, nom et force/endurance ; la carte entière au survol. */
+  vignette?: boolean;
   onMenu?: (e: React.MouseEvent) => void;
   onDoubleClick?: (e: React.MouseEvent) => void;
   draggable?: boolean;
@@ -31,7 +33,7 @@ export function Card(props: {
 }) {
   const { view, card } = props;
   // Créature face cachée par déguisement, vue par les autres joueurs : la carte de rappel (parade {2} publique).
-  const img = card.hidden && card.disguise ? DISGUISE_IMAGE : cardImage(view, card, props.size === "medium" ? "normal" : "small");
+  const img = card.hidden && card.disguise ? DISGUISE_IMAGE : props.vignette ? cardArt(view, card) : cardImage(view, card, props.size === "medium" ? "normal" : "small");
   const name = cardName(view, card);
   const counters = Object.entries(card.counters);
   const id = card.instanceId;
@@ -49,7 +51,7 @@ export function Card(props: {
   const timingBlocked = Boolean(id && !playable && !onSelect && !targeting && card.zone !== "battlefield" && timingBlockedIds(view).has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
+      className={`card card-${props.size ?? "small"} ${props.vignette ? "vignette" : ""} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;
@@ -93,7 +95,13 @@ export function Card(props: {
       {img ? (
         <img src={img} alt={name} draggable={false} loading="lazy" />
       ) : (
-        <div className="card-back">{card.hidden ? "" : name}</div>
+        <div className="card-back">{card.hidden || props.vignette ? "" : name}</div>
+      )}
+      {props.vignette && !card.hidden && <span className="vignette-nom">{name}</span>}
+      {props.vignette && card.tapped && (
+        <span className="vignette-engagee" title="Engagée" aria-label="engagée">
+          ⟳
+        </span>
       )}
       {card.faceDown && !card.hidden && <span className="card-flag">face cachée</span>}
       {!card.hidden && card.ability && (

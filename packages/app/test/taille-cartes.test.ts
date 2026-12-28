@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { largeurCartesAdversaire } from "../src/renderer/src/screens/table/taille-cartes";
+import { ECART, tailleVignettes } from "../src/renderer/src/screens/table/taille-cartes";
 
-const r = (count: number, tapped = 0) => ({ count, tapped });
+describe("taille des vignettes du champ de bataille", () => {
+  it("grandit jusqu'au maximum quand la table est peu remplie", () => {
+    expect(tailleVignettes(1200, 500, 2, 3)).toEqual({ creature: { w: 170, h: 204 }, bas: { w: 120, h: 86 } });
+  });
 
-describe("taille des cartes d'un adversaire", () => {
-  it("une ligne par rangée tant que les cartes restent lisibles", () => {
-    expect(largeurCartesAdversaire(600, 300, [r(5), r(0), r(6)])).toBe(95);
+  it("garde chaque rangée sur une ligne tant que les vignettes restent lisibles", () => {
+    const { creature, bas } = tailleVignettes(600, 300, 7, 6);
+    expect(7 * creature.w + 6 * ECART).toBeLessThanOrEqual(600);
+    expect(6 * bas.w + 5 * ECART).toBeLessThanOrEqual(600);
+    expect(creature.h + bas.h + ECART).toBeLessThanOrEqual(300);
   });
-  it("zone étroite et haute : les rangées se replient au lieu de rapetisser les cartes", () => {
-    expect(largeurCartesAdversaire(200, 260, [r(5), r(0), r(6)])).toBe(40);
-  });
-  it("plus rien ne tient : la taille minimale, et la zone défile", () => {
-    expect(largeurCartesAdversaire(110, 80, [r(9), r(3), r(12, 6)])).toBe(28);
-  });
-  it("champ vide : la plus grande taille", () => {
-    expect(largeurCartesAdversaire(200, 200, [r(0), r(0), r(0)])).toBe(130);
+
+  it("replie les rangées sur une table chargée, sans descendre sous le minimum", () => {
+    const { creature } = tailleVignettes(460, 300, 20, 8);
+    expect(20 * creature.w).toBeGreaterThan(460);
+    expect(creature.w).toBeGreaterThanOrEqual(34);
+    expect(tailleVignettes(100, 40, 30, 30).creature.w).toBe(34);
   });
 });
