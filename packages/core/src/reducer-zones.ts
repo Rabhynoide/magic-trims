@@ -23,8 +23,9 @@ import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, 
 import { V } from "./reducer-variables.js";
 import { copiable, emettreMarqueursArrivee, marqueursArrivee, copyDataWith, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterKey, counterLabel } from "./counters.js";
+import { isManaType, MANA_LABELS, type ManaType } from "./mana.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
-import { controlsCommander, grantAbilityText, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
+import { commanderColors, controlsCommander, grantAbilityText, grantKeywords, roomBase, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
@@ -1233,7 +1234,7 @@ export function moveCardTo(
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
     const what = !entered.faceDown && !typeChoisiEnCout(g.cardData[entered.cardId], entered.faceIndex) && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
-    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : what === "name" ? nomParDefaut(g, entered.controllerId) : mostCommonCreatureType(g, entered.controllerId);
+    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? couleurParDefaut(g, entered, chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)) : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : what === "name" ? nomParDefaut(g, entered.controllerId) : mostCommonCreatureType(g, entered.controllerId);
     // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
     if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
       marqueursArrivee(g, entered, counterKey(entered.chosenType), 1);
@@ -1255,7 +1256,7 @@ export function moveCardTo(
       entered.chosenPlayers = picked;
       log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
     }
-    if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
+    if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${what === "color" && isManaType(entered.chosenType) ? MANA_LABELS[entered.chosenType] : entered.chosenType} ».`);
     // Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c) : l'emblème parle de cet objet (`exileLink`).
     if (!entered.faceDown) {
       for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {
@@ -1305,6 +1306,35 @@ export function askCommanderZone(g: GameState, card: CardInstance): void {
   g.commanderChoices.push({ cardId: card.instanceId, zone: card.zone, ownerId: card.ownerId });
 }
 
+
+/**
+ * La couleur proposée quand personne n'a choisi (« As ~ enters, choose a color ») : contre les adversaires (protection, « can't », blessures
+ * de cette couleur), la plus présente chez eux ; sinon la plus demandée par les coûts de mana du joueur, dans l'identité de son commandant.
+ */
+function couleurParDefaut(g: GameState, entered: CardInstance, permises: string[] | null): string {
+  const joueur = entered.controllerId;
+  const libres = (["W", "U", "B", "R", "G"] as const).filter((c) => !permises || permises.includes(c));
+  const plusForte = (choix: readonly ManaType[], poids: Record<string, number>): ManaType | undefined =>
+    [...choix].sort((a, b) => (poids[b] ?? 0) - (poids[a] ?? 0)).find((c) => (poids[c] ?? 0) > 0);
+  const data = g.cardData[entered.cardId];
+  const texte = data?.faces?.[entered.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  if (/(?:from the chosen color|of the chosen color[^.\n]*(?:can't|would deal|damage)|can't[^.\n]*of the chosen color)/i.test(texte)) {
+    const vues: Record<string, number> = {};
+    for (const o of opponentsOf(g, joueur)) for (const id of o.zones.battlefield) for (const c of colorsOf(g, g.cards[id]!)) vues[c] = (vues[c] ?? 0) + 1;
+    const adverse = plusForte(libres, vues);
+    if (adverse) return adverse;
+  }
+  const demande: Record<string, number> = {};
+  for (const c of Object.values(g.cards)) {
+    if (c.ownerId !== joueur || c.ability || c.isToken) continue;
+    const d = g.cardData[c.cardId];
+    for (const symbole of (d?.manaCost || d?.faces?.[0]?.manaCost || "").match(/\{[^}]+\}/g) ?? []) {
+      for (const lettre of symbole.match(/[WUBRG]/g) ?? []) demande[lettre] = (demande[lettre] ?? 0) + 1;
+    }
+  }
+  const identite = libres.filter((c) => commanderColors(g, joueur).includes(c));
+  return plusForte(identite, demande) ?? identite[0] ?? plusForte(libres, demande) ?? (libres.includes("G") ? "G" : libres[0]!);
+}
 
 /**
  * Nevermore, Phyrexian Revoker : « choose a nonland card name » sans choix (bot, copie, jeu depuis une zone) : le nom, public, d'un commandant adverse, sinon d'un

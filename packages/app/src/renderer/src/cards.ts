@@ -1,6 +1,6 @@
 import { localizer } from "./localization";
 import { tokenImages } from "./token-images";
-import { cardSupport, creatureStats, stateFromView, isCreature, manaOptions, permanentManaOptions, type CardSupport, type CardData, type CardView, type GameView, type ManaType, type VisibleCardView } from "@magic-trims/core";
+import { cardSupport, creatureStats, stateFromView, isCreature, manaOptions, permanentManaOptions, convertisseursDe, type ManaSource, type CardSupport, type CardData, type CardView, type GameView, type ManaType, type VisibleCardView } from "@magic-trims/core";
 
 export function cardData(view: GameView, card: CardView): CardData | undefined {
   return card.hidden ? undefined : view.cardData[card.cardId];
@@ -207,6 +207,16 @@ export function battlefieldRow(view: GameView, card: CardView): "creatures" | "o
   if (/\bCreature\b/.test(type)) return "creatures";
   if (/\bLand\b/.test(type)) return "lands";
   return "others";
+}
+
+/** Les choix de la fenêtre « Payer » : le mana de {T}, puis les capacités de mana qui coûtent du mana (Signets, terrains filtres). */
+export function manaPickOptions(view: GameView, card: CardView): { mana: ManaType[]; source: ManaSource; cout?: string }[] {
+  const cardId = card.instanceId!;
+  const instance = stateFromView(view).cards[cardId];
+  return [
+    ...cardManaOptions(view, card).map((mana, choice) => ({ mana, source: { cardId, choice } })),
+    ...(instance ? convertisseursDe(stateFromView(view), instance) : []).flatMap((c) => c.produits.map((mana) => ({ mana, source: { cardId, ability: c.ability, mana }, cout: c.cout }))),
+  ];
 }
 
 /** Mana que la carte peut produire en s'engageant (texte anglais, celui que lit le moteur). */

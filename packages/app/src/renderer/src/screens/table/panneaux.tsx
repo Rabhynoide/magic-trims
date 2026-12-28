@@ -6,7 +6,8 @@ import { Fenetre, Question, RANG, useVoirTable } from "./dock";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { storage } from "../../storage";
-import { ui, useUi } from "../../ui-store";
+import { bilanDuChoix, choixInitiaux, sourcesChoisies } from "../../choix-mana";
+import { ui, useUi, type ManaPickOption } from "../../ui-store";
 import { act, findCard } from "./utils";
 
 /**
@@ -542,7 +543,7 @@ export function ManaPickPrompt() {
   const { manaPick } = useUi();
   const [picked, setPicked] = useState<Record<string, number>>({});
   useEffect(() => {
-    setPicked(Object.fromEntries((manaPick?.initial ?? []).map((s) => [s.cardId, s.choice ?? 0])));
+    setPicked(manaPick ? choixInitiaux(manaPick) : {});
   }, [manaPick]);
   const prises = manaPick ? Object.keys(picked).join(",") : "";
   useEffect(() => {
@@ -556,21 +557,32 @@ export function ManaPickPrompt() {
       else next[cardId] = choice;
       return next;
     });
-  const produced = manaPick.sources.flatMap((s) => (picked[s.cardId] === undefined ? [] : (s.options[picked[s.cardId]!] ?? [])));
-  const confirm = () => ui.closeManaPick(Object.entries(picked).map(([cardId, choice]) => ({ cardId, choice })));
+  const { produced, aPayer } = bilanDuChoix(manaPick, picked);
+  const net = produced.length - aPayer;
+  const confirm = () => ui.closeManaPick(sourcesChoisies(manaPick, picked));
   // Les sources identiques à une seule possibilité (trois Forêts) se comptent sur une ligne.
   const groupes = new Map<string, typeof manaPick.sources>();
   for (const source of manaPick.sources) {
-    const cle = source.options.length === 1 ? `${source.name}|${source.options[0]!.join("")}` : source.cardId;
+    const cle = source.options.length === 1 ? `${source.name}|${source.options[0]!.cout ?? ""}|${source.options[0]!.mana.join("")}` : source.cardId;
     groupes.set(cle, [...(groupes.get(cle) ?? []), source]);
   }
   const mana = (o: string[]) => <ManaText text={o.map((m) => `{${m}}`).join("")} />;
+  const option = (o: ManaPickOption) => (
+    <>
+      {o.cout && (
+        <>
+          <ManaText text={o.cout} /> →{" "}
+        </>
+      )}
+      {mana(o.mana)}
+    </>
+  );
   return (
     <Question
       titre={manaPick.title}
       pied={{
         rang: RANG.lancement,
-        ok: { label: "Payer", detail: produced.length > 0 ? `${produced.length} mana choisi${produced.length > 1 ? "s" : ""}` : "rien de choisi", onClick: confirm },
+        ok: { label: "Payer", detail: net > 0 ? `${net} mana choisi${net > 1 ? "s" : ""}` : "rien de choisi", onClick: confirm },
         secondaire: { label: "Automatique", onClick: () => ui.closeManaPick([]) },
         annuler: { label: "Annuler", onClick: () => ui.closeManaPick(null) },
       }}
@@ -584,7 +596,7 @@ export function ManaPickPrompt() {
         return source.options.length === 1 ? (
           <div key={cle} className="dock-ligne">
             <span>
-              {source.name} {mana(source.options[0]!)}
+              {source.name} {option(source.options[0]!)}
             </span>
             <Compteur
               nom={source.name}
@@ -600,14 +612,17 @@ export function ManaPickPrompt() {
             <span className="dock-pastilles">
               {source.options.map((o, i) => (
                 <button key={i} className={picked[source.cardId] === i ? "pris" : ""} aria-pressed={picked[source.cardId] === i} onClick={() => toggle(source.cardId, i)}>
-                  {mana(o)}
+                  {option(o)}
                 </button>
               ))}
             </span>
           </div>
         );
       })}
-      <p>Mana choisi : {produced.length > 0 ? mana(produced) : "aucun"}</p>
+      <p>
+        Mana choisi : {produced.length > 0 ? mana(produced) : "aucun"}
+        {aPayer > 0 ? `, dont ${aPayer} pour activer ce qui coûte du mana` : ""}
+      </p>
     </Question>
   );
 }

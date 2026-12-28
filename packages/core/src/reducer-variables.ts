@@ -16,6 +16,11 @@ export const V: {
   /** Blessures en excès (120.4a) infligées à des permanents par la résolution en cours (« excess damage dealt this way »). */
   excessDamage: number;
   paymentRecorder: { sources: ManaSource[]; cost: string } | null;
+  /**
+   * Une capacité de mana payante est activée pour payer un autre coût (#1143) : son coût ne prend que le mana déjà en réserve.
+   * « auto » : sans demander au joueur lequel.
+   */
+  paiementImbrique: "auto" | "choisi" | null;
   resolvingTriggerController: PlayerId | undefined;
   treasureManaTapped: number;
   /** 614.5 : les remplacements de pioche en cours d'exécution (`sansCesPioches`). */
@@ -33,6 +38,7 @@ export const V: {
   moveJournal: null,
   excessDamage: 0,
   paymentRecorder: null,
+  paiementImbrique: null,
   resolvingTriggerController: undefined,
   treasureManaTapped: 0,
   piochesRemplacees: undefined,

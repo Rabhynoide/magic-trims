@@ -2,7 +2,7 @@ import { cloneState, editCard, editCardOf } from "./etat-copie.js";
 import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
 import { depenserMana, type Depense } from "./choix-mana.js";
-import { MANA_TYPES, parseManaCost, payFromPool, type CostSymbol, type ManaType } from "./mana.js";
+import { emptyPool, formatMana, MANA_TYPES, parseManaCost, payFromPool, type CostSymbol, type ManaType } from "./mana.js";
 import { cardSupport, ciblesParRang, isLegalTarget, legaliteDesCibles, spellEffectsOf, auraTarget } from "./effects.js";
 import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
 import { isCreature } from "./combat.js";
@@ -11,6 +11,9 @@ import { type CardInstance, type CardInstanceId, type EffectDuration, type GameS
 import { resolveAbility, targetName } from "./reducer-cibles.js";
 import { cardName, log } from "./reducer-divers.js";
 import { regleTient, type CoutPaye } from "./mana-regle.js";
+import { convertisseursDe, planAvecConvertisseurs } from "./mana-convertisseurs.js";
+import { verserMana } from "./mana-verse.js";
+import { activateAbility } from "./reducer-activation.js";
 import { statiquesActifs } from "./remplacements-actifs.js";
 import { cardManaOptions, cardManaRestrictions, currentTypeLine, findManaSource, manaSurelyShort, restrictionFits, tapForMana } from "./reducer-mana.js";
 import { COPY_CHOICE, DEVOUR_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, unbestow, withModes } from "./reducer-sorts.js";
@@ -248,6 +251,30 @@ function coutAPayer(g: GameState, actor: PlayerState, costText: string, x: numbe
 }
 
 
+/** Active une capacité de mana payante (Signet) pendant un paiement : son coût vient de la réserve, son mana y va aussitôt (605.3b). */
+function activerConvertisseur(g: GameState, actor: PlayerState, card: CardInstance, src: ManaSource, choix: "auto" | "choisi"): void {
+  const conv = convertisseursDe(g, card).find((c) => c.ability === src.ability);
+  const cle = (mana: readonly ManaType[]) => [...mana].sort().join("");
+  const produit = conv?.produits.length === 1 ? conv.produits[0]! : conv?.produits.find((m) => cle(m) === cle(src.mana ?? []));
+  if (!conv || !produit) throw new ActionError(`${cardName(g, card)} ne peut pas produire ce mana maintenant.`);
+  const avant = V.paiementImbrique;
+  const enregistreur = V.paymentRecorder;
+  V.paiementImbrique = choix;
+  V.paymentRecorder = null;
+  try {
+    activateAbility(g, actor, card.instanceId, conv.ability, [], undefined, conv.couleur ? produit[0] : undefined);
+  } finally {
+    V.paiementImbrique = avant;
+    V.paymentRecorder = enregistreur;
+  }
+  // Terrain filtre : les couleurs, déjà choisies, sont versées tout de suite.
+  if (g.pendingMana?.playerId === actor.id) {
+    verserMana(g, actor, produit, g.pendingMana);
+    log(g, actor.id, `${actor.name} ajoute ${formatMana(produit)} (${g.pendingMana.sourceName}).`);
+    delete g.pendingMana;
+  }
+}
+
 /**
  * Paie un coût de mana avec la réserve, en engageant des sources de mana
  * quand il en manque. `extraGeneric` : taxe (positive) ou réduction (négative).
@@ -274,17 +301,22 @@ export function payMana(
   };
   // Règles 601.2g-h : le joueur choisit lui-même les sources qu'il engage ; son choix n'est jamais complété
   // par le moteur (le mana en trop reste dans sa réserve jusqu'à la fin de l'étape).
-  const manual = payWith !== undefined && payWith.length > 0;
+  const imbrique = V.paiementImbrique;
+  const manual = imbrique !== null || (payWith !== undefined && payWith.length > 0);
   if (V.paymentRecorder) {
     const net = enPlus < 0 ? reduceGenericCost(costText, -enPlus) : enPlus > 0 ? `${costText}{${enPlus}}` : costText;
     V.paymentRecorder.cost = net.replace(/\{X\}/gi, `{${xPaye}}`);
   }
   if (manual) {
-    for (const src of payWith!) {
+    for (const src of payWith ?? []) {
       const card = getCard(g, src.cardId);
       if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Tu ne peux engager que tes propres permanents pour payer.");
       if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
       if (card.instanceId === excludeId) throw new ActionError(`${cardName(g, card)} s'engage déjà pour le coût de la capacité : il ne peut pas aussi produire du mana.`);
+      if (src.ability !== undefined) {
+        activerConvertisseur(g, actor, card, src, "choisi");
+        continue;
+      }
       const choice = src.choice ?? 0;
       if (!cardManaOptions(g, card)[choice]) throw new ActionError(`${cardName(g, card)} ne produit pas ce mana : ajoute-le à la main.`);
       const only = cardManaRestrictions(g, card)[choice];
@@ -297,6 +329,18 @@ export function payMana(
   // (il n'engage que ces sources-là) ; inutile de les engager une à une.
   if (!payment.ok && !manual && g === V.dryState && manaSurelyShort(g, actor, poolWith(), cost, x, extraGeneric, excludeId ?? "", spell, xCost)) {
     throw new ActionError(`Pas assez de mana pour ${what}.`);
+  }
+  // Sources ordinaires insuffisantes : Signets et terrains filtres, activés pendant le paiement (601.2g, 605.3a).
+  if (!payment.ok && !manual) {
+    const reserve = emptyPool();
+    for (const r of usable()) reserve[r.mana] += 1;
+    for (const src of planAvecConvertisseurs(g, actor, { cost, x, extraGeneric, spell, xCost }, actor.manaPool, reserve, excludeId ?? "") ?? []) {
+      V.paymentRecorder?.sources.push(src);
+      const card = getCard(g, src.cardId);
+      if (src.ability !== undefined) activerConvertisseur(g, actor, card, src, "auto");
+      else tapForMana(g, actor, card, src.choice ?? 0);
+    }
+    payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana, !!spell?.snowAnyColor);
   }
   while (!payment.ok) {
     let source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost, { pool: poolWith(), cost, x, extraGeneric });
@@ -314,7 +358,7 @@ export function payMana(
   const creatureSpell = !!spell && !spell.ability && /\bCreature\b/.test(spell.typeLine);
   const useful = (r: NonNullable<PlayerState["manaRiders"]>[number]) =>
     r.rider === "creatureHaste" || r.rider === "creatureCounter" ? creatureSpell : !!spell?.commander;
-  const paid = depenserMana(actor, usable(), { cost, x, extraGeneric, snowAnyColor: !!spell?.snowAnyColor }, payment, what, useful, /\{S\}/.test(spell?.oracleText ?? ""), g === V.dryState || !!actor.autoMana);
+  const paid = depenserMana(actor, usable(), { cost, x, extraGeneric, snowAnyColor: !!spell?.snowAnyColor }, payment, what, useful, /\{S\}/.test(spell?.oracleText ?? ""), g === V.dryState || !!actor.autoMana || imbrique === "auto");
   if (paid.life > 0) payLife(g, actor, paid.life);
   return paid;
 }
