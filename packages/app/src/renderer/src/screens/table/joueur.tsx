@@ -49,12 +49,17 @@ export function PlayerArea(props: {
   compact?: boolean;
   onOpenZone: (t: ZoneTarget) => void;
   combat: CombatUi;
+  /** Adversaire : son champ de bataille est agrandi ; `onAgrandir` bascule (absent : pas d'agrandissement). */
+  agrandi?: boolean;
+  onAgrandir?: () => void;
 }) {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const isMe = playerId === view.viewerId;
   const sleeve = sleeveCss(p.sleeve);
-  const bandeau = <Bandeau view={view} playerId={playerId} compact={props.compact === true} onOpenZone={props.onOpenZone} />;
+  const bandeau = (
+    <Bandeau view={view} playerId={playerId} compact={props.compact === true} onOpenZone={props.onOpenZone} agrandi={props.agrandi} onAgrandir={props.onAgrandir} />
+  );
   const battlefieldDrop = useDrop({ zone: "battlefield", playerId }, view);
   const commandDrop = useDrop({ zone: "command", playerId }, view);
   // Les machinations en marche sont montrées avec les cartes communes (`SharedZones`), pas par-dessus les commandants.
@@ -107,7 +112,7 @@ export function PlayerArea(props: {
   const [battlefieldRef, battlefieldBox] = useElementSize<HTMLDivElement>();
   const shown = (groups: PermanentGroup[]) => groups.reduce((n, g) => n + (unfolded.has(g.key) ? g.cards.length : 1), 0);
   // Terrains et autres permanents partagent une rangée : les autres à gauche, les terrains à droite.
-  const tailles = tailleVignettes(battlefieldBox.width - 2, battlefieldBox.height - 2, shown(creatureGroups), [shown(otherGroups), shown(landGroups)], props.compact ? 150 : 176);
+  const tailles = tailleVignettes(battlefieldBox.width - 2, battlefieldBox.height - 2, shown(creatureGroups), [shown(otherGroups), shown(landGroups)], props.agrandi ? 220 : props.compact ? 150 : 176);
 
   // Icônes de capacités (de 16 à 22 px, comme dans table.css) : autant qu'il en tient en largeur, quatre au plus.
   const slots = (w: number) => Math.max(1, Math.min(4, Math.floor((w - 2) / (Math.max(16, Math.min(22, w * 0.15)) + 1))));
@@ -158,7 +163,7 @@ export function PlayerArea(props: {
 
   return (
     <section
-      className={`player-area ${props.compact ? "compact" : "mine"} ${active ? "active" : ""} ${attaquantsDe(view, playerId) > 0 ? "attaque" : ""} ${eliminated ? "eliminated" : ""}`}
+      className={`player-area ${props.compact ? "compact" : "mine"} ${active ? "active" : ""} ${attaquantsDe(view, playerId) > 0 ? "attaque" : ""} ${eliminated ? "eliminated" : ""} ${props.agrandi ? "agrandi" : ""}`}
       style={sleeve ? ({ "--sleeve": sleeve } as React.CSSProperties) : undefined}
     >
       {props.compact && bandeau}
@@ -248,6 +253,14 @@ export function PlayerArea(props: {
           className={`battlefield ${battlefieldDrop.className} ${tailles.creature.w < 80 ? "etroites" : ""} ${tailles.bas.w < 80 ? "bas-etroites" : ""}`}
           style={{ "--v-w": `${tailles.creature.w}px`, "--v-h": `${tailles.creature.h}px`, "--vb-w": `${tailles.bas.w}px`, "--vb-h": `${tailles.bas.h}px` } as React.CSSProperties}
           {...battlefieldDrop.handlers}
+          // Clic à côté des cartes chez un adversaire : agrandir ou réduire. Les cartes et les piles gardent leurs clics.
+          onClick={
+            props.onAgrandir
+              ? (e) => {
+                  if (!(e.target as Element).closest(".card, .card-pile, button")) props.onAgrandir!();
+                }
+              : undefined
+          }
         >
           {/* Les créatures sont du côté de la frise : en haut chez soi, en bas chez un adversaire (colonne inversée, qui défile depuis le bas). */}
           {["creatures", "bas"].map((rangee) =>

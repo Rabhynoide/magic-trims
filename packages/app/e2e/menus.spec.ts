@@ -1413,3 +1413,34 @@ test("tours adverses : le sort du bot en grand, puis le résumé à mon tour", a
   await page.getByTestId("bouton-resume").click();
   await expect(resume).toBeVisible();
 });
+
+test("adversaire agrandi au clic (cinq joueurs) puis réduit ; aide des touches", async () => {
+  appli = await lancer(cinqJoueurs());
+  const { page } = appli;
+  const adversaires = page.locator(".player-area.compact");
+  await expect(adversaires).toHaveCount(4);
+  const largeur = async (i: number) => (await adversaires.nth(i).boundingBox())!.width;
+  const avant = await largeur(1);
+  // Clic sur le portrait : ce champ de bataille prend la place, les autres restent affichés avec leurs cartes.
+  await adversaires.nth(1).getByTestId("portrait").click();
+  await expect(adversaires.nth(1)).toHaveClass(/agrandi/);
+  await expect.poll(() => largeur(1)).toBeGreaterThan(avant * 1.5);
+  for (const i of [0, 2, 3]) {
+    expect(await largeur(i)).toBeGreaterThan(140);
+    await expect(adversaires.nth(i).locator('.battlefield [data-testid="carte"]')).toHaveCount(11);
+  }
+  await page.screenshot({ path: "e2e-captures/adversaire-agrandi.png" });
+  // Un autre adversaire prend sa place ; Échap réduit.
+  await adversaires.nth(3).getByTestId("agrandir").click();
+  await expect(adversaires.nth(3)).toHaveClass(/agrandi/);
+  await expect(adversaires.nth(1)).not.toHaveClass(/agrandi/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".player-area.agrandi")).toHaveCount(0);
+  await expect.poll(() => largeur(1)).toBeLessThan(avant + 2);
+
+  await page.getByTestId("bouton-aide").click();
+  await expect(page.getByTestId("aide-touches")).toContainText("Passer le tour");
+  await page.screenshot({ path: "e2e-captures/aide-touches.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("aide-touches")).toHaveCount(0);
+});

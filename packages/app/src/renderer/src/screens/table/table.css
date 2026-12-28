@@ -1490,3 +1490,83 @@ button.puce:hover {
 .table .card.vu {
   box-shadow: 0 0 0 4px #6cb8f5;
 }
+
+/* Adversaire agrandi (clic sur son portrait ou son champ de bataille) : il prend la largeur, les autres restent en
+   colonnes étroites et cliquables. La hauteur ne change pas : son propre champ de bataille et sa main ne bougent pas.
+   Son bandeau tient sur une ligne pour rendre la hauteur à ses cartes. */
+.table .player-area.agrandi .bandeau {
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.table .player-area.agrandi .portrait {
+  width: 68px;
+  height: 50px;
+}
+.table .player-area.agrandi .portrait-pv {
+  font-size: 20px;
+}
+.table .player-area.agrandi .bandeau-milieu {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+}
+.table .player-area.agrandi {
+  box-shadow: inset 0 0 0 2px var(--creme);
+}
+.table .player-area.compact .battlefield {
+  cursor: zoom-in;
+}
+.table .player-area.agrandi .battlefield {
+  cursor: zoom-out;
+}
+.table .player-area.compact .battlefield .card {
+  cursor: pointer;
+}
+.table .player-area.compact .portrait:not(.cible-ciblable) {
+  cursor: zoom-in;
+}
+.table .player-area.agrandi .portrait:not(.cible-ciblable) {
+  cursor: zoom-out;
+}
+.agrandir {
+  border: 0;
+  border-radius: 5px;
+  background: rgb(9 16 19 / 0.72);
+  padding: 0 7px;
+  line-height: 21px;
+}
+.agrandir:hover {
+  background: #2c4149;
+}
+
+/* Aide des touches. */
+.aide-touches h3 {
+  margin: 8px 0 4px;
+}
+.aide-touches dl {
+  margin: 0;
+}
+.aide-touches dl > div {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 10px;
+  padding: 3px 0;
+}
+.aide-touches dt {
+  font-weight: 700;
+}
+.aide-touches dd {
+  margin: 0;
+}
+.aide-touches kbd {
+  display: inline-block;
+  min-width: 26px;
+  margin-right: 4px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--encre, #0a1215);
+  text-align: center;
+  font: inherit;
+}
