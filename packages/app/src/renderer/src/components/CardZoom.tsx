@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { counterLabel, faceTexts, otherFaceIndex, rappelsMotsCles, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { counterLabel, faceTexts, KEYWORD_HELP, otherFaceIndex, rappelsMotsCles, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { cardData, cardImage, cardName } from "../cards";
 import { useUi } from "../ui-store";
 import { AbilityPanel } from "./AbilityPanel";
@@ -57,6 +57,17 @@ export function CardZoom(props: { view: GameView }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [zoomed]);
 
+  // Textes longs, rappels de mots-clés : la colonne remonte pour tenir dans la fenêtre au lieu de dépasser en bas.
+  const colonne = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = colonne.current;
+    if (!el) return;
+    el.style.transform = "";
+    const depasse = el.getBoundingClientRect().bottom - (window.innerHeight - 8);
+    const place = el.offsetTop - 8;
+    if (depasse > 0 && place > 0) el.style.transform = `translateY(${-Math.min(depasse, place)}px)`;
+  });
+
   if (!zoom || !zoomed) return null;
   const { rect } = zoom;
   const card = zoomed as VisibleCardView;
@@ -78,43 +89,45 @@ export function CardZoom(props: { view: GameView }) {
   return (
     <>
       <AbilityPanel view={props.view} card={shown} className="zoom-abilities" style={{ left: panelLeft, top, width: ZOOM_PANEL }} />
-      <div className="card-zoom" style={{ left, top, width, height: img && !texts ? height : "auto", minHeight: texts ? height : undefined }}>
-        {texts && ft ? (
-          <div className="zoom-texts">
-            <div className="zoom-text-col">
-              <h4>{ft.translated ? "Traduction" : "Traduction indisponible"}</h4>
-              {ft.translated ? <FaceBlock text={ft.translated} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} /> : <p className="muted">Cette impression n'a pas de texte traduit : texte anglais ci-contre.</p>}
+      <div className="zoom-colonne" ref={colonne} style={{ left, top, width }}>
+        <div className="card-zoom" style={{ height: img && !texts ? height : "auto", minHeight: texts ? height : undefined }}>
+          {texts && ft ? (
+            <div className="zoom-texts">
+              <div className="zoom-text-col">
+                <h4>{ft.translated ? "Traduction" : "Traduction indisponible"}</h4>
+                {ft.translated ? <FaceBlock text={ft.translated} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} /> : <p className="muted">Cette impression n'a pas de texte traduit : texte anglais ci-contre.</p>}
+              </div>
+              <div className="zoom-text-col">
+                <h4>Oracle (anglais)</h4>
+                <FaceBlock text={ft.english} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} />
+              </div>
             </div>
-            <div className="zoom-text-col">
-              <h4>Oracle (anglais)</h4>
-              <FaceBlock text={ft.english} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} />
-            </div>
+          ) : img ? (
+            <img src={img} alt={cardName(props.view, shown)} />
+          ) : (
+            ft && (
+              <div className="preview-text">
+                <FaceBlock text={ft.translated ?? ft.english} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} />
+              </div>
+            )
+          )}
+        </div>
+        {(markers.length > 0 || hints || rappels.length > 0) && (
+          <div className="zoom-markers">
+            {markers.length > 0 && <div data-testid="zoom-markers">Marqueurs : {markers.join(" · ")}</div>}
+            {rappels.length > 0 && (
+              <ul className="zoom-keywords" data-testid="zoom-keywords">
+                {rappels.map((r) => (
+                  <li key={r.motCle}>
+                    <strong>{(ft?.translated && KEYWORD_HELP[r.motCle.toLowerCase()]?.name) || r.motCle}</strong> : {r.definition}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {hints && <div className="zoom-hints">{hints}</div>}
           </div>
-        ) : img ? (
-          <img src={img} alt={cardName(props.view, shown)} />
-        ) : (
-          ft && (
-            <div className="preview-text">
-              <FaceBlock text={ft.translated ?? ft.english} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} />
-            </div>
-          )
         )}
       </div>
-      {(markers.length > 0 || hints || rappels.length > 0) && (
-        <div className="zoom-markers" style={{ left, top: top + height + 6, width }}>
-          {markers.length > 0 && <div data-testid="zoom-markers">Marqueurs : {markers.join(" · ")}</div>}
-          {rappels.length > 0 && (
-            <ul className="zoom-keywords" data-testid="zoom-keywords">
-              {rappels.map((r) => (
-                <li key={r.motCle}>
-                  <strong>{r.motCle}</strong> : {r.definition}
-                </li>
-              ))}
-            </ul>
-          )}
-          {hints && <div className="zoom-hints">{hints}</div>}
-        </div>
-      )}
     </>
   );
 }

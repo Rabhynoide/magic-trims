@@ -533,7 +533,7 @@ export function ManaPickPrompt() {
       <div className="row">
         <button onClick={() => ui.closeManaPick(null)}>Annuler</button>
         <button onClick={() => ui.closeManaPick([])}>Automatique</button>
-        <button className="primary" onClick={confirm}>
+        <button className="primary" data-raccourci="ok" onClick={confirm}>
           Payer
         </button>
       </div>
