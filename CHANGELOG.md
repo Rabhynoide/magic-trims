@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Correctif** : quand un effet te protège des sacrifices imposés par tes adversaires (Tajuru Preserver, Sigarda), le jeu ne te demande plus de choisir une créature à sacrifier et le journal n'annonce plus un sacrifice qui n'a pas lieu. Tu ne peux plus non plus choisir de sacrifier à la demande d'un adversaire (Braids, Torment of Hailfire, Vein Ripper), comme le veulent les règles ; tes propres coûts restent payables. Moteur 299 (PR 1151).
 - **Capacités de mana inhabituelles** : 130 cartes de plus sont gérées (26 753 au total) : mana réservé à certains sorts ou capacités (Jeweled Lotus, Helga, Boommobile), mana donné à un autre joueur (Victory Chimes, Yurlok), mana remplacé ou ajouté quand un terrain est engagé (Contamination, Caged Sun, Vernal Bloom), « mana de n'importe quelle couleur » (Chromatic Orrery, Vizier of the Menagerie), jetons Planète. Moteur 298 (PR 1149).
 - **Correctifs** : une garde (« ward ») donnée à une créature en même temps qu'une capacité entre guillemets n'est plus oubliée (PR 1149).
 - Les choix en partie s'affichent en bas à droite, avec leurs boutons : plus de bandeau en haut de l'écran, plus de bouton dans les fenêtres de cartes (PR 1148)
