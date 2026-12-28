@@ -303,11 +303,11 @@ jobs:
   # Sur main, attend la release créée par le job Windows puis y ajoute le .dmg.
   # Un échec ici ne touche ni l'installateur Windows ni la release.
   #
-  # Machine Intel en premier : les machines Mac Apple Silicon de GitHub
-  # manquent souvent (« The job was not acquired by Runner », job annulé au
-  # bout de 15 min). En cas d'échec, installateur-mac-secours réessaie.
+  # Les machines Mac de GitHub manquent souvent (« The job was not acquired by
+  # Runner », job annulé au bout de 15 min). En cas d'échec,
+  # installateur-mac-secours réessaie, puis rattrapage-mac.yml chaque heure.
   installateur-mac:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     timeout-minutes: 30
     needs: installateur-windows
     # always() : sans lui, l'échec d'un job plus haut dans la chaîne
@@ -357,11 +357,11 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # Second essai, sur une machine Apple Silicon (autre réserve de machines),
+  # Second essai, sur une machine Intel (autre réserve de machines),
   # seulement si le premier n'a pas abouti (machine non obtenue, panne
   # passagère de npm, de GitHub…). Mêmes étapes.
   installateur-mac-secours:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     needs: [installateur-windows, installateur-mac]
     if: ${{ always() && needs.installateur-windows.result == 'success' && needs.installateur-mac.result != 'success' && needs.installateur-mac.result != 'skipped' }}
