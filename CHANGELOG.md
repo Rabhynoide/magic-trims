@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Blocages et cibles sont montrés par des traits courbes de couleur ; sur une table chargée, les créatures des adversaires restent visibles. (PR 1109)
+- Environ 95 cartes de plus sont gérées (25 699 au total) : créatures qui ne peuvent pas être bloquées selon ce que contrôle le défenseur (Tromokratis, Tanglewalker), cartes qui font sauter une étape ou un tour (Stasis, Fatigue, Eater of Days), prévision depuis la main (Writ of Passage) et capacités qui engagent une autre créature (Kumena). (PR 1109)
 - La main s’affiche en éventail au bas de la table, avec un halo doré sur les cartes jouables. (PR 1108)
 - Table de jeu : les permanents sont des vignettes (illustration, nom, force/endurance) sur deux rangées, la carte entière s'affiche au survol (PR 1105).
 - Parties à plusieurs : « Table d'Alice » au lieu de « Table de Alice », plus de lien « aider » une fois éliminé, message de coupure adapté aux spectateurs, liste des tables à jour dès l'ouverture de « Jouer » (PR 1107)
