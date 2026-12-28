@@ -197,7 +197,7 @@ export function lireDegats(c: Lecture): boolean {
     return true;
   }
   // Blessing of Frost : « Distribute X +1/+1 counters among any number of creatures you control, where X is the amount of {S} spent to cast ~. » (aucune cible : attribués à la résolution)
-  if ((m = /^distribute X (\+1\/\+1|-1\/-1) counters among any number of ((?:[a-z]+ )?creatures you control), where X is (the amount of \{S\} spent to cast (?:this spell|~))$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+  if ((m = /^distribute X (\+1\/\+1|-1\/-1) counters among any number of ((?:[a-z]+ )?creatures you control), where X is (.+)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
     const x = quantityOf(m[3]!, -1);
     if (x) {
       result.effects.push({ type: "distributeAmong", filter: parsePermanentFilter(m[2]!)!, kind: m[1]!, amount: x });

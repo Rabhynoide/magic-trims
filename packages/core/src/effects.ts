@@ -21,6 +21,7 @@ import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
 import { lireSuitePayee, relireEntier } from "./lecteurs/peut-payer.js";
+import { lireSelonCondition } from "./lecteurs/selon-condition.js";
 import { lireEffetsIsoles } from "./lecteurs/effets-isoles.js";
 import { lireRetardesObjet, lireRetardesSuite } from "./lecteurs/retardes-objet.js";
 import { reecrireOuXEst } from "./lecteurs/ou-x-est.js";
@@ -59,7 +60,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
   if ((options.relecture ?? 0) >= 3) return lu;
-  return relireEntier(oracleText, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 })) ?? lu;
+  const relire = (texte: string) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
+  return relireEntier(oracleText, relire) ?? lireSelonCondition(oracleText, relire) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };

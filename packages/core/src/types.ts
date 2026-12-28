@@ -66,7 +66,7 @@ export interface CardData {
 /** Un fait public du tour (`GameState.journalTour`, `statics-conditions-tour.ts`). */
 export interface FaitDuTour {
   /** Arrivé sur / parti du champ de bataille, sacrifié, carte partie d'un cimetière, mise en exil, défaussée, marqueur mis, crime (700.13), terrain joué, sort lancé pour son coût de distorsion. */
-  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque" | "regard" | "surveille" | "de" | "marqueurOte";
+  k: "arrive" | "part" | "sacrifie" | "cimetiere" | "exil" | "defausse" | "marqueur" | "crime" | "terrain" | "distorsion" | "contre" | "cherche" | "detruit" | "degats" | "bloque" | "regard" | "surveille" | "de" | "marqueurOte" | "blesse" | "recycle" | "activeCimetiere";
   /** Le joueur : contrôleur du permanent, propriétaire de la carte, ou auteur de l'action. */
   p?: PlayerId;
   prop?: PlayerId;
@@ -90,6 +90,14 @@ export interface FaitDuTour {
   combat?: number;
   /** Les genres de marqueurs que portait le permanent parti (`part`). */
   marqueurs?: string[];
+  /** Blessures (`blesse`) : `id` est la source, `objet` son numéro de déplacement (400.7), `face` la créature ou le planeswalker blessé, `montant` le total, `exces` : blessures en excès (120.10). */
+  montant?: number;
+  objet?: number;
+  exces?: true;
+  /** Marqueur mis (`marqueur`) : le contrôleur du permanent qui l'a reçu. */
+  chez?: PlayerId;
+  /** Le permanent parti (`part`) était modifié (700.9). */
+  modifie?: true;
   /** Nombre de faits identiques (1 si absent). */
   n?: number;
 }
@@ -360,6 +368,8 @@ export interface CardInstance {
   blesseePar?: PlayerId[];
   /** Numéro du dernier tour où ce permanent a subi des blessures (Hercules : « for the first time each turn »). */
   lastDamagedTurn?: number;
+  /** Spiny Starfish : combien de fois ce permanent s'est régénéré ce tour (701.19). */
+  regeneree?: { turn: number; n: number };
   /** Joueurs blessés par ce permanent pendant le tour `turn` (`combat` : blessures de combat) : Otherworldly Escort, Steel Hellkite. */
   damagedPlayers?: { turn: number; players: PlayerId[]; combat: PlayerId[] };
   /** Blessures infligées par cet objet pendant le tour `turn` (`moves` : le même objet, 400.7) : Chandra, Fire of Kaladesh (« if Chandra has dealt 3 or more damage this turn »). */

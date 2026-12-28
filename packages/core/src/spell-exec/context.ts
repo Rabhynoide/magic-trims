@@ -19,6 +19,8 @@ import { descriptionFait } from "../reducer-instances.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 export interface EffectState {
+  /** Conditions vérifiées une seule fois pendant cette résolution (`Effect.condNote`). */
+  condNotes?: Record<string, boolean>;
   dealt: number;
   /** The Mighty Will Fall : l'adversaire au plus de points de vie, choisi une fois pour toute la résolution (égalité départagée par le contrôleur). */
   mostLifeOpponent?: PlayerId;

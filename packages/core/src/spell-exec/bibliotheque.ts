@@ -1120,7 +1120,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (!c || c.zone !== (effect.fromExile ? "exile" : "graveyard")) break;
       const name = cardName(g, c);
       // Emeria Shepherd : sur le champ de bataille si le joueur l'a choisi (terrain de l'événement du bon type), sinon en main.
-      const to = effect.battlefieldIfEvent ? ((source.choices?.[effects.indexOf(effect)]?.length ?? 0) > 0 ? "battlefield" : "hand") : effect.to;
+      const to = effect.battlefieldIfEvent ? ((source.choices?.[effects.indexOf(effect)]?.length ?? 0) > 0 ? "battlefield" : "hand") : effect.siValeurMax !== undefined && (g.cardData[c.cardId]?.manaValue ?? 0) > amountOf(effect.siValeurMax) ? "hand" : effect.to;
       if (to === "libraryTop") {
         moveCardTo(g, c.instanceId, "library", "top");
         log(g, null, `${name} est mise sur le dessus de la bibliothèque de ${g.players[c.ownerId]!.name}.`);
@@ -1375,6 +1375,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (!c || (c.zone !== "battlefield" && c !== source)) break;
       const name = cardName(g, c);
       const owner = g.players[c.ownerId]!;
+      if (effect.position === "melangee") {
+        moveCardTo(g, c.instanceId, "library", "top");
+        shuffleLibrary(g, owner);
+        log(g, null, `${name} est mélangée dans la bibliothèque de ${owner.name}.`);
+        break;
+      }
       moveCardTo(g, c.instanceId, "library", effect.position);
       log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
       break;

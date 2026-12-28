@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 294,
+ "moteur": 306,
  "cartes": [
   {
    "carte": {
@@ -1405,7 +1405,12 @@
          {
           "type": "counterSelf",
           "kind": "+1/+0",
-          "count": -1
+          "count": -1,
+          "ifCond": {
+           "kind": "self",
+           "state": "attackedOrBlockedThisCombat"
+          },
+          "condNote": "0:~ attacked or blocked this combat"
          }
         ],
         "unknown": []
@@ -1506,7 +1511,12 @@
          {
           "type": "counterSelf",
           "kind": "+1/+0",
-          "count": -1
+          "count": -1,
+          "ifCond": {
+           "kind": "self",
+           "state": "attackedOrBlockedThisCombat"
+          },
+          "condNote": "0:~ attacked or blocked this combat"
          }
         ],
         "unknown": []
@@ -1821,7 +1831,12 @@
          {
           "type": "counterSelf",
           "kind": "+1/+0",
-          "count": -1
+          "count": -1,
+          "ifCond": {
+           "kind": "self",
+           "state": "attackedOrBlockedThisCombat"
+          },
+          "condNote": "0:~ attacked or blocked this combat"
          }
         ],
         "unknown": []
@@ -1936,7 +1951,12 @@
          {
           "type": "counterSelf",
           "kind": "+1/+0",
-          "count": -1
+          "count": -1,
+          "ifCond": {
+           "kind": "self",
+           "state": "attackedOrBlockedThisCombat"
+          },
+          "condNote": "0:~ attacked or blocked this combat"
          }
         ],
         "unknown": []

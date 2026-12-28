@@ -8,7 +8,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { blockedBy, colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { depuis, rangsDepuis, type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers, teamOf } from "../modes.js";
-import { addCounters, emitMilled, WORD_OPTION, NO_CREATURE_VOTE, annoncerDes, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { addCounters, emitMilled, WORD_OPTION, NO_CREATURE_VOTE, annoncerDes, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent, basculer } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
@@ -817,6 +817,13 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       } else if (effect.otherwise) {
         for (const id of opponents) if (chose(id) === effect.otherwise.option) state.dealt += dealDamage(g, sourceName, { kind: "player", id }, effect.otherwise.amount, damageFrom);
       }
+      break;
+    }
+    case "basculer": {
+      const src = ability ? g.cards[ability.sourceId] : self;
+      if (!src || src.zone !== "battlefield" || src.faceIndex !== 0) break;
+      if (effect.optional && askReplacementChoice(caster.id, `${cardName(g, src)} : la faire basculer ?`, [{ id: "yes", label: "Basculer" }, { id: "no", label: "Ne pas basculer" }], "yes") !== "yes") break;
+      basculer(g, src);
       break;
     }
     case "transformSelf": {

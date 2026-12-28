@@ -81,6 +81,8 @@ export type EffectPart1 =
   /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
   | { type: "ringTempts" }
   /** « Transform this creature » (701.28) : la source se transforme (Bloodline Keeper, Huntmaster of the Fells). */
+  /** Cartes à bascule de Kamigawa (710) : « flip ~ », « you may flip it » (choix à la résolution). */
+  | { type: "basculer"; optional?: true }
   | { type: "transformSelf"; /** Search for Azcanta : « you may transform ~ » (choix demandé à la résolution). */ optional?: boolean }
   /** « It becomes night » / « it becomes day » (726.2). */
   | { type: "setDayNight"; to: "day" | "night" }

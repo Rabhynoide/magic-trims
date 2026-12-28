@@ -60,11 +60,12 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     log(g, actor.id, `${actor.name} joue ${cardName(g, card)}.`);
     const oneOf = card.castPermission?.oneOf;
     if (card.castPermission?.entersTapped || (fromExile && card.castPermission?.landsTapped)) card.entersTappedOnce = true;
+    const zone = card.zone;
     const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
     consumeOneOf(g, oneOf, played.instanceId);
     actor.landsPlayed += 1;
     usePlayPermission(g, actor, played, topPlay, gyPlay);
-    emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId, ...(fromExile ? { fromExile: true } : {}) });
+    emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId, zone, ...(fromExile ? { fromExile: true } : {}) });
   },
 
   foretell(g, actor, { cardId }) {

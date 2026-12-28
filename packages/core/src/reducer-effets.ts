@@ -145,7 +145,12 @@ function effetALieu(c: EffectContext, effects: Effect[], at: number): boolean {
     if (!src || src.activationsDuTour?.turn !== g.turn.number || src.activationsDuTour.indices.filter((i) => i === cle).length < effect.ifActivations) return false;
   }
   if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) return false;
-  if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) return false;
+  if (effect.ifCond) {
+    const tient = () => staticConditionHolds(g, effect.ifCond!, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source);
+    // 608.2c : « Otherwise » et la suite de la phrase gardent la réponse donnée au premier effet, même s'il a changé la partie.
+    const reponse = effect.condNote === undefined ? tient() : ((c.state.condNotes ??= {})[effect.condNote] ??= tient());
+    if (reponse === !!effect.condNon) return false;
+  }
   if (effect.ifJoueur && !(c.eventPlayer && staticConditionHolds(g, effect.ifJoueur, { ...(source.ability ? (g.cards[source.ability.sourceId] ?? source) : source), controllerId: c.eventPlayer.id }))) return false;
   if (effect.ifEventPower !== undefined) {
     const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;

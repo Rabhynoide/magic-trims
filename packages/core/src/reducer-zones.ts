@@ -938,7 +938,7 @@ export function moveCardTo(
     const leaver = g.players[card.controllerId];
     if (leaver) leaver.leftBattlefieldTurn = g.turn.number;
     const marqueurs = Object.entries(card.counters).filter(([, n]) => (n ?? 0) > 0).map(([k]) => k.toLowerCase());
-    noteFait(g, { k: "part", p: card.controllerId, prop: card.ownerId, ...descriptionFait(g, card), vers: to, ...(marqueurs.length > 0 ? { marqueurs } : {}) });
+    noteFait(g, { k: "part", p: card.controllerId, prop: card.ownerId, ...descriptionFait(g, card), vers: to, ...(marqueurs.length > 0 ? { marqueurs } : {}), ...(modifieeEnPartant ? { modifie: true as const } : {}) });
     // Fight for the Throne : la créature meurt ce tour-là, le joueur devient le monarque (s'il contrôle son commandant).
     if (to === "graveyard" && card.monarchOnDeath?.turn === g.turn.number && (!card.monarchOnDeath.ifCommander || controlsCommander(g, card.monarchOnDeath.playerId))) {
       setMonarch(g, card.monarchOnDeath.playerId);
@@ -987,6 +987,7 @@ export function moveCardTo(
     delete card.hasLoyalty;
     delete card.hasDefense;
     delete card.defeatTriggered;
+    delete card.regeneree;
     delete card.protectorId;
     delete card.damage;
     delete card.deathtouched;

@@ -10,7 +10,7 @@ import { areTeammates } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { isCreatureSubtype } from "./statics-couts.js";
-import type { CardInstance, CardInstanceId, FaitDuTour, GameState, PlayerId } from "./types.js";
+import type { CardInstance, CardInstanceId, CastRecord, FaitDuTour, GameState, PlayerId } from "./types.js";
 import type { PermanentFilter } from "./effects-types.js";
 import { filterHooks, type ConditionTour, type StaticCondition } from "./statics-types.js";
 
@@ -80,7 +80,7 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   // Relic Runner : « you've cast a historic spell this turn » (700.6 : artefact, légendaire ou saga).
   if (/^you(?:'ve| have) cast a historic spell this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", types: ["artifact", "legendary", "saga"], min: 1 };
   // Mage Duel : « you've cast another instant or sorcery spell this turn » (le sort lancé n'est pas encore dans l'historique : tout autre sort compte).
-  if ((m = /^you(?:'ve| have) cast another (instant (?:or|and|and\/or) sorcery|creature|noncreature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", types: /instant/i.test(m[1]!) && /sorcery/i.test(m[1]!) ? ["instant", "sorcery"] : /^noncreature$/i.test(m[1]!) ? ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "land"] : [m[1]!.toLowerCase()], min: 1 };
+  if ((m = /^you(?:'ve| have) cast another (instant (?:or|and|and\/or) sorcery|creature|noncreature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", types: /instant/i.test(m[1]!) && /sorcery/i.test(m[1]!) ? ["instant", "sorcery"] : /^noncreature$/i.test(m[1]!) ? ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "land"] : [m[1]!.toLowerCase()], min: 1, autre: true };
   // Ertai's Scorn : « an opponent cast two or more spells this turn » (un même adversaire).
   if ((m = /^an opponent (?:has )?cast (\w+) or more spells this turn$/i.exec(t)) && nombre(m[1]!) !== undefined) return { kind: "sortsLances", qui: "opponent", min: nombre(m[1]!)!, parJoueur: true };
   if ((m = /^you(?:'ve| have) cast a spell with mana value (\d+) or greater this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", minMv: parseInt(m[1]!, 10), min: 1 };
@@ -242,11 +242,18 @@ export function noteFait(g: GameState, fait: FaitDuTour): void {
   if (g.journalTour?.turn !== g.turn.number) g.journalTour = { turn: g.turn.number, faits: [] };
   const faits = g.journalTour.faits;
   const dernier = faits[faits.length - 1];
-  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.genre === fait.genre && (dernier.marqueurs ?? []).join() === (fait.marqueurs ?? []).join() && dernier.toutType === fait.toutType && (dernier.couleurs ?? []).join() === (fait.couleurs ?? []).join() && dernier.par === fait.par && dernier.genre === fait.genre) {
+  if (dernier && !fait.id && !dernier.id && dernier.k === fait.k && dernier.p === fait.p && dernier.prop === fait.prop && dernier.types === fait.types && dernier.vers === fait.vers && dernier.jeton === fait.jeton && dernier.genre === fait.genre && (dernier.marqueurs ?? []).join() === (fait.marqueurs ?? []).join() && dernier.toutType === fait.toutType && (dernier.couleurs ?? []).join() === (fait.couleurs ?? []).join() && dernier.par === fait.par && dernier.chez === fait.chez && dernier.modifie === fait.modifie && dernier.genre === fait.genre) {
     dernier.n = (dernier.n ?? 1) + 1;
     return;
   }
   faits.push(fait);
+}
+
+/** « another spell » : sans le sort de la source, déjà dans l'historique quand il est sur la pile ou devenu un permanent (au moment du coût, il n'y est pas encore). */
+export function sansLeSortDeLaSource(sorts: CastRecord[], source: CardInstance): CastRecord[] {
+  if (source.zone !== "stack" && source.zone !== "battlefield") return sorts;
+  const i = sorts.map((r) => r.cardId).lastIndexOf(source.instanceId);
+  return i < 0 ? sorts : sorts.filter((_, k) => k !== i);
 }
 
 /** Combien de faits du tour correspondent, du point de vue du contrôleur de `source`. */
@@ -263,6 +270,8 @@ export function comptJournal(g: GameState, c: Journal, source: CardInstance): nu
     if (c.filtre && !faitCorrespond(f, c.filtre)) continue;
     if (c.par && !adversaire(f.par)) continue;
     if (c.genre && f.genre !== c.genre) continue;
+    if (c.chez && f.chez !== moi) continue;
+    if (c.modifie && !f.modifie) continue;
     if (c.source && f.id !== source.instanceId) continue;
     if (c.avecMarqueur && !f.marqueurs?.includes(c.avecMarqueur)) continue;
     if (c.autre && f.id && f.id === source.instanceId) continue;
@@ -320,7 +329,7 @@ export function conditionTourHolds(g: GameState, cond: ConditionTour, source: Ca
     case "sortsLances": {
       const joueurs = cond.qui === "you" ? [moi] : adversaires;
       const sortsDe = (ids: PlayerId[]) => ids.flatMap((id) => (g.players[id]!.castHistory?.turn === g.turn.number ? g.players[id]!.castHistory!.spells : []));
-      const sorts = sortsDe(joueurs);
+      const sorts = cond.autre ? sansLeSortDeLaSource(sortsDe(joueurs), source) : sortsDe(joueurs);
       const compte = (liste: typeof sorts) =>
         liste.filter(
         (r) =>

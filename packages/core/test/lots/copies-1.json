@@ -1,7 +1,7 @@
 {
  "lot": "copies-1",
  "titre": "Copies et clones, lot 1",
- "moteur": 283,
+ "moteur": 306,
  "cartes": [
   {
    "carte": {
@@ -158,7 +158,13 @@
          {
           "type": "counterSelf",
           "kind": "charge",
-          "count": 1
+          "count": 1,
+          "ifCond": {
+           "kind": "selfCounters",
+           "counter": "charge",
+           "max": 2
+          },
+          "condNote": "0:~ has fewer than three charge counters on it"
          }
         ],
         "unknown": []

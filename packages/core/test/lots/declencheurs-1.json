@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-1",
  "titre": "Déclencheurs, lot 1 : « si », « tant que », deux événements",
- "moteur": 296,
+ "moteur": 306,
  "cartes": [
   {
    "carte": {
@@ -362,7 +362,15 @@
          {
           "type": "counterSelf",
           "kind": "+1/+1",
-          "count": 1
+          "count": 1,
+          "ifCond": {
+           "kind": "not",
+           "cond": {
+            "kind": "self",
+            "state": "attackedThisTurn"
+           }
+          },
+          "condNote": "0:~ didn't attack this turn"
          }
         ],
         "unknown": []
@@ -1567,7 +1575,12 @@
         "targets": [],
         "effects": [
          {
-          "type": "transformSelf"
+          "type": "transformSelf",
+          "ifCond": {
+           "kind": "self",
+           "state": "equipped"
+          },
+          "condNote": "0:~ is equipped"
          }
         ],
         "unknown": []
@@ -3999,10 +4012,26 @@
         "targets": [],
         "effects": [
          {
-          "type": "tapSelf"
+          "type": "tapSelf",
+          "ifCond": {
+           "kind": "not",
+           "cond": {
+            "kind": "self",
+            "state": "attackedThisTurn"
+           }
+          },
+          "condNote": "0:~ didn't attack this turn"
          },
          {
-          "type": "transformSelf"
+          "type": "transformSelf",
+          "ifCond": {
+           "kind": "not",
+           "cond": {
+            "kind": "self",
+            "state": "attackedThisTurn"
+           }
+          },
+          "condNote": "0:~ didn't attack this turn"
          }
         ],
         "unknown": []

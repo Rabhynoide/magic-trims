@@ -1,6 +1,7 @@
 import { isMeldCard } from "../meld.js";
 import { V } from "../reducer-variables.js";
 import { TYPE_FR, withZoneBatch } from "../reducer-effets.js";
+import { estABascule, estTransformable } from "../card-faces.js";
 import { emitAttache } from "../reducer-instances.js";
 import { isLegalTarget } from "../effects-match.js";
 import { areTeammates } from "../modes.js";
@@ -653,7 +654,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       // 712.14a : une carte à deux faces mise sur le champ de bataille « transformée » arrive face arrière visible.
       const transformed = effect.transformed && g.cardData[back.cardId]?.faces?.length === 2;
-      if (transformed) back.faceIndex = 1;
+      // Homura : « return it to the battlefield flipped » (710) ; une copie ou un jeton sans moitié à basculer revient tel quel.
+      if (transformed || (effect.bascule && estABascule(g.cardData[back.cardId]))) back.faceIndex = 1;
       const name = cardName(g, back);
       const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped, ...(effect.faceDown ? { faceDown: true, ...(effect.faceDownAs ? { faceDownAs: effect.faceDownAs } : {}) } : {}) });
       // 708.5 : le contrôleur d'un permanent face cachée peut le regarder.
@@ -884,7 +886,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // 712.16 : un permanent double face (transformable ou modal : une image par face) ne peut pas être retourné face cachée.
       const faces = g.cardData[c.cardId]?.faces;
       if (c.cardId.startsWith("meld:") || isMeldCard(g.cardData[c.copyBaseId ?? c.cardId]?.name)) break;
-      if (faces && faces.length === 2 && (faces.some((f) => f.image) || faces[1]!.manaCost === "")) break;
+      if (faces && faces.length === 2 && !estABascule(g.cardData[c.cardId]) && (faces.some((f) => f.image) || faces[1]!.manaCost === "")) break;
       const name = cardName(g, c);
       c = editCardOf(g, c);
       c.faceDown = true;
@@ -1263,8 +1265,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       moveCardTo(g, self.instanceId, "exile", "top");
       const back = g.cards[self.instanceId];
       // 712.14a : une carte qui n'est pas une carte double à transformer reste en exil.
-      const faces = back ? g.cardData[back.cardId]?.faces : undefined;
-      const canTransform = !!faces && faces.length === 2 && faces[1]!.manaCost === "";
+      const canTransform = !!back && estTransformable(g.cardData[back.cardId]);
       if (effect.transformed) state.optionalDone = false;
       if (back?.zone === "exile" && (!effect.transformed || canTransform)) {
         if (effect.transformed) back.faceIndex = 1;
@@ -1383,8 +1384,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const faceDown = effect.faceChoice && !!ability?.faceDown;
       if (effect.transformed) {
         // 712.14a : seulement une carte double à transformer (sinon elle reste dans le cimetière).
-        const faces = g.cardData[self.cardId]?.faces;
-        if (!faces || faces.length !== 2 || faces[1]!.manaCost !== "") break;
+        if (!estTransformable(g.cardData[self.cardId])) break;
         self.faceIndex = 1;
       }
       const controllerId = effect.underYou ? caster.id : self.ownerId;

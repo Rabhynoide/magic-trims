@@ -550,6 +550,11 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "selfToLibrary", position: /top/i.test(m[1]!) ? "top" : "bottom" });
     return true;
   }
+  // Cerulean Sphinx, Inferno Hellion : « ~'s owner shuffles it into their library » (701.24).
+  if (/^~'s owner shuffles (?:it|~) into their library$/i.test(s)) {
+    result.effects.push({ type: "selfToLibrary", position: "melangee" });
+    return true;
+  }
   // Green Sun's Zenith : « Shuffle ~ into its owner's library. »
   if (/^shuffle ~ into its owner's library$/i.test(s) && result.effects.length > 0) {
     result.shuffleSelf = true;

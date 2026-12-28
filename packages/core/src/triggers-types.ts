@@ -32,7 +32,7 @@ export type TriggerEvent =
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
   | { type: "cycled"; playerId: PlayerId; cardId: CardInstanceId; x: number }
   /** Une capacité activée (pas de mana) est mise sur la pile : `cardId` = la capacité sur la pile, `sourceId` = sa source (Rings of Brighthearth). */
-  | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean; /** Capacité d'épuisement (exhaust), de fanfaronnade (boast) ou de longue haleine (outlast). */ genre?: "exhaust" | "boast" | "outlast"; /** Verrak : points de vie payés pour l'activer. */ viePayee?: number; /** Ashnod the Uncaring : des permanents ont été sacrifiés pour l'activer. */ sacrifie?: true }
+  | { type: "activated"; /** Capacité activée d'une carte de cimetière. */ duCimetiere?: true; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean; /** Capacité d'épuisement (exhaust), de fanfaronnade (boast) ou de longue haleine (outlast). */ genre?: "exhaust" | "boast" | "outlast"; /** Verrak : points de vie payés pour l'activer. */ viePayee?: number; /** Ashnod the Uncaring : des permanents ont été sacrifiés pour l'activer. */ sacrifie?: true }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   | { type: "scried"; playerId: PlayerId; /** Combien de cartes ont été regardées (Celeborn the Wise). */ amount: number }
@@ -89,7 +89,7 @@ export type TriggerEvent =
   /** Selfless Squire : des blessures qui auraient été infligées à ce joueur ont été prévenues (615). */
   | { type: "damagePrevented"; playerId: PlayerId; amount: number }
   | { type: "step"; step: TurnStep; playerId: PlayerId }
-  | { type: "landPlayed"; playerId: PlayerId; cardId?: CardInstanceId; /** Prosper, Klaw : le terrain a été joué depuis l'exil. */ fromExile?: boolean }
+  | { type: "landPlayed"; playerId: PlayerId; cardId?: CardInstanceId; /** La zone d'où le terrain a été joué. */ zone?: string; /** Prosper, Klaw : le terrain a été joué depuis l'exil. */ fromExile?: boolean }
   /** Grafted Exoskeleton : un Équipement (ou une Aura) se détache du permanent `hostId` ; `dataId`, `faceIndex` : pour regarder en arrière s'il a quitté le champ de bataille (603.10a). */
   | { type: "unattached"; cardId: CardInstanceId; hostId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
@@ -555,6 +555,8 @@ export interface CastFilter {
   hasX?: boolean;
   /** Le n-ième sort de ce genre lancé par ce joueur ce tour (« your first … spell each turn »). */
   nth?: number;
+  /** « the fourth spell of a turn » (Erayo) : rang parmi les sorts de tous les joueurs ce tour. */
+  rangDuTour?: number;
   /** « during each opponent's turn ». */
   opponentsTurn?: boolean;
   /** Heroic : « a spell that targets ~ » : le sort lancé a ce permanent parmi ses cibles. */

@@ -1,4 +1,5 @@
 import { conditionActivationHolds, parseConditionFait } from "./conditions-activation.js";
+import { conditionFinDeTourHolds, parseConditionFinDeTour } from "./conditions-fin-de-tour.js";
 import { areTeammates, teamOf, isActivePlayer } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
@@ -11,7 +12,7 @@ import { isCreatureSubtype } from "./statics-couts.js";
 import { isPrime } from "./statics-divers.js";
 import { battlefield } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
-import { conditionTourHolds, parseConditionTour } from "./statics-conditions-tour.js";
+import { conditionTourHolds, parseConditionTour, sansLeSortDeLaSource } from "./statics-conditions-tour.js";
 import { conditionEnPlusHolds, parseConditionEnPlus } from "./statics-conditions-en-plus.js";
 
 /** Les types de carte (205.2a) comptés par le délire. */
@@ -32,7 +33,7 @@ const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ 
  */
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
-  return lireCondition(text) ?? parseConditionEnPlus(t, parseStaticCondition) ?? parseConditionFait(t, parseStaticCondition);
+  return lireCondition(text) ?? parseConditionEnPlus(t, parseStaticCondition) ?? parseConditionFait(t, parseStaticCondition) ?? parseConditionFinDeTour(t, parseStaticCondition);
 }
 
 function lireCondition(text: string): StaticCondition | null {
@@ -423,6 +424,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
   if (cond.kind === "not") return !staticConditionHolds(g, cond.cond, source, castTargets);
   if (cond.kind === "journal" || cond.kind === "sortsLances" || cond.kind === "forceAttaque" || cond.kind === "handHas" || cond.kind === "plusQue" || cond.kind === "cimetiereSource" || cond.kind === "enTete" || cond.kind === "plusFortes" || cond.kind === "etatSource" || cond.kind === "hote") return conditionTourHolds(g, cond, source);
   if (cond.kind === "autreControle" || cond.kind === "blesseParLegendaire" || cond.kind === "typesPermanentsCimetiere" || cond.kind === "adversairesAttaques" || cond.kind === "aCroise" || cond.kind === "sousTypeEtCimetiere" || cond.kind === "soi" || cond.kind === "controleContinu") return conditionActivationHolds(g, cond, source);
+  if (cond.kind === "sourceCeTour" || cond.kind === "aBlesse" || cond.kind === "sourceABlesse" || cond.kind === "excesAdverse" || cond.kind === "autrePerteDeVie" || cond.kind === "sortDepuis" || cond.kind === "jouee" || cond.kind === "cimetiereHorsJeu" || cond.kind === "joueurSans" || cond.kind === "terrainsTous" || cond.kind === "laPlusForte") return conditionFinDeTourHolds(g, cond, source);
   if (cond.kind === "soiValeurDeMana" || cond.kind === "couleurCommune" || cond.kind === "dessus" || cond.kind === "typesExiles" || cond.kind === "avecMarqueurs" || cond.kind === "transforme" || cond.kind === "attacheA" || cond.kind === "blessuresHorsCombat" || cond.kind === "attaquantsDuTour" || cond.kind === "lance" || cond.kind === "forceParite" || cond.kind === "sansBlessureDeCombat" || cond.kind === "bloquee" || cond.kind === "faceA") return conditionEnPlusHolds(g, cond, source);
   const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "controlsEachColor" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "selfSuspended" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" || cond.kind === "premiersTours" || cond.kind === "attackedWith" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
@@ -497,7 +499,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "castOther": {
       const history = g.players[source.controllerId]?.castHistory;
-      return history?.turn === g.turn.number && history.spells.some((r) => !cond.color || r.colors.includes(cond.color));
+      return history?.turn === g.turn.number && sansLeSortDeLaSource(history.spells, source).some((r) => !cond.color || r.colors.includes(cond.color));
     }
     case "targets":
       return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
