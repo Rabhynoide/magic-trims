@@ -1,19 +1,23 @@
+import type { Effect } from "./effects.js";
+import { battlefield } from "./statics-acces.js";
+import { V } from "./reducer-variables.js";
+import { executerRemplacement, sansCesPioches, statiquesActifs } from "./remplacements-actifs.js";
 import { editCardOf } from "./etat-copie.js";
 import { areTeammates, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
 import { objetInterdit } from "./interdits-objet.js";
-import { aStatiqueImprime, grantedTo, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
+import { grantedTo, staticConditionHolds, drawsLimitedToOne, partySize, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type LogEntry, type DrawShield, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { activePlayers } from "./reducer-verification.js";
-import { addRevealed, emit, emitEnters, newInstance } from "./reducer-instances.js";
+import { shuffleZone, addRevealed, emit, emitEnters, newInstance } from "./reducer-instances.js";
 import { KEYWORD_HELP } from "./effects-support.js";
-import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
+import { copiable, addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { giveEmblem, millTop, moveCardTo, removeFromZone } from "./reducer-zones.js";
-import { changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
+import { donneesJetonNomme, changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
 import { applySpellEffects, TYPE_FR } from "./reducer-effets.js";
 import { gameLosers, leaveGame } from "./reducer-joueurs.js";
 import { ActionError } from "./reducer-types.js";
@@ -221,7 +225,7 @@ type DrawEvent = {
   thief?: PlayerId;
   via?: string;
   /** Sans l'identifiant ni le nom de la source : deux effets identiques (deux Thought Reflection) ne posent pas de question d'ordre inutile. */
-  then?: { /** Dredge (702.52a) : la carte du cimetière qui revient en main après N cartes meulées. */ dredge?: { cardId: string; n: number }; draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield; /** Abundance : révéler jusqu'à une carte de ce genre. */ reveal?: "land" | "nonland" };
+  then?: { /** Dredge (702.52a) : la carte du cimetière qui revient en main après N cartes meulées. */ dredge?: { cardId: string; n: number }; draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield; /** Abundance : révéler jusqu'à une carte de ce genre. */ reveal?: "land" | "nonland"; /** Pavel Chekov : au-dessous dans un ordre aléatoire. */ hasard?: true; /** Underrealm Lich, Eruth… : ces effets, joués par le joueur qui piocherait. */ effets?: { sourceId: string; liste: Effect[]; parControleur?: true } };
   /** L'effet qui a remplacé la pioche et le nom de sa source (rempli après la résolution). */
   rid?: string;
   sourceName?: string;
@@ -245,6 +249,8 @@ export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<s
   const firstInDrawStep = g.turn.step === "draw" && g.turn.activePlayerId === player.id && !(player.drawStepDraws?.turn === g.turn.number && player.drawStepDraws.count > 0);
   const usedThisTurn = player.drawReplacedOnce?.turn === g.turn.number ? player.drawReplacedOnce.ids : [];
   const sourceNames = new Map<string, string>();
+  // 614.5 : une pioche causée par un remplacement en cours n'est pas remplacée de nouveau par lui.
+  if (V.piochesRemplacees) stolen = new Set([...stolen, ...V.piochesRemplacees]);
   for (const p of Object.values(g.players)) {
     if (p.hasConceded) continue;
     for (const id of p.zones.battlefield) {
@@ -264,7 +270,7 @@ export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<s
           if (s.when && !staticConditionHolds(g, s.when, source)) return;
           const name = cardName(g, source);
           sourceNames.set(rid, name);
-          const label = r.draw ? `${name} : piocher ${r.draw} cartes à la place` : r.skip ? `${name} : ne pas piocher` : r.revealKind ? `${name} : révéler jusqu'à un terrain ou un non-terrain à la place` : `${name} : marqueur ${r.counter} à la place`;
+          const label = r.draw ? `${name} : piocher ${r.draw} cartes à la place` : r.skip ? `${name} : ne pas piocher` : r.revealKind ? `${name} : révéler jusqu'à un terrain ou un non-terrain à la place` : r.effets ? `${name} : autre chose à la place de la pioche` : `${name} : marqueur ${r.counter} à la place`;
           // Abundance : le joueur choisit d'appliquer ou non le remplacement, et le genre de carte (terrain ou non-terrain).
           let kind: "land" | "nonland" | undefined;
           if (r.revealKind) {
@@ -281,7 +287,7 @@ export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<s
             apply: () =>
               r.skip && !r.counter && !r.draw
                 ? { result: "skip", via: name }
-                : { result: "replaced", then: { ...(r.draw ? { draw: r.draw } : {}), ...(r.loseLife ? { loseLife: r.loseLife } : {}), ...(r.counter ? { counter: { cardId: id, kind: r.counter } } : {}), ...(kind ? { reveal: kind } : {}) } },
+                : { result: "replaced", then: { ...(r.effets ? { effets: { sourceId: id, liste: r.effets, ...(r.parControleur ? { parControleur: true } : {}) } } : {}), ...(r.hasard ? { hasard: true } : {}), ...(r.draw ? { draw: r.draw } : {}), ...(r.loseLife ? { loseLife: r.loseLife } : {}), ...(r.counter ? { counter: { cardId: id, kind: r.counter } } : {}), ...(kind ? { reveal: kind } : {}) } },
             ...(r.firstEachTurn ? { commit: () => void (player.drawReplacedOnce = { turn: g.turn.number, ids: [...usedThisTurn, rid] }) } : {}),
           });
         }
@@ -337,13 +343,30 @@ export function askOrderByChoice(g: GameState, playerId: PlayerId, ids: CardInst
 }
 
 
+/** « in a random order » (401.4 ne s'applique pas) : l'ordre est tiré au sort. */
+function auHasard(g: GameState, ids: CardInstanceId[]): CardInstanceId[] {
+  const out = [...ids];
+  shuffleZone(g, out);
+  return out;
+}
+
 /** 614.11a : le remplacement d'une pioche est exécuté entièrement avant de reprendre la suite des pioches. */
 function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, stolen: Set<string>): void {
   const then = { ...rep.then!, rid: rep.rid!, sourceName: rep.sourceName! };
   if (then.shield) {
     log(g, null, `${then.sourceName} : ${player.name} ne pioche pas, ${then.shield.label} à la place.`);
     const base = g.cards[then.shield.source.instanceId] ?? then.shield.source;
-    applySpellEffects(g, { ...base, controllerId: then.shield.controllerId }, then.shield.effects, [], []);
+    const { shield } = then;
+    // Words of War : les cibles choisies à l'activation, si elles sont encore là (608.2b).
+    const targets = shield.targets ?? [];
+    executerRemplacement(g, base, shield.controllerId, shield.effects, { playerId: player.id, targets, legal: targets.map((t) => (t.kind === "player" ? !!g.players[t.id] && !g.players[t.id]!.hasConceded : g.cards[t.id]?.zone === "battlefield")) });
+    return;
+  }
+  if (then.effets) {
+    const source = g.cards[then.effets.sourceId];
+    if (!source) return;
+    log(g, null, `${then.sourceName} : ${player.name} ne pioche pas, l'effet s'applique à la place.`);
+    sansCesPioches([...stolen, then.rid], () => executerRemplacement(g, source, then.effets!.parControleur ? source.controllerId : player.id, then.effets!.liste, { playerId: player.id }));
     return;
   }
   if (then.dredge) {
@@ -377,7 +400,7 @@ function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, s
     }
     const names = revealed.map((id) => cardName(g, g.cards[id]!));
     if (found) moveCardTo(g, found, "hand", "top");
-    for (const id of askOrderByChoice(g, player.id, revealed, `${then.sourceName} : cartes révélées au-dessous de la bibliothèque`)) moveCardTo(g, id, "library", "bottom");
+    for (const id of then.hasard ? auHasard(g, revealed) : askOrderByChoice(g, player.id, revealed, `${then.sourceName} : cartes révélées au-dessous de la bibliothèque`)) moveCardTo(g, id, "library", "bottom");
     log(g, null, `${then.sourceName} : au lieu de piocher, ${player.name} révèle ${[...names, ...(found ? [cardName(g, g.cards[found]!)] : [])].join(", ") || "aucune carte"}${found ? ` et met ${cardName(g, g.cards[found]!)} dans sa main` : ""} (${then.reveal === "land" ? "terrain" : "non-terrain"} choisi)${revealed.length > 0 ? ", les autres vont au-dessous de sa bibliothèque" : ""}.`);
   }
   if (then.counter) {
@@ -389,6 +412,18 @@ function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, s
 
 
 export function drawCards(g: GameState, player: PlayerState, count: number, stolen: Set<string> = new Set()): void {
+  // Alms Collector, Quantum Riddler : le nombre de cartes de l'instruction entière est remplacé avant la première pioche (121.2a, 614.11).
+  const lots = count > 0 ? statiquesActifs(g, undefined, "lotDePioches").filter((a) => !stolen.has(a.id) && !V.piochesRemplacees?.has(a.id) && replaceWhoMatches(g, a.s.qui, a.controllerId, player.id)) : [];
+  if (lots.length > 0) {
+    type Lot = { n: number; chacun?: PlayerId };
+    const { event, applied } = resolveReplacements<Lot>({ n: count }, lots.map((a): Replacement<Lot> => ({ id: a.id, label: `${a.nom} : ${a.s.op === "uneDePlus" ? "une carte de plus" : "une carte chacun à la place"}`, applies: (e) => e.n >= a.s.min && !e.chacun, apply: (e) => (a.s.op === "uneDePlus" ? { n: e.n + 1 } : { n: 1, chacun: a.controllerId }) })), { score: (e) => -e.n, chooser: { playerId: player.id, what: `Pioche de ${player.name}` } });
+    stolen = new Set([...stolen, ...applied]);
+    count = event.n;
+    if (event.chacun) {
+      log(g, null, `${player.name} et ${g.players[event.chacun]!.name} piochent chacun une carte à la place.`);
+      drawCards(g, g.players[event.chacun]!, 1, stolen);
+    }
+  }
   const library = player.zones.library;
   let drawn = 0;
   let empty = false;
@@ -627,6 +662,8 @@ export function attackDefender(g: GameState, sourceId: CardInstanceId | undefine
 export interface TokenOriginal {
   /** Ce sont des jetons de créature (Divine Visitation ne remplace que ceux-là). */
   creature: boolean;
+  /** Ce sont des jetons d'artefact (Draconic Visitor). */
+  artifact?: boolean;
   /** Ce qui serait créé, pour la question posée au joueur (« 2 jetons Trésor », « un jeton copie de Ours »). */
   label: string;
   /** Les jetons d'origine valent mieux qu'un 2/2 (copie, grosse créature) : option conseillée aux bots. */
@@ -635,6 +672,7 @@ export interface TokenOriginal {
 
 /** « Chat 2/2 vert avec célérité » : un jeton décrit en français pour une question au joueur. */
 function tokenLabel(t: TokenSpec): string {
+  if (t.dataId) return `${t.name}${t.notCreature ? "" : ` ${t.power}/${t.toughness}`}`;
   const kw = t.keywords.map((k) => (KEYWORD_HELP[k.toLowerCase()]?.name ?? k).toLowerCase());
   return `${t.subtypes.join(" ") || "Créature"} ${t.power}/${t.toughness}${kw.length > 0 ? ` avec ${kw.join(" et ")}` : ""}`;
 }
@@ -651,33 +689,47 @@ export function tokenReplacement(g: GameState, playerId: PlayerId, original: Tok
   type TokenEvent = { token: TokenSpec | undefined };
   const isCreatureToken = (e: TokenEvent) => (e.token ? !e.token.notCreature : original.creature);
   const effects: Replacement<TokenEvent>[] = [];
-  for (const id of g.players[playerId]!.zones.battlefield) {
-    if (!aStatiqueImprime(g, g.cards[id]!, "tokenReplace", "tokenSubstitute")) continue;
-    staticsOf(g, g.cards[id]!).forEach((s, i) => {
+  const isArtifactToken = (e: TokenEvent) => (e.token ? e.token.artifact : !!original.artifact);
+  for (const { s, id, nom, source } of statiquesActifs(g, playerId, "tokenReplace", "tokenSubstitute")) {
       if (s.kind === "tokenReplace") {
         const t = parseToken(s.token);
-        if (t) effects.push({ id: `tokenReplace:${id}:${i}`, label: s.token, applies: isCreatureToken, apply: () => ({ token: t }) });
-      } else if (s.kind === "tokenSubstitute") {
-        const specs = s.tokens.map((txt) => parseToken(txt)).filter((t): t is TokenSpec => !!t);
-        if (specs.length === 0) return;
+        if (t) effects.push({ id, label: s.token, applies: s.of === "any" ? () => true : s.of === "artifact" ? isArtifactToken : isCreatureToken, apply: () => ({ token: t }) });
+      } else {
+        if (s.premiere && (!V.premiersJetons || (s.premiere === "tonTour" && g.turn.activePlayerId !== playerId))) continue;
+        const copies = s.copie === "hote" ? [source.attachedTo].map((x) => (x ? g.cards[x] : undefined)).filter((x): x is CardInstance => x?.zone === "battlefield") : s.copie ? battlefield(g).filter((x) => x.instanceId !== source.instanceId && isCreature(g, x)) : [];
+        const specs = [...s.tokens.map((txt) => parseToken(txt)).filter((t): t is TokenSpec => !!t), ...(s.nomme ? [jetonDecrit(g, donneesJetonNomme(g, s.nomme))] : []), ...copies.map((x) => jetonDecrit(g, unifaceCopie(g, x)))];
+        if (specs.length === 0) continue;
         const answer = askReplacementChoice(
           playerId,
-          `${cardName(g, g.cards[id]!)} : créer ${original.label}, ou à la place autant de jetons d'un autre genre ?`,
+          `${nom} : créer ${original.label}, ou à la place autant de jetons d'un autre genre ?`,
           [{ id: "keep", label: `Garder : ${original.label}` }, ...specs.map((t, k) => ({ id: `t${k}`, label: `À la place : ${tokenLabel(t)}` }))],
           original.valuable ? "keep" : "t0",
         );
         const k = /^t(\d+)$/.exec(answer);
         const chosen = k ? specs[Number(k[1])] : undefined;
-        if (chosen) effects.push({ id: `tokenSubstitute:${id}:${i}`, label: `${cardName(g, g.cards[id]!)} : ${tokenLabel(chosen)}`, applies: () => true, apply: () => ({ token: chosen }) });
+        if (chosen) effects.push({ id, label: `${nom} : ${tokenLabel(chosen)}`, applies: () => true, apply: () => ({ token: chosen }) });
       }
-    });
   }
   if (effects.length === 0) return undefined;
   return resolveReplacements<TokenEvent>({ token: undefined }, effects, { chooser: { playerId, what: "Création de jetons" } }).event.token;
 }
 
+/** Un jeton déjà décrit dans `g.cardData` (copie, jeton prédéfini), sous la forme attendue par les remplacements de jetons. */
+function jetonDecrit(g: GameState, dataId: string): TokenSpec {
+  const d = g.cardData[dataId]!;
+  const face = d.faces?.[0] ?? d;
+  return { power: face.power ?? "", toughness: face.toughness ?? "", colors: d.colors ?? [], subtypes: [], keywords: [], artifact: /\bArtifact\b/.test(face.typeLine), ...(/\bCreature\b/.test(face.typeLine) ? {} : { notCreature: true }), name: face.name, dataId };
+}
+
+/** Les valeurs copiables de ce permanent (707.2), réduites à sa face visible quand ce n'est pas la première. */
+function unifaceCopie(g: GameState, card: CardInstance): string {
+  const v = copiable(g, card);
+  return v.faceIndex === 0 ? v.dataId : copyDataWith(g, v.dataId, v.faceIndex, {});
+}
+
 /** Les données de carte d'un jeton décrit par `TokenSpec` (enregistrées une fois) ; `x` : la valeur de X d'un jeton X/X. */
 export function registerTokenData(g: GameState, token: TokenSpec, x = 0): { id: string; name: string; power: string; toughness: string } {
+  if (token.dataId) return { id: token.dataId, name: token.name!, power: token.power, toughness: token.toughness };
   const power = token.power === "X" ? String(x) : token.power;
   const toughness = token.toughness === "X" ? String(x) : token.toughness;
   const kind = token.subtypes.join(" ") || "Créature";
@@ -722,7 +774,7 @@ export function createReplacedTokens(g: GameState, owner: PlayerState, n: number
     owner.zones.battlefield.push(instance.instanceId);
     emitEnters(g, instance);
   }
-  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${data.name} ${data.power}/${data.toughness} à la place.`);
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${data.name}${data.power === "" ? "" : ` ${data.power}/${data.toughness}`} à la place.`);
   return true;
 }
 
@@ -730,15 +782,16 @@ export function createReplacedTokens(g: GameState, owner: PlayerState, n: number
 export function copyTokenReplacement(g: GameState, playerId: PlayerId, dataId: string): string | undefined {
   const data = g.cardData[dataId];
   const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
-  const token = tokenReplacement(g, playerId, { creature: /\bCreature\b/.test(typeLine), label: `un jeton copie de ${data?.faces?.[0]?.name ?? data?.name ?? "la carte"}`, valuable: true });
+  const token = tokenReplacement(g, playerId, { creature: /\bCreature\b/.test(typeLine), artifact: /\bArtifact\b/.test(typeLine), label: `un jeton copie de ${data?.faces?.[0]?.name ?? data?.name ?? "la carte"}`, valuable: true });
   return token ? registerTokenData(g, token).id : undefined;
 }
 
 
 /** Le genre d'un jeton copie (707.2 : les valeurs copiables, exceptions comprises), pour Worldwalker Helm (« one or more artifact tokens »). */
-export function copyTokenKind(g: GameState, dataId: string): { artifact: boolean } {
+export function copyTokenKind(g: GameState, dataId: string): { artifact: boolean; creature: boolean } {
   const data = g.cardData[dataId];
-  return { artifact: /\bArtifact\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "") };
+  const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  return { artifact: /\bArtifact\b/.test(typeLine), creature: /\bCreature\b/.test(typeLine) };
 }
 
 

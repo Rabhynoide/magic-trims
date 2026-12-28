@@ -1,4 +1,4 @@
-import { capacitesIncontrables } from "../statics.js";
+import { actionsRemplacees, executerRemplacement } from "../remplacements-actifs.js";
 import { tapCard } from "../reducer-permanents.js";
 import { V } from "../reducer-variables.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
@@ -8,7 +8,7 @@ import { depuis, rangsDepuis, type Effect, isLegalTarget, matchesPermanent, pars
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
 import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createIncubators, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, discardCards, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
-import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters, proliferateCount } from "../statics.js";
+import { capacitesIncontrables, cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters, proliferateCount } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
 import type { PermanentFilter } from "../effects-types.js";
@@ -680,6 +680,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         const acteurs = effect.on === "convokers" ? (source.convokedBy ?? []).map((e) => e.id) : ceuxQuiAgissent(effect.on);
         chacunSonTour(acteurs, "Choisis la créature qui connive maintenant (701.50c)", (who, p) => {
           const label = who ? cardName(g, who) : "une créature";
+          const avant = actionsRemplacees(g, who, "connive").pioches;
+          if (avant > 0) drawCards(g, p, avant);
           drawCards(g, p, n);
           // 701.50d : N cartes choisies puis défaussées ensemble, un marqueur par carte non-terrain.
           const reste = [...p.zones.hand];
@@ -795,7 +797,14 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           log(g, null, `${owner.name} met ${name} dans son cimetière.`);
         }
       };
-      for (let k = 0; k < fois; k++) chacunSonTour(explorers, "Choisis la créature qui explore maintenant (701.44d)", explorer1);
+      const explore = (qui: CardInstance | undefined, owner: PlayerState): void => {
+        // Topography Tracker : « instead it explores, then it explores again ».
+        const { fois: reprises, regards } = actionsRemplacees(g, qui, "explore");
+        // Twists and Turns : « instead you scry 1, then that creature explores ».
+        for (const a of regards) executerRemplacement(g, a.source, a.controllerId, [{ type: "scryPlayer", who: "you", count: 1 }]);
+        for (let r = 0; r < reprises; r++) explorer1(qui ? (g.cards[qui.instanceId] ?? qui) : undefined, owner);
+      };
+      for (let k = 0; k < fois; k++) chacunSonTour(explorers, "Choisis la créature qui explore maintenant (701.44d)", explore);
       break;
     }
     case "blight": {

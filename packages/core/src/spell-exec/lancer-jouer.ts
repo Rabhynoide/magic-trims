@@ -678,7 +678,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       c = editCardOf(g, c);
-      c.castPermission = { free: !effect.pay, ...(effect.anyType ? { anyType: true } : {}), turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
+      c.castPermission = { free: !effect.pay, ...(effect.anyType ? { anyType: true } : {}), turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead && (!effect.exilSiSort || /\b(?:Instant|Sorcery)\b/.test(currentTypeLine(g, c))) ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière${effect.pay ? "" : " sans payer son coût de mana"} (${sourceName}).`);
       break;

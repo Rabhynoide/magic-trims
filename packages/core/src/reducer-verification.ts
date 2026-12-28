@@ -1,3 +1,4 @@
+import { defaiteEstRemplacee } from "./remplacements-actifs.js";
 import { editCard } from "./etat-copie.js";
 import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
@@ -32,7 +33,7 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
     .filter(([p, reason]) => reason !== null && !cantLoseGame(g, p.id));
   if (losers.length > 0 && !evaluateOutcomeOver(g)) {
     actions.push(() => {
-      const still = losers.filter(([p]) => !p.hasConceded);
+      const still = losers.filter(([p]) => !p.hasConceded && !defaiteEstRemplacee(g, p));
       if (still.length === 0) return;
       for (const [p, reason] of still) {
         p.lostReason = reason!;

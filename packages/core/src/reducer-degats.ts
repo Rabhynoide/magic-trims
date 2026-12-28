@@ -1,3 +1,5 @@
+import { applyRemplacementsEffect } from "./spell-exec/remplacements.js";
+import { nombreMeule, plafonnerPerte, pvSousZero, statiquesActifs } from "./remplacements-actifs.js";
 import { applyJetonsCopiesEffect } from "./spell-exec/jetons-copies.js";
 import { applyDevientCopieEffect } from "./spell-exec/devient-copie.js";
 import { applyRetraitMarqueursEffect } from "./spell-exec/retrait-marqueurs.js";
@@ -6,7 +8,7 @@ import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
 import { CANT_BE_REGENERATED } from "./text.js";
 import { lifeSharers, poisonSharers, areTeammates } from "./modes.js";
-import { parseToken, type Effect, type Target } from "./effects.js";
+import { matchesPermanent, parseToken, type Effect, type Target } from "./effects.js";
 import { activeDamageRedirects, redirectApplies, staticConditionHolds, cantGainLife, playersCantGetCounters, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, grantedTo } from "./statics.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -33,7 +35,7 @@ import { cardName, createReplacedTokens, drawCards, log, names, plural, register
 import { noteFait } from "./statics-conditions-tour.js";
 import { NAMED_TOKENS, NAMED_TOKEN_COLORS, attachmentsOf, emit, emitAttache, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
-import { addCounters, addPoison, avecPoseur, marqueursArrivee, tokenCount } from "./reducer-marqueurs.js";
+import { removeCounters, addCounters, addPoison, avecPoseur, marqueursArrivee, tokenCount } from "./reducer-marqueurs.js";
 import { V } from "./reducer-variables.js";
 import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
 import { millTop, moveCardTo } from "./reducer-zones.js";
@@ -196,9 +198,10 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
       return amount;
     }
     const sharers = lifeSharers(g, t.id);
-    const loss = amount * lifeLossMultiplier(g, t.id);
+    const loss = plafonnerPerte(g, g.players[t.id]!, amount * lifeLossMultiplier(g, t.id));
     for (const p of sharers) p.life -= loss;
-    emit(g, { type: "lifeLoss", playerId: t.id, amount: loss });
+    pvSousZero(g, g.players[t.id]!);
+    if (loss > 0) emit(g, { type: "lifeLoss", playerId: t.id, amount: loss });
     if (onBattlefield && isCreature(g, dealer!)) {
       emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
     }
@@ -226,6 +229,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
     if (wither) avecPoseur(dealer?.controllerId, () => addCounters(g, card, "-1/-1", amount));
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
+    if (!card.blesseePar?.includes(from.controllerId)) card.blesseePar = [...(card.blesseePar ?? []), from.controllerId];
   }
   const partner = pairedPartner(g, card);
   emit(g, { type: "damaged", cardId: card.instanceId, sourceControllerId: from.controllerId, amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
@@ -247,7 +251,15 @@ export function creatureDamage(g: GameState, from: CardInstance, to: Target, pow
 
 /** Lien de vie : le contrôleur de la source gagne autant de points de vie que de blessures infligées. */
 export function lifelinkGain(g: GameState, from: CardInstance, dealt: number): void {
-  if (dealt > 0 && hasKeyword(g, from, "Lifelink")) changeLife(g, from.controllerId, dealt);
+  if (dealt <= 0 || !hasKeyword(g, from, "Lifelink")) return;
+  // 702.15b : un gain dû aux blessures elles-mêmes, pas à un sort ou une capacité (Rain of Gore).
+  const avant = V.lienDeVie;
+  V.lienDeVie = true;
+  try {
+    changeLife(g, from.controllerId, dealt);
+  } finally {
+    V.lienDeVie = avant;
+  }
 }
 
 
@@ -268,6 +280,24 @@ export function givePoison(g: GameState, playerId: PlayerId, count: number): voi
  */
 export function replaceDestruction(g: GameState, card: CardInstance, noRegen = false): boolean {
   const effects: Replacement<{ destroyed: boolean }>[] = [];
+  // Dr. McCoy : « … would be destroyed, instead remove all +1/+1 counters from it and all damage already dealt to it is healed ».
+  for (const a of statiquesActifs(g, undefined, "destructionRemplacee")) {
+    if ((a.s.autres && a.source.instanceId === card.instanceId) || !matchesPermanent(g, card, a.s.filter, a.controllerId)) continue;
+    const { retire } = a.s;
+    effects.push({
+      id: a.id,
+      label: a.nom,
+      applies: (e) => e.destroyed,
+      apply: () => ({ destroyed: false }),
+      commit: () => {
+        card = editCardOf(g, card);
+        delete card.damage;
+        delete card.deathtouched;
+        removeCounters(g, card, retire, card.counters[retire] ?? 0);
+        log(g, null, `${a.nom} : ${cardName(g, card)} n'est pas détruit(e), perd ses marqueurs ${retire} et ses blessures sont soignées.`);
+      },
+    });
+  }
   const shields = card.counters.shield ?? 0;
   if (shields > 0) {
     effects.push({
@@ -362,6 +392,7 @@ export function changeLife(g: GameState, playerId: PlayerId, delta: number): num
     p.life += delta;
     if (delta > 0) p.lifeGainedThisTurn = { turn: g.turn.number, amount: (p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0) + delta };
   }
+  if (delta < 0) pvSousZero(g, g.players[playerId]!);
   emit(g, delta > 0 ? { type: "lifeGain", playerId, amount: delta } : { type: "lifeLoss", playerId, amount: -delta });
   const verb = sharers.length > 1 ? (delta > 0 ? "gagnent" : "perdent") : delta > 0 ? "gagne" : "perd";
   log(g, null, `${names(sharers)} ${verb} ${Math.abs(delta)} PV (${sharers[0]!.life}).`);
@@ -388,7 +419,7 @@ function lifeGainReplacement(g: GameState, playerId: PlayerId, amount: number): 
     for (const id of p.zones.battlefield) {
       const source = g.cards[id]!;
       staticsOf(g, source).forEach((s, i) => {
-        if (s.kind !== "lifeGainReplace" || !replaceWhoMatches(g, s.rep.who, p.id, playerId) || (s.when && !staticConditionHolds(g, s.when, source))) return;
+        if (s.kind !== "lifeGainReplace" || (s.rep.parSonEffet && (V.countersActor !== playerId || V.lienDeVie)) || !replaceWhoMatches(g, s.rep.who, p.id, playerId) || (s.when && !staticConditionHolds(g, s.when, source))) return;
         const op = s.rep.op;
         const via = cardName(g, source);
         const label =
@@ -439,7 +470,7 @@ export function createLandTokens(g: GameState, owner: PlayerState, name: string,
 export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
   n = tokenCount(g, owner.id, n, { artifact: !!def || name !== "Shard", name });
   if (n <= 0) return;
-  if (createReplacedTokens(g, owner, n, tapped, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${name}` })) return;
+  if (createReplacedTokens(g, owner, n, tapped, { creature: false, artifact: !!def || name !== "Shard", label: `${n > 1 ? `${n} jetons` : "un jeton"} ${name}` })) return;
   spawnNamedTokens(g, owner, name, n, tapped, def);
 }
 
@@ -450,7 +481,7 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
 export function createIncubators(g: GameState, owner: PlayerState, counters: number): void {
   const n = tokenCount(g, owner.id, 1, { artifact: true, name: "Incubator" });
   if (n <= 0) return;
-  if (createReplacedTokens(g, owner, n, false, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} Incubateur` })) return;
+  if (createReplacedTokens(g, owner, n, false, { creature: false, artifact: true, label: `${n > 1 ? `${n} jetons` : "un jeton"} Incubateur` })) return;
   const id = "token:Incubator";
   const front = "{2}: Transform this artifact.";
   g.cardData[id] ??= {
@@ -482,8 +513,8 @@ export function createIncubators(g: GameState, owner: PlayerState, counters: num
   log(g, null, `${owner.name} incube ${counters} : ${n > 1 ? `${n} jetons Incubateur` : "un jeton Incubateur"}.`);
 }
 
-/** Les jetons prédéfinis eux-mêmes, une fois leur nombre fixé (doublements et remplacements déjà appliqués). */
-function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
+/** Les données d'un jeton prédéfini (111.10), enregistrées une fois ; rend leur identifiant. */
+export function donneesJetonNomme(g: GameState, name: string, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): string {
   const id = `token:${name}`;
   g.cardData[id] ??= {
     id,
@@ -500,6 +531,12 @@ function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: num
     set: "tok",
     collectorNumber: "0",
   };
+  return id;
+}
+
+/** Les jetons prédéfinis eux-mêmes, une fois leur nombre fixé (doublements et remplacements déjà appliqués). */
+function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean; legendary?: boolean; subtype?: string }): void {
+  const id = donneesJetonNomme(g, name, def);
   for (let i = 0; i < n; i++) {
     const instance = newInstance(g, id, owner.id, "battlefield");
     instance.isToken = true;
@@ -521,7 +558,7 @@ export function createExtraTokens(g: GameState, owner: PlayerState, extras: { to
     const spec = x.named ? undefined : parseToken(x.token);
     if (!x.named && !spec) continue;
     const label = `${x.n > 1 ? `${x.n} jetons` : "un jeton"} ${x.named ? x.token : spec!.subtypes.join(" ")}`;
-    if (createReplacedTokens(g, owner, x.n, false, { creature: !x.named && !spec!.notCreature, label })) continue;
+    if (createReplacedTokens(g, owner, x.n, false, { creature: !x.named && !spec!.notCreature, artifact: x.named ? x.token !== "Shard" : !!spec!.artifact, label })) continue;
     if (x.named) {
       spawnNamedTokens(g, owner, x.token, x.n, false);
       continue;
@@ -587,7 +624,7 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
-export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect];
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyTypesCreatureEffect, applyDevientCopieEffect, applyRetraitMarqueursEffect, applyEnPlusEffect, applySuitesDObjetEffect, applyVotesDesSallesEffect, applyChoixTableEffect, applyDessusEffect, applyFouilleEffect, applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect, applyRemplacementsEffect];
 
 
 /** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
@@ -595,6 +632,7 @@ damageHooks.mill = (g, playerId, n, note) => {
   const p = g.players[playerId];
   if (!p || p.hasConceded) return;
   const ids: string[] = [];
+  n = nombreMeule(g, playerId, n);
   for (let k = 0; k < n && p.zones.library.length > 0; k++) {
     const id = p.zones.library[0]!;
     millTop(g, p);

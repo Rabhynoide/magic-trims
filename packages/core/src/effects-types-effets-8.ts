@@ -15,6 +15,7 @@ import { type EffectPart6 } from "./effects-types-effets-6.js";
 import { type EffectPart7 } from "./effects-types-effets-7.js";
 import { type EffectPart10 } from "./effects-types-effets-10.js";
 import { type EffectPart9 } from "./effects-types-effets-9.js";
+import { type EffectPart11 } from "./effects-types-effets-11.js";
 
 export type EffectPart8 =
   /** Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it » (chaque adversaire décide, un par un ; la suite n'a lieu qu'une fois). */
@@ -415,4 +416,4 @@ export interface FiltreLancerGratuit {
 }
 
 
-export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10;
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8 | EffectPart9 | EffectPart10 | EffectPart11;

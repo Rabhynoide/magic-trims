@@ -315,7 +315,7 @@ export function lirePermissionExil(c: Lecture): boolean {
   if (lireCopiesLancees(c)) return true;
 
   // Emet-Selch, Quistis Trepe, Tinybones : « you may cast target … card from … graveyard » sans durée : pendant la résolution, en payant son coût (608.2g).
-  if ((m = /^(?:you may )?cast (target .+? card) from (your|a|that player's) graveyard(, and mana of any type can be spent to cast that spell)?$/i.exec(s))) {
+  if ((m = /^(?:you may )?cast (target .+? card(?: with [^,.]+?)?) from (your|a|that player's) graveyard(, and mana of any type can be spent to cast that spell)?$/i.exec(s))) {
     const chezLui = /^that/i.test(m[2]!);
     const filter = parseGraveyardTarget(`${m[1]!} from ${chezLui ? "a" : m[2]!} graveyard`);
     if (!filter || (filter.types.length === 1 && filter.types[0] === "land")) return false;

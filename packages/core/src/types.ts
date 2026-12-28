@@ -352,6 +352,8 @@ export interface CardInstance {
   deathtouched?: boolean;
   /** Les sources qui ont blessé cette créature ce tour-ci (Rot Wolf : « a creature dealt damage by ~ this turn dies »). */
   damagedBy?: CardInstanceId[];
+  /** Les joueurs qui contrôlaient les sources de ces blessures (« dealt damage this turn by a source you controlled », Etching of Kumano). */
+  blesseePar?: PlayerId[];
   /** Numéro du dernier tour où ce permanent a subi des blessures (Hercules : « for the first time each turn »). */
   lastDamagedTurn?: number;
   /** Joueurs blessés par ce permanent pendant le tour `turn` (`combat` : blessures de combat) : Otherworldly Escort, Steel Hellkite. */
@@ -1013,6 +1015,8 @@ export interface PlayerState {
   lostReason?: string;
   /** A tenté de piocher dans une bibliothèque vide (il perd à la prochaine vérification). */
   drewFromEmpty?: boolean;
+  /** Le dernier tour où un ou plusieurs jetons ont été créés sous le contrôle de ce joueur (« the first time you would create … each turn »). */
+  jetonsAuTour?: number;
   /**
    * Cartes que le joueur doit encore mettre au-dessous de sa bibliothèque
    * après ses mulligans (règle 103.5) : la partie n'avance pas avant.
@@ -1402,13 +1406,17 @@ export interface GameState {
    * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
    */
   /** 614.1a modifications de blessures jusqu'à la fin du tour (Insult, Goblin Goliath, The Flame of Keld III), appliquées par `modifyDamage`, effacées au nettoyage. */
-  damageModifiers?: { controllerId: PlayerId; /** Approach My Molten Realm : « until your next turn » (611.2b) : dure jusqu'au début du prochain tour de ce joueur. */ untilTurnOf?: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify; /** Seulement les blessures de ces permanents. */ byCardIds?: CardInstanceId[]; /** La prochaine fois seulement (`used` une fois appliqué, `usedIn` : l'événement de blessures où il l'a été). */ once?: boolean; used?: boolean; usedIn?: number }[];
+  damageModifiers?: { controllerId: PlayerId; /** Approach My Molten Realm : « until your next turn » (611.2b) : dure jusqu'au début du prochain tour de ce joueur. */ untilTurnOf?: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify; /** Seulement les blessures de ces permanents. */ byCardIds?: CardInstanceId[]; /** Lightning, Army of One : seulement les blessures infligées à ce joueur ou à un permanent qu'il contrôle. */ victime?: PlayerId; /** La prochaine fois seulement (`used` une fois appliqué, `usedIn` : l'événement de blessures où il l'a été). */ once?: boolean; used?: boolean; usedIn?: number }[];
   /** 614.1a remplacements de mise au cimetière jusqu'à la fin du tour (Malicious Eclipse), appliqués par `moveCardTo`, effacés au nettoyage. */
   graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
   /** Gather Specimens : jusqu'à la fin du tour, les créatures qui arriveraient sous le contrôle d'un adversaire de `controllerId` arrivent sous le sien (616.1b). */
   enterControls?: { controllerId: PlayerId; sourceName: string }[];
   /** 614.11 « The next time you would draw a card this turn, … instead » (Words of Worship), consommés par `drawReplacement`, effacés au nettoyage. */
   drawShields?: DrawShield[];
+  /** 611.2 : remplacements « until end of turn » (Kaya, Prairie Dog, Angel of Grace, Stunning Reversal), lus par `statiquesActifs`, effacés au nettoyage. */
+  statiquesTour?: { id: number; controllerId: PlayerId; sourceName: string; source: CardInstance; statique: import("./statics-types.js").StaticAbility; uneFois?: true }[];
+  /** Kill-Suit Cultist : « The next time damage would be dealt to target creature this turn, destroy that creature instead », effacé au nettoyage. */
+  detruitesAuLieu?: { cardId: CardInstanceId; moves: number; sourceName: string; controllerId: PlayerId }[];
   drawShieldSeq?: number;
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
@@ -1621,4 +1629,6 @@ export interface DrawShield {
   label: string;
   source: CardInstance;
   effects: Effect[];
+  /** Words of War : les cibles choisies à l'activation. */
+  targets?: import("./effects-types.js").Target[];
 }

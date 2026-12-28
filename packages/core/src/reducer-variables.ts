@@ -18,6 +18,12 @@ export const V: {
   paymentRecorder: { sources: ManaSource[]; cost: string } | null;
   resolvingTriggerController: PlayerId | undefined;
   treasureManaTapped: number;
+  /** 614.5 : les remplacements de pioche en cours d'exécution (`sansCesPioches`). */
+  piochesRemplacees: ReadonlySet<string> | undefined;
+  /** Moonlit Meditation, Esix : la création de jetons en cours est la première du tour pour ce joueur. */
+  premiersJetons: boolean;
+  /** Le gain de points de vie en cours vient du lien de vie (702.15b). */
+  lienDeVie: boolean;
 } = {
   dryState: null,
   countersActor: undefined,
@@ -29,4 +35,7 @@ export const V: {
   paymentRecorder: null,
   resolvingTriggerController: undefined,
   treasureManaTapped: 0,
+  piochesRemplacees: undefined,
+  premiersJetons: false,
+  lienDeVie: false,
 };

@@ -1,3 +1,4 @@
+import { nombreMeule, regardRemplace } from "../remplacements-actifs.js";
 import { editCardOf, editCard, liveCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp, withReadOnlyLayers } from "../layers.js";
 import { counterLabel, playerCounterText } from "../counters.js";
@@ -7,7 +8,6 @@ import { depuis, type Effect, typeLineMatches } from "../effects.js";
 import { halve, isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel, rangsDepuis } from "../effects-types.js";
 import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, digSacrificeKey, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardCards, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
-import { noteScry, searchDeclined } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { lifeLocked } from "../reducer-permanents.js";
@@ -17,7 +17,7 @@ import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
 import type { EffectContext } from "./context.js";
 import { nouveauDessus } from "./dessus.js";
 import { resolvingStack } from "./lancer-jouer.js";
-import { pilePickKey, pileSplitKey, typeFr } from "../reducer-effets.js";
+import { noteScry, searchDeclined, pilePickKey, pileSplitKey, typeFr } from "../reducer-effets.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
@@ -838,7 +838,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "scryPlayer": {
       // 701.22 : le joueur visé regarde les N cartes du dessus de sa bibliothèque, en met autant qu'il veut au-dessous (dans l'ordre de son choix) et le reste au-dessus (dans l'ordre de son choix).
       for (const p of whoOf(effect.who)) {
-        const n = Math.min(Math.max(0, amountOf(effect.count)), p.zones.library.length);
+        const regard = regardRemplace(g, p, Math.max(0, amountOf(effect.count)));
+        const n = Math.min(regard ?? 0, p.zones.library.length);
         if (n === 0) continue;
         const looked = p.zones.library.slice(0, n);
         log(g, null, `${p.name} regarde ${plural(n, "carte")} du dessus de sa bibliothèque (regard ${n}).`);
@@ -1097,7 +1098,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "mill":
       state.milledThisWay = [];
       for (const p of whoOf(effect.who)) {
-        const n = effect.moitie ? halve(p.zones.library.length, effect.moitie) : effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count, p);
+        const n = nombreMeule(g, p.id, effect.moitie ? halve(p.zones.library.length, effect.moitie) : effect.count === "theirHand" ? p.zones.hand.length : amountOf(effect.count, p));
         let milled = 0;
         const ids: CardInstanceId[] = [];
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {

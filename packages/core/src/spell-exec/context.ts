@@ -1,4 +1,3 @@
-import { symbolesDepenses } from "../mana.js";
 import { addContinuousEffect } from "../layers.js";
 import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
@@ -7,7 +6,7 @@ import { blockedBy, blockersOf, creatureStats, hasKeyword, isCreature, objectInf
 import { V } from "../reducer-variables.js";
 import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, resoudreTypes, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
-import { isManaType } from "../mana.js";
+import { symbolesDepenses, isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
 import { bloquerLaBande } from "../reducer-combat.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -728,9 +727,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return;
     }
     let token = original;
-    if (owners[0]) n = tokenCount(g, owners[0].id, n, { artifact: !!original.artifact, ...(original.name ? { name: original.name } : {}) });
+    if (owners[0]) n = tokenCount(g, owners[0].id, n, { artifact: !!original.artifact, creature: !original.notCreature, ...(original.name ? { name: original.name } : {}) });
     // 614.1a : Divine Visitation (jetons de créature), Jinnie Fay (tous les jetons, au choix du joueur) ; seulement si des jetons sont créés.
-    const replacement = owners[0] && n > 0 ? tokenReplacement(g, owners[0].id, { creature: !original.notCreature, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${original.name ?? (original.subtypes.join(" ") || "Créature")}${original.notCreature ? "" : ` ${original.power}/${original.toughness}`}`, valuable: !original.notCreature && !original.legendary && Number(original.power === "X" ? (combat.sizeX ?? x) : original.power) >= 3 }) : undefined;
+    const replacement = owners[0] && n > 0 ? tokenReplacement(g, owners[0].id, { creature: !original.notCreature, artifact: !!original.artifact, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${original.name ?? (original.subtypes.join(" ") || "Créature")}${original.notCreature ? "" : ` ${original.power}/${original.toughness}`}`, valuable: !original.notCreature && !original.legendary && Number(original.power === "X" ? (combat.sizeX ?? x) : original.power) >= 3 }) : undefined;
     if (replacement) token = replacement;
     const sizeX = combat.sizeX ?? x;
     const { id, name, power, toughness } = registerTokenData(g, token, sizeX);
@@ -785,7 +784,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         noteObject(instance.instanceId);
         emitEnters(g, instance);
       }
-      if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name} ${power}/${toughness}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
+      if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name}${power === "" ? "" : ` ${power}/${toughness}`}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
     }
   };
   return {

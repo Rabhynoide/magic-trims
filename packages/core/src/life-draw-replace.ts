@@ -4,6 +4,7 @@
 // instead »… Lecture seule ici (pas d'import du moteur, pour éviter les cycles) ; l'application est dans `changeLife` et
 // `drawReplacement` (`reducer.ts`), qui les rangent dans la file des remplacements (616.1).
 
+import type { Effect } from "./effects-types.js";
 import { NUMBER_WORDS } from "./text.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 
@@ -16,6 +17,8 @@ type LifeGainOp = { kind: "plus"; n: number } | { kind: "times"; n: number } | {
 export interface LifeGainReplace {
   who: ReplaceWho;
   op: LifeGainOp;
+  /** Rain of Gore : « If a spell or ability would cause its controller to gain life » : seulement un gain dû à un sort ou une capacité que contrôle ce joueur (pas le lien de vie). */
+  parSonEffet?: true;
 }
 
 /** Ce que devient une pioche (une carte, 121.2). */
@@ -37,6 +40,12 @@ export interface DrawReplace {
   /** Abundance : « choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind. Put that card into
    * your hand and put all other cards revealed this way on the bottom of your library in any order. » */
   revealKind?: boolean;
+  /** Pavel Chekov : les cartes révélées vont au-dessous « in a random order ». */
+  hasard?: true;
+  /** Underrealm Lich, Eruth, Forbidden Crypt… : ces effets, joués sur-le-champ par le joueur qui piocherait (614.11a). */
+  effets?: Effect[];
+  /** Hullbreacher : « If an opponent would draw a card …, instead you create a Treasure token » : l'effet est joué par le contrôleur du permanent. */
+  parControleur?: true;
 }
 
 function num(w: string): number | undefined {
@@ -106,6 +115,8 @@ export function parseDrawReplace(line: string): { rep: DrawReplace; cond?: strin
     rep.may = true;
     out = out.slice(8);
   }
+  const hasard = / on the bottom of your library in a random order$/.test(out);
+  if (hasard) out = out.replace(/in a random order$/, "in any order");
   const self = who === "you";
   let r: RegExpExecArray | null;
   if (self && (r = /^(?:you )?draws? (\w+) cards(?: and you lose (\w+) life)?$/.exec(out)) && num(r[1]!) !== undefined) {
@@ -116,7 +127,10 @@ export function parseDrawReplace(line: string): { rep: DrawReplace; cond?: strin
     }
   } else if (self ? /^(?:you )?skip that draw$/.test(out) : /^that player skips that draw$/.test(out)) rep.skip = true;
   else if (self && (r = /^put an? (\w+) counter on (?:~|this (?:enchantment|artifact|creature|permanent))$/.exec(out))) rep.counter = r[1]!;
-  else if (self && /^choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind\. put that card into your hand and put all other cards revealed this way on the bottom of your library in any order$/.test(out)) rep.revealKind = true;
+  else if (self && /^choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind\. put that card into your hand and put all other cards revealed this way on the bottom of your library in any order$/.test(out)) {
+    rep.revealKind = true;
+    if (hasard) rep.hasard = true;
+  }
   else return null;
   return { rep, ...(cond ? { cond } : {}) };
 }

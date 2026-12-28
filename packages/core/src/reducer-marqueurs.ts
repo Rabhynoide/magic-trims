@@ -1,11 +1,11 @@
+import { remplacementsDeMarqueurs, statiquesActifs } from "./remplacements-actifs.js";
 import { accorderSalles, isRoomData } from "./reducer-sorts.js";
-import { pairedPartner } from "./reducer-permanents.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
-import { playerCounterCount } from "./reducer-permanents.js";
+import { pairedPartner, playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText, renameSelf } from "./text.js";
 import { parseToken, type AdditionalCost, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { aStatiqueImprime, flashbackCompose, graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
+import { flashbackCompose, graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
@@ -221,7 +221,7 @@ export function counterCount(g: GameState, card: CardInstance, kind: string, n: 
       });
     });
   }
-  effects.push(...counterActorReplacements(g, V.countersActor ?? card.controllerId));
+  effects.push(...counterActorReplacements(g, V.countersActor ?? card.controllerId), ...remplacementsDeMarqueurs(g, { card }, kind));
   if (effects.length === 0) return n;
   const harmful = kind === "-1/-1";
   return resolveReplacements({ n }, effects, { score: (e) => (harmful ? e.n : -e.n), chooser: { playerId: owner.id, what: `Marqueurs ${kind} sur ${cardName(g, card)}` } }).event.n;
@@ -257,7 +257,7 @@ export function counterActorReplacements(g: GameState, actor: PlayerId | undefin
 
 
 /** Le genre des jetons qu'un effet va créer, pour les remplacements qui en dépendent (Worldwalker Helm : « one or more artifact tokens »). */
-export type TokenKind = { artifact: boolean; name?: string };
+export type TokenKind = { artifact: boolean; creature?: boolean; name?: string };
 
 /** Un jeton ajouté par un remplacement « those tokens plus an additional … » (614.1a), et combien. */
 export type ExtraTokens = { token: string; named?: boolean; n: number };
@@ -271,30 +271,55 @@ export function tokenCount(g: GameState, playerId: PlayerId, n: number, kind?: T
   const player = g.players[playerId];
   if (!player || n <= 0) return n;
   type TokenEvent = { n: number; extras: ExtraTokens[] };
+  // « The first time you would create one or more tokens each turn » (Moonlit Meditation, Esix) : lu par `tokenReplacement`, juste après.
+  V.premiersJetons = player.jetonsAuTour !== g.turn.number;
+  player.jetonsAuTour = g.turn.number;
   const effects: Replacement<TokenEvent>[] = [];
   /** Un jeton ajouté est-il de ce genre ? (Les jetons prédéfinis sont des artefacts, sauf Shard.) */
-  const extraIs = (x: ExtraTokens, of: string) => (of === "artifact" ? (x.named ? x.token !== "Shard" : !!parseToken(x.token)?.artifact) : !!x.named && x.token === of);
-  const originalIs = (of: string) => (of === "artifact" ? !!kind?.artifact : kind?.name === of);
-  for (const id of player.zones.battlefield) {
-    if (!aStatiqueImprime(g, g.cards[id]!, "tokenDouble", "tokenExtra")) continue;
-    staticsOf(g, g.cards[id]!).forEach((s, i) => {
-      if (s.kind === "tokenDouble") effects.push({ id: `tokenDouble:${id}:${i}`, label: `${cardName(g, g.cards[id]!)} : deux fois plus de jetons`, applies: () => true, apply: (e) => ({ n: e.n * 2, extras: e.extras.map((x) => ({ ...x, n: x.n * 2 })) }) });
-      else if (s.kind === "tokenExtra") {
-        const extra = s.named ? s.token : (s.token.replace(/ token\b/, "") || s.token);
-        effects.push({
-          id: `tokenExtra:${id}:${i}`,
-          label: `${cardName(g, g.cards[id]!)} : un jeton ${extra} en plus`,
-          applies: (e) => (s.of === "any" ? e.n > 0 || e.extras.some((x) => x.n > 0) : (e.n > 0 && originalIs(s.of)) || e.extras.some((x) => x.n > 0 && extraIs(x, s.of))),
-          // Rangés par nom : deux ordres qui donnent les mêmes jetons ne sont pas un choix à poser (616.1).
-          // Chatterfang (`perToken`) : autant de jetons en plus que de jetons créés à cet instant (614.5 : une seule fois par effet).
-          apply: (e) => ({ n: e.n, extras: [...e.extras, { token: s.token, ...(s.named ? { named: true } : {}), n: s.perToken ? e.n + e.extras.reduce((a, x) => a + x.n, 0) : 1 }].sort((a, b) => a.token.localeCompare(b.token)) }),
-        });
-      }
-    });
+  const extraIs = (x: ExtraTokens, of: string) => (of === "any" ? true : of === "creature" ? !x.named && !parseToken(x.token)?.notCreature : of === "artifact" ? (x.named ? x.token !== "Shard" : !!parseToken(x.token)?.artifact) : !!x.named && x.token === of);
+  const originalIs = (of: string) => (of === "any" ? true : of === "creature" ? !!kind?.creature : of === "artifact" ? !!kind?.artifact : kind?.name === of);
+  /** Rangés par nom : deux ordres qui donnent les mêmes jetons ne sont pas un choix à poser (616.1). */
+  const range = (extras: ExtraTokens[]) => extras.sort((a, b) => a.token.localeCompare(b.token));
+  for (const { s, id, nom } of statiquesActifs(g, playerId, "tokenDouble", "tokenExtra", "tokenUnDeChaque")) {
+    const touches = (e: TokenEvent, of: string) => (originalIs(of) ? e.n : 0) + e.extras.reduce((a, x) => a + (extraIs(x, of) ? x.n : 0), 0);
+    if (s.kind === "tokenDouble") {
+      const of = s.of ?? "any";
+      const fois = s.fois ?? 2;
+      effects.push({ id, label: `${nom} : ${fois === 3 ? "trois" : "deux"} fois plus de jetons`, applies: (e) => !s.of || touches(e, of) > 0, apply: (e) => ({ n: originalIs(of) ? e.n * fois : e.n, extras: e.extras.map((x) => (extraIs(x, of) ? { ...x, n: x.n * fois } : x)) }) });
+    } else if (s.kind === "tokenExtra") {
+      const extra = s.named ? s.token : (s.token.replace(/ token\b/, "") || s.token);
+      effects.push({
+        id,
+        label: `${nom} : un jeton ${extra} en plus`,
+        applies: (e) => touches(e, s.of) > 0,
+        // Chatterfang, Bilbo (`perToken`) : autant de jetons en plus que de jetons de ce genre créés à cet instant (614.5 : une seule fois par effet).
+        apply: (e) => ({ n: e.n, extras: range([...e.extras, { token: s.token, ...(s.named ? { named: true } : {}), n: s.perToken ? touches(e, s.of) : 1 }]) }),
+      });
+    } else {
+      // Academy Manufactor : chaque Clue, Food ou Treasure devient un jeton de chacun de ces genres.
+      const total = (e: TokenEvent) => s.noms.reduce((a, x) => a + touches(e, x), 0);
+      effects.push({
+        id,
+        label: `${nom} : un jeton de chaque genre`,
+        applies: (e) => total(e) > 0,
+        apply: (e) => {
+          const chacun = total(e);
+          const garde = s.noms.some(originalIs);
+          return { n: garde ? chacun : e.n, extras: range([...e.extras.filter((x) => !s.noms.some((of) => extraIs(x, of))), ...s.noms.filter((x) => !(garde && originalIs(x))).map((x) => ({ token: x, named: true, n: chacun }))]) };
+        },
+      });
+    }
   }
-  if (effects.length === 0) return n;
+  // Hallowed Moonlight : un jeton de créature n'a pas été lancé, il serait exilé et cesse d'exister (111.7).
+  const bannis = (e: TokenEvent): TokenEvent => {
+    const a = statiquesActifs(g, undefined, "arriveeExilee").find((x) => x.s.jetons);
+    if (!a || !(originalIs("creature") || e.extras.some((x) => extraIs(x, "creature")))) return e;
+    log(g, null, `${a.nom} : les jetons de créature sont exilés au lieu d'arriver et cessent d'exister.`);
+    return { n: originalIs("creature") ? 0 : e.n, extras: e.extras.filter((x) => !extraIs(x, "creature")) };
+  };
+  if (effects.length === 0) return bannis({ n, extras: [] }).n;
   const total = (e: TokenEvent) => e.n + e.extras.reduce((a, x) => a + x.n, 0);
-  const { event } = resolveReplacements<TokenEvent>({ n, extras: [] }, effects, { score: (e) => -total(e), chooser: { playerId, what: "Création de jetons" } });
+  const event = bannis(resolveReplacements<TokenEvent>({ n, extras: [] }, effects, { score: (e) => -total(e), chooser: { playerId, what: "Création de jetons" } }).event);
   if (event.extras.length > 0) createExtraTokens(g, player, event.extras);
   return event.n;
 }

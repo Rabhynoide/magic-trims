@@ -1,9 +1,8 @@
 import type { GraveyardReplace } from "./statics.js";
 import { amount } from "./effects-filters.js";
-import { type Effect } from "./effects-types-condition.js";
 import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";
-import { type Unless } from "./effects-types-condition.js";
+import { type Effect, type Unless } from "./effects-types-condition.js";
 import { type ChosenSource, type SortSi, type PreventBy, type PreventPart, type PreventTo, type TokenSpec } from "./effects-types-sorts.js";
 
 export type EffectPart2 =
@@ -13,13 +12,13 @@ export type EffectPart2 =
    * Torrential Gearhulk, Goblin Dark-Dwellers : « you may cast target instant card from your graveyard without paying its mana cost » (lancé
    * pendant la résolution, 608.2g) ; `exileInstead` : « If that spell would be put into a graveyard, exile it instead » (614.1a).
    */
-  | { type: "castGraveyardFree"; target: number; exileInstead?: boolean; /** Emet-Selch, Quistis Trepe : lancée pendant la résolution en payant son coût (« mana of any type can be spent »). */ pay?: boolean; anyType?: boolean; /** Diluvian Primordial : « for each opponent, … up to one target … from that player's graveyard » : toutes les cibles à partir de `target`, lancées l'une après l'autre. */ each?: boolean }
+  | { type: "castGraveyardFree"; target: number; exileInstead?: boolean; /** Scholar of the Lost Trove : « If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead » : pas un artefact. */ exilSiSort?: true; /** Emet-Selch, Quistis Trepe : lancée pendant la résolution en payant son coût (« mana of any type can be spent »). */ pay?: boolean; anyType?: boolean; /** Diluvian Primordial : « for each opponent, … up to one target … from that player's graveyard » : toutes les cibles à partir de `target`, lancées l'une après l'autre. */ each?: boolean }
   /** 614.1a jusqu'à la fin du tour : « If a creature an opponent controls would die this turn, exile it instead » (Malicious Eclipse, Malicious Malfunction). */
   | { type: "graveyardReplaceTurn"; rep: GraveyardReplace }
   /** Gather Specimens : « If a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead. » (614.1c, 616.1b) */
   | { type: "enterControlTurn" }
   /** 614.11 « The next time you would draw a card this turn, X instead » (Words of Worship) : `effects` à la place de la prochaine pioche du lanceur ce tour. */
-  | { type: "drawShield"; effects: Effect[]; label: string }
+  | { type: "drawShield"; effects: Effect[]; label: string; /** Urabrask : « the next time they would draw a card this turn » (le joueur de l'événement, qui joue aussi l'effet). */ event?: true; /** Words of War : l'effet vise les cibles de la capacité. */ cibles?: true }
   /**
    * Kethis : « Until end of turn, each legendary card in your graveyard gains "You may play this card from your graveyard." »
    * Les cartes du filtre présentes au cimetière à la résolution peuvent être jouées (`lands`) ou lancées depuis le cimetière ce tour-ci.
