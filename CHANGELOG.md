@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Decks : les cartes manquantes et les messages de légalité donnent le nom des cartes dans ta langue (PR 1102)
 - Table de jeu : frise du tour plus lisible, réglages de partie (signaler un bug, abandonner, quitter) dans un seul bouton, journal fermé par défaut (PR 1101).
 - Campagne : les terrains de base des boosters s'affichent avec leur image, et une carte achetée porte son nom traduit (PR 1100)
 - Table de jeu : chaque joueur a son portrait de commandant avec ses points de vie, un état « Son tour » ou « Attaqué », et les zones des adversaires tiennent en puces cliquables (PR 1099).
