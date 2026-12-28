@@ -6,6 +6,8 @@ import { ManaText } from "../../components/ManaText";
 import { cardName } from "../../cards";
 import { session } from "../../session";
 import { ui } from "../../ui-store";
+import { Question, RANG } from "./dock";
+import { Compteur } from "./panneaux";
 import { act, opponents, attackableCards, pendingBlockers, sameSide, findCard } from "./utils";
 
 export interface CombatUi {
@@ -152,10 +154,31 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
     const planned = Object.entries(ui.attackPlan);
     const defenderOf = (key: string) => (key.startsWith("perm:") ? attackableCards(view).find((w) => w.key === key)?.defender : key);
     const phyrexianTotal = planned.reduce((n, [, key]) => n + (view.attackTaxPhyrexian?.[defenderOf(key) ?? ""] ?? 0), 0);
+    const attaquer = () =>
+              void act({
+              type: "declareAttackers",
+              ...(phyrexianTotal > 0 && phyrexianLife > 0 ? { phyrexianLife: Math.min(phyrexianLife, phyrexianTotal) } : {}),
+              attackers: planned.map(([cardId, key]) => {
+                const exert = { ...(exerted[cardId] ? { exert: true } : {}), ...(enlisted[cardId] && planned.every(([p]) => p !== enlisted[cardId]) ? { enlist: enlisted[cardId] } : {}) };
+                if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };
+                const w = attackableCards(view).find((x) => x.key === key)!;
+                return { cardId, defender: w.defender, permanent: w.permanent, ...exert };
+              }),
+            });
     return (
-      <div className="combat-panel">
-        <span className="combat-title">Attaque</span>
-        <span className="attack-targets" role="radiogroup" aria-label="Cible de l'attaque">
+      <Question
+        titre="À toi d'attaquer"
+        testid="combat"
+        pied={{
+          rang: RANG.combat,
+          ok:
+            planned.length > 0
+              ? { label: `Attaquer (${planned.length})`, onClick: attaquer, title: "Déclare les créatures choisies (1 ou Entrée)" }
+              : { label: "Pas d'attaque", onClick: () => void act({ type: "declareAttackers", attackers: [] }), title: "Aucune créature n'attaque (1 ou Entrée)" },
+          annuler: { label: "Tout retirer", disabled: planned.length === 0, onClick: ui.clear },
+        }}
+      >
+        <span className="attack-targets dock-pastilles" role="radiogroup" aria-label="Cible de l'attaque">
           {opponents(view).map((id) => {
             const count = planned.filter(([, d]) => d === id).length;
             return (
@@ -188,11 +211,11 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
             );
           })}
         </span>
-        <span className="hint">
+        <p>
           {opponents(view).length > 1 || attackableCards(view).length > 0
-            ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? (ui.target.startsWith("perm:") ? attackableCards(view).find((w) => w.key === ui.target)?.name : view.players[ui.target]!.name) : "la cible choisie"}. Change de cible (joueur, planeswalker, bataille) pour envoyer les suivantes ailleurs.`
+            ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? (ui.target.startsWith("perm:") ? attackableCards(view).find((w) => w.key === ui.target)?.name : view.players[ui.target]!.name) : "la cible choisie"}.`
             : "Clique sur tes créatures pour les faire attaquer."}
-        </span>
+        </p>
         {planned
           .filter(([cardId]) => {
             const card = findCard(view, cardId);
@@ -241,71 +264,49 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
             </select>
           </label>
         )}
-        <button
-          className="primary"
-          data-raccourci="ok"
-          disabled={planned.length === 0}
-          onClick={() =>
-            void act({
-              type: "declareAttackers",
-              ...(phyrexianTotal > 0 && phyrexianLife > 0 ? { phyrexianLife: Math.min(phyrexianLife, phyrexianTotal) } : {}),
-              attackers: planned.map(([cardId, key]) => {
-                const exert = { ...(exerted[cardId] ? { exert: true } : {}), ...(enlisted[cardId] && planned.every(([p]) => p !== enlisted[cardId]) ? { enlist: enlisted[cardId] } : {}) };
-                if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };
-                const w = attackableCards(view).find((x) => x.key === key)!;
-                return { cardId, defender: w.defender, permanent: w.permanent, ...exert };
-              }),
-            })
-          }
-        >
-          Attaquer ({planned.length})
-        </button>
-        <button onClick={() => void act({ type: "declareAttackers", attackers: [] })}>Pas d'attaque</button>
-      </div>
+      </Question>
     );
   }
   if (ui.mode === "block") {
     const planned = Object.entries(ui.blockPlan).flatMap(([b, list]) => list.map((a) => [b, a] as const));
     const more = ui.blocker ? blockLimitOf(view, ui.blocker) - (ui.blockPlan[ui.blocker]?.length ?? 0) : 0;
     return (
-      <div className="combat-panel">
-        <span className="combat-title">Blocage</span>
-        <span className="hint">
+      <Question
+        titre="Blocage"
+        testid="combat"
+        pied={{
+          rang: RANG.combat,
+          ok:
+            planned.length > 0
+              ? { label: `Bloquer (${planned.length})`, onClick: () => void act({ type: "declareBlockers", blocks: planned.map(([cardId, attackerId]) => ({ cardId, attackerId })) }), title: "Déclare les blocages prévus (1 ou Entrée)" }
+              : { label: "Pas de blocage", onClick: () => void act({ type: "declareBlockers", blocks: [] }), title: "Aucune créature ne bloque (1 ou Entrée)" },
+          annuler: { label: "Tout retirer", disabled: planned.length === 0 && !ui.blocker, onClick: ui.clear },
+        }}
+      >
+        <p>
           {ui.blocker
             ? `Clique sur l'attaquant que ${name(ui.blocker)} doit bloquer.${more > 1 || ui.blockPlan[ui.blocker] ? ` Elle peut en bloquer encore ${more} ; reclique sur elle quand tu as fini.` : ""}`
             : "Clique sur une de tes créatures, puis sur l'attaquant à bloquer."}
-        </span>
-        <span className="assignments">
-          {planned.map(([b, a]) => (
-            <span key={`${b}>${a}`} className="assignment" data-testid="blocage-prevu">
-              {name(b)} bloque {name(a)}{" "}
-              <button className="link small" onClick={() => ui.unblock(b, a)} aria-label="Retirer">
-                ×
-              </button>
+        </p>
+        {planned.map(([b, a]) => (
+          <div key={`${b}>${a}`} className="dock-ligne" data-testid="blocage-prevu">
+            <span>
+              {name(b)} bloque {name(a)}
             </span>
-          ))}
-        </span>
-        <button
-          className="primary"
-          data-raccourci="ok"
-          disabled={planned.length === 0}
-          onClick={() =>
-            void act({ type: "declareBlockers", blocks: planned.map(([cardId, attackerId]) => ({ cardId, attackerId })) })
-          }
-        >
-          Bloquer ({planned.length})
-        </button>
-        <button onClick={() => void act({ type: "declareBlockers", blocks: [] })}>Pas de blocage</button>
-      </div>
+            <button onClick={() => ui.unblock(b, a)} aria-label="Retirer">
+              ×
+            </button>
+          </div>
+        ))}
+      </Question>
     );
   }
   const waiting = pendingBlockers(view);
   if (combat && waiting.length > 0) {
     return (
-      <div className="combat-panel">
-        <span className="combat-title">Combat</span>
-        <span className="hint">En attente des bloqueurs {de(waiting.map((id) => view.players[id]!.name).join(", "))}.</span>
-      </div>
+      <Question calme titre="Combat">
+        <p>En attente des bloqueurs {de(waiting.map((id) => view.players[id]!.name).join(", "))}.</p>
+      </Question>
     );
   }
   return null;
@@ -339,37 +340,43 @@ export function DamageSplitPanel(props: { view: GameView }) {
     const card = findCard(view, id);
     return card ? cardName(view, card) : "?";
   };
-  return (
-    <div className="combat-panel damage-split">
-      <span className="combat-title">Répartition des blessures</span>
-      {mine.map(([attackerId, proposed]) => {
-        const cur = edits[attackerId] ?? proposed;
-        const total = Object.values(cur.blockers).reduce((a, b) => a + b, 0) + cur.defender;
-        const attackerCard = findCard(view, attackerId) as VisibleCardView | undefined;
-        const trample = attacks(attackerId) && (autre(attackerId) === undefined || Boolean(proposed.asUnblocked)) && (cur.defender > 0 || Boolean(proposed.asUnblocked) || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample")));
-        const set = (next: { blockers: Record<string, number>; defender: number }) => setEdits((e) => ({ ...e, [attackerId]: next }));
-        return (
-          <span key={attackerId} className="assignment" data-testid="repartition">
-            {name(attackerId)}{attacks(attackerId) ? "" : " (bloqueur)"} :{" "}
-            {Object.entries(cur.blockers).map(([b, n]) => (
-              <label key={b}>
-                {name(b)}{" "}
-                <input type="number" min={0} value={n} style={{ width: 48 }} onChange={(e) => set({ ...cur, blockers: { ...cur.blockers, [b]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })} />{" "}
-              </label>
-            ))}
-            {trample && (
-              <label>
-                cible attaquée{" "}
-                <input type="number" min={0} value={cur.defender} style={{ width: 48 }} onChange={(e) => set({ ...cur, defender: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />{" "}
-              </label>
-            )}
-            {proposed.asUnblocked && (
-              <button onClick={() => set({ blockers: Object.fromEntries(Object.keys(cur.blockers).map((b) => [b, 0])), defender: total })}>Comme si elle n'était pas bloquée</button>
-            )}{" "}
-            <button data-raccourci="ok" onClick={() => void act({ type: "assignCombatDamage", attackerId, blockers: cur.blockers, defender: cur.defender })}>Valider ({total})</button>
-          </span>
-        );
-      })}
+  // Un attaquant (ou bloqueur) à la fois : le suivant s'affiche après la validation.
+  const [attackerId, proposed] = mine[0]!;
+  const cur = edits[attackerId] ?? proposed;
+  const somme = (x: { blockers: Record<string, number>; defender: number }) => Object.values(x.blockers).reduce((a, b) => a + b, 0) + x.defender;
+  const total = somme(cur);
+  const attendu = somme(proposed);
+  const attackerCard = findCard(view, attackerId) as VisibleCardView | undefined;
+  const trample = attacks(attackerId) && (autre(attackerId) === undefined || Boolean(proposed.asUnblocked)) && (cur.defender > 0 || Boolean(proposed.asUnblocked) || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample")));
+  const set = (next: { blockers: Record<string, number>; defender: number }) => setEdits((e) => ({ ...e, [attackerId]: next }));
+  const ligne = (cle: string, nom: string, valeur: number, changer: (n: number) => void) => (
+    <div key={cle} className="dock-ligne">
+      <span>{nom}</span>
+      <Compteur nom={nom} valeur={valeur} max={valeur + attendu - total} onMoins={() => changer(valeur - 1)} onPlus={() => changer(valeur + 1)} />
     </div>
+  );
+  return (
+    <Question
+      titre="Répartition des blessures"
+      view={view}
+      carte={attackerCard}
+      testid="repartition"
+      pied={{
+        rang: RANG.choix,
+        ok: { label: "Répartir", detail: `${total} sur ${attendu}`, disabled: total !== attendu, onClick: () => void act({ type: "assignCombatDamage", attackerId, blockers: cur.blockers, defender: cur.defender }) },
+      }}
+    >
+      <p>
+        {name(attackerId)}
+        {attacks(attackerId) ? "" : " (bloqueur)"} inflige {attendu} blessure{attendu > 1 ? "s" : ""}.
+      </p>
+      {Object.entries(cur.blockers).map(([b, n]) => ligne(b, name(b), n, (v) => set({ ...cur, blockers: { ...cur.blockers, [b]: v } })))}
+      {trample && ligne("defense", "Cible attaquée", cur.defender, (v) => set({ ...cur, defender: v }))}
+      {proposed.asUnblocked && (
+        <button className="dock-option" onClick={() => set({ blockers: Object.fromEntries(Object.keys(cur.blockers).map((b) => [b, 0])), defender: total })}>
+          Comme si elle n'était pas bloquée
+        </button>
+      )}
+    </Question>
   );
 }

@@ -21,6 +21,7 @@ import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, AutoPassBanner, De
 import { ScryPanel, TriggerOrderPanel, ReplacementChoicePanel, ManaChoicePanel, LegendRulePanel, CommanderZonePanel, ModesPanel, ModesPrompt, ManaPickPrompt } from "./table/panneaux";
 import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
 import { TurnBand, Toolbar, MenuPartie } from "./table/barre";
+import { dock, Question, RANG } from "./table/dock";
 import { SharedZones, CenterStack, RevealPanel, Log, ZoneViewer } from "./table/centre";
 
 /** Onglet affiché dans la colonne de droite (journal ou discussion) et nombre de messages non lus des autres. */
@@ -162,31 +163,6 @@ function PlayerTable() {
       style={{ "--log-w": logWidth ? `${logWidth}px` : "clamp(240px, 20vw, 520px)" } as React.CSSProperties}
     >
       <div className="table-main" data-testid="table" style={fond ? { background: fond } : undefined}>
-        {!ended && (
-        <>
-        <TargetingBanner />
-        <ScryPanel view={view} />
-        <CardChoicePanel view={view} />
-        <GraveyardTargetPicker view={view} />
-        <TriggerOrderPanel view={view} />
-        <CommanderZonePanel view={view} />
-        <ReplacementChoicePanel view={view} />
-        <LegendRulePanel view={view} />
-        <ManaChoicePanel view={view} />
-        <ModesPanel view={view} />
-        <ModesPrompt />
-        <ManaPickPrompt />
-        <OpeningHandPanel view={view} />
-        </>
-        )}
-        {!ended && trigger.waitingName && !targeting && (
-          <div className="targeting-banner" role="status">
-            <span>
-              La capacité de <strong>{trigger.waitingName}</strong> attend ses cibles : la partie ne peut pas continuer avant.
-            </span>
-            <button onClick={trigger.reopen}>Choisir les cibles</button>
-          </div>
-        )}
         <div className="board">
           <div className={`opponents opponents-${others.length}`}>
             {others.map((id) => (
@@ -203,27 +179,56 @@ function PlayerTable() {
             <aside className="colonne-droite" aria-label="Pile et actions">
               <div className="colonne-haut">
                 <SharedZones view={view} />
-                {!ended && <CombatPanel view={view} isActive={isActive} combat={combatUi} />}
-                {!ended && <DamageSplitPanel view={view} />}
-                {!ended && <AutoPassBanner view={view} />}
-                {!ended && <div className="choice-dock">
-                  <VoteBanner view={view} />
-                  {/* Pendant le choix d'une carte (« Oui », puis la créature à sacrifier), la question s'efface. « Annuler » la fait revenir. */}
-                  {!targeting && <DecisionBanner view={view} />}
-                  {!targeting && <CopyTargetsBanner view={view} />}
-                  {!targeting && <MiracleBanner view={view} />}
-                  {!targeting && <CastPermissionBanner view={view} />}
-                  {!targeting && <PendingCastBanner view={view} />}
-                  {!targeting && <NameTypeBanner view={view} />}
-                </div>}
                 <RevealPanel view={view} />
                 <CenterStack view={view} />
               </div>
+              {/* Les questions de la partie s'affichent ici, leurs réponses à la place des boutons du bas. */}
+              <div className="dock-questions" ref={dock.corps} />
               <Toolbar view={view} isActive={drivesTurn} />
             </aside>
           </div>
         </div>
       </div>
+
+      {!ended && (
+        <>
+          <VoteBanner view={view} />
+          <AutoPassBanner view={view} />
+          <TargetingBanner view={view} />
+          {/* Pendant le choix d'une carte (« Oui », puis la créature à sacrifier), la question s'efface. « Annuler » la fait revenir. */}
+          {!targeting && (
+            <>
+              <DecisionBanner view={view} />
+              <CopyTargetsBanner view={view} />
+              <MiracleBanner view={view} />
+              <CastPermissionBanner view={view} />
+              <PendingCastBanner view={view} />
+              <NameTypeBanner view={view} />
+            </>
+          )}
+          <ScryPanel view={view} />
+          <CardChoicePanel view={view} />
+          <GraveyardTargetPicker view={view} />
+          <TriggerOrderPanel view={view} />
+          <CommanderZonePanel view={view} />
+          <ReplacementChoicePanel view={view} />
+          <LegendRulePanel view={view} />
+          <ManaChoicePanel view={view} />
+          <ModesPanel view={view} />
+          <ModesPrompt />
+          <ManaPickPrompt />
+          <OpeningHandPanel view={view} />
+          <CombatPanel view={view} isActive={isActive} combat={combatUi} />
+          <DamageSplitPanel view={view} />
+          {trigger.waitingName && !targeting && (
+            <Question titre={trigger.waitingName} pied={{ rang: RANG.choix, ok: { label: "Choisir les cibles", onClick: trigger.reopen } }}>
+              <p>
+                La capacité de <strong>{trigger.waitingName}</strong> attend ses cibles : la partie ne peut pas continuer avant.
+              </p>
+            </Question>
+          )}
+        </>
+      )}
 
       {/* Colonne du journal, sur toute la hauteur ; fermée par défaut, elle rétrécit la table quand on l'ouvre. */}
       {logOpen && (
@@ -267,7 +272,7 @@ function PlayerTable() {
       <AutoAim view={view} />
       <TraitsPrevus attaques={combatUi.attackPlan} blocages={combatUi.blockPlan} />
       <MusicPlayer />
-      <Overlays />
+      <Overlays dansLaColonne={!ended} />
     </div>
     </StackTargetsProvider>
   );

@@ -44,7 +44,7 @@ test("coûts « maîtrise de l'eau », « flétrir » et « preuves » : libell�
   await carte(ids.artefact1!).click();
   await carte(ids.artefact2!).click();
   await page.getByTestId("cible-passer").click();
-  await expect(page.locator(".targeting-banner", { hasText: "maîtrise de l'eau" })).toHaveCount(0);
+  await expect(page.getByTestId("ciblage").filter({ hasText: "maîtrise de l'eau" })).toHaveCount(0);
   for (const id of [ids.artefact1!, ids.artefact2!]) await expect(carte(id)).toHaveClass(/tapped/);
 });
 
@@ -194,7 +194,7 @@ test("« Counter target blue spell » (Red Elemental Blast) : un sort vert de la
   await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
   await page.locator(`[data-instance-id="${ids.contre}"]`).first().dblclick();
-  const bandeau = page.locator(".targeting-banner", { hasText: "Contre rouge" });
+  const bandeau = page.getByTestId("ciblage").filter({ hasText: "Contre rouge" });
   await expect(bandeau).toBeVisible();
   await page.locator(`[data-instance-id="${ids.vert}"]`).first().click({ position: { x: 6, y: 6 } });
   await expect(bandeau).toBeVisible();
@@ -207,7 +207,7 @@ test("bandeau du choix du nom et du type (Psychic Paper)", async () => {
   appli = await lancer(nomEtType());
   const bandeau = appli.page.getByTestId("name-type-banner");
   await expect(bandeau).toBeVisible();
-  await expect(bandeau.getByRole("button", { name: "Choisir le nom et le type" })).toBeVisible();
+  await expect(appli.page.getByRole("button", { name: /Choisir le nom et le type/ })).toBeVisible();
   await appli.page.screenshot({ path: "e2e-captures/bandeau-nom-type.png" });
 });
 
@@ -226,7 +226,7 @@ test("blocage de deux attaquants par la même créature (Night Market Guard) : l
   await carte(ids.a!).click();
   await expect(page.getByTestId("blocage-prevu")).toHaveCount(1);
   // Elle reste choisie : le second attaquant s'ajoute, sans remplacer le premier.
-  await expect(page.locator(".combat-panel")).toContainText("encore 1");
+  await expect(page.getByTestId("combat")).toContainText("encore 1");
   await carte(ids.b!).click();
   await expect(page.getByTestId("blocage-prevu")).toHaveCount(2);
   // Un trait par blocage prévu, avant même de les déclarer.
@@ -280,21 +280,21 @@ test("plusieurs cartes du cimetière choisies dans une seule fenêtre, un seul V
   const { page } = appli;
   await menuDeCarte(page, appli.ids.oculus!);
   await page.getByTestId("menu-entree").filter({ hasText: /Activer/ }).first().click();
-  const fenetre = page.locator(".modal");
-  await expect(fenetre).toContainText("Choisis 3 × carte de ton cimetière à exiler");
-  const valider = fenetre.getByRole("button", { name: /^Valider/ });
+  const fenetre = page.locator(".fenetre-choix");
+  await expect(page.getByTestId("choix-cartes")).toContainText("Choisis 3 × carte de ton cimetière à exiler");
+  const valider = page.getByTestId("touche-1");
   const cartes = fenetre.locator(".zone-grid [data-testid=carte]");
   await expect(cartes).toHaveCount(4);
   await cartes.nth(0).click();
   await cartes.nth(1).click();
-  await expect(valider).toHaveText("Valider (2/3)");
+  await expect(valider).toContainText("2 sur 3");
   await expect(valider).toBeDisabled();
   // Bascule : un second clic désélectionne.
   await cartes.nth(1).click();
-  await expect(valider).toHaveText("Valider (1/3)");
+  await expect(valider).toContainText("1 sur 3");
   await cartes.nth(1).click();
   await cartes.nth(2).click();
-  await expect(valider).toHaveText("Valider (3/3)");
+  await expect(valider).toContainText("3 sur 3");
   await page.screenshot({ path: "e2e-captures/selection-multiple-cimetiere.png" });
   await valider.click();
   await expect(fenetre).toHaveCount(0);
@@ -642,9 +642,9 @@ test("cible choisie par le joueur : la bande la montre sans dire que c'était la
   appli = await lancer(cibleChoisie());
   const { page } = appli;
   await page.getByRole("button", { name: /Passer/ }).first().click();
-  // Passer serait refusé tant que la cible n'est pas choisie : le gros bouton le dit.
-  await expect(page.getByTestId("touche-1")).toBeDisabled();
-  await expect(page.getByTestId("touche-1")).toContainText("Fais d'abord ton choix");
+  // Passer serait refusé tant que la cible n'est pas choisie : le gros bouton cède sa place à la consigne.
+  await expect(page.getByTestId("touche-1")).toHaveCount(0);
+  await expect(page.locator(".gros-consigne")).toHaveText("Clique sur un portrait doré");
   await page.getByRole("button", { name: "Cibler" }).first().click();
   const bande = page.getByTestId("cible-auto");
   await expect(bande).toContainText("Sentinelle du caveau");
@@ -671,16 +671,16 @@ test("« up to one target » : « Passer cette cible » laisse la première vide
   appli = await lancer(ciblesFacultatives());
   await appli.page.getByTestId("bouton-journal").click();
   const { page, ids } = appli;
-  const bandeau = page.locator(".targeting-banner", { hasText: "All Shall Smolder in My Wake" });
+  const bandeau = page.getByTestId("ciblage").filter({ hasText: "All Shall Smolder in My Wake" });
   const passer = page.getByTestId("cible-passer");
   await expect(bandeau).toContainText("cible 1 sur 3");
-  await expect(passer).toHaveText("Passer cette cible");
+  await expect(passer).toContainText("Passer cette cible");
   await page.screenshot({ path: "e2e-captures/cible-passer.png" });
   await passer.click();
   await expect(bandeau).toContainText("cible 2 sur 3");
   await page.locator(`[data-instance-id="${ids.enchantement}"]`).first().click();
   await expect(bandeau).toContainText("cible 3 sur 3");
-  await expect(passer).toHaveText("Terminé");
+  await expect(passer).toContainText("Terminé");
   await passer.click();
   // Le moteur a accepté le choix : une seule cible, l'enchantement.
   await expect(passer).toBeHidden();
@@ -729,9 +729,11 @@ test("fenêtre ouverte : la touche 1 valide le paiement ou ne fait rien, jamais 
   await expect(page.locator(".modal-backdrop")).toHaveCount(0);
   // Paiement : la touche 1 est le bouton « Payer ».
   await page.locator(`.hand [data-instance-id="${ids.oiseau}"]`).dblclick();
-  await expect(page.locator(".modal", { hasText: "Payer Storm Crow" })).toBeVisible();
+  const paiementEnCours = page.locator(".dock-question", { hasText: "Payer Storm Crow" });
+  await expect(paiementEnCours).toBeVisible();
+  await page.screenshot({ path: "e2e-captures/payer.png" });
   await page.keyboard.press("1");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(paiementEnCours).toHaveCount(0);
   await expect(page.locator(`.hand [data-instance-id="${ids.oiseau}"]`)).toHaveCount(0);
   await expect(etape).toContainText("Principale");
 });
@@ -1222,11 +1224,11 @@ test("rangée du bas : artefacts à gauche, terrains à droite, chez soi et chez
 test("main trop pleine en fin de tour : le bouton 1 dit de défausser au lieu d'échouer, puis la touche 1 valide", async () => {
   appli = await lancer(mainTropPleine());
   const { page } = appli;
-  await expect(page.getByText("à défausser (0/2)")).toBeVisible();
+  await expect(page.getByTestId("touche-1").filter({ hasText: "0 sur 2" })).toBeVisible();
   const passer = page.getByTestId("touche-1");
   await page.screenshot({ path: "e2e-captures/main-trop-pleine.png" });
   await expect(passer).toBeDisabled();
-  await expect(passer).toContainText("Défausse d'abord 2 cartes");
+  await expect(passer).toContainText("Défausser");
   const cartes = page.locator('.hand [data-testid="carte"]');
   await cartes.nth(0).click();
   await cartes.nth(1).click();
@@ -1255,11 +1257,11 @@ test("sort à {X} : la fenêtre nomme la carte, accepte X = 0 et refuse un nombr
   appli = await lancer(creatureEnX());
   const { page, ids } = appli;
   await page.locator(`[data-instance-id="${ids.sort}"]`).dblclick();
-  const fenetre = page.locator(".modal", { hasText: "Hydre d'essai : valeur de X" });
+  const fenetre = page.getByTestId("invite").filter({ hasText: "Hydre d'essai : valeur de X" });
   const champ = fenetre.locator("input");
   await champ.fill("-1");
   await expect(fenetre).toContainText("Un nombre entier, au moins 0.");
-  await expect(fenetre.getByRole("button", { name: "OK" })).toBeDisabled();
+  await expect(page.getByTestId("touche-1")).toBeDisabled();
   await champ.fill("0");
   await page.screenshot({ path: "e2e-captures/valeur-de-x.png" });
   await champ.press("Enter");
@@ -1272,18 +1274,16 @@ test("« you may sacrifice a creature » : après « Oui », la question s'effac
   appli = await lancer(sacrificeFacultatif());
   const { page, ids } = appli;
   const passer = page.getByRole("button", { name: /Passer/ }).first();
-  const question = page.locator(".choice-dock .targeting-banner", { hasText: "Autel du caveau" });
-  const bandeau = page.locator(".table-main > .targeting-banner", { hasText: "à sacrifier" });
+  const question = page.getByTestId("question").filter({ hasText: "Autel du caveau" });
+  const bandeau = page.getByTestId("ciblage").filter({ hasText: "à sacrifier" });
   await expect(page.locator(".table.log-closed")).toHaveCount(1);
-  await passer.click();
-  await expect(page.locator(".center-stack")).toBeVisible();
   await passer.click();
   await page.getByTestId("touche-3").click();
   await expect(bandeau).toBeVisible();
   await expect(question).toHaveCount(0);
   await page.screenshot({ path: "e2e-captures/sacrifice-facultatif.png" });
   // Clic réel : Playwright échoue si un autre élément couvre le bouton.
-  await bandeau.getByRole("button", { name: "Annuler" }).click({ timeout: 5000 });
+  await page.getByTestId("touche-5").click({ timeout: 5000 });
   await page.getByTestId("touche-3").click();
   await page.locator(`[data-instance-id="${ids.ours}"]`).first().click({ timeout: 5000 });
   await expect(question).toHaveCount(0);
@@ -1312,7 +1312,7 @@ test("choix d'une cible : on clique le portrait du joueur (le sien compris), seu
   await menuDeCarte(page, ids.sort!);
   await page.getByTestId("menu-entree").filter({ hasText: /Lancer/ }).first().click();
   const portraits = page.getByTestId("portrait");
-  await expect(page.locator(".targeting-banner", { hasText: "portrait d'un joueur" })).toBeVisible();
+  await expect(page.getByTestId("ciblage").filter({ hasText: "portrait d'un joueur" })).toBeVisible();
   // Toi et deux adversaires ; Bruno (défense talismanique) reste sombre et sans bouton.
   await expect(page.locator(".portrait.cible-ciblable")).toHaveCount(3);
   await expect(page.locator(".portrait.cible-exclu")).toHaveCount(1);

@@ -437,7 +437,8 @@ body:has(.toolbar) .toasts {
   bottom: calc(clamp(110px, 23vh, 291px) + 60px);
 }
 /* Fenêtre ouverte : la main est couverte, le message descend pour ne pas cacher les boutons de la fenêtre. */
-body:has(.toolbar):has(.modal-backdrop) .toasts {
+body:has(.toolbar):has(.modal-backdrop) .toasts,
+body:has(.fenetre-choix) .toasts {
   bottom: 16px;
 }
 .toast {
@@ -677,21 +678,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
 .card-support.manual {
   background: var(--danger);
   color: #fff;
-}
-.opening-hands {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--accent);
-}
-.opening-hands-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
 }
 .opening-hands-players {
   display: flex;
@@ -1214,33 +1200,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
   pointer-events: none;
   z-index: 20;
 }
-/* Questions Oui / Non : panneau du même style que la fenêtre de la pile, à sa droite. */
-.choice-dock {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: clamp(240px, 24vw, 380px);
-  max-height: 90%;
-  overflow-y: auto;
-  padding: 8px 12px 10px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  border: 1px solid var(--accent);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(2px);
-}
-.choice-dock:empty {
-  display: none;
-}
-.choice-dock .targeting-banner {
-  flex-direction: column;
-  align-items: stretch;
-  text-align: left;
-}
-.choice-dock .targeting-banner > :last-child:not(:first-child) {
-  align-self: flex-end;
-}
 .vote-compte {
   display: block;
   margin-top: 4px;
@@ -1249,9 +1208,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
 .vote-boutons {
   display: flex;
   gap: 8px;
-}
-.choice-dock .targeting-banner > .vote-boutons {
-  align-self: stretch;
 }
 .vote-boutons button {
   flex: 1 1 auto;
@@ -1541,13 +1497,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
   }
 }
 
-.mulligan-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 0 8px;
-  color: var(--warn);
-}
 .card.selectable {
   cursor: pointer;
 }
@@ -1672,61 +1621,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
 .card-combat.blocking {
   background: var(--active);
 }
-.combat-panel {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 6px 10px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-}
-.combat-panel .combat-title {
-  font-weight: 600;
-  color: var(--danger);
-}
-.combat-panel .assignments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.combat-panel .assignment {
-  font-size: 13px;
-  padding: 1px 6px;
-  border-radius: 10px;
-  background: var(--bg-sunken);
-  border: 1px solid var(--border);
-}
-.combat-panel .attack-targets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.combat-panel .attack-target {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.combat-panel .attack-target.active {
-  border-color: var(--danger);
-  color: var(--danger);
-  font-weight: 600;
-}
-.combat-panel .attack-target-count {
-  font-size: 12px;
-  min-width: 16px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: var(--danger);
-  color: var(--bg-elevated);
-}
-.combat-panel .hint {
-  color: var(--text-dim);
-  font-size: 14px;
-}
-
 .sound-settings {
   font-size: 14px;
   color: var(--text-dim);
@@ -1822,12 +1716,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
   height: 1.05em;
   vertical-align: -0.18em;
   margin: 0 1px;
-}
-
-.decision-buttons {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
 }
 
 .scry-card {
@@ -2434,18 +2322,6 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
 /* Frise du tour entre les adversaires et soi : tour, étapes (l'étape en cours dans un cadre doré), priorité. */
 
 /* Choix « Voir la table » : pastille flottante pour rouvrir la fenêtre masquée. */
-.peek-return {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: 60;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
-}
-.modal-header .link.small {
-  margin-left: auto;
-  margin-right: 8px;
-}
 /* Permanents à choisir en cliquant sur la table : même contour lumineux que les cartes jouables. */
 .card.pickable {
   outline: 2px solid var(--warn);

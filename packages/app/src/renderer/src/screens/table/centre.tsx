@@ -99,6 +99,11 @@ export function CenterStack(props: { view: GameView }) {
   const passive = Boolean(targeting && !spec?.spell);
   return (
     <div className={`center-stack ${passive ? "passive" : ""}`} aria-label="Pile">
+      {/* Une seule ligne quand la question en bas à droite prend la place (table.css). */}
+      <div className="pile-ligne">
+        <strong>Pile ({view.stack.length})</strong> : {topLabel}
+        {topController && ` · ${topController}`}
+      </div>
       <div className={`center-stack-box ${stackDrop.className}`} {...stackDrop.handlers}>
         <div className="center-stack-title">
           Pile ({view.stack.length})
