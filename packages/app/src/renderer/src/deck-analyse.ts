@@ -1,4 +1,4 @@
-import { deckBracket, deckLegalityByMode, deckSupport, GAME_MODES, type GameModeType, type ResolvedDeck } from "@magic-trims/core";
+import { cartesAbsentes, deckBracket, deckLegalityByMode, deckSupport, GAME_MODES, type GameModeType, type ResolvedDeck } from "@magic-trims/core";
 
 /**
  * Analyses d'un deck (prise en charge, tranche, légalité) gardées tant que le deck ne change pas : elles relisent
@@ -23,4 +23,13 @@ export const legaliteDuDeck = parDeck((deck) => deckLegalityByMode(deck, MODES))
 export function deckComplet(deck: ResolvedDeck): boolean {
   const s = supportDuDeck(deck);
   return s.total > 0 && s.full === s.total;
+}
+
+/** Le deck peut être joué : un commandant, des cartes toutes gérées et, en Campagne (`possedees`), toutes possédées. */
+export const deckJouable = (deck: ResolvedDeck, possedees?: Set<string> | null): boolean =>
+  deck.commanders.length > 0 && deckComplet(deck) && (!possedees || cartesAbsentes(deck, possedees).length === 0);
+
+/** Deck du joueur, le même à l'accueil et au salon : celui qu'il a choisi, sinon le premier jouable. */
+export function deckDuJoueur<D extends { id: string; deck: ResolvedDeck }>(decks: D[], choisi: string | null, possedees?: Set<string> | null): D | undefined {
+  return decks.find((d) => d.id === choisi) ?? decks.find((d) => deckJouable(d.deck, possedees)) ?? decks[0];
 }

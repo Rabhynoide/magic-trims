@@ -26,7 +26,7 @@ import { drawBotDeck, drawDecksFor, randomCandidates, type RandomCandidate } fro
 import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
 import { localizer, traduireNoms } from "../localization";
-import { deckComplet, trancheDuDeck } from "../deck-analyse";
+import { deckComplet, deckDuJoueur, deckJouable, trancheDuDeck } from "../deck-analyse";
 import { session, useSession } from "../session";
 import { DECKS_CHANGED, DECKS_SYNCED, storage, type SavedDeck } from "../storage";
 import { questionQuitterSalon } from "../sortie";
@@ -162,10 +162,10 @@ export function Lobby() {
     localizer.shareDeck(deck.deck);
   };
 
-  // Renvoie automatiquement le dernier deck choisi en arrivant dans le salon.
+  // Présente automatiquement le deck affiché à l'accueil (le dernier choisi, sinon le premier jouable) en arrivant dans le salon.
   useEffect(() => {
-    const saved = decks.find((d) => d.id === selected);
-    if (selected && me && !me.deck && saved && deckComplet(saved.deck) && !lobby.config.randomDecks) chooseDeck(selected);
+    const saved = deckDuJoueur(decks, selected, owned);
+    if (me && !me.deck && saved && (saved.id === selected ? deckComplet(saved.deck) : deckJouable(saved.deck, owned)) && !lobby.config.randomDecks) chooseDeck(saved.id);
     // Les decks de Campagne arrivent du serveur après l'entrée au salon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id, decks.length > 0]);

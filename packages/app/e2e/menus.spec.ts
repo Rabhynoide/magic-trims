@@ -684,7 +684,7 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
     });
     const { page } = appli;
     await nouvellePartie(page);
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("tab", { name: /Communauté/ }).click();
     const ligne = page.locator(".deck-table tbody tr", { hasText: "Deck de Bob" });
     await expect(ligne).toBeVisible({ timeout: 20_000 });
@@ -713,7 +713,7 @@ test("salon : filtres et tri des tableaux de decks (nom, couleurs, tranche, lég
   });
   const { page } = appli;
   await nouvellePartie(page);
-  await page.getByRole("button", { name: "Choisir un deck" }).click();
+  await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
   const noms = () => page.locator(".deck-table tbody tr .deck-name strong").allTextContents();
   await expect(page.locator(".deck-table tbody tr")).toHaveCount(2, { timeout: 20_000 });
   // Plus de colonne « Format ».
@@ -788,7 +788,7 @@ test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec
   });
   const { page } = appli;
   await nouvellePartie(page);
-  await page.getByRole("button", { name: "Choisir un deck" }).click();
+  await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
   await page.locator(".deck-table tbody tr", { hasText: "Deck stats" }).locator("td.deck-name").click();
   await page.getByTestId("onglet-stats").click();
   await expect(page.getByTestId("stats-resume")).toContainText("100 cartes · 39 terrains · 61 autres cartes");

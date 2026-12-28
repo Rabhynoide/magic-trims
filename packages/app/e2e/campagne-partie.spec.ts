@@ -94,7 +94,7 @@ test("Campagne : partie à deux, victoire par abandon, pièces et Elo à l'écra
     await vie.pressSequentially("30", { delay: 60 });
     await vie.press("Enter");
     await expect(vie).toHaveValue("30");
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
     await expect(page.locator(".chosen-deck")).toContainText("Deck d'Alice");
     await page.screenshot({ path: join(CAPTURES, "20-salon-campagne.png") });
@@ -172,7 +172,7 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
     await page.getByTestId("ouverture-fermer").click().catch(() => page.keyboard.press("Escape"));
     await page.getByTestId("depart-jouer").click();
     await page.getByRole("button", { name: "Créer une partie de Campagne" }).click();
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("row", { name: new RegExp(nom) }).first().locator(".deck-colors").click({ timeout: 60_000 });
     await expect(page.locator(".chosen-deck")).toContainText(nom);
     // Seul à table : la partie ne se lance pas.
@@ -282,7 +282,7 @@ async function tableEnLigne(noms: string[], regler: (hote: GameClient) => void =
     );
     await page.reload();
     await page.getByRole("button", { name: "Rejoindre" }).click();
-    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("button", { name: /^(Choisir un deck|Changer)$/ }).click();
     await page.getByRole("row", { name: /Deck d.Alice/ }).first().click();
     // Même avec des réglages longs ou une petite fenêtre, le bouton reste à l'écran sans défiler.
     await expect(page.getByTestId("ready-button")).toBeInViewport({ ratio: 1 });
