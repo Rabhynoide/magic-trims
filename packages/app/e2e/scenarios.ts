@@ -489,6 +489,27 @@ export function jetPiece(): Scenario {
   return { game: g, ids: { lanceur } };
 }
 
+/** Planechase avec un plan actif, journal fermé, et une carte à mots-clés en main. */
+export function planActif(): Scenario {
+  const g = base(2);
+  g.settings.planechase = true;
+  const plan = enMain(g, "p1", oracle("Jardin du caveau", "Plane — Caveau", "", "Whenever chaos ensues, draw a card."));
+  g.players["p1"]!.zones.hand = g.players["p1"]!.zones.hand.filter((id) => id !== plan);
+  g.cards[plan] = { ...g.cards[plan]!, zone: "plane" };
+  g.plane = [plan];
+  const oiseau = enMain(g, "p1", CARTES.oiseau);
+  return { game: g, ids: { plan, oiseau } };
+}
+
+/** Storm Crow en main et deux Îles : le paiement s'ouvre dans une fenêtre. */
+export function paiement(): Scenario {
+  let g = base(2);
+  const ile = fakeCard("Île", { typeLine: "Basic Land — Island", oracleText: "({T}: Add {U}.)" });
+  for (let i = 0; i < 2; i++) ({ g } = enJeu(g, "p1", ile));
+  const oiseau = enMain(g, "p1", CARTES.oiseau);
+  return { game: g, ids: { oiseau } };
+}
+
 /** Planechase activé : le bouton « Dé planaire » de la barre affiche le dé planaire au centre de la table. */
 export function dePlanaire(): Scenario {
   const g = base(2);

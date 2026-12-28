@@ -11,16 +11,16 @@ import { localizer } from "../../localization";
 import { type ZoneTarget, useDrop, findCard, targetProps, openCardMenu, stackOffset, ZONE_TITLES } from "./utils";
 import { Pile } from "./joueur";
 
-/** Plan actif (Planechase), en haut de la colonne du journal. */
+/** Plan actif (Planechase) : ses effets touchent toute la table, il reste visible journal fermé ; la carte entière au survol. */
 export function SharedZones(props: { view: GameView }) {
   const { view } = props;
   if (view.plane.length === 0) return null;
   return (
-    <div className="shared-zones">
+    <div className="shared-zones" data-testid="plan-actif">
       <div className="plane">
         <span className="zone-label">Plan actif</span>
         {view.plane.map((c) => (
-          <Card key={c.instanceId} view={view} card={c} size="small" />
+          <Card key={c.instanceId} view={view} card={c} vignette />
         ))}
       </div>
     </div>

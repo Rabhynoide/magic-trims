@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEchap } from "../../components/useEchap";
-import { useAttendus } from "./attendus";
+import { de } from "../../francais";
+import { choixBloquant, useAttendus } from "./attendus";
 import { combatDamageStep, isArchenemy, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
@@ -13,6 +14,7 @@ import { questionAbandon, questionQuitterPartie } from "../../sortie";
 import { act, hasPriority, sameSide } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
+import { useUi } from "../../ui-store";
 import { CoinFlip, DieRoll, PlanarDieRoll } from "../../components/DieRoll";
 
 /** Événements publics du journal (pile ou face, dé, vote) : mis en file pour que chaque jet soit montré, l'un après l'autre. */
@@ -189,6 +191,9 @@ function clickShortcut(kind: "ok" | "oui" | "non"): boolean {
   return true;
 }
 
+/** Une fenêtre modale couvre la table. */
+const fenetreOuverte = (): boolean => document.querySelector(".modal-backdrop") !== null;
+
 /** Touche d'un chiffre lu par position (`e.code`) : marche en AZERTY sans Maj, clavier numérique compris. */
 function digitOf(e: KeyboardEvent): string | null {
   const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
@@ -260,27 +265,36 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   // Nettoyage : le tour ne passe pas avant la défausse (choisie dans la main).
   const aDefausser = me.handSizeDiscards ?? 0;
   const attendus = useAttendus(view);
+  // Un choix à faire sur la pile (cibles, cartes, modes…) : passer serait refusé, le bouton le dit au lieu d'échouer.
+  // De même pendant le choix des cibles d'un sort : le tour avancerait sous le sort en train d'être lancé.
+  const { targeting } = useUi();
+  const bloquant = targeting ? view.viewerId : choixBloquant(view);
   // Touche 1 : passer la priorité si on l'a, sinon étape suivante.
   const advance = view.priority
-    ? myPriority
+    ? myPriority && !bloquant
       ? () => void act({ type: "passPriority" })
       : null
-    : props.isActive && !choosing && aDefausser === 0
+    : props.isActive && !choosing && aDefausser === 0 && !targeting
       ? () => void act({ type: "nextStep" })
       : null;
-  const okLabel = view.priority
-    ? myPriority
-      ? view.stack.length > 0
-        ? "Passer la priorité"
-        : "Passer (pas de réponse)"
-      : view.stack.length > 0
-        ? `Priorité : ${view.players[view.priority.playerId]!.name}`
-        : `${view.players[view.priority.playerId]!.name} peut répondre…`
-    : aDefausser > 0
-      ? `Défausse d'abord ${aDefausser} carte${aDefausser > 1 ? "s" : ""}`
-      : !advance && attendus.length > 0
-        ? `Attend ${attendus.map((id) => view.players[id]?.name ?? "?").join(", ")}`
-        : "OK / Passer";
+  const okLabel =
+    (myPriority || targeting) && bloquant
+      ? bloquant === view.viewerId
+        ? "Fais d'abord ton choix"
+        : `Attend le choix ${de(view.players[bloquant]?.name ?? "?")}`
+      : view.priority
+        ? myPriority
+          ? view.stack.length > 0
+            ? "Passer la priorité"
+            : "Passer (pas de réponse)"
+          : view.stack.length > 0
+            ? `Priorité : ${view.players[view.priority.playerId]!.name}`
+            : `${view.players[view.priority.playerId]!.name} peut répondre…`
+        : aDefausser > 0
+          ? `Défausse d'abord ${aDefausser} carte${aDefausser > 1 ? "s" : ""}`
+          : !advance && attendus.length > 0
+            ? `Attend ${attendus.map((id) => view.players[id]?.name ?? "?").join(", ")}`
+            : "OK / Passer";
   const okTitle = view.priority
     ? view.stack.length > 0
       ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
@@ -290,7 +304,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   const non = useRepris('.choice-dock [data-raccourci="non"]');
   // Attaque ou blocages préparés : le gros bouton les déclare (touche 1).
   const combat = useRepris('.colonne-haut .combat-panel:not(.damage-split) [data-raccourci="ok"]');
-  const detail = view.priority && myPriority && view.stack.length > 0 ? "la pile se résout si tous passent" : undefined;
+  const detail = view.priority && myPriority && !bloquant && view.stack.length > 0 ? "la pile se résout si tous passent" : undefined;
 
   // 1 ou Entrée : valider la fenêtre de choix ouverte, sinon passer la priorité / l'étape suivante.
   // 3 / 4 : Oui / Non à la première question en attente.
@@ -303,12 +317,13 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       if (e.key === "Enter" || digit === "1") {
         if (e.key === "Enter" && target?.closest("button")) return;
         e.preventDefault();
-        if (!clickShortcut("ok")) advance?.();
+        // Une fenêtre ouverte (paiement, cimetière…) couvre la table : la touche ne joue rien derrière elle.
+        if (!clickShortcut("ok") && !fenetreOuverte()) advance?.();
       } else if (digit === "3") {
         if (clickShortcut("oui")) e.preventDefault();
       } else if (digit === "4") {
         if (clickShortcut("non")) e.preventDefault();
-      } else if (canAuto && (digit === "2" || digit === "6" || digit === "0")) {
+      } else if (canAuto && !fenetreOuverte() && (digit === "2" || digit === "6" || digit === "0")) {
         e.preventDefault();
         setAuto(digit === "2" ? "response" : digit === "6" ? "turn" : "endStep");
       } else if (digit === "5" && auto) {
@@ -347,7 +362,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       {view.settings.planechase && (
         <div className="touches">
           <button onClick={() => void act({ type: "rollPlanarDie" })}>Dé planaire</button>
-          <button onClick={() => void act({ type: "planeswalk" })}>Planeswalk</button>
+          <button onClick={() => void act({ type: "planeswalk" })}>Transplaner</button>
         </div>
       )}
       {isArchenemy(view, view.viewerId) && (

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -640,6 +640,9 @@ test("cible choisie par le joueur : la bande la montre sans dire que c'était la
   appli = await lancer(cibleChoisie());
   const { page } = appli;
   await page.getByRole("button", { name: /Passer/ }).first().click();
+  // Passer serait refusé tant que la cible n'est pas choisie : le gros bouton le dit.
+  await expect(page.getByTestId("touche-1")).toBeDisabled();
+  await expect(page.getByTestId("touche-1")).toContainText("Fais d'abord ton choix");
   await page.getByRole("button", { name: "Cibler" }).first().click();
   const bande = page.getByTestId("cible-auto");
   await expect(bande).toContainText("Sentinelle du caveau");
@@ -707,6 +710,41 @@ test("dé planaire visuel : le cube roule puis montre la face tirée", async () 
   const face = await de.getAttribute("data-face");
   expect(["planeswalk", "chaos", "blank"]).toContain(face);
   await expect(page.locator(".turn-band-event")).toContainText("dé planaire");
+});
+
+test("fenêtre ouverte : la touche 1 valide le paiement ou ne fait rien, jamais avancer le tour derrière", async () => {
+  appli = await lancer(paiement());
+  const { page, ids } = appli;
+  const etape = page.locator(".turn-band .current, .turn-band [aria-current]").first();
+  // Fenêtre de consultation : rien à valider, le tour ne bouge pas.
+  await page.locator(".board-mine .pile", { hasText: "Cimetière" }).first().click();
+  await expect(page.locator(".modal-backdrop")).toBeVisible();
+  await page.keyboard.press("1");
+  await page.keyboard.press("6");
+  await page.waitForTimeout(400);
+  await expect(etape).toContainText("Principale");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".modal-backdrop")).toHaveCount(0);
+  // Paiement : la touche 1 est le bouton « Payer ».
+  await page.locator(`.hand [data-instance-id="${ids.oiseau}"]`).dblclick();
+  await expect(page.locator(".modal", { hasText: "Payer Storm Crow" })).toBeVisible();
+  await page.keyboard.press("1");
+  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(`.hand [data-instance-id="${ids.oiseau}"]`)).toHaveCount(0);
+  await expect(etape).toContainText("Principale");
+});
+
+test("Planechase : le plan actif se voit journal fermé ; les rappels de la carte agrandie tiennent dans la fenêtre", async () => {
+  appli = await lancer(planActif());
+  const { page, ids } = appli;
+  await expect(page.getByTestId("journal")).toHaveCount(0);
+  await expect(page.getByTestId("plan-actif")).toContainText("Jardin du caveau");
+  await page.screenshot({ path: "e2e-captures/plan-actif.png" });
+  await page.setViewportSize({ width: 1024, height: 680 });
+  await page.locator(`.hand [data-instance-id="${ids.oiseau}"]`).hover();
+  const rappels = page.getByTestId("zoom-keywords");
+  await expect(rappels).toBeVisible();
+  await expect.poll(async () => { const b = (await page.locator(".zoom-markers").boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(680);
 });
 
 test("salon : les decks de la communauté s'affichent dans « Choisir mon deck » et se choisissent", async () => {

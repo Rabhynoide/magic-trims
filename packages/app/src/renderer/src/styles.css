@@ -436,6 +436,10 @@ textarea:focus {
 body:has(.toolbar) .toasts {
   bottom: calc(clamp(110px, 23vh, 291px) + 60px);
 }
+/* Fenêtre ouverte : la main est couverte, le message descend pour ne pas cacher les boutons de la fenêtre. */
+body:has(.toolbar):has(.modal-backdrop) .toasts {
+  bottom: 16px;
+}
 .toast {
   padding: 8px 14px;
   border-radius: 6px;
@@ -1495,6 +1499,15 @@ body:has(.toolbar) .toasts {
   width: auto;
 }
 
+/* Carte agrandie, puis ses marqueurs et rappels de mots-clés dessous. */
+.zoom-colonne {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .card-zoom {
   position: fixed;
   z-index: 70;
@@ -1504,6 +1517,10 @@ body:has(.toolbar) .toasts {
   background: var(--bg-elevated);
   box-shadow: 0 10px 40px rgb(0 0 0 / 0.6);
   animation: zoom-in 0.12s ease-out;
+}
+.zoom-colonne .card-zoom {
+  position: static;
+  flex: none;
 }
 .card-zoom img {
   width: 100%;
@@ -2676,9 +2693,6 @@ body:has(.toolbar) .toasts {
   white-space: pre-line;
 }
 .zoom-markers {
-  position: fixed;
-  z-index: 70;
-  pointer-events: none;
   padding: 4px 8px;
   border-radius: 8px;
   background: var(--bg-elevated);
