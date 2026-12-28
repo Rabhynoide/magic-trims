@@ -695,6 +695,23 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(blocAtk[2]!);
     return inner && !inner.state ? { ...inner, state: blocAtk[1]!.toLowerCase() as "unblocked" | "blocked" } : null;
   }
+  // Feast of Dreams, Kestia : « enchanted creature or enchantment creature [you control] ».
+  const enchanteeOuEnchantement = /^enchanted creatures? or enchantment creatures?( you control)?$/i.exec(t);
+  if (enchanteeOuEnchantement) {
+    return { types: ["creature"], notTypes: [], anyOf: [{ types: ["creature"], notTypes: [], enchanted: true }, { types: ["enchantment"], notTypes: [], alsoTypes: ["creature"] }], ...(enchanteeOuEnchantement[1] ? { controller: "you" as const } : {}) };
+  }
+  // Kjeldoran Pride : « creature other than enchanted creature » (pas l'hôte de l'Aura).
+  const saufHote = /^(.+?) other than enchanted (?:creature|permanent)$/i.exec(t);
+  if (saufHote) {
+    const inner = parsePermanentFilter(saufHote[1]!);
+    return inner && !inner.anyOf ? { ...inner, saufHote: true } : null;
+  }
+  // Killian, Decisive Mentor : « creatures that are enchanted by an Aura you control ».
+  const parVous = /^(.+?) that(?:'s| is| are) enchanted by an aura you control$/i.exec(t);
+  if (parVous) {
+    const inner = parsePermanentFilter(parVous[1]!);
+    return inner && inner.enchanted === undefined ? { ...inner, enchanted: true, enchantedByYou: true } : null;
+  }
   // Beastmaster's Magemark : « creature you control that's enchanted ».
   const enchantee = /^(.+?) that(?:'s| is| are) enchanted$/i.exec(t);
   if (enchantee) {

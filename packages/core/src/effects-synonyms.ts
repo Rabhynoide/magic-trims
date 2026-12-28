@@ -230,6 +230,13 @@ export const LINE_SYNONYMS: Synonym[] = [
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
   {
+    // Venomous Vines : « target enchanted permanent » : un permanent qui porte une Aura, pas l'hôte de la source.
+    id: "cible-enchantee",
+    example: "Destroy target enchanted permanent.",
+    from: /\btarget enchanted (creature|permanent)\b(?! or\b)/i,
+    to: "target $1 that's enchanted",
+  },
+  {
     // Arahbo, Roar of the World : le bonus et les mots-clés dans l'autre ordre, en deux phrases (X est calculé d'abord, comme dans le texte).
     id: "gagne-et-bonus-evenement",
     example: "Whenever another Cat you control attacks, you may pay {1}{G}{W}. If you do, it gains trample and gets +X/+X until end of turn, where X is its power.",

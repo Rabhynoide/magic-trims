@@ -662,6 +662,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const fresh = effect.type === "attachEvent" && state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).find((x) => x && x.zone === "battlefield" && x.instanceId !== self?.instanceId) : undefined;
       const c = effect.type === "attach" ? card(effect.target) : (fresh ?? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined));
       if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
+      // 701.3b : une Aura ne s'attache pas à ce qu'elle ne peut pas enchanter, ni de nouveau à son hôte.
+      if (effect.type === "attach" && /\bAura\b/.test(currentTypeLine(g, self))) {
+        attachByEffect(g, self, { kind: "card", card: c });
+        break;
+      }
       const before = self.attachedTo;
       self.attachedTo = c.instanceId;
       emitAttache(g, self);

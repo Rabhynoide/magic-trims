@@ -1,6 +1,6 @@
 import { lireRegleMana } from "./mana-regle.js";
 import { manaOptionsDetailed } from "./mana.js";
-import { resoudreTypes, type SpellEffects } from "./effects.js";
+import { resoudreTypes, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { handGrantedAbilities, graveyardGrantedAbilities } from "./statics.js";
 import { characteristicsBeforePT, layeredAbilityLines } from "./layers.js";
 import type { CardData, CardInstance, GameState, StackAbility } from "./types.js";
@@ -91,10 +91,18 @@ export function abilitiesWithLayers(data: CardData | undefined, faceIndex = 0, l
 }
 
 
-/** Doom Cannon : « Sacrifice a creature of the chosen type » : le coût lu avec le type choisi par ce permanent. */
+/** Doom Cannon : « Sacrifice a creature of the chosen type » : le coût lu avec le type choisi par ce permanent ; « Tap enchanted creature » : avec son hôte. */
 function coutsDuTypeChoisi(g: GameState, card: CardInstance, abilities: PermanentAbilities): PermanentAbilities {
-  if (!abilities.activated.some((a) => a.cost.sacrifice?.chosenType)) return abilities;
-  return { ...abilities, activated: abilities.activated.map((a) => (a.cost.sacrifice?.chosenType ? { ...a, cost: { ...a.cost, sacrifice: resoudreTypes(g, a.cost.sacrifice, card) } } : a)) };
+  const aFixer = (f: PermanentFilter | undefined): f is PermanentFilter => !!f && !!(f.chosenType || f.objets);
+  if (!abilities.activated.some((a) => aFixer(a.cost.sacrifice) || aFixer(a.cost.tapOthers?.filter))) return abilities;
+  return {
+    ...abilities,
+    activated: abilities.activated.map((a) => {
+      const { sacrifice, tapOthers } = a.cost;
+      if (!aFixer(sacrifice) && !aFixer(tapOthers?.filter)) return a;
+      return { ...a, cost: { ...a.cost, ...(sacrifice ? { sacrifice: resoudreTypes(g, sacrifice, card) } : {}), ...(tapOthers ? { tapOthers: { ...tapOthers, filter: resoudreTypes(g, tapOthers.filter, card) } } : {}) } };
+    }),
+  };
 }
 
 

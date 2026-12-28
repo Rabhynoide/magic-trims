@@ -1,3 +1,4 @@
+import { poserHote } from "./hote-evenement.js";
 import { colorsOf } from "./combat.js";
 import { V } from "./reducer-variables.js";
 import { editCardOf } from "./etat-copie.js";
@@ -657,6 +658,7 @@ export function flushTriggers(g: GameState): boolean {
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
     if (trigger.condition.on === "evenement") referentsEvenement(g, trigger.condition, ev, instance.ability, p.montant);
+    if (trigger.effects.hote) poserHote(g, instance, instance.ability);
     // 608.2h : l'objet de l'événement tel qu'il est maintenant, pour reconnaître à la résolution s'il a changé de zone (Andúril).
     const compare = !!trigger.ifState?.evolve || !!trigger.si?.some((s) => s.de === "plusFort");
     if (instance.ability.eventCardId && compare) {

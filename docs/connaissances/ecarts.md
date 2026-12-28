@@ -30,6 +30,7 @@ Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sa
 - « If … would …, … instead » (PR 1137) : Esix et Moonlit Meditation, un effet qui crée plusieurs sortes de jetons pose la question une fois par sorte (attendu : une seule réponse, 614.5). d, S.
 - « If you can't » d'un remplacement (Forbidden Crypt, Nefarious Lich ; PR 1137) : le joueur fait d'abord ce qui est possible, puis subit la sanction (même résultat, sauf cartes déplacées avant la défaite). d, S.
 - 614.1 plancher de points de vie (Ali from Cairo, Worship ; PR 1137) : appliqué source par source quand des blessures sont infligées en même temps. d, S.
+- 702.15b lien de vie hors combat (trouvé pendant la PR 1160, défaut plus ancien) : une créature au lien de vie qui inflige des blessures par sa capacité (« {T}: This creature deals 1 damage to any target », effet `damage`) ne fait pas gagner de points de vie → son contrôleur devrait en gagner autant (`dealDamage`, `lifelinkGain`). G, S.
 - Flames of the Blood Hand (PR 1137) : « if that player would gain life, that player gains no life instead » est joué comme « can't gain life » (seule différence : les remplacements du gain ne se posent plus). d, S.
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
 
