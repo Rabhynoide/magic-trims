@@ -43,7 +43,11 @@ function blocsDuBas(largeur: number, w: number, [autres, terrains]: [number, num
   return meilleur;
 }
 
-export function tailleVignettes(largeur: number, hauteur: number, creatures: number, bas: [autres: number, terrains: number], max = 170): { creature: Taille; bas: Taille; colonnesAutres?: number } {
+/** Taille minimale des créatures du joueur quand son champ de bataille est plus étroit que PETIT_CHAMP (choix du user). */
+const PLANCHER: Taille = { w: 56, h: 64 };
+const PETIT_CHAMP = 700;
+
+export function tailleVignettes(largeur: number, hauteur: number, creatures: number, bas: [autres: number, terrains: number], max = 170, plancher = false): { creature: Taille; bas: Taille; colonnesAutres?: number } {
   const essai = (w: number) => {
     const bw = Math.min(w, BAS_MAX);
     const lignes = (n: number, l: number) => (n === 0 ? 0 : Math.ceil(n / Math.max(1, Math.floor((largeur + ECART) / (l + ECART)))));
@@ -57,7 +61,12 @@ export function tailleVignettes(largeur: number, hauteur: number, creatures: num
     const hc = lc === 0 ? Math.round(voulue) : Math.round(Math.min(voulue, (hauteur - lb * bh - interLignes) / lc));
     return { tient, uneLigne: lc <= 1 && lb <= 1, colonnesAutres, creature: { w, h: Math.max(hc, Math.round(w * CREATURE_MIN)) }, bas: { w: bw, h: bh } };
   };
-  const resultat = (t: ReturnType<typeof essai>) => ({ creature: t.creature, bas: t.bas, ...(t.colonnesAutres ? { colonnesAutres: t.colonnesAutres } : {}) });
+  const resultat = (t: ReturnType<typeof essai>) => {
+    // Petite fenêtre, sur son propre champ de bataille : les créatures ne descendent pas sous le plancher, quitte à faire défiler.
+    const petite = plancher && creatures > 0 && largeur < PETIT_CHAMP && t.creature.h < PLANCHER.h;
+    const creature = petite ? { w: Math.max(PLANCHER.w, t.creature.w), h: Math.max(PLANCHER.h, t.creature.h) } : t.creature;
+    return { creature, bas: t.bas, ...(t.colonnesAutres ? { colonnesAutres: t.colonnesAutres } : {}) };
+  };
   for (let w = max; w >= LISIBLE; w--) {
     const t = essai(w);
     if (t.tient && t.uneLigne) return resultat(t);

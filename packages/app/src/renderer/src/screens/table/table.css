@@ -1570,3 +1570,10 @@ button.puce:hover {
   text-align: center;
   font: inherit;
 }
+
+/* Petites fenêtres : une main plus basse laisse voir les terrains sous les créatures. */
+@media (max-height: 760px) {
+  .table .hand-cards {
+    --hand-card-h: 112px;
+  }
+}
