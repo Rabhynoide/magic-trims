@@ -10,7 +10,6 @@ import {
   canBeCommander,
   cartesAbsentes,
   estPossedee,
-  CARD_ROLES,
   cleanCategory,
   deckBracket,
   deckCount,
@@ -37,12 +36,13 @@ import {
 } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
 import { Modal } from "../components/Modal";
-import { ManaText } from "../components/ManaText";
 import { DeckStatsPanel, TestHandPanel } from "../components/DeckStatsPanel";
 import { traduireNoms } from "../localization";
 import { shownName, useLocalized, useSupports, type Dragged } from "../components/builder/common";
 import { SearchPane } from "../components/builder/SearchPane";
 import { DeckPane } from "../components/builder/DeckPane";
+import { DeckSide } from "../components/builder/DeckSide";
+import { RoleGauges } from "../components/builder/RoleGauges";
 import { BasicsModal } from "../components/builder/BasicsModal";
 import { ChancePanel } from "../components/builder/ChancePanel";
 import { PrintingModal } from "../components/builder/PrintingModal";
@@ -51,6 +51,7 @@ import { ExportModal, readDeckText, TextModal } from "../components/builder/Text
 import { session } from "../session";
 import { storage, type BuilderDraft, type BuilderPrefs, type SavedDeck } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
+import "../components/builder/editeur.css";
 
 /** Nombre de modifications gardées pour « Annuler ». */
 const HISTORY = 200;
@@ -97,7 +98,7 @@ function setBasics(deck: BuilderDeck, lands: { card: CardData; quantity: number 
 
 const contentOf = (deck: BuilderDeck) => `${deck.name}\n${builderText(deck)}`;
 
-type Tab = "deck" | "ideas" | "stats" | "hand" | "check" | "notes";
+type Tab = "ajout" | "deck" | "ideas" | "stats" | "hand" | "check" | "notes";
 
 /** Éditeur de deck : créer un deck ou modifier un des siens. */
 export function DeckBuilder(props: {
@@ -119,7 +120,9 @@ export function DeckBuilder(props: {
   const { deck, change, type, undo, redo, reset, canUndo, canRedo } = useHistory(start.deck);
   const [savedContent, setSavedContent] = useState(() => contentOf(start.deck));
   const [loading, setLoading] = useState(start.maybe.length > 0 || Boolean(props.draft));
-  const [tab, setTab] = useState<Tab>("deck");
+  const [tab, setTab] = useState<Tab>("ajout");
+  /** Valeur de mana choisie sur la courbe de la colonne du deck. */
+  const [column, setColumn] = useState<number | null>(null);
   const [dialog, setDialog] = useState<"text" | "export" | "leave" | "basics" | null>(null);
   const [printing, setPrinting] = useState<{ key: string; card: CardData } | null>(null);
   const [preset, setPreset] = useState<({ id: number } & Partial<CardSearchFilters>) | null>(null);
@@ -317,127 +320,155 @@ export function DeckBuilder(props: {
   const leaders = useMemo(() => statEntries(deck.entries.filter((e) => e.zone === "commander")), [deck.entries]);
   const alerts = issues.length + notFull.length + (absentes.length > 0 ? 1 : 0);
   const tabs: [Tab, string][] = [
-    ["deck", "Cartes"],
+    ["ajout", "Ajouter des cartes"],
+    ["deck", "Voir le deck"],
     ["ideas", "Suggestions"],
     ["stats", "Statistiques"],
     ["hand", "Mains d'essai"],
     ["check", alerts > 0 ? `À corriger (${alerts})` : "Prêt à jouer ✓"],
     ["notes", "Notes"],
   ];
+  // Pied de la colonne du deck : le premier point à corriger.
+  const blocking =
+    commanders.length === 0
+      ? "Choisis un commandant"
+      : absentes.length > 0
+        ? `${absentes.length} carte${absentes.length > 1 ? "s" : ""} à obtenir`
+        : issues.length > 0
+          ? traduireNoms(resolved, issues[0]!.message)
+          : notFull.length > 0
+            ? `${notFull.length} carte${notFull.length > 1 ? "s" : ""} pas encore gérée${notFull.length > 1 ? "s" : ""}`
+            : null;
+  const others = alerts - 1;
+  const isMissing = props.campagne ? (card: CardData) => !estPossedee(card.name, props.campagne!.owned) : undefined;
+  const actions = { onMenu, onGroupMenu, onDrop, onQuantity: (e: BuilderEntry, n: number) => edit((d) => setQuantity(d, entryKey(e), n)) };
+  const paneProps = { entries: deck.entries, problems, ...(isMissing ? { isMissing } : {}), supportFor, prefs, onPrefs: patchPrefs, actions };
 
   return (
-    <div className="builder" data-testid="editeur-deck">
-      <header className="builder-header">
-        <button data-testid="quitter-editeur" onClick={leave}>
+    <div className="builder ed" data-testid="editeur-deck">
+      <header className="ed-haut">
+        <button className="ed-b" data-testid="quitter-editeur" onClick={leave}>
           ← Mes decks
         </button>
-        <input className="builder-name" data-testid="nom-deck" value={deck.name} maxLength={60} placeholder={commanders.map(shownName).join(" & ") || "Nom du deck"} onChange={(e) => type({ name: e.target.value })} />
-        <span className={`builder-count ${total === 100 ? "ok" : ""}`} data-testid="nombre-cartes" title="Cartes du deck, commandant compris">
+        <input className="builder-name" data-testid="nom-deck" value={deck.name} maxLength={60} placeholder={commanders.map(shownName).join(" & ") || "Nom du deck"} aria-label="Nom du deck" onChange={(e) => type({ name: e.target.value })} />
+        {props.campagne && <span className="ed-etiquette camp">Campagne</span>}
+        <span className={`ed-etiquette builder-count ${total === 100 ? "ok" : ""}`} data-testid="nombre-cartes" title="Cartes du deck, commandant compris">
           {total} / 100
         </span>
-        {identity && <ManaText text={identity.length > 0 ? identity.map((c) => `{${c}}`).join("") : "{C}"} />}
         {total > 0 && (
-          <span className={`support-mark bracket b${bracket.bracket}`} title={bracketTitle(bracket)}>
+          <span className={`ed-etiquette bracket b${bracket.bracket}`} title={bracketTitle(bracket)}>
             Tranche {bracket.bracket}
           </span>
         )}
         <span className="builder-spacer" />
-        <button title="Annuler (Ctrl+Z)" aria-label="Annuler" data-testid="annuler" disabled={!canUndo} onClick={undo}>
+        <button className="ed-b ed-icone" title="Annuler (Ctrl+Z)" aria-label="Annuler" data-testid="annuler" disabled={!canUndo} onClick={undo}>
           ↶
         </button>
-        <button title="Rétablir (Ctrl+Y)" aria-label="Rétablir" data-testid="retablir" disabled={!canRedo} onClick={redo}>
+        <button className="ed-b ed-icone" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" data-testid="retablir" disabled={!canRedo} onClick={redo}>
           ↷
         </button>
-        <button data-testid="terrains-base" onClick={() => setDialog("basics")}>
-          Terrains de base
+        <button className="ed-b" data-testid="terrains-base" title="Terrains de base" onClick={() => setDialog("basics")}>
+          <span className="long">Terrains de base</span>
+          <span className="court">Terrains</span>
         </button>
-        <button data-testid="modifier-liste" onClick={() => setDialog("text")}>
-          Coller ou modifier la liste
+        <button className="ed-b" data-testid="modifier-liste" title="Coller ou modifier la liste" onClick={() => setDialog("text")}>
+          <span className="long">Coller ou modifier la liste</span>
+          <span className="court">Liste</span>
         </button>
-        <button data-testid="exporter-deck" disabled={total === 0} onClick={() => setDialog("export")}>
+        <button className="ed-b" data-testid="exporter-deck" disabled={total === 0} onClick={() => setDialog("export")}>
           Exporter
-        </button>
-        <button className="primary" data-testid="enregistrer-deck" disabled={!dirty} title="Ctrl+S" onClick={() => void save()}>
-          {dirty || !saved ? "Enregistrer" : "Enregistré"}
         </button>
       </header>
 
       {loading ? (
         <p className="hint builder-loading">Chargement des cartes…</p>
       ) : (
-        <div className="builder-body">
-          <SearchPane owned={props.campagne?.owned ?? null} preset={preset} identity={identity} counts={counts} onlyFull={prefs.onlyFull} onOnlyFull={(onlyFull) => patchPrefs({ onlyFull })} onAdd={(card, zone) => edit((d) => addCard(d, card, zone))} />
-          <main className="builder-main">
-            <div className="deck-tabs" role="tablist">
+        <div className="ed-corps">
+          <main className="ed-centre">
+            <div className="ed-onglets" role="tablist">
               {tabs.map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={tab === id} data-testid={`onglet-editeur-${id}`} className={`deck-tab ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+                <button key={id} role="tab" aria-selected={tab === id} data-testid={`onglet-editeur-${id}`} onClick={() => setTab(id)}>
                   {label}
                 </button>
               ))}
             </div>
-            <div className="builder-tab">
-              {tab === "deck" && (
-                <DeckPane
-                  entries={deck.entries}
-                  problems={problems}
-                  {...(props.campagne ? { isMissing: (card: CardData) => !estPossedee(card.name, props.campagne!.owned) } : {})}
-                  supportFor={supportFor}
-                  prefs={prefs}
-                  onPrefs={patchPrefs}
-                  actions={{ onMenu, onGroupMenu, onDrop, onQuantity: (e, n) => edit((d) => setQuantity(d, entryKey(e), n)) }}
-                />
-              )}
-              {tab === "ideas" && (
-                <SuggestionsPanel
-                  deck={deck}
-                  identity={identity}
-                  onAdd={(card, zone) => edit((d) => addCard(d, card, zone))}
-                  onSearch={(asked) => setPreset((p) => ({ id: (p?.id ?? 0) + 1, ...asked }))}
-                />
-              )}
-              {tab === "stats" && (
-                <>
-                  <DeckStatsPanel commanders={leaders} cards={mains} />
-                  <RolePanel entries={played} />
-                  <ChancePanel deck={deck} />
-                </>
-              )}
-              {tab === "hand" && <TestHandPanel cards={mains} />}
-              {tab === "check" && (
-                <div data-testid="liste-problemes">
-                  {alerts === 0 && <div className="issue issue-ok">Deck légal et entièrement géré : il est prêt à jouer.</div>}
-                  {absentes.length > 0 && (
-                    <div className="issue issue-error" data-testid="cartes-absentes">
-                      Pas encore dans ta collection (grisées : le deck ne pourra pas être joué tant que tu ne les as pas) :
-                      <ul>
-                        {absentes.map((n) => (
-                          <li key={n}>{traduireNoms(resolved, n)}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {issues.map((i) => (
-                    <div key={i.message} className={`issue issue-${i.level}`}>
-                      {traduireNoms(resolved, i.message)}
-                    </div>
-                  ))}
-                  {notFull.length > 0 && (
-                    <div className="issue issue-warning">
-                      Pas encore gérées à 100 % par le moteur (le deck ne pourra pas être joué) :
-                      <ul>
-                        {notFull.map((e) => (
-                          <li key={entryKey(e)}>{shownName(e.card)}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
-              {tab === "notes" && (
-                <textarea className="builder-notes" data-testid="notes-deck" value={deck.notes} maxLength={20_000} placeholder="Plan de jeu, idées, cartes à tester… Tes notes suivent le deck, y compris si tu le partages avec ton groupe." onChange={(e) => type({ notes: e.target.value })} />
-              )}
+            {/* La recherche reste montée : ses filtres et ses résultats survivent au changement d'onglet. */}
+            <div className="ed-panneau" hidden={tab !== "ajout"}>
+              <SearchPane owned={props.campagne?.owned ?? null} preset={preset} identity={identity} counts={counts} onlyFull={prefs.onlyFull} onOnlyFull={(onlyFull) => patchPrefs({ onlyFull })} onAdd={(card, zone) => edit((d) => addCard(d, card, zone))} />
             </div>
+            {tab === "deck" && (
+              <div className="ed-panneau">
+                <DeckPane {...paneProps} column={column} />
+              </div>
+            )}
+            {tab !== "ajout" && tab !== "deck" && (
+              <div className="ed-defile">
+                {tab === "ideas" && (
+                  <SuggestionsPanel
+                    deck={deck}
+                    identity={identity}
+                    onAdd={(card, zone) => edit((d) => addCard(d, card, zone))}
+                    onSearch={(asked) => {
+                      setPreset((p) => ({ id: (p?.id ?? 0) + 1, ...asked }));
+                      setTab("ajout");
+                    }}
+                  />
+                )}
+                {tab === "stats" && (
+                  <div className="ed-stats">
+                    <DeckStatsPanel commanders={leaders} cards={mains} />
+                    <RolePanel entries={played} />
+                    <ChancePanel deck={deck} />
+                  </div>
+                )}
+                {tab === "hand" && <TestHandPanel cards={mains} />}
+                {tab === "check" && (
+                  <div className="ed-problemes" data-testid="liste-problemes">
+                    {alerts === 0 && <div className="issue issue-ok">Deck légal et entièrement géré : il est prêt à jouer.</div>}
+                    {alerts > 0 && <h2>À corriger avant de jouer</h2>}
+                    {absentes.length > 0 && (
+                      <div className="issue issue-error" data-testid="cartes-absentes">
+                        Pas encore dans ta collection (grisées : le deck ne pourra pas être joué tant que tu ne les as pas) :
+                        <ul>
+                          {absentes.map((n) => (
+                            <li key={n}>{traduireNoms(resolved, n)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {issues.map((i) => (
+                      <div key={i.message} className={`issue issue-${i.level}`}>
+                        {traduireNoms(resolved, i.message)}
+                      </div>
+                    ))}
+                    {notFull.length > 0 && (
+                      <div className="issue issue-warning">
+                        Pas encore gérées à 100 % par le moteur (le deck ne pourra pas être joué) :
+                        <ul>
+                          {notFull.map((e) => (
+                            <li key={entryKey(e)}>{shownName(e.card)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {tab === "notes" && (
+                  <textarea className="builder-notes" data-testid="notes-deck" value={deck.notes} maxLength={20_000} placeholder="Plan de jeu, idées, cartes à tester… Tes notes suivent le deck, y compris si tu le partages avec ton groupe." onChange={(e) => type({ notes: e.target.value })} />
+                )}
+              </div>
+            )}
           </main>
+
+          <DeckSide {...paneProps} column={column} onColumn={setColumn} roles={tab === "deck"}>
+            <button className={`ed-etat ${blocking ? "" : "pret"}`} data-testid="etat-deck" title="Voir le détail" onClick={() => setTab("check")}>
+              <strong>{blocking ?? "Prêt à jouer"}</strong>
+              <span>{!blocking ? "Légal, géré à 100 %" : others > 0 ? `et ${others} autre${others > 1 ? "s" : ""} point${others > 1 ? "s" : ""}` : "Voir le détail"}</span>
+            </button>
+            <button className="ed-or" data-testid="enregistrer-deck" disabled={!dirty} title="Ctrl+S" onClick={() => void save()}>
+              {dirty || !saved ? "Enregistrer" : "Enregistré"}
+            </button>
+          </DeckSide>
         </div>
       )}
 
@@ -503,19 +534,9 @@ export function DeckBuilder(props: {
 function RolePanel(props: { entries: BuilderEntry[] }) {
   const counts = useMemo(() => roleCounts(props.entries), [props.entries]);
   return (
-    <div className="deck-stats">
-      <h3>Rôles</h3>
-      <table className="deck-colors-table" data-testid="stats-roles">
-        <tbody>
-          {CARD_ROLES.filter((r) => counts[r.id] > 0 || r.range).map((r) => (
-            <tr key={r.id} data-testid={`role-${r.id}`} data-count={counts[r.id]}>
-              <td>{r.label}</td>
-              <td>{counts[r.id]}</td>
-              <td className="hint">{r.range ? `repère : ${r.range[0]} à ${r.range[1]}` : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="deck-stats" data-testid="stats-roles">
+      <h3>Rôles et repères</h3>
+      <RoleGauges counts={counts} testid="role" utiles />
       <p className="hint">Estimation d'après le texte des cartes ; une carte peut avoir plusieurs rôles. Les repères sont des habitudes, pas des règles.</p>
     </div>
   );

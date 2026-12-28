@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  CARD_ROLES,
   deckCombos,
   deckThemes,
   roleCounts,
@@ -10,12 +9,13 @@ import {
   type CardRole,
   type ComboHint,
 } from "@magic-trims/core";
+import { RoleGauges } from "./RoleGauges";
 import { CardImageTile, SupportBadge, useSupports } from "./common";
 
 /** Combos à une carte près montrés au plus. */
 const MAX_NEAR = 24;
 
-/** Pistes pour compléter le deck : rôles à renforcer, thèmes du commandant, combos. Les résultats s'affichent dans la recherche. */
+/** Pistes pour compléter le deck : rôles à renforcer, thèmes du commandant, combos. Les résultats s'affichent dans l'onglet « Ajouter des cartes ». */
 export function SuggestionsPanel(props: {
   deck: BuilderDeck;
   identity: string[] | null;
@@ -35,24 +35,14 @@ export function SuggestionsPanel(props: {
   return (
     <div className="deck-stats" data-testid="suggestions">
       <h3>Renforcer un rôle</h3>
-      <p className="hint">Un clic montre à gauche les cartes les plus jouées pour ce rôle dans tes couleurs.</p>
-      <div className="builder-chips">
-        {CARD_ROLES.map((r) => {
-          const low = r.range !== null && counts[r.id] < r.range[0];
-          return (
-            <button key={r.id} className={`chip ${low ? "low" : ""}`} data-testid={`piste-${r.id}`} title={r.range ? `Repère habituel : ${r.range[0]} à ${r.range[1]}` : undefined} onClick={() => props.onSearch({ role: r.id })}>
-              {r.label} : {counts[r.id]}
-              {low ? ` (repère ${r.range![0]})` : ""}
-            </button>
-          );
-        })}
-      </div>
+      <p className="hint">Un clic ouvre « Ajouter des cartes » avec les plus jouées pour ce rôle, dans tes couleurs.</p>
+      <RoleGauges counts={counts} testid="piste" onPick={(role) => props.onSearch({ role })} />
       {themes.length > 0 && (
         <>
           <h3>Thèmes de ton deck</h3>
           <div className="builder-chips">
             {themes.map((t) => (
-              <button key={t.id} className="chip" data-testid={`theme-${t.id}`} onClick={() => props.onSearch({ text: t.query })}>
+              <button key={t.id} className="ed-b" data-testid={`theme-${t.id}`} onClick={() => props.onSearch({ text: t.query })}>
                 {t.label}
               </button>
             ))}

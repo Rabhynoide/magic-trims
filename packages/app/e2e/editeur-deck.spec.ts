@@ -65,7 +65,9 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   await expect.poll(async () => (await requetes()).at(-1)).toBe('name:"elves" id<=g legal:commander');
   await expect(resultat(page, "Carte étrange")).toHaveCount(0);
   await expect(page.getByTestId("recherche-etat")).toContainText("1 masquée");
+  await page.getByTestId("plus-de-filtres").click();
   await page.getByTestId("recherche-gerees").uncheck();
+  await page.getByTestId("plus-de-filtres").click();
   await expect(resultat(page, "Carte étrange").getByTestId("support-carte")).toHaveAttribute("data-level", "manual");
 
   await resultat(page, "Llanowar Elves").click();
@@ -91,7 +93,7 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   await page.locator(".modal input").fill("Ramp");
   await page.locator(".modal button.primary").click();
   await page.getByTestId("grouper").selectOption("category");
-  await expect(page.getByTestId("groupe-c:Ramp")).toContainText("Ramp (1)");
+  await expect(page.getByTestId("groupe-c:Ramp")).toContainText("Ramp 1");
 
   // Glisser une carte de la recherche dans une catégorie, puis annuler et rétablir.
   await resultat(page, "Carte étrange").dragTo(page.getByTestId("groupe-c:Ramp"));
@@ -101,8 +103,16 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   await page.getByTestId("retablir").click();
   await expect(carteDeck(page, "Carte étrange")).toHaveCount(1);
 
+  // La courbe de la colonne du deck filtre la liste (les terrains n'y sont pas).
+  await page.getByTestId("courbe-deck-1").click();
+  await expect(carteDeck(page, "Forest")).toHaveCount(0);
+  await expect(carteDeck(page, "Llanowar Elves")).toBeVisible();
+  await page.getByTestId("courbe-deck-1").click();
+  await expect(carteDeck(page, "Forest")).toBeVisible();
+
   // Affichages, statistiques et problèmes.
   await page.screenshot({ path: "e2e-captures/editeur-deck.png" });
+  await page.getByTestId("onglet-editeur-deck").click();
   await page.getByTestId("vue-list").click();
   await expect(carteDeck(page, "Llanowar Elves")).toContainText("Ramp");
   await page.getByTestId("vue-stacks").click();
@@ -178,6 +188,9 @@ test("aides : suggestions, combo à une carte près, terrains de base, édition,
   await page.getByTestId("piste-draw").click();
   await expect.poll(async () => (await requetes()).at(-1)).toBe("otag:draw id<=g legal:commander");
   await expect(page.getByTestId("recherche-role")).toHaveValue("draw");
+  // La recherche demandée s'ouvre dans « Ajouter des cartes ».
+  await expect(page.getByTestId("onglet-editeur-ajout")).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId("onglet-editeur-ideas").click();
   await page.getByTestId("combos-proches").locator('[data-card-name="Rings of Brighthearth"]').click();
   await page.getByTestId("onglet-editeur-deck").click();
   await expect(carteDeck(page, "Rings of Brighthearth")).toBeVisible();
