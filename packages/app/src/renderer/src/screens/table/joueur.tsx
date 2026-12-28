@@ -107,6 +107,8 @@ export function PlayerArea(props: {
   const basGroups = [...otherGroups, ...landGroups];
   const tailles = tailleVignettes(battlefieldBox.width - 2, battlefieldBox.height - 2, shown(creatureGroups), shown(basGroups), props.compact ? 150 : 176);
 
+  // Icônes de capacités (de 16 à 22 px, comme dans table.css) : autant qu'il en tient en largeur, quatre au plus.
+  const slots = (w: number) => Math.max(1, Math.min(4, Math.floor((w - 2) / (Math.max(16, Math.min(22, w * 0.15)) + 1))));
   const renderCard = (c: CardView) => (
     <Card
       key={c.instanceId ?? Math.random()}
@@ -114,6 +116,7 @@ export function PlayerArea(props: {
       card={c}
       size={size}
       vignette
+      keywordSlots={slots(battlefieldRow(view, c) === "creatures" ? tailles.creature.w : tailles.bas.w)}
       draggable
       attachments={attachmentsOf(c.instanceId)}
       attachmentProps={(a) => ({

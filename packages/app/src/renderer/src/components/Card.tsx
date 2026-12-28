@@ -1,7 +1,8 @@
 import { DISGUISE_IMAGE } from "../disguise-image";
 import type { CardView, GameView } from "@magic-trims/core";
 import { cardArt, cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
-import { counterLabel, playableIds, timingBlockedIds } from "@magic-trims/core";
+import { counterLabel, keywordBadgeId, playableIds, timingBlockedIds } from "@magic-trims/core";
+import { KeywordIcons } from "./KeywordIcons";
 import { ui, useUi } from "../ui-store";
 import { session } from "../session";
 import { useSignaledBy } from "../signals";
@@ -19,6 +20,8 @@ export function Card(props: {
   size?: "tiny" | "small" | "medium";
   /** Champ de bataille : illustration recadrée, nom et force/endurance ; la carte entière au survol. */
   vignette?: boolean;
+  /** Vignette : nombre d'icônes de capacités qui tiennent en largeur. */
+  keywordSlots?: number;
   onMenu?: (e: React.MouseEvent) => void;
   onDoubleClick?: (e: React.MouseEvent) => void;
   draggable?: boolean;
@@ -39,6 +42,9 @@ export function Card(props: {
   const id = card.instanceId;
   const stackTargets = useStackTargets();
   const signaledBy = useSignaledBy("card", id ?? undefined);
+  const keywords = props.vignette ? (card.keywords ?? []) : [];
+  // Sur une vignette, un mot-clé gagné est montré par son icône : pas de second badge écrit.
+  const effects = (card.hidden ? [] : (card.effects ?? [])).filter((e) => !(e.kind === "gain" && e.keyword && keywords.some((k) => k.id === keywordBadgeId(e.keyword!))));
   const { targeting, boardPick } = useUi();
   // Choix de permanents sur la table : la carte devient cliquable sans que chaque endroit qui l'affiche s'en occupe.
   const pickable = Boolean(id && boardPick?.ids.includes(id));
@@ -51,7 +57,7 @@ export function Card(props: {
   const timingBlocked = Boolean(id && !playable && !onSelect && !targeting && card.zone !== "battlefield" && timingBlockedIds(view).has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${props.vignette ? "vignette" : ""} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
+      className={`card card-${props.size ?? "small"} ${props.vignette ? "vignette" : ""} ${keywords.length > 0 ? "has-keywords" : ""} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;
@@ -122,6 +128,7 @@ export function Card(props: {
       {props.combat && <span className={`card-combat ${props.combat.kind}`}>{props.combat.label}</span>}
       {/* Marqueurs et force/endurance : calque qui reste à l'endroit même si la carte est engagée. */}
       <div className="card-stats">
+        {keywords.length > 0 && <KeywordIcons keywords={keywords} places={props.keywordSlots ?? 3} />}
         {counters.length > 0 && (
           <div className="card-counters">
             {counters.map(([kind, n]) => {
@@ -134,9 +141,9 @@ export function Card(props: {
             })}
           </div>
         )}
-        {!card.hidden && card.effects && card.effects.length > 0 && (
+        {effects.length > 0 && (
           <div className="card-effects">
-            {card.effects.map((e, i) => (
+            {effects.map((e, i) => (
               <span key={i} data-testid="badge-effet" className={`card-effect ${e.temporary ? "temporary" : "granted"} ${e.kind}`} title={`${e.label} ${e.duration}${e.source ? ` (${e.source})` : ""}`}>
                 {e.badge}
               </span>

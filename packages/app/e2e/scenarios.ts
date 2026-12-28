@@ -259,6 +259,23 @@ export function badges(): Scenario {
   return { game: g, ids: { ours, sort } };
 }
 
+/** Des créatures aux capacités variées des deux côtés : icônes des vignettes, « +N » et vol gagné. */
+export function capacitesCreatures(): Scenario {
+  let g = base(2);
+  const c = (name: string, oracleText: string, power: string, toughness: string) => oracle(name, "Creature — Test", "{3}", oracleText, { power, toughness, manaValue: 3 });
+  const ids: Record<string, string> = {};
+  const poser = (joueur: string, cle: string, carte: CardData, n: number) => {
+    ({ g, id: ids[cle]! } = enJeu(g, joueur, carte, n));
+  };
+  poser("p1", "ange", c("Ange gardien", "Flying, vigilance, lifelink", "4", "4"), 0);
+  poser("p1", "dragon", c("Dragon ancien", "Flying, first strike, trample, haste, indestructible\nProtection from white", "6", "6"), 1);
+  poser("p1", "rat", c("Rat venimeux", "Deathtouch", "1", "1"), 2);
+  poser("p1", "ours", CARTES.ours, 3);
+  poser("p2", "mur", c("Mur de ronces", "Defender, reach", "0", "5"), 0);
+  poser("p2", "brute", c("Brute", "Menace\nHexproof from black", "3", "3"), 1);
+  return { game: g, ids };
+}
+
 /** Gallifrey Falls // No More en main : menu « fusionnée » (les deux moitiés, coût total). */
 export function fusion(): Scenario {
   let g = base(2);

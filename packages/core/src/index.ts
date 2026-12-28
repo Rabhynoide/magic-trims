@@ -38,6 +38,7 @@ export * from "./view.js";
 export { autoPassBanner } from "./auto-passage.js";
 export { payXMax } from "./reducer-effets.js";
 export * from "./card-effects.js";
+export { KEYWORD_BADGES, keywordBadgeId, keywordBadges, type KeywordBadge, type KeywordBadgeId } from "./keyword-badges.js";
 export * from "./card-faces.js";
 export * from "./rng.js";
 export * from "./progression/index.js";

@@ -16,6 +16,8 @@ export interface CardEffectInfo {
   temporary: boolean;
   /** Sorte d'effet, pour l'icône : mot-clé gagné ou perdu, bonus de force et d'endurance, capacité, type, autre. */
   kind: "gain" | "lose" | "pt" | "ability" | "type" | "other";
+  /** Mot-clé gagné (nom anglais), quand l'effet en est un : les vignettes le montrent en icône. */
+  keyword?: string;
   /** Court texte du badge sur la carte (« Vol », « +2/+2 »). */
   badge: string;
   /** Phrase de la liste au survol (« Gagne vol »). */
@@ -143,7 +145,7 @@ function fromContinuous(g: GameState, e: ContinuousEffect): CardEffectInfo[] {
   const base = { temporary: e.duration.type !== "forever", duration, ...(sourceName ? { source: sourceName } : {}) };
   switch (e.mod.kind) {
     case "keywords":
-      return e.mod.keywords.map((k) => ({ ...base, kind: "gain" as const, badge: keywordLabelFr(k), label: `Gagne : ${keywordLabelFr(k)}` }));
+      return e.mod.keywords.map((k) => ({ ...base, kind: "gain" as const, keyword: k, badge: keywordLabelFr(k), label: `Gagne : ${keywordLabelFr(k)}` }));
     case "loseKeywords":
       return e.mod.keywords.map((k) => ({ ...base, kind: "lose" as const, badge: `✕ ${keywordLabelFr(k)}`, label: `Perd : ${keywordLabelFr(k)}` }));
     case "ability":
@@ -189,7 +191,7 @@ export function cardEffects(g: GameState, card: CardInstance): CardEffectInfo[] 
   // Mots-clés conférés par un effet statique (seigneur, Aura, Équipement) : ceux qu'aucun effet temporaire n'explique.
   for (const k of new Set([...characteristics(g, card).keywords, ...restrictionsDeGroupe(g, card, undefined, true)])) {
     if (tempKeywords.has(k) || card.counters[k]) continue;
-    out.push({ temporary: false, kind: "gain", badge: keywordLabelFr(k), label: `Gagne : ${keywordLabelFr(k)}`, duration: "tant que l'effet statique d'un autre permanent s'applique" });
+    out.push({ temporary: false, kind: "gain", keyword: k, badge: keywordLabelFr(k), label: `Gagne : ${keywordLabelFr(k)}`, duration: "tant que l'effet statique d'un autre permanent s'applique" });
   }
   return out;
 }

@@ -653,6 +653,46 @@ button.puce:hover {
 .battlefield-row.bas .vignette-nom {
   font-size: clamp(10px, calc(var(--vb-w) * 0.12), 13px);
 }
+/* Capacités de la créature : une ligne d'icônes sous le nom. */
+.card-keywords {
+  --icone: clamp(16px, calc(var(--v-w) * 0.15), 22px);
+  position: absolute;
+  top: 22px;
+  left: 2px;
+  display: flex;
+  gap: 1px;
+}
+.card-keyword {
+  display: grid;
+  place-items: center;
+  width: var(--icone);
+  height: var(--icone);
+  border-radius: 50%;
+  background: rgb(9 16 19 / 0.88);
+  box-shadow: 0 0 0 1px rgb(243 239 230 / 0.45);
+  color: var(--creme);
+  font-size: calc(var(--icone) * 0.55);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: auto;
+}
+.card-keyword svg {
+  width: 72%;
+  height: 72%;
+  fill: currentColor;
+}
+.table .card.vignette.has-keywords .card-counters,
+.table .card.vignette.has-keywords .card-effects {
+  top: max(46px, 30%);
+}
+.table .card.vignette.has-keywords .card-flag,
+.table .card.vignette.has-keywords .card-attachments,
+.table .card.vignette.has-keywords .card-support {
+  top: 46px;
+}
+.battlefield-row.bas .card-keywords {
+  --icone: clamp(16px, calc(var(--vb-w) * 0.15), 22px);
+}
 .vignette-engagee {
   position: absolute;
   left: 4px;

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -141,7 +141,20 @@ test("badges d'effets temporaires (+2/+2 et vol)", async () => {
   appli = await lancer(badges());
   const carte = appli.page.locator(`[data-instance-id="${appli.ids.ours}"]`).first();
   const textes = await carte.getByTestId("badge-effet").allTextContents();
-  expect(textes).toEqual(expect.arrayContaining(["Vol", "+2/+2"]));
+  // Le vol gagné est montré par son icône, plus par un badge écrit.
+  expect(textes).toEqual(["+2/+2"]);
+  await expect(carte.locator('[data-testid="mot-cle"][data-kind="flying"]')).toHaveCount(1);
+});
+
+test("icônes de capacités sur les vignettes, avec « +N » au-delà de la place", async () => {
+  appli = await lancer(capacitesCreatures());
+  const carte = (id: string) => appli!.page.locator(`[data-instance-id="${id}"]`).first();
+  const icones = (id: string) => carte(id).getByTestId("mot-cle");
+  await expect(icones(appli.ids.ange!)).toHaveCount(3);
+  await expect(icones(appli.ids.rat!)).toHaveAttribute("data-kind", "deathtouch");
+  await expect(carte(appli.ids.dragon!).getByTestId("mot-cle-reste")).toBeVisible();
+  await expect(icones(appli.ids.ours!)).toHaveCount(0);
+  await appli.page.screenshot({ path: "e2e-captures/capacites.png" });
 });
 
 test("menu « fusionnée » (Gallifrey Falls // No More)", async () => {
