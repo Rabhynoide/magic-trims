@@ -1,7 +1,7 @@
 {
  "lot": "declencheurs-3",
  "titre": "Déclencheurs, lot 3",
- "moteur": 264,
+ "moteur": 294,
  "cartes": [
   {
    "carte": {
@@ -177,7 +177,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield under its owner's control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],
@@ -329,7 +333,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield under its owner's control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],
@@ -400,7 +408,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield under your control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],
@@ -3229,7 +3241,11 @@
              "type": "delayedObject",
              "text": "Return it to the battlefield under its owner's control",
              "step": "end",
-             "of": "event"
+             "of": {
+              "avant": [
+               1
+              ]
+             }
             }
            ]
           },
@@ -3896,7 +3912,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield under its owner's control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],
@@ -4404,7 +4424,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield under its owner's control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],
@@ -6232,7 +6256,11 @@
           "type": "delayedObject",
           "text": "Sacrifice ~",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            2
+           ]
+          }
          }
         ],
         "unknown": []
@@ -7249,7 +7277,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield tapped under its owner's control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],
@@ -7467,7 +7499,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield under its owner's control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],
@@ -7501,7 +7537,11 @@
           "type": "delayedObject",
           "text": "Return it to the battlefield under its owner's control",
           "step": "end",
-          "of": "event"
+          "of": {
+           "avant": [
+            1
+           ]
+          }
          }
         ],
         "unknown": [],

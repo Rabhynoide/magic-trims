@@ -40,7 +40,7 @@ function namesToTilde(oracleText: string, cardName: string): string {
     const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     text = text.replace(new RegExp(`named (?:[A-Z][\\w'-]* (?:(?:of|the|and) )*)+${esc}`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
     // Koma, Cosmos Serpent : « token named Koma's Coil » : le nom de la carte au début d'un nom plus long.
-    text = text.replace(new RegExp(`named ${esc}(?:'s)?(?: [A-Z][\\w'-]*)+`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
+    text = text.replace(new RegExp(`(?:named|name is) ${esc}(?:'s)?(?: [A-Z][\\w'-]*)+`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
   }
   // Un nom suivi d'une lettre fait partie d'un mot plus long (Ginger, Queen of Sweets : « Gingerbrute » n'est pas la carte).
   for (const n of names) text = text.replace(new RegExp(`${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z])`, "g"), "~");
@@ -48,7 +48,7 @@ function namesToTilde(oracleText: string, cardName: string): string {
   // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
   if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then|remains|during)\\b|[,.:'])`, "g"), "~");
   // Nom court à deux mots : seulement en sujet d'un verbe (« Garruk deals », « When Garruk has ») ; pas « Create Mechtitan, … », « Sacrifice two Eldrazi: ».
-  if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
+  if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|if|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
   // Ryan Sinclair : « less than or equal to Ryan's power » : la force ou l'endurance de la carte, sous son nom court.
   if (shortTwo) text = text.replace(new RegExp(`\\b${shortTwo}'s (power|toughness)\\b`, "g"), "~'s $1");
   return text;

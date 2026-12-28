@@ -122,7 +122,7 @@ export type EffectPart5 =
   /** Trial of a Time Lord : « the owner of each card exiled with this Saga puts that card on the bottom of their library » (401.4 : chaque propriétaire range les siennes). */
   | { type: "exiledWithToBottom" }
   /** River Song's Diary (Imprint) : « exile it instead of putting it into a graveyard as it resolves » : le sort de l'événement est exilé en se résolvant (614.1a), lié à la source (`exiledWith`, 607.2a). */
-  | { type: "exileEventSpellOnResolve" }
+  | { type: "exileEventSpellOnResolve"; /** Feather : la carte exilée ainsi revient en main à la prochaine étape de fin. */ revient?: true }
   /** Champion of the Path : « When this creature leaves the battlefield, return the exiled card to its owner's hand » (la carte exilée comme coût, liée à la source par `exiledWith`). */
   /** `random` : Gorex, « choose a card at random exiled with ~ and put that card into its owner's hand » (une seule carte, tirée au hasard). */
   | { type: "returnExiledToHand"; random?: boolean }

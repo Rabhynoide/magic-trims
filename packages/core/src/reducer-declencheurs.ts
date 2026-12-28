@@ -83,7 +83,7 @@ export function flushTriggers(g: GameState): boolean {
   // Repérer les capacités déclenchées ne modifie pas la partie (sauf l'usage « once each turn », hors des couches) : une seule évaluation des couches par permanent.
   withLayerScope(g, () => {
     for (const event of events) {
-      type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean; sacrificedSelf?: boolean; soiSeul?: boolean };
+      type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean; sacrificedSelf?: boolean; soiSeul?: boolean; commandement?: boolean };
       const sources: Source[] = permanents.map((c) => ({
         card: c,
         dataId: c.cardId,
@@ -220,6 +220,12 @@ export function flushTriggers(g: GameState): boolean {
         const text = g.cardData[gy.cardId]?.oracleText ?? "";
         if (/from your graveyard to (?:the battlefield|your hand)|if this card is in your graveyard|is in your graveyard or on the battlefield|^recover\b/im.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
       }
+      // Éminence (113.6b) : une capacité qui dit « if ~ is in the command zone » se déclenche aussi depuis cette zone.
+      for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.command)) {
+        const chef = g.cards[id]!;
+        if (!/\bis in the command zone\b/i.test(g.cardData[chef.cardId]?.oracleText ?? "")) continue;
+        sources.push({ card: { ...chef, controllerId: chef.ownerId }, dataId: chef.cardId, faceIndex: chef.faceIndex, commandement: true });
+      }
       // Worldspine Wurm : « When ~ is put into a graveyard from anywhere » : la carte elle-même, depuis le cimetière.
       if (event.type === "toGraveyard") {
         const gy = g.cards[event.cardId];
@@ -258,7 +264,7 @@ export function flushTriggers(g: GameState): boolean {
           sources.push({ card: { ...aura, controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
         }
       }
-      for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly, lostControl, sacrificedSelf, soiSeul } of sources) {
+      for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly, lostControl, sacrificedSelf, soiSeul, commandement } of sources) {
         // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
         const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
         const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
@@ -272,6 +278,7 @@ export function flushTriggers(g: GameState): boolean {
           if (soiSeul && !(trigger.condition.on === "evenement" && (trigger.condition.quoi.ev === "phase" || ("soi" in trigger.condition.quoi && trigger.condition.quoi.soi)))) return;
           if (sacrificedSelf && !(trigger.condition.on === "sacrificed" && trigger.condition.self)) return;
           // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
+          if (commandement && !trigger.si?.some((x) => x.de === "zone")) return;
           if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && !trigger.alsoOnBattlefield && card.zone !== "graveyard") return;
           // Boneyard Scourge : la carte qui vient de mourir n'avait pas encore sa capacité de cimetière quand elle a quitté le champ de bataille (603.10a).
           if (trigger.fromGraveyard && card.zone === "graveyard" && (event.type === "dies" || event.type === "leaves") && event.cardId === card.instanceId) return;
@@ -422,7 +429,11 @@ export function flushTriggers(g: GameState): boolean {
       if (started !== undefined && g.turn.number > started) return [];
       return [started === u.turn ? d : { ...d, untilTurnOf: { ...u, turn: started } }];
     });
-    g.delayedTriggers.forEach((d, i) => {
+    g.delayedTriggers.forEach((entree, i) => {
+      // 400.7 : un objet qui a changé de zone depuis la création de la capacité est un nouvel objet ; elle ne le touche plus.
+      const memes = (id: CardInstanceId): boolean => entree.mouvements?.[id] === undefined || !g.cards[id] || (g.cards[id]!.moves ?? 0) === entree.mouvements[id];
+      const d = entree.mouvements && entree.cardIds ? { ...entree, cardIds: entree.cardIds.filter(memes) } : entree;
+      const vide = !!entree.mouvements && (d.cardIds ? d.cardIds.length === 0 : !memes(d.cardId));
       // Blessed Defiance, Death Frenzy : « When that creature dies this turn » / « Whenever a creature dies this turn » (603.7c).
       if (d.step === "event") {
         const src = delayedSource(g, d);
@@ -452,6 +463,10 @@ export function flushTriggers(g: GameState): boolean {
       // Mana Drain : « your next main phase » (première ou seconde, 505.1).
       const stepEvent = events.find((e) => e.type === "step" && (e.step === d.step || (d.step === "main" && (e.step === "main1" || e.step === "main2"))) && (d.afterTurn !== undefined ? g.turn.number > d.afterTurn : e.playerId === d.playerId));
       if (!stepEvent) return;
+      if (vide) {
+        fired.add(i);
+        return;
+      }
       const src = delayedSource(g, d);
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
       // Paradigme : la capacité revient à chaque tour, tant que la carte est exilée.

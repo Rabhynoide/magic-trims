@@ -503,6 +503,12 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
       if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
     }
   }
+  // Attack-in-the-Box : « you may have it get +4/+0 until end of turn. If you do, sacrifice it at … » ; Hikari : « you may exile ~. If you do, return it to the battlefield … at … » (accepter = le tout a lieu).
+  const puis = /^you may (?:have (it|~) (get|gain) ([^."]+)|(exile ~))\. If you do, ((?:sacrifice|return|exile) it [^."]+ next end step)\.?$/i.exec(text);
+  if (puis) {
+    const parsed = parseSpellEffects(`${puis[4] ? "Exile ~" : cap(`${puis[1]!} ${puis[2]!.toLowerCase()}s ${puis[3]!}`)}. ${cap(puis[5]!)}.`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
   if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
   // Hordewing Skaab : « you may draw cards equal to the number of opponents dealt damage this way. If you do, discard that many cards » (accepter = piocher, puis défausser autant).

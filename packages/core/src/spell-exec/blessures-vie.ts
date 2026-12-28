@@ -970,6 +970,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (effect.type === "fight" && effect.may && askReplacementChoice(caster.id, `${sourceName} : faire se battre ${cardName(g, a)} et ${cardName(g, b)} ?`, [{ id: "yes", label: "Se battre" }, { id: "no", label: "Ne pas se battre" }], "yes") !== "yes") break;
       log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
       (state.battus ??= []).push(a.instanceId, b.instanceId);
+      for (const k of [a, b]) emit(g, { type: "action", action: "bat", playerId: k.controllerId, cardId: k.instanceId });
       // Les deux créatures s'infligent leurs blessures en même temps (701.12).
       const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, pa);
       const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, pb);

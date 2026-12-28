@@ -1,7 +1,7 @@
 {
  "lot": "retour-cimetiere-2",
  "titre": "Retour du cimetière, lot 2 (#52)",
- "moteur": 222,
+ "moteur": 294,
  "cartes": [
   {
    "carte": {
@@ -296,7 +296,11 @@
        "type": "delayedObject",
        "text": "Exile ~",
        "step": "end",
-       "of": "event"
+       "of": {
+        "avant": [
+         2
+        ]
+       }
       }
      ],
      "unknown": []
@@ -4119,7 +4123,11 @@
        "type": "delayedObject",
        "text": "Exile ~",
        "step": "end",
-       "of": "event"
+       "of": {
+        "avant": [
+         2
+        ]
+       }
       }
      ],
      "unknown": []

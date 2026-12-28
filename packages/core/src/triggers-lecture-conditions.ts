@@ -498,10 +498,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
   }
-  if ((m = /^one or more ([a-z]+) counters are removed from ~$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase() };
+  if ((m = /^one or more ([a-z]+|\+1\/\+1) counters are removed from ~$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase() };
   // Watcher of Hours : « Whenever you remove a time counter from this card while it's exiled » (le propriétaire retire les marqueurs : suspendre, 702.62a).
-  if ((m = /^(?:an? ([a-z]+) counter is removed from ~|you remove an? ([a-z]+) counter from ~)( while it's exiled)?$/i.exec(t))) return { on: "countersRemoved", kind: (m[1] ?? m[2])!.toLowerCase(), perCounter: true, ...(m[3] ? { exiled: true } : {}) };
-  if ((m = /^an? ([a-z]+) counter is removed from ~( while it's exiled)?$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase(), perCounter: true, ...(m[2] ? { exiled: true } : {}) };
+  if ((m = /^(?:an? ([a-z]+|\+1\/\+1) counter is removed from ~|you remove an? ([a-z]+) counter from ~)( while it's exiled)?$/i.exec(t))) return { on: "countersRemoved", kind: (m[1] ?? m[2])!.toLowerCase(), perCounter: true, ...(m[3] ? { exiled: true } : {}) };
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
   // Laelia, the Blade Reforged : « one or more cards are put into exile from your library and/or your graveyard ».
@@ -698,6 +697,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Archivist of Gondor : « At the beginning of the monarch's end step » (724.2).
   if (/^the beginning of the monarch's end step$/i.test(t)) return { on: "step", step: "end", whose: "any", monarch: true };
   // Putrefax : « At the beginning of the end step » (celui de chaque tour).
+  // Waylay, Thawing Glaciers : texte des capacités retardées « at the beginning of the next cleanup step » (514.3a).
+  if (/^the beginning of the cleanup step$/i.test(t)) return { on: "step", step: "cleanup", whose: "any" };
   if (/^the beginning of the end step$/i.test(t)) return { on: "step", step: "end", whose: "any" };
   if ((m = /^the beginning of (your|each|each player's|each opponent's|your opponents') (upkeep|draw step|end step)$/i.exec(t))) {
     const step = m[2]!.toLowerCase().startsWith("upkeep") ? "upkeep" : m[2]!.toLowerCase().startsWith("draw") ? "draw" : "end";

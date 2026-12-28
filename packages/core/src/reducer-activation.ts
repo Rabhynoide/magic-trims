@@ -21,7 +21,7 @@ import { ActionError } from "./reducer-types.js";
 import { emitTargeted, emplacementsCibles, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { cardName, log, names, plural } from "./reducer-divers.js";
 import { COMBAT_STEPS, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
-import { commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
+import { cleActivation, commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
 import { addRevealed, announceReveal, emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
 import { V } from "./reducer-variables.js";
@@ -470,6 +470,7 @@ export function activateAbility(
   }
   if (cost.putCounter) avecPoseur(actor.id, () => addCounters(g, card, cost.putCounter!.kind, cost.putCounter!.count), true);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
+  if (ability.effects.effects.some((e) => e.ifActivations !== undefined)) card.activationsDuTour = { turn: g.turn.number, indices: [...(card.activationsDuTour?.turn === g.turn.number ? card.activationsDuTour.indices : []), cleActivation(index, grantedActivation)] };
   if (ability.powerUp || ability.exhaust || ability.onlyOnce) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   if (aReveler.length > 0) log(g, actor.id, `${actor.name} révèle ${aReveler.map((c) => cardName(g, c)).join(", ")} de sa main.`);
   if (cost.revealSecretPlayer && card.secretPlayer) {

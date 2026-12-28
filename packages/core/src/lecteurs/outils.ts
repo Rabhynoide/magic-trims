@@ -164,6 +164,12 @@ export function stackObjectSpec(text: string): TargetSpec | null {
 
 /** Filtre d'une carte de la main : « land », « basic land », « creature » + « with mana value 3 or less », « Goblin permanent » (sous-type + permanent). */
 export function putHandFilter(head: string, tail?: string): PermanentFilter | null {
+  // Purphoros, Bronze-Blooded : « a red creature card or an artifact creature card ».
+  const deux = / card or an? /i.exec(head);
+  if (deux) {
+    const choix = [head.slice(0, deux.index), head.slice(deux.index + deux[0].length)].map((x) => putHandFilter(x, tail));
+    return choix.every((x) => x !== null) ? { types: [], notTypes: [], anyOf: choix as PermanentFilter[] } : null;
+  }
   const sub = /^([A-Z][a-z]+) permanent$/.exec(head.trim());
   if (sub && !tail) return { types: [], notTypes: [], subtype: sub[1]! };
   return parsePermanentFilter(tail ? `${head} ${tail}` : head);

@@ -113,6 +113,8 @@ export function parseConditionEnPlus(texte: string, lire: Lire): StaticCondition
 
   // --- La source ---
   if ((m = /^~'s power is (even|odd)$/i.exec(t))) return { kind: "forceParite", paire: /^even$/i.test(m[1]!) };
+  if ((m = /^(?:~|it) has mana value (\d+) or (less|greater)$/i.exec(t)))
+    return { kind: "soiValeurDeMana", ...(/less/i.test(m[2]!) ? { max: parseInt(m[1]!, 10) } : { min: parseInt(m[1]!, 10) }) };
   if (/^it was cast$/i.test(t)) return { kind: "lance" };
   if (/^(?:~|it|he|she|they) (?:hasn't|haven't) dealt combat damage yet$/i.test(t)) return { kind: "sansBlessureDeCombat" };
   if (/^(?:~|it) isn't attacking$/i.test(t)) return { kind: "not", cond: { kind: "self", state: "attacking" } };
@@ -181,6 +183,10 @@ export function conditionEnPlusHolds(g: GameState, cond: ConditionEnPlus, source
     }
     case "avecMarqueurs":
       return battlefield(g).some((c) => (cond.counter === "*" ? Object.values(c.counters).reduce<number>((a, v) => a + (v ?? 0), 0) : (c.counters[cond.counter] ?? 0)) >= cond.min && matchesFilter(g, c, cond.filter, source));
+    case "soiValeurDeMana": {
+      const mv = source.faceDown ? 0 : (g.cardData[source.cardId]?.manaValue ?? 0);
+      return mv >= (cond.min ?? 0) && mv <= (cond.max ?? Infinity);
+    }
     case "transforme":
       return battlefield(g).some((c) => c.controllerId === moi && estTransforme(g, c));
     case "attacheA":

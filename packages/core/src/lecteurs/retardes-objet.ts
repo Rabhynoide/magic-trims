@@ -14,10 +14,15 @@ import { parsePermanentAbilities } from "../triggers.js";
 const REFERENT = /(?<!\w)(~|this (?:creature|artifact|permanent|enchantment|land|aura|equipment|vehicle|card)|it|that (?:token|creature|card|permanent)|the token|those (?:tokens|creatures|cards|permanents|lands)|the tokens|them|each of them)(?!\w)/i;
 /** Effets dont l'objet est noté pour l'effet suivant (jeton créé, carte revenue, copie) : « it » les désigne. */
 const NOTE = new Set(["token", "copyTarget", "copyEventCard", "copySelf", "copyEach", "copyEquipped", "jetonsCopies", "returnSelfToBattlefield", "fromGraveyard", "returnEventCard", "populate", "returnCards"]);
-const QUAND = "at the beginning of (?:the|your) next end step|at (?:this turn's next )?end of combat";
+const QUAND = "at the beginning of (?:the|your) next (?:end|cleanup) step|at (?:this turn's next )?end of combat";
 
-/** L'effet de la phrase `s` (sans le point final), ou `null` : `prev` est l'effet qui la précède (l'objet qu'il note est celui que « it » désigne), `targetCount` le nombre de cibles déjà lues (« it » ne peut être l'objet de l'événement que sans cible : sinon il peut désigner une cible que `prev` ne porte pas). */
-export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName: string, targetCount: number, suivante?: string): (Extract<Effect, { type: "delayedObject" }> & { phraseSuivante?: true }) | null {
+type Retarde = Extract<Effect, { type: "delayedObject" }>;
+type Etape = Retarde["step"];
+const etapeDe = (when: string): Etape => (/end of combat/i.test(when) ? "endCombat" : /cleanup/i.test(when) ? "cleanup" : /your next end step/i.test(when) ? "yourEnd" : "end");
+const INTROS: Record<Etape, string> = { endCombat: "At end of combat", cleanup: "At the beginning of the cleanup step", yourEnd: "At the beginning of the end step", end: "At the beginning of the end step" };
+
+/** L'effet de la phrase `s` (sans le point final), ou `null` : `precedents` : les effets qui la précèdent, le dernier est `prev` (l'objet qu'il note est celui que « it » désigne), `targetCount` le nombre de cibles déjà lues (« it » ne peut être l'objet de l'événement que sans cible : sinon il peut désigner une cible que `prev` ne porte pas). */
+export function lireRetardesObjet(s: string, precedents: Effect[], cardName: string, targetCount: number, suivante?: string): (Extract<Effect, { type: "delayedObject" }> & { phraseSuivante?: true }) | null {
   let when: string | undefined;
   let clause: string | undefined;
   let m: RegExpExecArray | null;
@@ -27,13 +32,16 @@ export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName:
   const ref = REFERENT.exec(clause);
   if (!ref) return null;
   const word = ref[1]!.toLowerCase();
+  const prev = precedents.at(-1);
   const plural = /^(?:those|the tokens|them|each of them)/.test(word);
   const selfWord = word === "~" || word.startsWith("this ");
   const targeted = prev && "target" in prev && typeof (prev as { target?: unknown }).target === "number" ? (prev as { target: number }).target : undefined;
   if (!selfWord && !plural && !(prev && NOTE.has(prev.type)) && targeted === undefined && targetCount > 0) return null;
-  const of: Extract<Effect, { type: "delayedObject" }>["of"] = selfWord ? "self" : plural || (prev && NOTE.has(prev.type)) ? "last" : targeted !== undefined ? { target: targeted } : "event";
-  const step = /end of combat/i.test(when) ? "endCombat" : /your next end step/i.test(when) ? "yourEnd" : "end";
-  const intro = step === "endCombat" ? "At end of combat" : "At the beginning of the end step";
+  // « Put that card onto the battlefield. That creature gains haste. Sacrifice it at … » : l'objet d'un effet précédent passe avant celui de l'événement.
+  const rangs = origineDe(precedents);
+  const of: Extract<Effect, { type: "delayedObject" }>["of"] = selfWord ? "self" : plural || (prev && NOTE.has(prev.type)) ? "last" : targeted !== undefined ? { target: targeted } : (rangs ? { avant: rangs } : "event");
+  const step = etapeDe(when);
+  const intro = INTROS[step];
   // Le corps est relu tel qu'il le sera au moment de l'étape (l'objet est la source de la capacité retardée) : « ~ », sinon « it » (retours de carte).
   // « ~ deals 1 damage to that creature » parle de deux objets : lu plus bas.
   const autreObjet = selfWord && /\b(?:that|the other) creature(?!')/i.test(clause);
@@ -55,6 +63,96 @@ export function lireRetardesObjet(s: string, prev: Effect | undefined, cardName:
     const body = clause.replace(/\bthe other creature\b/i, "that creature");
     const lu = parsePermanentAbilities(`${intro}, ${body}.`, cardName);
     if (lu.unknown.length === 0 && lu.triggers.length === 1 && lu.triggers[0]!.effects.unknown.length === 0) return { type: "delayedObject", text: body, step, of: "event", porteur: true };
+  }
+  return null;
+}
+
+/** Effets qui déplacent ou créent des objets que la suite désigne par « it », « that card », « the exiled cards »… (leurs objets sont dans `EffectState.objets` ou dans les déplacements de l'effet). */
+const PRODUIT = new Set([...NOTE, "putFromHand", "exile", "exileTargets", "exileChosenOwn", "exileAll", "exileGroup", "exileSelf", "exileSelfPermanent", "returnRandomFromGraveyard", "topTake", "exileTop", "exileGraveyard", "chooseDiscard", "deplacerCarte", "graveyardAll"]);
+/** Effets qui peuvent s'intercaler sans changer l'objet dont on parle (« It gains haste », « investigate X times »). */
+const NEUTRE = new Set(["pumpTarget", "pumpEvent", "pumpDernier", "topGain", "topRest", "investigate", "draw", "life", "shuffle", "goad", "permissionExil", "playExiledFree", "devientCopie", "becomeCopy", "attacksIfAble", "counterTarget", "gainPrecedents", "delayedAtEnd", "delayedObject"]);
+/** Le mot qui désigne les objets de l'effet précédent. */
+const OBJETS = /(?<![\w-])(?:the exiled cards?|the (?:creature|token|card|permanent)(?: created this way| put onto the battlefield this way)?(?! (?:you|cards?|that|with))|all tokens created this way|(?:that|the) (?:token|creature|card|permanent|artifact|land)s?(?!')|those (?:tokens|creatures|cards|permanents|lands|auras|artifacts)|them|it)(?!\w)/i;
+
+/** Le rang (compté depuis la fin) des effets dont les objets sont ceux de la phrase, ou `null` s'il n'y en a pas de sûr. */
+export function origineDe(effects: Effect[]): number[] | null {
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const type = effects[i]!.type;
+    if (PRODUIT.has(type)) {
+      const rangs = [effects.length - i];
+      // « Exile up to two target creatures » : un effet par cible.
+      for (let j = i - 1; j >= 0 && effects[j]!.type === type && "target" in effects[j]!; j--) rangs.push(effects.length - j);
+      return rangs;
+    }
+    if (!NEUTRE.has(type)) return null;
+  }
+  return null;
+}
+
+const SIMPLE: [RegExp, Extract<Effect, { type: "delayedAtEnd" }>["action"]][] = [
+  [/^exile OBJ$/i, "exile"],
+  [/^sacrifice OBJ$/i, "sacrifice"],
+  [/^return OBJ to (?:your|(?:its|their) owner(?:'s|s')) hands?$/i, "returnHand"],
+  [/^return OBJ to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?$/i, "returnBattlefield"],
+  [/^return OBJ to the command zone$/i, "commandZone"],
+  [/^if any of OBJ remain exiled, return OBJ to (?:its|their) owner(?:'s|s') graveyards?$/i, "toGraveyard"],
+];
+
+/**
+ * Suite plus large de `lireRetardesObjet`, tout à la fin : l'objet est celui d'un effet précédent, même si « It gains haste » les sépare (`avant` : rangs
+ * comptés depuis la fin) ; « If you do, » (rien à retarder si rien n'a été exilé ou posé) ; « … if it has mana value 3 or less » (vérifié à la résolution) ;
+ * phrases qui suivent et appartiennent à la capacité retardée (« If you lose the flip, sacrifice that creature ») ; corps qui ne parle d'aucun objet
+ * (« Discard three cards at the beginning of the next end step »).
+ */
+export function lireRetardesSuite(s: string, effects: Effect[], cardName: string, cibles: number, suivantes: string[]): { effets: Effect[]; absorbees: number } | null {
+  const siFait = /^if you do, /i.test(s);
+  const phrase = s.replace(/^if you do, /i, "").replace(/^then /i, "");
+  let m: RegExpExecArray | null;
+  let quand: string;
+  let corps: string;
+  if ((m = new RegExp(`^(${QUAND}), (.+)$`, "i").exec(phrase))) [quand, corps] = [m[1]!, m[2]!];
+  else if ((m = new RegExp(`^(.+?) (${QUAND})( if .+)?$`, "i").exec(phrase))) [quand, corps] = [m[2]!, `${m[1]!}${m[3] ?? ""}`];
+  else return null;
+  const step = etapeDe(quand);
+  const lit = (corpsLu: string): boolean => {
+    const lu = parsePermanentAbilities(`${INTROS[step]}, ${corpsLu}.`, cardName);
+    return lu.unknown.length === 0 && lu.triggers.length === 1 && !lu.triggers[0]!.effects.unknown.length && lu.activated.length === 0 && lu.statics.length === 0;
+  };
+  const avant = origineDe(effects);
+  const dernier = effects.at(-1);
+  const cible = dernier && ["pumpTarget", "takeControl", "counterTarget", "preventDamage"].includes(dernier.type) && "target" in dernier && typeof dernier.target === "number" ? dernier.target : undefined;
+  const soi = dernier?.type === "pumpSelf" || (dernier?.type === "pumpEvent" && cibles === 0);
+  // Le « si » de l'effet précédent vaut pour « If you do » (Systems Override).
+  const condition = siFait && dernier?.ifTargetIs ? { ifTargetIs: dernier.ifTargetIs } : {};
+  if (siFait && !avant && cible === undefined && !soi) return null;
+  if (avant && (m = OBJETS.exec(corps))) {
+    const reduit = corps.replace(new RegExp(OBJETS.source, "gi"), "OBJ");
+    if (step === "end" || step === "yourEnd") for (const [re, action] of SIMPLE) {
+      const lu = re.exec(reduit);
+      if (lu) return { effets: [{ type: "delayedAtEnd", action, of: { avant }, ...(lu[1] ? { tapped: true as const } : {}), ...(step === "yourEnd" ? { aToi: true as const } : {}), ...condition }], absorbees: 0 };
+    }
+  }
+  const of: Retarde["of"] | null = avant ? { avant } : cible !== undefined ? { target: cible } : soi || (!dernier && cibles === 0) ? (soi ? "self" : null) : null;
+  // Les phrases qui suivent, tant qu'elles dépendent de la capacité retardée.
+  let n = 0;
+  while (n < Math.min(2, suivantes.length) && /^(?:if you (?:do|don't|lose|win)|when you do|otherwise|the token enters)\b/i.test(suivantes[n]!)) n++;
+  for (let k = n; k >= 0; k--) {
+    const texte = [corps, ...suivantes.slice(0, k).map((p) => p.replace(/\.$/, ""))].join(". ");
+    if (of && OBJETS.test(texte)) {
+      const tous = new RegExp(OBJETS.source, "gi");
+      const base = texte.replace(/ to your hand\b/i, " to its owner's hand").replace(/ (?:on|to) the bottom of your library\b/i, " on the bottom of its owner's library");
+      let premier = true;
+      const mixte = base.replace(tous, () => (premier ? ((premier = false), "~") : "it"));
+      const si = /^(.+?) if ((?:it|that creature|that permanent) .+)$/i.exec(base);
+      const essais = [base.replace(tous, "~"), mixte, base.replace(tous, "it"), ...(si ? [`if ${si[2]!.replace(tous, "it")}, ${si[1]!.replace(tous, "~")}`, `if ${si[2]!.replace(tous, "~")}, ${si[1]!.replace(tous, "it")}`] : [])];
+      const text = essais.find(lit);
+      if (text) return { effets: [{ type: "delayedObject", text, step, of, ...condition }], absorbees: k };
+    }
+    // Ideas Unbound, Bearer of the Heavens, Erica Ortegas : le corps se lit seul ; la source garde la capacité retardée.
+    if (!OBJETS.test(corps) && !/\b(?:that|those|its?|their|them|they|this way)\b/i.test(texte) && lit(texte)) {
+      const lu = parsePermanentAbilities(`${INTROS[step]}, ${texte}.`, cardName).triggers[0]!;
+      if (lu.effects.targets.length === 0) return { effets: [{ type: "delayedObject", text: texte, step, of: "self", ...(siFait && avant ? { siObjets: avant } : {}), ...condition }], absorbees: k };
+    }
   }
   return null;
 }
