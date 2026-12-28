@@ -726,12 +726,19 @@ body:has(.toolbar):has(.modal-backdrop) .toasts {
   color: var(--text);
   border-color: transparent;
 }
+/* Choix d'une cible : les cartes possibles s'entourent d'or, les autres s'assombrissent (pas celles qui portent une carte attachée possible). */
 .table.targeting .card.selectable {
-  outline: 2px dashed var(--accent-strong);
-  outline-offset: -2px;
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -1px;
+  box-shadow: 0 0 10px 3px var(--accent-strong);
+  cursor: pointer;
 }
 .table.targeting .card.selected {
-  outline: 3px solid var(--accent-strong);
+  outline: 3px solid #fff;
+  box-shadow: 0 0 10px 3px var(--accent-strong);
+}
+.table.targeting .board .card:not(.selectable):not(.selected):not(:has(.card-attachment.selectable)) {
+  opacity: 0.45;
 }
 .card-attachments {
   position: absolute;

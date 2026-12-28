@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1317,4 +1317,27 @@ test("lancer une partie sans nom : « Nouvelle partie » est grisé et dit pourq
   await page.getByTestId("nom-joueur").fill("Alice");
   await expect(page.getByTestId("nouvelle-partie")).toBeEnabled();
   await expect(page.getByTestId("nom-manquant")).toHaveCount(0);
+});
+
+test("choix d'une cible : on clique le portrait du joueur (le sien compris), seules les cibles légales s'allument", async () => {
+  appli = await lancer(cibleJoueurs());
+  const { page, ids } = appli;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await menuDeCarte(page, ids.sort!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Lancer/ }).first().click();
+  const portraits = page.getByTestId("portrait");
+  await expect(page.locator(".targeting-banner", { hasText: "portrait d'un joueur" })).toBeVisible();
+  // Toi et deux adversaires ; Bruno (défense talismanique) reste sombre et sans bouton.
+  await expect(page.locator(".portrait.cible-ciblable")).toHaveCount(3);
+  await expect(page.locator(".portrait.cible-exclu")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Te cibler" })).toBeVisible();
+  await expect(page.locator(`[data-instance-id="${ids.creature}"]`).first()).toHaveClass(/selectable/);
+  await page.getByRole("button", { name: /^Cibler / }).first().hover();
+  await page.screenshot({ path: "e2e-captures/cible-joueurs.png" });
+  await page.setViewportSize({ width: 1024, height: 680 });
+  await page.getByRole("button", { name: "Te cibler" }).hover();
+  await page.screenshot({ path: "e2e-captures/cible-joueurs-petit.png" });
+  await page.getByRole("button", { name: "Te cibler" }).click();
+  await expect(portraits.first()).not.toHaveClass(/cible-/);
+  await expect(page.locator(".center-stack-effect")).toContainText("Cible : Alice");
 });

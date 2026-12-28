@@ -175,6 +175,22 @@ export function targetProps(view: GameView, targeting: Targeting, card: CardView
 }
 
 /**
+ * Ce qu'un joueur est pendant un choix de cible : « ciblable » (cible légale d'après le moteur : défense talismanique,
+ * linceul, protection, « adversaire ciblé »… comptés), « choisi » (déjà pris pour ce choix) ou « exclu ».
+ * `null` hors d'un choix.
+ */
+export function cibleJoueur(view: GameView, targeting: Targeting | null, playerId: PlayerId): "ciblable" | "choisi" | "exclu" | null {
+  const spec = targeting?.specs[targeting.index];
+  if (!targeting || !spec) return null;
+  const deja = (t: { kind: string; id: string }) => t.kind === "player" && t.id === playerId;
+  const choisi = targeting.chosen.some(deja);
+  // 115.3 : pas deux fois le même joueur pour un même mot « target » ; 700.2 (Balor) : un joueur différent par mode.
+  const pris = (spec.distinct && choisiesPourMot(targeting.specs, targeting.index, targeting.chosen).some(deja)) || (spec.differentPlayers && choisi);
+  if (spec.player && !pris && isLegalTarget(stateFromView(view), spec, { kind: "player", id: playerId }, view.viewerId, targeting.sourceId)) return "ciblable";
+  return choisi ? "choisi" : "exclu";
+}
+
+/**
  * Carte que le moteur refuse maintenant pour une raison de timing : l'action nue, pour lire aussitôt son refus, au lieu
  * de demander d'abord un type de créature ou des cibles pour rien. `null` si la carte peut se jouer autrement (autre
  * face, lancer « comme si elle avait le flash »).

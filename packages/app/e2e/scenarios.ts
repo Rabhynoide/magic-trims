@@ -469,6 +469,19 @@ export function cartesRevelees(): Scenario {
   return { game, ids };
 }
 
+/** Un sort « n'importe quelle cible » à quatre : Bruno (p2) a la défense talismanique, on ne peut pas le cibler. */
+export function cibleJoueurs(): Scenario {
+  let g = base(4);
+  let creature: string;
+  let sienne: string;
+  ({ g } = enJeu(g, "p2", oracle("Ligne ley du caveau", "Enchantment", "{2}{W}{W}", "You have hexproof.", { manaValue: 4, colors: ["W"] })));
+  ({ g, id: creature } = enJeu(g, "p3", CARTES.ours));
+  ({ g, id: sienne } = enJeu(g, "p1", CARTES.oiseau));
+  const sort = enMain(g, "p1", oracle("Éclair du caveau", "Instant", "{R}", "Éclair du caveau deals 3 damage to any target.", { manaValue: 1, colors: ["R"] }));
+  g = mana(g, "p1", "R");
+  return { game: g, ids: { sort, creature, sienne } };
+}
+
 /** Balor attaque à trois joueurs : la capacité attend ses modes, un joueur différent par mode. */
 export function modesJoueursDifferents(): Scenario {
   let g = base(3);
