@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : sur une table chargée, les étiquettes d'Auras et d'Équipements ne couvrent plus la carte voisine (PR 1162).
+- Lien de vie et contact mortel : les blessures infligées par une capacité ou un sort font maintenant gagner les points de vie et détruisent la créature touchée, même si la source a quitté le champ de bataille entre-temps. (PR 1161)
 - **105 cartes Commander de plus gérées (26 755 → 26 860)**, surtout des Auras : Spreading Seas, Song of the Dryads, les Zendikon, Pentarch Ward, Regeneration, Phantom Wings, Curse of Death's Hold, Reality Acid, mais aussi Ellivere, Kestia, Calix, Killian et Lavaspur Boots. (PR 1160)
 - Une Aura dont l'effet dit « Attach this Aura to target creature » ne s'attache plus à une créature qu'elle ne peut pas enchanter. (PR 1160)
 - Correctif : pendant un vote, les autres joueurs voient qui vote et le décompte (PR 1158).
