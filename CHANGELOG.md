@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Capacités de mana inhabituelles** : 130 cartes de plus sont gérées (26 753 au total) : mana réservé à certains sorts ou capacités (Jeweled Lotus, Helga, Boommobile), mana donné à un autre joueur (Victory Chimes, Yurlok), mana remplacé ou ajouté quand un terrain est engagé (Contamination, Caged Sun, Vernal Bloom), « mana de n'importe quelle couleur » (Chromatic Orrery, Vizier of the Menagerie), jetons Planète. Moteur 298 (PR 1149).
+- **Correctifs** : une garde (« ward ») donnée à une créature en même temps qu'une capacité entre guillemets n'est plus oubliée (PR 1149).
 - Les choix en partie s'affichent en bas à droite, avec leurs boutons : plus de bandeau en haut de l'écran, plus de bouton dans les fenêtres de cartes (PR 1148)
 - Règles : en duel, le premier mulligan coûte une carte (il reste gratuit à trois joueurs et plus) ; sans attaquant, le combat passe directement à sa fin ; « hexproof from » une couleur ou un type ne protège plus que contre elle (+9 cartes gérées, 26 623 en Commander, dont Knight of Grace et Nevinyrral) ; le journal n'écrit plus « meurt » pour une créature exilée à la place (PR 1147)
 - Ninjutsu : l'attaquant non bloqué à renvoyer en main se choisit de nouveau sur la table. Planechase : le dé planaire se lance pendant sa phase principale, en payant dès la deuxième fois, et le bouton « Transplaner » disparaît (PR 1147)
