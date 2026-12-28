@@ -45,10 +45,10 @@ export function Card(props: {
   const keywords = props.vignette ? (card.keywords ?? []) : [];
   // Sur une vignette, un mot-clé gagné est montré par son icône : pas de second badge écrit.
   const effects = (card.hidden ? [] : (card.effects ?? [])).filter((e) => !(e.kind === "gain" && e.keyword && keywords.some((k) => k.id === keywordBadgeId(e.keyword!))));
-  const { targeting, boardPick } = useUi();
+  const { targeting, boardPick, manaSel } = useUi();
   // Choix de permanents sur la table : la carte devient cliquable sans que chaque endroit qui l'affiche s'en occupe.
   const pickable = Boolean(id && boardPick?.ids.includes(id));
-  const selected = pickable ? boardPick!.picked.includes(id!) : props.selected;
+  const selected = pickable ? boardPick!.picked.includes(id!) : props.selected || (!!id && manaSel.includes(id));
   const onSelect = pickable ? () => ui.togglePick(id!) : props.onSelect;
   const stackTargeted = Boolean(id && stackTargets.cards.has(id));
   // Contour lumineux : le moteur accepterait de jouer ou d'activer cette carte maintenant (jamais pendant un choix de cibles ou de cartes).

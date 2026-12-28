@@ -551,7 +551,7 @@ button.puce:hover {
 }
 .colonne-droite {
   flex: none;
-  width: clamp(220px, 15vw, 290px);
+  width: clamp(250px, 17vw, 320px);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -559,7 +559,8 @@ button.puce:hover {
 }
 .colonne-haut {
   flex: 1 1 0;
-  min-height: 0;
+  min-height: 34px;
+  container-type: size;
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
@@ -616,26 +617,6 @@ button.puce:hover {
 }
 .colonne-haut .center-stack-effect,
 .colonne-haut .center-stack-caption {
-  max-width: 100%;
-}
-.colonne-haut .choice-dock {
-  flex: none;
-  width: 100%;
-  max-height: none;
-  overflow: visible;
-}
-/* La question garde son texte ; ses boutons Oui / Non sont les gros boutons du bas de la colonne. */
-.colonne-haut [data-repris] {
-  display: none;
-}
-.colonne-haut .targeting-banner,
-.colonne-haut .combat-panel {
-  flex: none;
-  flex-direction: column;
-  align-items: stretch;
-  text-align: left;
-}
-.colonne-haut .combat-panel select {
   max-width: 100%;
 }
 .toolbar {
@@ -960,8 +941,7 @@ button.puce:hover {
     0 0 0 3px var(--or),
     0 0 22px 5px rgb(240 192 90 / 0.55);
 }
-.board-mine:has(.choice-dock:not(:empty)) .eventail .card.playable,
-.board-mine:has(.combat-panel) .eventail .card.playable {
+.board-mine:has(.dock-question:not(.calme)) .eventail .card.playable {
   box-shadow: 0 8px 22px rgb(0 0 0 / 0.6);
 }
 
@@ -994,4 +974,292 @@ button.puce:hover {
 }
 .table .player-area.compact .battlefield > :last-child {
   margin-top: auto;
+}
+
+/* ---- Les choix en bas à droite : le cadre de la question, au-dessus des boutons ---- */
+.dock-questions {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.dock-questions:empty {
+  display: none;
+}
+.dock-question {
+  flex: 0 1 auto;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: #101b20;
+  box-shadow: inset 0 0 0 2px var(--or);
+  padding: 8px 10px;
+  gap: 6px;
+}
+.dock-question.calme {
+  min-height: 0;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px #56696e;
+}
+.dock-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font: 600 19px/1.1 Grenze, Georgia, serif;
+}
+.dock-titre img {
+  flex: none;
+  width: 56px;
+  height: 42px;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+.dock-titre strong {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.dock-corps {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+  /* Ombre en bas tant qu'il reste du texte à faire défiler. */
+  background:
+    linear-gradient(transparent, #101b20 70%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 100%, rgb(240 192 90 / 0.5), transparent) center bottom / 100% 10px no-repeat scroll;
+}
+.dock-corps > * {
+  flex: none;
+  margin: 0;
+}
+.dock-corps button:not(:disabled) {
+  cursor: pointer;
+}
+.dock-option {
+  text-align: left;
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 9px;
+  background: #1a282d;
+}
+.dock-option[aria-checked="true"],
+.dock-option[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--or);
+  background: #2c4149;
+}
+.dock-pastilles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.dock-pastilles button.pris {
+  box-shadow: inset 0 0 0 2px var(--or);
+}
+.dock-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dock-compteur {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+}
+.dock-compteur button,
+.dock-saisie > button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+}
+.dock-compteur strong {
+  min-width: 1.4em;
+  text-align: center;
+}
+.dock-saisie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.dock-saisie input {
+  flex: 1 1 80px;
+  min-width: 0;
+}
+.dock-saisie select {
+  width: 100%;
+}
+.dock-sous-titre {
+  color: #93a4a7;
+  font-size: 13px;
+}
+.dock-corps .modes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dock-corps .mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: #1a282d;
+}
+.dock-corps .mode-option:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--or);
+}
+.mode-compte {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+.dock-corps .trigger-order-list {
+  margin: 0;
+  padding: 0;
+}
+.dock-corps .trigger-order-item {
+  gap: 6px;
+  padding: 6px;
+}
+.trigger-order-fleches {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.dock-corps .opening-hands-players {
+  margin: 0;
+  padding-left: 16px;
+}
+.pied-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pied-question:empty {
+  display: none;
+}
+.touches .key-button.secondaire {
+  justify-content: center;
+  text-align: center;
+}
+.gros-boutons .choix-partage {
+  min-width: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--creme);
+  color: #0f191d;
+  box-shadow: inset 0 -6px 0 #a9b8ba;
+  font: 700 clamp(15px, 2.4vh, 22px)/1.05 Grenze, Georgia, serif;
+  overflow: hidden;
+  cursor: pointer;
+}
+.gros-boutons .choix-partage .mana {
+  width: 30px;
+  height: 30px;
+}
+.gros-consigne {
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+  border: 2px dashed var(--or);
+  border-radius: 10px;
+  color: var(--or);
+  text-align: center;
+  font: 600 clamp(15px, 2.4vh, 22px)/1.1 Grenze, Georgia, serif;
+}
+
+/* Fenêtre de cartes : au centre, sans bouton ; elle s'arrête avant la colonne de droite. */
+.fenetre-choix {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.6);
+}
+.fenetre-cartes {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 100%);
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+}
+.fenetre-cartes h2 {
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.fenetre-corps {
+  padding: 16px;
+  overflow: auto;
+}
+.tas-cote-a-cote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.tas-cote-a-cote .choice-pile {
+  flex: 1 1 260px;
+}
+/* La pile se réduit à une ligne quand la question prend la place. */
+.pile-ligne {
+  display: none;
+}
+@container (max-height: 190px) {
+  .colonne-haut .center-stack-box {
+    display: none;
+  }
+  .colonne-haut .pile-ligne {
+    display: block;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #101b20;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* Attaque : la cible choisie en rouge, avec le nombre d'attaquants qui la visent. */
+.dock-corps .attack-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 7px;
+  background: #1a282d;
+}
+.dock-corps .attack-target.active {
+  box-shadow: inset 0 0 0 2px var(--rouge);
+  font-weight: 700;
+}
+.attack-target-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--rouge);
+  color: #1d0403;
+  font-size: 12px;
+  font-weight: 800;
 }

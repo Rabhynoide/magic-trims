@@ -293,7 +293,7 @@ async function tableEnLigne(noms: string[], regler: (hote: GameClient) => void =
     }
     await expect.poll(() => hote.lobby?.players.every((p) => p.isHost || p.ready)).toBe(true);
     hote.start();
-    await page.getByRole("button", { name: /^Garder/ }).click();
+    await page.getByRole("button", { name: /Garder \(/ }).click();
     for (const j of Object.values(joueurs)) await j.act({ type: "keepHand" });
     return { page, joueurs, asseoir, fermer };
   } catch (e) {

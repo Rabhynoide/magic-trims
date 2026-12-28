@@ -16,6 +16,7 @@ import { act, hasPriority, sameSide } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
 import { useUi } from "../../ui-store";
+import { dock, KeyButton, useQuestionActive, type Raccourci } from "./dock";
 import { CoinFlip, DieRoll, PlanarDieRoll } from "../../components/DieRoll";
 
 /** Événements publics du journal (pile ou face, dé, vote) : mis en file pour que chaque jet soit montré, l'un après l'autre. */
@@ -185,7 +186,7 @@ export function TurnBand(props: {
 }
 
 /** Clic sur le premier bouton actif portant ce raccourci (les questions et fenêtres de choix les posent). */
-function clickShortcut(kind: "ok" | "oui" | "non"): boolean {
+function clickShortcut(kind: Raccourci): boolean {
   const button = document.querySelector<HTMLButtonElement>(`[data-raccourci="${kind}"]:not(:disabled)`);
   if (!button) return false;
   button.click();
@@ -199,58 +200,6 @@ const fenetreOuverte = (): boolean => document.querySelector(".modal-backdrop") 
 function digitOf(e: KeyboardEvent): string | null {
   const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   return m ? m[1]! : null;
-}
-
-/**
- * Bouton d'une question ou d'un combat affiché dans la colonne de droite (`selecteur`) : son libellé, repris par les
- * gros boutons du bas. Le bouton d'origine est marqué (`data-repris`) et masqué : un seul endroit où cliquer.
- */
-function useRepris(selecteur: string): string | null {
-  const [label, setLabel] = useState<string | null>(null);
-  useEffect(() => {
-    let frame = 0;
-    let repris: Element | null = null;
-    const check = () => {
-      frame = 0;
-      const button = document.querySelector<HTMLButtonElement>(`${selecteur}:not(:disabled)`);
-      if (repris !== button) repris?.removeAttribute("data-repris");
-      if (button && !button.hasAttribute("data-repris")) button.setAttribute("data-repris", "");
-      repris = button;
-      setLabel(button ? (button.textContent ?? "").trim() : null);
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(check);
-    };
-    check();
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["disabled", "data-raccourci"] });
-    return () => {
-      observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-      repris?.removeAttribute("data-repris");
-    };
-  }, [selecteur]);
-  return label;
-}
-
-/**
- * Bouton à raccourci de la colonne de droite. Place et taille fixes (table.css) : un libellé qui change
- * (touche 1) ne déplace pas les autres boutons.
- */
-function KeyButton(props: { touche: string; label: string; title: string; primary?: boolean; disabled?: boolean; onClick?: () => void; testid: string; detail?: string }) {
-  return (
-    <button
-      className={`key-button touche-${props.touche} ${props.primary ? "primary" : ""}`}
-      disabled={props.disabled}
-      title={`${props.label} : ${props.title}`}
-      onClick={props.onClick}
-      data-testid={props.testid}
-    >
-      <kbd>{props.touche}</kbd>
-      <span className="key-button-label">{props.label}</span>
-      {props.detail && <small className="key-button-detail">{props.detail}</small>}
-    </button>
-  );
 }
 
 export function Toolbar(props: { view: GameView; isActive: boolean }) {
@@ -304,14 +253,12 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
       : "Tu ne réponds pas : le tour peut avancer (1 ou Entrée)"
     : "Passe à l'étape suivante, ou valide la fenêtre de choix ouverte (1 ou Entrée)";
-  const oui = useRepris('.choice-dock [data-raccourci="oui"]');
-  const non = useRepris('.choice-dock [data-raccourci="non"]');
-  // Attaque ou blocages préparés : le gros bouton les déclare (touche 1).
-  const combat = useRepris('.colonne-haut .combat-panel:not(.damage-split) [data-raccourci="ok"]');
   const detail = view.priority && myPriority && !bloquant && view.stack.length > 0 ? "la pile se résout si tous passent" : undefined;
+  // Une question tient les boutons du bas : ceux de la priorité s'effacent, et leurs touches ne font rien.
+  const question = useQuestionActive();
 
-  // 1 ou Entrée : valider la fenêtre de choix ouverte, sinon passer la priorité / l'étape suivante.
-  // 3 / 4 : Oui / Non à la première question en attente.
+  // 1 ou Entrée : valider la question en attente, sinon passer la priorité / l'étape suivante.
+  // 3 / 4 : Oui / Non à la question. 5 : annuler la question, sinon le passage automatique.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -321,23 +268,26 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       if (e.key === "Enter" || digit === "1") {
         if (e.key === "Enter" && target?.closest("button")) return;
         e.preventDefault();
-        // Une fenêtre ouverte (paiement, cimetière…) couvre la table : la touche ne joue rien derrière elle.
-        if (!clickShortcut("ok") && !fenetreOuverte()) advance?.();
+        // Une question ou une fenêtre ouverte : la touche ne joue rien derrière elle.
+        if (!clickShortcut("ok") && !question && !fenetreOuverte()) advance?.();
       } else if (digit === "3") {
         if (clickShortcut("oui")) e.preventDefault();
       } else if (digit === "4") {
         if (clickShortcut("non")) e.preventDefault();
-      } else if (canAuto && !fenetreOuverte() && (digit === "2" || digit === "6" || digit === "0")) {
+      } else if (canAuto && !question && !fenetreOuverte() && (digit === "2" || digit === "6" || digit === "0")) {
         e.preventDefault();
         setAuto(digit === "2" ? "response" : digit === "6" ? "turn" : "endStep");
-      } else if (digit === "5" && auto) {
-        e.preventDefault();
-        setAuto(null);
+      } else if (digit === "5") {
+        if (clickShortcut("annuler")) e.preventDefault();
+        else if (auto) {
+          e.preventDefault();
+          setAuto(null);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, aDefausser, canAuto, auto]);
+  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, aDefausser, canAuto, auto, question]);
 
   if (view.outcome.winners) {
     return (
@@ -351,19 +301,21 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
 
   return (
     <div className="toolbar">
-      <div className="touches">
-        <KeyButton touche="2" label="Jusqu'à une réponse" title="Passe la priorité tant que personne n'ajoute rien à la pile (2)" disabled={!canAuto} onClick={() => setAuto("response")} testid="touche-2" />
-        <KeyButton
-          touche="6"
-          label="Passer le tour"
-          title={props.isActive ? "Finis ton tour (6)" : "Passe jusqu'au tour suivant en ignorant tes arrêts ; s'arrête si on te vise (6)"}
-          disabled={!canAuto}
-          onClick={() => setAuto("turn")}
-          testid="touche-6"
-        />
-        <KeyButton touche="0" label="Céder jusqu'à la fin" title="Passe jusqu'à l'étape de fin du tour, où tu t'arrêtes (0)" disabled={!canAuto} onClick={() => setAuto("endStep")} testid="touche-0" />
-        <KeyButton touche="5" label="Tout annuler" title="Annule le passage automatique en cours (5)" disabled={!auto} onClick={() => setAuto(null)} testid="touche-5" />
-      </div>
+      {!question && (
+        <div className="touches">
+          <KeyButton touche="2" label="Jusqu'à une réponse" title="Passe la priorité tant que personne n'ajoute rien à la pile (2)" disabled={!canAuto} onClick={() => setAuto("response")} testid="touche-2" />
+          <KeyButton
+            touche="6"
+            label="Passer le tour"
+            title={props.isActive ? "Finis ton tour (6)" : "Passe jusqu'au tour suivant en ignorant tes arrêts ; s'arrête si on te vise (6)"}
+            disabled={!canAuto}
+            onClick={() => setAuto("turn")}
+            testid="touche-6"
+          />
+          <KeyButton touche="0" label="Céder jusqu'à la fin" title="Passe jusqu'à l'étape de fin du tour, où tu t'arrêtes (0)" disabled={!canAuto} onClick={() => setAuto("endStep")} testid="touche-0" />
+          <KeyButton touche="5" label={auto ? "Arrêter" : "Tout annuler"} title="Annule le passage automatique en cours (5)" disabled={!auto} onClick={() => setAuto(null)} testid="touche-5" />
+        </div>
+      )}
       {view.settings.planechase && (
         <div className="touches">
           <button
@@ -381,23 +333,11 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
           Machinations {me.zones.schemes.length}
         </span>
       )}
-      {!choosing && (oui !== null || non !== null) ? (
-        <div className="gros-boutons oui-non">
-          <KeyButton touche="3" primary label={oui ?? "Oui"} title="Répond à la question en attente (3)" disabled={oui === null} onClick={() => clickShortcut("oui")} testid="touche-3" />
-          <KeyButton touche="4" label={non ?? "Non"} title="Répond à la question en attente (4)" disabled={non === null} onClick={() => clickShortcut("non")} testid="touche-4" />
-        </div>
-      ) : (
+      {/* Les réponses de la question en cours prennent ici la place du gros bouton. */}
+      <div className="pied-question" ref={dock.pied} />
+      {!question && (
         <div className="gros-boutons">
-          <KeyButton
-            touche="1"
-            primary
-            label={combat ?? okLabel}
-            title={combat ? "Déclare les créatures choisies (1 ou Entrée)" : okTitle}
-            {...(detail && !combat ? { detail } : {})}
-            disabled={!combat && !advance}
-            onClick={() => (combat ? void clickShortcut("ok") : advance?.())}
-            testid="touche-1"
-          />
+          <KeyButton touche="1" primary label={okLabel} title={okTitle} {...(detail ? { detail } : {})} disabled={!advance} onClick={() => advance?.()} testid="touche-1" />
         </div>
       )}
     </div>

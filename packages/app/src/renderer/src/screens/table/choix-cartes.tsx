@@ -3,13 +3,15 @@ import { useEffect, useState } from "react";
 import { dungeonRooms, counterLabel, apresSaut, choisiesPourMot, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { Modal } from "../../components/Modal";
-import { abilitySourceName } from "../../cards";
+import { Fenetre, Question, RANG, useVoirTable } from "./dock";
+import { ListeOrdre } from "./panneaux";
+import { abilitySourceName, cardName } from "../../cards";
 import { ui, useUi } from "../../ui-store";
 import { act, canTargetCard, visibleCards } from "./utils";
 
 /**
  * Fenêtre de choix commune : des cartes cachées ou hors de la table
- * (bibliothèque, main révélée, cimetière) ; on clique pour choisir, puis on valide.
+ * (bibliothèque, main révélée, cimetière) ; on clique pour choisir, puis on valide en bas à droite.
  */
 function CardPicker(props: {
   view: GameView;
@@ -31,47 +33,51 @@ function CardPicker(props: {
   const [picked, setPicked] = useState<string[]>([]);
   const key = [...options.map((c) => c.instanceId), ...(props.players ?? []).map((p) => p.id)].join(",");
   useEffect(() => setPicked([]), [key]);
+  const voir = useVoirTable(key);
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : max === 1 ? [id] : p.length < max ? [...p, id] : p));
   const ok = picked.length >= min && picked.length <= max;
   return (
-    <Modal title={props.title} onClose={props.onCancel ?? (() => {})} wide peek>
-      {props.sourceCard ? (
-        <div className="choice-source">
-          <Card view={view} card={props.sourceCard} size="small" />
-          <p className="hint">{props.hint}</p>
+    <>
+      <Fenetre titre={props.title} cachee={voir.cachee} onClose={props.onCancel}>
+        <div className="zone-grid">
+          {options.map((c) => (
+            <Card key={c.instanceId} view={view} card={c} size="medium" selected={picked.includes(c.instanceId)} onSelect={() => toggle(c.instanceId)} />
+          ))}
+          {(props.shown ?? [])
+            .filter((c) => !options.some((o) => o.instanceId === c.instanceId))
+            .map((c) => (
+              <div key={c.instanceId} style={{ opacity: 0.5 }}>
+                <Card view={view} card={c} size="medium" />
+              </div>
+            ))}
         </div>
-      ) : (
-        <p className="hint">{props.hint}</p>
-      )}
-      <div className="zone-grid">
-        {options.map((c) => (
-          <Card key={c.instanceId} view={view} card={c} size="medium" selected={picked.includes(c.instanceId)} onSelect={() => toggle(c.instanceId)} />
+      </Fenetre>
+      <Question
+        titre={props.title}
+        view={view}
+        carte={props.sourceCard}
+        testid="choix-cartes"
+        pied={{
+          rang: RANG.invite,
+          ok: {
+            label: max === 0 ? "Continuer" : picked.length === 0 && min === 0 ? "Ne rien prendre" : "Valider",
+            detail: max > 1 ? `${picked.length} sur ${max}` : undefined,
+            disabled: !ok,
+            onClick: () => props.onConfirm(picked),
+          },
+          secondaire: voir.bouton,
+          ...(props.onCancel ? { annuler: { label: "Annuler", onClick: props.onCancel } } : {}),
+        }}
+      >
+        <p>{props.hint}</p>
+        {(props.players ?? []).map((p) => (
+          <button key={p.id} className="dock-option" aria-pressed={picked.includes(p.id)} onClick={() => toggle(p.id)}>
+            {p.label}
+          </button>
         ))}
-        {(props.shown ?? [])
-          .filter((c) => !options.some((o) => o.instanceId === c.instanceId))
-          .map((c) => (
-            <div key={c.instanceId} style={{ opacity: 0.5 }}>
-              <Card view={view} card={c} size="medium" />
-            </div>
-          ))}
-      </div>
-      {(props.players ?? []).length > 0 && (
-        <div className="row">
-          {props.players!.map((p) => (
-            <button key={p.id} className={picked.includes(p.id) ? "primary" : ""} onClick={() => toggle(p.id)}>
-              {p.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="row">
-        <button className="primary" disabled={!ok} onClick={() => props.onConfirm(picked)}>
-          {max === 0 ? "Continuer" : picked.length === 0 && min === 0 ? "Ne rien prendre" : max > 1 ? `Valider (${picked.length}/${max})` : "Valider"}
-        </button>
-        {props.onCancel && <button onClick={props.onCancel}>Annuler</button>}
-      </div>
-    </Modal>
+      </Question>
+    </>
   );
 }
 
@@ -85,26 +91,29 @@ export function CardChoicePanel(props: { view: GameView }) {
   const chooser = choice.playerId ?? waiting.controllerId;
   if (chooser !== view.viewerId) {
     return (
-      <div className="targeting-banner" role="status">
-        <span>
+      <Question calme titre={`${view.players[chooser]?.name} choisit`}>
+        <p>
           {view.players[chooser]?.name} choisit une carte pour <strong>{name}</strong>.
-        </span>
-      </div>
+        </p>
+      </Question>
     );
   }
   // Oui / non : choisir l'unique option répond « oui » (Ad Nauseam : l'option est le sort lui-même, « répéter ? » ; explorer, affrontement : la carte révélée).
   if (choice.confirm) {
     const repeat = choice.options[0] === waiting.instanceId;
     return (
-      <Modal title={name} onClose={() => {}} peek>
-        <p className="hint">{choice.label}</p>
-        <div className="row">
-          <button className="primary" onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: choice.options.slice(0, 1) })}>
-            {repeat ? "Répéter" : "Oui"}
-          </button>
-          <button onClick={() => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [] })}>{repeat ? "Arrêter" : "Non"}</button>
-        </div>
-      </Modal>
+      <Question
+        titre={name}
+        view={view}
+        carte={waiting}
+        pied={{
+          rang: RANG.choix,
+          oui: { label: repeat ? "Répéter" : "Oui", onClick: () => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: choice.options.slice(0, 1) }) },
+          non: { label: repeat ? "Arrêter" : "Non", onClick: () => void act({ type: "chooseCards", cardId: waiting.instanceId!, cardIds: [] }) },
+        }}
+      >
+        <p>{choice.label}</p>
+      </Question>
     );
   }
   const cards = visibleCards(view);
@@ -168,15 +177,18 @@ function BoardChoice(props: { view: GameView; title: string; hint: string; optio
   const picked = boardPick?.picked ?? [];
   const ok = picked.length >= min && picked.length <= max;
   return (
-    <div className="targeting-banner" role="status">
-      <span>
-        <strong>{props.title}</strong> : {props.hint}. Clique sur les cartes entourées ({picked.length}/{min === max ? max : `${min}–${max}`}).
-      </span>
-      <button className="primary" data-raccourci="ok" disabled={!ok} onClick={() => props.onConfirm(picked)}>
-        Valider
-      </button>
-      <button onClick={() => setAsList(true)}>Voir la liste</button>
-    </div>
+    <Question
+      titre={props.title}
+      view={view}
+      carte={props.source}
+      pied={{
+        rang: RANG.choix,
+        ok: { label: "Valider", detail: `${picked.length} sur ${min === max ? max : `${min}–${max}`}`, disabled: !ok, onClick: () => props.onConfirm(picked) },
+        secondaire: { label: "Voir la liste", onClick: () => setAsList(true) },
+      }}
+    >
+      <p>{props.hint}. Clique sur les cartes entourées.</p>
+    </Question>
   );
 }
 
@@ -185,44 +197,28 @@ function OrderChoice(props: { view: GameView; title: string; hint: string; cards
   const { view, cards } = props;
   const [order, setOrder] = useState<string[]>(() => cards.map((c) => c.instanceId!));
   const byId = new Map(cards.map((c) => [c.instanceId!, c]));
-  const shift = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= order.length) return;
-    const next = [...order];
-    [next[i], next[j]] = [next[j]!, next[i]!];
-    setOrder(next);
-  };
+  const voir = useVoirTable(order.length.toString());
   return (
-    <Modal title={props.title} onClose={() => {}} wide peek>
-      <div className="choice-source">
-        <Card view={view} card={props.source} size="small" />
-        <p className="hint">{props.hint}.</p>
-      </div>
-      <div className="zone-grid">
-        {order.map((id, i) => {
-          const card = byId.get(id);
-          if (!card) return null;
-          return (
-            <div key={id} className="scry-card">
-              <Card view={view} card={card} size="medium" />
-              <div className="scry-buttons">
-                <button onClick={() => shift(i, -1)} disabled={i === 0} aria-label="Plus haut">
-                  ◀
-                </button>
-                <button onClick={() => shift(i, 1)} disabled={i === order.length - 1} aria-label="Plus bas">
-                  ▶
-                </button>
+    <>
+      <Fenetre titre={props.title} cachee={voir.cachee}>
+        <div className="zone-grid">
+          {order.map((id, i) => {
+            const card = byId.get(id);
+            if (!card) return null;
+            return (
+              <div key={id} className="scry-card">
+                <Card view={view} card={card} size="medium" />
+                <small>{i + 1}</small>
               </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="row">
-        <button className="primary" onClick={() => props.onConfirm(order)}>
-          Valider l'ordre
-        </button>
-      </div>
-    </Modal>
+            );
+          })}
+        </div>
+      </Fenetre>
+      <Question titre={props.title} view={view} carte={props.source} pied={{ rang: RANG.choix, ok: { label: "Valider l'ordre", onClick: () => props.onConfirm(order) }, secondaire: voir.bouton }}>
+        <p>{props.hint}.</p>
+        <ListeOrdre ids={order} onChange={setOrder} nom={(id) => (byId.get(id) ? cardName(view, byId.get(id)!) : "?")} />
+      </Question>
+    </>
   );
 }
 
@@ -232,62 +228,72 @@ function PilesSplitChoice(props: { view: GameView; title: string; hint: string; 
   const [second, setSecond] = useState<string[]>([]);
   const pile = (n: 1 | 2) => cards.filter((c) => second.includes(c.instanceId!) === (n === 2));
   const move = (id: string) => setSecond((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const voir = useVoirTable(cards.length.toString());
   return (
-    <Modal title={props.title} onClose={() => {}} wide peek>
-      <div className="choice-source">
-        <Card view={view} card={props.source} size="small" />
-        <p className="hint">{props.hint}. Clique une carte pour la passer dans l'autre tas.</p>
-      </div>
-      <div className="piles">
-        {([1, 2] as const).map((n) => (
-          <div key={n} className="choice-pile">
-            <h4>
-              Tas {n} ({pile(n).length})
-            </h4>
-            <div className="zone-grid">
-              {pile(n).map((c) => (
-                <Card key={c.instanceId} view={view} card={c} size="medium" onSelect={() => move(c.instanceId!)} />
-              ))}
+    <>
+      <Fenetre titre={props.title} cachee={voir.cachee}>
+        <div className="piles">
+          {([1, 2] as const).map((n) => (
+            <div key={n} className="choice-pile">
+              <h4>
+                Tas {n} ({pile(n).length})
+              </h4>
+              <div className="zone-grid">
+                {pile(n).map((c) => (
+                  <Card key={c.instanceId} view={view} card={c} size="medium" onSelect={() => move(c.instanceId!)} />
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-      <div className="row">
-        <button className="primary" onClick={() => props.onConfirm(pile(1).map((c) => c.instanceId!))}>
-          Valider le partage
-        </button>
-      </div>
-    </Modal>
+          ))}
+        </div>
+      </Fenetre>
+      <Question
+        titre={props.title}
+        view={view}
+        carte={props.source}
+        pied={{ rang: RANG.choix, ok: { label: "Valider le partage", detail: `${pile(1).length} et ${pile(2).length}`, onClick: () => props.onConfirm(pile(1).map((c) => c.instanceId!)) }, secondaire: voir.bouton }}
+      >
+        <p>{props.hint}. Clique une carte pour la passer dans l'autre tas.</p>
+      </Question>
+    </>
   );
 }
 
 /** Choix d'un des deux tas : les cartes de chaque tas sont visibles, un clic sur le tas répond. */
 function PilesPickChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; cards: Map<string, VisibleCardView>; source: VisibleCardView; onPick: (index: number) => void }) {
   const { view } = props;
+  const piles = props.choice.piles ?? [];
+  const voir = useVoirTable(piles.map((p) => p.join(",")).join("|"));
   return (
-    <Modal title={props.title} onClose={() => {}} wide peek>
-      <div className="choice-source">
-        <Card view={view} card={props.source} size="small" />
-        <p className="hint">{props.hint}. Clique sur le tas voulu.</p>
-      </div>
-      <div className="piles">
-        {(props.choice.piles ?? []).map((ids, i) => (
-          <button key={i} className="choice-pile pick" onClick={() => props.onPick(i)}>
-            <h4>
-              Tas {i + 1} ({ids.length})
-            </h4>
-            <div className="zone-grid">
-              {ids
-                .map((id) => props.cards.get(id))
-                .filter((c): c is VisibleCardView => Boolean(c))
-                .map((c) => (
-                  <Card key={c.instanceId} view={view} card={c} size="medium" />
-                ))}
+    <>
+      <Fenetre titre={props.title} cachee={voir.cachee}>
+        <div className="piles">
+          {piles.map((ids, i) => (
+            <div key={i} className="choice-pile">
+              <h4>
+                Tas {i + 1} ({ids.length})
+              </h4>
+              <div className="zone-grid">
+                {ids
+                  .map((id) => props.cards.get(id))
+                  .filter((c): c is VisibleCardView => Boolean(c))
+                  .map((c) => (
+                    <Card key={c.instanceId} view={view} card={c} size="medium" />
+                  ))}
+              </div>
             </div>
-          </button>
-        ))}
-      </div>
-    </Modal>
+          ))}
+        </div>
+      </Fenetre>
+      <Question
+        titre={props.title}
+        view={view}
+        carte={props.source}
+        pied={{ rang: RANG.choix, partage: piles.map((ids, i) => ({ label: `Tas ${i + 1} (${ids.length})`, onClick: () => props.onPick(i) })), secondaire: voir.bouton }}
+      >
+        <p>{props.hint}. Quel tas ?</p>
+      </Question>
+    </>
   );
 }
 
@@ -345,31 +351,37 @@ function VentureChoice(props: { view: GameView; title: string; hint: string; cho
   const word = (id: string) => id.slice("choix:".length);
   const current = props.view.players[props.playerId]?.dungeon;
   const [picked, setPicked] = useState<string | null>(null);
+  const voir = useVoirTable(choice.options.join(","));
   const rooms = Boolean(current) && choice.options.every((o) => dungeonRooms(current!.name).some((r) => r.name === word(o)));
   return (
-    <Modal title={props.title} onClose={() => {}} wide peek>
-      <div className="choice-source">
-        <Card view={props.view} card={props.source} size="small" />
-        <p className="hint">{props.hint}</p>
-      </div>
-      {rooms ? (
-        <DungeonMap name={current!.name} here={current!.room} selectable={choice.options.map(word)} selected={picked} onSelect={setPicked} />
-      ) : (
-        <div className="piles">
-          {choice.options.map((o) => (
-            <button key={o} className={`pile pick ${picked === word(o) ? "on" : ""}`} onClick={() => setPicked(word(o))}>
-              <h4>{word(o)}</h4>
-              <DungeonMap name={word(o)} />
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="row">
-        <button className="primary" disabled={!picked} onClick={() => picked && props.onPick(`choix:${picked}`)}>
-          {picked ? `S'aventurer : ${picked}` : "Choisis une option"}
-        </button>
-      </div>
-    </Modal>
+    <>
+      <Fenetre titre={props.title} cachee={voir.cachee}>
+        {rooms ? (
+          <DungeonMap name={current!.name} here={current!.room} selectable={choice.options.map(word)} selected={picked} onSelect={setPicked} />
+        ) : (
+          <div className="piles">
+            {choice.options.map((o) => (
+              <button key={o} className={`pile pick ${picked === word(o) ? "on" : ""}`} onClick={() => setPicked(word(o))}>
+                <h4>{word(o)}</h4>
+                <DungeonMap name={word(o)} />
+              </button>
+            ))}
+          </div>
+        )}
+      </Fenetre>
+      <Question
+        titre={props.title}
+        view={props.view}
+        carte={props.source}
+        pied={{
+          rang: RANG.choix,
+          ok: { label: "S'aventurer", detail: picked ?? "choisis une option", disabled: !picked, onClick: () => picked && props.onPick(`choix:${picked}`) },
+          secondaire: voir.bouton,
+        }}
+      >
+        <p>{props.hint}</p>
+      </Question>
+    </>
   );
 }
 
@@ -378,19 +390,38 @@ function VoteChoice(props: { view: GameView; title: string; hint: string; choice
   const { view, choice } = props;
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [choice.index]);
+  const voir = useVoirTable(String(choice.index));
   const votes = choice.votes ?? [];
   const cards = visibleCards(view);
   const mots = choice.options.filter((o) => o.startsWith("choix:"));
   const objets = choice.options.map((o) => cards.get(o)).filter((c): c is VisibleCardView => Boolean(c));
   const word = (id: string) => id.slice("choix:".length);
   const pour = (option: string) => votes.filter((v) => v.option === option);
+  const contenu = (
+    <>
+      <p>{props.hint}</p>
+      {mots.length > 0 && (
+        <div className="vote-tally">
+          {mots.map((o) => (
+            <div key={o}>
+              <strong>{pour(word(o)).length}</strong> {word(o)}
+              <small> {pour(word(o)).map((v) => v.name).join(", ")}</small>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+  if (objets.length === 0) {
+    return (
+      <Question titre={props.title} view={view} carte={props.source} pied={{ rang: RANG.choix, partage: mots.map((o) => ({ label: `Voter « ${word(o)} »`, onClick: () => props.onVote(o) })) }}>
+        {contenu}
+      </Question>
+    );
+  }
   return (
-    <Modal title={props.title} onClose={() => {}} wide={objets.length > 0} peek>
-      <div className="choice-source">
-        <Card view={view} card={props.source} size="small" />
-        <p className="hint">{props.hint}</p>
-      </div>
-      {objets.length > 0 && (
+    <>
+      <Fenetre titre={props.title} cachee={voir.cachee}>
         <div className="zone-grid">
           {objets.map((c) => (
             <div key={c.instanceId}>
@@ -401,28 +432,25 @@ function VoteChoice(props: { view: GameView; title: string; hint: string; choice
             </div>
           ))}
         </div>
-      )}
-      <div className="vote-tally">
+      </Fenetre>
+      <Question
+        titre={props.title}
+        view={view}
+        carte={props.source}
+        pied={{
+          rang: RANG.choix,
+          ok: { label: "Voter", detail: picked ? undefined : "choisis une carte", disabled: !picked, onClick: () => picked && props.onVote(picked) },
+          secondaire: voir.bouton,
+        }}
+      >
+        {contenu}
         {mots.map((o) => (
-          <div key={o}>
-            <strong>{pour(word(o)).length}</strong> {word(o)}
-            <small> {pour(word(o)).map((v) => v.name).join(", ")}</small>
-          </div>
-        ))}
-      </div>
-      <div className="row">
-        {objets.length > 0 && (
-          <button className="primary" disabled={!picked} onClick={() => picked && props.onVote(picked)}>
-            {picked ? "Voter pour cette carte" : "Choisis une carte"}
-          </button>
-        )}
-        {mots.map((o) => (
-          <button key={o} className="primary" onClick={() => props.onVote(o)}>
+          <button key={o} className="dock-option" onClick={() => props.onVote(o)}>
             Voter « {word(o)} »
           </button>
         ))}
-      </div>
-    </Modal>
+      </Question>
+    </>
   );
 }
 

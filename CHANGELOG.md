@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Les choix en partie s'affichent en bas à droite, avec leurs boutons : plus de bandeau en haut de l'écran, plus de bouton dans les fenêtres de cartes (PR 1148)
+- Règles : en duel, le premier mulligan coûte une carte (il reste gratuit à trois joueurs et plus) ; sans attaquant, le combat passe directement à sa fin ; « hexproof from » une couleur ou un type ne protège plus que contre elle (+9 cartes gérées, 26 623 en Commander, dont Knight of Grace et Nevinyrral) ; le journal n'écrit plus « meurt » pour une créature exilée à la place (PR 1147)
+- Ninjutsu : l'attaquant non bloqué à renvoyer en main se choisit de nouveau sur la table. Planechase : le dé planaire se lance pendant sa phase principale, en payant dès la deuxième fois, et le bouton « Transplaner » disparaît (PR 1147)
 - Choisir une cible : on clique directement sur le portrait du joueur (le sien compris) ou sur la carte ; les cibles possibles s’entourent d’or, le reste s’assombrit, et le bouton « Cibler » coupé disparaît (PR 1146).
 - **+127 cartes gérées** (26 614 en Commander) : les cartes « …, where X is … » (Tymna the Weaver, Drach'Nyen, The Scarlet Witch, Runechanter's Pike, Glamdring…) et la mécanique « empower Jace ». Moteur 296 (PR 1145).
 - **Correctif : jetons X** : Quartzwood Crasher, Urabrask's Forge, Felisa, Vren, The Mycotyrant et huit autres cartes créent maintenant le bon nombre de jetons, à la bonne taille (PR 1145).
