@@ -434,7 +434,7 @@ textarea:focus {
 }
 /* En partie : au-dessus de la main et des boutons, qui restent visibles pendant qu'un message s'affiche. */
 body:has(.toolbar) .toasts {
-  bottom: min(30vh, 260px);
+  bottom: calc(clamp(110px, 23vh, 291px) + 60px);
 }
 .toast {
   padding: 8px 14px;
@@ -1043,21 +1043,16 @@ body:has(.toolbar) .toasts {
   border-radius: var(--radius);
   padding: 4px 8px;
 }
-/* Cartes en main : hauteur relative à la fenêtre (13,5 % de sa hauteur, entre 82 et 180 px). */
+/* Cartes en main : hauteur relative à la fenêtre. */
 .hand-cards {
-  --hand-card-h: clamp(82px, 13.5vh, 180px);
+  --hand-card-h: clamp(110px, 23vh, 291px);
   display: flex;
   gap: 6px;
-  overflow-x: auto;
   min-height: calc(var(--hand-card-h) + 5px);
-  padding-bottom: 4px;
 }
-.hand-cards > .card-medium {
+.hand-cards .card-medium {
   --card-h: var(--hand-card-h);
   --card-w: calc(var(--card-h) * 63 / 88);
-}
-.hand-cards .card:hover {
-  transform: translateY(-6px);
 }
 .gear-menu {
   position: relative;
@@ -3693,8 +3688,5 @@ button.camp-tuile:hover {
   }
   .board {
     gap: 4px;
-  }
-  .hand-cards {
-    --hand-card-h: 76px;
   }
 }
