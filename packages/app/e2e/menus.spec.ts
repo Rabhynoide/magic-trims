@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -621,6 +621,32 @@ test("cible choisie d'office : la source, la cible et la bande s'affichent même
   await page.screenshot({ path: "e2e-captures/cible-auto.png" });
   // Elle disparaît d'elle-même.
   await expect(bande).toBeHidden({ timeout: 6000 });
+});
+
+test("cible choisie par le joueur : la bande la montre sans dire que c'était la seule possible", async () => {
+  appli = await lancer(cibleChoisie());
+  const { page } = appli;
+  await page.getByRole("button", { name: /Passer/ }).first().click();
+  await page.getByRole("button", { name: "Cibler" }).first().click();
+  const bande = page.getByTestId("cible-auto");
+  await expect(bande).toContainText("Sentinelle du caveau");
+  await page.screenshot({ path: "e2e-captures/cible-choisie.png" });
+  await expect(bande).not.toContainText("seule cible possible");
+});
+
+test("cartes révélées : le panneau reste dans la colonne de droite et ne couvre aucune carte en jeu", async () => {
+  appli = await lancer(cartesRevelees());
+  const { page } = appli;
+  for (const taille of [{ width: 1920, height: 1080 }, { width: 1024, height: 680 }]) {
+    await page.setViewportSize(taille);
+    const panneau = page.getByTestId("reveal-panel");
+    await page.screenshot({ path: `e2e-captures/cartes-revelees-${taille.width}.png` });
+    await expect(panneau.locator('[data-testid="carte"]')).toHaveCount(3);
+    const boite = (await panneau.boundingBox())!;
+    const colonne = (await page.locator(".colonne-droite").boundingBox())!;
+    expect(boite.x).toBeGreaterThanOrEqual(colonne.x);
+    expect(boite.x + boite.width).toBeLessThanOrEqual(colonne.x + colonne.width + 1);
+  }
 });
 
 test("« up to one target » : « Passer cette cible » laisse la première vide et vise quand même la suivante", async () => {

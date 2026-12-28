@@ -6,11 +6,11 @@ import { findCard } from "../screens/table/utils";
 /** Durée pendant laquelle la visée reste montrée. */
 const SHOW_MS = 2800;
 
-type Aim = NonNullable<LogEntry["aim"]> & { seq: number; sourceName: string };
+type Aim = NonNullable<LogEntry["aim"]> & { seq: number; sourceName: string; /** Choisie par le moteur (ligne du journal sans joueur), pas par un joueur. */ dOffice: boolean };
 
 /**
- * Cibles choisies d'office par le moteur (une seule cible légale) : la capacité se résout
- * souvent aussitôt, sans jamais rester sur la pile à l'écran. Pour que tous les joueurs voient
+ * Cibles d'une capacité déclenchée, choisies d'office par le moteur (une seule cible légale) ou par
+ * son contrôleur : la capacité se résout souvent aussitôt, sans jamais rester sur la pile à l'écran. Pour que tous les joueurs voient
  * ce qui est visé, une flèche part de la source vers chaque cible, les cibles pulsent et une
  * bande nomme la source et les cibles pendant quelques instants. Lecture seule du journal
  * (`aim`, cibles publiques) : rien n'est décidé ici.
@@ -32,7 +32,7 @@ export function AutoAim(props: { view: GameView }) {
       fresh.slice(-3).map((e) => {
         const source = findCard(view, e.aim!.sourceId);
         const sourceName = source ? cardName(view, source) : (/^Capacité de (.+?) : /.exec(e.message)?.[1] ?? "Capacité");
-        return { ...e.aim!, seq: e.seq, sourceName };
+        return { ...e.aim!, seq: e.seq, sourceName, dOffice: e.actorId === null };
       }),
     );
   }, [last]);
@@ -114,7 +114,7 @@ function AimOverlay(props: { view: GameView; aims: Aim[] }) {
             <span className="auto-aim-source">{a.sourceName}</span>
             <span aria-hidden="true"> ➜ </span>
             <span className="auto-aim-targets">{a.targets.map(name).join(", ")}</span>
-            <span className="auto-aim-note"> (seule cible possible)</span>
+            {a.dOffice && <span className="auto-aim-note"> (seule cible possible)</span>}
           </div>
         ))}
       </div>
