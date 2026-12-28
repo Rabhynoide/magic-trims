@@ -98,6 +98,14 @@ export type EffectPart10 =
    * [modele] [durée][, except …] » pour les formes que `becomeCopy` et `othersBecomeCopy` ne disent pas. `optional` : « you may have … become … ».
    */
   | { type: "devientCopie"; sujet: SujetCopie; modele: ModeleCopie; optional?: true; except?: CopyExcept; duration?: "forever" | "untilYourNextTurn" }
+  /**
+   * Brique « remove … counters from … » (122.1 ; lecture : `lecteurs/retrait-marqueurs.ts`, exécution : `spell-exec/retrait-marqueurs.ts`). `sorte` absente : n'importe
+   * quelle sorte, au choix marqueur par marqueur ; `jusqua` : « up to N », « any number of » ; `fois` : « twice X ». `ouMettre` : en mettre un ou en retirer un, au
+   * choix (`chaqueSorte` : pour chaque sorte présente). Note le nombre retiré (« … removed this way ») et si tout a été fait (« If you do »).
+   */
+  | { type: "retirerMarqueurs"; de: SourceDeMarqueurs; nombre: Amount | "tous"; sorte?: string; jusqua?: true; fois?: number; ouMettre?: true; chaqueSorte?: true; /** « you may remove three … . If you do » : rien si le compte n'y est pas. */ exact?: true }
+  /** Porphyry Nodes : « Destroy the creature with the least power » (à égalité, le contrôleur choisit). */
+  | { type: "detruireExtreme"; filter: PermanentFilter; stat: "power" | "toughness"; min?: true; noRegen?: true }
   /** « If planeswalk gets more votes, planeswalk. » (701.31 ; sans la variante Planechase, rien). */
   | { type: "changerDePlan" }
   /** Grave Sifter : « each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand » (101.4 : choix dans l'ordre du tour, retours ensemble). */
@@ -110,6 +118,9 @@ export interface ObjetsVote {
   facultatif?: true;
   label: string;
 }
+
+/** D'où `retirerMarqueurs` retire : la source, l'objet de l'événement (sinon la source), le permanent enchanté ou équipé, une cible (permanent, carte suspendue ou adversaire), chaque permanent d'un groupe, ou des permanents choisis (« from among »). */
+export type SourceDeMarqueurs = "source" | "event" | "hote" | { cible: number } | { groupe: PermanentFilter; autres?: true; /** « all permanents that player controls ». */ deLEvenement?: true } | { parmi: PermanentFilter };
 
 /** Ce qui devient la copie (`devientCopie`) : la source, l'objet de l'événement, le permanent enchanté ou équipé, une cible (`each` : et les suivantes), un groupe fixé à la résolution. */
 export type SujetCopie = "source" | "event" | "hote" | { cible: number; each?: true } | { groupe: PermanentFilter };

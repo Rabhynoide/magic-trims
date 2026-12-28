@@ -565,11 +565,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // Marsh Casualties : « Creatures target player controls … » : seulement les permanents de ce joueur (s'il est encore une cible légale).
       const ofPlayer = effect.ofTarget !== undefined ? player(effect.ofTarget) : undefined;
       if (effect.ofTarget !== undefined && !ofPlayer) break;
+      const chez = effect.chez ? whoOf(effect.chez).map((p) => p.id) : undefined;
+      const sauf = effect.sauf !== undefined ? targets[effect.sauf] : undefined;
       const sourceDefender = ability ? g.combat?.attackers[ability.sourceId] : undefined;
       const all = allMatching(effect.filter)
         // Martial Impetus : « each other creature » d'un déclencheur de la créature enchantée : autre que la créature de l'événement.
         .filter((c) => !(effect.others && (c.instanceId === ability?.sourceId || (!!ability?.eventCardId && g.cards[ability.sourceId]?.attachedTo === ability.eventCardId && c.instanceId === ability.eventCardId))))
         .filter((c) => !ofPlayer || c.controllerId === ofPlayer.id)
+        .filter((c) => (!chez || chez.includes(c.controllerId)) && !(sauf?.kind === "card" && sauf.id === c.instanceId))
         .filter((c) => effect.powerEquals === undefined || creatureStats(g, c).power === amountOf(effect.powerEquals))
         .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
       for (const c of all) {

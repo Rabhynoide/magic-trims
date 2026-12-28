@@ -35,10 +35,8 @@ export interface EffectState {
   drewThisWay?: PlayerId[];
   /** Nyssa of Traken : le nombre de permanents sacrifiés par « sacrifice any number of … ». */
   sacrificedCount?: number;
-  /** Plaguecrafter : les joueurs qui n'avaient aucun permanent à sacrifier pour le dernier `sacrificeMany` (« each player who can't »). */
-  sacrificeUnable?: PlayerId[];
-  /** Combien de joueurs n'avaient aucune carte à défausser pour le dernier `discardPlayers` (« for each opponent who can't »). */
-  discardUnable?: number;
+  /** « If you can't », « each player who can't », « for each opponent who can't » : les joueurs qui n'ont pas pu faire la dernière action demandée (sacrifier, se défausser, payer…). */
+  impossible?: PlayerId[];
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number; typesCreature?: string[]; /** « If the sacrificed creature was a Human / red / legendary / suspected » (`ifSacrificed`). */ typeLine?: string; colors?: string[]; suspected?: true; /** Corpse Cobble : « sacrifice any number of creatures » : le nombre de permanents sacrifiés (les autres valeurs sont des totaux). */ count?: number };
   /** Rakdos, the Showstopper : les permanents dont la pièce est tombée sur face (« tails ») pour `flipCoinEach`. */
@@ -322,7 +320,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const info = (c: CardInstance) => ({ typeLine: cardTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" });
           return Object.keys(g.combat.attackers).filter((id) => id !== me.instanceId && g.cards[id]?.zone === "battlefield" && sharesCreatureType(info(g.cards[id]!), info(me))).length;
         }
-        if ("cantDiscard" in q) return state.discardUnable ?? 0;
+        if ("cantDiscard" in q) return state.impossible?.length ?? 0;
         if ("mostDiscarded" in q) {
           // Windfall : le plus grand nombre de cartes défaussées « this way » par un même joueur (le dernier effet qui a défaussé).
           for (let i = state.current; i >= 0; i--) {
@@ -549,6 +547,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "all") return ordered(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     // Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet précédent, dans l'ordre des blessures.
     if (who === "dealtThisWay") return (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+    // Skull Storm, Liliana, Waker of the Dead : « each opponent who can't ».
+    if (who === "impossibles" || who === "adversairesImpossibles") return ordered(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded && state.impossible?.includes(p.id) && (who === "impossibles" || opponentsOf(g, caster.id).some((o) => o.id === p.id))));
     // Angel of Destiny : « each player this creature attacked this turn ».
     if (who === "attackedBySource") {
       const holder = ability ? g.cards[ability.sourceId] : source;
@@ -666,11 +666,17 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     noteFait(g, { k: "detruit", par: caster.id, ...fait });
     return true;
   };
+  /** « dealt damage this way » : ce que la source a blessé pendant cette résolution. */
+  const blessesAinsi = (): CardInstanceId[] => [...new Set((g.events ?? []).flatMap((e) => (e.type === "damageDealt" && e.targetId && e.cardId === (ability?.sourceId ?? source.instanceId) ? [e.targetId] : [])))];
   // Gary Clone : « each creature you control named ~ » : le nom de la source (201.5 : celui qu'elle a maintenant, ou en dernier).
   const selfNamed = (filter: Parameters<typeof matchesPermanent>[2]) => {
     if (filter.objets?.includes("choisis")) {
       const { objets: _o, ...autres } = filter;
       return { ...autres, ids: state.choisis ?? [] };
+    }
+    if (filter.objets?.includes("blesses")) {
+      const { objets: _o, ...autres } = filter;
+      return { ...autres, ids: blessesAinsi() };
     }
     if (filter.named !== "~") return filter;
     const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;

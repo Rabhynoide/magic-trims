@@ -25,6 +25,8 @@ describe("menus/commun : libellés français", () => {
     expect(costLabel({ mana: "{2}{B}", tap: true, life: 1 } as never)).toBe("{2}{B}, engager, 1 PV");
     expect(costLabel({ mana: "", tap: false, life: 0, discardCards: 1, discardSameName: true } as never)).toBe("défausser une carte du même nom");
     expect(costLabel({ mana: "", tap: false, life: 0 } as never)).toBe("gratuit");
+    expect(costLabel({ mana: "{B}{B}", tap: false, life: 0, lifeHalf: "up" } as never)).toBe("{B}{B}, la moitié de tes PV, arrondie au supérieur");
+    expect(costLabel({ mana: "{U}", tap: false, life: 0, removeCountersAmong: { count: 2, filter: { types: [], notTypes: [] }, soi: true } } as never)).toBe("{U}, retirer 2 marqueurs");
     expect(costLabel({ mana: "", tap: false, life: 0, loyalty: -2 } as never)).toBe("−2 loyauté");
   });
 });

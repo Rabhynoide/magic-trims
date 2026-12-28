@@ -1576,6 +1576,8 @@ export interface GameState {
     step: TurnStep;
     /** Jets de dé planaire déjà faits ce tour (le suivant coûte autant de mana générique). */
     planarDieRolls: number;
+    /** Un tour supplémentaire (500.7) : « during extra turns » (Medomai). */
+    supplementaire?: true;
     /** Étapes d'entretien supplémentaires à venir (Paradox Haze), et entretiens déjà commencés ce tour. */
     extraUpkeeps?: number;
     upkeeps?: number;

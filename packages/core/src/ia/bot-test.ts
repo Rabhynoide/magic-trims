@@ -59,7 +59,7 @@ export function coupNuisible(g: GameState, botId: PlayerId, a: GameAction, aleat
       const ab = abilitiesOfCard(g, card).activated[a.index];
       if (ab) {
         text = ab.text;
-        costLife = ab.cost.life ?? 0;
+        costLife = (ab.cost.life ?? 0) + (ab.cost.lifeHalf ? Math.ceil((g.players[botId]?.life ?? 0) / 2) : 0);
         sacrificeCost = !!ab.cost.sacrifice && !ab.cost.sacrificeSelf;
       }
     } catch {

@@ -18,6 +18,8 @@ export function grantedTextsRead(texts: string[], line: string, cardName: string
   return texts.every((text) => {
     // Les capacités de mana « {T}: Add … » et les mots-clés gagnés ne passent pas par ici (autres lectures).
     if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;
+    // Glowcap Lantern : la carte du dessus vue par le contrôleur de la créature équipée (`looksAtTop`).
+    if (/^you may look at the top card of your library any time\.?$/i.test(text)) return true;
     // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
     if (/^\{T\}: Add [^.]+\.?(?: Spend this mana only on costs that contain \{X\}\.)?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
     // Ichormoon Gauntlet : une capacité de loyauté donnée (« 0: Proliferate ») ne se lit que sur un planeswalker.

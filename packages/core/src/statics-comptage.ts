@@ -79,6 +79,12 @@ function aUnAttache(g: GameState, card: CardInstance, sorte: "Aura" | "Equipment
 }
 
 
+/** Le numéro du dernier tour terminé de ce joueur. */
+function dernierTourDe(g: GameState, playerId: string): number | undefined {
+  return g.players[playerId]?.lastTurnEnded;
+}
+
+
 const wordRes = new Map<string, RegExp>();
 
 /** `\\bmot\\b`, insensible à la casse, compilé une seule fois (appelé pour chaque permanent compté). */
@@ -95,6 +101,7 @@ function wordRe(t: string): RegExp {
  */
 export function matchesFilterState(g: GameState, card: CardInstance, st: CardState, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   if (filter.others && card.instanceId === source.instanceId) return false;
+  if (filter.attaqueAuDernierTour && (card.attackedTurn === undefined || card.attackedTurn !== dernierTourDe(g, card.controllerId))) return false;
   if (filter.self) return card.instanceId === source.instanceId;
   if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
@@ -124,6 +131,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   }
   if (filter.aussiSousType && !stateHasCreatureType(st, filter.aussiSousType)) return false;
   if (filter.anySubtype && !filter.anySubtype.some((t) => stateHasCreatureType(st, t))) return false;
+  if (filter.enchantedByYou && (!source || !Object.values(g.cards).some((c) => c.attachedTo === card.instanceId && c.zone === "battlefield" && c.controllerId === source.controllerId && wordRe("Aura").test(cardTypeLine(g, c))))) return false;
   if ((filter.enchanted || filter.equipped) && !aUnAttache(g, card, filter.enchanted ? "Aura" : "Equipment")) return false;
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;

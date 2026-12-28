@@ -222,7 +222,7 @@ export function resoudreTypes(g: GameState, filter: PermanentFilter, source: Car
   }
   if (filter.objets) {
     const { objets, ...autres } = filter;
-    filter = { ...autres, ids: objets.flatMap((o) => (o === "choisis" ? undefined : o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
+    filter = { ...autres, ids: objets.flatMap((o) => (o === "choisis" || o === "blesses" ? undefined : o === "event" ? source?.ability?.eventCardId : laCreature(g, source?.ability ? g.cards[source.ability.sourceId] : source)) ?? []) };
   }
   // Tombstone Stairwell : les jetons que la source de la capacité a créés (la source peut avoir quitté le champ de bataille : son identifiant reste).
   if (filter.createdWithSource) {

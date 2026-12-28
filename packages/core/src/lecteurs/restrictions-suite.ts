@@ -61,7 +61,8 @@ export function lireRestrictionsSuite(c: Lecture): boolean {
   // Roving Keep : « ~ gets +2/+0 … . It can attack this turn as though it didn't have defender » : la source.
   else if (prev?.type === "pumpSelf") result.effects.push({ type: "pumpSelf", ...donne });
   // Ma Chao, Sash and Waistcoat : « Whenever … attacks …, it can't be blocked this combat » : la créature de l'événement.
-  else if (result.effects.length === 0 && result.unknown.length === 0) result.effects.push({ type: "pumpEvent", ...donne });
+  // Tadeas : « untap it and it can't be blocked by creatures with greater power this combat » : le même objet.
+  else if ((result.effects.length === 0 || (result.effects.length === 1 && prev?.type === "untapSelf" && prev.event)) && result.unknown.length === 0) result.effects.push({ type: "pumpEvent", ...donne });
   else return false;
   return true;
 }

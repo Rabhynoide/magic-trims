@@ -266,6 +266,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
     to: "up to one other target $1",
   },
   { id: "cible-autre-que-soi", example: "Whenever a land you control enters, you may exile target nonland permanent other than this creature.", from: /\btarget ([a-z -]+?) other than ~/gi, to: "another target $1" },
+  { id: "sacrifier-autre-que-soi", example: "Sacrifice a creature other than ~.", from: /\b(sacrifice) an? ([a-z ]+) other than ~/gi, to: "$1 another $2" },
+  { id: "tous-sauf-soi", example: "Destroy all creatures except for ~.", from: /\b(destroy|exile|return|tap) all (creatures) (?:except for|other than) ~/gi, to: "$1 all other $2" },
   { id: "chacun-de-vos-adversaires", example: "Destroy all Dalek creatures and each of your opponents loses life equal to the total power of Daleks that died this turn.", from: /\beach of your opponents\b/gi, to: "each opponent" },
   // Le déclencheur « one or more Pirates … deal damage to your opponents » se déclenche une fois par adversaire blessé (603.2c) : « for each opponent dealt damage » vaut donc 1 par capacité.
   { id: "pour-chaque-adversaire-blesse", example: "Whenever one or more Pirates you control deal damage to your opponents, you create a Treasure token for each opponent dealt damage.", from: / for each opponent dealt damage\b/gi, to: "" },

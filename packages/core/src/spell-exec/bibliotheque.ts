@@ -471,10 +471,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const index = effects.indexOf(effect);
       const demande = effect.countAmount !== undefined ? Math.max(0, amountOf(effect.countAmount)) : effect.count;
       if (effect.downTo !== undefined) state.discardedThisWay = [];
-      state.discardUnable = whoOf(effect.who).filter((p) => p.zones.hand.length === 0).length;
+      const sansSacrifice = state.impossible ?? [];
+      state.impossible = whoOf(effect.who).filter((p) => p.zones.hand.length === 0).map((p) => p.id);
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
       for (const p of whoOf(effect.who)) {
-        if (effect.ifCantSacrifice && !(state.sacrificeUnable ?? []).includes(p.id)) continue;
+        if (effect.ifCantSacrifice && !sansSacrifice.includes(p.id)) continue;
         const nombre = effect.moitie ? halve(p.zones.hand.length, effect.moitie) : demande;
         let chosen = picked.filter((id) => (g.cards[id]?.zone === "hand" || (effect.orPermanent && g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === p.id)) && g.cards[id]!.ownerId === p.id);
         if (effect.random) {

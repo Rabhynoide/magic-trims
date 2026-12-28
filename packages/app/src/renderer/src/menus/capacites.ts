@@ -23,8 +23,8 @@ function maximumX(view: GameView, card: VisibleCardView, cost: ActivationCost): 
   if (cost.energyX) limits.push(me.counters.energy ?? 0);
   if (cost.removeCounter?.any) limits.push(card.counters[cost.removeCounter.kind] ?? 0);
   if (cost.removeCountersAmong?.countX) {
-    const { filter, kind, other, single } = cost.removeCountersAmong;
-    const each = mine.filter((c) => !(other && c.instanceId === card.instanceId) && matchesPermanent(state, state.cards[c.instanceId]!, filter, view.viewerId)).map((c) => Object.entries(c.counters ?? {}).reduce((n, [k, v]) => n + (!kind || k === kind ? v : 0), 0));
+    const { filter, kind, other, single, soi } = cost.removeCountersAmong;
+    const each = mine.filter((c) => (!soi || c.instanceId === card.instanceId) && !(other && c.instanceId === card.instanceId) && matchesPermanent(state, state.cards[c.instanceId]!, filter, view.viewerId)).map((c) => Object.entries(c.counters ?? {}).reduce((n, [k, v]) => n + (!kind || k === kind ? v : 0), 0));
     limits.push(single ? Math.max(0, ...each) : each.reduce((a, b) => a + b, 0));
   }
   return limits.length > 0 ? Math.min(...limits) : undefined;
@@ -169,7 +169,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         const need = { ...ability.cost.removeCountersAmong, ...(ability.cost.removeCountersAmong.countX ? { count: x ?? 0 } : {}) };
         const state = stateFromView(view);
         const pool = (view.players[view.viewerId]?.zones.battlefield ?? [])
-          .filter((c): c is VisibleCardView => !c.hidden && !!c.instanceId && !(need.other && c.instanceId === id) && !!state.cards[c.instanceId] && matchesPermanent(state, state.cards[c.instanceId]!, need.filter, view.viewerId))
+          .filter((c): c is VisibleCardView => !c.hidden && !!c.instanceId && (!need.soi || c.instanceId === id) && !(need.other && c.instanceId === id) && !!state.cards[c.instanceId] && matchesPermanent(state, state.cards[c.instanceId]!, need.filter, view.viewerId))
           .flatMap((c) => Object.entries(c.counters ?? {}).filter(([k, n]) => n > 0 && (!need.kind || k === need.kind)).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => ({ id: c.instanceId, kind: k, label: `${cardName(view, c)} : marqueur ${counterLabel(k)}${n > 1 ? ` (${i + 1}/${n})` : ""}` }))));
         const picked = need.count === 0 ? [] : await ui.chooseModes(`${name} : choisis ${need.count} marqueur${need.count > 1 ? "s" : ""} à retirer`, pool.map((p) => p.label), need.count, need.count);
         if (!picked) return;

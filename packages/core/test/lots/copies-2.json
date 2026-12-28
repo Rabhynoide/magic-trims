@@ -1,7 +1,7 @@
 {
  "lot": "copies-2",
  "titre": "Copies de sorts et de capacités, lot 2",
- "moteur": 284,
+ "moteur": 293,
  "cartes": [
   {
    "carte": {
@@ -2879,14 +2879,11 @@
         "targets": [],
         "effects": [
          {
-          "type": "mayPayCost",
-          "cost": {
-           "text": "remove two oil counters from it",
-           "removeCounter": {
-            "kind": "oil",
-            "count": 2
-           }
-          }
+          "type": "retirerMarqueurs",
+          "de": "event",
+          "nombre": 2,
+          "exact": true,
+          "sorte": "oil"
          },
          {
           "type": "delayedCopyCast",
@@ -2901,7 +2898,7 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": true
       }
      ],
      "activated": [],
@@ -5096,14 +5093,11 @@
         "targets": [],
         "effects": [
          {
-          "type": "mayPayCost",
-          "cost": {
-           "text": "remove two +1/+1 counters from ~",
-           "removeCounter": {
-            "kind": "+1/+1",
-            "count": 2
-           }
-          }
+          "type": "retirerMarqueurs",
+          "de": "source",
+          "nombre": 2,
+          "exact": true,
+          "sorte": "+1/+1"
          },
          {
           "type": "copySpell",
@@ -5114,7 +5108,7 @@
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": false
+       "optional": true
       }
      ],
      "activated": [],

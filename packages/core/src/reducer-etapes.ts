@@ -89,6 +89,8 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   }
   // Un tour supplémentaire n'avance pas l'ordre du tour (500.7).
   if (!extra) g.turn.baseActiveId = playerId;
+  if (extra) g.turn.supplementaire = true;
+  else delete g.turn.supplementaire;
   delete g.turn.extraPhases;
   delete g.turn.extraCombatOnly;
   delete g.turn.attackOnly;

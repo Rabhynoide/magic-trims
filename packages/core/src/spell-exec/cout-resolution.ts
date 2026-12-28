@@ -3,6 +3,7 @@
  * Le joueur décide alors s'il paie, puis choisit les objets qui paient (une question par objet, `askReplacementChoice`) ;
  * la capacité réflexe qui suit (`reflexive` avec `afterCost`) n'existe que si le coût a été payé (`state.paid`).
  */
+import { counterLabel } from "../counters.js";
 import { capacitesIncontrables } from "../statics.js";
 import { editCardOf } from "../etat-copie.js";
 import { sacrificedInfo } from "../combat.js";
@@ -47,6 +48,13 @@ function manaDu(c: EffectContext, cost: ResolutionCost): string | null {
 
 export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type: "mayPayCost" }>): void {
   // Chain of Vapor : « that permanent's controller may … » ; ce joueur parti, personne ne paie.
+  if (effect.obligatoire) {
+    const faire = preparerCout(c, c.caster, effect.cost);
+    c.state.optionalDone = c.state.paid = !!faire;
+    if (faire) faire();
+    else log(c.g, null, `${c.sourceName} : ${c.caster.name} ne peut pas ${effect.cost.text}.`);
+    return;
+  }
   const payeurs = effect.who ? c.whoOf(effect.who) : [c.caster];
   if (effect.sauf) {
     c.state.optionalDone = false;
@@ -123,7 +131,9 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const sacrifiable = cost.sacrifice ? yours.filter((k) => matchesPermanent(g, k, cost.sacrifice!.filter, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId) && k.instanceId !== autre) : [];
   const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && !((cost.tapOthers!.another || cost.tapSelf) && k.instanceId === sourceId) && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
   const comptes = (k: CardInstance) => Object.entries(k.counters).filter(([, n]) => (n ?? 0) > 0).map(([kind]) => kind);
-  const demarquables = cost.removeCounterFrom ? yours.filter((k) => comptes(k).length > 0 && matchesPermanent(g, k, cost.removeCounterFrom!.filter, caster.id)) : [];
+  const demarquables = cost.removeCounterFrom ? yours.filter((k) => comptes(k).some((x) => !cost.removeCounterFrom!.kind || x === cost.removeCounterFrom!.kind) && matchesPermanent(g, k, cost.removeCounterFrom!.filter, caster.id)) : [];
+  // « remove a counter from it » : de cette sorte, ou de n'importe laquelle.
+  const marqueursDe = (k: CardInstance): number => (cost.removeCounter?.kind ? (k.counters[cost.removeCounter.kind] ?? 0) : Object.values(k.counters).reduce((n: number, v) => n + Math.max(0, v ?? 0), 0));
   const exileSpec = cost.exileFromGraveyard ? { label: graveyardLabel(cost.exileFromGraveyard.filter), graveyard: cost.exileFromGraveyard.filter } : undefined;
   const exilable = exileSpec ? caster.zones.graveyard.filter((id) => id !== sourceId && isLegalTarget(g, exileSpec, { kind: "card", id }, caster.id)).map((id) => g.cards[id]!) : [];
   const d = cost.discard;
@@ -152,13 +162,13 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
     (!cost.exileSelfFromGraveyard || host?.zone === "graveyard") &&
     (!cost.exileFromGraveyard || exilable.length >= cost.exileFromGraveyard.count) &&
     (!d || discardable.length >= d.count) &&
-    (!cost.removeCounterFrom || demarquables.length > 0) &&
+    (!cost.removeCounterFrom || demarquables.length >= (cost.removeCounterFrom.count ?? 1)) &&
     (!cost.permanentsVers || deplacables.length >= cost.permanentsVers.count) &&
     (!cost.cimetiereVers || reprenables.length > 0) &&
     (!cost.mainSurBibliotheque || caster.zones.hand.length > 0) &&
     (cost.sacrifierObjet === undefined || onField(objet)) &&
     (!cost.sacrifierForce || forces.reduce((n, k) => n + Math.max(0, creatureStats(g, k).power), 0) >= cost.sacrifierForce.min) &&
-    (!cost.removeCounter || (onField(host) && (host.counters[cost.removeCounter.kind] ?? 0) >= cost.removeCounter.count));
+    (!cost.removeCounter || (onField(host) && marqueursDe(host) >= Math.max(1, cost.removeCounter.count)));
   // 701.68b, 701.59b, 701.4a : on ne peut pas choisir une action de mot-clé qu'on ne peut pas faire.
   const flechissables = cost.blight ? creaturesAFletrir(g, caster.id) : [];
   const vus = cost.behold
@@ -187,12 +197,14 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   };
   const toSacrifice = cost.sacrifice ? pick(sacrifiable, cost.sacrifice.count, `quel(le) ${permanentLabel(cost.sacrifice.filter)} sacrifier ?`) : [];
   const toTap = cost.tapOthers ? pick(tappable, cost.tapOthers.count, `quel(le) ${permanentLabel(cost.tapOthers.filter)} engager ?`) : [];
-  const aDemarquer = cost.removeCounterFrom ? pick(demarquables, 1, "sur quel permanent retirer un marqueur ?")[0] : undefined;
-  let sorteRetiree: string | undefined;
-  if (aDemarquer) {
-    const sortes = comptes(aDemarquer);
-    sorteRetiree = sortes.length === 1 ? sortes[0]! : askReplacementChoice(caster.id, `${sourceName} : quel marqueur retirer de ${cardName(g, aDemarquer)} ?`, sortes.map((kind) => ({ id: kind, label: kind })), sortes[0]!);
-  }
+  const quelleSorte = (k: CardInstance, deja: string[] = []): string => {
+    const sortes = comptes(k).filter((x) => (k.counters[x] ?? 0) > deja.filter((y) => y === x).length);
+    return sortes.length === 1 ? sortes[0]! : askReplacementChoice(caster.id, `${sourceName} : quel marqueur retirer de ${cardName(g, k)} ?`, sortes.map((kind) => ({ id: kind, label: counterLabel(kind) })), sortes[0]!);
+  };
+  const aDemarquer = (cost.removeCounterFrom ? pick(demarquables, cost.removeCounterFrom.count ?? 1, "sur quel permanent retirer un marqueur ?") : []).map((k) => ({ k, sorte: cost.removeCounterFrom!.kind ?? quelleSorte(k) }));
+  // Marqueurs retirés de la source : la sorte du coût, sinon choisie un par un.
+  const deLaSource: string[] = [];
+  if (cost.removeCounter && host && !cost.removeCounter.kind) for (let i = 0; i < cost.removeCounter.count; i++) deLaSource.push(quelleSorte(host, deLaSource));
   const toExile = cost.exileFromGraveyard ? pick(exilable, cost.exileFromGraveyard.count, `quelle carte de ton cimetière exiler ?`) : [];
   const toDiscard = d ? pick(discardable, d.count, "quelle carte défausser ?") : [];
   const aFletrir = cost.blight ? choisirFletrie(g, caster.id, cost.blight, sourceName) : undefined;
@@ -219,15 +231,16 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const engages = cost.waterbend ? choisirMaitriseEau(g, caster, cost.waterbend, sourceName) : [];
   if (cost.waterbend) payMana(g, caster, cost.waterbend, 0, -engages.length, undefined, `payer « ${cost.text} »`);
   if (cost.mana) payMana(g, caster, cost.mana, 0, 0, undefined, `payer « ${cost.text} »`);
-  const objects = [...(aDemarquer ? [aDemarquer] : []), ...toSacrifice, ...toTap, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages, ...aDeplacer, ...aReprendre].map((k) => cardName(g, k));
+  const objects = [...aDemarquer.map((x) => x.k), ...toSacrifice, ...toTap, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages, ...aDeplacer, ...aReprendre].map((k) => cardName(g, k));
   if (cost.tapSelf && host) tapCard(g, editCardOf(g, host));
   for (const k of toTap) tapCard(g, editCardOf(g, k));
   if (cost.life) payLife(g, caster, cost.life);
   // Payer des points de vie, c'est les perdre (119.4) : « that many » de la suite.
   if (cost.lifeOf !== undefined) state.lost = cost.life ?? 0;
   if (cost.energy) spendEnergy(g, caster, cost.energy);
-  if (cost.removeCounter && host) removeCounters(g, host, cost.removeCounter.kind, cost.removeCounter.count);
-  if (aDemarquer && sorteRetiree) removeCounters(g, aDemarquer, sorteRetiree, 1);
+  if (cost.removeCounter?.kind && host) state.countersRemoved = removeCounters(g, host, cost.removeCounter.kind, cost.removeCounter.all ? marqueursDe(host) : cost.removeCounter.count);
+  else if (host && deLaSource.length > 0) state.countersRemoved = deLaSource.reduce((n, kind) => n + removeCounters(g, host, kind, 1), 0);
+  if (aDemarquer.length > 0) state.countersRemoved = aDemarquer.reduce((n, x) => n + removeCounters(g, x.k, x.sorte, 1), 0);
   if (toSacrifice.some((k) => k.isCommander)) state.sacrificedCommander = true;
   withZoneBatch(g, () => { for (const k of toSacrifice) {
     // La capacité réflexe lit la créature sacrifiée (« the sacrificed creature's power », 608.2h).

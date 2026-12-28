@@ -389,7 +389,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
     // « exile ~, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer) : une seule action.
     // Jace, Cunning Castaway : « Whenever … this turn, draw a card, then discard a card. » : tout le corps appartient à la capacité retardée (603.7a).
-    .flatMap((s) => (/then meld them into|^whenever [^,"]+ this turn, [^"]+$|, then (?:sacrifices|destroys) the rest\.?$|shuffles? the cards from (?:their|your) hand into (?:their|your) library, then draws? that many cards\.?$|^any number of target opponents each discard their hands?, then draw \w+ cards?\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? splitThenOutsideQuotes(s)))
+    .flatMap((s) => (/then meld them into|^whenever [^,"]+ this turn, [^"]+$|, then (?:sacrifices|destroys) the rest\.?$|shuffles? the cards from (?:their|your) hand into (?:their|your) library, then draws? that many cards\.?$|^any number of target opponents each discard their hands?, then draw \w+ cards?\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? seuilPartout(splitThenOutsideQuotes(s))))
     // Thaumatic Compass : « Untap target attacking creature an opponent controls and remove it from combat. » : deux phrases sur la même cible.
     .flatMap((s) => {
       const u = /^(untap target .+?) and (remove it from combat\.?)$/i.exec(s);
@@ -554,6 +554,12 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
 }
 
 /** « A, then B » coupé en deux phrases, sauf à l'intérieur d'un texte entre guillemets (Tezzeret, Artifice Master : l'emblème « …, search your library for a permanent card, put it onto the battlefield, then shuffle »). */
+/** Kirtar's Wrath : « If there are seven or more cards in your graveyard, instead destroy …, then create … » : le seuil vaut pour toute la phrase, donc pour chaque morceau (sauf un simple mélange, qui suit sa recherche). */
+function seuilPartout(morceaux: string[]): string[] {
+  const seuil = morceaux.length > 1 ? /^(?:[a-z]+(?: [a-z]+)? — )?(?:then )?(if there are \w+ or more [^,"]*\bin your graveyard), /i.exec(morceaux[0]!) : null;
+  return seuil ? morceaux.map((x, i) => (i > 0 && !/^(?:that player )?shuffles?\.?$/i.test(x) ? `${seuil[1]!.charAt(0).toUpperCase()}${seuil[1]!.slice(1)}, ${x}` : x)) : morceaux;
+}
+
 function splitThenOutsideQuotes(s: string): string[] {
   if (!s.includes('"')) return s.split(/,\s*then\s+/i);
   const parts: string[] = [];

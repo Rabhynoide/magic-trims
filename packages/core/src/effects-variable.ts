@@ -21,7 +21,7 @@ export function countOf(text: string): Amount | null {
   if (/^different results?$/i.test(t)) return { q: { differentDice: true } };
   let mc: RegExpExecArray | null;
   // Fountain of Cho : « for each storage counter removed this way » : le nombre retiré en payant le coût (X de la capacité).
-  if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return { q: { countersRemoved: true } };
+  if (/^(?:(?:\+1\/\+1|-1\/-1|\w+) )?counters? removed this way$/i.test(t)) return { q: { countersRemoved: true } };
   // Metalworker : « for each card revealed this way » (cartes révélées en coût).
   if (/^the amount of cost paid$/.test(t)) return { q: { xPaid: true } };
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
