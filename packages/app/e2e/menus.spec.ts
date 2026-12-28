@@ -966,7 +966,7 @@ test("salon : table « préconstruit aléatoire pour tous », tranche choisie av
   const tires = page.locator('[data-testid^="deck-tire-"]');
   await expect(tires).toHaveCount(2, { timeout: 20_000 });
   await expect(page.getByTestId("mon-deck-tire")).toContainText("Deck tiré au sort");
-  await expect(page.getByTestId("tirer-decks")).toContainText("Retirer les decks");
+  await expect(page.getByTestId("tirer-decks")).toContainText("Tirer d'autres decks");
   await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled();
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-deck-aleatoire.png" });
 });
@@ -1009,6 +1009,33 @@ test("salon Supervillain Rumble : une pioche de machinations est tirée pour cha
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-supervillain-rumble.png" });
   await page.getByRole("button", { name: "Lancer la partie" }).click();
   await expect(page.getByTestId("pioche-machinations")).toHaveCount(3, { timeout: 20_000 });
+});
+
+test("salon Archenemy : pas de départ tant que l'archenemy n'a pas sa pioche de machinations", async () => {
+  const deck = fakeDeck("Perso");
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-perso", name: "Mon deck", text: "", deck, importedAt: 0 }],
+    "magic-trims.selectedDeck": "deck-perso",
+  });
+  const { page, app } = appli;
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler("cards:search");
+    ipcMain.handle("cards:search", () =>
+      Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `Machination ${i}`, typeLine: "Scheme", manaCost: "", manaValue: 0, colors: [], colorIdentity: [], keywords: [], oracleText: "When you set this scheme in motion, draw a card." })),
+    );
+  });
+  await nouvellePartie(page);
+  for (let n = 2; n <= 3; n++) {
+    await page.getByLabel("Ajouter un bot").selectOption("deck-perso", { timeout: 20_000 });
+    await expect(page.locator(".player-list li")).toHaveCount(n);
+  }
+  const lancerPartie = page.getByRole("button", { name: "Lancer la partie" });
+  await expect(lancerPartie).toBeEnabled();
+  await page.getByLabel("Mode de jeu").selectOption("archenemy");
+  await expect(page.getByText(/En attente de la pioche de machinations/)).toBeVisible();
+  await expect(lancerPartie).toBeDisabled();
+  await page.getByRole("button", { name: /Tirer une pioche de machinations/ }).click();
+  await expect(lancerPartie).toBeEnabled();
 });
 
 test("accueil sans deck : les préconstruits sont montrés, leur bouton visible sans défiler de côté", async () => {
