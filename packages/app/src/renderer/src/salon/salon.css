@@ -1,0 +1,308 @@
+/* Salon d'une table (maquette « façon Arena ») : places à gauche, réglages à droite. */
+.salon {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #0f191d;
+  color: #f3efe6;
+  font-family: "Alegreya Sans", "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.salon-bandeau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 0 24px 0 32px;
+  background: #0a1215;
+}
+.salon-marque {
+  font: 600 28px/1 Grenze, Georgia, serif;
+  white-space: nowrap;
+}
+.salon h1,
+.salon h2,
+.salon-nom {
+  margin: 0;
+  font-family: Grenze, Georgia, serif;
+  font-weight: 600;
+  line-height: 1;
+}
+.salon h1 {
+  font-size: 26px;
+  padding-left: 16px;
+  border-left: 1px solid #56696e;
+}
+.salon-bandeau h2 {
+  font: 400 17px/1.35 "Alegreya Sans", "Segoe UI", sans-serif;
+  color: #c3cecf;
+}
+.salon-corps {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 16px;
+  padding: 16px 24px 20px 32px;
+}
+.salon-gauche {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  /* Laisse voir le liseré doré de ma place. */
+  padding: 3px;
+}
+.salon-places {
+  flex: 1 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.salon-places .player-list {
+  display: contents;
+  list-style: none;
+}
+.salon-siege,
+.salon-libre {
+  position: relative;
+  flex: 1 1 150px;
+  min-width: 0;
+  min-height: 360px;
+  border-radius: 10px;
+}
+.salon-siege {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  background: #1a282d;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+}
+.salon-siege.salon-moi {
+  box-shadow: 0 0 0 3px #f0c05a;
+}
+.salon-siege.disconnected .salon-art {
+  filter: brightness(0.35) grayscale(1);
+}
+.salon-art {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 68%;
+  object-fit: cover;
+}
+.salon-voile {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(9 16 19 / 0.35) 0, rgb(15 25 29 / 0) 25%, rgb(15 25 29 / 0.92) 62%, #0f191d 70%);
+}
+.salon-roles {
+  position: absolute;
+  left: 10px;
+  top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: calc(100% - 60px);
+}
+.salon-role {
+  padding: 0 9px;
+  border-radius: 5px;
+  background: #f3efe6;
+  color: #0f191d;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 26px;
+}
+.salon button.salon-exclure {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(9 16 19 / 0.7);
+}
+.salon-pied {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Sous l'illustration : le texte ne la recouvre pas davantage qu'il ne faut. */
+  margin-top: 130px;
+}
+.salon-infos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 0 14px 12px;
+}
+.salon-nom {
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+.salon .player-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  color: #f3efe6;
+  font-size: 17px;
+}
+.salon-commandants,
+.salon-detail {
+  color: #c3cecf;
+  font-size: 15px;
+}
+.salon-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.salon-etat {
+  padding: 9px 14px 10px;
+  background: #33454b;
+  font-weight: 800;
+}
+.salon-etat.pret {
+  background: #8fe0aa;
+  color: #0b2414;
+}
+.salon-libre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 14px;
+  border: 2px dashed #56696e;
+  color: #a9b8ba;
+  text-align: center;
+  font-size: 15px;
+}
+.salon-libre strong {
+  font: 600 26px/1 Grenze, Georgia, serif;
+  color: #f3efe6;
+}
+.salon-libre .field,
+.salon-libre select,
+.salon-libre button {
+  width: 100%;
+  margin: 0;
+}
+.salon-bas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.salon-carte {
+  flex: 1 1 340px;
+  min-width: 0;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #1a282d;
+}
+.salon-carte h2 {
+  font-size: 24px;
+}
+.salon-carte .row:last-child {
+  margin-bottom: 0;
+}
+.salon .chosen-deck {
+  flex: 1;
+  font: 600 26px/1.1 Grenze, Georgia, serif;
+}
+.salon-carte .sleeve-picker {
+  align-items: center;
+}
+.salon-carte .sleeve-picker .sleeve-thumb {
+  width: 64px;
+  height: 89px;
+}
+.salon-carte .chat {
+  height: 200px;
+}
+.salon-reglages {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 10px;
+  background: #1a282d;
+}
+.salon-reglages h2 {
+  font-size: 28px;
+  padding: 18px 20px 4px;
+}
+.salon-defile {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 20px 12px;
+}
+.salon-reglages .field {
+  color: #c3cecf;
+  font-size: 15px;
+}
+.salon-lancement {
+  max-height: 55%;
+  overflow: auto;
+  padding: 12px 20px 16px;
+  border-top: 1px solid #33454b;
+  text-align: center;
+}
+.salon-lancement .hint,
+.salon-lancement .issue {
+  margin: 6px 0 0;
+}
+
+/* Contrôles du salon (les fenêtres ouvertes par-dessus gardent le style général). */
+.salon-bandeau button,
+.salon-gauche button,
+.salon-reglages button {
+  min-height: 44px;
+  border-color: #6d8085;
+  background: rgb(9 16 19 / 0.6);
+  font-weight: 700;
+}
+.salon-gauche select,
+.salon-gauche input,
+.salon-reglages select,
+.salon-reglages input:not([type="checkbox"]) {
+  min-height: 44px;
+  border: 0;
+  background: #132025;
+  box-shadow: inset 0 0 0 1px #56696e;
+}
+.salon-reglages input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #f26b2c;
+}
+.salon-reglages button.salon-principal {
+  width: 100%;
+  min-height: 72px;
+  border: 0;
+  border-radius: 10px;
+  background: #f26b2c;
+  color: #1d0c03;
+  box-shadow: inset 0 -6px 0 #b5430f, 0 10px 30px rgb(0 0 0 / 0.55);
+  font: 700 30px/1 Grenze, Georgia, serif;
+  padding-bottom: 6px;
+}
+.salon-reglages button.salon-principal.annuler {
+  background: #f3efe6;
+  box-shadow: inset 0 -6px 0 #a9b8ba;
+}
+
+@media (max-width: 900px) {
+  .salon-corps {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    padding-inline: 14px;
+  }
+}
