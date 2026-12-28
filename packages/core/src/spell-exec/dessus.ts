@@ -12,7 +12,7 @@ import { protectedFromObject } from "../combat.js";
 import { addCounters, addRevealed, announceReveal, opponentsOf, askOrderByChoice, attackDefender, cardName, faceTypeLine, log, moveCardTo, plural, shuffleLibrary } from "../reducer.js";
 import { askReplacementChoice } from "../replacement.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { cardTypeLine, mostCommonCreatureType, sharesCreatureType, typeLineHasCreatureType } from "../statics.js";
+import { cardTypeLine, mostCommonCreatureType, sharesCreatureType, typeLineHasCreatureType, attacheInterdite } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, Zone } from "../types.js";
 import type { EffectContext, EtatDessus } from "./context.js";
 
@@ -151,7 +151,7 @@ export function peutEnchanter(g: GameState, aura: CardInstance, hote: Hote, mait
   const spec = auraTarget(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "");
   if (hote.kind === "player") return !!spec?.player && !(spec.opponent && !opponentsOf(g, maitre).some((p) => p.id === hote.id));
   const x = g.cards[hote.id];
-  return !!x && x.zone === "battlefield" && !!spec?.permanent && matchesPermanent(g, x, spec.permanent, maitre) && !protectedFromObject(g, x, aura);
+  return !!x && x.zone === "battlefield" && !!spec?.permanent && matchesPermanent(g, x, spec.permanent, maitre) && !protectedFromObject(g, x, aura) && !attacheInterdite(g, x, aura);
 }
 
 const estAura = (g: GameState, x: CardInstance) => /\bAura\b/.test(faceTypeLine(g, x, 0));

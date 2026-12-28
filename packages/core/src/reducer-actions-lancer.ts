@@ -1,3 +1,4 @@
+import { spellClassMatches } from "./statics.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
@@ -170,7 +171,14 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
     offerIgnoreMostPermanents(g, actor.id, typeLine);
-    const restriction = castRestriction(g, actor.id, typeLine, castThisTurn, faceData?.name ?? data.name);
+    const restriction = castRestriction(g, actor.id, typeLine, castThisTurn, faceData?.name ?? data.name, {
+      typeLine,
+      colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors,
+      manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0),
+      name: faceData?.name ?? data.name,
+      zone: card.zone,
+      oracleText: faceData?.oracleText ?? data.oracleText,
+    });
     if (restriction) throw new ActionError(restriction);
     if (card.zone !== "graveyard" && castOnlyFromGraveyard(g.cardData[card.cardId], faceIndex)) throw new ActionError(`${cardName(g, card)} ne se lance que depuis ton cimetière.`);
     const zoneBan = castZoneRestriction(g, card.zone, typeLine);
@@ -416,6 +424,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (tardisCascade) spellGrants.push("Cascade");
     const nextGrants = actor.nextSpellGrants?.turn === g.turn.number ? actor.nextSpellGrants.grants : [];
     spellGrants.push(...nextGrants);
+    // Insist, Overmaster : « The next creature spell you cast this turn can't be countered » : consommé par le premier sort de cette catégorie.
+    const incontrable = actor.sortsIncontrables?.findIndex((x) => x.prochain && x.turn === g.turn.number && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, { typeLine, colors: faceData ? colorsOfCost(faceData.manaCost) : data.colors, oracleText: faceData?.oracleText ?? data.oracleText })))) ?? -1;
+    if (incontrable >= 0) spellGrants.push("Can't be countered");
     // Conspiration (702.78a) : engager deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
     const conspired: CardInstance[] = [];
     if (conspire?.length) {
@@ -1014,6 +1025,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
     if (tardisCascade) delete actor.nextSpellCascade;
     if (nextGrants.length > 0) delete actor.nextSpellGrants;
+    if (incontrable >= 0) actor.sortsIncontrables = actor.sortsIncontrables!.filter((_, i) => i !== incontrable);
     if (spellGrants.length > 0) cast.spellGrants = spellGrants;
     else delete cast.spellGrants;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });

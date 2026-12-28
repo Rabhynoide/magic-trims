@@ -161,9 +161,9 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damageGroup", amount: "event", permanents: [], players });
     return true;
   }
-  if ((m = /^(?:~|it) deals that much damage to (any target|target .+)$/i.exec(s)) && damageTarget(m[1]!)) {
+  if ((m = /^(?:~|it) deals that much damage to (any (?:other )?target|target .+)$/i.exec(s)) && damageTarget(m[1]!.replace(/^any other/i, "any"))) {
     // Boros Reckoner : « it deals that much damage to any target » (autant que les blessures subies, `eventAmount`).
-    result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: "event" });
+    result.effects.push({ type: "damage", target: target({ ...damageTarget(m[1]!.replace(/^any other/i, "any"))!, ...(/^any other/i.test(m[1]!) ? { another: true } : {}) }), amount: "event" });
     return true;
   }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?) and ${NUM} damage to (.+)$`, "i").exec(s)) && damageRecipients(m[2]!, m[4]!)) {

@@ -1,3 +1,5 @@
+import { objetInterdit } from "./interdits-objet.js";
+import { grantedTo } from "./statics.js";
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
@@ -41,7 +43,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
       throw new ActionError(actor.landsPlayed > 1 ? `Tu as déjà joué ${actor.landsPlayed} terrains ce tour.` : "Tu as déjà joué un terrain ce tour.");
     }
     offerIgnoreMostPermanents(g, actor.id, "land");
-    if (cantPlayLands(g, actor.id)) throw new ActionError("Un de tes permanents t'empêche de jouer des terrains.");
+    if (cantPlayLands(g, actor.id, card.zone)) throw new ActionError("Un effet t'empêche de jouer des terrains.");
     const what = chooseTypeOf(g.cardData[card.cardId], faceIndex);
     const chosen = what ? checkChosenType(what, chosenType, chooseOptionsOf(g.cardData[card.cardId], faceIndex)) : undefined;
     card = editCardOf(g, card);
@@ -171,6 +173,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
   turnFaceUp(g, actor, { cardId, payWith, choice }) {
     let card = getCard(g, cardId);
     if (card.zone !== "battlefield" || !card.faceDown || card.controllerId !== actor.id) throw new ActionError("Choisis une de tes créatures face cachée.");
+    if (objetInterdit(grantedTo(g, card).keywords, "retourner")) throw new ActionError("Cette créature ne peut pas être retournée face visible.");
     // Manifestée ou masquée (701.40a, 701.58a) : une carte de créature se retourne pour son coût de mana (sinon son coût de morph, s'il en a un).
     const info = faceUpCost(g.cardData[card.cardId], card);
     if (!info) throw new ActionError("Cette créature ne peut pas être retournée face visible en payant un coût de morph.");

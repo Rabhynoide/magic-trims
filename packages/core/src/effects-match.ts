@@ -12,6 +12,7 @@ import { objetsLies } from "./face-a-face.js";
 import { areTeammates } from "./modes.js";
 import { abilitiesOfCard } from "./triggers-acces.js";
 import { isRingBearer, staticsOfKind } from "./statics.js";
+import { type FiltreSource, lireInterditObjet, objetInterdit } from "./interdits-objet.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typesDeCreatureImprimes, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import { countValue, partagentUnType, typesDeCreature } from "./statics-comptage.js";
@@ -65,6 +66,32 @@ export function spellLabel(f: SpellFilter): string {
   if (f.types.length > 0) label += ` ${f.types.map((t) => labels[t]).join(" ou ")}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => t).join(", non-")}`;
   return label + couleurs;
+}
+
+/** Cet objet ne peut pas être la cible de ce sort ou de cette capacité (115.4) : l'interdiction du permanent, lue dans ses mots-clés (`interdits-objet.ts`). */
+function cibleInterdite(g: GameState, card: CardInstance, casterId: PlayerId, src: CardInstance | undefined): boolean {
+  const keywords = grantedTo(g, card).keywords;
+  if (!src) return false;
+  // Une capacité (sur la pile, ou en train d'être activée depuis un permanent), sinon un sort.
+  const capacite = !!src.ability || src.zone === "battlefield";
+  const objet = src.ability ? (g.cards[src.ability.sourceId] ?? src) : src;
+  const types = objet.zone === "battlefield" ? cardTypeLine(g, objet) : faceData(g, objet).typeLine;
+  const convient = (f: FiltreSource | false): boolean => {
+    if (!f) return false;
+    const couleurs = f.colors || f.notColors ? (colorsOf(g, objet) as string[]) : [];
+    if (f.colors && !f.colors.some((c) => couleurs.includes(c))) return false;
+    if (f.notColors?.some((c) => couleurs.includes(c))) return false;
+    return !f.types || f.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(types));
+  };
+  // Une Aura ne peut pas viser ce qu'elle ne pourrait pas enchanter (303.4a).
+  if (!capacite && /\bAura\b/.test(types) && objetInterdit(keywords, "enchanter")) return true;
+  return keywords.some((k) => {
+    const i = lireInterditObjet(k);
+    if (i?.kind !== "cible") return false;
+    const protege = i.adversairesDe || card.controllerId;
+    if (i.adversairesDe !== undefined && (casterId === protege || areTeammates(g, casterId, protege))) return false;
+    return capacite ? convient(i.capacites) && (!i.activees || !src.ability || !!src.ability.activated) : convient(i.sorts);
+  });
 }
 
 function faceData(g: GameState, card: CardInstance): { typeLine: string; data: CardData | undefined } {
@@ -613,6 +640,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const protectedFor = k.slice(OPPONENT_UNTARGETABLE.length);
       if (casterId !== protectedFor && !areTeammates(g, casterId, protectedFor)) return false;
     }
+    // « can't be the target of black spells or abilities from black sources », « … of spells or abilities your opponents control » (`interdits-objet.ts`).
+    if (cibleInterdite(g, card, casterId, sourceId ? g.cards[sourceId] : undefined)) return false;
     // Protection contre une couleur : pas ciblé par les sorts et capacités de cette couleur.
     const src = sourceId ? g.cards[sourceId] : undefined;
     const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;

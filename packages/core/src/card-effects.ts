@@ -3,6 +3,7 @@
  * Effets temporaires (sorts et capacités résolus : « gains flying until end of turn », « +2/+2 until end of turn »)
  * et mots-clés conférés par un effet statique d'un autre permanent. Lecture seule : rien ici ne change la partie.
  */
+import { interditObjetFr } from "./interdits-objet.js";
 import { restrictionsDeGroupe } from "./combat.js";
 import { restrictionFr } from "./restrictions-combat.js";
 import { characteristics } from "./layers.js";
@@ -67,6 +68,8 @@ function keywordLabelFr(keyword: string): string {
   if (plus > 0) return `Bloque ${plus} créature${plus > 1 ? "s" : ""} de plus`;
   const restriction = restrictionFr(k);
   if (restriction) return restriction;
+  const interdit = interditObjetFr(k);
+  if (interdit) return interdit;
   if (k.startsWith(GOADED_BY)) return "Provoquée";
   if (k.startsWith(CANT_ATTACK_ONLY_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura";
   if (k.startsWith(CANT_ATTACK_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura ni ses planeswalkers";

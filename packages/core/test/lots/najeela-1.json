@@ -1,7 +1,7 @@
 {
  "lot": "najeela-1",
  "titre": "Najeela, the Blade-Blossom, lot 1 (#56, #58, #70, #71, #52, #87)",
- "moteur": 277,
+ "moteur": 292,
  "cartes": [
   {
    "carte": {
@@ -120,12 +120,17 @@
        "to": "hand"
       },
       {
-       "type": "banWho",
+       "type": "interdire",
        "who": "all",
-       "whats": [
-        "creatureSpells",
-        "noncreatureSpells"
+       "quoi": [
+        {
+         "quoi": "lancer",
+         "sort": {
+          "classes": []
+         }
+        }
        ],
+       "duree": "turn",
        "ifGift": true
       }
      ],
@@ -410,11 +415,25 @@
        "type": "exileGraveyards"
       },
       {
-       "type": "banWho",
+       "type": "interdire",
        "who": "all",
-       "whats": [
-        "noncreatureSpells"
-       ]
+       "quoi": [
+        {
+         "quoi": "lancer",
+         "sort": {
+          "classes": [
+           {
+            "colors": [],
+            "types": [],
+            "notTypes": [
+             "creature"
+            ]
+           }
+          ]
+         }
+        }
+       ],
+       "duree": "turn"
       }
      ],
      "unknown": [],
@@ -457,13 +476,27 @@
      ],
      "effects": [
       {
-       "type": "banWho",
+       "type": "interdire",
        "who": {
         "target": 0
        },
-       "whats": [
-        "creatureSpells"
-       ]
+       "quoi": [
+        {
+         "quoi": "lancer",
+         "sort": {
+          "classes": [
+           {
+            "colors": [],
+            "types": [
+             "creature"
+            ],
+            "notTypes": []
+           }
+          ]
+         }
+        }
+       ],
+       "duree": "turn"
       },
       {
        "type": "draw",
@@ -3237,14 +3270,19 @@
      ],
      "effects": [
       {
-       "type": "banWho",
+       "type": "interdire",
        "who": {
         "target": 0
        },
-       "whats": [
-        "creatureSpells",
-        "noncreatureSpells"
-       ]
+       "quoi": [
+        {
+         "quoi": "lancer",
+         "sort": {
+          "classes": []
+         }
+        }
+       ],
+       "duree": "turn"
       },
       {
        "type": "grantAll",
@@ -3312,11 +3350,25 @@
        "target": 0
       },
       {
-       "type": "banWho",
+       "type": "interdire",
        "who": "opponents",
-       "whats": [
-        "noncreatureSpells"
-       ]
+       "quoi": [
+        {
+         "quoi": "lancer",
+         "sort": {
+          "classes": [
+           {
+            "colors": [],
+            "types": [],
+            "notTypes": [
+             "creature"
+            ]
+           }
+          ]
+         }
+        }
+       ],
+       "duree": "turn"
       }
      ],
      "unknown": []
@@ -3526,11 +3578,25 @@
         "targets": [],
         "effects": [
          {
-          "type": "banWho",
+          "type": "interdire",
           "who": "opponents",
-          "whats": [
-           "noncreatureSpells"
-          ]
+          "quoi": [
+           {
+            "quoi": "lancer",
+            "sort": {
+             "classes": [
+              {
+               "colors": [],
+               "types": [],
+               "notTypes": [
+                "creature"
+               ]
+              }
+             ]
+            }
+           }
+          ],
+          "duree": "turn"
          }
         ],
         "unknown": []
@@ -3749,14 +3815,19 @@
        "target": 0
       },
       {
-       "type": "banWho",
+       "type": "interdire",
        "who": {
         "controllerOf": 0
        },
-       "whats": [
-        "creatureSpells",
-        "noncreatureSpells"
-       ]
+       "quoi": [
+        {
+         "quoi": "lancer",
+         "sort": {
+          "classes": []
+         }
+        }
+       ],
+       "duree": "turn"
       }
      ],
      "unknown": []
@@ -3919,12 +3990,17 @@
      "targets": [],
      "effects": [
       {
-       "type": "banWho",
+       "type": "interdire",
        "who": "opponents",
-       "whats": [
-        "creatureSpells",
-        "noncreatureSpells"
-       ]
+       "quoi": [
+        {
+         "quoi": "lancer",
+         "sort": {
+          "classes": []
+         }
+        }
+       ],
+       "duree": "turn"
       }
      ],
      "unknown": []
@@ -4734,12 +4810,17 @@
         "targets": [],
         "effects": [
          {
-          "type": "banWho",
+          "type": "interdire",
           "who": "defending",
-          "whats": [
-           "creatureSpells",
-           "noncreatureSpells"
-          ]
+          "quoi": [
+           {
+            "quoi": "lancer",
+            "sort": {
+             "classes": []
+            }
+           }
+          ],
+          "duree": "turn"
          }
         ],
         "unknown": []

@@ -4,7 +4,7 @@ import type { AdditionalCost } from "./effects-types-sorts.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
 import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
-import { type StaticAbility, filterHooks, parsePermanentFilter } from "./statics-types.js";
+import { type PermFilter, type StaticAbility, filterHooks, parsePermanentFilter } from "./statics-types.js";
 import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
 import { areTeammates } from "./modes.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -263,17 +263,16 @@ export function doesntUntap(g: GameState, card: CardInstance): boolean {
 }
 
 
-/** Winter Orb : « players can't untap more than one land during their untap steps » : ce qui limite le dégagement des joueurs (au plus un permanent de ce genre). */
-export function untapOnlyOneLimit(g: GameState): "land" | "permanent" | null {
-  let found: "land" | "permanent" | null = null;
+/** Les limites de l'étape de dégagement de ce joueur (502.3) : Winter Orb, Static Orb, Smoke, Mungha Wurm… Chaque permanent qui en pose une compte à part. */
+export function limitesDeDegagement(g: GameState, playerId: PlayerId): { source: CardInstance; filter: PermFilter; max: number }[] {
+  const out: { source: CardInstance; filter: PermFilter; max: number }[] = [];
   for (const other of battlefield(g)) {
     for (const s of staticsOfKind(g, other, "untapOnlyOne")) {
-      if (s.kind !== "untapOnlyOne" || (s.sourceUntapped && other.tapped)) continue;
-      if (s.what === "permanent") return "permanent";
-      found = "land";
+      if (s.kind !== "untapOnlyOne" || (s.sourceUntapped && other.tapped) || (s.you && other.controllerId !== playerId)) continue;
+      out.push({ source: other, filter: s.filter, max: s.max });
     }
   }
-  return found;
+  return out;
 }
 
 

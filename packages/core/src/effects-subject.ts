@@ -117,11 +117,6 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // (la main du joueur de l'événement, reliée ensuite au joueur ciblé par `bindThatPlayer`), jamais un décompte propre à « you ».
   const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? (/^you$/i.test(subject) ? quantityOf(text, -1) : perPlayerCount(text)) : quantityOf(text, lastTarget()));
   const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
-  // Silence, Ranger-Captain of Eos, Orim's Chant : « can't cast (noncreature) spells this turn » (601.3).
-  if ((m = /^can't cast (creature |noncreature )?spells this turn$/i.exec(rest))) {
-    const seul = m[1]?.trim().toLowerCase();
-    return [{ type: "banWho", who: who(), whats: seul === "creature" ? ["creatureSpells"] : seul ? ["noncreatureSpells"] : ["creatureSpells", "noncreatureSpells"] }];
-  }
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
   // Cut a Deal : « Each opponent draws a card, then you draw a card for each opponent who drew a card this way ».

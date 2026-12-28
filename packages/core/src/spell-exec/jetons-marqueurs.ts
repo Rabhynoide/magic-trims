@@ -1,3 +1,4 @@
+import { capacitesIncontrables } from "../statics.js";
 import { tapCard } from "../reducer-permanents.js";
 import { V } from "../reducer-variables.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
@@ -899,6 +900,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (!c || c.zone !== "stack") break;
       // Une capacité contrecarrée quitte la pile sans effet (701.6b).
       if (c.ability) {
+        if (capacitesIncontrables(g)) {
+          log(g, null, `La capacité de ${c.ability.sourceName} ne peut pas être contrecarrée.`);
+          break;
+        }
         const abilitySource = g.cards[c.ability.sourceId];
         g.stack = g.stack.filter((id) => id !== c.instanceId);
         delete g.cards[c.instanceId];
@@ -908,7 +913,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         break;
       }
       const name = cardName(g, c);
-      if (cantBeCountered(g, c)) {
+      if (cantBeCountered(g, c, source)) {
         log(g, null, `${name} ne peut pas être contré(e).`);
         break;
       }
@@ -935,7 +940,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         const c = g.cards[id];
         if (!c || c.ability || c.instanceId === source.instanceId || c.zone !== "stack") continue;
         const name = cardName(g, c);
-        if (cantBeCountered(g, c)) {
+        if (cantBeCountered(g, c, source)) {
           log(g, null, `${name} ne peut pas être contré(e).`);
           continue;
         }
@@ -987,7 +992,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "stack") break;
       const name = c.ability ? `la capacité de ${c.ability.sourceName}` : cardName(g, c);
-      if (!c.ability && cantBeCountered(g, c)) {
+      if (c.ability ? capacitesIncontrables(g) : cantBeCountered(g, c, source)) {
         log(g, null, `${name} ne peut pas être contré(e).`);
         break;
       }

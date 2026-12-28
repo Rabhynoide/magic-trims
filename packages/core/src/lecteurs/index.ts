@@ -3,6 +3,7 @@
  * le premier qui renvoie `true` la consomme. Un motif plus spécifique doit rester AVANT un motif général :
  * ne pas réordonner sans mesure sur tout le bulk (`node scripts/photo-moteur/mesure.mjs`).
  */
+import { lireIncontrableSi, lireInterdictions } from "./interdictions.js";
 import type { Lecteur } from "./contexte.js";
 import { lireTete } from "./tete.js";
 import { lireEarthbend } from "./earthbend.js";
@@ -65,6 +66,7 @@ const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
 
 export const LECTEURS: Lecteur[] = [
   lireImblocables,
+  lireIncontrableSi,
   lireAuChoix,
   lireKicker,
   lireManaDepense,
@@ -77,6 +79,7 @@ export const LECTEURS: Lecteur[] = [
   lireManaSuites,
   lireCompteursReflexes,
   lireConditions,
+  lireInterdictions,
   lireCoutAlternatif,
   lireNomExil,
   lireDefausseDivers,

@@ -1,5 +1,6 @@
 /** Niveau de support d'une carte et rapport sur ses capacités. */
 import { estRestriction, restrictionFr } from "./restrictions-combat.js";
+import { estInterditObjet, interditObjetFr } from "./interdits-objet.js";
 import { COMBAT_KEYWORDS } from "./combat.js";
 import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
 import { CREATURE_TYPES } from "./choices.js";
@@ -26,7 +27,7 @@ export interface CardSupport {
 
 /** Un mot-clé qu'un effet peut donner : ceux de `KEYWORD_HELP`, et ceux à nombre (« toxic 1 », « afterlife 1 »). */
 export function knownKeyword(k: string): boolean {
-  return !!KEYWORD_HELP[k] || extraBlocksOf(k) > 0 || estRestriction(k) || /^(?:toxic|afterlife|annihilator|bushido) \d+$/.test(k);
+  return !!KEYWORD_HELP[k] || extraBlocksOf(k) > 0 || estRestriction(k) || estInterditObjet(k) || /^(?:toxic|afterlife|annihilator|bushido) \d+$/.test(k);
 }
 
 const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Compleated", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher", "Assist"].map((k) => k.toLowerCase()));

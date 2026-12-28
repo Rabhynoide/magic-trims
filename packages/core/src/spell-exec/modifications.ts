@@ -1,5 +1,7 @@
 import { areTeammates } from "../modes.js";
 import { editCardOf, liveCard, editCard } from "../etat-copie.js";
+import { attacheInterdite } from "../statics.js";
+import { interditPour } from "../interdits-objet.js";
 import { blockersOf, type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, knownKeyword, auraTarget, matchesPermanent } from "../effects.js";
@@ -43,7 +45,7 @@ export function attachByEffect(g: GameState, attachment: CardInstance, host: { k
     const spec = auraTarget(typeLine, g.cardData[attachment.cardId]?.faces?.[attachment.faceIndex]?.oracleText ?? g.cardData[attachment.cardId]?.oracleText ?? "");
     if (!spec?.permanent || !matchesPermanent(g, target, spec.permanent, attachment.controllerId)) return false;
   }
-  if (protectedFromObject(g, target, attachment)) return false;
+  if (protectedFromObject(g, target, attachment) || attacheInterdite(g, target, attachment)) return false;
   const before = attachment.attachedTo;
   const a = editCardOf(g, attachment);
   delete a.attachedPlayer;
@@ -60,7 +62,7 @@ export function attachByEffect(g: GameState, attachment: CardInstance, host: { k
 export function peutEnchanter(g: GameState, aura: CardInstance, host: CardInstance, controllerId: PlayerId): boolean {
   const data = g.cardData[aura.cardId];
   const spec = auraTarget(currentTypeLine(g, aura), data?.faces?.[aura.faceIndex]?.oracleText ?? data?.oracleText ?? "");
-  return !!spec?.permanent && matchesPermanent(g, host, spec.permanent, controllerId) && !protectedFromObject(g, host, aura);
+  return !!spec?.permanent && matchesPermanent(g, host, spec.permanent, controllerId) && !protectedFromObject(g, host, aura) && !attacheInterdite(g, host, aura);
 }
 
 /** Une Aura qui vient d'arriver s'attache à l'hôte annoncé (vérifié avant par `peutEnchanter`). */
@@ -536,7 +538,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           continue;
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
-        grantKeywords(g, c, [...effect.keywords, ...choisis].map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.duration === "untilYourNextTurn" ? caster.id : undefined, effect.duration === "whileControlSource" && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined, effect.duration === "endOfCombat");
+        grantKeywords(g, c, [...effect.keywords, ...choisis].map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : interditPour(k, caster.id))), effect.duration === "untilYourNextTurn" ? caster.id : undefined, effect.duration === "whileControlSource" && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined, effect.duration === "endOfCombat");
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [
@@ -580,7 +582,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         } else if (power || toughness) {
           addPtBoost(g, c, power, toughness);
         }
-        grantKeywords(g, c, chosenKeywords, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
+        grantKeywords(g, c, chosenKeywords.map((k) => interditPour(k, caster.id)), effect.duration === "untilYourNextTurn" ? caster.id : undefined);
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
         if (effect.untap && c.tapped) {
           untap(g, c);
@@ -620,7 +622,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           // Une carte d'Aura de votre cimetière ; elle n'y arrive que si elle peut enchanter la cible (303.4i, 303.4g).
           if (o.zone !== "graveyard" || o.ownerId !== caster.id || !/\bAura\b/.test(typeLine)) continue;
           const spec = auraTarget(typeLine, g.cardData[o.cardId]?.faces?.[o.faceIndex]?.oracleText ?? g.cardData[o.cardId]?.oracleText ?? "");
-          if (!spec?.permanent || !matchesPermanent(g, host, spec.permanent, caster.id) || protectedFromObject(g, host, o)) continue;
+          if (!spec?.permanent || !matchesPermanent(g, host, spec.permanent, caster.id) || protectedFromObject(g, host, o) || attacheInterdite(g, host, o)) continue;
           const name = cardName(g, o);
           if (askReplacementChoice(caster.id, `${sourceName} : renvoyer ${name} sur le champ de bataille, attachée à ${cardName(g, host)} ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], "oui") !== "oui") continue;
           const back = moveCardTo(g, o.instanceId, "battlefield", "top", { controllerId: caster.id });

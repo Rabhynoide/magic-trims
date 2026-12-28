@@ -37,8 +37,6 @@ export type EffectPart8 =
   /** Épique (702.50a) : le contrôleur ne peut plus lancer de sort ; à chacun de ses entretiens, le sort est copié sans sa capacité épique. */
   | { type: "epique" }
   | { type: "banPlayers"; targets: number[]; whats: PlayerBan[] }
-  /** Silence, Ranger-Captain of Eos : « your opponents can't cast (noncreature) spells this turn » : les joueurs désignés à la résolution, pour toutes ces interdictions, jusqu'à la fin du tour. */
-  | { type: "banWho"; who: Who; whats: PlayerBan[] }
   /** My Will Is Irresistible : le contrôleur choisit jusqu'à `max` permanents qu'il ne contrôle pas, l'adversaire ciblé en choisit un, le contrôleur prend les autres. */
   | { type: "gainChosenExceptOne"; target: number; max: number; filter: PermanentFilter }
   /** Running Is Useless : « choose any number of creatures with different mana values. Destroy those creatures. » */

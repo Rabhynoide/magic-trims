@@ -2,7 +2,8 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, rangCible, specAt, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
-import { mostPermanentsBan, opponentSacrificeBlocked, costPaymentBarred, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { objetInterdit } from "./interdits-objet.js";
+import { controls, mostPermanentsBan, opponentSacrificeBlocked, costPaymentBarred, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, grantedTo, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -305,6 +306,7 @@ export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?:
   if (!card.tapped) return;
   // Spider-Woman : « can't become untapped ».
   if (g.continuousEffects?.some((e) => e.mod.kind === "pasDegager" && e.mod.jamais && e.affected.includes(card.instanceId))) return;
+  if (objetInterdit(grantedTo(g, card).keywords, "degager")) return;
   if (!options?.ignoreStun && (card.counters.stun ?? 0) > 0) {
     // 122.1d : l'action de dégager est remplacée par le retrait d'un marqueur ; s'il ne peut pas être retiré (Fear of Sleep Paralysis), le permanent reste engagé.
     if (counterRemovalLocked(g, card, "stun")) {
@@ -336,7 +338,7 @@ export function pairedPartner(g: GameState, card: CardInstance): CardInstance | 
 
 
 export function lifeLocked(g: GameState, playerId: PlayerId): boolean {
-  return lifeSharers(g, playerId).some((p) => p.untilNextTurn?.lifeCantChange || p.lifeLockTurn === g.turn.number);
+  return lifeSharers(g, playerId).some((p) => controls(g, p.id, "pvFiges") || p.untilNextTurn?.lifeCantChange || p.lifeLockTurn === g.turn.number);
 }
 
 
@@ -351,6 +353,11 @@ export function phaseOut(g: GameState, cards: CardInstance[]): void {
     // L'objet courant (copie à l'écriture) : celui de la liste a pu passer hors phase entre-temps avec son hôte.
     let c = g.cards[given.instanceId];
     if (!c || c.zone !== "battlefield") return;
+    // Spatial Binding : « can't phase out » ; indirectement non plus (702.26g), l'objet attaché reste seul.
+    if (objetInterdit(grantedTo(g, c).keywords, "horsPhase")) {
+      log(g, null, `${cardName(g, c)} ne peut pas passer hors phase.`);
+      return;
+    }
     removeFromZone(g, c);
     c = editCardOf(g, c);
     c.zone = "phasedOut";

@@ -1,5 +1,6 @@
 import { blockMoreKeyword, CAN_BLOCK_ANY, extraBlocksOf, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
 import { CANT_CREW, estRestriction, restrictionKeyword } from "./restrictions-combat.js";
+import { estInterditObjet, interditObjetKeyword } from "./interdits-objet.js";
 import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility } from "./statics-types.js";
 import { numberOf, parseStaticCondition } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
@@ -474,6 +475,9 @@ export function quotedGrants(text: string): { rest: string; quotes: string[] } |
 }
 
 
+/** La dernière interdiction d'une phrase (« … and can't be enchanted by other Auras »). */
+const INTERDIT_FINAL = /(?:^|,?(?: and)? )((?:can't (?:be the targets? of|be enchanted|be equipped|be turned face up|have|become untapped|phase out|transform)\b(?:(?! and can't ).)*|(?:its|their) activated abilities with \{T\} in their costs can't be activated))$/i;
+
 /**
  * « gets +1/+1 », « has flying », « gets +1/+1 and has flying », « gets +1/+1 for each artifact you control »,
  * « get +X/+X, where X is the number of legendary creatures you control ».
@@ -488,6 +492,13 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
   let rest = text.trim().replace(/\ban additional (?=[+-]\d)/i, "");
   // Rope, Kithkin Armor, Aether Web : « …, has reach, and can't be blocked by more than one creature », « can block creatures with shadow as though … » (509.1b).
   rest = rest.replace(/,? and (?:it|they) (?=can't )/i, " and ").replace(/\battack each combat if able\b/i, "attacks each combat if able");
+  // Spectral Shield, Blossombind, Serra Bestiary : « gets +0/+2 and can't be the target of spells », « can't become untapped and can't have counters put on it » (`interdits-objet.ts`).
+  for (let q: RegExpExecArray | null; (q = INTERDIT_FINAL.exec(rest)); ) {
+    const k = interditObjetKeyword(q[1]!);
+    if (!k) break;
+    keywords.push(k);
+    rest = rest.slice(0, q.index).trim();
+  }
   const restriction = /(?:^|,?(?: and)? )(can't be blocked (?:except )?by .+|can block (?:only|creatures) .+|can't attack alone|can't block (?!creatures you control)[^,]+)$/i.exec(rest);
   const restrictionKw = restriction ? restrictionKeyword(restriction[1]!) : null;
   if (restriction && restrictionKw) {
@@ -658,7 +669,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && !estInterditObjet(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }
