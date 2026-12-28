@@ -242,6 +242,7 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
         )}
         <button
           className="primary"
+          data-raccourci="ok"
           disabled={planned.length === 0}
           onClick={() =>
             void act({
@@ -285,6 +286,7 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
         </span>
         <button
           className="primary"
+          data-raccourci="ok"
           disabled={planned.length === 0}
           onClick={() =>
             void act({ type: "declareBlockers", blocks: planned.map(([cardId, attackerId]) => ({ cardId, attackerId })) })

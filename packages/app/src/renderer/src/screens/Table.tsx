@@ -189,30 +189,34 @@ function PlayerTable() {
             ))}
           </div>
           <TurnBand view={view} isActive={drivesTurn} journal={{ ouvert: logOpen, nonLus: unread, basculer }} menu={<MenuPartie view={view} />} />
-          {/* Partie basse (3/5 de la hauteur, demande du user) : son board, sa main, ses boutons. */}
+          {/* Partie basse (3/5 de la hauteur, demande du user) : son board et sa main ; à droite, la pile et les boutons. */}
           <div className="board-mine">
-            <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
-            {!ended && <Hand view={view} />}
-            {!ended && <CombatPanel view={view} isActive={isActive} combat={combatUi} />}
-            {!ended && <DamageSplitPanel view={view} />}
-            {!ended && <AutoPassBanner view={view} />}
-            <Toolbar view={view} isActive={drivesTurn} />
+            <div className="mine-centre">
+              <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
+              {!ended && <Hand view={view} />}
+            </div>
+            <aside className="colonne-droite" aria-label="Pile et actions">
+              <div className="colonne-haut">
+                {!ended && <CombatPanel view={view} isActive={isActive} combat={combatUi} />}
+                {!ended && <DamageSplitPanel view={view} />}
+                {!ended && <AutoPassBanner view={view} />}
+                {!ended && <div className="choice-dock">
+                  <VoteBanner view={view} />
+                  {/* Pendant le choix d'une carte (« Oui », puis la créature à sacrifier), la question s'efface. « Annuler » la fait revenir. */}
+                  {!targeting && <DecisionBanner view={view} />}
+                  {!targeting && <CopyTargetsBanner view={view} />}
+                  {!targeting && <MiracleBanner view={view} />}
+                  {!targeting && <CastPermissionBanner view={view} />}
+                  {!targeting && <PendingCastBanner view={view} />}
+                  {!targeting && <NameTypeBanner view={view} />}
+                </div>}
+                <CenterStack view={view} />
+              </div>
+              <Toolbar view={view} isActive={drivesTurn} />
+            </aside>
           </div>
-          {/* Au centre : la pile, et à sa droite les questions Oui / Non (panneau du style de la pile) ;
-              sans pile, le panneau est seul au centre. */}
           <div className="center-layer">
             <RevealPanel view={view} />
-            <CenterStack view={view} />
-            {!ended && <div className="choice-dock">
-              <VoteBanner view={view} />
-              {/* Pendant le choix d'une carte (« Oui », puis la créature à sacrifier), la question s'efface : elle cachait les cartes à cliquer. « Annuler » la fait revenir. */}
-              {!targeting && <DecisionBanner view={view} />}
-              {!targeting && <CopyTargetsBanner view={view} />}
-              {!targeting && <MiracleBanner view={view} />}
-              {!targeting && <CastPermissionBanner view={view} />}
-              {!targeting && <PendingCastBanner view={view} />}
-              {!targeting && <NameTypeBanner view={view} />}
-            </div>}
           </div>
         </div>
       </div>

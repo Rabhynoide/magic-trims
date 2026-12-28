@@ -443,3 +443,149 @@ button.puce:hover {
     gap: 0;
   }
 }
+
+/* Partie basse : son board et sa main, puis la colonne de droite (pile, questions, combat, boutons). */
+.table .board-mine {
+  flex-direction: row;
+}
+.mine-centre {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.colonne-droite {
+  flex: none;
+  width: clamp(220px, 15vw, 290px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.colonne-haut {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.colonne-haut .center-stack {
+  --stack-card-h: clamp(120px, 18vh, 230px);
+  flex: none;
+}
+.colonne-haut .center-stack-box {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px;
+}
+.colonne-haut .center-stack-effect,
+.colonne-haut .center-stack-caption {
+  max-width: 100%;
+}
+.colonne-haut .choice-dock {
+  flex: none;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+/* La question garde son texte ; ses boutons Oui / Non sont les gros boutons du bas de la colonne. */
+.colonne-haut [data-repris] {
+  display: none;
+}
+.colonne-haut .targeting-banner,
+.colonne-haut .combat-panel {
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+}
+.colonne-haut .combat-panel select {
+  max-width: 100%;
+}
+.toolbar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.touches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.key-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.touches .key-button {
+  min-height: 44px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: #1a282d;
+  font-size: clamp(12px, 1.6vh, 14px);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: left;
+}
+.touches .key-button kbd {
+  border: 0;
+  padding: 0;
+  color: var(--or);
+}
+.key-button-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+/* Le gros bouton orange (touche 1), ou Oui / Non : hauteur fixe. */
+.gros-boutons {
+  display: grid;
+  gap: 8px;
+  height: clamp(58px, 9vh, 96px);
+}
+.gros-boutons.oui-non {
+  grid-template-columns: 1fr 1fr;
+}
+.gros-boutons .key-button {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 8px 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--creme);
+  color: #0f191d;
+  box-shadow: inset 0 -6px 0 #a9b8ba;
+  font: 700 clamp(18px, 3vh, 30px)/1.02 Grenze, Georgia, serif;
+  text-align: center;
+}
+.gros-boutons .key-button.primary {
+  background: #f26b2c;
+  color: #1d0c03;
+  box-shadow: inset 0 -6px 0 #b5430f;
+}
+.gros-boutons .key-button:disabled {
+  filter: saturate(0.2) brightness(0.6);
+}
+.gros-boutons .key-button kbd {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  border: 0;
+  font: 700 12px "Alegreya Sans", sans-serif;
+}
+.gros-boutons .key-button-label {
+  flex: 0 1 auto;
+}
+.key-button-detail {
+  font: 700 12px/1.1 "Alegreya Sans", sans-serif;
+}
