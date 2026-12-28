@@ -154,6 +154,8 @@ export interface SpellEffects {
   alternativeCost?: string;
   /** Le coût alternatif est une surcharge : « target » devient « each » (Cyclonic Rift). */
   overload?: boolean;
+  /** Pourfendre (702.148a) : le sort lancé pour `alternativeCost` perd le texte entre crochets. */
+  cleave?: boolean;
   /** Éveil N (702.113a) : `alternativeCost` est le coût d'éveil ; le sort lancé ainsi anime un terrain avec N marqueurs +1/+1. */
   awaken?: number;
   /** Le coût alternatif n'est permis que si l'on contrôle un commandant (Flawless Maneuver : « {0} »). */

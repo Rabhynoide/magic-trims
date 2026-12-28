@@ -1,0 +1,256 @@
+[
+ {
+  "name": "Belfry Spirit",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "Flying\nHaunt (When this creature dies, exile it haunting target creature.)\nWhen this creature enters or the creature it haunts dies, create two 1/1 black Bat creature tokens with flying.",
+  "manaCost": "{3}{W}{W}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Bitter Ordeal",
+  "typeLine": "Sorcery",
+  "oracleText": "Search target player's library for a card and exile it. Then that player shuffles.\nGravestorm (When you cast this spell, copy it for each permanent put into a graveyard this turn. You may choose new targets for the copies.)",
+  "manaCost": "{2}{B}",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Cuboid Colony",
+  "typeLine": "Creature — Insect",
+  "oracleText": "Flash\nFlying, trample\nIncrement (Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.)",
+  "manaCost": "{G}{U}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "G",
+   "U"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Earthbrawn",
+  "typeLine": "Instant",
+  "oracleText": "Target creature gets +3/+3 until end of turn.\nReinforce 1—{1}{G} ({1}{G}, Discard this card: Put a +1/+1 counter on target creature.)",
+  "manaCost": "{1}{G}",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Embalmed Brawler",
+  "typeLine": "Creature — Zombie",
+  "oracleText": "Amplify 1 (As this creature enters, put a +1/+1 counter on it for each Zombie card you reveal in your hand.)\nWhenever this creature attacks or blocks, you lose 1 life for each +1/+1 counter on it.",
+  "manaCost": "{2}{B}",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Endless Swarm",
+  "typeLine": "Sorcery",
+  "oracleText": "Create a 1/1 green Snake creature token for each card in your hand.\nEpic (For the rest of the game, you can't cast spells. At the beginning of each of your upkeeps, copy this spell except for its epic ability.)",
+  "manaCost": "{5}{G}{G}{G}",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 8
+ },
+ {
+  "name": "Fanatic of Xenagos",
+  "typeLine": "Creature — Centaur Warrior",
+  "oracleText": "Trample\nTribute 1 (As this creature enters, an opponent of your choice may put a +1/+1 counter on it.)\nWhen this creature enters, if tribute wasn't paid, it gets +1/+1 and gains haste until end of turn.",
+  "manaCost": "{1}{R}{G}",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G",
+   "R"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Firebending Student",
+  "typeLine": "Creature — Human Monk",
+  "oracleText": "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nFirebending X, where X is this creature's power. (Whenever this creature attacks, add X {R}. This mana lasts until end of combat.)",
+  "manaCost": "{1}{R}",
+  "power": "1",
+  "toughness": "2",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Garza's Assassin",
+  "typeLine": "Creature — Human Assassin",
+  "oracleText": "Sacrifice this creature: Destroy target nonblack creature.\nRecover—Pay half your life, rounded up. (When another creature is put into your graveyard from the battlefield, you may pay half your life, rounded up. If you do, return this card from your graveyard to your hand. Otherwise, exile this card.)",
+  "manaCost": "{B}{B}{B}",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Hexdrinker",
+  "typeLine": "Creature — Snake",
+  "oracleText": "Level up {1} ({1}: Put a level counter on this. Level up only as a sorcery.)\nLEVEL 3-7\n4/4\nProtection from instants\nLEVEL 8+\n6/6\nProtection from everything",
+  "manaCost": "{G}",
+  "power": "2",
+  "toughness": "1",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 1
+ },
+ {
+  "name": "Joraga Treespeaker",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "Level up {1}{G} ({1}{G}: Put a level counter on this. Level up only as a sorcery.)\nLEVEL 1-4\n1/2\n{T}: Add {G}{G}.\nLEVEL 5+\n1/4\nElves you control have \"{T}: Add {G}{G}.\"",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 1
+ },
+ {
+  "name": "Kilnmouth Dragon",
+  "typeLine": "Creature — Dragon",
+  "oracleText": "Amplify 3 (As this creature enters, put three +1/+1 counters on it for each Dragon card you reveal in your hand.)\nFlying\n{T}: This creature deals damage equal to the number of +1/+1 counters on it to any target.",
+  "manaCost": "{5}{R}{R}",
+  "power": "5",
+  "toughness": "5",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 7
+ },
+ {
+  "name": "Lantern Flare",
+  "typeLine": "Instant",
+  "oracleText": "Cleave {X}{R}{W} (You may cast this spell for its cleave cost. If you do, remove the words in square brackets.)\nLantern Flare deals X damage to target creature or planeswalker and you gain X life. [X is the number of creatures you control.]",
+  "manaCost": "{1}{W}",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Path of Peril",
+  "typeLine": "Sorcery",
+  "oracleText": "Cleave {4}{W}{B} (You may cast this spell for its cleave cost. If you do, remove the words in square brackets.)\nDestroy all creatures [with mana value 2 or less].",
+  "manaCost": "{1}{B}{B}",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 3
+ },
+ {
+  "name": "Resize",
+  "typeLine": "Instant",
+  "oracleText": "Target creature gets +3/+3 until end of turn.\nRecover {1}{G} (When a creature is put into your graveyard from the battlefield, you may pay {1}{G}. If you do, return this card from your graveyard to your hand. Otherwise, exile this card.)",
+  "manaCost": "{1}{G}",
+  "colors": [
+   "G"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Sandbar Crocodile",
+  "typeLine": "Creature — Crocodile",
+  "oracleText": "Phasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it doesn't exist.)",
+  "manaCost": "{4}{U}",
+  "power": "6",
+  "toughness": "5",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Seize the Soul",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target nonwhite, nonblack creature. Create a 1/1 white Spirit creature token with flying.\nHaunt (When this spell card is put into a graveyard after resolving, exile it haunting target creature.)\nWhen the creature this card haunts dies, destroy target nonwhite, nonblack creature. Create a 1/1 white Spirit creature token with flying.",
+  "manaCost": "{2}{B}{B}",
+  "colors": [
+   "B"
+  ],
+  "manaValue": 4
+ },
+ {
+  "name": "Sozin's Comet",
+  "typeLine": "Sorcery",
+  "oracleText": "Each creature you control gains firebending 5 until end of turn. (Whenever it attacks, add {R}{R}{R}{R}{R}. This mana lasts until end of combat.)\nForetell {2}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{3}{R}{R}",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Student of Warfare",
+  "typeLine": "Creature — Human Knight",
+  "oracleText": "Level up {W} ({W}: Put a level counter on this. Level up only as a sorcery.)\nLEVEL 2-6\n3/3\nFirst strike\nLEVEL 7+\n4/4\nDouble strike",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "W"
+  ],
+  "manaValue": 1
+ },
+ {
+  "name": "Surging Flame",
+  "typeLine": "Instant",
+  "oracleText": "Ripple 4 (When you cast this spell, you may reveal the top four cards of your library. You may cast spells with the same name as this spell from among those cards without paying their mana costs. Put the rest on the bottom of your library.)\nSurging Flame deals 2 damage to any target.",
+  "manaCost": "{1}{R}",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 2
+ },
+ {
+  "name": "Tarox Bladewing",
+  "typeLine": "Legendary Creature — Dragon",
+  "oracleText": "Flying, haste\nGrandeur — Discard another card named Tarox Bladewing: Tarox Bladewing gets +X/+X until end of turn, where X is its power.",
+  "manaCost": "{2}{R}{R}{R}",
+  "power": "4",
+  "toughness": "3",
+  "colors": [
+   "R"
+  ],
+  "manaValue": 5
+ },
+ {
+  "name": "Teferi's Isle",
+  "typeLine": "Legendary Land",
+  "oracleText": "Phasing (This phases in or out before you untap during each of your untap steps. While it's phased out, it's treated as though it doesn't exist.)\nTeferi's Isle enters tapped.\n{T}: Add {U}{U}.",
+  "manaCost": "",
+  "colors": [],
+  "manaValue": 0
+ },
+ {
+  "name": "Wash Away",
+  "typeLine": "Instant",
+  "oracleText": "Cleave {1}{U}{U} (You may cast this spell for its cleave cost. If you do, remove the words in square brackets.)\nCounter target spell [that wasn't cast from its owner's hand].",
+  "manaCost": "{U}",
+  "colors": [
+   "U"
+  ],
+  "manaValue": 1
+ }
+]

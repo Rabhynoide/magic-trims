@@ -403,7 +403,9 @@ export function finishSpell(g: GameState, card: CardInstance): void {
     log(g, null, `${name} est mélangé(e) dans la bibliothèque de ${owner.name}.`);
     return;
   }
-  moveCardTo(g, card.instanceId, "graveyard", "top");
+  const hantise = !card.ability && !card.spellCopy && /^Haunt\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  const arrivee = moveCardTo(g, card.instanceId, "graveyard", "top");
+  if (hantise && arrivee.zone === "graveyard") emit(g, { type: "sortResolu", cardId: card.instanceId });
 }
 
 

@@ -11,9 +11,11 @@ import type { EffectContext } from "./context.js";
 
 /** Le sort dont parle une capacité (celui de l'événement, ou sa source), encore sur la pile ou tel qu'il était en la quittant (608.2h : contrecarré, il est copié quand même). */
 export function sortSurLaPile(g: GameState, ability: StackAbility | undefined, id: string | undefined): CardInstance | undefined {
+  // Ce qu'il était en quittant la pile prime : la même carte relancée depuis est un autre objet (400.7).
+  if (ability?.sortParti && ability.sortParti.instanceId === id) return ability.sortParti;
   const ici = id ? g.cards[id] : undefined;
   if (ici?.zone === "stack") return ici.ability ? undefined : ici;
-  return ability?.sortParti?.instanceId === id ? ability?.sortParti : undefined;
+  return undefined;
 }
 
 /** « This spell can't be copied » (Choreographed Sparks), « This ability can't be copied » (Gogo, Master of Mimicry). */

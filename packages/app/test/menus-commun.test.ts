@@ -23,6 +23,7 @@ describe("menus/commun : libellés français", () => {
 
   it("costLabel : coût composé, et « gratuit » sans coût", () => {
     expect(costLabel({ mana: "{2}{B}", tap: true, life: 1 } as never)).toBe("{2}{B}, engager, 1 PV");
+    expect(costLabel({ mana: "", tap: false, life: 0, discardCards: 1, discardSameName: true } as never)).toBe("défausser une carte du même nom");
     expect(costLabel({ mana: "", tap: false, life: 0 } as never)).toBe("gratuit");
     expect(costLabel({ mana: "", tap: false, life: 0, loyalty: -2 } as never)).toBe("−2 loyauté");
   });

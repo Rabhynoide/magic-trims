@@ -104,6 +104,7 @@ export const COMBAT_KEYWORDS = [
   "Skulk",
   "Intimidate",
   "Horsemanship",
+  "Phasing",
   "Shadow",
   "Plainswalk",
   "Islandwalk",
@@ -170,6 +171,8 @@ function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardIns
       if (q === "multicolored" && colors.length >= 2) return true;
       if (q === "colorless" && colors.length === 0) return true;
       if ((q === "artifacts" || q === "artifact creatures") && /\bArtifact\b/.test(typeLine) && (q === "artifacts" || isCreatureSource)) return true;
+      const typeDeCarte = ({ instants: "Instant", sorceries: "Sorcery", enchantments: "Enchantment", planeswalkers: "Planeswalker" } as Record<string, string>)[q];
+      if (typeDeCarte && new RegExp(`\\b${typeDeCarte}\\b`).test(typeLine)) return true;
       if (q === "each color" && colors.length > 0) return true;
       if (q === "auras" && /\bAura\b/.test(typeLine)) return true;
       if (q === "equipment" && /\bEquipment\b/.test(typeLine)) return true;
@@ -217,7 +220,7 @@ function faceOf(g: GameState, card: CardInstance) {
       return cardTypeLine(g, card);
     },
     get oracleText() {
-      return lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data?.oracleText ?? "");
+      return lostPrintedAbilities(g, card) ? "" : (textBoxOf(g, card)?.join("\n") ?? face?.oracleText ?? data?.oracleText ?? "");
     },
     power: face?.power ?? data?.power,
     toughness: face?.toughness ?? data?.toughness,

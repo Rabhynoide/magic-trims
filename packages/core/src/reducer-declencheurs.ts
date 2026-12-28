@@ -5,6 +5,7 @@ import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { cleDuLot, montantDe, noterCartesVues, objetDuLot, referentsEvenement, repetitions } from "./triggers-evenements.js";
 import { siTient, statsConnues } from "./triggers-si.js";
+import { joinModes, texteDeHantise } from "./text.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, repeatedTeamStep, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, manaSpentCondHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
@@ -48,6 +49,8 @@ export interface DeclencheurEnAttente {
   players?: PlayerId[];
   /** Capacité retardée (603.7) : la carte dont elle parle. */
   delayedCardId?: CardInstanceId;
+  /** Épique : le sort à copier (`sortParti` de la capacité). */
+  sortCopie?: CardInstance;
   /** « that player » d'une capacité retardée (Arcane Denial). */
   delayedPlayerId?: PlayerId;
   delayedZone?: Zone;
@@ -117,6 +120,11 @@ export function flushTriggers(g: GameState): boolean {
         const gone = g.cards[event.cardId] ?? ({ instanceId: event.cardId } as CardInstance);
         const controllerId = event.type === "damaged" ? event.was.controllerId : event.controllerId;
         sources.push({ card: { ...gone, zone: "battlefield", controllerId }, dataId: event.was.dataId, faceIndex: event.was.faceIndex });
+      }
+      // « When ~ phases out » : la capacité regarde en arrière (603.10a), le permanent n'est déjà plus en phase.
+      if (event.type === "phasedOut") {
+        const parti = g.cards[event.cardId];
+        if (parti?.zone === "phasedOut" && !parti.faceDown) sources.push({ card: { ...parti, zone: "battlefield" }, dataId: parti.cardId, faceIndex: parti.faceIndex, soiSeul: true });
       }
       // Armadillo Cloak : l'Aura mise au cimetière avec la créature regarde aussi en arrière.
       if (event.type === "damageDealt") {
@@ -210,12 +218,25 @@ export function flushTriggers(g: GameState): boolean {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
         const gy = g.cards[id]!;
         const text = g.cardData[gy.cardId]?.oracleText ?? "";
-        if (/from your graveyard to (?:the battlefield|your hand)|if this card is in your graveyard|is in your graveyard or on the battlefield/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+        if (/from your graveyard to (?:the battlefield|your hand)|if this card is in your graveyard|is in your graveyard or on the battlefield|^recover\b/im.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
       }
       // Worldspine Wurm : « When ~ is put into a graveyard from anywhere » : la carte elle-même, depuis le cimetière.
       if (event.type === "toGraveyard") {
         const gy = g.cards[event.cardId];
         if (gy?.zone === "graveyard" && !sources.some((s) => s.card.instanceId === gy.instanceId && s.graveyard)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+      }
+      if (event.type === "sortResolu") {
+        const sort = g.cards[event.cardId];
+        if (sort?.zone === "graveyard") sources.push({ card: sort, dataId: sort.cardId, faceIndex: sort.faceIndex, graveyard: true });
+      }
+      // Hantise (702.55c) : les capacités qui parlent de la créature hantée se déclenchent depuis l'exil.
+      if (event.type === "dies") {
+        const morte = g.cards[event.cardId];
+        for (const h of Object.values(g.cards)) {
+          if (h.zone !== "exile" || h.hante?.id !== event.cardId || (morte?.lastKnown && morte.lastKnown.moves !== h.hante.moves)) continue;
+          const texte = joinModes(g.cardData[h.cardId]?.oracleText ?? "").split("\n").map(texteDeHantise).find((t) => t !== null);
+          if (texte) sources.push({ card: h, dataId: h.cardId, faceIndex: h.faceIndex, granted: [texte], suspendOnly: true });
+        }
       }
       // Chiffrement (702.99) : la créature sur laquelle une carte est chiffrée a la capacité déclenchée « Whenever this creature deals combat damage to a player, … ».
       if (event.type === "combatDamage") {
@@ -248,7 +269,7 @@ export function flushTriggers(g: GameState): boolean {
         [...own, ...given].forEach(({ trigger, index, grantedText }) => {
           if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;
           if (trigger.condition.on !== "controlePris" && !!lostControl !== (trigger.condition.on === "lostControl")) return;
-          if (soiSeul && !(trigger.condition.on === "evenement" && "soi" in trigger.condition.quoi && trigger.condition.quoi.soi)) return;
+          if (soiSeul && !(trigger.condition.on === "evenement" && (trigger.condition.quoi.ev === "phase" || ("soi" in trigger.condition.quoi && trigger.condition.quoi.soi)))) return;
           if (sacrificedSelf && !(trigger.condition.on === "sacrificed" && trigger.condition.self)) return;
           // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
           if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && !trigger.alsoOnBattlefield && card.zone !== "graveyard") return;
@@ -434,9 +455,10 @@ export function flushTriggers(g: GameState): boolean {
       const src = delayedSource(g, d);
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
       // Paradigme : la capacité revient à chaque tour, tant que la carte est exilée.
-      if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
+      // Épique (702.50a) : elle revient à chaque entretien « for the rest of the game », où que soit la carte.
+      if (!d.sortCopie && (!d.repeat || !src || src.zone !== "exile")) fired.add(i);
       if (!src || !trigger) return;
-      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: stepEvent, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}), ...(d.eventPlayerId ? { delayedPlayerId: d.eventPlayerId } : {}) });
+      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: stepEvent, trigger, grantedText: d.text, ...(d.sortCopie ? { sortCopie: d.sortCopie } : {}), delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}), ...(d.eventPlayerId ? { delayedPlayerId: d.eventPlayerId } : {}) });
     });
     // Repeated Reverberation : la première capacité liée qui se déclenche retire les autres de son groupe.
     const firedGroups = new Set([...fired].map((i) => g.delayedTriggers![i]?.group).filter((x): x is string => !!x));
@@ -571,6 +593,7 @@ export function flushTriggers(g: GameState): boolean {
       if (ev.isToken) instance.ability.eventWasToken = true;
     }
     if (p.batch) instance.ability.batch = [...p.batch];
+    if (p.sortCopie) instance.ability.sortParti = structuredClone(p.sortCopie);
     if (p.delayedCardId) {
       instance.ability.eventCardId = p.delayedCardId;
       instance.ability.eventZone = p.delayedZone ?? "exile";

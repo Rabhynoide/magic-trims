@@ -9,7 +9,7 @@ import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, warpCost, warpFromGraveyard, flashbackCompose, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { conditionDepuisCimetiere } from "./statics-zones-de-jeu.js";
-import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde } from "./text.js";
+import { BLOCKS_EACH_ATTACKER, CAN_BLOCK_ANY, canBlockExtra, extraBlocksOf, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, RE_REGLE_DE_CONSTRUCTION, estPalierDeNiveau, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { ALT_KEYWORDS, ALT_KEYWORD_TITRE, printedAltKeyword } from "./statics-cout-mot-cle.js";
@@ -164,6 +164,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Multikicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Multikicker", status: "auto" };
   if (/^Devour \d+$/.test(line)) return { title: "Dévorer", status: "auto" };
+  if (/^Amplify \d+$/.test(line)) return { title: "Amplification", status: "auto" };
+  if (/^Tribute \d+$/.test(line)) return { title: "Tribut", status: "auto" };
   if (/^Offspring\b/.test(line) && offspringCost(line)) return { title: "Rejeton", status: "auto" };
   if (/^Squad\b/.test(line) && squadCost(line)) return { title: "Escouade", status: "auto" };
   // Kicker à coût autre que du mana : lu par `kickerInfo` (le filtre doit être compris).
@@ -244,7 +246,7 @@ const COMMAND_ZONE_STATICS = new Set<StaticAbility["kind"]>(["choosePlayers", "o
 function faceSupport(typeLine: string, oracleText: string, name: string): { known: number; unknown: string[] } {
   if (RE_EPHEMERE_RITUEL.test(typeLine)) {
     // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée (702.29d) qui fonctionne depuis le cimetière, pas un effet du sort : lue comme celle d'un permanent.
-    const cycleLines = oracleText.split("\n").filter((l) => /^(?:when you cycle (?:this card|~)(?=[ ,])|at the beginning of (?:each player's|your) upkeep, if (?:this card|~) is suspended)/i.test(selfToTilde(l, name)));
+    const cycleLines = oracleText.split("\n").filter((l) => /^(?:(?:gravestorm|haunt|when the creature ~ haunts dies, .+|ripple \d+|recover\b.*?)\.?(?:\s*\(.*)?$|when you cycle (?:this card|~)(?=[ ,])|at the beginning of (?:each player's|your) upkeep, if (?:this card|~) is suspended)/i.test(selfToTilde(l, name)));
     if (cycleLines.length > 0) {
       const rest = faceSupport(typeLine, oracleText.split("\n").filter((l) => !cycleLines.includes(l)).join("\n"), name);
       let known = rest.known;
@@ -258,7 +260,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     }
     const parsed = parseSpellEffects(oracleText, name, { alternative: true });
     // Surcharge : le sort doit être géré avec et sans.
-    const normal = parsed.overload || parsed.awaken ? parseSpellEffects(oracleText, name) : null;
+    const normal = parsed.overload || parsed.awaken || parsed.cleave ? parseSpellEffects(oracleText, name) : null;
     return {
       known: parsed.effects.length + (parsed.sacrifice ? 1 : 0) + (parsed.additionalCosts?.length ?? 0) + (parsed.discardCost ? 1 : 0) + (parsed.tapCost ? 1 : 0) + (parsed.alternativeCost ? 1 : 0) + (parsed.modes?.list.length ?? 0),
       unknown: normal ? [...new Set([...normal.unknown, ...parsed.unknown])] : parsed.unknown,
@@ -267,13 +269,13 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   let known = 0;
   const unknown: string[] = [];
   // Les mots-clés définis par leur texte de rappel (Afterlife, Vanishing…) : chaque phrase du rappel est vérifiée.
-  for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
+  for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).filter((l) => !estPalierDeNiveau(l)).map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
     const line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
-    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
+    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment|instants|sorceries|enchantments|planeswalkers)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
     if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || protectionFromCreatureType(p) || parseWard(p) || /^dredge \d+$/.test(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
       known++;
       continue;
@@ -497,7 +499,7 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
   const items: AbilityReportItem[] = [];
   const spell = RE_EPHEMERE_RITUEL.test(typeLine);
   const overload = spell && overloadCost(oracleText) !== undefined;
-  for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).map((r) => r.replace(/^\d+\+ \| /, ""))) {
+  for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).filter((l) => !estPalierDeNiveau(l)).map((r) => r.replace(/^\d+\+ \| /, ""))) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
     const parts = (parseWard(line) ? [line] : line.split(/,\s*/)).map((p) => p.trim());
@@ -540,6 +542,10 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
         const parsed = parseSpellEffects(oracleText, name, { alternative: true });
         const status = parsed.unknown.length === 0 ? "auto" : "partial";
         items.push({ title: "Éveil", text: `${line} : peut se lancer pour ce coût ; met alors ${awaken[1]} marqueurs +1/+1 sur un terrain ciblé que tu contrôles, qui devient une créature Élémental 0/0 avec la célérité. C'est toujours un terrain.`, status, ...(status === "partial" ? { manual: parsed.unknown } : {}) });
+        continue;
+      }
+      if (/^cleave \{/i.test(line)) {
+        items.push({ title: "Pourfendre", text: `${line} : peut se lancer pour ce coût ; le texte entre crochets est alors retiré.`, status: "auto" });
         continue;
       }
       if (overload && /^overload \{/i.test(line)) {

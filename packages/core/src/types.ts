@@ -630,6 +630,8 @@ export interface CardInstance {
   foretold?: boolean;
   /** Chiffrement (702.99) : la carte exilée est chiffrée sur cette créature (tant qu'elle reste sur le champ de bataille). */
   encodedOn?: CardInstanceId;
+  /** Hantise (702.55b) : la carte exilée hante cet objet (`moves` : le même objet, 400.7). */
+  hante?: { id: CardInstanceId; moves: number };
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
   /** Empreinte : le nombre de déplacements de la source (`moves`) quand elle a exilé la carte ; une source revenue en jeu est un nouvel objet, sans lien (400.7, 607.2a). */
@@ -740,6 +742,8 @@ export interface CardInstance {
   kickCount?: number;
   /** Sunburst, converge (702.44a) : nombre de couleurs de mana dépensées pour lancer ce sort (le temps qu'il passe sur la pile). */
   colorsSpent?: number;
+  /** Tribut (702.104b) : l'adversaire choisi a mis les marqueurs quand ce permanent est arrivé (« if tribute wasn't paid » : absent). */
+  tributPaye?: true;
   /** Dévorer (702.82b) : la ligne de type de chaque créature sacrifiée quand ce permanent est arrivé (« each creature it devoured »). */
   devoured?: string[];
   /** Mutation (702.140) : combien de fois ce permanent a muté. */
@@ -1352,6 +1356,7 @@ export interface ReplacementOption {
 }
 
 /** Interdiction visant un joueur : attaquer avec des créatures, lancer des sorts de créature, lancer les autres sorts. */
+/** Restrictions d'un joueur (`playerBans`). */
 export type PlayerBan = "attack" | "creatureSpells" | "noncreatureSpells";
 
 export interface GameState {
@@ -1421,7 +1426,7 @@ export interface GameState {
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
    */
-  delayedTriggers?: { text: string; /** Dual Strike : la condition du texte (« with mana value 4 or less ») est vérifiée avant de consommer la capacité retardée « cast ». */ verifierCondition?: boolean; /** Earthbend (701.66a) : ne s'éteint pas à la fin du tour, seulement une fois déclenchée. */ forever?: boolean; /** `event` : valable jusqu'au début du prochain tour de `controllerId` (« until your next turn »). */ untilNextTurn?: boolean; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "main" | "event" | /** Windscouter : « at end of combat » (511.2). */ "endCombat"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Narset Transcendent : seulement un sort lancé depuis la main. */ castFromHand?: boolean; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** Final Fortune : « at the beginning of that turn's end step » : la clé du tour supplémentaire (`extraTurnRules.endStep`) ; `turn` reçoit son numéro quand il commence. */ extraTurn?: string; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId; /** Nuka-Nuke Launcher : valable jusqu'à la fin du prochain tour de `playerId` (après le tour `after`) ; `turn` : ce tour, une fois commencé. */ untilTurnOf?: { playerId: PlayerId; after: number; turn?: number }; /** 603.7 : la source a cessé d'exister (copie de sort, jeton, 707.10a, 111.7) ; ce qu'il en faut pour que la capacité se déclenche quand même. */ lostSource?: { cardId: string; faceIndex: number; ownerId: PlayerId; controllerId: PlayerId; isToken: boolean } }[];
+  delayedTriggers?: { text: string; /** Épique (702.50a) : le sort tel qu'il s'est résolu, sans sa capacité épique ; copié à chaque entretien pour le reste de la partie. */ sortCopie?: CardInstance; /** Dual Strike : la condition du texte (« with mana value 4 or less ») est vérifiée avant de consommer la capacité retardée « cast ». */ verifierCondition?: boolean; /** Earthbend (701.66a) : ne s'éteint pas à la fin du tour, seulement une fois déclenchée. */ forever?: boolean; /** `event` : valable jusqu'au début du prochain tour de `controllerId` (« until your next turn »). */ untilNextTurn?: boolean; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "main" | "event" | /** Windscouter : « at end of combat » (511.2). */ "endCombat"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Narset Transcendent : seulement un sort lancé depuis la main. */ castFromHand?: boolean; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** Final Fortune : « at the beginning of that turn's end step » : la clé du tour supplémentaire (`extraTurnRules.endStep`) ; `turn` reçoit son numéro quand il commence. */ extraTurn?: string; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId; /** Nuka-Nuke Launcher : valable jusqu'à la fin du prochain tour de `playerId` (après le tour `after`) ; `turn` : ce tour, une fois commencé. */ untilTurnOf?: { playerId: PlayerId; after: number; turn?: number }; /** 603.7 : la source a cessé d'exister (copie de sort, jeton, 707.10a, 111.7) ; ce qu'il en faut pour que la capacité se déclenche quand même. */ lostSource?: { cardId: string; faceIndex: number; ownerId: PlayerId; controllerId: PlayerId; isToken: boolean } }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /** Ohran Viper : permanents à détruire au début de l'étape de fin de combat (capacité retardée). */
@@ -1531,7 +1536,7 @@ export interface GameState {
   /** Orzhov Advokist : les créatures de `attacker` ne peuvent pas attaquer `protectedId` ni ses planeswalkers jusqu'au prochain tour de `protectedId`. */
   attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
   /** Know Evil, Choose Your Champion : ce que `playerId` ne peut pas faire jusqu'au prochain tour de `untilTurnOf`, ou pendant le tour `turn` (508.1c, 601.3). */
-  playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf?: PlayerId; /** Silence : « this turn » (514.2), le numéro de ce tour. */ turn?: number; source: string }[];
+  playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf?: PlayerId; /** Silence : « this turn » (514.2), le numéro de ce tour. */ turn?: number; /** Épique (702.50a) : « for the rest of the game ». */ forever?: true; source: string }[];
   /** Teyo, Geometric Tactician : « each player may attack only the nearest opponent in the last chosen direction » jusqu'au prochain tour de `controllerId` (gauche : le joueur suivant dans l'ordre du tour, 101.4). */
   attackDirection?: { dir: "left" | "right"; controllerId: PlayerId; source: string };
   /**

@@ -201,10 +201,13 @@ export function filtreCartes(c: EffectContext, f: FiltreLancerGratuit): (id: Car
   const eventCard = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
   const otherLine = f.sharesTypeWith === "event" ? (eventCard ? typeOf(eventCard) : "") : f.sharesTypeWith !== undefined ? (c.typeLinesAtStart[f.sharesTypeWith] ?? "") : "";
   const sharedTypes = CARD_TYPES.filter((t) => new RegExp(`\\b${t}\\b`, "i").test(otherLine));
+  // Le nom du sort au lancement : la capacité le garde s'il a quitté la pile entre-temps (608.2h).
+  const nom = f.memeNom ? ability?.sourceName : undefined;
   return (id) => {
     const x = g.cards[id];
     const d = x ? g.cardData[x.cardId] : undefined;
     if (!x || !d) return false;
+    if (nom !== undefined && ![d.name, ...(d.faces ?? []).map((face) => face.name)].includes(nom)) return false;
     const line = typeOf(x);
     if (f.types && !typeLineMatches(line, f.types)) return false;
     if (f.notTypes && typeLineMatches(line, f.notTypes)) return false;

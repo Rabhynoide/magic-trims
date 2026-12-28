@@ -118,6 +118,10 @@ export function lirePileRemplacements(c: Lecture): boolean {
     result.exileSelf = true;
     return true;
   }
+  if (/^epic$/i.test(s)) {
+    result.effects.push({ type: "epique" });
+    return true;
+  }
   if (/^(?:you may )?cast a copy of that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
     result.effects.push({ type: "castCopyEventCard" });
     return true;

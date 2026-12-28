@@ -438,6 +438,8 @@ export interface SpellFilter {
   pasLance?: true;
   /** Laquatus's Disdain : « target spell cast from a graveyard » (le sort a été lancé depuis un cimetière). */
   fromGraveyard?: boolean;
+  /** Wash Away : « target spell that wasn't cast from its owner's hand » (une copie n'a pas été lancée : elle convient). */
+  pasDeLaMain?: true;
 }
 
 /** Seuil variable d'un filtre : caractéristique, comparaison, quantité (`PermanentFilter.threshold`). */

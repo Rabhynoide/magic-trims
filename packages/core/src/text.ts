@@ -96,13 +96,43 @@ export function classLevelText(oracleText: string, level: number): string {
   return out.join("\n");
 }
 
+/** La face a une zone de texte qui dépend de ses marqueurs : vaisseau à station (702.184), carte à niveaux (711). */
+export const RE_TEXTE_A_PALIERS = /^(?:Station|Level up)\b/m;
+const RE_NIVEAU = /^LEVEL (\d+)(?:-(\d+)|\+)$/;
+
+/** Carte à niveaux (711.2) : ses lignes « LEVEL 2-6 » et « 3/3 », qui bornent les capacités sans en être. */
+export function estPalierDeNiveau(line: string): boolean {
+  return RE_NIVEAU.test(line.trim()) || /^\d+\/\d+$/.test(line.trim());
+}
+
+/** Carte à niveaux (711.2a, b) : les capacités sans symbole de niveau, puis celles (et la force et l'endurance de base) du palier où est le nombre de marqueurs. */
+function texteNiveaux(raw: string[], niveau: number): { lines: string[]; base?: { power: string; toughness: string } } {
+  const lines: string[] = [];
+  let base: { power: string; toughness: string } | undefined;
+  let actif = true;
+  for (const line of raw) {
+    const palier = RE_NIVEAU.exec(line.trim());
+    if (palier) {
+      actif = niveau >= parseInt(palier[1]!, 10) && (palier[2] === undefined || niveau <= parseInt(palier[2], 10));
+      continue;
+    }
+    if (!actif) continue;
+    const pt = /^(\d+)\/(\d+)$/.exec(line.trim());
+    if (pt) base = { power: pt[1]!, toughness: pt[2]! };
+    else lines.push(line);
+  }
+  return { lines, ...(base ? { base } : {}) };
+}
+
 /**
  * Vaisseau (Station) : les lignes « N+ | capacités » ne comptent qu'à partir de N marqueurs de charge. Rend les lignes actives
  * (préfixe retiré) et le seuil où un vaisseau avec force et endurance est une créature-artefact (« It's an artifact creature at N+ »,
  * sinon le plus haut seuil), ou `null` si ce n'est pas un vaisseau à station.
  */
-export function stationText(oracleText: string, charges: number, hasPT: boolean): { lines: string[]; creatureAt?: number } | null {
+export function stationText(oracleText: string, compteurs: Record<string, number>, hasPT: boolean): { lines: string[]; creatureAt?: number; base?: { power: string; toughness: string } } | null {
   const raw = oracleText.split("\n");
+  if (raw.some((l) => /^Level up\b/.test(l))) return texteNiveaux(raw, compteurs["level"] ?? 0);
+  const charges = compteurs["charge"] ?? 0;
   if (!raw.some((l) => /^Station\b/.test(l))) return null;
   const lines: string[] = [];
   let top = 0;
@@ -246,6 +276,12 @@ export const ASSIGNS_TOUGHNESS_IF_GREATER = "assigns combat damage equal to its 
 /** Disparition (702.63a-b) : capacité d'entretien avec sa condition d'intervention. */
 const VANISHING_UPKEEP = "At the beginning of your upkeep, if this permanent has a time counter on it, remove a time counter from it.";
 
+/** Hantise (702.55c) : « When this creature enters or the creature it haunts dies, … », « When the creature this card haunts dies, … » : la capacité de la carte exilée. */
+export function texteDeHantise(line: string): string | null {
+  const m = /^When (?:.+? enters or )?the creature (?:it|this card|~) haunts dies, (.+)$/i.exec(line.trim());
+  return m ? `When the haunted creature dies, ${m[1]!}` : null;
+}
+
 export function keywordReminderLines(line: string): string[] | null {
   const l = line.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
   let m: RegExpExecArray | null;
@@ -317,6 +353,12 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^graft (\d+)$/i.exec(l))) return [`This creature enters with ${counters(n(m[1]!), "+1/+1")} on it.`, "Whenever another creature enters, if this creature has one or more +1/+1 counters on it, you may move a +1/+1 counter from this creature onto that creature."];
   // Firebending N : du mana rouge à l'attaque, gardé jusqu'à la fin du combat.
   if ((m = /^firebending (\w+)$/i.exec(l)) && Number.isInteger(n(m[1]!)) && n(m[1]!) > 0) return [`Whenever this creature attacks, add ${"{R}".repeat(n(m[1]!))}. This mana lasts until end of combat.`];
+  // « Firebending X, where X is this creature's power » : autant de mana rouge que la quantité, lue à la résolution (702.189a).
+  if ((m = /^firebending X, where X is (.+)$/i.exec(l))) return [`Whenever this creature attacks, add an amount of {R} equal to ${m[1]!}. This mana lasts until end of combat.`];
+  // Montée de niveau (702.87a) ; les paliers « LEVEL N1-N2 » sont lus par `stationText`.
+  if ((m = /^level up ((?:\{[^}]+\})+)$/i.exec(l))) return [`${m[1]!}: Put a level counter on this permanent. Activate only as a sorcery.`];
+  // Incrément (702.191a).
+  if (/^increment$/i.test(l)) return ["Whenever you cast a spell, if the amount of mana spent to cast that spell is greater than this creature's power or toughness, put a +1/+1 counter on this creature."];
   // Intrépidité (702.125a) : réduction du coût du sort lui-même (lue par `selfCost`).
   if (/^undaunted$/i.test(l)) return ["This spell costs {1} less to cast for each opponent."];
   // Provocation (702.39a).
@@ -352,6 +394,14 @@ export function keywordReminderLines(line: string): string[] | null {
   if (/^for mirrodin!$/i.test(l)) return ["When this Equipment enters, create a 2/2 red Rebel creature token, then attach this Equipment to it."];
   if ((m = /^reinforce (\w+)\s*[—-]\s*((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[2]!}, Discard this card: Put ${/^x$/i.test(m[1]!) ? "X +1/+1 counters" : counters(n(m[1]!), "+1/+1")} on target creature.`];
+  }
+  // « Flying, firebending 2 », « Trample; rampage 1 » : dans une liste, seuls les mots-clés définis par leur rappel sont remplacés.
+  // Un point-virgule (vieux textes : « Flying; flanking ») sépare comme une virgule.
+  const parts = l.split(/[;,]\s*/);
+  if (parts.length > 1 && parts.every((p) => /^[a-z]+(?: [a-z]+)?(?: \d+)?$|^protection from [a-z]+$/i.test(p))) {
+    const lus = parts.map((p) => keywordReminderLines(p));
+    if (lus.some((x) => x)) return [...(lus.every((x) => x) ? [] : [parts.filter((_, i) => !lus[i]).join(", ")]), ...lus.flatMap((x) => x ?? [])];
+    if (/;/.test(l) && parts.some((p) => /^(?:flanking|bushido \d+|exalted|prowess)$/i.test(p))) return [parts.join(", ")];
   }
   return null;
 }

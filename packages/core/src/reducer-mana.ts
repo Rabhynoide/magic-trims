@@ -3,7 +3,7 @@ import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { emptyPool, type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, MANA_ORIGINS, type ManaOrigin, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
-import { withLayerScope, characteristicsBeforePT, memoInScope, withReadOnlyLayers } from "./layers.js";
+import { withLayerScope, characteristicsBeforePT, memoInScope, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { STEP_LABELS, type TurnStep } from "./turn.js";
 import { type AutoPass, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState, type PriorityStops } from "./types.js";
@@ -313,7 +313,7 @@ function cardManaDetailedIn(g: GameState, card: CardInstance, textOverride?: str
   if (!data) return [];
   const face = data.faces?.[card.faceIndex];
   // Les couches (613) : un terrain qui devient un type de terrain de base en prend la capacité de mana (305.6) et perd les siennes (305.7).
-  const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText));
+  const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (textBoxOf(g, card)?.join("\n") ?? face?.oracleText ?? data.oracleText));
   const typeLine = cardTypeLine(g, card);
   let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText, commanderColors(g, card.controllerId)).filter((o) => {
     // 602.5b : « Activate only if <condition> » (Tainted Isle) se juge à l'activation ; condition fausse (ou non lue) : ce mana n'est pas proposé.

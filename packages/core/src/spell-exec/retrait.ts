@@ -1388,6 +1388,16 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${name} retourne ${from} dans la main de ${g.players[me.ownerId]!.name}.`);
       break;
     }
+    case "hanter": {
+      const me = ability ? g.cards[ability.sourceId] : undefined;
+      const hantee = legal[effect.target] ? g.cards[targets[effect.target]!.id] : undefined;
+      if (!me || !hantee || me.isToken || me.zone !== "graveyard" || (ability?.sourceMoves !== undefined && ![ability.sourceMoves, ability.sourceMoves + 1].includes(me.moves ?? 0))) break;
+      const exilee = moveCardTo(g, me.instanceId, "exile", "top");
+      if (exilee.zone !== "exile") break;
+      editCardOf(g, exilee).hante = { id: hantee.instanceId, moves: hantee.moves ?? 0 };
+      log(g, null, `${cardName(g, exilee)} est exilée et hante ${cardName(g, hantee)}.`);
+      break;
+    }
     case "exileSelfGraveyard": {
       // « Exile this card from your graveyard » : la carte qui a déclenché la capacité, seulement si elle y est toujours (400.7 : une capacité « when this dies » regarde la carte arrivée au cimetière, un déplacement de plus et c'est un autre objet).
       const me = self ?? (ability ? g.cards[ability.sourceId] : source);

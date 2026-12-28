@@ -13,6 +13,7 @@ import { rangCible, rangsDepuis, remplacerCible, specAt, type Target } from "../
 import type { CardInstance, GameState, PlayerId } from "../types.js";
 import { selfToTilde } from "../text.js";
 import { autresSortsLances, copierCapacite, copierPourCibles, copierSort, estSortDePermanent, peutEtreCopie, sortSurLaPile } from "./copies-sorts.js";
+import { comptJournal } from "../statics-conditions-tour.js";
 
 /**
  * 201.5 : la capacité gardée par la copie (« except it has this ability ») parle de l'objet lui-même. Volrath, the
@@ -147,7 +148,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         if (self.copiedTurn === g.turn.number) break;
         self.copiedTurn = g.turn.number;
       }
-      const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : effect.parSortLance ? autresSortsLances(g, caster, spell, effect.parSortLance) : effect.times === undefined ? 1 : amountOf(effect.times);
+      const n = effect.perReplicate ? (spell.replicatePaid ?? 0) : effect.perSpellCast ? (spell.stormCount ?? 0) : effect.parMisAuCimetiere ? comptJournal(g, { kind: "journal", fait: "part", vers: "graveyard" }, spell) : effect.perCommanderCast ? Object.values(caster.commanderCasts).reduce((a, b) => a + b, 0) : effect.parSortLance ? autresSortsLances(g, caster, spell, effect.parSortLance) : effect.times === undefined ? 1 : amountOf(effect.times);
       // Hive Mind, Curse of Echoes, Bonus Round, Parnesse : d'autres joueurs copient le sort, dans l'ordre du tour (101.4), et contrôlent leur copie.
       if (effect.copieurs || effect.facultatif) {
         const lanceur = ability?.eventPlayerId;

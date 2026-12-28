@@ -1,3 +1,4 @@
+import { RE_TEXTE_A_PALIERS } from "./text.js";
 import { characteristicsBeforePT, memoInScope, textBoxOf, textChanged } from "./layers.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type StaticAbility } from "./statics-types.js";
@@ -36,7 +37,7 @@ function battlefieldStatics(data: CardData | undefined, faceIndex: number): { st
     const face = data.faces?.[faceIndex];
     return {
       statics: all.some((s) => s.kind === "anthem" && s.fromGraveyard) ? all.filter((s) => !(s.kind === "anthem" && s.fromGraveyard)) : all,
-      station: /^Station\b/m.test(face?.oracleText ?? data.oracleText ?? ""),
+      station: RE_TEXTE_A_PALIERS.test(face?.oracleText ?? data.oracleText ?? ""),
     };
   })());
 }

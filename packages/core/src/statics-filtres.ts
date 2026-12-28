@@ -416,6 +416,8 @@ function parseCountDeBase(text: string): CountSpec | null {
   }
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
   if (/^opponents?(?: you have)?$/i.test(t)) return { kind: "opponents" };
+  // Benediction of Moons : « for each player » (les joueurs encore en jeu).
+  if (/^players?$/i.test(t)) return { kind: "joueurs" };
   // Melee (702.121a) : « opponent you attacked with a creature this combat » (combat en cours seulement).
   if (/^opponents? you attacked(?: with a creature)? this combat$/i.test(t)) return { kind: "opponents", attackedThisCombat: true };
   if (/^opponents? you attacked(?: this turn)?$/i.test(t)) return { kind: "opponents", attacked: true };

@@ -397,6 +397,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
   if (/^~ becomes untapped during your untap step$/i.test(t)) return { on: "untapped", untapStep: true };
   if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
+  if (/^the haunted creature dies$/i.test(t)) return { on: "hanteeMeurt" };
   if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
   if (/^you reveal ~ this way$/i.test(t)) return { on: "miracle" };
   if (/^~ transforms(?: into ~)?$/i.test(t)) return { on: "transformed" };

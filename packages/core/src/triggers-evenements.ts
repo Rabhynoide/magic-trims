@@ -76,6 +76,8 @@ export type Evenement =
   | { ev: "detruit"; filtre: PermanentFilter; par: Whose }
   /** Blood Hypnotist : « you sacrifice one or more Blood tokens ». */
   | { ev: "sacrifie"; filtre: PermanentFilter; autre?: true }
+  /** Warping Wurm, Teferi's Imp : « ~ phases in », « ~ phases out » (702.26, ce n'est pas un changement de zone). */
+  | { ev: "phase"; sens: "in" | "out"; objet: Objet }
   | { ev: "action"; action: ActionSimple; par?: Whose; soi?: true; premier?: true };
 
 type Condition = Extract<TriggerCondition, { on: "evenement" }>;
@@ -167,6 +169,10 @@ export function lireEvenement(t: string, lire: (t: string) => TriggerCondition |
     return autres ? evt({ ev: "avecAutres", min: 1, autres }) : null;
   }
   if (/^equipped creature attacks the player with the most life or tied for most life$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true, defender: "mostLife" };
+  if ((m = /^(.+?) phases (in|out)$/i.exec(t))) {
+    const o = objet(m[1]!);
+    return o && !o.pluriel ? evt({ ev: "phase", sens: m[2]!.toLowerCase() as "in" | "out", objet: o }) : null;
+  }
   return lireFace(t) ?? lireMarqueurs(t) ?? lireMana(t) ?? lireBlessures(t) ?? lireCartes(t) ?? lireActivation(t) ?? lireAttache(t) ?? lireAction(t);
 }
 
@@ -380,6 +386,8 @@ export function evenementTient(g: GameState, c: Condition, event: TriggerEvent, 
       return event.type === "damageDealt" && blessuresTiennent(g, q, event, source);
     case "marqueurs":
       return event.type === "countersPut" && (q.genre === "*" || event.kind === q.genre) && (!q.par || event.by === moi) && objetOk(g, q.objet, event.cardId, source);
+    case "phase":
+      return event.type === (q.sens === "in" ? "phasedIn" : "phasedOut") && objetOk(g, q.objet, event.cardId, source);
     case "attaques":
       return event.type === "playerAttacked" && joueurOk(g, "opponent", moi, event.playerId);
     case "engage":
@@ -589,6 +597,8 @@ export function referentsEvenement(g: GameState, c: Condition, event: TriggerEve
     carte(event.cardId);
   } else if ((q.ev === "defausse" || q.ev === "cimetiere") && "cardId" in event) {
     carte(event.cardId as CardInstanceId, q.ev === "cimetiere" && q.quitte ? undefined : "graveyard");
+  } else if (q.ev === "phase" && (event.type === "phasedIn" || event.type === "phasedOut")) {
+    carte(event.cardId);
   } else if (q.ev === "attache" && event.type === "attache") {
     carte(event.cardId);
   } else if (q.ev === "action" && event.type === "action") {
