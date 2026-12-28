@@ -1,6 +1,6 @@
 # Magic Trims sur Mac
 
-Chaque version publiée (`0.1.<n>`) contient, à côté de l'installateur Windows, un fichier **`MagicTrims-0.1.<n>-mac.dmg`** (Mac Intel et Apple Silicon : un seul fichier). Il est construit par la CI (job `installateur-mac`, `.github/workflows/build.yml`), quelques minutes après l'installateur Windows ; si ce job échoue (le plus souvent faute de machine Mac disponible chez GitHub), `installateur-mac-secours` réessaie sur une autre machine, ce qui ajoute jusqu'à 20 minutes environ ; en local sur un Mac : `npm run dist:mac -w @magic-trims/app` (résultat dans `packages/app/release/`).
+Chaque version publiée (`0.1.<n>`) contient, à côté de l'installateur Windows, un fichier **`MagicTrims-0.1.<n>-mac.dmg`** (Mac Intel et Apple Silicon : un seul fichier). Il est construit par la CI (job `installateur-mac`, `.github/workflows/build.yml`), quelques minutes après l'installateur Windows ; si ce job échoue (le plus souvent faute de machine Mac disponible chez GitHub), `installateur-mac-secours` réessaie sur une autre machine, ce qui ajoute jusqu'à 20 minutes environ. Si la dernière version reste sans `.dmg`, le workflow `rattrapage-mac.yml` la reconstruit à intervalle d'environ une heure (les tâches programmées de GitHub peuvent prendre du retard), pendant 2 jours au plus ; il se lance aussi à la main (onglet Actions) pour une version précise ; en local sur un Mac : `npm run dist:mac -w @magic-trims/app` (résultat dans `packages/app/release/`).
 
 ## Installer et ouvrir l'appli (première fois)
 

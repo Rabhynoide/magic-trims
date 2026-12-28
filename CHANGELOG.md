@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Mac : si le fichier .dmg manque à la dernière version, il est reconstruit automatiquement dans les heures qui suivent (PR 1170)
+- 92 cartes Commander de plus sont gérées (27 051 en tout) : textes « you may pay … » (Harnessed Lightning, Intrepid Adversary, les dragons d'Invasion comme Crosis), coûts de lancement offerts par un permanent (Jodah, Fist of Suns, Nissa), les Licides, et les sorts où chacun peut payer (Minds Aglow, Collective Voyage) (PR 1168)
 - Table : à 3 joueurs et plus, un clic sur le portrait d'un adversaire agrandit son champ de bataille (non vérifié à l'écran Windows) (PR 1166)
 - Table : un bouton « Aide » (?) rappelle les touches et les gestes à la souris (PR 1166)
 - Table : quand un adversaire lance un sort, il s'affiche en grand quelques secondes dans la colonne de droite, en rouge s'il te vise (PR 1165).
