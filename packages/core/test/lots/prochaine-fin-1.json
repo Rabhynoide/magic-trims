@@ -1203,6 +1203,81 @@
   },
   {
    "carte": {
+    "id": "52f36bb8-5a97-4596-8ca3-707665770c76",
+    "oracleId": "d5e48041-5f21-48e6-bd0c-000f02dfbe8a",
+    "name": "Cunning",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +3/+3.\nWhen enchanted creature attacks or blocks, sacrifice this Aura at the beginning of the next cleanup step.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "exo",
+    "collectorNumber": "28",
+    "artist": "Kev Walker",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted creature attacks or blocks, sacrifice this Aura at the beginning of the next cleanup step.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": true,
+        "anyCreature": true,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedObject",
+          "text": "Sacrifice ~",
+          "step": "cleanup",
+          "of": "self"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 3,
+       "toughness": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
     "id": "d95490fe-44f2-4f83-b587-b0df402d38ed",
     "oracleId": "e4ed7935-0263-4cde-8118-ac18fffce3ef",
     "name": "Determined Iteration",
