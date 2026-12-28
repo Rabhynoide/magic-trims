@@ -36,6 +36,7 @@ Faits (PR 930) : `CardInstance.pause` interrompt la résolution avant chaque cho
 - Résolution qui revient en arrière (relancer un dé 706.3c, « repeat this process ») : pas d'interruption, ses choix se font encore au début ; un regard au milieu d'un tel texte reste non lu.
 - 707.10d Radiant Performer, Zada et les autres copies « pour chaque cible possible » : l'ordre des copies sur la pile n'est pas demandé à leur contrôleur (même résultat le plus souvent).
 - Copies, lot 2 (moteur 284, PR 1093) : une **capacité** qui a quitté la pile avant « copy that ability » n'est plus copiée (608.2h ; fait pour les sorts, `sortParti`) ; Beamsplitter Mage et Exterminator Magmarch : « if you control … that spell could target » vérifié seulement à la résolution, pas au déclenchement (603.4) ; Double Major : la copie perd « legendary » sans vérifier que l'original l'est (même résultat).
+- Copies, lot 3 (moteur 286, PR 1106) : Kambal, un jeton adverse qui a quitté le champ de bataille avant la résolution n’est pas copié (attendu : ses dernières valeurs connues, 608.2h) ; Myrkul, la copie d’une créature-artefact garde ses sous-types d’artefact (Equipment…) en perdant le type artefact (205.1a).
 - 800.4g Torment of Hailfire : le joueur interrogé abandonne pendant son choix : un autre joueur est interrogé à sa place (sans effet), au lieu de passer au suivant.
 - 701.25 Eye of Duskmantle (jouer depuis le cimetière les cartes surveillées ce tour) non gérée.
 

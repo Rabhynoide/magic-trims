@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
-import { counterLabel, coutEnX, hasX, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type PermanentFilter, type ActivationCost, type GameAction, type ManaType } from "@magic-trims/core";
+import { filtreCimetiereX, counterLabel, coutEnX, hasX, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type PermanentFilter, type ActivationCost, type GameAction, type ManaType } from "@magic-trims/core";
 import { cardData, cardName, translateOracleLine } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -63,7 +63,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
     const activate = async (color?: ManaType) => {
       // « {X}, {T}: … », « Tap X untapped Knights you control » : X est annoncé d'abord (107.3a, 602.2b), puis les objets du coût.
       let x: number | undefined;
-      if (hasX(ability.cost.mana) || coutEnX(ability.cost)) {
+      if ((hasX(ability.cost.mana) && ability.cost.xDe === undefined) || coutEnX(ability.cost)) {
         const min = ability.cost.xMin ?? 0;
         const max = maximumX(view, card as VisibleCardView, ability.cost);
         const n = await ui.askNumber(`${name} : valeur de X (${max === undefined ? `au moins ${min}` : `de ${min} à ${max}`}) ?`, ability.cost.removeCounter?.any ? max : Math.min(1, max ?? 1), min, max);
@@ -84,7 +84,8 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       // Kethis : les cartes du cimetière à exiler, cochées dans une seule fenêtre.
       let exile: string[] | undefined;
       if (ability.cost.exileFromGraveyard) {
-        const { filter, countX } = ability.cost.exileFromGraveyard;
+        const { countX } = ability.cost.exileFromGraveyard;
+        const filter = filtreCimetiereX(ability.cost.exileFromGraveyard.filter, x ?? 0);
         const count = countX ? x ?? 0 : ability.cost.exileFromGraveyard.count;
         const chosen = await ui.chooseCards(name, id, { label: `${graveyardLabel(filter)} à exiler`, graveyard: filter, choice: true }, count, count);
         if (!chosen) return;

@@ -1,5 +1,5 @@
 import { counterLabel } from "./counters.js";
-import { matchesPermanent, type Effect } from "./effects.js";
+import { matchesCardInHand, matchesPermanent, type Effect } from "./effects.js";
 import { chosenSourceMatches, resolveChosenSource } from "./statics.js";
 import { isCreature } from "./combat.js";
 import { TYPE_FR, damageSourceCandidates, distributeKey } from "./reducer-effets.js";
@@ -104,6 +104,15 @@ export function choixRepartition(c: ContexteChoix, effect: Effect, index: number
   }
   // Chrome Mox : la carte de la main à exiler (empreinte), choisie à la résolution.
   if (effect.type === "imprint" && !card.choices?.[index]) {
+    if (effect.filter) {
+      const possibles = controller.zones.hand.filter((id) => matchesCardInHand(g, g.cards[id]!, effect.filter!, controller.id, card.instanceId));
+      if (possibles.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        return false;
+      }
+      card.cardChoice = { index, options: possibles, min: effect.optional ? 0 : 1, max: 1, label: effect.optional ? "Tu peux choisir une carte de ta main à exiler" : "Choisis une carte de ta main à exiler" };
+      return true;
+    }
     const options = controller.zones.hand.filter((id) => !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))) && (!effect.colorless || (g.cardData[g.cards[id]!.cardId]?.colors.length ?? 0) === 0) && (effect.minManaValue === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) >= effect.minManaValue));
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };

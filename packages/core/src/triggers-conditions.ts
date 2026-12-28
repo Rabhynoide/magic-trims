@@ -157,6 +157,7 @@ export function conditionMatches(
       if (event.copied && !c.orCopy && !c.copie) return false;
       if (c.copie && !event.copied) return false;
       if (c.whileCommander && !controlsOwnCommander(g, source.controllerId)) return false;
+      if (c.carte && g.cards[event.cardId]?.isToken) return false;
       if (c.notFromExile && event.spell?.zone === "exile") return false;
       if (c.paid) {
         const spell = g.cards[event.cardId];

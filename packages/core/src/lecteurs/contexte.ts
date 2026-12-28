@@ -400,7 +400,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     // Hercules : « put a +1/+1 counter on him. He gains indestructible until end of turn. » : « him » et « he » sont la source.
     // « He gains … » ne vise la source que juste après une phrase sur « him / her » (seule, la phrase reste inconnue).
     .map((s, i, all) => {
-      const fixed = s.replace(/^(put .+? counters? on) (?:him|her)(\.?)$/i, "$1 ~$2");
+      const fixed = s.replace(/^((?:then )?put .+? counters? on) (?:him|her)(\.?)$/i, "$1 ~$2").replace(/^(prevent all (?:combat )?damage that would be dealt to) (?:him|her) /i, "$1 ~ ");
       const afterHim = i > 0 && /^put .+? counters? on (?:him|her)\.?$/i.test(all[i - 1]!);
       return afterHim ? fixed.replace(/^(?:he|she) (gains|gets|has|can) /i, "~ $1 ") : fixed;
     })

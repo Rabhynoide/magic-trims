@@ -1051,6 +1051,7 @@ export function moveCardTo(
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
     delete card.exiledWith;
+    delete card.exiledWithMoves;
     delete card.exiledBy;
     delete card.rebound;
     delete card.suspended;

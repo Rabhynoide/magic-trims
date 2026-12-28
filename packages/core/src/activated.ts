@@ -10,9 +10,10 @@
 import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
 import { parseCount, parseXValue, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
-import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
+import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type Amount, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { parseGraveyardTarget, type ResolutionCost } from "./effects-types.js";
 import { COLORS } from "./effects-filters.js";
+import { quantityOf } from "./effects-variable.js";
 import { RE_DEFAUSSER_SA_MAIN } from "./motifs-phrases.js";
 
 export interface ActivationCost {
@@ -57,6 +58,8 @@ export interface ActivationCost {
   exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean; /** Corpseweft : « Exile one or more … » : au moins une carte (Painbringer : « any number of », zéro permis). */ min1?: boolean };
   /** Ludevic : « X can't be 0. » */
   xMin?: number;
+  /** Elite Arcanist : « X is the mana value of the exiled card » (la carte liée à la source), Voodoo Doll : « X is the number of pin counters on ~ » : X n'est pas choisi, le texte le fixe (107.3). */
+  xDe?: "exilee" | Amount;
   /** Krumar Initiate : « Pay X life » (le X de la capacité). */
   lifeX?: boolean;
   /** Martyr of Sands : « Reveal X white cards from your hand » : des cartes de sa main du filtre, choisies à l'activation (`reveal` de l'action), seulement montrées. */
@@ -317,9 +320,9 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.exileFromGraveyard = { count, filter };
     }
     // « Exile an Elf card from your graveyard » (Scarred Vinebreeder), « exile two creature cards from your graveyard » (Skywarp Skaab) : tout filtre de carte de cimetière lu par `parseGraveyardTarget`.
-    else if ((m = /^exile (a|an|one|two|three|four|five|six|seven|eight|\d+|another) (?:other )?(.+?) cards? from your graveyard$/i.exec(part)) && parseGraveyardTarget(`target ${m[2]!.replace(/^(?:a|an) /i, "")} card from your graveyard`)) {
+    else if ((m = /^exile (a|an|one|two|three|four|five|six|seven|eight|\d+|another) (?:other )?(.+?) cards?( with mana value X)? from your graveyard$/i.exec(part)) && parseGraveyardTarget(`target ${m[2]!.replace(/^(?:a|an) /i, "")} card${m[3] ?? ""} from your graveyard`)) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
-      cost.exileFromGraveyard = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: parseGraveyardTarget(`target ${m[2]!} card from your graveyard`)! };
+      cost.exileFromGraveyard = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: parseGraveyardTarget(`target ${m[2]!} card${m[3] ?? ""} from your graveyard`)! };
     }
     // Barrenton Medic : « Put a -1/-1 counter on ~ » en coût.
     else if ((m = /^put (a|an|one|two|three) ([\w+/-]+) counters? on ~$/i.exec(part))) {
@@ -770,6 +773,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     cost.xMin = 1;
     body = body.replace(/\s*X can't be 0\./i, "");
   }
+  // Wizard's Spellbook : la restriction est écrite avant la table du dé.
+  body = body.replace(/ (Activate only as a sorcery\.)( 1—.+)$/i, "$2 $1");
   if (/\s*Activate only as a sorcery\.?$/i.test(body)) {
     sorcery = true;
     body = body.replace(/\s*Activate only as a sorcery\.?$/i, "");
@@ -797,6 +802,15 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   if (/\s*Activate only once each turn\.?$/i.test(body)) {
     oncePerTurn = true;
     body = body.replace(/\s*Activate only once each turn\.?$/i, "");
+  }
+  // Elite Arcanist, Prototype Portal, Voodoo Doll : la valeur de X est donnée par le texte.
+  const xFixe = /\{X\}/.test(cost.mana) ? /\s*X is ((?:the|twice) [^.]+)\.?$/i.exec(body) : null;
+  if (xFixe) {
+    const xDe = /^the mana value of (?:the exiled card|that card)$/i.test(xFixe[1]!) && /\bthe exiled card\b/i.test(body) ? ("exilee" as const) : quantityOf(xFixe[1]!, -1);
+    if (xDe !== null) {
+      cost.xDe = xDe;
+      body = body.slice(0, xFixe.index);
+    }
   }
   // Exploding Barrel : « … for each pressure counter on this artifact. Activate only as a sorcery. » (la restriction suivante est gardée).
   const soi = lireModifCoutSoi(body);

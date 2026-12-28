@@ -95,7 +95,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       let c = id ? g.cards[id] : undefined;
       // 610.3b : la source est déjà partie, l'objet n'est pas exilé.
       if (effect.untilLeaves && g.cards[ability?.sourceId ?? ""]?.zone !== "battlefield") break;
-      if (c && c.zone === (effect.untilLeaves ? "battlefield" : (ability?.eventZone ?? "graveyard"))) {
+      // Eye of the Storm : le sort lancé, encore sur la pile (il ne se résoudra pas).
+      if (c && c.zone === (effect.untilLeaves ? "battlefield" : (ability?.eventZone ?? (c.zone === "stack" && !c.ability ? "stack" : "graveyard")))) {
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         if (ability) c.exiledWith = ability.sourceId;

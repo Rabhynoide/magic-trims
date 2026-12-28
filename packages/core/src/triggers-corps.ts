@@ -6,7 +6,7 @@ import { knownKeyword, parsePermanentFilterText, parseSpellEffects, type Effect,
 import { keywordList, NUMBER_WORDS } from "./text.js";
 import { resolutionCostOf } from "./activated.js";
 import { RE_COUT_PUIS_COPIE } from "./lecteurs/outils.js";
-import { porteSonMay } from "./lecteurs/permission-exil.js";
+import { porteSonMay as porteLeSien, RE_EXIL_DE_MAIN } from "./lecteurs/permission-exil.js";
 import { splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { parseTriggerCondition, whose } from "./triggers-lecture-conditions.js";
@@ -318,6 +318,13 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     };
   }
   // « You may pay 2 life. If you do, … », « its controller may pay 1 life. If they do, they draw a card. »
+  // Myrkul : « you may exile it. If you do, create a token that's a copy of that card, … » : seulement si la carte part bien en exil (un commandant mis dans la zone de commandement, non).
+  if (/^you may exile it\. If you do, create [^"]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of\b/i.test(text)) {
+    const parsed = parseSpellEffects(cap(text.replace(/^you may /i, "")), "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
+  // Kinzu : « you may pay 2 life and exile it. If you do, … » : payer, puis exiler, puis la suite (qui dépend de l'exil).
+  text = text.replace(/^you may pay (\d+) life and exile it\. If you do, /i, "you may pay $1 life. If you do, exile it. If you do, ");
   const life = /^(?:you|its controller) may pay (\d+) life\. If (?:you|they) do, (?:they )?(.+)$/i.exec(text);
   if (life) return { effects: parseSpellEffects(cap(life[2]!), "~"), optional: true, payLife: parseInt(life[1]!, 10) };
   // Miara : « you may pay {1} and 1 life. If you do, draw a card. »
@@ -452,6 +459,16 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
     const parsed = parseSpellEffects(cap(`${mayEnPlus[1]!} becomes ${mayEnPlus[2]!}`), "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
   }
+  // Glint Hawk Idol, Mirkwood Meditator, Unruly Krasis : « you may have this artifact become a 2/2 … », « you may have ~'s base power and toughness become 4/2 … » (accepter = l'effet a lieu).
+  const mayDevenir = /^you may have ([^".]+?) become ([^".]+)\.?$/i.exec(text);
+  if (mayDevenir && !/\bcop(?:y|ies) of\b/i.test(text)) {
+    const [, qui, quoi] = mayDevenir;
+    const base = /^(.+?)'s base power and toughness$/i.exec(qui!) ?? /^the base power and toughness of (.+)$/i.exec(qui!);
+    for (const lu of base ? [`${cap(base[1]!)} has base power and toughness ${quoi!}`] : [`${cap(qui!)} becomes ${quoi!}`]) {
+      const parsed = parseSpellEffects(`${lu}.`, "~");
+      if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+    }
+  }
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
   if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
   // Hordewing Skaab : « you may draw cards equal to the number of opponents dealt damage this way. If you do, discard that many cards » (accepter = piocher, puis défausser autant).
@@ -528,9 +545,10 @@ function lireCorps(text: string): { effects: SpellEffects; optional: boolean; pa
   // the copy … » : chaque « may » est porté par l'effet (jouer la carte, ou renoncer au lancer proposé) ; la capacité n'est pas facultative.
   if (/\bmay\b/i.test(text)) {
     const phrases = splitSentencesOutsideQuotes(text);
+    const porteSonMay = (p: string) => porteLeSien(p) || (phrases.length > 1 && RE_EXIL_DE_MAIN.test(p.trim().replace(/\.$/, "")));
     if (phrases.some(porteSonMay) && phrases.every((p) => !/\bmay\b/i.test(p.replace(/"[^"]*"/g, "")) || porteSonMay(p))) {
       const parsed = parseSpellEffects(cap(text), "~");
-      if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "permissionExil" || e.type === "castFree" || e.type === "castCopies" || e.type === "castFromGraveyardTurn")) return { effects: parsed, optional: false };
+      if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "permissionExil" || e.type === "castFree" || e.type === "castCopies" || e.type === "devientCopie" || (e.type === "imprint" && !!e.optional) || e.type === "castFromGraveyardTurn")) return { effects: parsed, optional: false };
     }
   }
   // Deem Worthy, Igneous Elemental, Aether Charge : « you may have it deal 2 damage to target creature » (accepter = les blessures ont lieu ; « it » = la source ou l'objet de l'événement).

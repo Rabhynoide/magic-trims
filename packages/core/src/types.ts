@@ -622,6 +622,8 @@ export interface CardInstance {
   encodedOn?: CardInstanceId;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
+  /** Empreinte : le nombre de déplacements de la source (`moves`) quand elle a exilé la carte ; une source revenue en jeu est un nouvel objet, sans lien (400.7, 607.2a). */
+  exiledWithMoves?: number;
   /** Haldan, Avid Arcanist : « cards you exiled » : le contrôleur du sort ou de la capacité qui l'a exilée ; effacé quand elle quitte l'exil. */
   exiledBy?: PlayerId;
   /** My Undead Horde Awakens : les permanents mis sur le champ de bataille par cette source (« put onto the battlefield with this scheme », 607.2). */
