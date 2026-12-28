@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : les boutons « Révéler » (miracle), « Valider et mélanger » et les autres réponses d'une question ne sont plus cachés au bas du panneau (PR 1157).
 - Correctif : « S'aventurer » : un clic sur une salle choisit bien le donjon (PR 1156).
 - Signets, terrains filtres et Prophetic Prism servent enfin tout seuls à payer un sort ou une capacité, pour les joueurs comme pour les bots, quand les autres sources ne suffisent pas ; la fenêtre « Payer » les propose aussi (PR 1152).
 - Bots : plus de main de départ gardée avec un seul terrain en Difficile et Expert, deux bloqueurs contre une créature avec la menace face à des blessures mortelles, et une couleur utile pour Thriving Isle et les autres cartes « choisissez une couleur » (PR 1152).
