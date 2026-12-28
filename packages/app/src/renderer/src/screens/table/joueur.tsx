@@ -430,10 +430,11 @@ export function Hand(props: { view: GameView }) {
       ) : (
         <span className="zone-label">Main ({me.zones.hand.length})</span>
       )}
-      <div className="hand-cards">
-        {me.zones.hand.map((c) => (
+      {/* En éventail : les cartes se chevauchent selon leur nombre, l'écart à la carte du milieu (--d) les incline. */}
+      <div className="hand-cards eventail" style={{ "--n": me.zones.hand.length } as React.CSSProperties}>
+        {me.zones.hand.map((c, i) => (
+          <div key={c.instanceId} className="hand-slot" style={{ "--d": i - (me.zones.hand.length - 1) / 2 } as React.CSSProperties}>
           <Card
-            key={c.instanceId}
             view={view}
             card={c}
             size="medium"
@@ -445,6 +446,7 @@ export function Hand(props: { view: GameView }) {
                 ? targetProps(view, targeting, c)
                 : { onDoubleClick: (e: React.MouseEvent) => playCard(e, view, c) })}
           />
+          </div>
         ))}
       </div>
       {view.ownHand && view.ownHand.length > 0 && (

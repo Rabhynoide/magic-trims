@@ -457,10 +457,11 @@ test("colonne du journal : couleurs, zoom au survol d'un nom de carte, ouvrir / 
   await page.mouse.move(poignee.x - 150, poignee.y + 200, { steps: 5 });
   await page.mouse.up();
   await expect.poll(async () => (await page.locator(".sidebar").boundingBox())!.width).toBeGreaterThan(avant.width + 100);
-  // Cartes en main : 13,5 % de la hauteur de la fenêtre.
+  // Cartes en main : 23 % de la hauteur de la fenêtre.
   const hauteur = page.viewportSize()?.height ?? (await page.evaluate("innerHeight") as number);
-  const main = (await page.locator('.hand-cards > [data-testid="carte"]').first().boundingBox())!;
-  expect(Math.abs(main.height - Math.min(Math.max(hauteur * 0.135, 82), 180))).toBeLessThan(2);
+  // Hauteur de mise en page : en éventail, la boîte affichée est inclinée.
+  const main = { height: await page.locator('.hand-cards [data-testid="carte"]').first().evaluate((e) => (e as unknown as { offsetHeight: number }).offsetHeight) };
+  expect(Math.abs(main.height - Math.min(Math.max(hauteur * 0.23, 110), 291))).toBeLessThan(2);
 });
 
 test("terrains engagés : aucun chevauchement dans la rangée", async () => {

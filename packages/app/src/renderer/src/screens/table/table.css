@@ -713,3 +713,55 @@ button.puce:hover {
     4px -4px 0 0 #8fa1a5,
     0 5px 14px rgb(0 0 0 / 0.5);
 }
+
+/* Main en éventail, sans cadre : la carte survolée se redresse et monte au premier plan. */
+.table .hand {
+  position: relative;
+  z-index: 15;
+  background: none;
+  padding: 0 8px;
+}
+.hand-cards.eventail {
+  --pas: calc(var(--hand-card-h) * 63 / 88);
+  container-type: inline-size;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0;
+  min-height: calc(var(--hand-card-h) + 14px);
+  padding-top: 8px;
+}
+.hand-slot {
+  flex: none;
+  transform-origin: 50% 90%;
+  transform: translateY(calc(var(--d) * var(--d) * 0.9px)) rotate(calc(var(--d) * 2.2deg));
+  transition: transform 0.14s ease;
+}
+/* Trop de cartes pour la largeur : elles se chevauchent davantage. */
+.hand-slot + .hand-slot {
+  margin-left: min(-8px, calc((100cqw - 40px - var(--n) * var(--pas)) / (var(--n) - 1)));
+}
+.hand-slot:hover,
+.hand-slot:focus-within {
+  z-index: 2;
+  transform: translateY(-16%) scale(1.08);
+}
+.hand-slot:has(.card.selected) {
+  transform: translateY(-12%);
+}
+.hand-cards.eventail .card {
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.6);
+}
+.hand-cards.eventail .card:hover {
+  transform: none;
+}
+/* Halo doré : la carte peut être jouée maintenant. Rien pendant une question, une attaque ou un blocage. */
+.hand-cards.eventail .card.playable {
+  animation: none;
+  box-shadow:
+    0 0 0 3px var(--or),
+    0 0 22px 5px rgb(240 192 90 / 0.55);
+}
+.board-mine:has(.choice-dock:not(:empty)) .eventail .card.playable,
+.board-mine:has(.combat-panel) .eventail .card.playable {
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.6);
+}
