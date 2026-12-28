@@ -11,7 +11,7 @@ import { emitAttache, emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOr
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { lifeLocked } from "../reducer-permanents.js";
-import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, searchHijacker, typeLineHasCreatureType } from "../statics.js";
+import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, fouillable, sacrifiables, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import { attachByEffect, enchanter, peutEnchanter } from "./modifications.js";
 import type { EffectContext } from "./context.js";
@@ -1214,8 +1214,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (!c || c.zone !== "battlefield" || (c.moves ?? 0) !== link.moves) break;
       const name = cardName(g, c);
       const who = g.players[c.controllerId]!;
-      sacrificePermanent(g, c);
-      log(g, null, `${who.name} sacrifie ${name} (${sourceName}).`);
+      if (sacrificePermanent(g, c)) log(g, null, `${who.name} sacrifie ${name} (${sourceName}).`);
       break;
     }
     case "namedRevealUntil": {
@@ -1361,8 +1360,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         for (const c of doomed) {
           const live = g.cards[c.instanceId];
           if (live?.zone !== "battlefield") continue;
-          sacrifies.push(cardName(g, live));
-          sacrificePermanent(g, live);
+          const nom = cardName(g, live);
+          if (sacrificePermanent(g, live)) sacrifies.push(nom);
         }
         if (sacrifies.length > 0) log(g, null, `${p.name} sacrifie ${sacrifies.join(", ")}.`);
       }
@@ -1745,8 +1744,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const first = all.filter((id) => split.includes(id));
       const second = all.filter((id) => !split.includes(id));
       const pile = (source.choices?.[pilePickKey(index)]?.[0] ?? "").startsWith(`${WORD_OPTION}Tas 1`) ? first : second;
-      const names = pile.map((id) => cardName(g, g.cards[id]!));
-      for (const id of [...pile]) {
+      const partants = sacrifiables(g, caster.id, victim.id, [...pile]);
+      const names = partants.map((id) => cardName(g, g.cards[id]!));
+      for (const id of partants) {
         const c = g.cards[id];
         if (c?.zone === "battlefield") sacrificePermanent(g, c);
       }
@@ -1778,8 +1778,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const victime = id ? g.cards[id] : undefined;
         if (victime?.zone === "battlefield" && victime.controllerId === caster.id) {
           const nom = cardName(g, victime);
-          sacrificePermanent(g, victime);
-          log(g, null, `${caster.name} sacrifie ${nom}.`);
+          if (sacrificePermanent(g, victime)) log(g, null, `${caster.name} sacrifie ${nom}.`);
         }
       }
       const taken: string[] = [];

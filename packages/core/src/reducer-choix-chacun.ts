@@ -1,4 +1,4 @@
-import { fouillable } from "./statics.js";
+import { fouillable, opponentSacrificeBlocked, sacrifiables } from "./statics.js";
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, permanentLabel, resoudreTypes, type Effect } from "./effects.js";
 import { creatureStats, isCreature } from "./combat.js";
@@ -61,6 +61,12 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
       const key = sacrificeKey(index, seat);
       if (card.choices?.[key]) continue;
+      // Tajuru Preserver : ce joueur ne sacrifie rien, il n'a donc rien à choisir.
+      if (opponentSacrificeBlocked(g, p.id, controller.id)) {
+        card.choices = { ...(card.choices ?? {}), [key]: [] };
+        log(g, null, `${p.name} ne sacrifie rien : les sorts et capacités des adversaires ne peuvent pas lui faire sacrifier de permanent (${cardName(g, card)}).`);
+        continue;
+      }
       // Pay Tribute to Me : « each opponent sacrifices a creature …. If …, each opponent sacrifices another creature » : les sacrifices ont lieu
       // l'un après l'autre (608.2c) ; un permanent déjà choisi pour un sacrifice précédent de la même résolution ne peut pas l'être encore.
       const already = new Set(c.effects.slice(0, index).flatMap((e, j) => (e.type === "sacrificeMany" ? Array.from({ length: 10 }, (_, s) => card.choices?.[sacrificeKey(j, s)] ?? []).flat() : [])));
@@ -194,9 +200,15 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
   if (effect.type === "sacrificeKeep") {
     const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
+      const protege = !effect.bounce && !effect.destroy && opponentSacrificeBlocked(g, p.id, controller.id);
       for (const [gi, group] of effect.groups.entries()) {
         const key = keepSeatKey(index, seat, gi);
         if (card.choices?.[key]) continue;
+        // Tajuru Preserver : il garde tout.
+        if (protege) {
+          card.choices = { ...(card.choices ?? {}), [key]: [] };
+          continue;
+        }
         const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.pool, p.id) && matchesPermanent(g, g.cards[id]!, group.filter, p.id));
         if (options.length <= group.count) {
           card.choices = { ...(card.choices ?? {}), [key]: options };
@@ -214,7 +226,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     const attacker = card.ability?.eventCardId;
     const defenderId = attacker ? g.combat?.attackers[attacker] : undefined;
     const defender = defenderId ? g.players[defenderId] : undefined;
-    const options = defender && !defender.hasConceded ? [...defender.zones.battlefield] : [];
+    const options = defender && !defender.hasConceded ? sacrifiables(g, controller.id, defender.id, [...defender.zones.battlefield]) : [];
     const sacCount = effect.countOf !== undefined ? Math.max(0, drawFirstCount(g, controller, effect.countOf, card)) : effect.count;
     if (!defender || options.length <= sacCount) {
       card.choices = { ...(card.choices ?? {}), [index]: options };

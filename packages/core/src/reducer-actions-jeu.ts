@@ -212,7 +212,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     for (const c of given) {
       log(g, actor.id, `${actor.name} ${info.give!.action === "return" ? "renvoie en main" : "sacrifie"} ${cardName(g, c)}.`);
       if (info.give!.action === "return") moveCardTo(g, c.instanceId, "hand", "top");
-      else sacrificePermanent(g, g.cards[c.instanceId]!);
+      else sacrificePermanent(g, g.cards[c.instanceId]!, true);
     }
     card = editCardOf(g, card);
     card.faceDown = false;

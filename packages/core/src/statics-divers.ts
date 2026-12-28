@@ -21,6 +21,11 @@ export function opponentSacrificeBlocked(g: GameState, victimId: PlayerId, actor
   return actorId !== victimId && !areTeammates(g, actorId, victimId) && controls(g, victimId, "noOpponentSacrifice");
 }
 
+/** Les permanents que ce joueur peut sacrifier à cause d'un sort ou d'une capacité de `actorId` : aucun s'il en est protégé (Tajuru Preserver), même s'il le voudrait. */
+export function sacrifiables<T>(g: GameState, actorId: PlayerId, victimId: PlayerId, permanents: T[]): T[] {
+  return permanents.length > 0 && opponentSacrificeBlocked(g, victimId, actorId) ? [] : permanents;
+}
+
 
 /** Dennick, Pious Apparition : les cartes des cimetières ne peuvent pas être ciblées (115.4). */
 export function graveyardsUntargetable(g: GameState): boolean {

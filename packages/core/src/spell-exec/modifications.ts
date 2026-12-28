@@ -913,8 +913,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       if (effect.sacrificeIfNot && me?.zone === "battlefield" && me.controllerId === caster.id) {
         const name = cardName(g, me);
-        sacrificePermanent(g, editCardOf(g, me));
-        log(g, null, `Aucun échange : ${caster.name} sacrifie ${name}.`);
+        if (sacrificePermanent(g, editCardOf(g, me))) log(g, null, `Aucun échange : ${caster.name} sacrifie ${name}.`);
       }
       break;
     }

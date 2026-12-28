@@ -76,8 +76,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (effect.sacrificeRest) {
           const keep = new Set(chosen.map((x) => x.instanceId));
           const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((x) => isCreature(g, x) && !keep.has(x.instanceId));
-          for (const x of doomed) sacrificePermanent(g, x);
-          if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((x) => cardName(g, liveCard(g, x))).join(", ")}.`);
+          const partis = doomed.filter((x) => sacrificePermanent(g, x));
+          if (partis.length > 0) log(g, null, `${p.name} sacrifie ${partis.map((x) => cardName(g, liveCard(g, x))).join(", ")}.`);
         }
       }
       return true;
@@ -593,8 +593,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       // Fading : pas de marqueur à retirer → le permanent est sacrifié.
       if (effect.orSacrifice && count < 0 && had < -count) {
         const name = cardName(g, self);
-        sacrificePermanent(g, self);
-        log(g, null, `${name} est sacrifié(e) (plus de marqueur ${counterLabel(effect.kind)} à retirer).`);
+        if (sacrificePermanent(g, self)) log(g, null, `${name} est sacrifié(e) (plus de marqueur ${counterLabel(effect.kind)} à retirer).`);
         break;
       }
       const value = Math.max(0, had + count);

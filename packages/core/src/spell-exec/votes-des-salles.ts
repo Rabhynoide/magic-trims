@@ -5,6 +5,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect } from "../layers.js";
 import { addCounters, cardName, changeDoor, currentTypeLine, discardCards, drawCards, emit, giveControl, log, moveCardTo, opponentsOf, planeswalk, plural, roomBase, sacrificePermanent, shuffleLibrary, tapCard } from "../reducer.js";
 import { nextRandom } from "../rng.js";
+import { sacrifiables } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -147,14 +148,13 @@ export function applyVotesDesSallesEffect(c: EffectContext, effect: Effect): boo
     case "sacrificeNombre": {
       const n = Math.max(0, amountOf(effect.count));
       if (n === 0) break;
-      const siens = chacun(effect.who, (p) => choisir(p, n, () => p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id)), false, "quel permanent sacrifier", false, true));
+      const siens = chacun(effect.who, (p) => choisir(p, n, () => sacrifiables(g, caster.id, p.id, p.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id)), false, "quel permanent sacrifier", false, true));
       for (const { p, ids } of siens) {
         for (const id of ids) {
           const x = g.cards[id];
           if (!x || x.zone !== "battlefield") continue;
           const nom = cardName(g, x);
-          sacrificePermanent(g, x);
-          log(g, null, `${p.name} sacrifie ${nom}.`);
+          if (sacrificePermanent(g, x)) log(g, null, `${p.name} sacrifie ${nom}.`);
         }
       }
       break;

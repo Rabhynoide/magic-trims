@@ -4,7 +4,7 @@
  * la capacité réflexe qui suit (`reflexive` avec `afterCost`) n'existe que si le coût a été payé (`state.paid`).
  */
 import { counterLabel } from "../counters.js";
-import { capacitesIncontrables } from "../statics.js";
+import { capacitesIncontrables, sacrifiables } from "../statics.js";
 import { editCardOf } from "../etat-copie.js";
 import { sacrificedInfo } from "../combat.js";
 import { isLegalTarget, matchesCardInHand, matchesPermanent, permanentLabel } from "../effects.js";
@@ -127,8 +127,10 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const host = g.cards[sourceId];
   const onField = (k: CardInstance | undefined): k is CardInstance => !!k && k.zone === "battlefield" && k.controllerId === caster.id;
   const yours = caster.zones.battlefield.map((id) => g.cards[id]!).filter((k) => onField(k));
+  // Tajuru Preserver : sous l'effet d'un adversaire, il ne peut pas choisir de payer en sacrifiant.
+  const sacrifiablesIci = sacrifiables(g, c.caster.id, caster.id, yours);
   const autre = cost.sacrifierAutreQue === "hote" ? host?.attachedTo : cost.sacrifierAutreQue !== undefined ? c.card(cost.sacrifierAutreQue)?.instanceId : undefined;
-  const sacrifiable = cost.sacrifice ? yours.filter((k) => matchesPermanent(g, k, cost.sacrifice!.filter, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId) && k.instanceId !== autre) : [];
+  const sacrifiable = cost.sacrifice ? sacrifiablesIci.filter((k) => matchesPermanent(g, k, cost.sacrifice!.filter, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId) && k.instanceId !== autre) : [];
   const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && !((cost.tapOthers!.another || cost.tapSelf) && k.instanceId === sourceId) && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
   const comptes = (k: CardInstance) => Object.entries(k.counters).filter(([, n]) => (n ?? 0) > 0).map(([kind]) => kind);
   const demarquables = cost.removeCounterFrom ? yours.filter((k) => comptes(k).some((x) => !cost.removeCounterFrom!.kind || x === cost.removeCounterFrom!.kind) && matchesPermanent(g, k, cost.removeCounterFrom!.filter, caster.id)) : [];
@@ -151,7 +153,7 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const reprenables = repriseSpec ? caster.zones.graveyard.filter((id) => isLegalTarget(g, repriseSpec, { kind: "card", id }, caster.id)).map((id) => g.cards[id]!) : [];
   const objetId = cost.sacrifierObjet === "source" ? sourceId : cost.sacrifierObjet === "hote" ? (host?.attachedTo ?? host?.lastKnown?.attachedTo) : cost.sacrifierObjet !== undefined ? c.card(cost.sacrifierObjet)?.instanceId : undefined;
   const objet = objetId ? g.cards[objetId] : undefined;
-  const forces = cost.sacrifierForce ? yours.filter((k) => isCreature(g, k) && matchesPermanent(g, k, cost.sacrifierForce!.filter, caster.id)) : [];
+  const forces = cost.sacrifierForce ? sacrifiablesIci.filter((k) => isCreature(g, k) && matchesPermanent(g, k, cost.sacrifierForce!.filter, caster.id)) : [];
   // 118.3 : un coût ne se paie que s'il peut l'être en entier (119.4 : assez de points de vie).
   const payable =
     (!cost.tapSelf || (onField(host) && !host.tapped)) &&
@@ -166,7 +168,7 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
     (!cost.permanentsVers || deplacables.length >= cost.permanentsVers.count) &&
     (!cost.cimetiereVers || reprenables.length > 0) &&
     (!cost.mainSurBibliotheque || caster.zones.hand.length > 0) &&
-    (cost.sacrifierObjet === undefined || onField(objet)) &&
+    (cost.sacrifierObjet === undefined || (onField(objet) && sacrifiablesIci.length > 0)) &&
     (!cost.sacrifierForce || forces.reduce((n, k) => n + Math.max(0, creatureStats(g, k).power), 0) >= cost.sacrifierForce.min) &&
     (!cost.removeCounter || (onField(host) && marqueursDe(host) >= Math.max(1, cost.removeCounter.count)));
   // 701.68b, 701.59b, 701.4a : on ne peut pas choisir une action de mot-clé qu'on ne peut pas faire.
@@ -317,7 +319,7 @@ export function applyChacunSauf(c: EffectContext, effect: Extract<Effect, { type
   const sourceId = c.ability?.sourceId ?? c.source.instanceId;
   for (const { joueur } of punis) {
     if ("sacrifie" in sinon) {
-      const choix = choisir(joueur, joueur.zones.battlefield.map((id) => g.cards[id]!).filter((k) => !partants.includes(k) && !(sinon.another && k.instanceId === sourceId) && matchesPermanent(g, k, { ...sinon.sacrifie, controller: undefined }, joueur.id)), `quel(le) ${permanentLabel(sinon.sacrifie)} sacrifier ?`);
+      const choix = choisir(joueur, sacrifiables(g, c.caster.id, joueur.id, joueur.zones.battlefield).map((id) => g.cards[id]!).filter((k) => !partants.includes(k) && !(sinon.another && k.instanceId === sourceId) && matchesPermanent(g, k, { ...sinon.sacrifie, controller: undefined }, joueur.id)), `quel(le) ${permanentLabel(sinon.sacrifie)} sacrifier ?`);
       if (choix) partants.push(choix);
     } else if ("renvoie" in sinon) {
       const choix = choisir(joueur, joueur.zones.battlefield.map((id) => g.cards[id]!).filter((k) => !renvois.includes(k) && matchesPermanent(g, k, { ...sinon.renvoie, controller: undefined }, joueur.id)), "quel permanent renvoyer en main ?");

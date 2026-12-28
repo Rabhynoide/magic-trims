@@ -12,7 +12,7 @@ import { colorsOf, creatureStats, isCreature, sacrificedInfo, protectedFromObjec
 import { depuis, rangsDepuis, type Effect, KEYWORD_HELP, matchesPermanent, auraTarget, typeLineMatches } from "../effects.js";
 import { addCounters, shuffleLibrary, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch, tapCard } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite } from "../statics.js";
+import { foretellCostFor, hasSuspend, sharesCreatureType, attacheInterdite, opponentSacrificeBlocked, sacrifiables } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { mouvementsDe } from "../reducer-sorts.js";
@@ -88,7 +88,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const c = g.cards[victim.zones.battlefield[Math.floor(r.value * victim.zones.battlefield.length)]!]!;
         const land = /\bLand\b/.test(currentTypeLine(g, c));
         const name = cardName(g, c);
-        sacrificePermanent(g, c);
+        if (!sacrificePermanent(g, c)) break;
         log(g, null, `${victim.name} sacrifie ${name} (au hasard).`);
         if (land) break;
       }
@@ -125,8 +125,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           }
           log(g, null, `${name} est exilé(e).`);
         } else if (effect.action === "sacrifice" && c.zone === "battlefield" && c.controllerId === caster.id) {
-          sacrificePermanent(g, c);
-          log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
+          if (sacrificePermanent(g, c)) log(g, null, `${caster.name} sacrifie ${name} (${sourceName}).`);
         } else if (effect.action === "returnHand" && (c.zone === "battlefield" || c.zone === "exile")) {
           moveCardTo(g, id, "hand", "top");
           log(g, null, `${name} retourne dans la main de son propriétaire.`);
@@ -204,7 +203,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const qui = effect.by === "controller" ? g.players[c?.controllerId ?? ""] : effect.by === "event" && ability?.eventPlayerId ? g.players[ability.eventPlayerId] : caster;
       if (!c || !qui || c.zone !== "battlefield" || c.controllerId !== qui.id) break;
       const name = cardName(g, c);
-      sacrificePermanent(g, c);
+      if (!sacrificePermanent(g, c)) break;
       state.paid = true;
       state.optionalDone = true;
       log(g, null, `${qui.name} sacrifie ${name} (${sourceName}).`);
@@ -231,7 +230,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (!chosen || chosen.zone !== "battlefield" || chosen.controllerId !== caster.id) break;
       const name = cardName(g, chosen);
       const { cardId, ownerId, isToken } = chosen;
-      sacrificePermanent(g, chosen);
+      if (!sacrificePermanent(g, chosen)) break;
       log(g, null, `${caster.name} sacrifie ${name}.`);
       const back = !isToken && g.cards[chosen.instanceId]?.zone === "graveyard" ? moveCardTo(g, chosen.instanceId, "battlefield", "top", { controllerId: ownerId }) : undefined;
       if (back && back.cardId === cardId) {
@@ -246,7 +245,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const back = legal[effect.target] ? card(effect.target) : undefined;
       if (!victim || victim.zone !== "battlefield" || victim.controllerId !== caster.id) break;
       const name = cardName(g, victim);
-      sacrificePermanent(g, victim);
+      if (!sacrificePermanent(g, victim)) break;
       log(g, null, `${caster.name} sacrifie ${name}.`);
       if (!back || back.zone !== "graveyard") break;
       const entered = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId: caster.id });
@@ -261,7 +260,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const vData = g.cardData[victim.cardId];
       const vFace = vData?.faces?.[victim.faceIndex] ?? vData;
       const victimName = cardName(g, victim);
-      sacrificePermanent(g, victim);
+      if (!sacrificePermanent(g, victim)) break;
       log(g, null, `${caster.name} sacrifie ${victimName}.`);
       const revealed: CardInstanceId[] = [];
       let hit: CardInstanceId | undefined;
@@ -302,7 +301,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (!c || c.zone !== "battlefield") break;
       const owner = g.players[c.controllerId]!;
       const name = cardName(g, c);
-      const choice = askReplacementChoice(owner.id, `${sourceName} : sacrifier ${name} ? (sinon ${effect.damage} blessures)`, [{ id: "sacrifice", label: `Sacrifier ${name}` }, { id: "damage", label: `Subir ${effect.damage} blessures` }], effect.damage >= 5 ? "damage" : "sacrifice");
+      // Tajuru Preserver : le sacrifice ne peut pas être choisi, les blessures ont lieu.
+      const choice = opponentSacrificeBlocked(g, owner.id, caster.id) ? "damage" : askReplacementChoice(owner.id, `${sourceName} : sacrifier ${name} ? (sinon ${effect.damage} blessures)`, [{ id: "sacrifice", label: `Sacrifier ${name}` }, { id: "damage", label: `Subir ${effect.damage} blessures` }], effect.damage >= 5 ? "damage" : "sacrifice");
       if (choice === "sacrifice") sacrificePermanent(g, c);
       else if (!owner.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: owner.id }, effect.damage, damageFrom);
       break;
@@ -707,7 +707,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const victim = self2.controllerId;
         // Magmasaur : « sacrifice ~ and it deals damage equal to the number of +1/+1 counters on it » : dernière information connue (608.2h).
         if (ability && !ability.sourceCounters) ability.sourceCounters = { ...self2.counters };
-        sacrificePermanent(g, self2);
+        if (!sacrificePermanent(g, self2)) break;
         state.paid = true;
         // « If you do » (Marit Lage's Slumber) : la suite marquée `ifPaid` a lieu.
         state.optionalDone = true;
@@ -948,13 +948,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "sacrificeMany": {
       state.impossible = [];
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
-        if (!p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id))) state.impossible.push(p.id);
+        if (!sacrifiables(g, caster.id, p.id, p.zones.battlefield).some((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id))) state.impossible.push(p.id);
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
           const name = cardName(g, c);
-          state.sacrificedStats = sacrificedInfo(g, c);
-          sacrificePermanent(g, c);
+          const infos = sacrificedInfo(g, c);
+          if (!sacrificePermanent(g, c)) continue;
+          state.sacrificedStats = infos;
           log(g, null, `${p.name} sacrifie ${name}.`);
         }
       }
@@ -1004,8 +1005,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         for (const { p, c } of doomed) {
           if (c.zone !== "battlefield") continue;
           const name = cardName(g, c);
-          sacrificePermanent(g, c);
-          log(g, null, `${p.name} sacrifie ${name}.`);
+          if (sacrificePermanent(g, c)) log(g, null, `${p.name} sacrifie ${name}.`);
         }
       });
       break;
@@ -1023,7 +1023,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${caster.name} choisit le type ${TYPE_FR[pick] ?? pick}.`);
       const doomed: { p: PlayerState; c: CardInstance }[] = [];
       for (const p of order) {
-        const options = ofType(p, pick);
+        const options = sacrifiables(g, caster.id, p.id, ofType(p, pick));
         if (options.length === 0) continue;
         // Recommandé : un jeton, sinon le permanent de plus petite valeur de mana.
         const cheapest = [...options].sort((a, b) => Number(!!g.cards[b]!.isToken) - Number(!!g.cards[a]!.isToken) || (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0))[0]!;
@@ -1034,8 +1034,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         for (const { p, c } of doomed) {
           if (c.zone !== "battlefield") continue;
           const name = cardName(g, c);
-          sacrificePermanent(g, c);
-          log(g, null, `${p.name} sacrifie ${name}.`);
+          if (sacrificePermanent(g, c)) log(g, null, `${p.name} sacrifie ${name}.`);
         }
       });
       break;
@@ -1059,10 +1058,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           for (const c of doomed) destroy(c, false);
           continue;
         }
+        const partis: CardInstance[] = [];
         withZoneBatch(g, () => {
-          for (const c of doomed) sacrificePermanent(g, c);
+          for (const c of doomed) if (sacrificePermanent(g, c)) partis.push(c);
         });
-        if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, liveCard(g, c))).join(", ")}.`);
+        if (partis.length > 0) log(g, null, `${p.name} sacrifie ${partis.map((c) => cardName(g, liveCard(g, c))).join(", ")}.`);
       }
       break;
     }
@@ -1072,8 +1072,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (!c || c.zone !== "battlefield") continue;
         const name = cardName(g, c);
         const who = g.players[c.controllerId]!.name;
-        sacrificePermanent(g, c);
-        log(g, null, `${who} sacrifie ${name}.`);
+        if (sacrificePermanent(g, c)) log(g, null, `${who} sacrifie ${name}.`);
       }
       break;
     }
@@ -1450,10 +1449,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (pick === "stop") break;
         chosen.push(g.cards[pick]!);
       }
-      for (const c of chosen) sacrificePermanent(g, c);
-      state.sacrificedCount = chosen.length;
-      if (chosen.length > 0) state.paid = true;
-      log(g, null, chosen.length > 0 ? `${caster.name} sacrifie ${chosen.map((c) => cardName(g, liveCard(g, c))).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
+      const partis = chosen.filter((c) => sacrificePermanent(g, c));
+      state.sacrificedCount = partis.length;
+      if (partis.length > 0) state.paid = true;
+      log(g, null, partis.length > 0 ? `${caster.name} sacrifie ${partis.map((c) => cardName(g, liveCard(g, c))).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
       break;
     }
     case "ownExiledToHand": {
@@ -1497,8 +1496,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       const name = cardName(g, chosen);
       // 603.12 : la capacité réflexe qui suit lit la créature sacrifiée (« that creature's power »).
-      if (ability) ability.sacrificedStats = sacrificedInfo(g, chosen);
-      sacrificePermanent(g, chosen);
+      const infos = sacrificedInfo(g, chosen);
+      if (!sacrificePermanent(g, chosen)) break;
+      if (ability) ability.sacrificedStats = infos;
       // Victimize : « Sacrifice a creature. If you do, … » (`ifPaid`).
       state.paid = state.optionalDone = true;
       log(g, null, `${caster.name} sacrifie ${name}.`);

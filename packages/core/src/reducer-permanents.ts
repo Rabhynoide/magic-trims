@@ -84,7 +84,7 @@ export function payLifeCost(g: GameState, actor: PlayerState, amount: number): v
 /** Sacrifier un permanent comme coût d'un sort ou d'une capacité activée (Angel of Jubilation : pas de créature, 118.3). */
 export function sacrificeCost(g: GameState, card: CardInstance): void {
   if (isCreature(g, card) && costPaymentBarred(g, "sacrificeCreatures")) throw new ActionError("Un effet interdit de sacrifier des créatures pour lancer un sort ou activer une capacité.");
-  sacrificePermanent(g, card);
+  sacrificePermanent(g, card, true);
 }
 
 
@@ -226,12 +226,16 @@ export function offerIgnoreMostPermanents(g: GameState, playerId: PlayerId, what
 }
 
 
-export function sacrificePermanent(g: GameState, card: CardInstance): void {
-  if (tokenShielded(g, card)) return;
+/**
+ * Sacrifie un permanent ; faux si un effet l'en empêche (rien n'a lieu : pas de « sacrifie » au journal ni de « if you do »).
+ * `cout` : coût d'un sort lancé ou d'une capacité activée, qu'aucun de ces effets n'empêche, même payé pendant la résolution d'un adversaire.
+ */
+export function sacrificePermanent(g: GameState, card: CardInstance, cout = false): boolean {
+  if (!cout && tokenShielded(g, card)) return false;
   // Tajuru Preserver : le sort ou la capacité en cours de résolution (`countersActor`) appartient à un adversaire du joueur protégé.
-  if (V.countersActor && card.zone === "battlefield" && opponentSacrificeBlocked(g, card.controllerId, V.countersActor)) {
+  if (!cout && V.countersActor && card.zone === "battlefield" && opponentSacrificeBlocked(g, card.controllerId, V.countersActor)) {
     log(g, null, `${cardName(g, card)} n'est pas sacrifié(e) : les sorts et capacités des adversaires ne peuvent pas faire sacrifier de permanent à ${g.players[card.controllerId]!.name}.`);
-    return;
+    return false;
   }
   const event: TriggerEvent = {
     type: "sacrificed",
@@ -244,6 +248,7 @@ export function sacrificePermanent(g: GameState, card: CardInstance): void {
   };
   moveCardTo(g, card.instanceId, "graveyard", "top");
   emit(g, event);
+  return true;
 }
 
 

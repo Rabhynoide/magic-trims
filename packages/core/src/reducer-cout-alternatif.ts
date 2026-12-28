@@ -82,7 +82,7 @@ export function payerCoutAlternatif(g: GameState, actor: PlayerState, parts: Alt
         log(g, actor.id, `${actor.name} défausse ${noms} (${quoi} de ${nom}).`);
         break;
       case "sacrifice":
-        for (const c of cards) sacrificePermanent(g, c);
+        for (const c of cards) sacrificePermanent(g, c, true);
         log(g, actor.id, `${actor.name} sacrifie ${noms} (${quoi} de ${nom}).`);
         break;
       case "bounce":
