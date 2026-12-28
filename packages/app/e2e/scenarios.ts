@@ -416,6 +416,23 @@ export function cibleAuto(): Scenario {
   return { game: g, ids: { sentinelle } };
 }
 
+/** La même capacité à trois joueurs : deux adversaires possibles, Alice choisit la cible elle-même. */
+export function cibleChoisie(): Scenario {
+  let g = base(3);
+  let sentinelle: string;
+  ({ g, id: sentinelle } = enJeu(g, "p1", CARTES.sentinelle));
+  for (const p of ["p2", "p3"]) g = act(g, p, { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { sentinelle } };
+}
+
+/** Table remplie pendant que Bruno révèle trois cartes. */
+export function cartesRevelees(): Scenario {
+  const { game, ids } = boardRempli(4);
+  const cartes = Object.values(game.cards).filter((c) => c.ownerId === "p2").slice(0, 3);
+  game.reveal = { seq: 1, playerId: "p2", to: game.turnOrder, cards: structuredClone(cartes).map((c) => ({ ...c, revealedTo: [...game.turnOrder] })) };
+  return { game, ids };
+}
+
 /** Balor attaque à trois joueurs : la capacité attend ses modes, un joueur différent par mode. */
 export function modesJoueursDifferents(): Scenario {
   let g = base(3);

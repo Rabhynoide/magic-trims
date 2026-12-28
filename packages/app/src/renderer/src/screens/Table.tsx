@@ -210,13 +210,11 @@ function PlayerTable() {
                   {!targeting && <PendingCastBanner view={view} />}
                   {!targeting && <NameTypeBanner view={view} />}
                 </div>}
+                <RevealPanel view={view} />
                 <CenterStack view={view} />
               </div>
               <Toolbar view={view} isActive={drivesTurn} />
             </aside>
-          </div>
-          <div className="center-layer">
-            <RevealPanel view={view} />
           </div>
         </div>
       </div>
