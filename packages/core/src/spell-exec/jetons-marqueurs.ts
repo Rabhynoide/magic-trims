@@ -514,9 +514,11 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       // 122.5 : le marqueur est retiré de la source et mis sur la cible (qui doit encore être là).
       const to = card(effect.target);
       if (!self || self.zone !== "battlefield" || !to || to.zone !== "battlefield" || (self.counters[effect.kind] ?? 0) <= 0) break;
-      self.counters[effect.kind] = (self.counters[effect.kind] ?? 0) - 1;
+      const deplaces = Math.min(self.counters[effect.kind]!, effect.nombre === undefined ? 1 : amountOf(effect.nombre));
+      if (deplaces <= 0) break;
+      self.counters[effect.kind] = self.counters[effect.kind]! - deplaces;
       if (self.counters[effect.kind] === 0) delete self.counters[effect.kind];
-      if (addCounters(g, to, effect.kind, 1) > 0) log(g, null, `${cardName(g, self)} déplace un marqueur ${counterLabel(effect.kind)} sur ${cardName(g, to)}.`);
+      if (addCounters(g, to, effect.kind, deplaces) > 0) log(g, null, `${cardName(g, self)} déplace ${plural(deplaces, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} sur ${cardName(g, to)}.`);
       break;
     }
     case "moveCountersFromSelf": {

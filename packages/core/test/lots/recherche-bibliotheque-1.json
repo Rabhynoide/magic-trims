@@ -1,7 +1,7 @@
 {
  "lot": "recherche-bibliotheque-1",
  "titre": "Recherche dans la bibliothèque, lot 1 (#917)",
- "moteur": 288,
+ "moteur": 304,
  "cartes": [
   {
    "carte": {
@@ -7093,6 +7093,16 @@
         "targets": [],
         "effects": [
          {
+          "type": "mayPayCost",
+          "cost": {
+           "text": "payer {X}",
+           "mana": "{1}",
+           "fois": {
+            "min": 0
+           }
+          }
+         },
+         {
           "type": "topSearch",
           "who": "you",
           "zones": [
@@ -7113,23 +7123,25 @@
             ],
             "max": 1
            }
-          ]
+          ],
+          "ifPaid": true
          },
          {
           "type": "topTake",
           "hits": true,
           "max": "all",
-          "to": "battlefield"
+          "to": "battlefield",
+          "ifPaid": true
          },
          {
-          "type": "topShuffle"
+          "type": "topShuffle",
+          "ifPaid": true
          }
         ],
         "unknown": []
        },
        "ifUntapped": false,
-       "optional": true,
-       "payMana": "{X}"
+       "optional": false
       }
      ],
      "activated": [],

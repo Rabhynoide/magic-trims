@@ -20,6 +20,7 @@ import { LECTEURS, lireFace } from "./lecteurs/index.js";
 import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { COND_EXTRA, RE_REGLE_DE_CONSTRUCTION, joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { parleDuDessus } from "./lecteurs/dessus.js";
+import { lireSuitePayee, relireEntier } from "./lecteurs/peut-payer.js";
 import { lireEffetsIsoles } from "./lecteurs/effets-isoles.js";
 import { lireRetardesObjet, lireRetardesSuite } from "./lecteurs/retardes-objet.js";
 import { reecrireOuXEst } from "./lecteurs/ou-x-est.js";
@@ -51,9 +52,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const relu = reecrit === null ? null : parseSpellEffects(reecrit, cardName, options);
     if (relu?.unknown.length === 0) return relu;
   }
-  if (lu.unknown.length === 0 || options.dessus !== undefined || !parleDuDessus(oracleText)) return lu;
-  const relu = lireTexte(oracleText, cardName, { ...options, dessus: true });
-  return relu.unknown.length === 0 ? relu : lu;
+  if (lu.unknown.length === 0) return lu;
+  if (options.dessus === undefined && parleDuDessus(oracleText)) {
+    const relu = lireTexte(oracleText, cardName, { ...options, dessus: true });
+    if (relu.unknown.length === 0) return relu;
+  }
+  // Paiements proposés à la résolution et leurs suites, sur plusieurs phrases (lecteurs/peut-payer.ts).
+  if ((options.relecture ?? 0) >= 3) return lu;
+  return relireEntier(oracleText, (texte) => parseSpellEffects(texte, cardName, { ...options, relecture: (options.relecture ?? 0) + 1 })) ?? lu;
 }
 
 type OptionsLecture = { alternative?: boolean; /** Brique « dessus de la bibliothèque » en premier (voir `parseSpellEffects`) ; `false` : jamais, même en relecture. */ dessus?: boolean; relecture?: number };
@@ -211,6 +217,12 @@ function lireTexte(oracleText: string, cardName: string, options: { alternative?
       result.targets.push(...sauf.targets.slice(result.targets.length));
       if (sauf.sinon) for (const e of result.effects.slice(debuts.at(-2) ?? 0)) e.ifCond = { kind: "not", cond: sauf.sinon };
       result.effects.push(...sauf.effects);
+      return;
+    }
+    const suitePayee = lireSuitePayee(phrase, (texte) => relireAvec(snap, texte));
+    if (suitePayee) {
+      result.targets.push(...suitePayee.targets.slice(result.targets.length));
+      result.effects.push(...suitePayee.effects);
       return;
     }
     if (lireSuiteObjet(c, phrase, snap.effects, cardName)) return;

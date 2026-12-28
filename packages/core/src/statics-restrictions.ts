@@ -445,7 +445,8 @@ export function fouillable(g: GameState, searcherId: PlayerId, ownerId: PlayerId
     for (const id of g.players[pid]!.zones.battlefield) {
       const c = g.cards[id]!;
       if (c.faceDown) continue;
-      if (staticsOfKind(g, c, "cantSearch").some((s) => s.kind === "cantSearch" && (adverse || s.who === "all"))) return null;
+      const ignore = g.players[searcherId]!.ignoreInterditRecherche;
+      if (!(ignore?.turn === g.turn.number && ignore.sources.includes(id)) && staticsOfKind(g, c, "cantSearch").some((s) => s.kind === "cantSearch" && (adverse || s.who === "all"))) return null;
       // Ashiok, Dream Render : un sort ou une capacité d'un adversaire ne peut pas faire chercher son propre contrôleur.
       const cause = causedBy === undefined ? searcherId : causedBy;
       if (adverse && cause === searcherId && staticsOfKind(g, c, "cantSearchCaused").length > 0) return null;

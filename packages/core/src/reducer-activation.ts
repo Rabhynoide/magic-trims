@@ -13,6 +13,8 @@ import { TURN_STEPS } from "./turn.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { thresholdValue, isLegalTarget, targetSetError, cibleDuMot, specAt, rangCible, rangerCibles, rangsValides, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
+import { coutZeroPermis } from "./statics-couts-donnes.js";
+import { abilityKeywordOf } from "./statics-couts.js";
 import { activationRestriction, countersForbiddenOn, staticConditionHolds, momentTient, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyExtraCost, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, abilityCostMods, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
@@ -61,7 +63,8 @@ export function activateAbility(
   // elle s'engage par la voie du mana (`cardManaDetailed`).
   if (ability.mana && ability.effects.effects.length === 0) throw new ActionError(`${cardName(g, card)} : c'est une capacité de mana, elle s'engage en payant du mana (605.3b), pas en l'activant.`);
   // 702.61a seconde scindée : pas de capacité activée autre qu'une capacité de mana tant que le sort est sur la pile.
-  const split = ability.mana ? undefined : splitSecondSpell(g);
+  // Une action spéciale (116.2c) n'est pas une capacité activée : ni la seconde scindée (702.61b) ni un « can't be activated » ne l'arrêtent.
+  const split = ability.mana || ability.speciale ? undefined : splitSecondSpell(g);
   if (split) throw new ActionError(`Seconde scindée : tant que ${split} est sur la pile, aucune capacité autre que de mana ne peut être activée.`);
   // Au-delà des capacités imprimées : une capacité activée gagnée (couche 6), dont le texte suit la capacité sur la pile.
   const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? ability.text : undefined;
@@ -69,10 +72,10 @@ export function activateAbility(
   if (ability.zone === "battlefield") {
     const auCimetiere = ability.aussiCimetiere && card.zone === "graveyard" && card.ownerId === actor.id;
     if (!auCimetiere && (card.zone !== "battlefield" || (card.controllerId !== actor.id && !ability.anyPlayer))) throw new ActionError(`Tu ne contrôles pas ${name}.`);
-    const locked = activationRestriction(g, actor.id, card, { mana: !!ability.mana, loyaute: ability.cost.loyalty !== undefined });
+    const locked = ability.speciale ? null : activationRestriction(g, actor.id, card, { mana: !!ability.mana, loyaute: ability.cost.loyalty !== undefined });
     if (locked) throw new ActionError(locked);
     const mute = grantedTo(g, card).keywords;
-    if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA)) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
+    if (!ability.speciale && (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA))) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
     if (ability.cost.tap && objetInterdit(mute, "activerEngager")) throw new ActionError(`${name} : ses capacités avec {T} dans leur coût ne peuvent pas être activées.`);
   } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
     throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : ability.zone === "command" ? "Cette capacité s'active depuis ta zone de commandement." : ability.zone === "exile" ? "Cette capacité ne s'active que si la carte est suspendue, en exil." : `Cette capacité s'active depuis ton cimetière.`);
@@ -387,7 +390,7 @@ export function activateAbility(
   const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true, texteCapacite: ability.text };
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
-  const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
+  const abilityReduction = !ability.mana && !ability.speciale ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
   // Otawara, Baru, Esquire of the King : la modification du coût de la capacité elle-même ; une augmentation (Loreseeker's Stone) passe par la taxe (601.2f : avant les réductions).
   const soi = cost.reduction;
   const soiN = !soi ? 0 : soi.cond ? (staticConditionHolds(g, soi.cond, card, targets) ? 1 : 0) : soi.perPlayerCounter ? (actor.counters[soi.perPlayerCounter] ?? 0) : soi.count ? countValue(g, soi.count, card) : soi.per ? actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, soi.per!, actor.id)).length : 1;
@@ -398,9 +401,9 @@ export function activateAbility(
   const equipReduced = equipRules && equipRules.reduce > 0 ? reduceGenericCost(handReduced, equipRules.reduce) : handReduced;
   const firstReduced = abilityReduction > 0 ? reduceGenericCost(equipReduced, abilityReduction) : equipReduced;
   // Forensic Gadgeteer : chaque activation coûte moins, sans jamais tomber sous un mana (601.2f : seul le générique baisse).
-  const eachReduction = !ability.mana ? abilityCostReductionEach(g, actor.id, asSpell.typeLine) : 0;
+  const eachReduction = !ability.mana && !ability.speciale ? abilityCostReductionEach(g, actor.id, asSpell.typeLine) : 0;
   // Heartstone, Zirda, Fluctuator, Suppression Field… : les hausses d'abord (taxe), puis les baisses sur le total (601.2f).
-  const mods = abilityCostMods(g, actor.id, card, ability, targets);
+  const mods = ability.speciale ? { more: 0, less: 0, lessMinOne: 0 } : abilityCostMods(g, actor.id, card, ability, targets);
   const manaSymbols = parseManaCost(firstReduced).reduce((n, s) => n + (s.kind === "generic" ? s.amount : s.kind === "x" ? 0 : 1), 0);
   const genericBase = parseManaCost(firstReduced).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0);
   const limited = Math.min(eachReduction + mods.lessMinOne, Math.max(0, manaSymbols + mods.more - 1));
@@ -412,12 +415,18 @@ export function activateAbility(
   const firstEquip = !!equipRules?.firstFree && (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) === 0 && (!equipRules.firstFreeYourTurnOnly || isActivePlayer(g, actor.id));
   const freeEquip = firstEquip && !!reducedAbility && askReplacementChoice(actor.id, `${name} : payer {0} au lieu du coût d'équipement (première capacité d'équipement ce tour) ?`, [{ id: "free", label: "Payer {0}" }, { id: "pay", label: `Payer le coût normal (${reducedAbility})` }], "free") === "free";
 
+  // Gavi, New Perspectives, Advancing the Spirit : « you may pay {0} rather than pay the cycling / power-up cost » (118.9) : le joueur choisit ; les taxes restent dues (118.9d).
+  const motCle = abilityKeywordOf(ability);
+  const compte = motCle === "cycling" || motCle === "powerUp" ? motCle : undefined;
+  const faites = actor.activationsMotCle?.turn === g.turn.number ? actor.activationsMotCle : { turn: g.turn.number, cycling: 0, powerUp: 0 };
+  const coutZero = !!compte && !!cost.mana && coutZeroPermis(g, actor.id, compte, faites[compte]) && askReplacementChoice(actor.id, `${name} : payer {0} au lieu de ${cost.mana} ?`, [{ id: "free", label: "Payer {0}" }, { id: "pay", label: `Payer le coût normal (${cost.mana})` }], "free") === "free";
+
   // Power-up : une seule fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour.
   if (ability.powerUp && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité power-up ne s'active qu'une seule fois.");
   if (ability.exhaust && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité d'épuisement ne s'active qu'une seule fois.");
   if (ability.onlyOnce && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité ne s'active qu'une seule fois.");
   if (cost.revealSecretPlayer && (!card.secretPlayer || card.secretRevealed)) throw new ActionError("Aucun joueur choisi en secret à révéler.");
-  const manaCost = freeEquip ? "" : ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
+  const manaCost = freeEquip || coutZero ? "" : ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
   // Maîtrise de l'eau (701.67a-b) : chaque artefact ou créature engagé paie {1} du générique de cette part du coût ; engagés d'abord, ils ne produisent pas aussi du mana.
@@ -439,6 +448,7 @@ export function activateAbility(
     const types = ["artifact", "creature", "land", "enchantment", "planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(asSpell.typeLine));
     actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
   }
+  if (compte) actor.activationsMotCle = { ...faites, [compte]: faites[compte] + 1 };
   if (ability.equip) actor.equipActivations = { turn: g.turn.number, count: (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) + 1 };
   card = editCard(g, cardId);
   if (cost.tap) tapCard(g, card);
@@ -598,9 +608,9 @@ export function activateAbility(
   };
   if (ability.mana) payerCartes();
   const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
-  if (ability.mana) {
-    // Capacité de mana : pas de pile.
-    log(g, actor.id, `${actor.name} active ${name}${how}.`);
+  if (ability.mana || ability.speciale) {
+    // Capacité de mana (605.3b) ou action spéciale (116.2c) : pas de pile.
+    log(g, actor.id, ability.speciale ? `${actor.name} paie ${ability.costText} (${name}).` : `${actor.name} active ${name}${how}.`);
     const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(coutEnX(cost) || hasX || cost.removeCounter?.all ? { xValue: xPaid } : {}) } as CardInstance;
     if (cost.sacrificeSelf) sacrificeCost(g, card);
     // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.

@@ -189,6 +189,8 @@ export interface ActivatedAbility {
   powerUp?: boolean;
   /** Épuisement (702.177a) : « Exhaust — cost: effect » : chaque capacité d'épuisement ne s'active qu'une seule fois. */
   exhaust?: boolean;
+  /** Action spéciale (116.2c) : « You may pay {W} to end this effect » (Licides), Leonin Arbiter : payée puis appliquée tout de suite, sans pile ni réponse. */
+  speciale?: true;
   /** « Activate only if you have the city's blessing. » (Arch of Orazca) */
   ifBlessing?: boolean;
   /** « Max speed — … » (702.179f) : seulement si la vitesse de son contrôleur est 4. */
@@ -582,6 +584,24 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
  * « ~ »). `null` si la ligne n'en est pas une ou si son coût n'est pas compris.
  */
 export function parseActivatedLine(line: string, isPlaneswalker: boolean): ActivatedAbility | null {
+  // Licide devenu Aura, Leonin Arbiter : une action spéciale (116.2c), écrite « {W}: End this effect. » par `auraDeLicide` et `expandKeywordReminders`.
+  const speciale = /^((?:\{[^}]+\})+): (End this effect|Ignore this effect until end of turn)\.$/.exec(line);
+  if (speciale) {
+    const fin = speciale[2]!.startsWith("End");
+    return {
+      text: line,
+      costText: speciale[1]!,
+      cost: { mana: speciale[1]!, tap: false, life: 0, sacrificeSelf: false },
+      effects: { targets: [], effects: [{ type: fin ? "finDeLAura" : "ignorerInterditRecherche" }], unknown: [] },
+      zone: "battlefield",
+      sorcery: false,
+      oncePerTurn: false,
+      mana: false,
+      equip: false,
+      speciale: true,
+      ...(fin ? {} : { anyPlayer: true }),
+    };
+  }
   // Metalworker, Sacellum Godspeaker : « {T}: Reveal any number of artifact cards in your hand. Add … for each card revealed this way. » : la révélation devient un coût (X cartes) ; seulement pour une capacité de mana (les Seers lisent la révélation comme un effet : `revealHandChoose`).
   const revele = /^((?:\{[^}]+\}(?:, )?)+): (Reveal any number of [^.]+? cards?(?: with [^.]+?)? (?:in|from) your hand)\. (Add .+)$/.exec(line);
   if (revele) {

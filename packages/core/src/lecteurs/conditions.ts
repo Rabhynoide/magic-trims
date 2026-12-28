@@ -329,7 +329,7 @@ export function lireConditions(c: Lecture): boolean {
     return true;
   }
   // Énergie (107.14) : « you may pay {E}{E} », « you may pay eight {E} », « you may pay an amount of {E} equal to that permanent's mana value », « you may pay one or more {E} ».
-  if ((m = new RegExp(`^(?:then )?you may pay (?:((?:\\{E\\})+)|${NUM} \\{E\\}|an amount of \\{E\\} equal to (.+)|(one or more) \\{E\\})$`, "i").exec(s))) {
+  if ((m = new RegExp(`^(?:then )?you may pay (?:((?:\\{E\\})+)|${NUM} \\{E\\}|an amount of \\{E\\} equal to (.+)|(one or more|any amount of) \\{E\\})$`, "i").exec(s))) {
     const n = m[1] ? m[1].length / 3 : m[2] ? amount(m[2]) : m[3] ? quantityOf(m[3], result.targets.length - 1) : "any";
     if (n !== null && n !== "X") {
       result.effects.push({ type: "payEnergy", amount: m[4] ? "any" : n });

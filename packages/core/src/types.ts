@@ -1135,6 +1135,12 @@ export interface PlayerState {
   castHistory?: { turn: number; spells: CastRecord[] };
   /** TARDIS : « the next spell you cast this turn has cascade » : numéro du tour ; le prochain sort lancé ce tour reçoit le mot-clé. */
   nextSpellCascade?: number;
+  /** Leonin Arbiter : les permanents dont ce joueur ignore l'interdiction de chercher, ce tour. */
+  ignoreInterditRecherche?: { turn: number; sources: CardInstanceId[] };
+  /** Marshland Bloodcaster : « Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value » (tour et source de la permission). */
+  prochainSortEnPv?: { turn: number; sourceId: CardInstanceId };
+  /** Capacités à mot-clé activées ce tour (Gavi : la première carte recyclée ; Advancing the Spirit : la première power-up). */
+  activationsMotCle?: { turn: number; cycling: number; powerUp: number };
   /** Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered » : mots-clés donnés au prochain sort lancé ce tour (`spellGrants`). */
   nextSpellGrants?: { turn: number; grants: string[] };
   /** Domri, Anarch of Bolas : « Creature spells you cast this turn can't be countered » ; `prochain` : Insist, « The next creature spell you cast this turn … » ; `par` : Autumn's Veil, « … by blue or black spells ». */

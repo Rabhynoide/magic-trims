@@ -540,7 +540,7 @@ export function lireCombatControle(c: Lecture): boolean {
     return true;
   }
   // March of Swirling Mist : « Up to X target creatures phase out. »
-  if ((m = /^up to X target (.+?)s phase out$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+  if ((m = /^up to X (?:other )?target (.+?)s phase out$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter = parsePermanentFilter(m[1]!)!;
     result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true }), fromIndex: true });
     return true;

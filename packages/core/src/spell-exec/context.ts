@@ -83,6 +83,8 @@ export interface EffectState {
   objets?: Record<number, CardInstanceId[]>;
   /** Un coût « you may sacrifice / discard » a bien été payé (603.12 : la capacité réflexe « When you do » en dépend). */
   paid: boolean;
+  /** « you may pay {X} », « … any number of times », « any amount of life » : le nombre payé, lu comme X et comme « that many » par la suite (107.3, 608.2c). */
+  nombrePaye?: number;
   /** « you may pay … {E} » (`payEnergy`) : le nombre de marqueurs payés ; absent s'il n'a pas payé. */
   energyPaid?: number;
   /** Oversimplify : la force totale des créatures exilées par `exileAll`, par contrôleur (dernières informations connues). */
@@ -268,7 +270,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const devotion = () => devotionTo("B");
   // `who` : le joueur touché, pour les quantités propres à chaque joueur (« for each creature they control »).
   const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster): number =>
-    resolveAmount(a, x, state.sacrificedCount ?? eventAmount, {
+    resolveAmount(a, state.nombrePaye ?? x, state.sacrificedCount ?? state.nombrePaye ?? eventAmount, {
       perPlayer: (pc) =>
         "thisWay" in pc
           ? countThisWay(state, pc.thisWay, ability?.sourceId ?? source.instanceId, who.id)
@@ -335,7 +337,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return 0;
         }
         if ("party" in q) return partySize(g, caster.id);
-        if ("xPaid" in q) return x;
+        if ("xPaid" in q) return state.nombrePaye ?? x;
         if ("powerDifference" in q) {
           const t = legal[q.powerDifference] && targets[q.powerDifference]?.kind === "card" ? g.cards[targets[q.powerDifference]!.id] : undefined;
           const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
@@ -375,7 +377,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
-        if ("eventAmount" in q) return eventAmount;
+        if ("eventAmount" in q) return state.nombrePaye ?? eventAmount;
         if ("lifeLostThisWay" in q) return state.lost;
         if ("lifeDifference" in q) return Math.abs((player(q.lifeDifference[0])?.life ?? 0) - (player(q.lifeDifference[1])?.life ?? 0));
         if ("ecartForceChoisis" in q) return state.ecartForceChoisis ?? 0;
@@ -696,7 +698,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const f = f0.threshold ? withThresholdBounds(f0, amountOf(f0.threshold.amount)) : f0;
     if (!f.manaValueX) return f;
     const { manaValueX, ...rest } = f;
-    return manaValueX === "max" ? { ...rest, maxManaValue: x } : { ...rest, minManaValue: x, maxManaValue: x };
+    // Wrath of the Skies : les {E} payés (`nombrePaye`), pas le X du sort.
+    const n = state.nombrePaye ?? x;
+    return manaValueX === "max" ? { ...rest, maxManaValue: n } : { ...rest, minManaValue: n, maxManaValue: n };
   };
   const allMatching = (filter: Parameters<typeof matchesPermanent>[2]) =>
     g.turnOrder

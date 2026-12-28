@@ -49,10 +49,12 @@ function manaDu(c: EffectContext, cost: ResolutionCost): string | null {
 export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type: "mayPayCost" }>): void {
   // Chain of Vapor : « that permanent's controller may … » ; ce joueur parti, personne ne paie.
   if (effect.obligatoire) {
-    const faire = preparerCout(c, c.caster, effect.cost);
+    // Umbilicus : « they return a permanent they control to its owner's hand » (`who`).
+    const joueur = effect.who ? c.whoOf(effect.who)[0] : c.caster;
+    const faire = joueur ? preparerCout(c, joueur, effect.cost) : null;
     c.state.optionalDone = c.state.paid = !!faire;
     if (faire) faire();
-    else log(c.g, null, `${c.sourceName} : ${c.caster.name} ne peut pas ${effect.cost.text}.`);
+    else log(c.g, null, `${c.sourceName} : ${(joueur ?? c.caster).name} ne peut pas ${effect.cost.text}.`);
     return;
   }
   const payeurs = effect.who ? c.whoOf(effect.who) : [c.caster];
@@ -65,7 +67,28 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
     }
     return;
   }
-  if (payeurs[0]) proposerPaiement(c, payeurs[0], [effect.cost], effect.who ? "no" : "yes");
+  c.state.optionalDone = false;
+  c.state.paid = false;
+  if (payeurs[0]) proposerPaiement(c, payeurs[0], [effect.cost, ...(effect.ou ?? [])], effect.who ? (effect.ou ? "yes" : "no") : "yes", false);
+}
+
+/** Join forces : chacun, en commençant par le contrôleur, paie autant de mana qu'il veut (101.4) ; rend le total. */
+export function payerEnsemble(c: EffectContext): number {
+  const { g, caster, sourceName } = c;
+  const debut = g.turnOrder.indexOf(caster.id);
+  let total = 0;
+  for (const id of [...g.turnOrder.slice(debut), ...g.turnOrder.slice(0, debut)]) {
+    const joueur = g.players[id]!;
+    if (joueur.hasConceded) continue;
+    let max = 0;
+    while (max < 100 && peutPayerMana(g, joueur, `{${max + 1}}`)) max++;
+    // Conseil (bot) : le lanceur paie tout, les autres rien.
+    const n = max === 0 ? 0 : Number(askReplacementChoice(id, `${sourceName} : combien de mana payer ? (total : ${total})`, Array.from({ length: max + 1 }, (_, k) => ({ id: String(k), label: k === 0 ? "Ne rien payer" : `{${k}}` })), id === caster.id ? String(max) : "0"));
+    if (n > 0) payMana(g, joueur, `{${n}}`, 0, 0, undefined, `payer « {${n}} »`);
+    log(g, null, n > 0 ? `${joueur.name} paie {${n}} (${sourceName}).` : `${joueur.name} ne paie rien (${sourceName}).`);
+    total += n;
+  }
+  return total;
 }
 
 /** Conseil par défaut face à « unless » : payer du mana, un peu de vie ou une carte ; pas la moitié de ses points de vie ni toute sa main. */
@@ -78,7 +101,7 @@ function conseilSauf(c: EffectContext, joueur: PlayerState, cost: ResolutionCost
 }
 
 /** Demande à ce joueur s'il paie (et de quelle façon) ; rend vrai s'il a payé. */
-export function proposerPaiement(c: EffectContext, caster: PlayerState, couts: ResolutionCost[], conseil?: Conseil): boolean {
+export function proposerPaiement(c: EffectContext, caster: PlayerState, couts: ResolutionCost[], conseil?: Conseil, sauf = true): boolean {
   const { g, sourceName } = c;
   const prets = couts.map((k) => ({ cout: k, pret: preparerCout(c, caster, k) })).filter((x) => x.pret !== null);
   if (prets.length === 0) {
@@ -87,7 +110,7 @@ export function proposerPaiement(c: EffectContext, caster: PlayerState, couts: R
   }
   if (couts.length > 1) {
     const avis = conseil ?? conseilSauf(c, caster, prets[0]!.cout);
-    const choix = askReplacementChoice(caster.id, `${sourceName} : payer pour l'éviter ?`, [...prets.map((x, i) => ({ id: String(i), label: x.cout.text.charAt(0).toUpperCase() + x.cout.text.slice(1) })), { id: "no", label: "Ne pas payer" }], avis === "yes" ? "0" : "no");
+    const choix = askReplacementChoice(caster.id, `${sourceName} : ${sauf ? "payer pour l'éviter" : "payer"} ?`, [...prets.map((x, i) => ({ id: String(i), label: x.cout.text.charAt(0).toUpperCase() + x.cout.text.slice(1) })), { id: "no", label: "Ne pas payer" }], avis === "yes" ? "0" : "no");
     if (choix === "no") {
       log(g, null, `${caster.name} ne paie pas (${sourceName}).`);
       return false;
@@ -122,6 +145,13 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
     if (du === null) return null;
     cost.mana = du;
     cost.text = `payer ${du}`;
+  }
+  // « any number of times », {X} : combien de fois ce mana peut être payé.
+  let fois = 0;
+  if (cost.fois) {
+    const plafond = Math.min(cost.fois.max ?? 100, 100);
+    while (fois < plafond && peutPayerMana(g, caster, cost.mana!.repeat(fois + 1))) fois++;
+    if (fois < cost.fois.min) return null;
   }
   const sourceId = ability?.sourceId ?? source.instanceId;
   const host = g.cards[sourceId];
@@ -158,6 +188,7 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   const payable =
     (!cost.tapSelf || (onField(host) && !host.tapped)) &&
     (!cost.life || caster.life >= cost.life) &&
+    (!cost.energieAuChoix || (caster.counters.energy ?? 0) > 0) &&
     (!cost.energy || (caster.counters.energy ?? 0) >= cost.energy) &&
     (!cost.sacrifice || sacrifiable.length >= cost.sacrifice.count) &&
     (!cost.tapOthers || tappable.length >= cost.tapOthers.count) &&
@@ -179,7 +210,7 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
         return typeLineHasCreatureType(k.zone === "battlefield" ? currentTypeLine(g, k) : (data?.typeLine ?? ""), data?.faces?.[k.faceIndex]?.oracleText ?? data?.oracleText ?? "", cost.behold!);
       })
     : [];
-  const faisable = (!cost.blight || flechissables.length > 0) && (!cost.evidence || peutRassemblerPreuves(g, caster.id, cost.evidence)) && (!cost.waterbend || peutMaitriserEau(g, caster, cost.waterbend)) && (!cost.mana || peutPayerMana(g, caster, cost.mana)) && (!cost.behold || vus.length > 0);
+  const faisable = (!cost.blight || flechissables.length > 0) && (!cost.evidence || peutRassemblerPreuves(g, caster.id, cost.evidence)) && (!cost.waterbend || peutMaitriserEau(g, caster, cost.waterbend)) && (!cost.mana || !!cost.fois || peutPayerMana(g, caster, cost.mana)) && (!cost.behold || vus.length > 0);
   if (!payable || !faisable) return null;
   return () => {
   // Une question par objet ; s'il en reste juste assez, ils sont pris sans question. Le bot prend les moins chers.
@@ -232,6 +263,25 @@ function preparerCout(c: EffectContext, caster: PlayerState, brut: ResolutionCos
   if (cost.sacrifierObjet !== undefined && objet) toSacrifice.push(objet);
   const engages = cost.waterbend ? choisirMaitriseEau(g, caster, cost.waterbend, sourceName) : [];
   if (cost.waterbend) payMana(g, caster, cost.waterbend, 0, -engages.length, undefined, `payer « ${cost.text} »`);
+  if (cost.fois) {
+    const { min } = cost.fois;
+    const n = fois === min ? min : Number(askReplacementChoice(caster.id, `${sourceName} : ${cost.mana === "{1}" && min === 0 ? "quelle valeur de X payer" : `combien de fois payer ${cost.mana!}`} ?`, Array.from({ length: fois - min + 1 }, (_, k) => ({ id: String(k + min), label: String(k + min) })), String(fois)));
+    cost.mana = n > 0 ? cost.mana!.repeat(n) : undefined;
+    cost.text = `payer ${cost.mana === undefined ? "{0}" : /^(?:\{1\})+$/.test(cost.mana) ? `{${n}}` : cost.mana}`;
+    state.nombrePaye = n;
+  }
+  if (cost.energieAuChoix) {
+    const n = Number(askReplacementChoice(caster.id, `${sourceName} : combien de {E} payer ?`, Array.from({ length: caster.counters.energy! }, (_, k) => ({ id: String(k + 1), label: `${k + 1} {E}` })), String(caster.counters.energy!)));
+    cost.energy = n;
+    cost.text = `payer ${n} {E}`;
+    state.nombrePaye = n;
+  }
+  if (cost.vieAuChoix) {
+    const n = Number(askReplacementChoice(caster.id, `${sourceName} : combien de PV payer ?`, Array.from({ length: Math.max(0, caster.life) + 1 }, (_, k) => ({ id: String(k), label: `${k} PV` })), String(Math.max(0, Math.min(5, caster.life - 15)))));
+    cost.life = n;
+    cost.text = `payer ${n} PV`;
+    state.nombrePaye = n;
+  }
   if (cost.mana) payMana(g, caster, cost.mana, 0, 0, undefined, `payer « ${cost.text} »`);
   const objects = [...aDemarquer.map((x) => x.k), ...toSacrifice, ...toTap, ...toExile, ...toDiscard, ...(aFletrir ? [aFletrir] : []), ...aVoir, ...aExilerPreuves, ...engages, ...aDeplacer, ...aReprendre].map((k) => cardName(g, k));
   if (cost.tapSelf && host) tapCard(g, editCardOf(g, host));
