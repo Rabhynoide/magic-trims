@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **105 cartes Commander de plus gérées (26 755 → 26 860)**, surtout des Auras : Spreading Seas, Song of the Dryads, les Zendikon, Pentarch Ward, Regeneration, Phantom Wings, Curse of Death's Hold, Reality Acid, mais aussi Ellivere, Kestia, Calix, Killian et Lavaspur Boots. (PR 1160)
+- Une Aura dont l'effet dit « Attach this Aura to target creature » ne s'attache plus à une créature qu'elle ne peut pas enchanter. (PR 1160)
+- Correctif : pendant un vote, les autres joueurs voient qui vote et le décompte (PR 1158).
 - Correctif : les boutons « Révéler » (miracle), « Valider et mélanger » et les autres réponses d'une question ne sont plus cachés au bas du panneau (PR 1157).
 - Correctif : « S'aventurer » : un clic sur une salle choisit bien le donjon (PR 1156).
 - Signets, terrains filtres et Prophetic Prism servent enfin tout seuls à payer un sort ou une capacité, pour les joueurs comme pour les bots, quand les autres sources ne suffisent pas ; la fenêtre « Payer » les propose aussi (PR 1152).
