@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder, voteEnCours } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, ninjutsuCommandant, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, rangeeMixte, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif, cibleJoueurs, choixDonjon, miracle, ponder, voteEnCours, etiquettesSerrees } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -1368,4 +1368,26 @@ test("vote : pendant le vote d'un autre joueur, son panneau dit qu'il vote et mo
   await expect(panneau.locator(".vote-tally")).toContainText("1 time Alice");
   await expect(panneau.locator(".vote-tally")).toContainText("0 knowledge");
   await appli.page.screenshot({ path: "e2e-captures/vote-attente.png" });
+});
+
+test("table chargée : une étiquette d'Équipement n'est jamais plus large que sa carte (#1159)", async () => {
+  appli = await lancer(etiquettesSerrees());
+  const { page, app } = appli;
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1024, 680));
+  await expect.poll(() => page.evaluate<number>("window.innerHeight")).toBeLessThanOrEqual(680);
+  const hotes = page.locator(".board-mine .card.vignette:has(.card-attachment)");
+  await expect(hotes).toHaveCount(20);
+  // Mesure reprise jusqu'à ce que la mise en page de la petite fenêtre soit posée.
+  await expect
+    .poll(async () => {
+      let pire = 0;
+      for (const hote of await hotes.all()) {
+        const carte = (await hote.boundingBox())!;
+        const etiquette = (await hote.locator(".card-attachment").boundingBox())!;
+        pire = Math.max(pire, carte.x - etiquette.x, etiquette.x + etiquette.width - (carte.x + carte.width));
+      }
+      return pire;
+    })
+    .toBeLessThanOrEqual(1);
+  await page.screenshot({ path: "e2e-captures/etiquettes-serrees.png" });
 });

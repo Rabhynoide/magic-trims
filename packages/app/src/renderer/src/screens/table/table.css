@@ -863,6 +863,13 @@ button.puce:hover {
 .table .card.vignette .card-support {
   top: 20px;
 }
+/* Étiquettes d'Auras et d'Équipements : jamais plus larges que leur carte, sinon elles couvrent la voisine (#1159). */
+.table .card.vignette .card-attachments {
+  left: 2px;
+}
+.table .card.vignette .card-attachment {
+  max-width: min(70px, 100%);
+}
 /* Au-dessus des étiquettes d'Auras et d'Équipements : la force et l'endurance restent lisibles. */
 .table .card.vignette .card-pt {
   z-index: 1;
