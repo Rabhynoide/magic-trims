@@ -1,0 +1,374 @@
+/* Choix du préconstruit de départ (maquette « façon Arena ») : un volet illustré par deck, celui choisi s'ouvre. */
+.depart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 560px;
+  background: #0f191d;
+  color: #f3efe6;
+  font-family: "Alegreya Sans", "Segoe UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.depart h1,
+.depart h2,
+.dp-bas strong,
+.dp-or {
+  font-family: Grenze, Georgia, serif;
+  font-weight: 600;
+  line-height: 1.02;
+}
+.depart button:focus-visible {
+  outline: 3px solid #f0c05a;
+  outline-offset: -3px;
+}
+.dp-titre {
+  padding: 22px 40px 16px;
+}
+.dp-titre h1 {
+  margin: 0;
+  font-size: 46px;
+}
+.dp-titre > p {
+  margin: 5px 0 0;
+  color: #c3cecf;
+}
+.dp-volets {
+  flex: 1 1 0;
+  min-height: 360px;
+  display: flex;
+  gap: 6px;
+  padding: 4px 40px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.dp-volet {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 80px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1a282d;
+  transition: flex-grow 0.35s ease;
+}
+.dp-volet.on {
+  flex-grow: 4.7;
+  min-width: 580px;
+  box-shadow: 0 0 0 4px #f26b2c;
+}
+.dp-arts {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  filter: brightness(0.72) saturate(0.85);
+  transition: filter 0.3s;
+}
+.dp-arts img {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+}
+.dp-volet:hover .dp-arts,
+.dp-volet.on .dp-arts {
+  filter: none;
+}
+.dp-volet.on .dp-arts {
+  bottom: 24%;
+}
+/* Deux commandants : un seul dans un volet fermé, trop étroit pour deux. */
+.dp-volet:not(.on) .dp-arts img + img {
+  display: none;
+}
+.depart .dp-prend {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  text-align: left;
+  color: inherit;
+  background: linear-gradient(180deg, rgb(9 16 19 / 0) 38%, rgb(9 16 19 / 0.94) 88%);
+}
+.depart .dp-volet.on .dp-prend {
+  background: linear-gradient(180deg, rgb(12 21 24 / 0) 26%, rgb(12 21 24 / 0.82) 54%, #0c1518 75%);
+  cursor: default;
+}
+.dp-bas {
+  position: absolute;
+  left: 16px;
+  right: 12px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.dp-bas strong {
+  font-size: 25px;
+}
+.dp-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.dp-pips .mana-symbol {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.dp-bas .dp-pips {
+  flex-wrap: nowrap;
+}
+.dp-bas .mana-symbol {
+  flex: 0 1 20px;
+  min-width: 0;
+}
+.dp-fiche {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  bottom: 22px;
+  display: flex;
+  align-items: flex-end;
+  gap: 26px;
+  pointer-events: none;
+}
+.dp-fiche > * {
+  pointer-events: auto;
+}
+.dp-texte {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dp-texte h2 {
+  margin: 0;
+  font-size: 42px;
+  text-shadow: 0 2px 14px rgb(9 16 19 / 0.8);
+}
+.dp-texte p {
+  margin: 0;
+  max-width: 430px;
+  line-height: 1.3;
+}
+.dp-commandants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  line-height: 1.15;
+}
+.dp-commandants .dp-pips {
+  flex-wrap: nowrap;
+}
+.dp-chiffres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  color: #d4dcdc;
+}
+.dp-chiffres b {
+  color: #fff;
+}
+/* Les quatre cartes clés, en éventail. */
+.dp-main {
+  display: flex;
+  padding-right: 4px;
+}
+.dp-carte {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 124px;
+  aspect-ratio: 488 / 680;
+  margin-left: -68px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #24373e;
+  box-shadow: -5px 6px 18px rgb(0 0 0 / 0.6);
+  font-size: 13px;
+  text-align: right;
+  transition: transform 0.15s;
+}
+.dp-carte:first-child {
+  margin-left: 0;
+}
+.dp-carte:hover {
+  transform: translateY(-20px);
+}
+.dp-carte img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.depart .dp-b {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #6d8085;
+  background: rgb(9 16 19 / 0.72);
+  color: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.depart .dp-b:hover:not(:disabled) {
+  background: #2c4149;
+}
+.depart .dp-b.dp-haut {
+  min-height: 54px;
+}
+.depart .dp-or {
+  min-height: 62px;
+  padding: 0 32px 5px;
+  border: 0;
+  border-radius: 7px;
+  background: #f26b2c;
+  color: #1d0c03;
+  font-size: 29px;
+  font-weight: 700;
+  box-shadow: inset 0 -5px 0 #b5430f;
+  white-space: nowrap;
+}
+.depart .dp-or:hover:not(:disabled) {
+  background: #ff7d40;
+}
+.depart .dp-or:disabled {
+  opacity: 0.55;
+}
+.dp-pied {
+  display: flex;
+  align-items: center;
+  gap: 14px 18px;
+  min-height: 98px;
+  padding: 14px 40px 16px;
+}
+.dp-pied.dp-confirmer {
+  background: #1a282d;
+}
+.dp-d {
+  flex: 1 1 0;
+  min-width: 0;
+  line-height: 1.25;
+}
+.dp-d strong {
+  font-size: 21px;
+}
+.dp-d span {
+  color: #c3cecf;
+}
+
+/* Après le choix : le deck en grand. */
+.dp-fini {
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.dp-fini .dp-arts {
+  filter: none;
+}
+.dp-fini::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(9 16 19 / 0.1) 20%, rgb(9 16 19 / 0.96) 82%);
+}
+.dp-fini-texte {
+  position: relative;
+  z-index: 1;
+  max-width: 900px;
+  padding: 0 64px 56px;
+}
+.dp-fini h1 {
+  margin: 0;
+  font-size: 68px;
+}
+.dp-fini p {
+  max-width: 620px;
+  margin: 12px 0 24px;
+  font-size: 22px;
+}
+.dp-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.dp-boutons .dp-b {
+  min-height: 54px !important;
+}
+
+@media (max-width: 1230px) {
+  .dp-titre {
+    padding: 14px 20px 10px;
+  }
+  .dp-titre h1 {
+    font-size: 36px;
+  }
+  .dp-titre > p {
+    font-size: 17px;
+  }
+  .dp-volets {
+    gap: 5px;
+    padding: 4px 20px;
+  }
+  .dp-volet.on {
+    flex-grow: 5.6;
+    min-width: 520px;
+  }
+  .dp-bas {
+    left: 10px;
+    right: 6px;
+    bottom: 12px;
+  }
+  .dp-bas strong {
+    font-size: 19px;
+  }
+  .dp-bas .mana-symbol {
+    width: 17px;
+    height: 17px;
+  }
+  .dp-fiche {
+    left: 18px;
+    right: 16px;
+    bottom: 16px;
+    gap: 14px;
+  }
+  .dp-texte h2 {
+    font-size: 34px;
+  }
+  .dp-texte p,
+  .dp-chiffres {
+    font-size: 16px;
+  }
+  .dp-carte {
+    width: 96px;
+    margin-left: -48px;
+  }
+  .dp-pied {
+    min-height: 84px;
+    padding: 11px 20px;
+  }
+  .depart .dp-or {
+    min-height: 54px;
+    padding: 0 22px 4px;
+    font-size: 24px;
+  }
+  .dp-fini-texte {
+    padding: 0 32px 32px;
+  }
+  .dp-fini h1 {
+    font-size: 50px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dp-volet,
+  .dp-carte,
+  .dp-arts {
+    transition: none;
+  }
+}

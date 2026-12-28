@@ -201,15 +201,14 @@ function CampagneConnectee(props: PropsCampagne & { conn: NonNullable<ReturnType
           <Historique espace="campagne" />
         ) : page === "classement" && etat ? (
           <Classement conn={conn} etat={etat} deck={deck} onJouer={jouer} />
+        ) : page === "depart" && etat && collection ? (
+          <Depart etat={etat} achats={achats} onSection={(s) => (s === "parties" ? setPanneau(true) : setPage(s))} />
         ) : (
           <div className="home">
             <section className="panel">
               <h2>{courante?.titre}</h2>
               <p className="hint">{courante?.texte}</p>
               {donnees.chargement && <p className="hint">Chargement de ta progression…</p>}
-              {etat && collection && page === "depart" && (
-                <Depart etat={etat} achats={achats} onSection={(s) => (s === "parties" ? setPanneau(true) : setPage(s))} />
-              )}
               {etat && collection && (page === "collection" || page === "boutique") && verrou}
             </section>
           </div>

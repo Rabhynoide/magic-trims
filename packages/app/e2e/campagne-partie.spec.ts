@@ -167,7 +167,7 @@ test("Campagne : d'un compte neuf à la partie lancée contre un bot", async () 
     await page.getByTestId("campagne-depart").click();
     const depart = page.getByTestId("depart-precon").first();
     const nom = (await depart.getByRole("heading").textContent())!.trim();
-    await depart.getByTestId("precon-action").click();
+    await page.getByTestId("precon-action").click();
     await page.getByTestId("depart-confirmer").click();
     await page.getByTestId("ouverture-fermer").click().catch(() => page.keyboard.press("Escape"));
     await page.getByTestId("depart-jouer").click();
