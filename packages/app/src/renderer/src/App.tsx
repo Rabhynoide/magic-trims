@@ -23,7 +23,8 @@ export function App() {
       {!replay && s.screen === "game" && s.view && <Table />}
       {s.reconnecting && (
         <div className="coupure" role="alert" data-testid="coupure">
-          Connexion à la table perdue : nouvel essai en cours. Ta place et la partie sont gardées ; tes actions reprendront au retour.
+          Connexion à la table perdue : nouvel essai en cours.{" "}
+          {s.spectator ? "L'affichage de la partie reprendra au retour." : "Ta place et la partie sont gardées ; tes actions reprendront au retour."}
         </div>
       )}
       <UpdateBanner />

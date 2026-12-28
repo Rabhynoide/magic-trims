@@ -1,3 +1,4 @@
+import { de } from "../francais";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { GainCampagne, GameRecap, GameView } from "@magic-trims/core";
 import { animationPrefs } from "../animations";
@@ -17,7 +18,7 @@ export function EndScreen(props: { view: GameView }) {
   const asked = lobby?.rematch ?? [];
   const waiting = lobby ? lobby.players.filter((p) => !p.isBot && !asked.includes(p.id)) : [];
   const iAsked = playerId !== null && asked.includes(playerId);
-  const rematchLabel = iAsked ? `Revanche demandée (en attente de ${waiting.map((p) => p.name).join(", ")})` : asked.length > 0 ? "Accepter la revanche" : "Revanche";
+  const rematchLabel = iAsked ? `Revanche demandée (en attente ${de(waiting.map((p) => p.name).join(", "))})` : asked.length > 0 ? "Accepter la revanche" : "Revanche";
   const rematchButton = !view.spectator && (
     <button
       className="primary"
@@ -39,7 +40,7 @@ export function EndScreen(props: { view: GameView }) {
   const title = result === "draw" ? "Égalité" : view.spectator ? "Fin de la partie" : result === "victory" ? "Victoire !" : "Défaite";
   // Le vainqueur ne lit pas son propre nom parmi ses coéquipiers.
   const names = winners.filter((id) => id !== view.viewerId).map((id) => view.players[id]!.name).join(" et ");
-  const detail = winners.length === 0 ? "Tous les joueurs sont éliminés." : result === "victory" ? "Bien joué !" : `Victoire de ${names}.`;
+  const detail = winners.length === 0 ? "Tous les joueurs sont éliminés." : result === "victory" ? "Bien joué !" : `Victoire ${de(names)}.`;
   return (
     <div className={`end-screen ${result} anim-${level}`} data-testid="fin-de-partie" role="status" onClick={() => setClosed(true)}>
       <div className="end-card">

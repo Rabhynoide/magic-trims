@@ -1,3 +1,4 @@
+import { de } from "../../francais";
 import { useEffect, useRef, useState } from "react";
 import { parseSpellEffects, stackAbilityEffects, stackTrigger, fixerNombresDeCibles, apresSaut, choisiesPourMot, rangCible, specAt, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
@@ -27,7 +28,7 @@ export function useTriggerTargets(view: GameView): { waitingName: string | null;
     if (specs.length === 0) return;
     asking.current = waiting.instanceId;
     const id = waiting.instanceId;
-    void ui.chooseTargets(`Capacité de ${abilitySourceName(view, waiting)}`, id, specs).then((targets) => {
+    void ui.chooseTargets(`Capacité ${de(abilitySourceName(view, waiting))}`, id, specs).then((targets) => {
       if (targets) void act({ type: "chooseTargets", cardId: id, targets });
     });
   }, [waiting?.instanceId, retry]);
@@ -53,7 +54,7 @@ export function CopyTargetsBanner(props: { view: GameView }) {
   const name = face?.name ?? data?.name ?? "?";
   const id = copy.instanceId;
   // Redirect, Misdirection : un sort (pas une copie) dont je change les cibles.
-  const label = copy.ability ? `Capacité de ${abilitySourceName(view, copy)}` : copy.retargetBy ? name : `Copie de ${name}`;
+  const label = copy.ability ? `Capacité ${de(abilitySourceName(view, copy))}` : copy.retargetBy ? name : `Copie ${de(name)}`;
   const keep = () => void act({ type: "chooseTargets", cardId: id, targets: copy.targets ?? [] });
   const change = async () => {
     // Deflecting Swat : une capacité (activée ou déclenchée) relit ses propres cibles.
