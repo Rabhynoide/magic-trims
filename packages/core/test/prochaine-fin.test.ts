@@ -184,7 +184,7 @@ describe("Posée puis reprise à la prochaine étape de fin (603.7)", () => {
     g = act(g, "p1", { type: "moveCard", cardId: ourson, to: "graveyard", force: true });
     [g, geant] = enMain(g, "p1", vraie("Coalstoke Gearhulk"));
     g = resoudre(act(g, "p1", { type: "moveCard", cardId: geant, to: "battlefield", force: true }), { cibles: [[carte(ourson)]] });
-    expect(["Menace", "Deathtouch", "Haste"].map((k) => hasKeyword(g, g.cards[ourson]!, k))).toEqual([true, true, true]);
+    expect((["Menace", "Deathtouch", "Haste"] as const).map((k) => hasKeyword(g, g.cards[ourson]!, k))).toEqual([true, true, true]);
     g = finDuTour(g);
     expect(zone(g, ourson)).toBe("exile");
   });
