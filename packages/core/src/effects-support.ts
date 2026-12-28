@@ -273,7 +273,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
   for (const raw of joinModes(oracleText).split("\n").filter((l) => !RE_REGLE_DE_CONSTRUCTION.test(l.trim())).filter((l) => !estPalierDeNiveau(l)).map((r) => r.replace(/^\d+\+ \| /, "")).flatMap((r) => keywordReminderLines(r) ?? [r])) {
     const line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
     if (!line) continue;
-    const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
+    const parts = sansDefensePartielle(line).split(/[,;]\s*/).map((p) => p.trim().toLowerCase()).filter(Boolean);
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment|instants|sorceries|enchantments|planeswalkers)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
@@ -482,10 +482,21 @@ const KEYWORD_TITLES: [RegExp, string][] = [
   [/^foretell\b/i, "Présage"],
   [/^paradigm\b/i, "Paradigme"],
   [/^protection from\b/i, "Protection"],
+  [/^hexproof from\b/i, "Défense talismanique partielle"],
 ];
 
 function keywordTitle(text: string): string | undefined {
   return KEYWORD_TITLES.find(([re]) => re.test(text))?.[1];
+}
+
+/**
+ * La ligne de mots-clés sans ses « hexproof from [qualité] » (702.11d-g, `protegeParTalisman`) : « Flying, hexproof from monocolored »,
+ * « Hexproof from artifacts, creatures, and enchantments ». Une qualité que le moteur ne sait pas comparer laisse la ligne telle quelle.
+ */
+function sansDefensePartielle(line: string): string {
+  if (line.includes(".")) return line;
+  const quality = "(?:white|blue|black|red|green|multicolored|monocolored|colorless|each color|artifacts|creatures|enchantments|planeswalkers|instants|sorceries|activated and triggered abilities)";
+  return line.replace(new RegExp(`(?:^|[,;]\\s*)hexproof from ${quality}(?:(?:, and |, | and )(?:from )?${quality})*(?=$|[,;])`, "gi"), "");
 }
 
 /** Yawgmoth, Thran Physician : « Protection from Humans » : un type de créature au pluriel (702.16, lu par `protectedFromObject`). */

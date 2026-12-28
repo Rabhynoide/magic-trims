@@ -256,9 +256,7 @@ export type GameAction =
   | { type: "passTurn" }
   | { type: "rollDie"; sides: number }
   // Variantes
-  /** Planechase : change de plan. */
-  | { type: "planeswalk" }
-  /** Planechase : lance le dé planaire (planeswalk, chaos ou rien). */
+  /** Planechase : lance le dé planaire (planeswalk, chaos ou rien), action spéciale payante dès la deuxième fois du tour (901.9). */
   | { type: "rollPlanarDie" }
   | { type: "concede" };
 

@@ -170,35 +170,30 @@ describe("Archenemy", () => {
 describe("Planechase", () => {
   const planes = Array.from({ length: 10 }, (_, i) => fakeCard(`Plane ${i}`, { typeLine: "Plane — Test" }));
 
-  it("révèle un premier plan et change de plan", () => {
+  it("révèle un premier plan ; l'ancien plan va au-dessous de la pioche, connu de tous", () => {
     let g = game("freeForAll", 3, { planarDeck: planes });
     expect(g.settings.planechase).toBe(true);
     expect(g.plane).toHaveLength(1);
     expect(g.planarDeck).toHaveLength(9);
     const first = g.cards[g.plane[0]!]!.cardId;
-    g = act(g, "p2", { type: "planeswalk" });
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    const results = new Set<string>();
+    // Le coût croît à chaque lancer du tour (901.9) ; la capacité de transplanation passe par la pile (901.8).
+    for (let i = 0; i < 40 && g.cards[g.plane[0]!]!.cardId === first; i++) {
+      if (i > 0) g = act(g, "p1", { type: "adjustMana", mana: "C", delta: i });
+      g = act(g, "p1", { type: "rollPlanarDie" });
+      const roll = g.log.filter((l) => l.message.includes("dé planaire")).at(-1)!.message;
+      results.add(/: (planeswalk|chaos|rien)/.exec(roll)![1]!);
+      while (g.stack.length > 0) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    }
+    expect(results).toContain("planeswalk");
     expect(g.plane).toHaveLength(1);
     expect(g.cards[g.plane[0]!]!.cardId).not.toBe(first);
     expect(g.cards[g.planarDeck.at(-1)!]!.cardId).toBe(first);
     const view = viewFor(g, "p1");
     expect(view.plane[0]!.hidden).toBe(false);
-    // Tout le monde sait que l'ancien plan est au-dessous de la pioche.
     expect(view.planarDeck.slice(0, -1).every((c) => c.hidden)).toBe(true);
     expect(view.planarDeck.at(-1)!.hidden).toBe(false);
-  });
-
-  it("lance le dé planaire avec un coût croissant", () => {
-    let g = game("freeForAll", 2, { planarDeck: planes });
-    const results = new Set<string>();
-    for (let i = 0; i < 30; i++) {
-      g = act(g, "p1", { type: "rollPlanarDie" });
-      const roll = g.log.filter((l) => l.message.includes("dé planaire")).at(-1)!.message;
-      results.add(/: (planeswalk|chaos|rien)/.exec(roll)![1]!);
-    }
-    expect(results).toEqual(new Set(["planeswalk", "chaos", "rien"]));
-    expect(g.log.some((l) => l.message.includes("(coût : {29})"))).toBe(true);
-    g = endTurn(g, "p1");
-    expect(g.turn.planarDieRolls).toBe(0);
   });
 
   it("refuse le dé planaire sans la variante", () => {

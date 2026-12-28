@@ -1,0 +1,751 @@
+{
+ "lot": "defense-partielle-1",
+ "titre": "Défense talismanique partielle, lot 1 (#1128)",
+ "moteur": 297,
+ "cartes": [
+  {
+   "carte": {
+    "id": "72449552-aa2c-4ae3-846f-df523c5e6078",
+    "oracleId": "785026c5-3f26-489c-8e26-96dd3ca6bc98",
+    "name": "Breaker of Creation",
+    "manaCost": "{6}{C}{C}",
+    "manaValue": 8,
+    "typeLine": "Creature — Eldrazi",
+    "oracleText": "When you cast this spell, you gain 1 life for each colorless permanent you control.\nHexproof from each color\nAnnihilator 2 (Whenever this creature attacks, defending player sacrifices two permanents of their choice.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Annihilator",
+     "Hexproof from",
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "1",
+    "artist": "Yohann Schepacz",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you cast this spell, you gain 1 life for each colorless permanent you control.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": {
+           "perPermanent": {
+            "types": [],
+            "notTypes": [],
+            "controller": "you",
+            "colorless": true
+           },
+           "times": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Annihilator 2",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "defenderSacrifices",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "24955f5f-093c-4d33-b0c1-911cd36032ce",
+    "oracleId": "bfd614d5-4c7f-416b-9cb2-bb167c0893a0",
+    "name": "Elenda, Saint of Dusk",
+    "manaCost": "{2}{W}{B}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Vampire Knight",
+    "oracleText": "Lifelink, hexproof from instants\nAs long as your life total is greater than your starting life total, Elenda gets +1/+1 and has menace. Elenda gets an additional +5/+5 as long as your life total is at least 10 greater than your starting life total.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Lifelink",
+     "Hexproof from",
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "119",
+    "artist": "Chris Rahn",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "lifeAboveStart",
+        "min": 1
+       },
+       "power": 1,
+       "toughness": 1,
+       "keywords": [
+        "menace"
+       ]
+      },
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "player",
+        "whose": "you",
+        "stat": "lifeAboveStart",
+        "min": 10
+       },
+       "power": 5,
+       "toughness": 5,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d00edda3-ddbc-44ee-a14b-47a701445bb0",
+    "oracleId": "06b7987d-c876-4369-9c2d-ce1d35a01097",
+    "name": "Eradicator Valkyrie",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Creature — Angel Berserker",
+    "oracleText": "Flying, lifelink, hexproof from planeswalkers\nBoast — {1}{B}, Sacrifice a creature: Each opponent sacrifices a creature or planeswalker. (Activate only if this creature attacked this turn and only once each turn.)",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Lifelink",
+     "Hexproof from",
+     "Hexproof",
+     "Boast"
+    ],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "94",
+    "artist": "Tyler Jacobson",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Boast — {1}{B}, Sacrifice a creature: Each opponent sacrifices a creature or planeswalker.",
+       "costText": "{1}{B}, Sacrifice a creature",
+       "cost": {
+        "mana": "{1}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeMany",
+          "who": "opponents",
+          "count": 1,
+          "filter": {
+           "types": [
+            "creature",
+            "planeswalker"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false,
+       "boast": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9e0fa0b6-5f3f-4669-84e8-2c38c9593d88",
+    "oracleId": "2dbe384b-71c4-43f9-be35-ba2894021b85",
+    "name": "Garruk's Harbinger",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Beast",
+    "oracleText": "Hexproof from black\nWhenever this creature deals combat damage to a player or planeswalker, look at that many cards from the top of your library. You may reveal a creature card or Garruk planeswalker card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Hexproof from",
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "m21",
+    "collectorNumber": "185",
+    "artist": "Lie Setiawan",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals combat damage to a player or planeswalker, look at that many cards from the top of your library. You may reveal a creature card or Garruk planeswalker card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self",
+        "combat": true,
+        "to": "playerOrPlaneswalker"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": {
+           "q": {
+            "eventAmount": true
+           }
+          },
+          "how": "look"
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ]
+           },
+           {
+            "mots": [
+             "Garruk",
+             "planeswalker"
+            ]
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "reveal": true,
+          "to": "hand"
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "random": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "600dca0f-5964-45e7-86df-f16a5b4a0106",
+    "oracleId": "64c15098-f893-44f2-bf7f-162db8ab80e9",
+    "name": "General Ferrous Rokiric",
+    "manaCost": "{1}{R}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Soldier",
+    "oracleText": "Hexproof from monocolored\nWhenever you cast a multicolored spell, create a 4/4 red and white Golem artifact creature token.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Hexproof from",
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "198",
+    "artist": "Matt Stewart",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a multicolored spell, create a 4/4 red and white Golem artifact creature token.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "multicolored": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "4",
+           "toughness": "4",
+           "colors": [
+            "R",
+            "W"
+           ],
+           "subtypes": [
+            "Golem"
+           ],
+           "keywords": [],
+           "artifact": true
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4efb8633-0a70-4ddc-80af-42508ec75cff",
+    "oracleId": "7b51a979-47e0-4b98-8ec5-8064c83422e1",
+    "name": "Knight of Grace",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)\nHexproof from black (This creature can't be the target of black spells or abilities your opponents control.)\nThis creature gets +1/+0 as long as any player controls a black permanent.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Hexproof from",
+     "Hexproof",
+     "First strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "576",
+    "artist": "Sidharth Chaturvedi",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "all",
+          "colors": [
+           "B"
+          ]
+         }
+        },
+        "min": 1
+       },
+       "power": 1,
+       "toughness": 0,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bb678e10-e5a4-4143-8e49-7b523118674e",
+    "oracleId": "b89d912a-65a0-4bc9-9e1d-ff8317458a72",
+    "name": "Knight of Malice",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "First strike (This creature deals combat damage before creatures without first strike.)\nHexproof from white (This creature can't be the target of white spells or abilities your opponents control.)\nThis creature gets +1/+0 as long as any player controls a white permanent.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Hexproof from",
+     "Hexproof",
+     "First strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "608",
+    "artist": "Sidharth Chaturvedi",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [],
+          "whose": "all",
+          "colors": [
+           "W"
+          ]
+         }
+        },
+        "min": 1
+       },
+       "power": 1,
+       "toughness": 0,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "73255848-3112-4508-a66a-d3101a53057e",
+    "oracleId": "3ddde895-12aa-488a-94fb-27a1064bdb72",
+    "name": "Nevinyrral, Urborg Tyrant",
+    "manaCost": "{3}{W}{U}{B}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Zombie Wizard",
+    "oracleText": "Hexproof from artifacts, creatures, and enchantments\nWhen Nevinyrral enters, create a tapped 2/2 black Zombie creature token for each creature that died this turn.\nWhen Nevinyrral dies, you may pay {1}. When you do, destroy all artifacts, creatures, and enchantments.",
+    "colors": [
+     "B",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Hexproof from",
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "287",
+    "artist": "Yongjae Choi",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Nevinyrral enters, create a tapped 2/2 black Zombie creature token for each creature that died this turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "diedThisTurn"
+            }
+           }
+          },
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Zombie"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When Nevinyrral dies, you may pay {1}. When you do, destroy all artifacts, creatures, and enchantments.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [],
+           "effects": [
+            {
+             "type": "destroyAll",
+             "filter": {
+              "types": [
+               "artifact",
+               "creature",
+               "enchantment"
+              ],
+              "notTypes": []
+             }
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{1}"
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e6ab63c8-0adc-4d74-aee5-a58ce5c0dad8",
+    "oracleId": "2e7c3881-6fa6-4fd2-ae86-9e3a0fcecdbd",
+    "name": "Sporeweb Weaver",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Spider",
+    "oracleText": "Reach, hexproof from blue\nWhenever this creature is dealt damage, you gain 1 life and create a 1/1 green Saproling creature token.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Reach",
+     "Hexproof from",
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "m21",
+    "collectorNumber": "208",
+    "artist": "Slawomir Maniak",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature is dealt damage, you gain 1 life and create a 1/1 green Saproling creature token.",
+       "condition": {
+        "on": "damaged"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 1
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Saproling"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "who": "you"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

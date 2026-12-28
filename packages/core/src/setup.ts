@@ -2,6 +2,7 @@ import type { ResolvedDeck } from "./deck/resolve.js";
 import { emptyPool } from "./mana.js";
 import { GAME_MODES, isArchenemy, schemeDeckProblem } from "./modes.js";
 import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
+import { estPhenomene } from "./reducer-divers.js";
 import { randomSeed, shuffleInPlace } from "./rng.js";
 import { cleanSleeve, defaultSleeve } from "./sleeve.js";
 import type { CardData, GameModeType, GameSettings, GameState, PlayerId, PlayerState, PriorityStops } from "./types.js";
@@ -76,7 +77,8 @@ export function createGame(options: NewGameOptions): GameState {
   const ids = players.map((p) => p.id);
   if (new Set(ids).size !== ids.length) throw new Error("Deux joueurs ont le même identifiant.");
 
-  const settings: GameSettings = { ...DEFAULT_SETTINGS, ...mode.defaults, ...options.settings, mode: modeType };
+  // 103.5c, 800.1 : le premier mulligan n'est gratuit que dans une partie multijoueur (commencée à plus de deux joueurs).
+  const settings: GameSettings = { ...DEFAULT_SETTINGS, freeFirstMulligan: players.length > 2, ...mode.defaults, ...options.settings, mode: modeType };
   if (options.planarDeck?.length) settings.planechase = options.settings?.planechase ?? true;
 
   let rngState = options.seed ?? randomSeed();
@@ -204,6 +206,9 @@ export function createGame(options: NewGameOptions): GameState {
       g.planarDeck.push(newInstance(g, plane.id, turnOrder[0]!, "planarDeck").instanceId);
     }
     shuffleZone(g, g.planarDeck);
+    // 901.5 : la partie commence sur un plan ; les phénomènes du dessus vont dessous.
+    const premierPlan = g.planarDeck.findIndex((id) => !estPhenomene(g, id));
+    if (premierPlan > 0) g.planarDeck.push(...g.planarDeck.splice(0, premierPlan));
     moveCardTo(g, g.planarDeck[0]!, "plane", "top");
   }
 

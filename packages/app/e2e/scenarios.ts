@@ -305,6 +305,25 @@ export function activerDepuisCommandement(): Scenario {
   return { game: g, ids: { derevi } };
 }
 
+/** Ninjutsu de commandant (#1068) : l'Ours d'Alice n'est pas bloqué, Yuriko attend dans la zone de commandement avec le mana. */
+export function ninjutsuCommandant(): Scenario {
+  let g = structuredClone(base(2));
+  const yuriko = g.players.p1!.zones.command[0]!;
+  const cardId = g.cards[yuriko]!.cardId;
+  g.cardData[cardId] = {
+    ...oracle("Yuriko, the Tiger's Shadow", "Legendary Creature — Human Ninja", "{1}{U}{B}", "Commander ninjutsu {U}{B} ({U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand or the command zone tapped and attacking.)\nWhenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card into your hand. Each opponent loses life equal to that card's mana value."),
+    id: cardId,
+    power: "1",
+    toughness: "3",
+  };
+  let ours: string;
+  ({ g, id: ours } = enJeu(g, "p1", fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" })));
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: ours, defender: "p2" }] });
+  g = mana(act(g, "p1", { type: "nextStep" }), "p1", "UB");
+  return { game: g, ids: { yuriko, ours } };
+}
+
 /** Trois sorts d'Alice sur la pile, un vert et deux bleus, et en main « Counter target blue spell. » (comme Red Elemental Blast). */
 export function cibleParCouleur(): Scenario {
   let g = mana(base(2), "p1", "GUUR");

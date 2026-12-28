@@ -162,11 +162,7 @@ export function protectedFromObject(...args: Parameters<typeof protectedFromObje
   return withReadOnlyLayers(args[0], () => protectedFromObjectIn(...args));
 }
 function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardInstance, controllerId: PlayerId = source.controllerId): boolean {
-  const colors = colorsOf(g, source);
-  if (protectedFrom(g, card, colors)) return true;
-  const typeLine = faceOf(g, source).typeLine;
-  const isCreatureSource = /\bCreature\b/.test(typeLine);
-  const subtypes = typeLine.includes("—") ? typeLine.slice(typeLine.indexOf("—") + 1).split(/\s+/).filter(Boolean) : [];
+  if (protectedFrom(g, card, colorsOf(g, source))) return true;
   // Stonecoil Serpent : « Reach, trample, protection from multicolored » : la protection peut suivre d'autres mots-clés sur la ligne.
   const texts = [...(card.faceDown ? "" : faceOf(g, card).oracleText).split("\n").flatMap((l) => l.replace(/\([^)]*\)/g, "").trim().split(/,\s*(?=protection from )/i)), ...grantedTo(g, card).keywords];
   for (const line of texts) {
@@ -174,22 +170,76 @@ function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardIns
     // Protection contre un joueur (702.16) : tout ce qu'il contrôle (sources, sorts, capacités, Auras, créatures qui bloquent).
     if (/\b(?:each|all|every) opponents?\b|\bopponents\b/i.test(line) && isOpponent(g, card.controllerId, controllerId)) return true;
     for (const part of line.replace(/^Protection from /i, "").split(/, (?:and |or )?(?:from )?|,? (?:and|or) (?:from )?/i)) {
-      const q = part.trim().toLowerCase();
-      if (!q) continue;
-      if (q === "everything" || (q === "creatures" && isCreatureSource) || (q === "all colors" && colors.length > 0)) return true;
-      if (q === "monocolored" && colors.length === 1) return true;
-      if (q === "multicolored" && colors.length >= 2) return true;
-      if (q === "colorless" && colors.length === 0) return true;
-      if ((q === "artifacts" || q === "artifact creatures") && /\bArtifact\b/.test(typeLine) && (q === "artifacts" || isCreatureSource)) return true;
-      const typeDeCarte = ({ instants: "Instant", sorceries: "Sorcery", enchantments: "Enchantment", planeswalkers: "Planeswalker" } as Record<string, string>)[q];
-      if (typeDeCarte && new RegExp(`\\b${typeDeCarte}\\b`).test(typeLine)) return true;
-      if (q === "each color" && colors.length > 0) return true;
-      if (q === "auras" && /\bAura\b/.test(typeLine)) return true;
-      if (q === "equipment" && /\bEquipment\b/.test(typeLine)) return true;
-      if (subtypes.some((t) => t.toLowerCase() === q || `${t.toLowerCase()}s` === q || (t.endsWith("f") && `${t.slice(0, -1).toLowerCase()}ves` === q))) return true;
+      if (sourceAQualite(g, source, part)) return true;
     }
   }
   return false;
+}
+
+/** L'objet a-t-il cette qualité (« black », « monocolored », « artifacts », « each color », un sous-type…) ? Celles de « protection from » et « hexproof from ». */
+function sourceAQualite(g: GameState, source: CardInstance, qualite: string): boolean {
+  const q = qualite.trim().toLowerCase();
+  if (!q) return false;
+  const colors = colorsOf(g, source);
+  const typeLine = faceOf(g, source).typeLine;
+  const isCreatureSource = /\bCreature\b/.test(typeLine);
+  const subtypes = typeLine.includes("—") ? typeLine.slice(typeLine.indexOf("—") + 1).split(/\s+/).filter(Boolean) : [];
+  if (q === "everything" || (q === "creatures" && isCreatureSource) || (q === "all colors" && colors.length > 0)) return true;
+  if (q === "monocolored" && colors.length === 1) return true;
+  if (q === "multicolored" && colors.length >= 2) return true;
+  if (q === "colorless" && colors.length === 0) return true;
+  if ((q === "artifacts" || q === "artifact creatures") && /\bArtifact\b/.test(typeLine) && (q === "artifacts" || isCreatureSource)) return true;
+  const typeDeCarte = ({ instants: "Instant", sorceries: "Sorcery", enchantments: "Enchantment", planeswalkers: "Planeswalker" } as Record<string, string>)[q];
+  if (typeDeCarte && new RegExp(`\\b${typeDeCarte}\\b`).test(typeLine)) return true;
+  if (q === "each color" && colors.length > 0) return true;
+  if (q === "auras" && /\bAura\b/.test(typeLine)) return true;
+  if (q === "equipment" && /\bEquipment\b/.test(typeLine)) return true;
+  return subtypes.some((t) => t.toLowerCase() === q || `${t.toLowerCase()}s` === q || (t.endsWith("f") && `${t.slice(0, -1).toLowerCase()}ves` === q));
+}
+
+/**
+ * Les défenses talismaniques d'un permanent : `entiere` (« hexproof ») et les qualités de ses « hexproof from [qualité] » (702.11d), une par
+ * capacité (702.11f : « from artifacts, creatures, and enchantments » en fait trois). Scryfall liste « Hexproof » pour les deux formes : le
+ * mot-clé listé ne vaut la défense entière que si la carte n'a aucune forme partielle.
+ */
+export function defensesTalismaniques(g: GameState, card: CardInstance): { entiere: boolean; contre: string[] } {
+  if (!hasKeyword(g, card, "Hexproof")) return { entiere: false, contre: [] };
+  const donnees = grantedTo(g, card).keywords;
+  const perdue = card.zone === "battlefield" && characteristicsBeforePT(g, card).lost?.includes("hexproof");
+  // Une phrase (avec un point) cite le mot-clé sans le donner.
+  const lignes = perdue ? [] : printedRulesText(g, card).split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()).filter((l) => !l.includes("."));
+  const contre = new Set<string>();
+  let entiere = donnees.includes("hexproof");
+  for (const ligne of [...lignes, ...donnees]) {
+    for (const partie of ligne.toLowerCase().split(/[,;]\s*(?=hexproof\b)/)) {
+      const m = /^hexproof from (.+)$/.exec(partie.trim());
+      if (!m) {
+        if (/^hexproof(?:$|[,;])/.test(partie.trim())) entiere = true;
+        continue;
+      }
+      if (m[1] === "activated and triggered abilities") contre.add(m[1]);
+      else for (const q of m[1]!.split(/,? and (?:from )?|, (?:from )?/)) if (q.trim()) contre.add(q.trim());
+    }
+  }
+  return { entiere: entiere || contre.size === 0, contre: [...contre] };
+}
+
+/**
+ * La défense talismanique du permanent arrête-t-elle ce sort ou cette capacité d'un adversaire (702.11b, d) ? `objet` : le sort ou la capacité
+ * sur la pile, ou le permanent dont on active la capacité. Une capacité a les qualités de sa source.
+ */
+export function protegeParTalisman(g: GameState, card: CardInstance, objet: CardInstance | undefined): boolean {
+  const { entiere, contre } = defensesTalismaniques(g, card);
+  if (entiere) return true;
+  if (!objet) return false;
+  const source = objet.ability ? (g.cards[objet.ability.sourceId] ?? objet) : objet;
+  return contre.some((q) => {
+    if (q === "activated and triggered abilities") return !!objet.ability || objet.zone === "battlefield";
+    // Tam, Mindful First-Year : les couleurs que la créature a maintenant.
+    if (q === "each of its colors") return colorsOf(g, card).some((c) => colorsOf(g, source).includes(c));
+    const couleur = ({ white: "W", blue: "U", black: "B", red: "R", green: "G" } as Record<string, string>)[q];
+    return couleur ? (colorsOf(g, source) as string[]).includes(couleur) : sourceAQualite(g, source, q);
+  });
 }
 
 /** Ce joueur est-il un adversaire de l'autre (ni lui-même, ni coéquipier) ? */
@@ -264,6 +314,8 @@ function hasKeywordIn(g: GameState, card: CardInstance, keyword: CombatKeyword):
   // Suspecté (701.60c) : la menace vient de la désignation, même face cachée.
   if (card.suspected && keyword.toLowerCase() === "menace" && card.zone === "battlefield") return true;
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
+  // 702.11e : « hexproof from [qualité] » est une défense talismanique pour tout ce qui en cherche une (le ciblage, lui, lit `protegeParTalisman`).
+  if (keyword === "Hexproof" && grantedTo(g, card).keywords.some((k) => k.startsWith("hexproof from "))) return true;
   // 708.2 : face cachée, aucun mot-clé imprimé ; seuls comptent ceux que les effets lui donnent (Thunderfoot Baloth : piétinement).
   if (card.faceDown) return false;
   // « loses flying » (couche 6) : le mot-clé imprimé est perdu, sauf si un effet plus récent le redonne (traité ci-dessus).

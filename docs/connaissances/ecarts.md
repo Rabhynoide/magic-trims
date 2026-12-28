@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **73 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **74 entrées ouvertes** (famille 4 recomptée le 24/12 : 25 → 13) (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (Anneau, hors de la partie, relance…) | 7 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 9 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 22 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 23 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -162,6 +162,7 @@ Faits (PR 928) : objets désignés par l'effet précédent (« dealt damage this
 - Cimetière d'un autre joueur, lot 2 (moteur 238) : Misinformation, « in any order » n'est pas proposé au propriétaire (les cartes passent dans l'ordre des cibles, 401.4) ; « put two cards … from exile into their owners' graveyards » (Ulamog's Nullifier) est tout ou rien ; Grafdigger's Cage et consorts n'interdisent pas d'activer les capacités des cartes d'un cimetière (Ashes of the Abhorrent non lue) ; « If you do » après un exil ne revérifie que le fait qu'une carte a bougé.
 - « Exiled / discarded / sacrificed this way » (moteur 244, PR 962) : Specter of Mortality, « you may exile one or more creature cards » est lu comme « any number » (zéro carte est permis, la capacité réflexe « when you do » est alors posée avec X = 0 : sans effet visible) ; Mind Maggots, Indominus Rex : seules les cartes du type demandé sont proposées (`discardChoose.onlyType`).
 - **Superior Spider-Man** (moteur 283, copies lot 1) : « When you do, exile that card » est fait tout de suite en arrivant en copie (707.9, 603.7) au lieu d'une capacité réflexe qui passe par la pile ; attendu : déclencheur réflexe, mais le résultat est le même sans réponse intermédiaire. Mockingbird : le mana dépensé est le nombre de symboles de mana payés (`manaSpentCast`), comme pour les autres comptes de mana dépensé.
+- 311 / 312 / 901 Planechase (PR 1147) : les capacités des plans (chaos compris) et des phénomènes ne sont pas jouées ; un phénomène révélé fait changer de plan aussitôt, sans sa capacité de rencontre. d, L.
 
 ## Undead Unleashed (cartes simples)
 

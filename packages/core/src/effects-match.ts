@@ -3,7 +3,7 @@ import { symbolesDepenses } from "./mana.js";
 import { RE_CHANGELIN } from "./motifs-phrases.js";
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
 import { basePT, withReadOnlyLayers } from "./layers.js";
-import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
+import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject, protegeParTalisman } from "./combat.js";
 import { CARD_TYPES, COLORS, parsePermanentFilter } from "./effects-filters.js";
 import { parseAdditionalCost, parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type FilterThreshold, type GraveyardFilter, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, cibleAuRang, rangCible, rangsFiables, specAt } from "./effects-types.js";
@@ -133,6 +133,17 @@ export interface PermanentFacts {
   isToken?: boolean;
   /** Dernière information connue d'un objet parti du champ de bataille : ses marqueurs (Xenos Cunning : « a creature you control with a counter on it dies »). */
   counters?: Record<string, number>;
+}
+
+/** L'état d'une créature dans le combat (attaquante, non bloquée, bloquée : 509.1h, bloqueuse), lu de même par le moteur et par le choix des cibles à l'écran. */
+export function etatDeCombat(combat: GameState["combat"], id: string): Pick<PermanentFacts, "attacking" | "unblocked" | "blocked" | "blocking"> {
+  const attaque = combat?.attackers[id];
+  return {
+    attacking: !!attaque,
+    unblocked: !!attaque && combat!.blocksDeclared.includes(attaque) && !combat!.blocked.includes(id),
+    blocked: !!attaque && combat!.blocked.includes(id),
+    blocking: !!combat?.blockers[id],
+  };
 }
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
@@ -335,10 +346,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
       ownerId: card.ownerId,
       ownerAlly: areTeammates(g, card.ownerId, casterId),
       tapped: card.tapped,
-      attacking: !!g.combat?.attackers[card.instanceId],
-      unblocked: !!g.combat?.attackers[card.instanceId] && g.combat.blocksDeclared.includes(g.combat.attackers[card.instanceId]!) && !g.combat.blocked.includes(card.instanceId),
-      blocked: !!g.combat?.attackers[card.instanceId] && g.combat.blocked.includes(card.instanceId),
-      blocking: !!g.combat?.blockers[card.instanceId],
+      ...etatDeCombat(g.combat, card.instanceId),
     },
     filter,
     casterId,
@@ -634,9 +642,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       if (!perm || creatureStats(g, card).power >= creatureStats(g, perm).power) return false;
     }
     if (hasKeyword(g, card, "Shroud")) return false;
-    if (hasKeyword(g, card, "Hexproof") && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
-      return false;
-    }
+    // 702.11b, d : « hexproof » arrête tout ce que contrôlent les adversaires, « hexproof from black » seulement ce qui est noir.
+    if (card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId) && protegeParTalisman(g, card, sourceId ? g.cards[sourceId] : undefined)) return false;
     // Vines of Vastwood : pas la cible des sorts et capacités des adversaires du joueur nommé.
     for (const k of grantedTo(g, card).keywords) {
       if (!k.startsWith(OPPONENT_UNTARGETABLE)) continue;
@@ -651,14 +658,6 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
     // Thrun : pas ciblé par un sort ou une capacité d'un adversaire qui n'est pas de la couleur permise (un objet incolore n'est pas de cette couleur).
     if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId) && staticsOfKind(g, card, "targetOnlyByColor").some((s) => !colorsOf(g, srcPerm).includes(s.color as never))) return false;
-    // Tam, Mindful First-Year : « hexproof from each of its colors » : les couleurs que la créature a maintenant.
-    // Veil of Summer : « hexproof from blue » : pas ciblé par un sort ou une capacité bleu(e) d'un adversaire.
-    if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
-      const names: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
-      const kws = grantedTo(g, card).keywords;
-      const siennes = kws.includes("hexproof from each of its colors") ? colorsOf(g, card) : [];
-      if (colorsOf(g, srcPerm).some((c) => kws.includes(`hexproof from ${names[c]}`) || siennes.includes(c))) return false;
-    }
     return true;
   }
   if (card.zone === "stack") {

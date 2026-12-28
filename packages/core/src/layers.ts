@@ -309,7 +309,7 @@ const addKeywords = (keywords: string[]) => (o: CardState): CardState => {
 };
 const loseKeywords = (keywords: string[]) => (o: CardState): CardState => {
   const gone = lower(keywords);
-  return { ...o, keywords: o.keywords.filter((k) => !gone.includes(k)), lost: [...(o.lost ?? []), ...gone] };
+  return { ...o, keywords: o.keywords.filter((k) => !gone.includes(k) && !(k.startsWith("hexproof from ") && gone.includes("hexproof"))), lost: [...(o.lost ?? []), ...gone] };
 };
 const addPt = (power: number, toughness: number) => (o: CardState): CardState => ({ ...o, power: o.power + power, toughness: o.toughness + toughness });
 const addCreature = (o: CardState): CardState => (o.types.includes("Creature") ? o : { ...o, types: [...o.types, "Creature"] });
