@@ -784,3 +784,17 @@ export function voteEnCours(): Scenario {
   g = act(g, "p1", { type: "chooseCards", cardId: sort, cardIds: ["choix:time"] });
   return { game: g, ids: {} };
 }
+
+/** Vingt créatures d'Alice portant chacune un Équipement : des vignettes plus étroites que leur étiquette. */
+export function etiquettesSerrees(): Scenario {
+  let g = base(2);
+  g = act(g, "p1", { type: "draw", count: 40 });
+  const epee = oracle("Épée du très long nom", "Artifact — Equipment", "{2}", "Equip {2}", { manaValue: 2 });
+  for (let i = 0; i < 20; i++) {
+    let ours: string, piece: string;
+    ({ g, id: ours } = enJeu(g, "p1", CARTES.ours));
+    ({ g, id: piece } = enJeu(g, "p1", epee));
+    g.cards[piece]!.attachedTo = ours;
+  }
+  return { game: g, ids: {} };
+}
