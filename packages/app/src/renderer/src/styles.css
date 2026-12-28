@@ -1064,13 +1064,6 @@ body:has(.toolbar) .toasts {
 .hand-cards .card:hover {
   transform: translateY(-6px);
 }
-.toolbar {
-  flex: none;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
 .gear-menu {
   position: relative;
 }
@@ -1149,29 +1142,6 @@ body:has(.toolbar) .toasts {
   min-width: 0;
   width: auto;
 }
-/* Boutons à raccourci : largeur et place fixes, le libellé de la touche 1 change avec l'état de la partie. */
-.key-button {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.key-button-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-}
-/* Largeurs pour le libellé le plus long de chaque touche, avec une marge pour les polices de Windows. */
-.key-button.touche-1 { width: 18.5em; }
-.key-button.touche-2 { width: 18em; }
-.key-button.touche-3,
-.key-button.touche-4 { width: 6.5em; }
-.key-button.touche-5 { width: 10.5em; }
-.key-button.touche-6 { width: 11em; }
-.key-button.touche-0 { width: 13.5em; }
 .key-button kbd {
   flex: none;
   display: inline-block;
@@ -3714,17 +3684,6 @@ button.camp-tuile:hover {
 /* Petite fenêtre (écran d'ordinateur portable, taille minimale 1024 × 680) : la barre et la main se resserrent pour
    laisser la hauteur au champ de bataille ; la part de chacun (2/5 et 3/5) ne change pas. */
 @media (max-height: 800px), (max-width: 1200px) {
-  .toolbar {
-    gap: 4px;
-  }
-  .toolbar > button,
-  .toolbar .gear-menu > summary {
-    padding: 2px 8px;
-    font-size: 12px;
-  }
-  .toolbar .key-button kbd {
-    font-size: 11px;
-  }
   .board-mine {
     gap: 4px;
   }

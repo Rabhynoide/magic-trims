@@ -1104,13 +1104,13 @@ test("« you may sacrifice a creature » : après « Oui », la question s'effac
   await passer.click();
   await expect(page.locator(".center-stack")).toBeVisible();
   await passer.click();
-  await question.getByRole("button", { name: "Oui" }).click();
+  await page.getByTestId("touche-3").click();
   await expect(bandeau).toBeVisible();
   await expect(question).toHaveCount(0);
   await page.screenshot({ path: "e2e-captures/sacrifice-facultatif.png" });
   // Clic réel : Playwright échoue si un autre élément couvre le bouton.
   await bandeau.getByRole("button", { name: "Annuler" }).click({ timeout: 5000 });
-  await question.getByRole("button", { name: "Oui" }).click();
+  await page.getByTestId("touche-3").click();
   await page.locator(`[data-instance-id="${ids.ours}"]`).first().click({ timeout: 5000 });
   await expect(question).toHaveCount(0);
   await expect(bandeau).toHaveCount(0);

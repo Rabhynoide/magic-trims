@@ -195,34 +195,43 @@ function digitOf(e: KeyboardEvent): string | null {
   return m ? m[1]! : null;
 }
 
-function useShortcutAvailable(kind: "oui" | "non"): boolean {
-  const [available, setAvailable] = useState(false);
+/**
+ * Bouton d'une question ou d'un combat affiché dans la colonne de droite (`selecteur`) : son libellé, repris par les
+ * gros boutons du bas. Le bouton d'origine est marqué (`data-repris`) et masqué : un seul endroit où cliquer.
+ */
+function useRepris(selecteur: string): string | null {
+  const [label, setLabel] = useState<string | null>(null);
   useEffect(() => {
     let frame = 0;
+    let repris: Element | null = null;
     const check = () => {
       frame = 0;
-      setAvailable(!!document.querySelector(`[data-raccourci="${kind}"]:not(:disabled)`));
+      const button = document.querySelector<HTMLButtonElement>(`${selecteur}:not(:disabled)`);
+      if (repris !== button) repris?.removeAttribute("data-repris");
+      if (button && !button.hasAttribute("data-repris")) button.setAttribute("data-repris", "");
+      repris = button;
+      setLabel(button ? (button.textContent ?? "").trim() : null);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(check);
     };
     check();
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "data-raccourci"] });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["disabled", "data-raccourci"] });
     return () => {
       observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
+      repris?.removeAttribute("data-repris");
     };
-  }, [kind]);
-  return available;
+  }, [selecteur]);
+  return label;
 }
 
 /**
- * Bouton à raccourci de la barre du bas. Largeur fixe par touche (`.touche-N` dans styles.css) :
- * un libellé qui change (touche 1) ne déplace pas les autres boutons ; un libellé trop long
- * (nom de joueur) finit en « … », le texte complet reste dans l'infobulle.
+ * Bouton à raccourci de la colonne de droite. Place et taille fixes (table.css) : un libellé qui change
+ * (touche 1) ne déplace pas les autres boutons.
  */
-function KeyButton(props: { touche: string; label: string; title: string; primary?: boolean; disabled?: boolean; onClick?: () => void; testid: string }) {
+function KeyButton(props: { touche: string; label: string; title: string; primary?: boolean; disabled?: boolean; onClick?: () => void; testid: string; detail?: string }) {
   return (
     <button
       className={`key-button touche-${props.touche} ${props.primary ? "primary" : ""}`}
@@ -233,6 +242,7 @@ function KeyButton(props: { touche: string; label: string; title: string; primar
     >
       <kbd>{props.touche}</kbd>
       <span className="key-button-label">{props.label}</span>
+      {props.detail && <small className="key-button-detail">{props.detail}</small>}
     </button>
   );
 }
@@ -276,8 +286,11 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
       : "Tu ne réponds pas : le tour peut avancer (1 ou Entrée)"
     : "Passe à l'étape suivante, ou valide la fenêtre de choix ouverte (1 ou Entrée)";
-  const hasOui = useShortcutAvailable("oui");
-  const hasNon = useShortcutAvailable("non");
+  const oui = useRepris('.choice-dock [data-raccourci="oui"]');
+  const non = useRepris('.choice-dock [data-raccourci="non"]');
+  // Attaque ou blocages préparés : le gros bouton les déclare (touche 1).
+  const combat = useRepris('.colonne-haut .combat-panel:not(.damage-split) [data-raccourci="ok"]');
+  const detail = view.priority && myPriority && view.stack.length > 0 ? "la pile se résout si tous passent" : undefined;
 
   // 1 ou Entrée : valider la fenêtre de choix ouverte, sinon passer la priorité / l'étape suivante.
   // 3 / 4 : Oui / Non à la première question en attente.
@@ -318,30 +331,48 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
 
   return (
     <div className="toolbar">
-      <KeyButton touche="1" primary label={okLabel} title={okTitle} disabled={!advance} onClick={() => advance?.()} testid="touche-1" />
-      <KeyButton touche="2" label="Passer jusqu'à une réponse" title="Passe la priorité tant que personne n'ajoute rien à la pile (2)" disabled={!canAuto} onClick={() => setAuto("response")} testid="touche-2" />
-      <KeyButton touche="3" label="Oui" title="Répond Oui à la question en attente (3)" disabled={!hasOui} onClick={() => clickShortcut("oui")} testid="touche-3" />
-      <KeyButton touche="4" label="Non" title="Répond Non à la question en attente (4)" disabled={!hasNon} onClick={() => clickShortcut("non")} testid="touche-4" />
-      <KeyButton touche="5" label="Tout annuler" title="Annule le passage automatique en cours (5)" disabled={!auto} onClick={() => setAuto(null)} testid="touche-5" />
-      <KeyButton
-        touche="6"
-        label="Passer le tour"
-        title={props.isActive ? "Finis ton tour (6)" : "Passe jusqu'au tour suivant en ignorant tes arrêts ; s'arrête si on te vise (6)"}
-        disabled={!canAuto}
-        onClick={() => setAuto("turn")}
-        testid="touche-6"
-      />
-      <KeyButton touche="0" label="Céder jusqu'à la fin" title="Passe jusqu'à l'étape de fin du tour, où tu t'arrêtes (0)" disabled={!canAuto} onClick={() => setAuto("endStep")} testid="touche-0" />
+      <div className="touches">
+        <KeyButton touche="2" label="Jusqu'à une réponse" title="Passe la priorité tant que personne n'ajoute rien à la pile (2)" disabled={!canAuto} onClick={() => setAuto("response")} testid="touche-2" />
+        <KeyButton
+          touche="6"
+          label="Passer le tour"
+          title={props.isActive ? "Finis ton tour (6)" : "Passe jusqu'au tour suivant en ignorant tes arrêts ; s'arrête si on te vise (6)"}
+          disabled={!canAuto}
+          onClick={() => setAuto("turn")}
+          testid="touche-6"
+        />
+        <KeyButton touche="0" label="Céder jusqu'à la fin" title="Passe jusqu'à l'étape de fin du tour, où tu t'arrêtes (0)" disabled={!canAuto} onClick={() => setAuto("endStep")} testid="touche-0" />
+        <KeyButton touche="5" label="Tout annuler" title="Annule le passage automatique en cours (5)" disabled={!auto} onClick={() => setAuto(null)} testid="touche-5" />
+      </div>
       {view.settings.planechase && (
-        <>
+        <div className="touches">
           <button onClick={() => void act({ type: "rollPlanarDie" })}>Dé planaire</button>
           <button onClick={() => void act({ type: "planeswalk" })}>Planeswalk</button>
-        </>
+        </div>
       )}
       {isArchenemy(view, view.viewerId) && (
         <span className="hint" title="Une machination est mise en marche automatiquement au début de ta première phase principale (règle 904.9).">
           Machinations : {me.zones.schemes.length}
         </span>
+      )}
+      {!choosing && (oui !== null || non !== null) ? (
+        <div className="gros-boutons oui-non">
+          <KeyButton touche="3" primary label={oui ?? "Oui"} title="Répond à la question en attente (3)" disabled={oui === null} onClick={() => clickShortcut("oui")} testid="touche-3" />
+          <KeyButton touche="4" label={non ?? "Non"} title="Répond à la question en attente (4)" disabled={non === null} onClick={() => clickShortcut("non")} testid="touche-4" />
+        </div>
+      ) : (
+        <div className="gros-boutons">
+          <KeyButton
+            touche="1"
+            primary
+            label={combat ?? okLabel}
+            title={combat ? "Déclare les créatures choisies (1 ou Entrée)" : okTitle}
+            {...(detail && !combat ? { detail } : {})}
+            disabled={!combat && !advance}
+            onClick={() => (combat ? void clickShortcut("ok") : advance?.())}
+            testid="touche-1"
+          />
+        </div>
       )}
     </div>
   );
