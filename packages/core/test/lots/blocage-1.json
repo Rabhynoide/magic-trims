@@ -1,7 +1,7 @@
 {
  "lot": "blocage-1",
  "titre": "Bloque ou devient bloquée",
- "moteur": 268,
+ "moteur": 306,
  "cartes": [
   {
    "carte": {
@@ -3562,7 +3562,12 @@
          {
           "type": "counterSelf",
           "kind": "-0/-1",
-          "count": 1
+          "count": 1,
+          "ifCond": {
+           "kind": "self",
+           "state": "attackedOrBlockedThisCombat"
+          },
+          "condNote": "0:~ attacked or blocked this combat"
          },
          {
           "type": "token",
@@ -3579,7 +3584,12 @@
            "keywords": [],
            "artifact": false
           },
-          "tapped": false
+          "tapped": false,
+          "ifCond": {
+           "kind": "self",
+           "state": "attackedOrBlockedThisCombat"
+          },
+          "condNote": "0:~ attacked or blocked this combat"
          }
         ],
         "unknown": []
@@ -3731,11 +3741,11 @@
             "event"
            ]
           },
+          "power": 0,
+          "toughness": 0,
           "keywords": [
            "can't be regenerated"
-          ],
-          "power": 0,
-          "toughness": 0
+          ]
          }
         ],
         "unknown": []

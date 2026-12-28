@@ -1,7 +1,7 @@
 {
  "lot": "prochaine-fin-1",
  "titre": "Prochaine étape de fin, lot 1",
- "moteur": 294,
+ "moteur": 306,
  "cartes": [
   {
    "carte": {
@@ -103,7 +103,7 @@
          },
          {
           "type": "delayedObject",
-          "text": "if ~ has mana value 3 or less, Sacrifice it",
+          "text": "Sacrifice ~ if ~ has mana value 3 or less",
           "step": "end",
           "of": {
            "target": 0
