@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Table : la touche 1 valide la fenêtre de paiement au lieu de faire avancer le tour derrière elle, et le gros bouton attend que tu aies fait ton choix ; en Planechase, le plan actif reste visible sans ouvrir le journal ; les rappels de mots-clés d'une carte de ta main s'affichent enfin dans la fenêtre. (PR 1126)
 - Salon : en Archenemy, la partie attend que l'archenemy ait sa pioche de machinations ; le niveau de bot conseillé n'est plus écrit en géant et les points de vie de départ sont grisés pour un invité. (PR 1123)
 - Table : le panneau « … révèle » s'affiche dans la colonne de droite et ne couvre plus tes cartes ; « (seule cible possible) » n'apparaît plus quand c'est toi qui as choisi la cible. (PR 1119)
 - « Si tu ne peux pas » et les marqueurs retirés sont maintenant gérés : Lord of the Pit, Archfiend of the Dross, Heartless Act, Hex Parasite, Porphyry Nodes, Eriette of the Charmed Apple, Medomai the Ageless… : 105 cartes de plus, 26 324 au total (PR 1116)
