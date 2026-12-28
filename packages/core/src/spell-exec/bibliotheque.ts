@@ -453,6 +453,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const need = energyToPay(g, effect.amount, targets, legal, source);
         if (need <= have && askReplacementChoice(caster.id, `${sourceName} : payer ${need} {E} ? (tu en as ${have})`, [{ id: "pay", label: `Payer ${need} {E}` }, { id: "no", label: "Ne pas payer" }], "pay") === "pay") n = need;
       }
+      // « that much », « for each {E} paid this way » : aussi quand rien n'est payé.
+      if (effect.amount === "any") state.nombrePaye = Math.max(0, n);
       // « one or more {E} » : 0, c'est ne pas payer ; un montant fixe accepté peut valoir 0 (valeur de mana 0).
       if (n < 0 || (effect.amount === "any" && n === 0)) {
         log(g, null, `${caster.name} ne paie pas d'énergie.`);

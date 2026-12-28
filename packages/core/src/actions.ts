@@ -97,7 +97,10 @@ export type GameAction =
       /** Carte du dessus de la bibliothèque : payer des PV (Bolas's Citadel) plutôt que son coût de mana quand un autre effet (Realmwalker) permet aussi de la lancer. */
       topPayLife?: boolean;
       /** Coût alternatif donné par un permanent (Omniscience : `free` ; Demon of Fate's Design : `life`, PV égaux à la valeur de mana). */
-      grantedAlt?: "free" | "life";
+      /** Fist of Suns, Jodah : `mana` ; Nissa, Worldsoul Speaker : `energy`. */
+      grantedAlt?: "free" | "life" | "mana" | "energy";
+      /** Le permanent qui donne ce coût, quand plusieurs en donnent du même genre (Jodah et Kentaro). */
+      grantedBy?: CardInstanceId;
       /** Invigorate : l'adversaire qui gagne les PV du coût alternatif (« you may have an opponent gain 3 life »). */
       lifeOpponent?: PlayerId;
       /** « As ~ enters, choose a creature type » : le type choisi (Herald's Horn, Morophon). */

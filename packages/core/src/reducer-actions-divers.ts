@@ -24,6 +24,8 @@ import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTar
 import { activateAbility } from "./reducer-activation.js";
 import { choisirFletrie, choisirMaitriseEau, choisirPreuves, exilerPreuves, fletrir, peutMaitriserEau, peutRassemblerPreuves } from "./reducer-mots-cles-cout.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
+import { coutZeroPermis } from "./statics-couts-donnes.js";
+import type { Unless } from "./effects-types-condition.js";
 import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-effets.js";
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
@@ -164,7 +166,10 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
     const trigger = stackTrigger(g.cardData[card.cardId], ability);
     // « … unless that player pays {1} » : payer empêche l'effet.
     if (ability.decider !== undefined || (trigger?.unless && ability.unlessPaid === undefined)) {
-      const u = trigger!.unless!;
+      const du = trigger!.unless!;
+      // Thick-Skinned Goblin : « you may pay {0} rather than pay the echo cost for permanents you control » (118.9).
+      const sansEcho = accept && !!du.echo && coutZeroPermis(g, actor.id, "echo") && askReplacementChoice(actor.id, `${ability.sourceName} : payer {0} au lieu du coût d'écho ?`, [{ id: "free", label: "Payer {0}" }, { id: "pay", label: "Payer le coût normal" }], "free") === "free";
+      const u: Unless = sansEcho ? { payer: du.payer, echo: true } : du;
       const age = u.perAge ? Math.max(1, g.cards[ability.sourceId]?.counters["age"] ?? 1) : 1;
       if (accept) {
         if (u.discard && u.discardRandom) {
@@ -242,6 +247,7 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
           src.counters[u.removeCounter] = src.counters[u.removeCounter]! - 1;
           log(g, actor.id, `${actor.name} retire un marqueur ${u.removeCounter} de ${cardName(g, src)}.`);
         }
+        if (sansEcho) log(g, actor.id, `${actor.name} paie {0} à la place du coût d'écho.`);
         if (u.life) {
           if (actor.life < u.life * age) throw new ActionError("Tu n'as pas assez de points de vie.");
           payLife(g, actor, u.life * age);

@@ -45,7 +45,7 @@ export type EffectPart2 =
   /** `returnAtEnd` : revient sous le contrôle de son propriétaire au début de sa prochaine étape de fin. */
   /** `untilMonarch` : Palace Jailer, l'exil dure jusqu'à ce qu'un adversaire du lanceur devienne le monarque. */
   /** `untilLeaves` : « until ~ leaves the battlefield » (Mysterious Limousine) : la carte revient quand la source part. */
-  | { type: "moveCounterSelfToTarget"; kind: string; target: number }
+  | { type: "moveCounterSelfToTarget"; kind: string; target: number; /** Tester of the Tangential : « move X +1/+1 counters » (au plus ceux qu'il porte). */ nombre?: Amount }
   | { type: "sacrificeOrDamage"; target: number; damage: number }
   | { type: "exile"; target: number; /** Stalking Leonin : « if it's controlled by the chosen player » (l'adversaire choisi en secret par la source). */ ifSecretPlayer?: boolean; returnAtEnd?: boolean; untilMonarch?: boolean; untilLeaves?: boolean; withSource?: boolean }
   /**

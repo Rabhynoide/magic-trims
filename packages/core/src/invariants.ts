@@ -88,7 +88,7 @@ export function baseDataId(id: string): string {
 function countDeckCards(g: GameState, dataIds: string[]): Record<string, number> {
   const known = new Set(dataIds);
   const counts: Record<string, number> = {};
-  for (const c of Object.values(g.cards)) if (!c.isToken && !c.ability && known.has(baseDataId(c.copyBaseId ?? c.cardId))) counts[c.ownerId] = (counts[c.ownerId] ?? 0) + 1;
+  for (const c of Object.values(g.cards)) if (!c.isToken && !c.ability && known.has(baseDataId(c.copyBaseId ?? c.originalCardId ?? c.cardId))) counts[c.ownerId] = (counts[c.ownerId] ?? 0) + 1;
   return counts;
 }
 

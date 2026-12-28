@@ -277,14 +277,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
       const offeringQuality = /^([A-Za-z]+) offering\b/im.exec(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText)?.[1];
       const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | "offering" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life", motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | "offering" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending" | AltKeyword, promise?: boolean, grantedAlt?: "free" | "life" | { cost: "mana" | "energy"; par: string }, motCle?: { cout: AltKeywordCost; rang: number }, payOptional?: boolean) => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
           // Shoals : X est la valeur de mana de la carte exilée, déduite plus bas.
           const shoal = alternative && !!exileColor && /mana value X from your hand rather than pay/i.test((faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "");
           // Sournoiserie, course libre… : le X du coût payé (107.3b : sans X dans ce coût, X vaut 0).
-          if ((hasX(motCle ? motCle.cout.mana : f.manaCost) && !shoal) || kickX) {
+          if ((hasX(motCle ? motCle.cout.mana : f.manaCost) && !shoal && !grantedAlt) || kickX) {
             const value = await ui.askNumber(`${cardName(view, card)} : valeur de X`, 1, 0);
             if (value === null) return;
             x = value;
@@ -625,7 +625,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(evokeExile ? { evokeExile } : {}),
             ...(lifeOpponent ? { lifeOpponent } : {}),
             ...(topPayLife ? { topPayLife } : {}),
-            ...(grantedAlt ? { grantedAlt } : {}),
+            ...(typeof grantedAlt === "object" ? { grantedAlt: grantedAlt.cost, grantedBy: grantedAlt.par } : grantedAlt ? { grantedAlt } : {}),
             ...(chosenType ? { chosenType } : {}),
             ...(protector ? { protector } : {}),
             ...(modes ? { modes } : {}),
@@ -693,7 +693,10 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         for (const grant of instance ? grantedAltCosts(state, view.viewerId, instance, f.typeLine) : []) {
           const by = cardName(view, grant.source as unknown as CardView);
           if (grant.cost === "free") items.push({ label: `Lancer ${f.name} sans payer son coût de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, "free") });
-          else items.push({ label: `Lancer ${f.name} en payant des PV égaux à sa valeur de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, "life") });
+          else if (grant.cost === "mana" || grant.cost === "energy") {
+            const prix = grant.cost === "mana" ? grant.mana || "{0}" : "{E}".repeat(grant.energy ?? 0);
+            items.push({ label: `Lancer ${f.name} pour ${prix} à la place de son coût de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, { cost: grant.cost, par: grant.source.instanceId }) });
+          } else items.push({ label: `Lancer ${f.name} en payant des PV égaux à sa valeur de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, "life") });
         }
       }
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.

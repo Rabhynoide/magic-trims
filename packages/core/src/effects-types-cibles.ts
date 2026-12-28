@@ -356,6 +356,12 @@ export interface ResolutionCost {
   waterbend?: string;
   /** Chain Lightning : « that player … may pay {R}{R} » : du mana, payé pendant la résolution. */
   mana?: string;
+  /** Le mana `mana` payé autant de fois que voulu, au moins `min` : « any number of times » (Intrepid Adversary), « up to three times » (Tranquil Frillback), {X} ({1}, X fois). */
+  fois?: { min: 0 | 1; max?: number };
+  /** « you may pay one or more {E} » : au moins un marqueur, au choix ; le nombre est X pour la suite. */
+  energieAuChoix?: true;
+  /** Necrodominance : « pay any amount of life ». */
+  vieAuChoix?: true;
   /** Izoni (701.59a) : « you may collect evidence 4 » : exiler de son cimetière des cartes de valeur de mana totale N ou plus. */
   evidence?: number;
   /** Sarkhan, Dragon Ascendant (701.4a) : « you may behold a Dragon » : révéler une carte de ce type de sa main ou choisir un permanent de ce type. */

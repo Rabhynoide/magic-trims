@@ -315,14 +315,21 @@ export function miracleCostFor(g: GameState, card: CardInstance): string | null 
 }
 
 
+/** Un coût alternatif donné à un sort par un permanent (118.9) ; `mana` et `energy` : ce qu'il faut payer. */
+export interface CoutDonne { source: CardInstance; cost: "free" | "lifeForMv" | "mana" | "energy"; mana?: string; energy?: number }
+
 /**
  * Les coûts alternatifs que les permanents d'un joueur donnent à un sort qu'il lance (118.9) : sans payer son coût de mana
  * (Omniscience), ou en payant des PV égaux à sa valeur de mana (Demon of Fate's Design). « Once during each of your turns » :
  * seulement pendant son tour, une fois par tour et par permanent (`altGrantTurn`).
  */
-export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInstance, typeLine: string): { source: CardInstance; cost: "free" | "lifeForMv" }[] {
+export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInstance, typeLine: string): CoutDonne[] {
   const zone = card.zone === "hand" ? "hand" : card.zone === "library" && g.players[playerId]?.zones.library[0] === card.instanceId ? "top" : card.zone;
-  const out: { source: CardInstance; cost: "free" | "lifeForMv" }[] = [];
+  const out: CoutDonne[] = [];
+  const mv = g.cardData[card.cardId]?.manaValue ?? 0;
+  // Marshland Bloodcaster : « the next spell you cast this turn » : la permission vient d'une capacité, pas d'un permanent présent.
+  const prochain = g.players[playerId]?.prochainSortEnPv;
+  if (prochain?.turn === g.turn.number && g.cards[prochain.sourceId]) out.push({ source: g.cards[prochain.sourceId]!, cost: "lifeForMv" });
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     const source = g.cards[id]!;
     for (const st of staticsOf(g, source)) {
@@ -333,7 +340,7 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
       if (st.colorless && (g.cardData[card.cardId]?.colors.length ?? 0) > 0) continue;
       if (st.oncePerTurn && ((!st.anyTurn && !isActivePlayer(g, playerId)) || source.altGrantTurn === g.turn.number)) continue;
       if (st.maxMvCounters !== undefined && (g.cardData[card.cardId]?.manaValue ?? 0) > (source.counters[st.maxMvCounters] ?? 0)) continue;
-      out.push({ source, cost: st.cost });
+      out.push({ source, cost: st.cost, ...(st.cost === "mana" ? { mana: st.mana ?? `{${mv}}` } : {}), ...(st.energy ? { energy: st.energy } : {}) });
     }
   }
   return out;

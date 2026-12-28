@@ -1,3 +1,4 @@
+import { corpsPeutPayer } from "./lecteurs/peut-payer.js";
 import { corpsDessus } from "./lecteurs/dessus.js";
 import { quantityOf } from "./effects-variable.js";
 import { type Amount } from "./effects-types-quantites.js";
@@ -113,7 +114,13 @@ export function parseTriggerBody(text: string): ReturnType<typeof lireCorps> {
     if (relu && relu.effects.unknown.length === 0) return relu;
   }
   const brique = !!lu && lu.optional && lu.effects.effects.some((e) => e.type === "topLook" || e.type === "topSearch");
+  // Relentless Dead : « {X}. If you do, return target … card with mana value X » : la cible, choisie avant le paiement, fixe X.
+  const cibleFixeX = !!lu && lu.payMana === "{X}" && lu.effects.effects.every((e) => e.type !== "reflexive") && lu.effects.targets.some((t) => t.graveyard?.threshold?.amount === "X") ? corpsPeutPayer(text) : null;
+  if (cibleFixeX) return { effects: cibleFixeX, optional: false };
   if (lu && lu.effects.unknown.length === 0 && !brique) return lu;
+  // Paiement proposé pendant la résolution que rien d'autre ne lit (lecteurs/peut-payer.ts).
+  const paye = /\bmay pay\b/i.test(text) ? corpsPeutPayer(text) : null;
+  if (paye) return { effects: paye, optional: false };
   const relu = corpsDessus(text);
   return relu ? { effects: relu, optional: false } : lu;
 }

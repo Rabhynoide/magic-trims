@@ -539,6 +539,17 @@ export function unbestow(g: GameState, card: CardInstance): void {
 }
 
 
+/** Licides : les données de l'Aura (enchantement, sans ses autres types : 205.1a), sans la capacité perdue, avec l'action spéciale qui met fin à l'effet. */
+export function auraDeLicide(g: GameState, dataId: string, cout: string): string {
+  const id = `licide:${dataId}`;
+  if (g.cardData[id]) return id;
+  const { power: _p, toughness: _t, ...data } = g.cardData[dataId]!;
+  const reste = data.oracleText.split("\n").filter((l) => !/\bbecomes an Aura enchantment with enchant creature\b/i.test(l));
+  g.cardData[id] = { ...data, id, typeLine: `${/^Legendary\b/.test(data.typeLine) ? "Legendary " : ""}Enchantment — Aura`, oracleText: ["Enchant creature", ...reste, `${cout}: End this effect.`].join("\n") };
+  return id;
+}
+
+
 /** Les sous-types d'une ligne de type (après le tiret). */
 export function subtypesOf(typeLine: string): string[] {
   const part = typeLine.split(/\s+[—–-]\s+/)[1];

@@ -11,6 +11,7 @@ import { parseNombre } from "./statics-decomptes.js";
 import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
+import { parseCoutDonne } from "./statics-couts-donnes.js";
 import { parseAbilityCostMod, parseAbilityCostModPair } from "./statics-lecture-couts-capacites.js";
 import { parseAltKeywordGrant } from "./statics-lecture-mots-cles-cout.js";
 import { parseStatiqueEnPlus } from "./statics-en-plus.js";
@@ -496,6 +497,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if ((m = /^once during each of your turns, you may cast an? (artifact|creature|enchantment|instant|sorcery|planeswalker) spell by paying life equal to its mana value rather than paying its mana cost$/i.exec(l))) {
     return { kind: "castAltGrant", cost: "lifeForMv", zones: "any", spellTypes: [m[1]!.toLowerCase()], oncePerTurn: true };
+  }
+  // Fist of Suns, Jodah, Nissa, Kentaro, Gavi, Thick-Skinned Goblin… : tout autre coût alternatif donné (`statics-couts-donnes.ts`).
+  if (/\brather than pay\b/i.test(l)) {
+    const donne = parseCoutDonne(l);
+    if (donne) return donne;
   }
   // Zhulodok, Void Gorger : « Colorless spells you cast from your hand with mana value 7 or greater have "Cascade, cascade." »
   if ((m = /^colorless spells you cast from your hand with mana value (\d+) or greater have "(cascade(?:, cascade)*)\.?"$/i.exec(l))) {
