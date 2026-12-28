@@ -6,7 +6,7 @@ import { lifeSharers, turnDriverId } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, specAt, cibleAuRang, rangCible, rangerCibles, rangsValides, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
 import { stackTrigger } from "./triggers.js";
-import { mayStayTapped, isCreatureSubtype } from "./statics.js";
+import { mayStayTapped, isCreatureSubtype, opponentSacrificeBlocked } from "./statics.js";
 import { nextTimestamp } from "./layers.js";
 import { TURN_STEPS, isTurnStep, stepIndex } from "./turn.js";
 import { type AutoPassMode, type CardInstance, type CardInstanceId } from "./types.js";
@@ -190,6 +190,10 @@ export const actions_divers: { [T in "revealCards" | "nextStep" | "passTurn" | "
         }
         // Coûts de permanent, de cimetière ou de marqueur : vérifiés avant tout paiement, puis payés.
         const src = (g.cards[ability.sourceId] && editCard(g, ability.sourceId));
+        // Tajuru Preserver : « unless you sacrifice » d'un adversaire (Ward—Sacrifice a creature) : ce paiement ne peut pas être choisi.
+        if (u.permanent && (u.permanent.action === "sacrifice" || (u.permanent.count ?? 1) > 1) && opponentSacrificeBlocked(g, actor.id, card.controllerId)) {
+          throw new ActionError("Les sorts et capacités des adversaires ne peuvent pas te faire sacrifier de permanent : tu ne peux pas payer ainsi, refuse.");
+        }
         if (u.permanent && (u.permanent.count ?? 1) > 1) {
           // Ward—Sacrifice two permanents : un permanent après l'autre, choisis par le payeur (une question par permanent).
           const n = u.permanent.count!;

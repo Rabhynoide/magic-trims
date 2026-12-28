@@ -6,6 +6,7 @@ import { announceReveal, shuffleLibrary } from "../reducer-instances.js";
 import { sacrificePermanent } from "../reducer-permanents.js";
 import { currentTypeLine } from "../reducer-mana.js";
 import { discardCard, discardCards, moveCardTo } from "../reducer-zones.js";
+import { sacrifiables } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CardInstanceId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -30,7 +31,7 @@ export function applyRemplacementsEffect(c: EffectContext, effect: Effect): bool
       const { action } = effect;
       const enJeu = action === "sacrifier" || action === "renvoyer";
       const possibles = (p: PlayerState): CardInstanceId[] => {
-        const zone = enJeu ? p.zones.battlefield : action === "defausser" ? p.zones.hand : p.zones.graveyard;
+        const zone = action === "sacrifier" ? sacrifiables(g, caster.id, p.id, p.zones.battlefield) : enJeu ? p.zones.battlefield : action === "defausser" ? p.zones.hand : p.zones.graveyard;
         return zone.filter((id) => {
           const x = g.cards[id]!;
           if (enJeu) return !effect.filter || matchesPermanent(g, x, effect.filter, p.id);

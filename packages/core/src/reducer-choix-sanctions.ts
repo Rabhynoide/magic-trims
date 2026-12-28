@@ -1,6 +1,6 @@
 import { actionsRemplacees } from "./remplacements-actifs.js";
 import { matchesPermanent, type Effect } from "./effects.js";
-import { countValue } from "./statics.js";
+import { countValue, sacrifiables } from "./statics.js";
 import { type CardInstanceId, type GameState, type PlayerId } from "./types.js";
 import { BOTTOM_ORDER_LABEL, WORD_OPTION, actingPermanent, apnapRank, askOrder, conniveKey, inChosenOrder, orderKey, pileOpponentKey, pilePickKey, pileSplitKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -70,7 +70,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
         continue;
       }
       const opp = g.players[opps[st.player]!]!;
-      const options = opp.zones.battlefield.filter((id) => new RegExp(`\\b(?:${typesCommuns.join("|") || "$^"})\\b`).test(currentTypeLine(g, g.cards[id]!)));
+      const options = sacrifiables(g, controller.id, opp.id, opp.zones.battlefield).filter((id) => new RegExp(`\\b(?:${typesCommuns.join("|") || "$^"})\\b`).test(currentTypeLine(g, g.cards[id]!)));
       if (options.length === 0) {
         // Aucun permanent qui partage un type : il ne sacrifie pas.
         (st.reponses ??= {})[st.player] = "";
@@ -162,7 +162,8 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
           continue;
         }
         const opp = g.players[opps[st.player]!]!;
-        const options = effect.discardOnly ? [...opp.zones.hand] : effect.sacrifice ? [...opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...effect.sacrifice!, controller: "you" }, opp.id)), ...(effect.orDiscard ? opp.zones.hand : [])] : [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
+        const siens = sacrifiables(g, controller.id, opp.id, opp.zones.battlefield);
+        const options = effect.discardOnly ? [...opp.zones.hand] : effect.sacrifice ? [...siens.filter((id) => matchesPermanent(g, g.cards[id]!, { ...effect.sacrifice!, controller: "you" }, opp.id)), ...(effect.orDiscard ? opp.zones.hand : [])] : [...siens.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
         if (options.length === 0) {
           // Rien à sacrifier ni à défausser : il perd les PV.
           (st.reponses ??= {})[st.player] = "";
@@ -220,7 +221,7 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     if (card.choices?.[index]) return false;
     const t = targets[effect.target];
     const victim = legal[effect.target] && t?.kind === "player" ? g.players[t.id] : undefined;
-    const all = victim ? [...victim.zones.battlefield] : [];
+    const all = victim ? sacrifiables(g, controller.id, victim.id, [...victim.zones.battlefield]) : [];
     if (!victim || all.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;

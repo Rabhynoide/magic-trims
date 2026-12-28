@@ -13,7 +13,7 @@ import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
 import { chooseOpponent } from "../reducer-machinations.js";
 import { flipCoin } from "../pile-ou-face.js";
-import { countValue, extraDiceFor, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
+import { countValue, extraDiceFor, sacrifiables, resolveChosenSource, sharesCreatureType, staticConditionHolds, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import { withDamageEvent, typeFr } from "../reducer-effets.js";
@@ -450,7 +450,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const base = whoOf(effect.who);
       const players = g.settings.sharedTurns && effect.who === "event" && base[0] ? teamOf(g, base[0].id).map((id) => g.players[id]!).filter((p) => !p.hasConceded) : base;
       for (const p of players) {
-        const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+        const options = sacrifiables(g, caster.id, p.id, p.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
         if (options.length < effect.count) continue;
         const picked: string[] = [];
         for (let k = 0; k < effect.count; k++) {
@@ -617,7 +617,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       let done = false;
       for (const oppId of [...order.slice(start), ...order.slice(0, start)]) {
         const opp = g.players[oppId]!;
-        const options = opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, caster.id));
+        const options = sacrifiables(g, caster.id, opp.id, opp.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, caster.id));
         if (options.length === 0) continue;
         const answer = askReplacementChoice(
           opp.id,
