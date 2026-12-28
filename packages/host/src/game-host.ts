@@ -405,6 +405,8 @@ export class GameHost {
       if (conn.spectator) {
         // Seule la discussion leur est ouverte (ils écrivent aux joueurs et aux autres spectateurs).
         if (msg.type === "chat") return this.spectatorChat(conn, msg.text);
+        // Envoyées d'office par les applis réglées en français, sans geste du joueur : ignorées, sans message d'erreur.
+        if (msg.type === "translations") return;
         throw new HostError("Un spectateur ne peut rien faire dans la partie.");
       }
       if (this.endedByVote) throw new HostError("La partie a été arrêtée par vote.");

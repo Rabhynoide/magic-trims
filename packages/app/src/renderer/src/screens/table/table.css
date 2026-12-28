@@ -281,10 +281,61 @@ button.puce:hover {
   }
   .colonne-moi .bandeau {
     width: 130px;
-    gap: 10px;
+    gap: 6px;
   }
   .colonne-moi .portrait {
-    height: clamp(56px, 45cqh, 110px);
+    margin-bottom: 6px;
+  }
+  .colonne-moi .portrait {
+    flex: 0 1 clamp(56px, 45cqh, 110px);
+    height: auto;
+    min-height: 44px;
+  }
+  /* Beaucoup de marqueurs : le portrait rétrécit, la réserve de mana reste sous le nom et le reste défile, au lieu de dépasser du cadre. */
+  .colonne-moi .bandeau {
+    max-height: calc(100cqh - 8px);
+  }
+  .colonne-moi .bandeau-milieu {
+    min-height: 46px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+  .colonne-moi .bandeau-titre > .mana-pool {
+    flex-wrap: wrap;
+  }
+  /* Le portrait est trop bas pour porter les blessures de commandant : elles passent dessous, deux par ligne. */
+  .colonne-moi .commander-damage {
+    position: static;
+    order: 1;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    gap: 3px;
+  }
+  .colonne-moi .bandeau-milieu {
+    order: 2;
+  }
+  .colonne-moi .cmd-chip {
+    height: 20px;
+    padding-right: 5px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .colonne-moi .cmd-chip img {
+    width: 20px;
+    height: 20px;
+  }
+  .colonne-moi .bandeau-titre {
+    gap: 4px;
+  }
+  .colonne-moi .bandeau-titre > * {
+    order: 2;
+  }
+  .colonne-moi .bandeau-titre > .player-name {
+    order: 0;
+  }
+  .colonne-moi .bandeau-titre > .mana-pool,
+  .colonne-moi .bandeau-titre > .badge-warn {
+    order: 1;
   }
 }
 
@@ -492,6 +543,19 @@ button.puce:hover {
 }
 .colonne-haut .plane .vignette-nom {
   font-size: 13px;
+}
+/* Spectateur, journal fermé : plan et machinations sur une bande au-dessus de la table. */
+.communes-spectateur {
+  flex: none;
+}
+.communes-spectateur .shared-zones {
+  display: flex;
+  gap: 8px;
+}
+.sidebar .plane .card.vignette,
+.communes-spectateur .plane .card.vignette {
+  width: 240px;
+  height: 48px;
 }
 /* Cartes révélées : trois par ligne, deux lignes visibles puis défilement. Le survol agrandit la carte. */
 .colonne-haut .reveal-panel {
@@ -754,7 +818,9 @@ button.puce:hover {
 .table .card.vignette .card-support {
   top: 20px;
 }
+/* Au-dessus des étiquettes d'Auras et d'Équipements : la force et l'endurance restent lisibles. */
 .table .card.vignette .card-pt {
+  z-index: 1;
   right: -3px;
   bottom: -4px;
   border: 0;
@@ -799,12 +865,15 @@ button.puce:hover {
 .hand-slot {
   flex: none;
   transform-origin: 50% 90%;
-  transform: translateY(calc(var(--d) * var(--d) * 0.9px)) rotate(calc(var(--d) * 2.2deg));
+  /* Au-delà de 11 cartes, l'éventail garde la même ouverture : une grande main ne sort pas de l'écran. */
+  --e: min(1, 10 / max(1, var(--n) - 1));
+  transform: translateY(calc(var(--d) * var(--e) * var(--d) * var(--e) * 0.9px)) rotate(calc(var(--d) * var(--e) * 2.2deg));
   transition: transform 0.14s ease;
 }
-/* Trop de cartes pour la largeur : elles se chevauchent davantage. */
+/* Trop de cartes pour la largeur : elles se chevauchent davantage. Les coins des cartes inclinées du bord sont comptés, sinon la dernière recouvre les boutons. */
 .hand-slot + .hand-slot {
-  margin-left: min(-8px, calc((100cqw - 40px - var(--n) * var(--pas)) / (var(--n) - 1)));
+  --coins: calc(1.8 * var(--hand-card-h) * sin((var(--n) - 1) * var(--e) * 1.1deg));
+  margin-left: min(-8px, calc((100cqw - max(40px, var(--coins)) - var(--n) * var(--pas)) / (var(--n) - 1)));
 }
 .hand-slot:hover,
 .hand-slot:focus-within {

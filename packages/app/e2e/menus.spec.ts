@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, nouvellePartie, ouvrirDecks, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
+import { raccordEnCartes, choixHorsTour, coutsMotsCles, blocageMultiple, activableParTous, activerDepuisCommandement, cibleParCouleur, archenemy, aventureExilee, badges, boardRempli, capacitesCreatures, cinqJoueurs, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, paiement, planActif, grandeMain, joueurCharge, cibleAuto, cibleChoisie, cartesRevelees, ciblesFacultatives, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, coutAlternatifCompose, motsClesCoutAlternatif, journalReplay, creatureEnX, mainTropPleine, coutFacultatif, coutFacultatifPermanent, offrande, modesJoueursDifferents, sacrificeFacultatif } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -229,6 +229,8 @@ test("blocage de deux attaquants par la même créature (Night Market Guard) : l
   await expect(page.locator(".combat-panel")).toContainText("encore 1");
   await carte(ids.b!).click();
   await expect(page.getByTestId("blocage-prevu")).toHaveCount(2);
+  // Un trait par blocage prévu, avant même de les déclarer.
+  await expect(page.locator(".combat-arrows .combat-blocked")).toHaveCount(2);
   await page.screenshot({ path: "e2e-captures/blocage-multiple.png" });
   await page.getByRole("button", { name: "Bloquer (2)" }).click();
   await expect(carte(ids.garde!)).toContainText("bloque Ours et Ours");
@@ -734,6 +736,35 @@ test("fenêtre ouverte : la touche 1 valide le paiement ou ne fait rien, jamais 
   await expect(etape).toContainText("Principale");
 });
 
+test("petite fenêtre, beaucoup de marqueurs : la réserve de mana et les PV restent visibles dans le cadre du joueur", async () => {
+  appli = await lancer(joueurCharge());
+  const { page } = appli;
+  await page.setViewportSize({ width: 1024, height: 680 });
+  const cadre = (await page.locator(".board-mine .player-area").boundingBox())!;
+  for (const sel of [".portrait-pv", ".mana-pool .mana >> nth=0", ".badge-warn"]) {
+    const b = (await page.locator(".colonne-moi").locator(sel).boundingBox())!;
+    expect(b.y, sel).toBeGreaterThanOrEqual(cadre.y);
+    expect(b.y + b.height, sel).toBeLessThanOrEqual(cadre.y + cadre.height);
+  }
+  await expect(page.locator(".colonne-moi")).toContainText("expérience 2");
+});
+
+test("main de 15 cartes : l'éventail ne sort pas de sa place et ne recouvre pas les boutons", async () => {
+  appli = await lancer(grandeMain());
+  const { page } = appli;
+  for (const taille of [{ width: 1024, height: 680 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(taille);
+    await expect(page.locator(".hand [data-testid=carte]")).toHaveCount(15);
+    await expect
+      .poll(() => page.evaluate(`(() => {
+        const cartes = [...document.querySelectorAll(".hand [data-testid=carte]")].map((c) => c.getBoundingClientRect());
+        const boutons = document.querySelector(".colonne-droite").getBoundingClientRect();
+        return Math.min(...cartes.map((c) => c.left)) >= 0 && Math.max(...cartes.map((c) => c.right)) <= boutons.left;
+      })()`))
+      .toBe(true);
+  }
+});
+
 test("Planechase : le plan actif se voit journal fermé ; les rappels de la carte agrandie tiennent dans la fenêtre", async () => {
   appli = await lancer(planActif());
   const { page, ids } = appli;
@@ -1025,7 +1056,9 @@ test("salon : table « préconstruit aléatoire pour tous », tranche choisie av
 test("Archenemy : la machination en cours et la pioche de machinations se voient sur la table", async () => {
   appli = await lancer(archenemy());
   const { page } = appli;
-  await expect(page.getByTestId("machination-en-cours")).toHaveText("machination en cours");
+  await expect(page.getByTestId("machination-en-cours")).toHaveText("Machination en cours d'Alice");
+  // Seul le commandant est dans la case Commandement : la machination ne le recouvre pas.
+  await expect(page.locator(".command-zone .command-card")).toHaveCount(1);
   await expect(page.getByTestId("pioche-machinations")).toHaveText("Machinations 9");
 });
 

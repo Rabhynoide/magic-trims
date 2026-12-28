@@ -8,7 +8,7 @@ import { libraryTopItems } from "../../menus";
 import { session, useSession } from "../../session";
 import { sleeveCss } from "../../sleeves";
 import { ui, useUi } from "../../ui-store";
-import { act, type ZoneTarget, sameSide, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
+import { act, type ZoneTarget, sameSide, useDrop, tapOrProduce, targetProps, playCard, openCardMenu, estMachination } from "./utils";
 import { type CombatUi } from "./combat";
 import { tailleVignettes } from "./taille-cartes";
 import { groupIdentical, type PermanentGroup } from "./piles";
@@ -56,6 +56,8 @@ export function PlayerArea(props: {
   const bandeau = <Bandeau view={view} playerId={playerId} compact={props.compact === true} onOpenZone={props.onOpenZone} />;
   const battlefieldDrop = useDrop({ zone: "battlefield", playerId }, view);
   const commandDrop = useDrop({ zone: "command", playerId }, view);
+  // Les machinations en marche sont montrées avec les cartes communes (`SharedZones`), pas par-dessus les commandants.
+  const commandement = view.players[playerId]!.zones.command.filter((c) => !estMachination(view, c));
   const graveDrop = useDrop({ zone: "graveyard", playerId }, view);
   const exileDrop = useDrop({ zone: "exile", playerId }, view);
   const libraryDrop = useDrop({ zone: "library", playerId }, view);
@@ -199,26 +201,16 @@ export function PlayerArea(props: {
             <span className="pile-label">Bibliothèque {p.zones.library.length}</span>
           </div>
           <div className={`command-zone ${commandDrop.className}`} {...commandDrop.handlers} title="Zone de commandement">
-            {p.zones.command.length === 0 && <div className="pile-empty" />}
-            {p.zones.command.map((c) => (
+            {commandement.length === 0 && <div className="pile-empty" />}
+            {commandement.map((c) => (
               <div key={c.instanceId} className="command-card">
                 <Card view={view} card={c} size={size} draggable onMenu={(e) => openCardMenu(e, view, c)} onDoubleClick={(e) => c.instanceId && tapOrProduce(e, view, c)} {...(targeting ? targetProps(view, targeting, c) : props.combat.cardProps(c))} />
                 {!c.hidden && (c as VisibleCardView).isCommander && (
                   <span className="tax">taxe {2 * (p.commanderCasts[c.instanceId!] ?? 0)}</span>
                 )}
-                {!c.hidden && /\bScheme\b/.test(view.cardData[(c as VisibleCardView).cardId]?.typeLine ?? "") && (
-                  <span className="tax" data-testid="machination-en-cours" title="Machination en marche (zone de commandement, règle 904.8)">
-                    {/\bOngoing\b/.test(view.cardData[(c as VisibleCardView).cardId]?.typeLine ?? "") ? "machination permanente" : "machination en cours"}
-                  </span>
-                )}
               </div>
             ))}
-            {p.zones.command.length === 0 && <span className="pile-label">Commandement</span>}
-            {(p.zones.schemes?.length ?? 0) > 0 && (
-              <span className="pile-label" data-testid="pioche-machinations" title="Pioche de machinations : la première est mise en marche au début de la première phase principale de son propriétaire (904.9)">
-                Machinations {p.zones.schemes.length}
-              </span>
-            )}
+            {commandement.length === 0 && <span className="pile-label">Commandement</span>}
           </div>
           <Pile
             view={view}

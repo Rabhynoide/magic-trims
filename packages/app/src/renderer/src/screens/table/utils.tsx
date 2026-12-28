@@ -241,3 +241,8 @@ export const ZONE_TITLES: Partial<Record<Zone, string>> = {
   phasedOut: "Hors phase (traités comme s'ils n'existaient pas ; ils reviennent avant le dégagement de leur contrôleur)",
   library: "Cartes connues de la bibliothèque (dessus en premier)",
 };
+
+/** Une machination en marche : elle est dans la zone de commandement, mais ce n'est pas un commandant (904.8). */
+export function estMachination(view: GameView, card: CardView): boolean {
+  return !card.hidden && /\bScheme\b/.test(view.cardData[(card as VisibleCardView).cardId]?.typeLine ?? "");
+}
