@@ -28,7 +28,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   const onField = (k: CardInstance | undefined): k is CardInstance => !!k && k.zone === "battlefield" && k.controllerId === caster.id;
   const yours = caster.zones.battlefield.map((id) => g.cards[id]!).filter((k) => onField(k));
   const sacrifiable = cost.sacrifice ? yours.filter((k) => matchesPermanent(g, k, cost.sacrifice!.filter, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId)) : [];
-  const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && k.instanceId !== sourceId && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
+  const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && !((cost.tapOthers!.another || cost.tapSelf) && k.instanceId === sourceId) && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
   const comptes = (k: CardInstance) => Object.entries(k.counters).filter(([, n]) => (n ?? 0) > 0).map(([kind]) => kind);
   const demarquables = cost.removeCounterFrom ? yours.filter((k) => comptes(k).length > 0 && matchesPermanent(g, k, cost.removeCounterFrom!.filter, caster.id)) : [];
   const exileSpec = cost.exileFromGraveyard ? { label: graveyardLabel(cost.exileFromGraveyard.filter), graveyard: cost.exileFromGraveyard.filter } : undefined;

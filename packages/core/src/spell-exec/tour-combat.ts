@@ -326,7 +326,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       let discarded: string | undefined;
       if (effect.ifDiscarded) {
         const types = (id: string) => (g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").split("—")[0]!;
-        discarded = (state.discardedThisWay ?? []).find((id) => g.cards[id] && effect.ifDiscarded!.notTypes.every((t) => !new RegExp(`\\b${t}\\b`, "i").test(types(id))));
+        discarded = (state.discardedThisWay ?? []).find((id) => g.cards[id] && (!effect.ifDiscarded!.type || new RegExp(`\\b${effect.ifDiscarded!.type}\\b`, "i").test(types(id))) && effect.ifDiscarded!.notTypes.every((t) => !new RegExp(`\\b${t}\\b`, "i").test(types(id))));
         if (!discarded) break;
       }
       // 603.12 : la capacité réflexe est mise sur la pile maintenant ; son contrôleur choisit ses cibles à ce moment-là.

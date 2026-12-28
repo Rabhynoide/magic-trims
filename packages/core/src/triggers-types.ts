@@ -564,6 +564,8 @@ export interface CastFilter {
   zone?: "graveyard" | "exile" | "library";
   /** Ancient Cornucopia : « a spell that's one or more colors ». */
   minCouleurs?: number;
+  /** Riverfall Mimic : « a spell that's both blue and red » : toutes ces couleurs. */
+  toutesCouleurs?: string[];
   /** Pyromancer Ascension : « that has the same name as a card in your graveyard ». */
   memeNomCimetiere?: boolean;
   /** Pollywog Prodigy : « with mana value less than this creature's power ». */

@@ -532,8 +532,16 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
   text = text.replace(/^(White|Blue|Black|Red|Green|Colorless) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
   const core = parsePermanentFilterCore(text);
+  // « the creature gets … » (Slab Hammer), « that creature has … » : un objet déjà nommé, pas un type de créature « The ».
+  if (core?.subtype && /^(?:the|that)$/i.test(core.subtype)) return null;
   if (core) return core;
   const t = text.trim();
+  // Mistford River Turtle : « attacking non-Human creature ».
+  const avecEtat = /^(attacking|blocking|tapped|untapped) (non-[A-Z].+)$/.exec(t);
+  if (avecEtat) {
+    const inner = parsePermanentFilter(avecEtat[2]!);
+    return inner && !inner.state ? { ...inner, state: avecEtat[1]! as "attacking" | "blocking" | "tapped" | "untapped" } : null;
+  }
   // « nonland permanents you own and control » : propriétaire et contrôleur sont toi (Yorion).
   const possede = /^(.+?) you own and control$/.exec(t);
   if (possede) {

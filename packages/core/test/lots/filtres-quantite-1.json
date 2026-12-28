@@ -1,7 +1,7 @@
 {
  "lot": "filtres-quantite-1",
  "titre": "Filtres de quantité non lus, lot 1",
- "moteur": 245,
+ "moteur": 287,
  "cartes": [
   {
    "carte": {
@@ -692,18 +692,13 @@
          {
           "type": "token",
           "count": {
-           "q": {
-            "count": {
-             "kind": "permanents",
-             "filter": {
-              "types": [
-               "creature"
-              ],
-              "whose": "all",
-              "attacking": true,
-              "notSubtype": "Faerie"
-             }
-            }
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "notSubtype": "Faerie",
+            "state": "attacking"
            }
           },
           "token": {

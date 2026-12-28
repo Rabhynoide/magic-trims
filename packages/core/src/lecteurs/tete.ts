@@ -4,6 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : réécritures de la phrase (Jolrael, Lisette), choix du méchant, pile ou face, clash, votes, lignes de table de dé et phrases de suite attendues.
  * Effets produits : `token`, `discardChoose`, `copySelfOrLandType`, `villainousChoice`, `exileTop`, `takeControlChosen`, `shuffleOwnCreature`, `faceDownBattlefield`, `turnFaceDown`, `exileGraveyard`, `mill`, `goadChosenName`, `chaosEnsues`, `preventDamage`, `counterTarget`, `reflectPrevented`, `damage`.
  */
+import { parseActivatedLine } from "../activated.js";
 import { flashbackCompose, kickerInfo } from "../statics.js";
 import type { CardData } from "../types.js";
 import { amount, escapeRe, HARMLESS, NUM, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
@@ -412,6 +413,8 @@ export function lireTete(c: Lecture): boolean {
       return true;
     }
   }
+  // Prévision d'un éphémère ou d'un rituel (702.57) : une capacité activée de la main, lue par `parseActivatedLine`, pas un effet du sort.
+  if (/^forecast — /i.test(s) && parseActivatedLine(sentence.replace(/\.$/, "."), false)?.effects.unknown.length === 0) return true;
   // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée du cimetière (702.29d), lue à part : pas un effet du sort.
   if (/^when you cycle (?:this card|~)(?=[ ,])/i.test(s)) return true;
   // Curse of the Cabal : « At the beginning of each player's upkeep, if this card is suspended, … » est une capacité déclenchée qui fonctionne en exil, lue à part (ses deux phrases).

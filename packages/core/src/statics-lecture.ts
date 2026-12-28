@@ -1269,6 +1269,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   if (/^skip your draw step$/i.test(l)) return { kind: "skipDraw" };
+  // Stasis, Eon Hub, Gibbering Descent : une étape sautée à chaque tour (500.11).
+  if ((m = /^(?:(players) skip their (untap|upkeep) steps|skip your (untap|upkeep) step(?: if (.+))?)$/i.exec(l))) {
+    const when = m[4] ? parseStaticCondition(m[4]) : null;
+    if (!m[4] || when) return { kind: "sauteEtape", etape: (m[2] ?? m[3])!.toLowerCase() as "untap" | "upkeep", ...(m[1] ? { tous: true } : {}), ...(when ? { when } : {}) };
+  }
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };
   if ((m = /^no more than (one|two|three|four|five) creatures? can attack you each combat$/i.exec(l))) return { kind: "maxAttacksYou", count: NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1 };
   if (/^you may choose not to untap ~ during your untap step$/i.test(l)) return { kind: "mayStayTapped" };
@@ -1339,6 +1344,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const defN = /^defending player controls (two|three|four|five) or more (.+)$/i.exec(m[1]!);
     const parN = defN ? parsePermanentGroup(defN[2]!, "all") : null;
     if (defN) return parN ? { kind: "cantBeBlocked", defenderControls: parN, defenderMin: NUMBER_WORDS[defN[1]!.toLowerCase()]! } : null;
+    if (/^defending player controls the most creatures or is tied for the most$/i.test(m[1]!)) return { kind: "cantBeBlocked", defenderMostCreatures: true };
     const def = /^defending player controls an? (.+)$/i.exec(m[1]!);
     const defCounter = /^defending player has an? (rad|poison|experience|energy) counter$/i.exec(m[1]!);
     if (defCounter) return { kind: "cantBeBlocked", defenderCounter: defCounter[1]!.toLowerCase() };
@@ -1349,6 +1355,33 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       const cond = parseStaticCondition(m[1]!);
       if (cond) return { kind: "cantBeBlocked", when: cond };
     }
+  }
+  // Graxiplon : « ~ can't be blocked unless defending player controls three or more creatures that share a creature type ».
+  if ((m = /^~ can't be blocked unless defending player controls (two|three|four|five) or more creatures that share a creature type$/i.exec(l))) return { kind: "cantBeBlocked", unlessDefenderShares: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  // Tromokratis : « ~ can't be blocked unless all creatures defending player controls block it ».
+  if (/^~ can't be blocked unless all creatures defending player controls block it$/i.test(l)) return { kind: "minBlockers", n: 1, toutes: true };
+  // Tanglewalker : « Each creature you control can't be blocked as long as defending player controls an artifact land ».
+  if ((m = /^((?:each|all) .+?|.*?creatures you control) can't be blocked as long as defending player controls an? (.+)$/i.exec(l))) {
+    const filters = parseSujetsCombat(m[1]!.replace(/^each creature you control$/i, "creatures you control"));
+    const defenderControls = parsePermanentGroup(m[2]!, "all");
+    if (filters && defenderControls) return { kind: "groupRestriction", filters, keywords: [CANT_BE_BLOCKED], defenderControls };
+  }
+  // Tadeas, Tromokratis : « ~ has hexproof unless it's attacking » = tant qu'il n'attaque pas.
+  if ((m = /^~ (has [a-z, ]+|gets [+-]\d+\/[+-]\d+(?: and has [a-z, ]+)?) unless ([^,]+)$/i.exec(l))) {
+    const cond = parseStaticCondition(m[2]!);
+    const gr = grant(m[1]!, false, true);
+    if (cond && gr && !gr.perCount && !gr.addTypes && !("loseAll" in gr)) return { kind: "conditionalSelf", condition: { kind: "not", cond }, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
+  }
+  // Futurist Operative : « As long as ~ is tapped, it's a Human Citizen with base power and toughness 1/1 and can't be blocked » (205.1a : les types de créature sont remplacés).
+  if ((m = /^as long as (~ is [^,]+), it's an? ((?:[A-Z][a-z]+ ?)+)with base power and toughness (\d+)\/(\d+)(?: and (has [a-z ]+|can't be blocked))?$/.exec(l.replace(/^As/, "as")))) {
+    const cond = parseStaticCondition(m[1]!) ?? parseStaticCondition(m[1]!.replace(/^~ is/, "it's"));
+    const gr = m[5] ? (/^can't/.test(m[5]) ? { keywords: [CANT_BE_BLOCKED] } : grant(m[5], false, true)) : { keywords: [] as string[] };
+    if (cond && gr) return { kind: "conditionalSelf", condition: cond, power: 0, toughness: 0, keywords: gr.keywords, basePT: { power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10) }, setTypes: { types: ["Creature"], subtypes: m[2]!.trim().split(/\s+/) } };
+  }
+  // Steel of the Godhead : « As long as enchanted creature is white, it gets +1/+1 and has lifelink » = « Enchanted creature gets … as long as it's white ».
+  if ((m = /^as long as (enchanted|equipped) creature is (white|blue|black|red|green), it (.+)$/i.exec(l))) {
+    const st = parseStaticLine(`${capitalize(m[1]!)} creature ${m[3]!} as long as it's ${m[2]!}`, opts);
+    if (st) return st;
   }
   // Arctic Foxes : « ~ can't be blocked by creatures with power 2 or greater as long as defending player controls a snow land ».
   if ((m = /^(~ can't be blocked by .+?) as long as defending player controls an? (.+)$/i.exec(l))) {

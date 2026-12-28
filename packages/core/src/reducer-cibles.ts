@@ -15,7 +15,7 @@ import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
 import { TRIGGER_KEY, anyNumberSlots, emit } from "./reducer-instances.js";
 import { exchangeRelationHolds, requiredTargets } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
-import { cardName, log } from "./reducer-divers.js";
+import { cardName, defendingPlayerOf, log } from "./reducer-divers.js";
 import { addCounters, avecPoseur } from "./reducer-marqueurs.js";
 import { applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
 import { startCardChoice } from "./reducer-choix-cartes.js";
@@ -160,7 +160,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
       avecPoseur(card.controllerId, () => addCounters(g, source, "age", 1));
       ability.aged = true;
     }
-    const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : trigger.unless.payer === "eventController" ? (ability.eventCardId ? g.cards[ability.eventCardId]?.controllerId : undefined) : card.controllerId;
+    const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : trigger.unless.payer === "defending" ? defendingPlayerOf(g, ability.sourceId, card.controllerId) : trigger.unless.payer === "eventController" ? (ability.eventCardId ? g.cards[ability.eventCardId]?.controllerId : undefined) : card.controllerId;
     if (payerId && !g.players[payerId]!.hasConceded) {
       ability.awaitingDecision = true;
       if (payerId !== card.controllerId) ability.decider = payerId;

@@ -90,7 +90,7 @@ export function lireAnimation(c: Lecture): boolean {
     return true;
   }
   // Reverse the Polarity : « Creatures can't be blocked this turn. » (toutes les créatures, sans cible).
-  if ((m = /^(creatures(?: you control| your opponents control)?|(?:nontoken |attacking )?creatures you control) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+  if ((m = /^(creatures(?: you control| your opponents control)?|(?:nontoken |attacking )?creatures you control|creatures named [^."]+?) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     result.effects.push({ type: "grantAll", filter: parsePermanentFilter(m[1]!)!, keywords: [CANT_BE_BLOCKED] });
     return true;
   }

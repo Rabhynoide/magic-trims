@@ -77,6 +77,8 @@ export function parseConditionTour(t: string, lire: Lire): StaticCondition | nul
   if (/^you haven't cast a spell from your hand this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", deLaMain: true, max: 0 };
   if (/^you didn't cast a creature spell this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", types: ["creature"], max: 0 };
   if ((m = /^you(?:'ve| have) cast (an?|\w+ or more) instant (?:or|and|and\/or) sorcery spells? this turn$/i.exec(t)) && nombre(m[1]!.replace(/ or more$/i, "")) !== undefined) return { kind: "sortsLances", qui: "you", types: ["instant", "sorcery"], min: nombre(m[1]!.replace(/ or more$/i, ""))! };
+  // Relic Runner : « you've cast a historic spell this turn » (700.6 : artefact, légendaire ou saga).
+  if (/^you(?:'ve| have) cast a historic spell this turn$/i.test(t)) return { kind: "sortsLances", qui: "you", types: ["artifact", "legendary", "saga"], min: 1 };
   // Mage Duel : « you've cast another instant or sorcery spell this turn » (le sort lancé n'est pas encore dans l'historique : tout autre sort compte).
   if ((m = /^you(?:'ve| have) cast another (instant (?:or|and|and\/or) sorcery|creature|noncreature|artifact|enchantment|instant|sorcery) spell this turn$/i.exec(t))) return { kind: "sortsLances", qui: "you", types: /instant/i.test(m[1]!) && /sorcery/i.test(m[1]!) ? ["instant", "sorcery"] : /^noncreature$/i.test(m[1]!) ? ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "land"] : [m[1]!.toLowerCase()], min: 1 };
   // Ertai's Scorn : « an opponent cast two or more spells this turn » (un même adversaire).

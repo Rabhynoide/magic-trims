@@ -931,7 +931,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       if (cost.tapOthers) {
         const { filter } = cost.tapOthers;
         const count = cost.tapOthers.countX ? x : cost.tapOthers.count;
-        const pool = mine.filter((id) => (!cost.tap || id !== card.instanceId) && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
+        const pool = mine.filter((id) => ((!cost.tap && !cost.tapOthers!.another) || id !== card.instanceId) && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
         costChoices.push(subsets(pool, count, count, ctx.limit, ctx).map((tap) => ({ tap })));
       }
       // Tekuthal, O'aka : les marqueurs à retirer, un élément par marqueur ; les combinaisons identiques (même permanent, même sorte) ne comptent qu'une fois.

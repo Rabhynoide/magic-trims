@@ -148,7 +148,8 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   if (duty && !/\bgets?\b/i.test(duty[1]!) && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!.replace(/ with toughness greater than its power$/i, "")) && (!/^(?:attacks?|blocks?|must be blocked)$/i.test(duty[2]!) || /if able$/i.test(s))) {
     const plural = !/^(?:~|(?:enchanted|equipped) creature|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
     const nextT = /until your next turn$/i.test(s);
-    const rest = duty[2]!.toLowerCase().replace(/ (?:this creature|~)$/, " this creature").replace(/^(attack|block)$/, "$1s");
+    // Tower of Coireall : « by Walls » garde sa majuscule (un type de créature).
+    const rest = duty[2]!.replace(/^.+?(?= by )|^[^]*$/i, (x) => x.toLowerCase()).replace(/ (?:this creature|~)$/, " this creature").replace(/^(attack|block)$/, "$1s");
     s = `${duty[1]!} ${plural ? "each get" : "gets"} +0/+0 ${nextT ? "until your next turn" : "until end of turn"} and ${rest} this turn${/if able$/i.test(s) ? " if able" : ""}`;
   }
   // « Target creature can't be regenerated this turn », « ~ can attack this turn as though it didn't have defender » : lus comme un bonus +0/+0.
@@ -280,9 +281,10 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   }
 
   // Plusieurs cibles : « two target creatures each get … », « up to three target creatures each get … » (115.3 : toutes différentes).
-  if ((t = new RegExp(`^(up to )?${NUM} target (.+?)s$`, "i").exec(subj))) {
+  // Secret Tunnel : « Two target creatures you control that share a creature type » (le nom au pluriel peut être suivi d'un complément).
+  if ((t = new RegExp(`^(up to )?${NUM} target (.+?)( that share a creature type)?$`, "i").exec(subj)) && /\bcreatures\b|s$/i.test(t[3]!)) {
     const n = amount(t[2]!);
-    const filter = parsePermanentFilter(t[3]!);
+    const filter = parsePermanentFilter(/\bcreatures\b/i.test(t[3]!) ? t[3]!.replace(/\bcreatures\b/i, "creature") : t[3]!.replace(/s$/i, ""));
     if (typeof n !== "number" || n < 2 || n > 10 || !filter?.types.includes("creature")) return null;
     const b = readBoost(ps!, pv!, ts!, tv!, forEach, whereX, -1);
     if (!b || (b.x && typeof b.x.amount === "object" && "q" in b.x.amount && "of" in b.x.amount.q)) return null;
@@ -293,6 +295,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         permanent: filter,
         distinct: true,
         ...(t[1] ? { upTo: true } : {}),
+        ...(t[4] ? { shareCreatureType: true } : {}),
       });
       out.push({
         type: "pumpTarget",

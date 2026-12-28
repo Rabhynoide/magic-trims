@@ -254,6 +254,10 @@ export type StaticAbility =
       defenderMin?: number;
       /** Nightkin Ambusher : « as long as defending player has a rad counter » (le joueur défenseur a au moins un marqueur de ce genre). */
       defenderCounter?: string;
+      /** Hooded Horror : « as long as defending player controls the most creatures or is tied for the most ». */
+      defenderMostCreatures?: boolean;
+      /** Graxiplon : « unless defending player controls three or more creatures that share a creature type » : le nombre à atteindre. */
+      unlessDefenderShares?: number;
     }
   /**
    * « ~ can't block creatures with power 4 or greater », « ~ can't block Humans », « Cowards can't block Warriors » (509.1b) :
@@ -268,7 +272,7 @@ export type StaticAbility =
    * les couches (elles peuvent donc dépendre de la force : Tetsuko Umezawa). `seuil` : Ensnaring Bridge (« power greater than the number of cards in
    * your hand ») ; `contre` : seulement face à la source (Kraken of the Straits) ; `when` : tant que la condition tient (Karsus Depthguard).
    */
-  | { kind: "groupRestriction"; filters: PermFilter[]; keywords: string[]; when?: StaticCondition; seuil?: { stat: "power" | "toughness"; cmp: "gt" | "lt"; count: CountSpec }; contre?: "source"; /** Thieves' Tools : la créature équipée ou enchantée (`filters` vide), `when` lue sur elle (« as long as its power is 3 or less »). */ hote?: true }
+  | { kind: "groupRestriction"; filters: PermFilter[]; keywords: string[]; when?: StaticCondition; /** Tanglewalker : « as long as defending player controls an artifact land » (le joueur attaqué par la créature touchée). */ defenderControls?: PermFilter; seuil?: { stat: "power" | "toughness"; cmp: "gt" | "lt"; count: CountSpec }; contre?: "source"; /** Thieves' Tools : la créature équipée ou enchantée (`filters` vide), `when` lue sur elle (« as long as its power is 3 or less »). */ hote?: true }
   /** Undertow : « Creatures with islandwalk can be blocked as though they didn't have islandwalk. » (702.14c), pour tous les joueurs. */
   | { kind: "ignoreLandwalk"; walk: string }
   /** Moat : « Creatures without flying can't attack. », Evil Eye : « Non-Eye creatures you control can't attack. » */
@@ -276,7 +280,7 @@ export type StaticAbility =
   /** Loyal Pegasus : « ~ can't block alone » (509.1b : une autre créature doit aussi bloquer). */
   | { kind: "blockAlone" }
   /** Fear-like : « ~ can't be blocked except by three or more creatures » (509.1b : il faut au moins N bloqueurs). */
-  | { kind: "minBlockers"; n: number }
+  | { kind: "minBlockers"; n: number; /** Tromokratis : toutes les créatures que contrôle le joueur défenseur. */ toutes?: boolean }
   /** « ~ can't be blocked by more than one creature » (509.1b) : au plus N bloqueurs. */
   /** Kemba's Legion : « can block an additional creature each combat for each Equipment attached to this creature » : N attaquants de plus par objet compté. */
   | { kind: "extraBlocks"; n: number; per: CountSpec }
@@ -714,6 +718,8 @@ export type StaticAbility =
   /** Dennick, Pious Apparition : « Cards in graveyards can't be the targets of spells or abilities. » */
   | { kind: "graveyardUntargetable" }
   | { kind: "skipDraw" }
+  /** Stasis « Players skip their untap steps », Eon Hub (entretien), Gibbering Descent « Skip your upkeep step if you have no cards in hand » (500.11, 614.10). */
+  | { kind: "sauteEtape"; etape: "untap" | "upkeep"; tous?: true; when?: StaticCondition }
   /** « Creatures you control can't attack. » */
   | { kind: "creaturesCantAttack" }
   /** « No more than one creature can attack (block) each combat. » */
@@ -820,6 +826,8 @@ export interface BlockerMatch {
   keywords?: string[];
   /** Doorman, Elven Riders : « creatures with power 2 or less and/or Walls » : ou l'un de ces autres groupes. */
   ou?: BlockerMatch[];
+  /** Tadeas : « creatures with greater power » (que la créature qui porte la restriction). */
+  plusForte?: true;
 }
 
 
@@ -861,6 +869,8 @@ export interface PermFilter {
   subtype?: string;
   /** Hors-la-loi (700.12) : l'un de ces types de créature. */
   anySubtype?: string[];
+  /** Kor Castigator : « Eldrazi Scions » : ce second type de créature aussi. */
+  aussiSousType?: string;
   /** « Enchanted creatures you control » / « Equipped creatures you control » : au moins une Aura / un Équipement attaché. */
   enchanted?: boolean;
   equipped?: boolean;
@@ -1143,7 +1153,7 @@ export type StaticCondition =
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */
   | { kind: "any"; conds: StaticCondition[] }
-  | { kind: "self"; state: /** 509.1h : « if ~ is blocked » (Cinder Crawler) ; bloqueuse (Guildsworn Prowler, sa dernière information connue) ; bloquée ou bloqueuse pendant ce tour (Fyndhorn Druid, Inferno Hellion). */ /** Tombstone Stairwell : « if this enchantment is on the battlefield » (la source y est encore à la résolution, 603.4). */ "onBattlefield" | /** The Soul Stone : « ∞ — … » (702.186b) : la source est exploitée (701.64). */ "harnessed" | "blocked" | "blocking" | "blockedThisTurn" | "didBlockThisTurn" | "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | /** Moonrager's Slash : « it's night » / « it's day » (702.145). */ "night" | "day" | /** Closing Statement : « during your end step ». */ "yourEndStep" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Dose of Dawnglow. */ "notYourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
+  | { kind: "self"; state: /** Karakyk Guardian : « it hasn't dealt damage yet » (depuis son arrivée). */ "noDamageDealtYet" | /** 509.1h : « if ~ is blocked » (Cinder Crawler) ; bloqueuse (Guildsworn Prowler, sa dernière information connue) ; bloquée ou bloqueuse pendant ce tour (Fyndhorn Druid, Inferno Hellion). */ /** Tombstone Stairwell : « if this enchantment is on the battlefield » (la source y est encore à la résolution, 603.4). */ "onBattlefield" | /** The Soul Stone : « ∞ — … » (702.186b) : la source est exploitée (701.64). */ "harnessed" | "blocked" | "blocking" | "blockedThisTurn" | "didBlockThisTurn" | "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | /** Moonrager's Slash : « it's night » / « it's day » (702.145). */ "night" | "day" | /** Closing Statement : « during your end step ». */ "yourEndStep" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Dose of Dawnglow. */ "notYourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" | /** Clockwork Steed : « if this creature attacked or blocked this combat » (a été attaquante ou bloqueuse dans le combat en cours, même retirée du combat depuis, 506.4). */ "attackedOrBlockedThisCombat" | /** Kjeldoran Home Guard : « if this creature attacked this combat ». */ "attackedThisCombat" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number; /** Sab-Sunen : nombre total de marqueurs (`counter: "*"`) impair ou pair. */ parity?: "odd" | "even" }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */

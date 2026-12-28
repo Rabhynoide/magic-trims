@@ -52,6 +52,8 @@ export interface ActivationCost {
   fromGraveyard?: boolean;
   /** « Exile this card from your hand » (Elvish Spirit Guide) : la capacité s'active depuis la main. */
   fromHand?: boolean;
+  /** Prévision (702.57) : « Reveal this card from your hand » : la carte est révélée et reste en main. */
+  revealSelf?: boolean;
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
   /** Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (la carte est choisie à l'activation, `exile` de l'action). */
   exileToGraveyard?: boolean;
@@ -106,7 +108,7 @@ export interface ActivationCost {
    * « Tap four untapped creatures you control » (Nullmage Shepherd, Voice of the Woods) : engager d'autres permanents
    * dégagés du filtre, choisis à l'activation (le mal d'invocation n'empêche pas de les engager).
    */
-  tapOthers?: { count: number; filter: PermanentFilter; /** Halo Fountain : « Untap two tapped creatures you control » (le coût dégage au lieu d'engager). */ untap?: boolean; /** Aryel : « Tap X untapped Knights you control ». */ countX?: boolean };
+  tapOthers?: { count: number; filter: PermanentFilter; /** Halo Fountain : « Untap two tapped creatures you control » (le coût dégage au lieu d'engager). */ untap?: boolean; /** Aryel : « Tap X untapped Knights you control ». */ countX?: boolean; /** Kumena : « Tap another untapped Merfolk you control ». */ another?: boolean };
   /** « Discard X cards » (Gix) : autant de cartes de sa main que l'on veut ; X = leur nombre. */
   discardX?: boolean;
   /** Loyauté ajoutée (+1) ou retirée (−2) d'un planeswalker. */
@@ -309,6 +311,10 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.exileSelf = true;
       cost.fromHand = true;
     }
+    else if (/^reveal (?:this card|this creature|~) from your hand$/i.test(part)) {
+      cost.revealSelf = true;
+      cost.fromHand = true;
+    }
     // « Exile two legendary cards from your graveyard » (Kethis), « Exile another creature card from your graveyard » (Gallia), « Exile an instant or sorcery card … » (Postmortem Professor), « Exile seven other cards … » (Bone Dragon) : la source n'est jamais choisie.
     else if ((m = /^exile (x|any number of|one or more) (?:(creature|artifact|instant|sorcery|land|enchantment) )?cards from your graveyard$/i.exec(part))) {
       cost.exileFromGraveyard = { count: 0, filter: { types: m[2] ? [m[2].toLowerCase()] : [], whose: "you" }, countX: true, ...(/^one/i.test(m[1]!) ? { min1: true } : {}) };
@@ -406,6 +412,12 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (!filter) return null;
       cost.tapOthers = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: { ...filter, controller: "you", state: "untapped" } };
     }
+    // Kumena, Sure-Footed Infiltrator : « Tap another untapped Merfolk you control » (la source n'en fait pas partie).
+    else if ((m = /^tap (?:another|(two|three|four) other) untapped (.+?) you control$/i.exec(part))) {
+      const filter = parsePermanentFilterText(`${m[2]!} you control`);
+      if (!filter) return null;
+      cost.tapOthers = { count: m[1] ? NUMBER_WORDS[m[1].toLowerCase()]! : 1, another: true, filter: { ...filter, controller: "you", state: "untapped" } };
+    }
     // Halo Fountain : « Untap a tapped creature you control », « Untap fifteen tapped creatures you control ».
     else if ((m = /^untap (an?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\d+) tapped (.+?) you control$/i.exec(part))) {
       const filter = parsePermanentFilterText(`${m[2]!} you control`);
@@ -483,7 +495,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
     if (another) {
       const filter = parsePermanentFilterText(another[1]!);
       if (!filter || out.tapOthers) return null;
-      out.tapOthers = { count: 1, filter: { ...filter, controller: "you", state: "untapped" } };
+      out.tapOthers = { count: 1, another: true, filter: { ...filter, controller: "you", state: "untapped" } };
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
@@ -542,6 +554,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   if (boast) {
     const inner = parseActivatedLine(boast[1]!, false);
     return inner ? { ...inner, text: line, boast: true, oncePerTurn: true } : null;
+  }
+  // Prévision (702.57a) : « Forecast — cost, Reveal this card from your hand: effect » : pendant son entretien, une fois par tour, depuis la main.
+  const prevision = /^Forecast\s*(?:—|-)\s*(.+)$/i.exec(line);
+  if (prevision) {
+    const inner = parseActivatedLine(prevision[1]!, false);
+    return inner?.cost.revealSelf ? { ...inner, text: line, oncePerTurn: true, ownTurn: true, onlyUpkeep: true } : null;
   }
   const powerUp = /^Power-up\s*(?:—|-)\s*(.+)$/i.exec(line);
   if (powerUp) {

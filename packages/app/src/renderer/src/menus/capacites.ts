@@ -127,7 +127,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       if (ability.cost.tapOthers) {
         const { filter, countX } = ability.cost.tapOthers;
         const count = countX ? x ?? 0 : ability.cost.tapOthers.count;
-        const chosen = await ui.chooseCards(name, id, { label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à ${ability.cost.tapOthers.untap ? "dégager" : "engager"}`, permanent: filter, choice: true, allowSource: !ability.cost.tap }, count, count);
+        const chosen = await ui.chooseCards(name, id, { label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à ${ability.cost.tapOthers.untap ? "dégager" : "engager"}`, permanent: filter, choice: true, allowSource: !ability.cost.tap && !ability.cost.tapOthers.another }, count, count);
         if (!chosen) return;
         tap = chosen;
       }

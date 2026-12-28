@@ -21,7 +21,7 @@ import { cardName, log, names, plural } from "./reducer-divers.js";
 import { COMBAT_STEPS, erreurCibleParJoueur, payLifeCost, requiredTargets, sacrificeCost, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
-import { emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
+import { addRevealed, announceReveal, emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
 import { V } from "./reducer-variables.js";
 import { askReplacementChoice } from "./replacement.js";
 import { payMana } from "./reducer-pile.js";
@@ -287,6 +287,7 @@ export function activateAbility(
     for (const c of tapped) {
       if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut ${untapCost ? "dégager" : "engager"} des ${label} ${untapCost ? "engagé(e)s" : "dégagé(e)s"} que tu contrôles.`);
       if (untapCost ? !c.tapped : c.tapped) throw new ActionError(untapCost ? `${cardName(g, c)} n'est pas engagé.` : `${cardName(g, c)} est déjà engagé.`);
+      if (cost.tapOthers.another && c.instanceId === card.instanceId) throw new ActionError(`Choisis un autre permanent que ${name}.`);
       if (cost.tap && c.instanceId === card.instanceId) throw new ActionError(`${name} s'engage déjà pour ce coût : choisis d'autres permanents.`);
     }
   }
@@ -611,6 +612,14 @@ export function activateAbility(
     const names = materials.map((c) => cardName(g, c));
     for (const c of materials) moveCardTo(g, c.instanceId, "exile", "top");
     costParts.push(`en exilant ${names.join(", ")} (fabrication)`);
+  }
+  if (cost.revealSelf) {
+    // 702.57b : la carte reste révélée dans la main jusqu'à la prochaine étape ou phase qui n'est pas un entretien (`cacherPrevisions`).
+    const montree = editCardOf(g, card);
+    montree.previsionCachee ??= [...montree.revealedTo];
+    addRevealed(g, montree, g.turnOrder);
+    announceReveal(g, actor.id, [card.instanceId]);
+    costParts.push("en la révélant de sa main");
   }
   if (cost.exileSelf) {
     const fromGraveyard = card.zone === "graveyard";

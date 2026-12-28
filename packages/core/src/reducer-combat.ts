@@ -421,6 +421,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
   // 120.4a : le surplus au-delà des blessures mortelles (contact mortel : 1 suffit, 702.2c), compte tenu des blessures déjà marquées.
   const struck = hit.card ? g.cards[hit.card] : undefined;
   const excess = struck && isCreature(g, struck) ? Math.max(0, hit.amount - (hasKeyword(g, source, "Deathtouch") ? Math.min(1, Math.max(0, creatureStats(g, struck).toughness - (struck.damage ?? 0))) : Math.max(0, creatureStats(g, struck).toughness - (struck.damage ?? 0)))) : 0;
+  if (source.aBlesse !== (source.moves ?? 0)) editCard(g, hit.source).aBlesse = source.moves ?? 0;
   emit(g, { type: "damageDealt", cardId: source.instanceId, controllerId: source.controllerId, amount: hit.amount, combat: true, ...(excess > 0 ? { excess } : {}), ...(hit.card ? { targetId: hit.card } : { playerId: hit.player! }), ...(!source.faceDown ? { was: { dataId: source.cardId, faceIndex: source.faceIndex } } : {}), ...attachmentsOf(g, source) });
   if (hit.card) {
     let target = editCard(g, hit.card);

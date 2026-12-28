@@ -12,7 +12,7 @@ describe("filtres de quantité (lot 1)", () => {
   it("attaquants ou bloqueurs autres que la source, attaquants non-Faerie", () => {
     expect(countOf("attacking creature other than ~")).toMatchObject({ q: { count: { filter: { attacking: true, others: true } } } });
     expect(countOf("blocking creature other than ~")).toMatchObject({ q: { count: { filter: { blocking: true, others: true } } } });
-    expect(countOf("attacking non-Faerie creature")).toMatchObject({ q: { count: { filter: { attacking: true, notSubtype: "Faerie" } } } });
+    expect(countOf("attacking non-Faerie creature")).toMatchObject({ perPermanent: { state: "attacking", notSubtype: "Faerie" } });
   });
   it("marqueurs sur « him » / « her »", () => {
     expect(countOf("+1/+1 counters on him")).toEqual({ q: { counters: "+1/+1" } });

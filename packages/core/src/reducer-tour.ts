@@ -186,8 +186,11 @@ export function advanceTurn(g: GameState, actor: PlayerState, request: PendingAd
       return;
     }
     const before = stepIndex(g.turn.step);
-    enterStep(g, followingStep(g));
+    const voulue = followingStep(g);
+    enterStep(g, voulue);
     moved = true;
+    // L'étape demandée a été sautée (500.11) : on s'arrête à celle qui a lieu à sa place.
+    if (wrapped && voulue === target && g.turn.step !== voulue) target = g.turn.step;
     if (stepIndex(g.turn.step) < before) wrapped = true;
     // Personne ne peut attaquer : le combat est sans objet, on va jusqu'à la seconde phase principale.
     if (g.turn.step === "declareAttackers" && noAttack(g) && request.type === "nextStep" && stepIndex(target) <= stepIndex("declareAttackers")) {

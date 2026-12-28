@@ -15,7 +15,7 @@ import { CANT_BE_BLOCKED, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { isCreatureSubtype } from "../statics-couts.js";
 import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
-import { RE_COUT_PUIS_COPIE } from "./outils.js";
+import { RE_COUT_PUIS_COPIE, RE_ENGAGER_OU_RENDRE } from "./outils.js";
 
 const COPIE_DE_JETON = /^create [^"]*\btokens? that(?:'s| are) (?:a )?cop(?:y|ies) of [^"]*$/i;
 const SUITE_DU_JETON = /^(?:(?:it|they|(?:that|the|those) tokens?) gains? haste\b[^.]*|(?:sacrifice|exile) (?:it|them|(?:that|the|those) tokens?) at (?:the beginning of the next end step|end of combat))\.?$/i;
@@ -170,6 +170,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   if ((m = /^you may (sacrifice .+)$/i.exec(s)) && /^if you do, /i.test(afterSac) && !/\b(?:that card|that creature|that permanent|it|its)\b/i.test(afterSac.replace(/\bwhere X is that creature's mana value\b/i, ""))) {
     const cost = resolutionCostOf(m[1]!);
     if (cost?.sacrifice && !cost.tapSelf && !cost.tapOthers && !cost.life && !cost.energy && !cost.discard && !cost.exileFromGraveyard && !cost.removeCounter) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
+  // Gravelgill Scoundrel, Raff : « You may tap another untapped creature you control. If you do, … » (la suite ne reprend pas l'objet du coût).
+  if ((m = RE_ENGAGER_OU_RENDRE.exec(`${s}. ${afterSac}`))) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost?.tapOthers) {
       result.effects.push({ type: "mayPayCost", cost });
       return true;
     }

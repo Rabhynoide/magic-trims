@@ -2,15 +2,16 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer, isArchenemy } from "./modes.js";
 import { emptyPool, type ManaOrigin, type ManaPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
-import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endCombatEffects, endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
-import { type GameState, type PlayerId } from "./types.js";
+import { type GameState, type PhaseSautable, type PlayerId } from "./types.js";
+import { NOM_PHASE, etapeSauteeParStatique, sauteMaintenant, sautsAuDebutDuTour } from "./sauts.js";
 import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDraw } from "./reducer-divers.js";
 import { activePlayers } from "./reducer-verification.js";
 import { askReplacementChoice } from "./replacement.js";
-import { PHASE_END_STEPS } from "./reducer-tour.js";
+import { PHASE_END_STEPS, followingStep } from "./reducer-tour.js";
 import { phaseIn, sacrificePermanent, untap, untapHeld } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
@@ -77,6 +78,7 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   }
   g.turn.number += 1;
   g.turn.activePlayerId = playerId;
+  sautsAuDebutDuTour(g, activePlayers(g).map((p) => p.id));
   // Gideon Jura : « during target opponent's next turn » : ce tour-ci est le sien ; une obligation d'un tour passé prend fin.
   if (g.forcedAttacks) {
     g.forcedAttacks = g.forcedAttacks.filter((f) => f.turn === undefined || f.turn === g.turn.number);
@@ -123,8 +125,28 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
 }
 
 
+/** L'étape ou la phase n'a pas lieu (500.11) : le tour reprend à celle qui la suit. */
+function sauteEtape(g: GameState, quoi: PhaseSautable): void {
+  log(g, null, `${names(activePlayers(g))} ${activePlayers(g).length > 1 ? "passent leur" : "passe son"} ${NOM_PHASE[quoi]}.`.replace("passe son phase", "passe sa phase"));
+  g.turn.step = quoi === "combat" ? "endCombat" : quoi;
+  if (quoi === "combat") delete g.turn.attackOnly;
+  enterStep(g, followingStep(g));
+}
+
+
+/** 702.57b : une carte révélée par sa prévision est de nouveau cachée dès qu'une étape ou une phase autre qu'un entretien commence. */
+function cacherPrevisions(g: GameState): void {
+  for (const id of g.turnOrder.flatMap((p) => g.players[p]!.zones.hand)) {
+    if (!g.cards[id]!.previsionCachee) continue;
+    const card = editCard(g, id);
+    card.revealedTo = card.previsionCachee!;
+    delete card.previsionCachee;
+  }
+}
+
 /** Entre dans une étape et fait ses actions obligatoires (actions de tour). */
 export function enterStep(g: GameState, step: TurnStep): void {
+  if (step !== "upkeep") cacherPrevisions(g);
   // Phases supplémentaires (500.8) : on consomme celle qui commence, ou le retour à la suite normale du tour.
   if (PHASE_END_STEPS.includes(g.turn.step)) {
     const queue = g.turn.extraPhases ?? [];
@@ -151,13 +173,17 @@ export function enterStep(g: GameState, step: TurnStep): void {
       g.turn.extraUpkeeps = Math.max(0, (g.turn.extraUpkeeps ?? 0) - 1);
       log(g, null, "Étape d'entretien supplémentaire.");
     }
-    g.turn.upkeeps = (g.turn.upkeeps ?? 0) + 1;
+    if (!sauteMaintenant(g, activePlayers(g).map((p) => p.id), "upkeep")) g.turn.upkeeps = (g.turn.upkeeps ?? 0) + 1;
+    else return sauteEtape(g, "upkeep");
   }
+  // 500.11 : une étape ou phase sautée n'a pas lieu ; on passe à la suivante (phases supplémentaires comprises).
+  if (step === "draw" && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "draw")) return sauteEtape(g, "draw");
+  if (step === "beginCombat" && sauteMaintenant(g, activePlayers(g).map((p) => p.id), "combat")) return sauteEtape(g, "combat");
   if (step === "beginCombat") g.turn.combats = (g.turn.combats ?? 0) + 1;
   if (step === "endCombat" || step === "main2") delete g.turn.attackOnly;
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
-  if (step === "untap") phaseIn(g, activePlayers(g));
+  if (step === "untap") phaseIn(g, activePlayers(g).filter((p) => !((p.skipUntapSteps ?? 0) > 0 || etapeSauteeParStatique(g, p.id, "untap"))));
   // Jour et nuit (726.3a) : le joueur actif du tour précédent n'a lancé aucun sort → la nuit ; deux ou plus → le jour.
   // Une phase de début supplémentaire (Sphinx of the Second Sun) n'est pas le début d'un tour : ni jour / nuit, ni fin des effets « until your next turn ».
   const turnStart = step === "untap" && !g.turn.extraBeginning;
@@ -425,8 +451,9 @@ export function enterStep(g: GameState, step: TurnStep): void {
   switch (step) {
     case "untap":
       // Brine Elemental : « skips their next untap step » : rien ne se dégage pour ce joueur à cette étape (500.11).
-      for (const p of players.filter((x) => (x.skipUntapSteps ?? 0) > 0)) {
-        if (--p.skipUntapSteps! <= 0) delete p.skipUntapSteps;
+      // Stasis : « Players skip their untap steps » ; le saut unique attend alors la prochaine étape qui aurait lieu (614.10a).
+      for (const p of players.filter((x) => (x.skipUntapSteps ?? 0) > 0 || etapeSauteeParStatique(g, x.id, "untap"))) {
+        if (!etapeSauteeParStatique(g, p.id, "untap") && --p.skipUntapSteps! <= 0) delete p.skipUntapSteps;
         log(g, null, `${p.name} passe son étape de dégagement.`);
         players.splice(players.indexOf(p), 1);
       }
@@ -488,11 +515,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
       if (skipsFirstDraw(g)) {
         log(g, null, `${names(players)} ne ${players.length > 1 ? "piochent" : "pioche"} pas au premier tour.`);
       } else {
-        for (const p of players) {
-          // Solitary Confinement : « Skip your draw step ».
-          if (skipsDrawStep(g, p.id)) log(g, null, `${p.name} passe son étape de pioche.`);
-          else drawCards(g, p, 1);
-        }
+        for (const p of players) drawCards(g, p, 1);
       }
       break;
     case "cleanup":

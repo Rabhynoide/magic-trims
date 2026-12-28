@@ -122,6 +122,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
     const host = card.attachedTo ? g.cards[card.attachedTo] : undefined;
     if (!host || host.zone !== "battlefield" || !stateTypeLine(characteristicsBeforePT(g, host)).includes("Creature")) return false;
   }
+  if (filter.aussiSousType && !stateHasCreatureType(st, filter.aussiSousType)) return false;
   if (filter.anySubtype && !filter.anySubtype.some((t) => stateHasCreatureType(st, t))) return false;
   if ((filter.enchanted || filter.equipped) && !aUnAttache(g, card, filter.enchanted ? "Aura" : "Equipment")) return false;
   if (filter.token && !card.isToken) return false;

@@ -163,6 +163,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "destroyEvent": {
+      if (effect.target !== undefined) {
+        const t = targets[effect.target];
+        const ids = [...(t?.kind === "card" && legal[effect.target] ? [t.id] : []), ...(effect.andSelf ? [ability?.sourceId ?? source.instanceId] : [])];
+        (g.endOfCombatDestroy ??= []).push(...ids.filter((id) => g.cards[id]?.zone === "battlefield"));
+        break;
+      }
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (c && effect.ifAttacked && c.attackedTurn !== g.turn.number) {
         if (c.zone === "battlefield") log(g, null, `${cardName(g, c)} n'a pas attaqué ce tour : elle n'est pas détruite.`);

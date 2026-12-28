@@ -317,7 +317,7 @@ export interface ResolutionCost {
   energy?: number;
   sacrifice?: { filter: PermanentFilter; count: number; another?: boolean };
   /** « tap two untapped creatures you control » : d'autres permanents dégagés à engager. */
-  tapOthers?: { filter: PermanentFilter; count: number };
+  tapOthers?: { filter: PermanentFilter; count: number; another?: boolean };
   exileFromGraveyard?: { filter: GraveyardFilter; count: number };
   /** Ugin's Binding : « you may exile this card from your graveyard. When you do, … » : la source elle-même, depuis le cimetière. */
   exileSelfFromGraveyard?: boolean;

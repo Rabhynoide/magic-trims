@@ -23,7 +23,7 @@ import { type Amount, type ThisWay } from "./effects-types-quantites.js";
 export interface Unless {
   /** Dance of the Dead : « that player may pay {1}{B}. If the player does, untap that creature » : l'effet n'a lieu que si le payeur a payé (au lieu de « unless »). */
   ifPaid?: boolean;
-  payer: "event" | "you" | /** Kazuul : « unless that creature's controller pays » (le contrôleur de la créature de l'événement). */ "eventController" | /** Malevolent Hermit : « counter target spell unless its controller pays {3} » (le contrôleur de la cible). */ "targetController";
+  payer: "event" | "you" | /** Ogre Marauder : « unless defending player … » (le joueur attaqué par la source, 508.5). */ "defending" | /** Kazuul : « unless that creature's controller pays » (le contrôleur de la créature de l'événement). */ "eventController" | /** Malevolent Hermit : « counter target spell unless its controller pays {3} » (le contrôleur de la cible). */ "targetController";
   mana?: string;
   /** The Unagi of Kyoshi Island (701.67a) : « Ward—Waterbend {4} » : le générique de `mana` peut se payer en engageant ses artefacts et créatures. */
   waterbend?: boolean;

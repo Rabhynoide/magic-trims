@@ -45,6 +45,8 @@ import { lirePermanentsChoisis } from "./permanents-choisis.js";
 import { lireControle } from "./controle.js";
 import { lireEnPlus } from "./en-plus.js";
 import { lireCibleDuJoueur, lireTantQue } from "./tant-que.js";
+import { lireSauts } from "./sauts.js";
+import { lireImblocables } from "./imblocables.js";
 import { lireRestrictionsSuite } from "./restrictions-suite.js";
 import { lireTypeAuChoix, lireTypesCreature } from "./types-creature.js";
 import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
@@ -62,6 +64,7 @@ const lireCibleJoueur: Lecteur = lireCibleDuJoueur(() => LECTEURS.filter((l) => 
 const lireAuChoix: Lecteur = lireTypeAuChoix(autresLecteurs);
 
 export const LECTEURS: Lecteur[] = [
+  lireImblocables,
   lireAuChoix,
   lireKicker,
   lireManaDepense,
@@ -104,6 +107,7 @@ export const LECTEURS: Lecteur[] = [
   lireChoisis,
   lireCiblesEnNombre,
   lireRestrictionsSuite,
+  lireSauts,
   lirePlus,
   lireDurees,
   lirePrises,

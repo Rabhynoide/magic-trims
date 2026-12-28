@@ -64,6 +64,8 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / during your main phase$/i.exec(t))) f.mainPhase = true;
     else if ((m = / during their turn$/i.exec(t))) f.casterTurn = true;
     else if ((m = / that's one or more colors$/i.exec(t))) f.minCouleurs = 1;
+    // Mimics de Coucheciel (Riverfall Mimic) : « a spell that's both blue and red ».
+    else if ((m = / that's both (white|blue|black|red|green) and (white|blue|black|red|green)$/i.exec(t))) f.toutesCouleurs = [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!];
     else if ((m = / from (?:your|their) library$/i.exec(t))) f.zone = "library";
     else if ((m = / (?:with|that has) the same name as a card in (?:your|their) graveyard$/i.exec(t))) f.memeNomCimetiere = true;
     else if ((m = / with mana value less than (?:~|this creature)'s power$/i.exec(t))) f.moinsQueForce = true;
@@ -252,6 +254,7 @@ export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   if (f.legendary && !has("legendary")) return false;
   if (f.notLegendary && has("legendary")) return false;
   if (f.monocolored && spell.colors.length !== 1) return false;
+  if (f.toutesCouleurs && !f.toutesCouleurs.every((x) => spell.colors.includes(x))) return false;
   if (f.minCouleurs && spell.colors.length < f.minCouleurs) return false;
   if (f.maxManaValue !== undefined && spell.manaValue > f.maxManaValue) return false;
   if (f.historic && !has("artifact") && !has("legendary") && !has("saga")) return false;
