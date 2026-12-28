@@ -742,3 +742,34 @@ export function cinqJoueurs(): Scenario {
   }
   return { game: g, ids: {} };
 }
+
+/** « Venture into the dungeon » résolu, sans donjon en cours : le joueur choisit son donjon (701.49b). */
+export function choixDonjon(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", oracle("S'aventurer", "Sorcery", "{G}", "Venture into the dungeon.", { manaValue: 1, colors: ["G"] }));
+  g = mana(g, "p1", "G");
+  g = act(g, "p1", { type: "castSpell", cardId: sort });
+  while (!g.cards[sort]!.cardChoice) g = act(g, g.priority!.playerId, { type: "passPriority" });
+  return { game: g, ids: {} };
+}
+
+/** Miracle : la première carte piochée ce tour peut être révélée. */
+export function miracle(): Scenario {
+  let g = base(2);
+  const id = g.players.p1!.zones.library[0]!;
+  g.cardData[g.cards[id]!.cardId] = { ...oracle("Temporal Mastery", "Sorcery", "{5}{U}{U}", "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)", { manaValue: 7, colors: ["U"], keywords: ["Miracle"] }), id: g.cards[id]!.cardId };
+  g = endTurn(g, "p1");
+  g = endTurn(g, "p2");
+  g = act(g, "p1", { type: "nextStep", to: "draw" });
+  return { game: g, ids: {} };
+}
+
+/** Ponder résolu jusqu'au rangement des trois cartes du dessus (avec « Valider et mélanger »). */
+export function ponder(): Scenario {
+  let g = base(2);
+  const sort = enMain(g, "p1", oracle("Ponder", "Sorcery", "{U}", "Look at the top three cards of your library, then put them back in any order. You may shuffle.\nDraw a card.", { manaValue: 1, colors: ["U"] }));
+  g = mana(g, "p1", "U");
+  g = act(g, "p1", { type: "castSpell", cardId: sort });
+  while (!(g.cards[sort] as { scry?: unknown }).scry) g = act(g, g.priority!.playerId, { type: "passPriority" });
+  return { game: g, ids: {} };
+}

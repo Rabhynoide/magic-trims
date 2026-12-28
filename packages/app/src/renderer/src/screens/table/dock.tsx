@@ -162,6 +162,8 @@ export function Question(props: {
   calme?: boolean;
   testid?: string;
   pied?: Pied;
+  /** Réponses écrites dans le cadre : sous le texte, hors de la partie qui défile, donc toujours visibles (#1154). */
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   const { corps, pied: emplacement, actifs } = useSyncExternalStore(subscribe, snapshot);
@@ -187,6 +189,7 @@ export function Question(props: {
               <strong>{props.titre}</strong>
             </header>
             {props.children && <div className="dock-corps">{props.children}</div>}
+            {props.actions && <div className="dock-actions">{props.actions}</div>}
           </section>,
           corps,
         )}
