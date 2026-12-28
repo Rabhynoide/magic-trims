@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Campagne : nouvel écran du choix du deck de départ** : un volet illustré par deck, avec son style de jeu, ses cartes clés et la liste complète avant de choisir (PR 1176).
+- Écran de fin de partie refait : bandeau Victoire ou Défaite, joueurs avec blessures et élimination, carte de la partie, pièces et Elo en Campagne, « Voir la table » puis « Voir le bilan », et « Quitter » (PR 1176)
 - **Éditeur de deck refait façon Arena** : la recherche est au centre, le deck reste visible à droite avec le commandant illustré, une courbe de mana cliquable et le bouton Enregistrer ; en Campagne, les cartes non possédées sont grisées. Non vérifié à l'écran Windows. (PR 1175)
 - Table : dans les petites fenêtres, tes créatures sont plus grandes et la main est un peu plus basse ; les terrains ne passent plus à la ligne sans raison (PR 1174).
 - 146 cartes Commander de plus gérées par le moteur (27 198 au total) : effets « au début de l'étape de fin, si … », textes « si …, … ; sinon … » et cartes à bascule de Kamigawa, qui se retournent maintenant en jeu. Correctif : Noosegraf Mob, Fishing Pole et Dawn of a New Age ne donnent plus leur effet quand aucun marqueur n'a été retiré (PR 1173).
