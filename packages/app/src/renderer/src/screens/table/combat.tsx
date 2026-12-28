@@ -361,6 +361,13 @@ export function DamageSplitPanel(props: { view: GameView }) {
       view={view}
       carte={attackerCard}
       testid="repartition"
+      actions={
+        proposed.asUnblocked && (
+          <button className="dock-option" onClick={() => set({ blockers: Object.fromEntries(Object.keys(cur.blockers).map((b) => [b, 0])), defender: total })}>
+            Comme si elle n'était pas bloquée
+          </button>
+        )
+      }
       pied={{
         rang: RANG.choix,
         ok: { label: "Répartir", detail: `${total} sur ${attendu}`, disabled: total !== attendu, onClick: () => void act({ type: "assignCombatDamage", attackerId, blockers: cur.blockers, defender: cur.defender }) },
@@ -372,11 +379,6 @@ export function DamageSplitPanel(props: { view: GameView }) {
       </p>
       {Object.entries(cur.blockers).map(([b, n]) => ligne(b, name(b), n, (v) => set({ ...cur, blockers: { ...cur.blockers, [b]: v } })))}
       {trample && ligne("defense", "Cible attaquée", cur.defender, (v) => set({ ...cur, defender: v }))}
-      {proposed.asUnblocked && (
-        <button className="dock-option" onClick={() => set({ blockers: Object.fromEntries(Object.keys(cur.blockers).map((b) => [b, 0])), defender: total })}>
-          Comme si elle n'était pas bloquée
-        </button>
-      )}
     </Question>
   );
 }
