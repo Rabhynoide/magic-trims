@@ -57,12 +57,12 @@ test("créer un deck : commandant, recherche, quantités, réserve, catégories,
   await page.getByTestId("recherche-texte").fill("marwyn");
   await resultat(page, "Marwyn, the Nurturer").click();
   await expect(carteDeck(page, "Marwyn, the Nurturer")).toHaveAttribute("data-zone", "commander");
-  expect((await requetes()).at(-1)).toBe('name:"marwyn" is:commander legal:commander');
+  await expect.poll(async () => (await requetes()).at(-1)).toBe('name:"marwyn" is:commander legal:commander');
 
   // Puis les autres cartes, limitées à ses couleurs ; les cartes non gérées sont masquées, et on peut les montrer.
   await page.getByTestId("recherche-texte").fill("elves");
   await expect(resultat(page, "Llanowar Elves")).toBeVisible();
-  expect((await requetes()).at(-1)).toBe('name:"elves" id<=g legal:commander');
+  await expect.poll(async () => (await requetes()).at(-1)).toBe('name:"elves" id<=g legal:commander');
   await expect(resultat(page, "Carte étrange")).toHaveCount(0);
   await expect(page.getByTestId("recherche-etat")).toContainText("1 masquée");
   await page.getByTestId("recherche-gerees").uncheck();
