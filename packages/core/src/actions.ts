@@ -15,6 +15,10 @@ import type { AutoPassMode, CardInstanceId, PlayerId, PriorityStops, Zone } from
 export interface ManaSource {
   cardId: CardInstanceId;
   choice?: number;
+  /** Capacité de mana payante (Signet, terrain filtre, Prophetic Prism) : son rang ; elle se paie avec le mana déjà en réserve. */
+  ability?: number;
+  /** Avec `ability` : le mana qu'elle ajoute (les couleurs choisies). */
+  mana?: ManaType[];
 }
 
 export type GameAction =

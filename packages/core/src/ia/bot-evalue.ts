@@ -74,6 +74,9 @@ export function settle(g: GameState, max: number, inCombat: boolean, throughComb
 
 /** Les coups examinés à une décision : le coup du bot simple d'abord, puis les autres coups légaux (sur la partie déterminisée). */
 export function rootCandidates(g: GameState, world: GameState, botId: PlayerId, baseline: GameAction, max: number): GameAction[] {
+  // Main de départ (103.5) : la règle du bot simple. Sur un horizon de quelques tours, garder vaut presque toujours mieux que
+  // repartir, même sans terrain (#1087).
+  if (g.players[botId]?.handKept === false && !g.players[botId]!.mulliganBottom) return [baseline];
   const { actions } = legalActions(world, botId, { limit: max });
   if (actions.length <= 1) return [baseline];
   const key = (a: GameAction) => JSON.stringify(a);

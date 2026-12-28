@@ -20,6 +20,7 @@ export * from "./modes.js";
 export * from "./turn.js";
 export * from "./playable.js";
 export * from "./mana.js";
+export { convertisseursDe } from "./mana-convertisseurs.js";
 export * from "./combat.js";
 export * from "./counters.js";
 export * from "./effects.js";

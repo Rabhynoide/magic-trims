@@ -356,7 +356,6 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       grant = grantedAltCosts(g, actor.id, card, faceData?.typeLine ?? data.typeLine).find((o) => o.cost === (grantedAlt === "free" ? "free" : "lifeForMv"));
       if (!grant) throw new ActionError(grantedAlt === "free" ? "Aucun effet ne permet de lancer ce sort sans payer son coût de mana." : "Aucun effet ne permet de lancer ce sort en payant des points de vie.");
       editCardOf(g, grant.source).altGrantTurn = g.turn.number;
-      if (grant.cost === "free") log(g, actor.id, `${actor.name} lance ${cardName(g, card)} sans payer son coût de mana (${cardName(g, grant.source)}).`);
     }
     // Bolas's Citadel : PV égaux à la valeur de mana ; si Realmwalker permet aussi de la lancer, le joueur choisit (`topPayLife`).
     const topByLife = (!!topCast?.lifeForMv && (!topCast.mana || !!topPayLife) && !grant) || grant?.cost === "lifeForMv";
@@ -1103,6 +1102,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       x !== undefined ? `X = ${xValue}` : "",
       alternative ? (effects?.overload ? "surcharge" : effects?.cleave ? "pourfendre" : effects?.awaken ? "éveil" : "coût alternatif") : "",
       evokeCost ? "évocation" : "",
+      grant ? `coût alternatif : ${cardName(g, grant.source)}` : "",
       isAltKeyword(castAlt) ? `${ALT_KEYWORD_FR[castAlt]} ${altCost}${altGy ? ", depuis le cimetière" : ""}` : "",
       kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.squad ? `escouade${kickInfo.mana ? ` ${kickInfo.mana}` : ""} × ${kicks}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
       fromCommand ? "depuis la zone de commandement" : "",

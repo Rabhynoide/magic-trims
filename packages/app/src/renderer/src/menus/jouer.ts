@@ -2,7 +2,7 @@ import { de } from "../francais";
 import { type AltKeyword, type AltKeywordCost, type CardView, type GameView, type Target } from "@magic-trims/core";
 import { ALT_KEYWORD_FR, ALT_KEYWORDS, altKeywordCosts, altKeywordError, altKeywordFromGraveyard } from "@magic-trims/core";
 import { modesSelonCout, optionalCostOf, areTeammates, coutSupplementaireEnX, flashbackCompose, type AdditionalCost, printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, libelleRaccord, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, warpCost, warpFromGraveyard, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, libelleAltPart, altPartChoix, type AltPart, type GameAction, type ManaSource } from "@magic-trims/core";
-import { cardData, cardManaOptions, cardName } from "../cards";
+import { cardData, cardManaOptions, cardName, manaPickOptions } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
 import { act, CARD_TYPE_FR, chooseMaitriseEau, chooseSacrifice, extraCostLabel, extraCostSpec, giftLabel } from "./commun";
@@ -19,7 +19,7 @@ export async function chooseManaSources(view: GameView, title: string, action: G
   if (!plan || plan.sources.length === 0) return undefined;
   const sources = (view.players[view.viewerId]?.zones.battlefield ?? [])
     .filter((c) => !c.hidden && !c.tapped && c.instanceId && c.instanceId !== excludeId)
-    .map((c) => ({ cardId: c.instanceId!, name: cardName(view, c), options: cardManaOptions(view, c) }))
+    .map((c) => ({ cardId: c.instanceId!, name: cardName(view, c), options: manaPickOptions(view, c) }))
     .filter((s) => s.options.length > 0);
   const picked = await ui.chooseManaSources({ title, cost: plan.cost, sources, initial: plan.sources });
   if (picked === null) return null;

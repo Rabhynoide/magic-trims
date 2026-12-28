@@ -44,12 +44,19 @@ export interface ModesRequest {
   resolve: (modes: number[] | null) => void;
 }
 
+/** Une possibilité d'une source : le mana, et la capacité payante qui le donne (Signet : `cout` = « {1} »). */
+export interface ManaPickOption {
+  mana: ManaType[];
+  source: ManaSource;
+  cout?: string;
+}
+
 /** Choix des sources de mana pour payer un sort ou une capacité (règles 601.2g-h). */
 export interface ManaPick {
   title: string;
   /** Le coût affiché, tel que le moteur le paiera (sans les réductions qu'il applique lui-même). */
   cost: string;
-  sources: { cardId: string; name: string; options: ManaType[][] }[];
+  sources: { cardId: string; name: string; options: ManaPickOption[] }[];
   /** Proposition de paiement automatique, modifiable. */
   initial: ManaSource[];
   /** `null` : annulé ; `[]` : laisser le moteur choisir. */

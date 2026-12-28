@@ -20,9 +20,10 @@ import { dealDamage, opponentsOf } from "./reducer-degats.js";
 import { commanderColors } from "./reducer-sorts.js";
 import { priorityUnits } from "./reducer-instances.js";
 import { askReplacementChoice } from "./replacement.js";
+import { apportMaximal } from "./mana-convertisseurs.js";
 
 /** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
-function manaTapSick(g: GameState, card: CardInstance): boolean {
+export function manaTapSick(g: GameState, card: CardInstance): boolean {
   return !!card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId);
 }
 
@@ -140,9 +141,11 @@ export function findManaSource(
   spell?: CoutPaye,
   xCost = false,
   finish?: ManaFinish,
+  /** Sources déjà prises par un paiement simulé (`planAvecConvertisseurs`). */
+  prises?: ReadonlySet<CardInstanceId>,
 ): { card: CardInstance; choice: number } | null {
   // Lecture seule : une portée de couches pour toutes les sources de mana du joueur.
-  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost, finish));
+  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost, finish, prises));
 }
 
 /** Le reste du paiement en cours : la réserve utilisable et le coût, pour préférer une source qui le finit seule. */
@@ -162,6 +165,7 @@ function findManaSourceIn(
   spell: CoutPaye | undefined,
   xCost: boolean,
   finish: ManaFinish | undefined,
+  prises: ReadonlySet<CardInstanceId> | undefined,
 ): { card: CardInstance; choice: number } | null {
   let best: { card: CardInstance; choice: number; score: number } | null = null;
   // Une source qui finit seule le paiement, avec le moins de mana perdu (Vedalken Engineer pour un sort à {2}, plutôt
@@ -171,7 +175,7 @@ function findManaSourceIn(
   const verrous = activationsRestreintes(g);
   for (const id of actor.zones.battlefield) {
     const card = g.cards[id]!;
-    if (card.tapped || id === exclude || card.controllerId !== actor.id || manaTapSick(g, card)) continue;
+    if (card.tapped || id === exclude || prises?.has(id) || card.controllerId !== actor.id || manaTapSick(g, card)) continue;
     const muet = grantedTo(g, card).keywords;
     if (muet.includes(CANT_ACTIVATE) || muet.includes(DETAINED) || objetInterdit(muet, "activerEngager") || (verrous && activationRestriction(g, actor.id, card))) continue;
     const options = cardManaOptions(g, card);
@@ -201,6 +205,44 @@ function findManaSourceIn(
     });
   }
   return finishing ?? best;
+}
+
+
+/** Une possibilité de mana d'un permanent qu'on engage, telle que `tapForMana` la verse. */
+export interface SourceDirecte {
+  /** Rang dans `cardManaOptions`. */
+  choice: number;
+  mana: ManaType[];
+  /** Mana en plus connu d'avance (Mirari's Wake, Crypt Ghast, Bubbling Muck), jamais réservé. */
+  enPlus: ManaType[];
+  /** Le mana produit est réservé (106.6) ; il convient à ce coût. */
+  reserve: boolean;
+  life?: number;
+  /** Préférence du paiement automatique : un terrain d'abord. */
+  rang: number;
+}
+
+/** Ce que ce permanent peut verser pour ce coût en s'engageant (mêmes conditions que `findManaSource`). Le mana en plus au choix n'est pas compté. */
+export function manaDirect(g: GameState, actor: PlayerState, card: CardInstance, spell: CoutPaye | undefined, xCost: boolean): SourceDirecte[] {
+  if (card.tapped || card.controllerId !== actor.id || manaTapSick(g, card)) return [];
+  const options = cardManaDetailed(g, card);
+  if (options.length === 0) return [];
+  const muet = grantedTo(g, card).keywords;
+  if (muet.includes(CANT_ACTIVATE) || muet.includes(DETAINED) || objetInterdit(muet, "activerEngager") || (activationsRestreintes(g) && activationRestriction(g, actor.id, card))) return [];
+  const typeLine = faceTypeLine(g, card, card.faceIndex);
+  const effets = manaTapEffectsFor(g, actor.id, card, typeLine);
+  return options.flatMap((o, choice) => {
+    if (o.only && !restrictionFits(o.only, spell, xCost)) return [];
+    const actifs = effets.filter((e) => !e.produces || o.mana.includes(e.produces as ManaType));
+    const facteur = actifs.reduce((f, e) => (e.add.kind === "multiply" ? f * e.add.factor : f), 1);
+    const enPlus: ManaType[] = o.only ? [] : (g.manaBonuses ?? []).filter((b) => b.turn === g.turn.number && new RegExp(`\\b${b.subtype}\\b`).test(typeLine)).map((b) => b.mana);
+    for (const e of actifs) {
+      if (e.add.kind === "mana") enPlus.push(e.add.mana);
+      else if (e.add.kind === "choisie") enPlus.push(e.produces as ManaType);
+      else if (e.add.kind === "parSousType") enPlus.push(...Array<ManaType>(permanentsDuType(g, e.add.sousType)).fill(e.add.mana));
+    }
+    return [{ choice, mana: Array.from({ length: facteur }, () => o.mana).flat(), enPlus, reserve: !!o.only, ...(o.life ? { life: o.life } : {}), rang: /\bLand\b/.test(typeLine) ? 0 : 5 }];
+  });
 }
 
 
@@ -250,6 +292,9 @@ export function manaSurelyShort(
       most = Math.max(most, mana.length);
       for (const m of mana) colors.add(m);
     });
+    // Signets, terrains filtres (#1143) : le gain net de la capacité payante, dans ses couleurs.
+    const payant = apportMaximal(g, card);
+    for (const c of payant.couleurs) colors.add(c);
     if (colors.size === 0) continue;
     const typeLine = faceTypeLine(g, card, card.faceIndex);
     // Comme `tapForMana` : le mana produit multiplié (Mana Reflection), puis le mana en plus (Mana Flare, Crypt Ghast).
@@ -264,14 +309,15 @@ export function manaSurelyShort(
         else if (e.add.kind === "anyColor" || e.add.kind === "combinaison") for (const c of ["W", "U", "B", "R", "G"] as ManaType[]) colors.add(c);
       }
     }
-    let amount = most * factor + extra;
+    let amount = Math.max(most * factor, payant.net) + extra;
+    const parCouleur = Math.max(most * factor, payant.brut) + extra - amount;
     for (const b of g.manaBonuses ?? []) {
       if (b.turn !== g.turn.number || !new RegExp(`\\b${b.subtype}\\b`).test(typeLine)) continue;
       amount += 1;
       colors.add(b.mana);
     }
     all += amount;
-    for (const m of colors) avail[m] += amount;
+    for (const m of colors) avail[m] += amount + parCouleur;
   }
   // Draugr Necromancer : le mana de source neige paie n'importe quelle couleur : seul le total compte ici.
   return all < total || (!spell?.snowAnyColor && MANA_TYPES.some((m) => avail[m] < need[m]));

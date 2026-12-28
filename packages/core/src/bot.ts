@@ -8,7 +8,7 @@
  * encore) : il lance donc surtout des permanents.
  */
 import type { GameAction } from "./actions.js";
-import { blockLimit, canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { blockLimit, canAttack, canAttackFree, canBlockFree as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature, maxBlockersOf, minBlockersOf } from "./combat.js";
 import { fixerNombresDeCibles, isLegalTarget, placerCible, rangsFiables, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
@@ -693,6 +693,27 @@ function chooseBlocks(g: GameState, botId: PlayerId, worth?: (c: CardInstance) =
   /** Ce que lui infligent déjà les attaquants qu'elle bloque, et ce qu'il faut de force pour les tuer. */
   const loadOf = (blocker: CardInstance) => taken(blocker).map((x) => creatureStats(g, x)).reduce((n, x) => ({ power: n.power + Math.max(0, x.power), toughness: n.toughness + x.toughness }), { power: 0, toughness: 0 });
 
+  /**
+   * Le plus petit groupe légal contre un attaquant qui demande plusieurs bloqueurs (menace) : de préférence un groupe qui le tue, avec le
+   * moins de force engagée ; sinon les plus faibles. `null` s'il n'y a pas assez de bloqueurs.
+   */
+  const groupe = (attacker: CardInstance, garde: (b: CardInstance) => boolean = () => true): CardInstance[] | null => {
+    const n = minBlockersOf(g, attacker);
+    const force = (b: CardInstance) => Math.max(0, creatureStats(g, b).power);
+    const libres = available.filter((b) => canBlock(b, attacker) && garde(b)).sort((x, y) => force(x) - force(y));
+    if (libres.length < n || maxBlockersOf(g, attacker) < n) return null;
+    const faibles = libres.slice(0, n);
+    if (hasKeyword(g, attacker, "Indestructible")) return faibles;
+    const vise = creatureStats(g, attacker).toughness;
+    const total = (bs: CardInstance[]) => bs.reduce((s, b) => s + force(b), 0);
+    // On remplace les plus faibles par de plus forts, un à un, jusqu'à tuer l'attaquant.
+    for (let fin = n; fin <= libres.length; fin++) {
+      const pris = libres.slice(fin - n, fin);
+      if (total(pris) >= vise) return pris;
+    }
+    return faibles;
+  };
+
   // Exigences de blocage (509.1c : Tangle Angler, Lure…) : on respecte le maximum, et ces créatures ne bloquent rien d'autre.
   const required = requiredBlocks(g, botId);
   for (const { cardId, attackerId } of required.blocks) {
@@ -705,7 +726,16 @@ function chooseBlocks(g: GameState, botId: PlayerId, worth?: (c: CardInstance) =
   }
   let incoming = attackers.reduce((n, a) => n + Math.max(0, creatureStats(g, a).power), 0);
   for (const attacker of attackers) {
-    if (hasKeyword(g, attacker, "Menace") || blocks.some((b) => b.attackerId === attacker.instanceId)) continue;
+    if (blocks.some((b) => b.attackerId === attacker.instanceId)) continue;
+    // Menace (702.111b) : à plusieurs, seulement si aucun bloqueur ne peut mourir ; le reste se décide face à des blessures mortelles.
+    if (minBlockersOf(g, attacker) > 1) {
+      const surs = hasKeyword(g, attacker, "Deathtouch") ? null : groupe(attacker, (b) => creatureStats(g, b).toughness > creatureStats(g, attacker).power + loadOf(b).power);
+      if (surs) {
+        for (const b of surs) take(b, attacker);
+        if (!hasKeyword(g, attacker, "Trample")) incoming -= Math.max(0, creatureStats(g, attacker).power);
+      }
+      continue;
+    }
     const a = creatureStats(g, attacker);
     const good =
       available.find((b) => {
@@ -727,7 +757,14 @@ function chooseBlocks(g: GameState, botId: PlayerId, worth?: (c: CardInstance) =
   // Blessures mortelles : on bloque coûte que coûte, en commençant par les plus gros attaquants.
   for (const attacker of attackers) {
     if (incoming < me.life) break;
-    if (blocks.some((b) => b.attackerId === attacker.instanceId) || hasKeyword(g, attacker, "Menace")) continue;
+    if (blocks.some((b) => b.attackerId === attacker.instanceId)) continue;
+    if (minBlockersOf(g, attacker) > 1) {
+      const ensemble = groupe(attacker);
+      if (!ensemble) continue;
+      for (const b of ensemble) take(b, attacker);
+      if (!hasKeyword(g, attacker, "Trample")) incoming -= Math.max(0, creatureStats(g, attacker).power);
+      continue;
+    }
     const chump = [...available]
       .filter((b) => canBlock(b, attacker))
       .sort((x, y) => creatureStats(g, x).power - creatureStats(g, y).power)[0];
