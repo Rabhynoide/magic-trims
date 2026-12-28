@@ -368,29 +368,30 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   expect(coupesTouche1).toEqual([]);
 });
 
-test("bibliothèque, commandement, cimetière et exil : 2 colonnes au format d'une carte (63 × 88)", async () => {
+test("ses zones en 2 × 2 au format carte ; celles des adversaires en puces dans leur bandeau", async () => {
   appli = await lancer(eveil());
-  for (const zone of await appli.page.locator(".player-body").all()) {
-    const cases = zone.locator(".side-zones > *");
-    await expect(cases).toHaveCount(4);
-    const [bib, cmd, cim, exil] = await Promise.all([0, 1, 2, 3].map(async (i) => (await cases.nth(i).boundingBox())!));
-    for (const b of [bib!, cmd!, cim!, exil!]) expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
-    // Colonne 1 : Bibliothèque, Cimetière, Exil ; colonne 2 : Commandement, centré sur la colonne.
-    expect(Math.abs(cim!.x - bib!.x)).toBeLessThan(1);
-    expect(Math.abs(exil!.x - bib!.x)).toBeLessThan(1);
-    expect(cim!.y).toBeGreaterThan(bib!.y);
-    expect(exil!.y).toBeGreaterThan(cim!.y);
-    expect(cmd!.x).toBeGreaterThan(bib!.x);
-    expect(Math.abs(cmd!.y + cmd!.height / 2 - (bib!.y + (exil!.y + exil!.height - bib!.y) / 2))).toBeLessThan(2);
-    // Le tableau est centré verticalement dans la zone du joueur.
-    const zc = (await zone.boundingBox())!;
-    expect(Math.abs(bib!.y - zc.y - (zc.y + zc.height - (exil!.y + exil!.height)))).toBeLessThan(3);
-    // La grille tient dans la zone du joueur, sans être coupée.
-    const z = (await zone.boundingBox())!;
-    expect(exil!.y + exil!.height).toBeLessThanOrEqual(z.y + z.height + 1);
-  }
-  await expect(appli.page.locator('.command-zone [data-testid="carte"]')).toHaveCount(2);
-  await appli.page.screenshot({ path: "e2e-captures/piles-format-carte.png" });
+  const moi = appli.page.locator(".player-area.mine");
+  const cases = moi.locator(".side-zones > *");
+  await expect(cases).toHaveCount(4);
+  const [bib, cmd, cim, exil] = await Promise.all([0, 1, 2, 3].map(async (i) => (await cases.nth(i).boundingBox())!));
+  for (const b of [bib!, cmd!, cim!, exil!]) expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
+  // Bibliothèque | Commandement, puis Cimetière | Exil.
+  expect(Math.abs(cim!.x - bib!.x)).toBeLessThan(1);
+  expect(Math.abs(exil!.x - cmd!.x)).toBeLessThan(1);
+  expect(Math.abs(cmd!.y - bib!.y)).toBeLessThan(1);
+  expect(cim!.y).toBeGreaterThan(bib!.y);
+  // La colonne (zones, portrait, nom) tient dans la zone du joueur.
+  const zone = (await moi.boundingBox())!;
+  const bandeau = (await moi.locator(".bandeau").boundingBox())!;
+  expect(bandeau.y + bandeau.height).toBeLessThanOrEqual(zone.y + zone.height + 1);
+  await expect(moi.locator('.command-zone [data-testid="carte"]')).toHaveCount(1);
+  // Adversaire : pas de cases, des puces cliquables.
+  const adversaire = appli.page.locator(".player-area.compact");
+  await expect(adversaire.locator(".side-zones")).toHaveCount(0);
+  await expect(adversaire.locator(".puce-command")).toBeVisible();
+  await adversaire.locator(".puce-command").click();
+  await expect(appli.page.locator('.modal [data-testid="carte"]')).toHaveCount(1);
+  await appli.page.screenshot({ path: "e2e-captures/bandeaux.png" });
 });
 
 test("cartes du champ de bataille : leur taille suit le remplissage", async () => {
@@ -1031,7 +1032,7 @@ test("table à cinq dans une petite fenêtre : les quatre adversaires sur une ra
       }),
     )
     .toBeGreaterThanOrEqual(8);
-  expect((await zones.first().locator(".pile").first().boundingBox())!.height).toBeGreaterThan(40);
+  await expect(zones.first().locator(".puce-library")).toBeInViewport();
   await page.screenshot({ path: "e2e-captures/table-a-cinq.png" });
 });
 

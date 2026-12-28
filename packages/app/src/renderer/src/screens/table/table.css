@@ -1,0 +1,289 @@
+/* Table de jeu (maquette « avec portrait ») : bandeaux des joueurs. Couleurs : or = son tour, rouge = attaqué. */
+.table {
+  --or: #f0c05a;
+  --rouge: #ee5a52;
+  --encre: #0a1215;
+  --creme: #f3efe6;
+}
+.table .player-area {
+  container: joueur / inline-size;
+  border-radius: 10px;
+}
+.table .player-area.active {
+  border-color: var(--or);
+  box-shadow: inset 0 0 0 1px var(--or);
+}
+.table .player-area.attaque {
+  border-color: var(--rouge);
+  box-shadow: inset 0 0 0 1px var(--rouge);
+}
+.bandeau {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: none;
+  padding-bottom: 8px;
+}
+.bandeau.ciblable {
+  cursor: pointer;
+}
+.bandeau.ciblable .portrait {
+  box-shadow: 0 0 0 3px var(--accent-strong);
+}
+.portrait {
+  position: relative;
+  flex: none;
+  display: flex;
+  width: 108px;
+  height: 80px;
+  border-radius: 10px;
+  background: var(--encre);
+  box-shadow: 0 0 0 1px rgb(243 239 230 / 0.45);
+}
+.table .player-area.active .portrait {
+  box-shadow: 0 0 0 3px var(--or);
+}
+.table .player-area.attaque .portrait {
+  box-shadow: 0 0 0 3px var(--rouge);
+}
+/* Deux commandants (partenaires) : le portrait se partage en deux. */
+.portrait img {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 10px;
+}
+.portrait img + img {
+  border-radius: 0 10px 10px 0;
+}
+.portrait img:has(+ img) {
+  border-radius: 10px 0 0 10px;
+}
+.portrait-pv {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  translate: -50% 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  min-width: 46px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--encre);
+  box-shadow: 0 0 0 2px var(--creme);
+  color: var(--creme);
+  font: 600 26px/1.12 Grenze, Georgia, serif;
+  white-space: nowrap;
+}
+.portrait-pv small {
+  font: 700 11px "Alegreya Sans", sans-serif;
+  color: #c3cecf;
+}
+.bandeau-milieu {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bandeau-titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.player-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 22px/1.1 Grenze, Georgia, serif;
+}
+.etat {
+  padding: 0 9px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 21px;
+  white-space: nowrap;
+}
+.etat-tour {
+  background: var(--or);
+  color: #1d1503;
+}
+.etat-attaque {
+  background: var(--rouge);
+  color: #1d0403;
+}
+.bandeau-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(9 16 19 / 0.72);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+button.puce:hover {
+  background: #2c4149;
+}
+.puce small {
+  font-size: 10px;
+  color: var(--or);
+}
+.puce.playable {
+  box-shadow: 0 0 0 2px var(--or);
+}
+.commander-damage {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.cmd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding-right: 8px;
+  border-radius: 13px;
+  background: rgb(9 16 19 / 0.8);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cmd-chip img {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+/* Le visage suffit ; le nom reste lu par les lecteurs d'écran (et affiché sans illustration). */
+.cmd-chip img + .cmd-chip-nom {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cmd-chip:not(:has(img)) {
+  padding-left: 9px;
+}
+.cmd-chip.lethal {
+  background: #5a2420;
+}
+/* Place étroite (table à cinq, petite fenêtre) : portrait réduit, blessures sous le bandeau. */
+@container joueur (max-width: 440px) {
+  .bandeau {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .portrait {
+    width: 68px;
+    height: 56px;
+  }
+  .portrait-pv {
+    font-size: 20px;
+    min-width: 34px;
+  }
+  .portrait-pv small {
+    display: none;
+  }
+  /* Le nom à côté du portrait, les zones sur toute la largeur en dessous. */
+  .bandeau-milieu {
+    display: contents;
+  }
+  .bandeau-titre {
+    flex: 1 1 calc(100% - 78px);
+    min-width: 0;
+    align-self: center;
+  }
+  .bandeau-puces {
+    flex: 1 1 100%;
+  }
+  .player-name {
+    font-size: 18px;
+  }
+  .puce {
+    height: 24px;
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 14px;
+  }
+  .commander-damage {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Sa colonne : zones 2 × 2 puis portrait et nom, à gauche de son champ de bataille. */
+.colonne-moi {
+  flex: none;
+  width: clamp(150px, 26cqh, 204px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.colonne-moi .side-zones > .command-zone {
+  grid-row: 1;
+  align-self: start;
+}
+.colonne-moi .side-zones {
+  --pile-h: min(128px, calc((74cqh - 62px - (var(--rows) - 1) * 6px) / var(--rows)));
+  align-self: center;
+}
+.colonne-moi .bandeau {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding-bottom: 0;
+}
+.colonne-moi .portrait {
+  width: 100%;
+  height: clamp(56px, 26cqh, 160px);
+}
+.colonne-moi .portrait-pv {
+  font-size: clamp(22px, 9cqh, 44px);
+}
+/* Ses blessures de commandant : sur son portrait, sans prendre de hauteur. */
+.colonne-moi .commander-damage {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+/* Fenêtre basse : zones et portrait côte à côte, pour que les cases restent lisibles. */
+@container (max-height: 320px) {
+  .colonne-moi {
+    flex-direction: row;
+    width: auto;
+    align-items: center;
+  }
+  .colonne-moi .side-zones {
+    --pile-h: min(128px, calc((100cqh - (var(--rows) - 1) * 6px) / var(--rows)));
+  }
+  .colonne-moi .bandeau {
+    width: 130px;
+    gap: 10px;
+  }
+  .colonne-moi .portrait {
+    height: clamp(56px, 45cqh, 110px);
+  }
+}
