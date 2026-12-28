@@ -9,6 +9,7 @@ import { rangsDepuis, type Effect, type PermanentFilter, type SpellEffects, type
 import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
+import { bloquerLaBande } from "../reducer-combat.js";
 import { askReplacementChoice } from "../replacement.js";
 import { ATTACKS_EACH_COMBAT } from "../text.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
@@ -751,6 +752,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
             g.combat.blocked.push(combat.blocks);
             emit(g, { type: "blocked", cardId: combat.blocks });
           }
+          bloquerLaBande(g, instance.instanceId, combat.blocks);
           log(g, null, `${cardName(g, instance)} bloque ${cardName(g, g.cards[combat.blocks]!)}.`);
         }
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);

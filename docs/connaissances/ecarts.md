@@ -50,6 +50,7 @@ Cause commune : seuls certains coûts sont lus pour les mots-clés à coût. Lir
 - 702.72 Champion (lot mots-clés 1) : le champion et la carte exilée sont liés par `exiledWith` ; le bot ne choisit jamais d'exiler (il sacrifie le champion).
 - [x] Firebending X : lu (moteur 289, PR 1112).
 - 702.60 Ondulation (PR 1112) : les cartes révélées non lancées vont sous la bibliothèque au hasard ; attendu : dans l'ordre voulu par le joueur.
+- 702.22j regroupement (PR 1113) : un attaquant « comme s'il n'était pas bloqué » (Thorn Elemental) bloqué par une créature avec le regroupement reste réparti par son contrôleur ; attendu : le défenseur répartit entre les bloqueurs si ce choix n'est pas pris.
 - 702.38 amplification et 702.104 tribut (PR 1112) : un jeton créé en copie d'une telle créature arrive sans poser la question.
 - 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem) : le paiement ne sait pas imposer des couleurs différentes pour X.
 - 702.34 rétrospective donnée : l'appli ne propose qu'un des deux coûts quand ils sont identiques (même résultat).

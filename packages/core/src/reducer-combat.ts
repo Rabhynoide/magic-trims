@@ -3,7 +3,7 @@ import { noteDamageStat } from "./recap.js";
 import { isActivePlayer, lifeSharers, poisonSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
-import { blockedBy, blockersOf, colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { autresDeLaBande, blockedBy, blockersOf, colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -17,6 +17,7 @@ import { isReplacedDamage, noteDamagedPlayer, routeDamage } from "./reducer-dega
 import { addCounters, addPoison, avecPoseur } from "./reducer-marqueurs.js";
 import { lifeLocked, pairedPartner } from "./reducer-permanents.js";
 import { subtypesOf } from "./reducer-sorts.js";
+import { askReplacementChoice } from "./replacement.js";
 
 /** Les joueurs qui peuvent bloquer pour `playerId` (lui, ou son équipe en tours partagés). */
 export function defendingSide(g: GameState, playerId: PlayerId): PlayerId[] {
@@ -76,6 +77,77 @@ export function removeAttacker(combat: CombatState, id: CardInstanceId): void {
   if (combat.firstStrikers) combat.firstStrikers = combat.firstStrikers.filter((x) => x !== id);
   delete combat.attackers[id];
   delete combat.attackTargets?.[id];
+  // 702.22f : retirée du combat, elle quitte aussi sa bande.
+  if (combat.bands) combat.bands = combat.bands.map((b) => b.filter((x) => x !== id)).filter((b) => b.length > 1);
+}
+
+
+/**
+ * Bandes d'attaquants (702.22c-d) : pour chaque attaquant avec le regroupement, le joueur dit avec quels autres attaquants du même
+ * joueur, planeswalker ou de la même bataille il attaque en bande. Une bande a au plus une créature sans le regroupement.
+ */
+export function formerLesBandes(g: GameState, playerId: PlayerId, attackers: { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[]): void {
+  const combat = g.combat!;
+  const regroupe = (id: CardInstanceId) => hasKeyword(g, g.cards[id]!, "Banding");
+  const cible = new Map(attackers.map((a) => [a.cardId, a.permanent ?? a.defender]));
+  // Une créature qui a déjà refusé toute autre compagne n'est plus proposée.
+  const closes = new Set<CardInstanceId>();
+  for (const { cardId } of attackers) {
+    if (!regroupe(cardId) || closes.has(cardId)) continue;
+    const bande = [cardId];
+    for (;;) {
+      const libres = attackers.map((a) => a.cardId).filter((id) => !bande.includes(id) && !closes.has(id) && cible.get(id) === cible.get(cardId) && (regroupe(id) || bande.every(regroupe)));
+      if (libres.length === 0) break;
+      const nom = bande.map((id) => cardName(g, g.cards[id]!)).join(", ");
+      const choix = askReplacementChoice(playerId, bande.length > 1 ? `Bande (${nom}) : ajouter une autre créature ?` : `${nom} a le regroupement : attaquer en bande avec une autre créature ? (bloquer l'une bloque toute la bande)`, [
+        { id: "non", label: bande.length > 1 ? "Non, la bande est complète" : "Non, attaquer sans bande" },
+        ...libres.map((id) => ({ id, label: cardName(g, g.cards[id]!), cardId: id })),
+      ], "non");
+      if (choix === "non") break;
+      bande.push(choix);
+    }
+    for (const id of bande) closes.add(id);
+    if (bande.length < 2) continue;
+    (combat.bands ??= []).push(bande);
+    log(g, playerId, `${bande.map((id) => cardName(g, g.cards[id]!)).join(", ")} attaquent en bande.`);
+  }
+}
+
+
+/** 702.22h : chaque autre attaquant de la bande devient bloqué par ce même bloqueur (sans compter comme une déclaration, 509.3a). */
+export function bloquerLaBande(g: GameState, blockerId: CardInstanceId, attackerId: CardInstanceId): void {
+  const combat = g.combat!;
+  for (const id of autresDeLaBande(combat, attackerId)) {
+    const deja = blockedBy(combat, blockerId);
+    if (deja.includes(id) || combat.attackers[id] === undefined) continue;
+    combat.blockers[blockerId] = [...deja, id];
+    emit(g, { type: "blockedBy", cardId: id, blockerId });
+    if (combat.blocked.includes(id)) continue;
+    combat.blocked.push(id);
+    emit(g, { type: "blocked", cardId: id });
+  }
+}
+
+
+/**
+ * Le joueur qui répartit à la place du joueur habituel (702.22j-k) : le défenseur pour un attaquant bloqué par une créature avec le
+ * regroupement, le joueur actif pour un bloqueur qui bloque une telle créature. Sinon `undefined`.
+ */
+function repartiteurDeBande(g: GameState, id: CardInstanceId): PlayerId | undefined {
+  const regroupe = (x: CardInstanceId) => hasKeyword(g, g.cards[x]!, "Banding");
+  const defenseur = g.combat!.attackers[id];
+  if (defenseur !== undefined) return blockersOfAttacker(g, id).some(regroupe) ? defenseur : undefined;
+  return attackersBlockedBy(g, id).some(regroupe) ? g.turn.activePlayerId : undefined;
+}
+
+
+/** Proposition de l'adversaire de la créature (702.22j-k) : tout à une créature qui y survit, sinon tout à la moins chère. */
+function repartitionAdverse(g: GameState, id: CardInstanceId, cibles: CardInstanceId[]): { blockers: Record<CardInstanceId, number>; defender: number } {
+  const power = Math.max(0, combatDamagePower(g, g.cards[id]!));
+  const deathtouch = hasKeyword(g, g.cards[id]!, "Deathtouch");
+  const valeur = (x: CardInstanceId) => g.cardData[g.cards[x]!.cardId]?.manaValue ?? 0;
+  const choisie = cibles.find((x) => lethalDamage(g, g.cards[x]!, deathtouch) > power) ?? [...cibles].sort((a, b) => valeur(a) - valeur(b))[0];
+  return { blockers: Object.fromEntries(cibles.map((x) => [x, x === choisie ? power : 0])), defender: 0 };
 }
 
 
@@ -116,6 +188,8 @@ export function attackersBlockedBy(g: GameState, blockerId: CardInstanceId): Car
 
 /** Qui répartit les blessures de cette créature (510.1) : le joueur attaquant pour un attaquant, son contrôleur pour un bloqueur. */
 export function assignsDamageOf(g: GameState, id: CardInstanceId, playerId: PlayerId): boolean {
+  const autre = g.combat?.damageAssigners?.[id];
+  if (autre !== undefined) return autre === playerId || (isActivePlayer(g, autre) && isActivePlayer(g, playerId));
   return g.combat?.attackers[id] !== undefined ? isActivePlayer(g, playerId) : g.cards[id]?.controllerId === playerId;
 }
 
@@ -145,6 +219,7 @@ function lethalLeft(g: GameState, attackerId: CardInstanceId, blockerId: CardIns
 /** 510.1d : un bloqueur de plusieurs attaquants répartit ses blessures entre eux ; proposition : le létal à chacun, le reste au dernier. */
 function defaultBlockerSplit(g: GameState, blockerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
   const card = g.cards[blockerId]!;
+  if (repartiteurDeBande(g, blockerId) !== undefined) return repartitionAdverse(g, blockerId, attackersBlockedBy(g, blockerId));
   const deathtouch = hasKeyword(g, card, "Deathtouch");
   const split: Record<CardInstanceId, number> = {};
   let left = Math.max(0, combatDamagePower(g, card));
@@ -172,6 +247,7 @@ function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blocker
   const split: Record<CardInstanceId, number> = {};
   // Thorn Elemental, Zilortha : la proposition par défaut est « comme si elle n'était pas bloquée » (le joueur peut répartir autrement).
   if (mayAssignAsUnblocked(g, attacker)) return { blockers: Object.fromEntries(blockers.map((b) => [b, 0])), defender: power, asUnblocked: true };
+  if (repartiteurDeBande(g, attackerId) !== undefined) return repartitionAdverse(g, attackerId, blockers);
   let left = power;
   blockers.forEach((b, i) => {
     const last = i === blockers.length - 1;
@@ -201,6 +277,8 @@ export function damageSplitError(g: GameState, attackerId: CardInstanceId, split
   if (!attacks) return split.defender > 0 ? `${cardName(g, attacker)} bloque : ses blessures vont aux créatures qu'elle bloque.` : null;
   // Thorn Elemental, Zilortha : « as though it weren't blocked » : toutes les blessures au joueur ou permanent attaqué (510.1b), sans partage.
   if (split.defender > 0 && split.defender === power && entries.every(([, n]) => n === 0) && mayAssignAsUnblocked(g, attacker)) return null;
+  // 702.22j : le défenseur répartit entre les bloqueurs seulement, comme il veut (même contre le piétinement).
+  if (repartiteurDeBande(g, attackerId) !== undefined) return split.defender > 0 ? "Regroupement : toutes les blessures vont aux créatures qui bloquent." : null;
   if (split.defender > 0) {
     if (!hasKeyword(g, attacker, "Trample")) return `${cardName(g, attacker)} n'a pas le piétinement : tout va aux bloqueurs.`;
     const deathtouch = hasKeyword(g, attacker, "Deathtouch");
@@ -268,7 +346,7 @@ function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "
   const live = blockersOfAttacker(g, attackerId).length;
   // Thorn Elemental, Zilortha : le joueur choisit s'il assigne ses blessures comme si l'attaquant n'était pas bloqué (même sans bloqueur restant).
   if (mayAssignAsUnblocked(g, g.cards[attackerId]!) && (combat.attackTargets?.[attackerId] ? onBattlefield(g, combat.attackTargets[attackerId]!) : true)) return true;
-  return live > 1 || (live > 0 && hasKeyword(g, g.cards[attackerId]!, "Trample"));
+  return live > 1 || (live > 0 && repartiteurDeBande(g, attackerId) === undefined && hasKeyword(g, g.cards[attackerId]!, "Trample"));
 }
 
 
@@ -309,8 +387,14 @@ export function continueCombatDamage(g: GameState): void {
   if (needing.length === 0) needing = toAssign(Object.keys(combat.blockers).filter((b) => combat.attackers[b] === undefined));
   if (needing.length > 0) {
     combat.damagePending = needing;
-    for (const a of needing) (combat.damageSplit ??= {})[a] = proposedSplit(g, a);
-    log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
+    delete combat.damageAssigners;
+    for (const a of needing) {
+      (combat.damageSplit ??= {})[a] = proposedSplit(g, a);
+      // Un attaquant qui peut agir « comme s'il n'était pas bloqué » laisse ce choix à son contrôleur.
+      const autre = combat.attackers[a] !== undefined && mayAssignAsUnblocked(g, g.cards[a]!) ? undefined : repartiteurDeBande(g, a);
+      if (autre !== undefined) (combat.damageAssigners ??= {})[a] = autre;
+    }
+    log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[combat.damageAssigners?.[a] ?? g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
     return;
   }
   runDamagePass(g, pass);
@@ -318,6 +402,7 @@ export function continueCombatDamage(g: GameState): void {
   if (g.combat !== combat || !combat.damagePasses) return;
   delete combat.damageConfirmed;
   delete combat.damageSplit;
+  delete combat.damageAssigners;
   // 510.4 : les blessures normales attendent la seconde étape, après la priorité des joueurs.
   combat.damagePasses.shift();
   if (combat.damagePasses.length === 0) delete combat.damagePasses;
