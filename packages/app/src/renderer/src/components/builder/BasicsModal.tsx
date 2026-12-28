@@ -1,3 +1,4 @@
+import { texteErreur } from "../../erreurs";
 import { useState } from "react";
 import { BASIC_LANDS, basicCounts, basicsProposed, basicsToFill, splitBasics, type BuilderDeck, type CardData, type ManaColor } from "@magic-trims/core";
 import { session } from "../../session";
@@ -27,7 +28,7 @@ export function BasicsModal(props: { deck: BuilderDeck; onApply: (lands: { card:
       if (cards.some((c) => !c)) throw new Error("terrains introuvables");
       props.onApply(wanted.map((c, i) => ({ card: cards[i]!, quantity: counts[c] })));
     } catch (err) {
-      session.toast(`Terrains de base indisponibles : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Terrains de base indisponibles : ${texteErreur(err)}`);
       setBusy(false);
     }
   };

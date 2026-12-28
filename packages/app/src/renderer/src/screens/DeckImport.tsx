@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useState } from "react";
 import { Modal } from "../components/Modal";
 import { session } from "../session";
@@ -29,7 +30,7 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
       if (!name && r.name) setName(r.name);
       else if (!name && r.deck.commanders[0]) setName(r.deck.commanders.map((c) => c.name).join(" & "));
     } catch (err) {
-      session.toast(`Import impossible : ${err instanceof Error ? err.message : String(err)}`);
+      session.toast(`Import impossible : ${texteErreur(err)}`);
     } finally {
       setBusy(false);
     }

@@ -1,3 +1,4 @@
+import { texteErreur } from "../erreurs";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { canBeCommander, nomDansLigneDeDeck, type CardData } from "@magic-trims/core";
 import { cardText, dataImage, supportOf } from "../cards";
@@ -39,7 +40,7 @@ export function useEditions(codes: string[]): EtatEdition & { recharger(): void 
         for (const [c, m] of liste) for (const [n, d] of m) tout.set(`${c.toLowerCase()}/${n}`, d);
         setEtat({ cartes: tout, erreur: null });
       },
-      (err: unknown) => vivant && setEtat({ cartes: null, erreur: err instanceof Error ? err.message : "Cartes indisponibles pour l'instant." }),
+      (err: unknown) => vivant && setEtat({ cartes: null, erreur: texteErreur(err) }),
     );
     return () => {
       vivant = false;
