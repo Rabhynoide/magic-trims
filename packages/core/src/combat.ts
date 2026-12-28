@@ -290,6 +290,11 @@ export function hasUmbraArmor(g: GameState, card: CardInstance): boolean {
 }
 
 /** Le texte a-t-il une ligne de mots-clés qui cite ce mot-clé ? */
+/** Le texte de règles du permanent tel que les couches le laissent ; vide face cachée (708.2). */
+export function printedRulesText(g: GameState, card: CardInstance): string {
+  return card.faceDown ? "" : faceOf(g, card).oracleText;
+}
+
 function textHasKeyword(text: string, keyword: string): boolean {
   return text.split("\n").some((line) => {
     const clean = line.replace(/\([^)]*\)/g, "").trim();
