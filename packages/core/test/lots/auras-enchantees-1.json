@@ -1,0 +1,7952 @@
+{
+ "lot": "auras-enchantees-1",
+ "titre": "Auras « enchanted … », lot 1",
+ "moteur": 301,
+ "cartes": [
+  {
+   "carte": {
+    "id": "e4125304-fd68-4051-96d5-625ffa9b0d3c",
+    "oracleId": "0fd27f59-36ec-4235-8e1f-4a4a14972f4a",
+    "name": "Awaken the Ancient",
+    "manaCost": "{1}{R}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant Mountain\nEnchanted Mountain is a 7/7 red Giant creature with haste. It's still a land.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "m14",
+    "collectorNumber": "126",
+    "artist": "Jaime Jones",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "haste"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 7,
+        "toughness": 7
+       },
+       "setColors": [
+        "R"
+       ],
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Giant"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "51378e10-2f17-445b-97e9-5c373234ba52",
+    "oracleId": "6629e5f3-ac59-48f8-b09c-3b98f59b9922",
+    "name": "Awakened Awareness",
+    "manaCost": "{X}{U}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant artifact or creature\nWhen this Aura enters, put X +1/+1 counters on enchanted permanent.\nAs long as enchanted permanent is a creature, it has base power and toughness 1/1.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "47",
+    "artist": "Tran Nguyen",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, put X +1/+1 counters on enchanted permanent.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterEvent",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": "X"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 1,
+        "toughness": 1
+       },
+       "ifHost": {
+        "filtres": [
+         {
+          "filtres": [
+           {
+            "types": [
+             "creature"
+            ],
+            "whose": "all"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5e517aa4-d8ba-4a49-bf9f-172bf029fa52",
+    "oracleId": "77849657-c872-4d54-9149-a08bbe90f787",
+    "name": "Betrothed of Fire",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nSacrifice an untapped creature: Enchanted creature gets +2/+0 until end of turn.\nSacrifice enchanted creature: Creatures you control get +2/+0 until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "wth",
+    "collectorNumber": "89",
+    "artist": "Clint Langley",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice an untapped creature: Enchanted creature gets +2/+0 until end of turn.",
+       "costText": "Sacrifice an untapped creature",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "state": "untapped",
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpAttached",
+          "power": 2,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "Sacrifice enchanted creature: Creatures you control get +2/+0 until end of turn.",
+       "costText": "Sacrifice enchanted creature",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "objets": [
+          "hote"
+         ]
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [],
+          "power": 2,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "de0ba1cf-d913-4285-9d8b-38acf78cc45e",
+    "oracleId": "923b725a-e189-4b61-b01a-c5056f1328ba",
+    "name": "Blessing of Leeches",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature\nAt the beginning of your upkeep, you lose 1 life.\n{0}: Regenerate enchanted creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "bok",
+    "collectorNumber": "62",
+    "artist": "Rebecca Guay",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you lose 1 life.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{0}: Regenerate enchanted creature.",
+       "costText": "{0}",
+       "cost": {
+        "mana": "{0}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "2639e9b7-ed8c-48fd-a8b7-b99d8dad4bc0",
+    "oracleId": "d5bd7c0b-c412-47ed-afb8-1a9ba04be77c",
+    "name": "Bloodfire Infusion",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature you control\n{R}, Sacrifice enchanted creature: This Aura deals damage equal to the sacrificed creature's power to each creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "apc",
+    "collectorNumber": "57",
+    "artist": "Anthony S. Waters",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{R}, Sacrifice enchanted creature: This Aura deals damage equal to the sacrificed creature's power to each creature.",
+       "costText": "{R}, Sacrifice enchanted creature",
+       "cost": {
+        "mana": "{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "objets": [
+          "hote"
+         ]
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": {
+           "q": {
+            "sacrificed": "power"
+           }
+          },
+          "permanents": [
+           {
+            "types": [
+             "creature"
+            ],
+            "notTypes": []
+           }
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "0a707ab3-b9b5-422a-8b0f-e963d3ad6606",
+    "oracleId": "1bcc8ca6-5fd0-4fc9-8f0c-f81d8abf9249",
+    "name": "Calix, Guided by Fate",
+    "manaCost": "{1}{G}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Enchantment Creature — Human Druid",
+    "oracleText": "Constellation — Whenever Calix or another enchantment you control enters, put a +1/+1 counter on target creature.\nWhenever Calix or an enchanted creature you control deals combat damage to a player, you may create a token that's a copy of a nonlegendary enchantment you control. Do this only once each turn.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Constellation"
+    ],
+    "commanderLegality": "legal",
+    "set": "mat",
+    "collectorNumber": "26",
+    "artist": "PINDURSKI",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Constellation — Whenever Calix or another enchantment you control enters, put a +1/+1 counter on target creature.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": false,
+        "orSelf": true,
+        "types": [
+         "enchantment"
+        ],
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Calix or an enchanted creature you control deals combat damage to a player, you may create a token that's a copy of a nonlegendary enchantment you control. Do this only once each turn.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "enchanted": true
+        },
+        "orSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "jetonsCopies",
+          "de": {
+           "choix": {
+            "types": [
+             "enchantment"
+            ],
+            "notTypes": [
+             "legendary"
+            ],
+            "controller": "you"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "onceIfDone": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ee35f96c-6060-4456-897e-27b74c8c2137",
+    "oracleId": "c2fb8d4c-b973-42a0-9e9c-7abd5cc2c22e",
+    "name": "Call to the Kindred",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAt the beginning of your upkeep, you may look at the top five cards of your library. If you do, you may put a creature card that shares a creature type with enchanted creature from among them onto the battlefield, then you put the rest of those cards on the bottom of your library in any order.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dka",
+    "collectorNumber": "30",
+    "artist": "Jason A. Engle",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, you may look at the top five cards of your library. If you do, you may put a creature card that shares a creature type with enchanted creature from among them onto the battlefield, then you put the rest of those cards on the bottom of your library in any order.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "topLook",
+          "who": "you",
+          "count": 5,
+          "how": "look",
+          "may": true
+         },
+         {
+          "type": "topTake",
+          "filtre": [
+           {
+            "mots": [
+             "creature"
+            ],
+            "typeCreature": "event"
+           }
+          ],
+          "max": 1,
+          "may": true,
+          "to": "battlefield",
+          "ifTop": {
+           "pris": true
+          }
+         },
+         {
+          "type": "topRest",
+          "to": "bottom",
+          "ifTop": {
+           "pris": true
+          }
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "271c08b3-bb57-4626-8e2f-e09826018080",
+    "oracleId": "b893b554-9156-4d79-aca8-6e09c523760b",
+    "name": "Carapace",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +0/+2.\nSacrifice this Aura: Regenerate enchanted creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "155",
+    "artist": "Anson Maddocks",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this Aura: Regenerate enchanted creature.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "5c9f33c6-5294-4584-854d-c8c0f847aba8",
+    "oracleId": "fe9f2a67-b8af-48fd-83cd-d15168d2e64f",
+    "name": "Cho-Manno's Blessing",
+    "manaCost": "{W}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature\nAs this Aura enters, choose a color.\nEnchanted creature has protection from the chosen color. This effect doesn't remove this Aura.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "12",
+    "artist": "John Matson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "protection from the chosen color"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "keepsAttached": "self"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ded79afb-2a65-49e8-81c3-757e5d4c2203",
+    "oracleId": "4627691c-4ed4-4add-9cc3-2e019be2f9fd",
+    "name": "Consecrate Land",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land has indestructible and can't be enchanted by other Auras.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsb",
+    "collectorNumber": "4",
+    "artist": "Jeff A. Menges",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "indestructible",
+        "can't be enchanted by other auras"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c2384356-0a62-499a-8b28-085974331368",
+    "oracleId": "55e04860-f4f5-445b-81f2-b500fa9b456a",
+    "name": "Contaminated Ground",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a Swamp.\nWhenever enchanted land becomes tapped, its controller loses 2 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "gtc",
+    "collectorNumber": "59",
+    "artist": "Christine Choi",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever enchanted land becomes tapped, its controller loses 2 life.",
+       "condition": {
+        "on": "tapped",
+        "whose": "any",
+        "types": [],
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "event",
+          "amount": -2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [
+        "Swamp"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0ce7d93d-3998-4486-b277-e4f91f6e3feb",
+    "oracleId": "3902048e-b7bf-4676-be92-e590bc76c729",
+    "name": "Corrupted Zendikon",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a 3/3 black Ooze creature. It's still a land.\nWhen enchanted land dies, return that card to its owner's hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "55",
+    "artist": "John Avon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted land dies, return that card to its owner's hand.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 3,
+        "toughness": 3
+       },
+       "setColors": [
+        "B"
+       ],
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Ooze"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fbf140fa-a901-41a5-a10f-f97ccef72fcc",
+    "oracleId": "68a1a67e-9d40-47dd-b282-6c1b15465f62",
+    "name": "Crusher Zendikon",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a 4/2 red Beast creature with trample. It's still a land.\nWhen enchanted land dies, return that card to its owner's hand.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "78",
+    "artist": "Ryan Pancoast",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted land dies, return that card to its owner's hand.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "trample"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 4,
+        "toughness": 2
+       },
+       "setColors": [
+        "R"
+       ],
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Beast"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1774d0a8-1cd3-4582-ace0-1caff92af0e7",
+    "oracleId": "7194cf15-69fc-46f0-987a-2cea8b498f50",
+    "name": "Curse of Death's Hold",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura Curse",
+    "oracleText": "Enchant player\nCreatures enchanted player controls get -1/-1.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "isd",
+    "collectorNumber": "94",
+    "artist": "Clint Cearley",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [
+          "creature"
+         ],
+         "whose": "enchante"
+        }
+       ],
+       "keywords": [],
+       "power": -1,
+       "toughness": -1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2983c017-1697-4d45-ac58-3f3ccbaaefff",
+    "oracleId": "cc6f2b79-8fcd-4542-904b-943c7493b8ad",
+    "name": "Curse of the Nightly Hunt",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura Curse",
+    "oracleText": "Enchant player\nCreatures enchanted player controls attack each combat if able.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "cm2",
+    "collectorNumber": "90",
+    "artist": "Daarken",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "groupDuty",
+       "duty": "attacks each combat if able",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "whose": "enchante"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "066f185d-5f81-472a-8aff-2c11ba10d18c",
+    "oracleId": "127ce189-2758-4789-9e02-4aa71d013431",
+    "name": "Cut the Earthly Bond",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Instant — Arcane",
+    "oracleText": "Return target enchanted permanent to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "sok",
+    "collectorNumber": "32",
+    "artist": "Jeff Miracola",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent enchanté(e)",
+       "permanent": {
+        "types": [],
+        "notTypes": [],
+        "enchanted": true
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "bounce",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "abe9d9d7-bc4e-4367-b27c-e8d6e430467e",
+    "oracleId": "459d7385-11b9-4f81-a6c1-0a77d163a0e5",
+    "name": "Dagger of the Worthy",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +2/+0 and has afflict 1. (Whenever it becomes blocked, defending player loses 1 life.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "hou",
+    "collectorNumber": "160",
+    "artist": "Tommy Arnold",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Equip {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 2,
+       "toughness": 0,
+       "grantText": [
+        "Afflict 1"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "10d2cf44-cc20-4a37-81ae-930f8c6d0896",
+    "oracleId": "29f4c69a-ca59-4e9f-a808-87ba85b34f2f",
+    "name": "Dark Privilege",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+1.\nSacrifice a creature: Regenerate enchanted creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "56",
+    "artist": "Tom Kyffin",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice a creature: Regenerate enchanted creature.",
+       "costText": "Sacrifice a creature",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c467446b-0168-4c7d-9ab6-57ad8b664877",
+    "oracleId": "b46526af-6b88-42c4-b317-4b499f151ff0",
+    "name": "Detainment Spell",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature's activated abilities can't be activated.\n{1}{W}: Attach this Aura to target creature.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsp",
+    "collectorNumber": "12",
+    "artist": "Darrell Riche",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{W}: Attach this Aura to target creature.",
+       "costText": "{1}{W}",
+       "cost": {
+        "mana": "{1}{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "can't activate abilities"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "bdf280f4-74a1-4e6f-aec6-1852f04204e4",
+    "oracleId": "039e2e39-8f7f-43f2-8448-de35ef7b8dc1",
+    "name": "Disappear",
+    "manaCost": "{2}{U}{U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\n{U}: Return enchanted creature and this Aura to their owners' hands.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "uds",
+    "collectorNumber": "30",
+    "artist": "Edward P. Beard, Jr.",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}: Return enchanted creature and this Aura to their owners' hands.",
+       "costText": "{U}",
+       "cost": {
+        "mana": "{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "bounceAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "objets": [
+            "event",
+            "source"
+           ]
+          }
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "71a482cf-a1cd-47b5-a76a-08e03965c679",
+    "oracleId": "e04f46d9-43e7-45ef-b59c-1810f30bec72",
+    "name": "Dizzying Gaze",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature you control\n{R}: Enchanted creature deals 1 damage to target creature with flying.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "exo",
+    "collectorNumber": "81",
+    "artist": "Thomas M. Baxa",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{R}: Enchanted creature deals 1 damage to target creature with flying.",
+       "costText": "{R}",
+       "cost": {
+        "mana": "{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature avec vol",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "withKeyword": "flying"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 1,
+          "fromEvent": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c0010b89-afc4-4dee-bda3-2f34e552cba5",
+    "oracleId": "ca283839-864f-4252-8452-480e3ba29b20",
+    "name": "Domineer",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant artifact creature\nYou control enchanted artifact creature.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "33",
+    "artist": "Jon Foster",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "controlAttached"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2ca93438-a132-45ca-9fa8-364aeb519594",
+    "oracleId": "677b9c19-4886-4e06-88f8-9afa94e58aa8",
+    "name": "Dramatic Accusation",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nEnchanted creature doesn't untap during its controller's untap step.\n{U}{U}: Shuffle enchanted creature into its owner's library.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "53",
+    "artist": "Evyn Fong",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, tap enchanted creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "tapAttached"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{U}{U}: Shuffle enchanted creature into its owner's library.",
+       "costText": "{U}{U}",
+       "cost": {
+        "mana": "{U}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "shuffleEventCard"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "doesntUntap",
+       "attached": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "076d9f76-a247-4727-9e0f-a0289c51059e",
+    "oracleId": "d412150d-3c70-44cf-97cd-965c438e7303",
+    "name": "Due Diligence",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, target creature you control other than enchanted creature gets +2/+2 and gains vigilance until end of turn.\nEnchanted creature gets +2/+2 and has vigilance.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "14",
+    "artist": "Borja Pindado",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, target creature you control other than enchanted creature gets +2/+2 and gains vigilance until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "saufHote": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 2,
+          "toughness": 2,
+          "keywords": [
+           "vigilance"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "vigilance"
+       ],
+       "power": 2,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "319d252e-7c43-47d6-8873-f69b0e063256",
+    "oracleId": "91fbffd1-0886-45fa-bf3e-4c9864458431",
+    "name": "Earthlore",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land you control\nTap enchanted land: Target blocking creature gets +1/+2 until end of turn. Activate only if enchanted land is untapped.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "ice",
+    "collectorNumber": "231",
+    "artist": "Drew Tucker",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Tap enchanted land: Target blocking creature gets +1/+2 until end of turn. Activate only if enchanted land is untapped.",
+       "costText": "Tap enchanted land",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 1,
+         "filter": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "objets": [
+           "hote"
+          ],
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature bloqueur(se)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "blocking"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 1,
+          "toughness": 2,
+          "keywords": []
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "hote",
+        "filtre": {
+         "types": [],
+         "notTypes": [],
+         "state": "untapped"
+        }
+       }
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "45851394-b8f3-4713-8239-afcb387d47c5",
+    "oracleId": "97f9b82f-b3cf-44ff-9abc-2d92d7cbaa27",
+    "name": "Ellivere of the Wild Court",
+    "manaCost": "{2}{G}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Human Knight",
+    "oracleText": "Whenever Ellivere enters or attacks, create a Virtuous Role token attached to another target creature you control. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 for each enchantment you control.)\nWhenever an enchanted creature you control deals combat damage to a player, draw a card.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Role token"
+    ],
+    "commanderLegality": "legal",
+    "set": "woc",
+    "collectorNumber": "2",
+    "artist": "Dmitry Burmak",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Ellivere enters or attacks, create a Virtuous Role token attached to another target creature you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "roleToken",
+          "role": "Virtuous",
+          "host": {
+           "target": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Ellivere enters or attacks, create a Virtuous Role token attached to another target creature you control.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "roleToken",
+          "role": "Virtuous",
+          "host": {
+           "target": 0
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever an enchanted creature you control deals combat damage to a player, draw a card.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "you",
+         "enchanted": true
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "52b20ab7-2a35-479b-bdc4-88ecde5d496c",
+    "oracleId": "969b81d2-e95b-4a3f-9548-9394e3a6727e",
+    "name": "Elspeth's Talent",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant planeswalker\nEnchanted planeswalker has \"[+1]: Create three 1/1 white Soldier creature tokens.\"\nWhenever you activate a loyalty ability of enchanted planeswalker, creatures you control get +2/+2 and gain vigilance until end of turn.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "72",
+    "artist": "Jeremy Wilson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you activate a loyalty ability of enchanted planeswalker, creatures you control get +2/+2 and gain vigilance until end of turn.",
+       "condition": {
+        "on": "activated",
+        "whose": "you",
+        "loyalty": true,
+        "attachedHost": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [
+           "vigilance"
+          ],
+          "power": 2,
+          "toughness": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "+1: Create three 1/1 white Soldier creature tokens"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4dd00bc5-234c-4ded-b0b7-1181bc16cb28",
+    "oracleId": "3d8ac41c-0566-48b2-a744-39db2f72272c",
+    "name": "Evil Presence",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a Swamp.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "nph",
+    "collectorNumber": "60",
+    "artist": "Scott Chou",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [
+        "Swamp"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "186862e7-91ba-47e9-bc38-e8e20772d40c",
+    "oracleId": "c288f184-0beb-4cc9-9b0a-5f3c4b9e70d7",
+    "name": "Eye of Nidhogg",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature is a black Dragon with base power and toughness 4/2, has flying and deathtouch, and is goaded. (It attacks each combat if able and attacks a player other than you if able.)\nWhen Eye of Nidhogg is put into a graveyard from the battlefield, return it to its owner's hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Goad",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "44",
+    "artist": "Erion Makuo",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Eye of Nidhogg is put into a graveyard from the battlefield, return it to its owner's hand.",
+       "condition": {
+        "on": "leaves",
+        "to": [
+         "graveyard"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying",
+        "deathtouch",
+        "goaded"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "setColors": [
+        "B"
+       ],
+       "basePT": {
+        "power": 4,
+        "toughness": 2
+       },
+       "addTypes": [
+        "Dragon"
+       ],
+       "remplaceTypesCreature": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "20e93f86-9e20-4e08-9bf7-ae6ebebf6876",
+    "oracleId": "e69db5f0-beed-48e8-bc25-768b1e8be5ea",
+    "name": "Falcon's Wing Harness",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "When this Equipment enters, attach it to target creature you control.\nEquipped creature gets +1/+1 and has flying and ward {1}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)\nEquip {2}{U} ({2}{U}: Attach to target creature you control. Equip only as a sorcery.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "53",
+    "artist": "David Álvarez",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Equipment enters, attach it to target creature you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {2}{U}",
+       "costText": "{2}{U}",
+       "cost": {
+        "mana": "{2}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 1,
+       "toughness": 1,
+       "grantText": [
+        "Ward {1}"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "930ff9ec-6b97-445e-b274-7c8c5fe0c0fc",
+    "oracleId": "e5d896f0-78ed-4374-bca0-9b1a70cab86c",
+    "name": "Fatal Attraction",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, it deals 2 damage to enchanted creature.\nAt the beginning of your upkeep, this Aura deals 4 damage to enchanted creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "fut",
+    "collectorNumber": "98",
+    "artist": "Zoltan Boros & Gabor Szikszai",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, it deals 2 damage to enchanted creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damage",
+          "target": "eventCard",
+          "amount": 2
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "At the beginning of your upkeep, this Aura deals 4 damage to enchanted creature.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damage",
+          "target": "eventCard",
+          "amount": 4
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "de07e21e-c12a-47a6-ad2c-ef6fed343407",
+    "oracleId": "e86870b1-4028-4111-9717-7005f86afe85",
+    "name": "Feast of Dreams",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Destroy target enchanted creature or enchantment creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jou",
+    "collectorNumber": "69",
+    "artist": "Clint Cearley",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "anyOf": [
+         {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "enchanted": true
+         },
+         {
+          "types": [
+           "enchantment"
+          ],
+          "notTypes": [],
+          "alsoTypes": [
+           "creature"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "23fcd6a8-be83-4304-ae32-d3dfc855f596",
+    "oracleId": "3e2ae59a-40a1-46ca-8f24-3231ebd4e4eb",
+    "name": "Flickering Ward",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAs this Aura enters, choose a color.\nEnchanted creature has protection from the chosen color. This effect doesn't remove this Aura.\n{W}: Return this Aura to its owner's hand.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "109",
+    "artist": "Pauline Voss",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{W}: Return this Aura to its owner's hand.",
+       "costText": "{W}",
+       "cost": {
+        "mana": "{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf",
+          "anyZone": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "protection from the chosen color"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "keepsAttached": "self"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d54d5240-8afc-4c61-aaf6-a78d2b92e5c9",
+    "oracleId": "5017c07d-8ad5-4ee2-91d3-974811cdff75",
+    "name": "Fortitude",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nSacrifice a Forest: Regenerate enchanted creature.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "usg",
+    "collectorNumber": "253",
+    "artist": "Daren Bader",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura is put into a graveyard from the battlefield, return it to its owner's hand.",
+       "condition": {
+        "on": "leaves",
+        "to": [
+         "graveyard"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Sacrifice a Forest: Regenerate enchanted creature.",
+       "costText": "Sacrifice a Forest",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "land"
+         ],
+         "notTypes": [],
+         "subtype": "Forest",
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d6714440-0f84-4a72-9332-274216b36ed0",
+    "oracleId": "b44e3f2e-3185-40d5-b50c-d3a1e473120c",
+    "name": "Gaea's Embrace",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +3/+3 and has trample.\n{G}: Regenerate enchanted creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "vma",
+    "collectorNumber": "211",
+    "artist": "Paolo Parente",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}: Regenerate enchanted creature.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "trample"
+       ],
+       "power": 3,
+       "toughness": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f1b1848c-3160-45f5-91a0-74ab6d91c01b",
+    "oracleId": "b07d8095-c5e2-4bf8-b055-af97ce5df4a4",
+    "name": "Ghostly Wings",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+1 and has flying.\nDiscard a card: Return enchanted creature to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "soi",
+    "collectorNumber": "66",
+    "artist": "Josu Hernaiz",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Discard a card: Return enchanted creature to its owner's hand.",
+       "costText": "Discard a card",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardCards": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f6fab24d-0174-4248-8481-52194e05d6f9",
+    "oracleId": "276eccd6-4a76-46e8-b604-94472e618115",
+    "name": "Ghoulish Impetus",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+1, has deathtouch, and is goaded. (It attacks each combat if able and attacks a player other than you if able.)\nWhen enchanted creature dies, return this card to the battlefield at the beginning of the next end step.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Goad",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "214",
+    "artist": "Steve Ellis",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted creature dies, return this card to the battlefield at the beginning of the next end step.",
+       "condition": {
+        "on": "leaves",
+        "enchanted": true,
+        "to": [
+         "graveyard"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedObject",
+          "text": "Return it to the battlefield",
+          "step": "end",
+          "of": "self"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "deathtouch",
+        "goaded"
+       ],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8296ebf7-45ed-4b38-acf2-b48d9fb3e706",
+    "oracleId": "52826984-44cb-48dc-a737-bb02983ffea8",
+    "name": "Glamdring",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Legendary Artifact — Equipment",
+    "oracleText": "Equipped creature has first strike and gets +1/+0 for each instant and sorcery card in your graveyard.\nWhenever equipped creature deals combat damage to a player, you may cast an instant or sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.\nEquip {3}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "ltr",
+    "collectorNumber": "239",
+    "artist": "Andrea Piparo",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever equipped creature deals combat damage to a player, you may cast an instant or sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "hand",
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": "event"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {3}",
+       "costText": "{3}",
+       "cost": {
+        "mana": "{3}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "first strike"
+       ],
+       "power": 1,
+       "toughness": 0,
+       "perCount": {
+        "kind": "graveyard",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "whose": "you",
+        "anyOf": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c60fbc33-6198-4661-967e-cc94f2788e4a",
+    "oracleId": "2013df0b-9e8c-4dbf-87b2-0dec983266fa",
+    "name": "Glittering Frost",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Snow Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is snow.\nWhenever enchanted land is tapped for mana, its controller adds an additional one mana of any color.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "171",
+    "artist": "Lucas Graciano",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "addSupertypes": [
+        "Snow"
+       ]
+      },
+      {
+       "kind": "auraManaBonus",
+       "color": "any"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fbe072da-0524-492b-af3d-7c2600e915ab",
+    "oracleId": "6f54e7ea-bb87-4ce0-96b6-4fc82605ed2a",
+    "name": "Grave Servitude",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.\nEnchant creature\nEnchanted creature gets +3/-1 and is black.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "126",
+    "artist": "Adrian Smith",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfFlash",
+       "sacrificeOffTiming": true
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 3,
+       "toughness": -1,
+       "setColors": [
+        "B"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b51438f5-c4d4-434a-b7ea-dee0b60303e4",
+    "oracleId": "94fa21f1-826a-4d51-9ccd-d72e5cf13f3d",
+    "name": "Gremlin Infestation",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant artifact\nAt the beginning of your end step, this Aura deals 2 damage to enchanted artifact's controller.\nWhen enchanted artifact is put into a graveyard, create a 2/2 red Gremlin creature token.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "aer",
+    "collectorNumber": "83",
+    "artist": "Slawomir Maniak",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, this Aura deals 2 damage to enchanted artifact's controller.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "eventController"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When enchanted artifact is put into a graveyard, create a 2/2 red Gremlin creature token.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "R"
+           ],
+           "subtypes": [
+            "Gremlin"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dc4982f0-0ede-4846-82c8-bcf7ad63d099",
+    "oracleId": "cca3557c-c911-494e-95e7-cebec3442d63",
+    "name": "Grounded",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature loses flying.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "avr",
+    "collectorNumber": "181",
+    "artist": "Greg Staples",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "lose": [
+        "flying"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7448f2db-97f9-49fd-aa8c-bc337177dd77",
+    "oracleId": "44154004-e50e-45d1-bde0-ba6e3354067c",
+    "name": "Guardian Zendikon",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a 2/6 white Wall creature with defender. It's still a land.\nWhen enchanted land dies, return that card to its owner's hand.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "71",
+    "artist": "John Avon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted land dies, return that card to its owner's hand.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "defender"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 2,
+        "toughness": 6
+       },
+       "setColors": [
+        "W"
+       ],
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Wall"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "89c5c496-0a3e-40e1-84ac-8ad3a9d8352b",
+    "oracleId": "daff56a6-a5b6-4726-8fee-676b846e0c6b",
+    "name": "Guildscorn Ward",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature has protection from multicolored.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "gtc",
+    "collectorNumber": "15",
+    "artist": "Ryan Barger",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "protection from multicolored"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ca2765df-edff-4607-843c-8528d5d4fce9",
+    "oracleId": "810592fe-65f5-4c95-9d75-d6806e004903",
+    "name": "Hunter's Bow",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "When this Equipment enters, attach it to target creature you control. That creature deals damage equal to its power to up to one target creature you don't control.\nEquipped creature has reach and ward {2}.\nEquip {1}",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "acr",
+    "collectorNumber": "41",
+    "artist": "Miklós Ligeti",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Equipment enters, attach it to target creature you control. That creature deals damage equal to its power to up to one target creature you don't control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "label": "créature que tu ne contrôles pas",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         },
+         {
+          "type": "bite",
+          "a": 0,
+          "b": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "reach"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "Ward {2}"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d72bf6b4-ac70-4be0-86de-cb3c47244dbc",
+    "oracleId": "201a4455-1b6b-4e13-a0d5-4cf2116e1673",
+    "name": "In Bolas's Clutches",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Legendary Enchantment — Aura",
+    "oracleText": "Enchant permanent\nYou control enchanted permanent.\nEnchanted permanent is legendary.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dom",
+    "collectorNumber": "54",
+    "artist": "Zack Stella",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "controlAttached"
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "legendary": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "74654ccb-c81c-4677-8c3d-cc5857ef0732",
+    "oracleId": "2829ae08-9964-4679-80e8-46d5d33d10b9",
+    "name": "In Too Deep",
+    "manaCost": "{U}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)\nEnchant creature, planeswalker, or Clue\nEnchanted permanent is a colorless Clue artifact with \"{2}, Sacrifice this artifact: Draw a card\" and loses all other abilities. (It's no longer a creature or planeswalker.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant",
+     "Split second"
+    ],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "27",
+    "artist": "José Parodi",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "setColors": [],
+       "grantText": [
+        "{2}, Sacrifice ~: Draw a card."
+       ],
+       "remplaceTypes": [
+        "Artifact"
+       ],
+       "addTypes": [
+        "Clue"
+       ],
+       "loseAll": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bfdbef00-bc1b-4dd6-aef5-aeb5ce454344",
+    "oracleId": "c4c0a622-7325-4024-8b2e-6335f9a729e9",
+    "name": "Indebted Spirit",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Enchantment Creature — Spirit",
+    "oracleText": "Bestow {2}{W} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nAfterlife 1 (When this permanent is put into a graveyard from the battlefield, create a 1/1 white and black Spirit creature token with flying.)\nEnchanted creature gets +1/+1 and has afterlife 1.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Afterlife",
+     "Bestow"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "31",
+    "artist": "L.A. Draws",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, create a 1/1 white and black Spirit creature token with flying.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "W",
+            "B"
+           ],
+           "subtypes": [
+            "Spirit"
+           ],
+           "keywords": [
+            "Flying"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1,
+       "grantText": [
+        "Afterlife 1"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8275ecd7-f119-4cca-bef1-626a3272dd2c",
+    "oracleId": "bf71cca7-be71-4429-9cb6-1eb34ff847eb",
+    "name": "Jolrael's Favor",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature\n{1}{G}: Regenerate enchanted creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "pcy",
+    "collectorNumber": "116",
+    "artist": "Daren Bader",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{G}: Regenerate enchanted creature.",
+       "costText": "{1}{G}",
+       "cost": {
+        "mana": "{1}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "35bb73df-f488-468c-a9ad-72f52c8da3dc",
+    "oracleId": "170cc0c4-0fba-4751-8613-e934b0438364",
+    "name": "Keldon Mantle",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\n{B}: Regenerate enchanted creature.\n{R}: Enchanted creature gets +1/+0 until end of turn.\n{G}: Enchanted creature gains trample until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "65",
+    "artist": "Rebecca Guay",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{B}: Regenerate enchanted creature.",
+       "costText": "{B}",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{R}: Enchanted creature gets +1/+0 until end of turn.",
+       "costText": "{R}",
+       "cost": {
+        "mana": "{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpAttached",
+          "power": 1,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{G}: Enchanted creature gains trample until end of turn.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpAttached",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "trample"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "6d49d5e5-fca7-47ec-89f0-282641413245",
+    "oracleId": "21620bfc-8ef0-4e43-b675-d0bbad86e83d",
+    "name": "Kestia, the Cultivator",
+    "manaCost": "{1}{G}{W}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Enchantment Creature — Nymph",
+    "oracleText": "Bestow {3}{G}{W}{U} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nEnchanted creature gets +4/+4.\nWhenever an enchanted creature or enchantment creature you control attacks, draw a card.",
+    "colors": [
+     "G",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Bestow"
+    ],
+    "commanderLegality": "legal",
+    "set": "c18",
+    "collectorNumber": "42",
+    "artist": "Zezhou Chen",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever an enchanted creature or enchantment creature you control attacks, draw a card.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false,
+        "anyCreature": true,
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "anyOf": [
+          {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "enchanted": true
+          },
+          {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": [],
+           "alsoTypes": [
+            "creature"
+           ]
+          }
+         ],
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 4,
+       "toughness": 4
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "76b6c35a-bb92-4ad3-8f85-88b9bafc6266",
+    "oracleId": "9c54bd34-667d-415c-ad26-82e0eb0ff409",
+    "name": "Killian, Decisive Mentor",
+    "manaCost": "{1}{W}{B}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Warlock",
+    "oracleText": "Whenever an enchantment you control enters, tap up to one target creature and goad it. (Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)\nWhenever one or more creatures that are enchanted by an Aura you control attack, draw a card.",
+    "colors": [
+     "B",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "W"
+    ],
+    "keywords": [
+     "Goad"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "4",
+    "artist": "Billy Christian",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever an enchantment you control enters, tap up to one target creature and goad it.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "types": [
+         "enchantment"
+        ],
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "tap",
+          "target": 0
+         },
+         {
+          "type": "goad",
+          "targets": [
+           0
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever one or more creatures that are enchanted by an Aura you control attack, draw a card.",
+       "condition": {
+        "on": "attack",
+        "whose": "any",
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "enchanted": true,
+         "enchantedByYou": true
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d0acdf4d-6fdd-4430-9204-9c80dc8fb387",
+    "oracleId": "515fb257-ec07-4978-af16-47a10a22ba3c",
+    "name": "Kjeldoran Pride",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+2.\n{2}{U}: Attach this Aura to target creature other than enchanted creature.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "all",
+    "collectorNumber": "9a",
+    "artist": "Kaja Foglio",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{U}: Attach this Aura to target creature other than enchanted creature.",
+       "costText": "{2}{U}",
+       "cost": {
+        "mana": "{2}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "saufHote": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e50709de-e6ef-4dbc-af1e-290fed279f34",
+    "oracleId": "63bfb9ca-d9d5-4c17-be39-82eb115bc20c",
+    "name": "Lavaspur Boots",
+    "manaCost": "{1}",
+    "manaValue": 1,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +1/+0 and has haste and ward {1}. (Whenever it becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)\nEquip {1}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "243",
+    "artist": "Mila Pesic",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "haste"
+       ],
+       "power": 1,
+       "toughness": 0,
+       "grantText": [
+        "Ward {1}"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "050b4a82-a1d5-4dcc-9264-96005fdf53f5",
+    "oracleId": "cce17310-585d-4738-8d5b-bbad65008c37",
+    "name": "Lingering Mirage",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is an Island.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant",
+     "Cycling"
+    ],
+    "commanderLegality": "legal",
+    "set": "usg",
+    "collectorNumber": "84",
+    "artist": "Jerry Tiritilli",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Cycling {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "hand",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [
+        "Island"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5b36d12e-9a68-4d3d-92e8-9840cd5320bc",
+    "oracleId": "b256c311-e37d-4b3c-889c-85443e3d5e7e",
+    "name": "Lithoform Blight",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nWhen this Aura enters, draw a card.\nEnchanted land loses all land types and abilities and has \"{T}: Add {C}\" and \"{T}, Pay 1 life: Add one mana of any color.\"",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "109",
+    "artist": "Denis Nigmatullin",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [],
+       "loseAll": true,
+       "grantText": [
+        "{T}: Add {C}",
+        "{T}, Pay 1 life: Add one mana of any color"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "93a22646-0e36-491e-9b90-39fad60d64bf",
+    "oracleId": "ffa40f10-4efb-48d8-b16e-8a5711fcfad1",
+    "name": "Living Terrain",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a 5/6 green Treefolk creature that's still a land.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "8ed",
+    "collectorNumber": "260",
+    "artist": "Andrew Goldhawk",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 5,
+        "toughness": 6
+       },
+       "setColors": [
+        "G"
+       ],
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Treefolk"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d62047f2-a41f-44b5-a6bc-28e35fad093b",
+    "oracleId": "c8f8fbf0-4f51-4a5c-82f9-99917513df6d",
+    "name": "Lush Growth",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a Mountain, Forest, and Plains.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "ala",
+    "collectorNumber": "136",
+    "artist": "Jesper Ejsing",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [
+        "Mountain",
+        "Forest",
+        "Plains"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "787b1cc8-42b4-4d3e-9b8a-a252de297b1a",
+    "oracleId": "66d41377-626d-4ae6-ba86-17bf0c8b3362",
+    "name": "Nim Deathmantle",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +2/+2, has intimidate, and is a black Zombie. (A creature with intimidate can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhenever a nontoken creature is put into your graveyard from the battlefield, you may pay {4}. If you do, return that card to the battlefield and attach this Equipment to it.\nEquip {4}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "2x2",
+    "collectorNumber": "309",
+    "artist": "Karl Kopinski",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a nontoken creature is put into your graveyard from the battlefield, you may pay {4}. If you do, return that card to the battlefield and attach this Equipment to it.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": true,
+        "whose": "you",
+        "nontoken": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": true
+         },
+         {
+          "type": "attachEvent"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{4}"
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {4}",
+       "costText": "{4}",
+       "cost": {
+        "mana": "{4}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "intimidate"
+       ],
+       "power": 2,
+       "toughness": 2,
+       "setColors": [
+        "B"
+       ],
+       "addTypes": [
+        "Zombie"
+       ],
+       "remplaceTypesCreature": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "fd37ea0e-ff72-4522-aa5b-d46bff832a34",
+    "oracleId": "1b8c4cbe-b2fc-4d52-9382-1e03c40003be",
+    "name": "Nissa's Zendikon",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a 4/4 Elemental creature with reach and haste. It's still a land.\nWhen enchanted land dies, return that card to its owner's hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "197",
+    "artist": "Campbell White",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted land dies, return that card to its owner's hand.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "reach",
+        "haste"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 4,
+        "toughness": 4
+       },
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Elemental"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "866dcef0-8d3e-4126-963a-05598d8a9e79",
+    "oracleId": "ed347609-15f9-4d57-9523-63a33a9dccbc",
+    "name": "Nyx Herald",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Enchantment Creature — Centaur Shaman",
+    "oracleText": "At the beginning of combat on your turn, target enchanted creature or enchantment creature you control gets +1/+1 and gains trample until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "thb",
+    "collectorNumber": "189",
+    "artist": "Mark Zug",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of combat on your turn, target enchanted creature or enchantment creature you control gets +1/+1 and gains trample until end of turn.",
+       "condition": {
+        "on": "step",
+        "step": "beginCombat",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "anyOf": [
+            {
+             "types": [
+              "creature"
+             ],
+             "notTypes": [],
+             "enchanted": true
+            },
+            {
+             "types": [
+              "enchantment"
+             ],
+             "notTypes": [],
+             "alsoTypes": [
+              "creature"
+             ]
+            }
+           ],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 1,
+          "toughness": 1,
+          "keywords": [
+           "trample"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9efcf24c-ad57-4320-9b85-c838f5ed659b",
+    "oracleId": "6d2ce0ba-f2ff-4c2b-ba85-f6c011ebda6c",
+    "name": "Octopus Umbra",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature has base power and toughness 8/8 and has \"Whenever this creature attacks, you may tap target creature with power 8 or less.\"\nUmbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Umbra armor",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "c18",
+    "collectorNumber": "11",
+    "artist": "Howard Lyon",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 8,
+        "toughness": 8
+       },
+       "grantText": [
+        "Whenever ~ attacks, you may tap target creature with power 8 or less"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c0a57c65-5010-4472-b877-42daf2f15af2",
+    "oracleId": "f43584de-4f60-46e6-9e6b-e704bc3ecd59",
+    "name": "On Serra's Wings",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature is legendary, gets +1/+1, and has flying, vigilance, and lifelink.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "380",
+    "artist": "Johannes Voss",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying",
+        "vigilance",
+        "lifelink"
+       ],
+       "power": 1,
+       "toughness": 1,
+       "legendary": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "98b7070d-4b09-4390-aa21-1bc0aa2b629c",
+    "oracleId": "0ab43fc3-53ec-4686-873d-8dbeee2634f4",
+    "name": "One with the Stars",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature or enchantment\nEnchanted permanent is an enchantment and loses all other card types. (It still has its abilities, but it's no longer a creature.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "thb",
+    "collectorNumber": "59",
+    "artist": "Caio Monteiro",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "remplaceTypes": [
+        "Enchantment"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65404e7b-acce-4e5b-82b7-3d7ce9572eec",
+    "oracleId": "df059974-2cf4-471e-a1e6-17d053113062",
+    "name": "Oni Possession",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAt the beginning of your upkeep, sacrifice a creature.\nEnchanted creature gets +3/+3 and has trample.\nEnchanted creature is a Demon Spirit.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dvd",
+    "collectorNumber": "51",
+    "artist": "Aleksi Briclot",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, sacrifice a creature.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrifice",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "trample"
+       ],
+       "power": 3,
+       "toughness": 3
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "addTypes": [
+        "Demon",
+        "Spirit"
+       ],
+       "remplaceTypesCreature": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "43296ce8-f055-4778-a187-363a642001e4",
+    "oracleId": "4fc0f58c-5f7f-4a32-8f14-cae696672beb",
+    "name": "Parasitic Implant",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAt the beginning of your upkeep, enchanted creature's controller sacrifices it and you create a 1/1 colorless Phyrexian Myr artifact creature token.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "jmp",
+    "collectorNumber": "262",
+    "artist": "Jason Felix",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, enchanted creature's controller sacrifices it and you create a 1/1 colorless Phyrexian Myr artifact creature token.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeEvent",
+          "by": "controller"
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [],
+           "subtypes": [
+            "Phyrexian",
+            "Myr"
+           ],
+           "keywords": [],
+           "artifact": true
+          },
+          "tapped": false,
+          "who": "you"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c455d6d8-f116-46b5-9e6d-615b752b8455",
+    "oracleId": "70d39ca3-1bbd-47ec-8723-2abe35b6dc51",
+    "name": "Pentarch Ward",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nAs this Aura enters, choose a color.\nWhen this Aura enters, draw a card.\nEnchanted creature has protection from the chosen color. This effect doesn't remove this Aura.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "ima",
+    "collectorNumber": "27",
+    "artist": "Dany Orizio",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "protection from the chosen color"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "keepsAttached": "self"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a96e5a18-5958-426e-892f-5c68f44c1b41",
+    "oracleId": "9da74f0f-143d-4db2-81eb-c7873744a2d0",
+    "name": "Phantom Wings",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature has flying.\nSacrifice this Aura: Return enchanted creature to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "bok",
+    "collectorNumber": "46",
+    "artist": "Greg Staples",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this Aura: Return enchanted creature to its owner's hand.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "61bb42b2-327b-47d3-9fe3-76c029d91ee9",
+    "oracleId": "6c9a9071-8159-4607-9465-de796f1dc2cc",
+    "name": "Ramses Overdark",
+    "manaCost": "{2}{U}{U}{B}{B}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Human Assassin",
+    "oracleText": "{T}: Destroy target enchanted creature.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me3",
+    "collectorNumber": "169",
+    "artist": "Richard Kane Ferguson",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Destroy target enchanted creature.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature enchanté(e)",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "enchanted": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a8510381-e05c-4cc4-98aa-c9327e18ec02",
+    "oracleId": "232c297d-71b6-429f-99df-39a11dbcea40",
+    "name": "Reality Acid",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant permanent\nVanishing 3 (This Aura enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhen this Aura leaves the battlefield, enchanted permanent's controller sacrifices it.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Vanishing",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "tsr",
+    "collectorNumber": "81",
+    "artist": "James Wong",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, if this permanent has a time counter on it, remove a time counter from it.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "suspendTick"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "selfCounters": {
+         "kind": "time",
+         "atLeast": 1
+        }
+       }
+      },
+      {
+       "text": "When the last time counter is removed from this permanent, sacrifice this permanent.",
+       "condition": {
+        "on": "timeCounter"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this Aura leaves the battlefield, enchanted permanent's controller sacrifices it.",
+       "condition": {
+        "on": "leaves"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeEvent",
+          "by": "controller"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "time",
+       "count": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4b848c69-0f64-4631-84b9-6597c359f3ba",
+    "oracleId": "89390a33-b289-4edd-a114-6616e49a49c2",
+    "name": "Regeneration",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\n{G}: Regenerate enchanted creature. (The next time that creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Heal",
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "290",
+    "artist": "Jeremy Jarvis",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}: Regenerate enchanted creature.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f0459667-b7da-43bd-b981-0e515432d147",
+    "oracleId": "c6321de2-80b0-4679-93cf-97df75344e97",
+    "name": "Relic Ward",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.\nEnchant artifact\nEnchanted artifact has shroud. (It can't be the target of spells or abilities.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "16",
+    "artist": "John Coulthart",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfFlash",
+       "sacrificeOffTiming": true
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "shroud"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "43e4ca86-0ba5-457c-bd18-9c4cc63e47d3",
+    "oracleId": "0af6f3ce-59e8-4797-aa1b-dbdb5288fe3d",
+    "name": "Rowan's Talent",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant planeswalker\nEnchanted planeswalker has \"[+1]: Up to one target creature gets +2/+0 and gains first strike and trample until end of turn.\"\nWhenever you activate a loyalty ability of enchanted planeswalker, copy that ability. You may choose new targets for the copy.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "77",
+    "artist": "Pauline Voss",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you activate a loyalty ability of enchanted planeswalker, copy that ability. You may choose new targets for the copy.",
+       "condition": {
+        "on": "activated",
+        "whose": "you",
+        "loyalty": true,
+        "attachedHost": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "copyEventAbility",
+          "newTargets": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "+1: Up to one target creature gets +2/+0 and gains first strike and trample until end of turn"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "82e836c8-4371-402f-8f90-81325a9879b8",
+    "oracleId": "ed11efb6-1423-4ce0-be1d-9e0320124758",
+    "name": "Sea's Claim",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land (Target a land as you cast this. This card enters attached to that land.)\nEnchanted land is an Island.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "9ed",
+    "collectorNumber": "97",
+    "artist": "Thomas Gianni",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [
+        "Island"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8c5722d9-d1a4-4ad2-bf85-db666d4a30d9",
+    "oracleId": "bc606d13-6c01-4f22-a514-1d0a16ec4cf6",
+    "name": "Serpent Skin",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature\nEnchanted creature gets +1/+1.\n{G}: Regenerate enchanted creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "240",
+    "artist": "Rob Alexander",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}: Regenerate enchanted creature.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "191d1ab9-cd9e-4351-9acd-d7a57b963253",
+    "oracleId": "829436df-a48b-4535-84ec-64682a16949b",
+    "name": "Shattered Ego",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets -3/-0.\n{3}{U}{U}: Put enchanted creature into its owner's library third from the top.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "62",
+    "artist": "Chris Cold",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{U}{U}: Put enchanted creature into its owner's library third from the top.",
+       "costText": "{3}{U}{U}",
+       "cost": {
+        "mana": "{3}{U}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand",
+          "libraryTop": true,
+          "libraryPosition": 2
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": -3,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8e8a5cfe-1b3f-4414-b9a4-078bdb4072a7",
+    "oracleId": "d13fc657-c6fc-4394-bc70-691050550226",
+    "name": "Sheltered by Ghosts",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature you control\nWhen this Aura enters, exile target nonland permanent an opponent controls until this Aura leaves the battlefield.\nEnchanted creature gets +1/+0 and has lifelink and ward {2}.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "171",
+    "artist": "Mirko Failoni",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, exile target nonland permanent an opponent controls until this Aura leaves the battlefield.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "permanent non-terrain d'un adversaire",
+          "permanent": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ],
+           "controller": "opponent"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "exile",
+          "target": 0,
+          "untilLeaves": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "lifelink"
+       ],
+       "power": 1,
+       "toughness": 0,
+       "grantText": [
+        "Ward {2}"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c122719c-f0d1-4170-a0d1-d62172df1d21",
+    "oracleId": "c63402b2-1f8c-4004-82d8-48ea26bfe3fc",
+    "name": "Shimmerwilds Growth",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nAs this Aura enters, choose a color.\nEnchanted land is the chosen color.\nWhenever enchanted land is tapped for mana, its controller adds an additional one mana of the chosen color.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "ecl",
+    "collectorNumber": "194",
+    "artist": "Jorge Jacinto",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "couleurChoisie": true
+      },
+      {
+       "kind": "auraManaBonus",
+       "color": "chosen"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "afe487b8-c1ae-483d-bcd5-62c62b66a22e",
+    "oracleId": "deb499bd-71d4-4430-8a58-a31f5ab1b239",
+    "name": "Sinister Strength",
+    "manaCost": "{1}{B}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +3/+1 and is black.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "pls",
+    "collectorNumber": "54",
+    "artist": "Terese Nielsen",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 3,
+       "toughness": 1,
+       "setColors": [
+        "B"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "161e66e3-0339-495c-bd06-0a799a254906",
+    "oracleId": "7c3944fa-7c86-4979-85a9-86196aa94594",
+    "name": "Song of the Dryads",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant permanent\nEnchanted permanent is a colorless Forest land.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "324",
+    "artist": "Lars Grant-West",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "setColors": [],
+       "terrains": [
+        "Forest"
+       ],
+       "remplaceTypes": [
+        "Land"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "55cd09ef-1655-4a62-b6c5-6eda33d2607a",
+    "oracleId": "7041b3d5-c61a-4b94-811c-c5eb9f1ba664",
+    "name": "Soul Channeling",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nPay 2 life: Regenerate enchanted creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "163",
+    "artist": "DiTerlizzi",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Pay 2 life: Regenerate enchanted creature.",
+       "costText": "Pay 2 life",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 2,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "69c1b7a2-a4ff-485c-9fe5-04c88e5e8886",
+    "oracleId": "effb99e6-db1b-4ada-879d-431d9d13d4b7",
+    "name": "Spectra Ward",
+    "manaCost": "{3}{W}{W}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +2/+2 and has protection from each color. This effect doesn't remove Auras. (It can't be blocked, targeted, or dealt damage by anything that's white, blue, black, red, or green.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "m15",
+    "collectorNumber": "36",
+    "artist": "Ryan Alexander Lee",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "protection from each color"
+       ],
+       "power": 2,
+       "toughness": 2,
+       "keepsAttached": "auras"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "72dbab11-96ed-43db-8b59-ceca47c8cd22",
+    "oracleId": "163f1fce-70c8-44e3-a679-f97d52cd1e9a",
+    "name": "Spider-Man No More",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature is a Citizen with base power and toughness 1/1. It has defender and loses all other abilities. (It also loses all other creature types.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "spm",
+    "collectorNumber": "45",
+    "artist": "Aniekan Udofia",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "defender"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 1,
+        "toughness": 1
+       },
+       "addTypes": [
+        "Citizen"
+       ],
+       "remplaceTypesCreature": true,
+       "loseAll": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "37454c1c-4098-4ac2-884e-3f65f1384bdb",
+    "oracleId": "af32757c-9d3c-4f6c-a6fa-d5729a440382",
+    "name": "Spreading Seas",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nWhen this Aura enters, draw a card.\nEnchanted land is an Island.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "zen",
+    "collectorNumber": "70",
+    "artist": "Jung Park",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [
+        "Island"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ed8abca3-6e31-49cd-b9bf-86ad68e1cc83",
+    "oracleId": "b77217b8-22d1-4dec-a5b4-18fccfcb70e9",
+    "name": "Stamina",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature has vigilance.\nSacrifice this Aura: Regenerate enchanted creature.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mmq",
+    "collectorNumber": "277",
+    "artist": "Paolo Parente",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this Aura: Regenerate enchanted creature.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "vigilance"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "49304692-1e8c-46ed-ba51-e5ba3b70e2f4",
+    "oracleId": "8b2ba6f8-1060-4167-9941-3ab7bd4e0ca8",
+    "name": "Stasis Cell",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature doesn't untap during its controller's untap step.\n{3}{U}: Attach this Aura to target creature.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "107",
+    "artist": "Mark A. Nelson",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{U}: Attach this Aura to target creature.",
+       "costText": "{3}{U}",
+       "cost": {
+        "mana": "{3}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "doesntUntap",
+       "attached": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "b661ffe7-4f58-43fe-a1f1-dd7a6d4d28a7",
+    "oracleId": "266561cc-d014-48cc-ba5d-fa72f3a91736",
+    "name": "Stay Hidden, Stay Silent",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nEnchanted creature doesn't untap during its controller's untap step.\n{4}{U}{U}: Shuffle enchanted creature into its owner's library, then manifest dread. Activate only as a sorcery.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Manifest",
+     "Enchant",
+     "Manifest dread"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "74",
+    "artist": "Josu Hernaiz",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, tap enchanted creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "tapAttached"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{4}{U}{U}: Shuffle enchanted creature into its owner's library, then manifest dread. Activate only as a sorcery.",
+       "costText": "{4}{U}{U}",
+       "cost": {
+        "mana": "{4}{U}{U}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "shuffleEventCard"
+         },
+         {
+          "type": "manifestDread"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "doesntUntap",
+       "attached": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "734be7fa-0998-4771-9b97-4989b3fc1471",
+    "oracleId": "567a3fa7-5ca9-4812-b81d-4953c401c83d",
+    "name": "Steal Enchantment",
+    "manaCost": "{U}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant enchantment\nYou control enchanted enchantment.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmp",
+    "collectorNumber": "90",
+    "artist": "Hannibal King",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "controlAttached"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c95efd3d-ee88-4908-908a-830595f03c5d",
+    "oracleId": "897c2c66-fedc-4201-b187-db79414583fb",
+    "name": "Strands of Undeath",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, target player discards two cards.\n{B}: Regenerate enchanted creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "2x2",
+    "collectorNumber": "92",
+    "artist": "Dave Allsop",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, target player discards two cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": {
+           "target": 0
+          },
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{B}: Regenerate enchanted creature.",
+       "costText": "{B}",
+       "cost": {
+        "mana": "{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "fcacbe71-efb0-49e1-b2d0-3ee65ec6cf8b",
+    "oracleId": "1caa8c8a-ff45-4eee-a834-6e5e1fb54721",
+    "name": "Sugar Coat",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Flash\nEnchant creature or Food\nEnchanted permanent is a colorless Food artifact with \"{2}, {T}, Sacrifice this artifact: You gain 3 life\" and loses all other card types and abilities.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "76",
+    "artist": "Gaboleps",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "setColors": [],
+       "grantText": [
+        "{2}, {T}, Sacrifice ~: You gain 3 life."
+       ],
+       "remplaceTypes": [
+        "Artifact"
+       ],
+       "addTypes": [
+        "Food"
+       ],
+       "loseAll": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "49e33908-cf4f-45b4-8d97-a117308187f7",
+    "oracleId": "cb8f5ee4-285a-4c37-adcb-514b3e4bdad3",
+    "name": "Sun Clasp",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+3.\n{W}: Return enchanted creature to its owner's hand.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "30",
+    "artist": "Randy Gallegos",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{W}: Return enchanted creature to its owner's hand.",
+       "costText": "{W}",
+       "cost": {
+        "mana": "{W}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "1d24d200-63d4-44cf-8d3a-6c6ece5e16ff",
+    "oracleId": "e1b577ad-1488-43b5-83d9-e40bd60c74be",
+    "name": "Super Strength",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +4/+4 and has trample and ward {1}. (Whenever enchanted creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "189",
+    "artist": "Tyler Walpole",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "trample"
+       ],
+       "power": 4,
+       "toughness": 4,
+       "grantText": [
+        "Ward {1}"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2eec00a1-7e12-42d2-8f46-de8ab7323c2c",
+    "oracleId": "b35b3ea6-ae9c-4128-a47f-069d88ee49c2",
+    "name": "Tainted Well",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nWhen this Aura enters, draw a card.\nEnchanted land is a Swamp.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "126",
+    "artist": "Val Mayerik",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, draw a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "terrains": [
+        "Swamp"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d3ded8fa-facf-4196-8964-56ebc6424be1",
+    "oracleId": "99587b7a-cbd0-4ade-b517-50aaf0635fb1",
+    "name": "The Brute",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+0.\n{R}{R}{R}: Regenerate enchanted creature.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "5ed",
+    "collectorNumber": "272",
+    "artist": "Douglas Shuler",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{R}{R}{R}: Regenerate enchanted creature.",
+       "costText": "{R}{R}{R}",
+       "cost": {
+        "mana": "{R}{R}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "cc830040-543e-4d19-8601-4b687ee49122",
+    "oracleId": "81a47019-1343-4a63-893a-0d8ba5e848d5",
+    "name": "Thrull Retainer",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nEnchanted creature gets +1/+1.\nSacrifice this Aura: Regenerate enchanted creature.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Regenerate",
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "me1",
+    "collectorNumber": "84",
+    "artist": "Ron Spencer",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this Aura: Regenerate enchanted creature.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate",
+          "event": true
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "f0e941a7-c2c1-4855-b79a-c0dfebb28854",
+    "oracleId": "fbc2f469-09a5-4641-b990-b483d5d15c0d",
+    "name": "Tilonalli's Crown",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant creature\nWhen this Aura enters, it deals 1 damage to enchanted creature.\nEnchanted creature gets +3/+0 and has trample.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "rix",
+    "collectorNumber": "120",
+    "artist": "Suzanne Helmigh",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Aura enters, it deals 1 damage to enchanted creature.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damage",
+          "target": "eventCard",
+          "amount": 1
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "trample"
+       ],
+       "power": 3,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d77f6401-a9fb-449c-b511-6fb837055bb4",
+    "oracleId": "03e27ebd-6141-4002-b41f-0bf9d6ec2908",
+    "name": "Tourach's Gate",
+    "manaCost": "{1}{B}{B}",
+    "manaValue": 3,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land you control\nSacrifice a Thrull: Put three time counters on this Aura.\nAt the beginning of your upkeep, remove a time counter from this Aura. If there are no time counters on this Aura, sacrifice it.\nTap enchanted land: Attacking creatures you control get +2/-1 until end of turn. Activate only if enchanted land is untapped.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "fem",
+    "collectorNumber": "48",
+    "artist": "Sandra Everingham",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your upkeep, remove a time counter from this Aura. If there are no time counters on this Aura, sacrifice it.",
+       "condition": {
+        "on": "step",
+        "step": "upkeep",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "suspendTick"
+         },
+         {
+          "type": "sacrificeSelf",
+          "ifSelfNoCounters": "time"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Sacrifice a Thrull: Put three time counters on this Aura.",
+       "costText": "Sacrifice a Thrull",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Thrull",
+         "controller": "you"
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "time",
+          "count": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "Tap enchanted land: Attacking creatures you control get +2/-1 until end of turn. Activate only if enchanted land is untapped.",
+       "costText": "Tap enchanted land",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 1,
+         "filter": {
+          "types": [
+           "land"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "objets": [
+           "hote"
+          ],
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "state": "attacking"
+          },
+          "keywords": [],
+          "power": 2,
+          "toughness": -1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "hote",
+        "filtre": {
+         "types": [],
+         "notTypes": [],
+         "state": "untapped"
+        }
+       }
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6151001a-cf4b-4f95-a986-7181313e2224",
+    "oracleId": "530140f1-e992-4b5e-882c-c15bacc328fa",
+    "name": "Trace of Abundance",
+    "manaCost": "{R/W}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land has shroud. (It can't be the target of spells or abilities.)\nWhenever enchanted land is tapped for mana, its controller adds an additional one mana of any color.",
+    "colors": [
+     "G",
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "arb",
+    "collectorNumber": "142",
+    "artist": "Dave Kendall",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "shroud"
+       ],
+       "power": 0,
+       "toughness": 0
+      },
+      {
+       "kind": "auraManaBonus",
+       "color": "any"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d00cb59d-de35-45b2-a7f8-f8c1e821f6ee",
+    "oracleId": "10172c40-7169-4098-9452-b35797d27065",
+    "name": "Vastwood Zendikon",
+    "manaCost": "{4}{G}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a 6/4 green Elemental creature. It's still a land.\nWhen enchanted land dies, return that card to its owner's hand.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "jmp",
+    "collectorNumber": "440",
+    "artist": "Rob Alexander",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted land dies, return that card to its owner's hand.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 6,
+        "toughness": 4
+       },
+       "setColors": [
+        "G"
+       ],
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Elemental"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "db10359c-1ea8-4453-bc01-f638ad20a5ec",
+    "oracleId": "6a3052a1-7a0b-4364-883d-cd2abca39c06",
+    "name": "Venomous Vines",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target enchanted permanent.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jud",
+    "collectorNumber": "136",
+    "artist": "Ron Spencer",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent enchanté(e)",
+       "permanent": {
+        "types": [],
+        "notTypes": [],
+        "enchanted": true
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6d389daf-c7d8-4bd1-b4ea-5082f5d280c0",
+    "oracleId": "edc05b33-2bfa-4692-bb3b-26b7cf111ce8",
+    "name": "Ward of Lights",
+    "manaCost": "{W}{W}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.\nEnchant creature\nAs this Aura enters, choose a color.\nEnchanted creature has protection from the chosen color. This effect doesn't remove this Aura.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "mir",
+    "collectorNumber": "47",
+    "artist": "Mike Dringenberg",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "selfFlash",
+       "sacrificeOffTiming": true
+      },
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "attached",
+       "keywords": [
+        "protection from the chosen color"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "keepsAttached": "self"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e264369a-ab81-4938-9fa6-7c3e069442f4",
+    "oracleId": "7c259e83-1d85-4267-a2e6-1a0fbacae3fe",
+    "name": "Ward Sliver",
+    "manaCost": "{4}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Sliver",
+    "oracleText": "As this creature enters, choose a color.\nAll Slivers have protection from the chosen color.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "lgn",
+    "collectorNumber": "25",
+    "artist": "Pete Venters",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "chooseType",
+       "what": "color"
+      },
+      {
+       "kind": "anthem",
+       "filters": [
+        {
+         "types": [],
+         "whose": "all",
+         "subtype": "Sliver"
+        }
+       ],
+       "keywords": [
+        "protection from the chosen color"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bbaae63e-6269-4aca-aa45-956f6bf4e112",
+    "oracleId": "d6786f80-818c-433d-8978-81814171dd39",
+    "name": "Wind Zendikon",
+    "manaCost": "{U}",
+    "manaValue": 1,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant land\nEnchanted land is a 2/2 blue Elemental creature with flying. It's still a land.\nWhen enchanted land dies, return that card to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "46",
+    "artist": "Vincent Proce",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When enchanted land dies, return that card to its owner's hand.",
+       "condition": {
+        "on": "dies",
+        "self": false,
+        "others": true,
+        "whose": "any",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "notTypes": []
+        },
+        "subject": "attached"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "basePT": {
+        "power": 2,
+        "toughness": 2
+       },
+       "setColors": [
+        "U"
+       ],
+       "addCardTypes": [
+        "Creature"
+       ],
+       "addTypes": [
+        "Elemental"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "116361c4-fddd-440a-ad02-8d71df733231",
+    "oracleId": "a178a789-1f5f-46ca-a90b-574bd236a671",
+    "name": "Winged Boots",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature has flying and ward {4}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {4}.)\nEquip {1}",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "124",
+    "artist": "Kim Sokol",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "Ward {4}"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e3ef8f96-3e3c-4b1b-8180-3b38c7deaaff",
+    "oracleId": "8b56efee-bdc8-4516-9c0d-b28ca1b0a918",
+    "name": "Wings of Hubris",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature has flying.\nSacrifice this Equipment: Equipped creature can't be blocked this turn. Sacrifice it at the beginning of the next end step.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "thb",
+    "collectorNumber": "241",
+    "artist": "Josh Hass",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Sacrifice this Equipment: Equipped creature can't be blocked this turn. Sacrifice it at the beginning of the next end step.",
+       "costText": "Sacrifice ~",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpEvent",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't be blocked"
+          ]
+         },
+         {
+          "type": "delayedObject",
+          "text": "Sacrifice ~",
+          "step": "end",
+          "of": "event"
+         }
+        ],
+        "unknown": [],
+        "hote": true
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "Equip {1}",
+       "costText": "{1}",
+       "cost": {
+        "mana": "{1}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "flying"
+       ],
+       "power": 0,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  }
+ ]
+}

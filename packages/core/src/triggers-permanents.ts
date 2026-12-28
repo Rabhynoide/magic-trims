@@ -16,6 +16,8 @@ import { type TriggerCondition } from "./triggers-types.js";
 import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
 import { grantedTextsRead } from "./triggers-acces.js";
 import { parseTantQue } from "./statics-tant-que.js";
+import { relireSurLHote } from "./hote-evenement.js";
+import { parseStatiqueHote } from "./statics-hote.js";
 import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
 
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
@@ -37,6 +39,9 @@ function manaRiderLine(tilde: string): boolean {
   return manaOptionsDetailed("", m[0]).length > 0;
 }
 
+
+/** L'événement n'a pas d'autre objet que l'Aura ou son hôte : « enchanted creature » peut y être lu comme l'objet de l'événement. */
+const hotePossible = (c: TriggerCondition): boolean => c.on === "step" || (c.on === "enters" && c.self && !c.creature) || (c.on === "leaves" && Object.keys(c).length === 1);
 
 export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
   // La lecture sans réécriture de ligne (vérification d'un synonyme) a sa propre entrée : sinon une lecture réécrite, déjà en cache, ferait croire la ligne lue telle quelle.
@@ -80,7 +85,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Frontier Siege : le texte d'un choix passe aussi par les synonymes de ligne (« each of your main phases » → deux déclencheurs).
       if (bullets.every((b) => b)) return [choice[1]!, ...bullets.flatMap((b) => (V.noLineRewrite ? [b![2]!] : rewriteLine(b![2]!)).map((l) => `\u0001${b![1]!}\u0001${l}`))];
     }
-    return capaciteNommantLEquipement(raw, cardName, parseStatics(raw, cardName).length === 0) ?? [raw];
+    // Summoner's Grimoire : une lecture par prédicats dont la capacité donnée n'est pas lue ne compte pas.
+    const statiques = parseStatics(raw, cardName);
+    const nonLue = /^(?:Equipped|Enchanted) /.test(raw) && statiques.some((s) => s.kind === "attached" && s.grantText && !grantedTextsRead(s.grantText, raw, cardName)) && !parseStaticLine(raw) && !parseTantQue(raw, (x) => parseStaticLine(x));
+    return capaciteNommantLEquipement(raw, cardName, statiques.length === 0 || nonLue) ?? [raw];
   });
   const chosenLines = new Map<string, string>();
   for (const rawIn of rawLines) {
@@ -843,6 +851,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
           parsed = parseTriggerBody(body);
         }
       }
+      if (condition && (!parsed || parsed.effects.unknown.length > 0) && hotePossible(condition) && !/^if /i.test(body)) {
+        // Fatal Attraction : « When ~ enters, it deals 2 damage to enchanted creature » : « it » est l'Aura.
+        parsed = relireSurLHote(condition.on === "enters" ? body.replace(/^it (?=deals? )/i, "~ ") : body, (texte) => parseTriggerBody(texte)) ?? parsed;
+      }
       if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
         const relus = V.noLineRewrite ? null : relireDeclencheur(tilde, (texte) => parsePermanentAbilities(texte, cardName, typeLine));
         if (relus) result.triggers.push(...relus.map((t) => ({ ...t, text: line })));
@@ -1008,7 +1020,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     if (stat) result.statics.push(stat);
     else {
       // « … as long as … » coupé en sujet, prédicats et condition (`statics-tant-que.ts`), les capacités données lues.
-      const lus = parseTantQue(tilde, (x) => parseStaticLine(x));
+      // Puis « Enchanted … is / has / loses … » coupé en prédicats (`statics-hote.ts`).
+      const lus = parseTantQue(tilde, (x) => parseStaticLine(x)) ?? parseStatiqueHote(tilde, (x) => parseStaticLine(x));
       if (lus?.every((s) => !("grantText" in s) || !s.grantText || grantedTextsRead(s.grantText, line, cardName))) result.statics.push(...lus);
     }
   }

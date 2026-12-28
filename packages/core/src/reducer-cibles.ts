@@ -1,3 +1,4 @@
+import { poserHote } from "./hote-evenement.js";
 import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
 import { BLOCKS_EACH_ATTACKER, ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
@@ -121,6 +122,8 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
+  // L'hôte de l'Aura à la résolution (elle a pu être attachée ailleurs depuis).
+  if (effects.hote && !card.pause) poserHote(g, card, ability);
   const trigger = stackTrigger(g.cardData[card.cardId], ability);
   // 603.4 : les conditions se revérifient au début de la résolution, pas quand elle reprend après un choix.
   const reprise = card.pause;

@@ -1,3 +1,4 @@
+import { poserHote } from "./hote-evenement.js";
 import { objetInterdit } from "./interdits-objet.js";
 import { activerInterdit } from "./statics-interdits.js";
 import { editCard, editCardOf, liveCard } from "./etat-copie.js";
@@ -655,6 +656,7 @@ export function activateAbility(
   if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
   if (hasX || cost.sacrifice?.manaValueX || coutEnX(cost) || cost.removeCounter?.all || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
+  if (ability.effects.hote) poserHote(g, instance, instance.ability);
   // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;
   // un mode sans cible légale ne peut pas être choisi (sans assez de modes possibles, l'activation est refusée).
   if (modalAtStack(g, instance, ability.effects)) {

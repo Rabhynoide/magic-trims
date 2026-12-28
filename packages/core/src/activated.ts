@@ -7,6 +7,7 @@
  * reconnaît à la résolution ; le reste est rappelé dans le journal. Une
  * capacité de mana (« Add … ») se résout tout de suite, sans la pile.
  */
+import { relireSurLHote } from "./hote-evenement.js";
 import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
 import { parseCount, parseXValue, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
@@ -438,6 +439,12 @@ function parseActivationCost(text: string): ActivationCost | null {
       const filter = parsePermanentFilterText(`${m[2]!} you control`);
       if (!filter) return null;
       cost.tapOthers = { count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), filter: { ...filter, controller: "you", state: "untapped" } };
+    }
+    // Betrothed of Fire : « Sacrifice enchanted creature » ; Earthlore : « Tap enchanted land » (l'hôte de l'Aura, dégagé et contrôlé par celui qui paie).
+    else if ((m = /^(sacrifice|tap) enchanted (creature|land|artifact|permanent)$/i.exec(part))) {
+      const hote: PermanentFilter = { types: /^permanent$/i.test(m[2]!) ? [] : [m[2]!.toLowerCase()], notTypes: [], controller: "you", objets: ["hote"] };
+      if (/^sacrifice$/i.test(m[1]!)) cost.sacrifice = hote;
+      else cost.tapOthers = { count: 1, filter: { ...hote, state: "untapped" } };
     }
     // Kumena, Sure-Footed Infiltrator : « Tap another untapped Merfolk you control » (la source n'en fait pas partie).
     else if ((m = /^tap (?:another|(two|three|four) other) untapped (.+?) you control$/i.exec(part))) {
@@ -955,7 +962,9 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Metalworker, Sacellum Godspeaker : « Reveal any number of … cards from your hand. Add … for each card revealed this way » : de même, le nombre de cartes révélées en coût.
   const corps = cost.exileFromGraveyard?.countX ? body.replace(/\b(?:the number of )?cards? exiled this way\b/gi, "the amount of cost paid")
     : cost.removeCounter?.min1 ? body.replace(/^Add that much \{([WUBRGC])\}/i, "Add X {$1}") : cost.revealCards ? body.replace(/\b(?:the number of )?cards? revealed this way\b/gi, "the amount of cost paid") : body;
-  const effects = parseSpellEffects(cost.sacrificeSelf ? corps.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : corps, "~");
+  let effects = parseSpellEffects(cost.sacrificeSelf ? corps.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : corps, "~");
+  // « Regenerate enchanted creature », « Return enchanted creature to its owner's hand » : l'hôte lu comme l'objet de l'événement.
+  if (effects.unknown.length > 0) effects = relireSurLHote(corps, (texte) => ({ effects: parseSpellEffects(texte, "~") }))?.effects ?? effects;
   // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : une capacité activée n'a pas de carte d'événement (la carte sacrifiée n'est pas suivie).
   if (effects.effects.some((e) => e.type === "eventCardToHandAtEnd" && e.toBattlefield)) {
     effects.effects = effects.effects.filter((e) => !(e.type === "eventCardToHandAtEnd" && e.toBattlefield));

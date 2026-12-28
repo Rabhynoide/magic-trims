@@ -101,10 +101,16 @@ function parseSubjectBase(text: string): Subject | null {
   if (att) return { filter: { types: att[2] && att[2] !== "permanent" ? [att[2].toLowerCase()] : [], notTypes: [] }, kind: "attached", ...none };
   // L'emblème de l'Anneau (701.54c) : « your Ring-bearer ».
   if (/^your ring-bearer$/i.test(text.trim())) return { filter: { types: [], notTypes: [], controller: "you", ringBearer: true }, ...none };
+  // Calix : « ~ or an enchanted creature you control » : la source compte même sans Aura.
+  const soiOuEnchantee = /^~ or (an enchanted creature you control)$/i.exec(text.trim());
+  if (soiOuEnchantee) {
+    const inner = parseSubjectBase(soiOuEnchantee[1]!);
+    return inner && { ...inner, orSelf: true };
+  }
   const m = /^(~ or another|another|one or more other|one or more|an?) (.+)$/i.exec(text.trim());
   if (!m) return null;
   // Hateful Eidolon : « an enchanted creature » (un sujet qui porte une Aura : pas l'objet enchanté par la source).
-  const ench = /^enchanted (creatures?\b.*)$/i.exec(m[2]!);
+  const ench = / or enchantment creature\b/i.test(m[2]!) ? null : /^enchanted (creatures?\b.*)$/i.exec(m[2]!);
   if (ench && /^an?$/i.test(m[1]!)) {
     const inner = parseSubject(`${m[1]} ${ench[1]}`);
     return inner && !inner.enchanted ? { ...inner, enchanted: true } : null;
@@ -267,9 +273,10 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
     const plural = s.batched;
     // Accord du verbe : « one or more creatures … attack », « a creature … attacks ».
     if (plural !== /^(enter|die|are|leave|attack|block|become|deal)\b/.test(verb)) return null;
-    // L'Aura n'est connue qu'en mourant (l'événement la porte) : refusée pour les autres verbes.
-    if (s.enchanted && !/^die/.test(verb)) return null;
-    const common = { ...s.plus, filter: s.filter, ...(s.enchanted ? { enchanted: true } : {}), ...(s.kind ? { subject: s.kind } : {}), ...(s.another ? { another: true } : {}), ...(s.orSelf ? { orSelf: true } : {}) };
+    // En mourant, l'Aura est portée par l'événement ; tant que la créature est au combat, elle se lit sur le champ de bataille (Ellivere, Calix).
+    const surPlace = s.enchanted && /^(?:attack|block|deal|become)/.test(verb);
+    if (s.enchanted && !surPlace && !/^die/.test(verb)) return null;
+    const common = { ...s.plus, filter: surPlace ? { ...s.filter, enchanted: true } : s.filter, ...(s.enchanted && !surPlace ? { enchanted: true } : {}), ...(s.kind ? { subject: s.kind } : {}), ...(s.another ? { another: true } : {}), ...(s.orSelf ? { orSelf: true } : {}) };
     if (/^enter/.test(verb)) return { on: "enters", self: false, another: s.another, creature: false, whose: "any", ...(plural ? { batched: true } : {}), ...common };
     const gone = /^(die|is put|are put)/.test(verb);
     if (gone || /^leave/.test(verb)) {
@@ -442,6 +449,7 @@ export function piecesMatch(g: GameState, c: TriggerCondition, event: TriggerEve
       if (event.type !== "combatDamage") return false;
       if (!subjectOk(event.cardId) || !whoseOk(g, c.player, me, event.playerId)) return false;
       const dealer = g.cards[event.cardId];
+      if (c.orSelf && event.cardId === source.instanceId) return true;
       if (dealer?.zone === "battlefield") return matchesPermanent(g, dealer, f, me);
       return !needsBattlefield(f) && !!dealer && lastKnownMatches(g, { cardId: dealer.instanceId, controllerId: event.controllerId, dataId: dealer.cardId, faceIndex: dealer.faceIndex }, f, me);
     }

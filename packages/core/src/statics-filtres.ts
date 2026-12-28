@@ -240,6 +240,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     return f;
   }
   if ((m = /^(.+?) (?:your opponents control|an opponent controls)$/i.exec(t))) return parsePermanentGroup(m[1]!, "opponents");
+  if ((m = /^(.+?) enchanted player controls$/i.exec(t))) return parsePermanentGroup(m[1]!, "enchante");
   if ((m = RE_SUR_LE_CHAMP.exec(t))) return parsePermanentGroup(m[1]!, "all");
   if ((m = /^(?:all|each) (.+)$/i.exec(t))) return parsePermanentGroup(m[1]!, "all");
   // « Nonbasic lands », « Non-Archon creatures » : un groupe sans « you control » parle de tous les permanents.
@@ -674,7 +675,7 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && !estInterditObjet(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && k !== CAN_BLOCK_ANY && !extraBlocksOf(k) && !estRestriction(k) && !estInterditObjet(k) && k !== ALL_MUST_BLOCK && k !== BLOCKS_EACH_COMBAT && k !== MUST_BE_BLOCKED && k !== GOADED && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^toxic \d+$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless|multicolored|monocolored|each color|the chosen color)$/.test(k) && !/^protection from [a-z]+s$/.test(k) && !new RegExp(`^hexproof from (?:${COLOR}|each of its colors)$`).test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}), ...(basePT ? { basePT } : {}), ...(loseAll ? { loseAll: true as const } : {}) };
 }
@@ -685,6 +686,12 @@ export function grant(text: string, allowLose = false, allowBase = allowLose): {
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
 export function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
+  // Curse of Death's Hold : « Creatures enchanted player controls get -1/-1 » = celles du champ de bataille, puis de ce joueur.
+  const maudites = /^([^"]+?) enchanted player controls (.+)$/i.exec(line);
+  if (maudites) {
+    const lu = parseAnthem(`${maudites[1]!} on the battlefield ${maudites[2]!}`, noQuoted);
+    return lu?.kind === "anthem" && lu.filters.every((f) => f.whose === "all") ? { ...lu, filters: lu.filters.map((f) => ({ ...f, whose: "enchante" as const })) } : null;
+  }
   // Jetmir, Nexus of Revels : « Creatures you control also get +1/+0 and have trample as long as … » (même effet sans « also »).
   line = line.replace(/^(.+? (?:you control|your opponents control)) also (gets? |ha(?:s|ve) )/i, "$1 $2");
   // Kaheera, the Orphanguard : « Each other creature you control that's a Cat, Elemental, or Beast gets … » = « Other Cats, Elementals, and Beasts you control get … ».

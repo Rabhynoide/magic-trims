@@ -390,7 +390,13 @@ export interface PermanentFilter {
    * retenus par `choisirPermanents` plus tôt dans la même résolution (`lecteurs/permanents-choisis.ts`) ; `blesses` : « dealt damage this way », ceux que la source
    * vient de blesser ; résolu en `ids`.
    */
-  objets?: ("event" | "source" | "choisis" | "blesses")[];
+  objets?: ("event" | "source" | "choisis" | "blesses" | /** Betrothed of Fire : « Sacrifice enchanted creature » (coût) : le permanent auquel la source est attachée. */ "hote")[];
+  /** Kjeldoran Pride : « other than enchanted creature » : pas l'hôte de la source ; résolu en `saufIds`. */
+  saufHote?: true;
+  /** Aucun de ces objets (`saufHote` résolu). */
+  saufIds?: string[];
+  /** Killian : « enchanted by an Aura you control » : au moins une des Auras attachées est contrôlée par le joueur qui regarde. */
+  enchantedByYou?: true;
   /** Treefolk Mystic : « all Auras attached to that creature » : attaché à l'objet de l'événement ; résolu en `ids`. */
   attacheA?: "event";
   /** Seulement ces objets (`face`, `objets`, `attacheA` résolus). */

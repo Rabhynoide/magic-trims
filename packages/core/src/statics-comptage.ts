@@ -65,6 +65,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   if (filter.self && card.instanceId !== source.instanceId) return false;
   if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
+  if (filter.whose === "enchante" && g.cards[source.instanceId]?.attachedPlayer !== card.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   // Sans condition de force ou d'endurance, les couches 1 à 6 suffisent (613.4 : la couche 7 ne change rien d'autre).
@@ -105,6 +106,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.self) return card.instanceId === source.instanceId;
   if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
+  if (filter.whose === "enchante" && g.cards[source.instanceId]?.attachedPlayer !== card.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   const typeLine = stateTypeLine(st);
